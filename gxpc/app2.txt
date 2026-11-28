@@ -1,0 +1,356 @@
+# ================================================================ app
+NAV = [
+    ('الصيانة', [('الرئيسية', Home), ('تنظيف الرام', RamPage), ('الملفات المؤقتة', JunkPage), ('العمليات', ProcPage),
+                 ('خدمات ويندوز', SvcPage), ('بدء التشغيل', StartPage), ('معلومات الجهاز', SysPage)]),
+    ('الملفات', [('منظم التحميلات', OrgPage), ('أكبر الملفات', BigPage), ('حجم الفولدرات', FolderPage), ('ملفات مكررة', DupPage),
+                 ('فولدرات فاضية', EmptyPage), ('بحث عن ملفات', SearchPage), ('إعادة تسمية', RenamePage),
+                 ('بصمة الملف', HashPage), ('ضغط وفك ZIP', ZipPage)]),
+    ('أدوات', [('الآلة الحاسبة', CalcPage), ('محوّل الوحدات', UnitsPage), ('أدوات النصوص', TextPage), ('حاسبة التاريخ', DatePage),
+               ('مولد كلمات السر', PassPage), ('سجل الحافظة', ClipPage), ('إيقاف الجهاز بموعد', ShutPage),
+               ('اختصاراتي', LaunchPage), ('اختبار الكيبورد', KeyPage)]),
+    ('المذاكرة', [('تايمر المذاكرة', TimerPage), ('وضع التركيز', FocusPage), ('النقاط والسلسلة', PointsPage), ('المهام', TasksPage),
+                  ('عدّاد الامتحانات', ExamPage), ('حاسبة المعدل', GpaPage), ('ساعة إيقاف وعد', StopPage),
+                  ('مواقيت الصلاة', PrayerPage), ('ملاحظات', NotesPage)]),
+    ('الألعاب', [('مراقبة الألعاب', GamePage), ('ملاحظات الألعاب', GameNotesPage), ('منع السهر والتنبيهات', CurfewPage)]),
+    ('', [('عن البرنامج', AboutPage)]),
+]
+PAGES = [it for _g, items in NAV for it in items]
+
+
+class App:
+    def __init__(self, page=0, size=None, splash=False):
+        global FONT
+        self.root = root = tk.Tk()
+        try:
+            fams = set(tkfont.families(root))
+            for f in ('Tahoma', 'Segoe UI', 'Arial'):
+                if f in fams:
+                    FONT = f
+                    break
+        except Exception:
+            pass
+        root.report_callback_exception = lambda e, v, tb: C.log_crash(''.join(__import__('traceback').format_exception(e, v, tb)))
+        root.title('أدوات GOO الذكية')
+        root.configure(bg=BG)
+        sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
+        ww, wh = min(980, sw - 20), min(660, sh - 70)
+        root.geometry('%dx%d+%d+%d' % (ww, wh, max(0, (sw - ww) // 2), 5))
+        root.minsize(min(840, sw - 20), min(560, sh - 70))
+        if size:
+            root.geometry('%dx%d+0+0' % size)
+        try:
+            root.iconbitmap(res_path('icon.ico'))
+        except Exception:
+            pass
+        self.data = C.load_data()
+        self.focus = {'on': False, 'end': 0.0, 'killed': 0, 'last': 0.0, 'acc': 0.0, 'msg': ''}
+        self.live = set()
+        self.t_game = time.time()
+        self.t_cur = 0.0
+        self.last_warn = 0.0
+        self.dirty = False
+        self.t_save = time.time()
+        st = ttk.Style(root)
+        try:
+            st.theme_use('clam')
+        except Exception:
+            pass
+        st.configure('G.Treeview', background=CARD, fieldbackground=CARD, foreground=TXT, rowheight=26, borderwidth=0, font=(FONT, 10))
+        st.configure('G.Treeview.Heading', background=CARD2, foreground=SUB, relief='flat', font=(FONT, 10, 'bold'))
+        st.map('G.Treeview', background=[('selected', ACC)], foreground=[('selected', 'white')])
+        st.map('G.Treeview.Heading', background=[('active', CARD2)])
+        st.configure('G.Vertical.TScrollbar', background=CARD2, troughcolor=BG, bordercolor=BG, arrowcolor=SUB, lightcolor=CARD2, darkcolor=CARD2)
+        st.configure('TCombobox', fieldbackground=CARD2, background=CARD2, foreground=TXT, arrowcolor=SUB, bordercolor=CARD2,
+                     lightcolor=CARD2, darkcolor=CARD2, selectbackground=CARD2, selectforeground=TXT)
+        st.map('TCombobox', fieldbackground=[('readonly', CARD2)], foreground=[('readonly', TXT)],
+               selectbackground=[('readonly', CARD2)], selectforeground=[('readonly', TXT)])
+        root.option_add('*TCombobox*Listbox.background', CARD2)
+        root.option_add('*TCombobox*Listbox.foreground', TXT)
+        root.option_add('*TCombobox*Listbox.selectBackground', ACC)
+
+        self.side = tk.Frame(root, bg=SIDE, width=214)
+        self.side.pack(side='right', fill='y')
+        self.side.pack_propagate(False)
+        self.content = tk.Frame(root, bg=BG)
+        self.content.pack(side='left', fill='both', expand=True)
+        try:
+            self.logo = tk.PhotoImage(file=res_path('logo.png'))
+            tk.Label(self.side, image=self.logo, bg=SIDE).pack(pady=(12, 2))
+        except Exception:
+            self.logo = None
+        tk.Label(self.side, text='GOO', bg=SIDE, fg=TXT, font=(FONT, 18, 'bold')).pack()
+        tk.Label(self.side, text='الأدوات الذكية', bg=SIDE, fg=SUB, font=(FONT, 9)).pack(pady=(0, 6))
+        tk.Label(self.side, text='تطوير: المصري Goo', bg=SIDE, fg=SUB, font=(FONT, 8)).pack(side='bottom', pady=6)
+        self.sc = sc = tk.Canvas(self.side, bg=SIDE, highlightthickness=0, yscrollincrement=24)
+        sc.pack(side='top', fill='both', expand=True)
+        nav = tk.Frame(sc, bg=SIDE)
+        self.nav = nav
+        self.navwin = sc.create_window((0, 0), window=nav, anchor='nw')
+        nav.bind('<Configure>', lambda e: sc.configure(scrollregion=sc.bbox('all')))
+        sc.bind('<Configure>', lambda e: sc.itemconfigure(self.navwin, width=e.width))
+        self.navs = []
+        self.pages = []
+        i = 0
+        for gname, items in NAV:
+            if gname:
+                tk.Label(nav, text=gname, bg=SIDE, fg=ACC, font=(FONT, 9, 'bold'), anchor='e', padx=14).pack(fill='x', pady=(10, 1))
+            for name, cls in items:
+                f = tk.Frame(nav, bg=SIDE, cursor='hand2')
+                f.pack(fill='x', pady=0)
+                bar = tk.Frame(f, bg=SIDE, width=4)
+                bar.pack(side='right', fill='y')
+                l = tk.Label(f, text=name, bg=SIDE, fg=SUB, font=(FONT, 10), anchor='e', padx=12, pady=5)
+                l.pack(side='right', fill='x', expand=True)
+                for w in (f, l):
+                    w.bind('<Button-1>', lambda e, i=i: self.show(i))
+                    w.bind('<Enter>', lambda e, i=i: self.hov(i, True))
+                    w.bind('<Leave>', lambda e, i=i: self.hov(i, False))
+                self.navs.append((f, bar, l))
+                self.pages.append(None)
+                i += 1
+        wheel = lambda e: sc.yview_scroll(int(-e.delta / 120) * 2, 'units')
+        for w in [sc, nav] + list(nav.winfo_children()) + [x for c in nav.winfo_children() for x in c.winfo_children()]:
+            w.bind('<MouseWheel>', wheel)
+        self.cur = -1
+        self.show(page)
+        root.protocol('WM_DELETE_WINDOW', self.close)
+        if splash:
+            self.do_splash()
+        o = self.data.get('open_wav')
+        if o and os.path.exists(o):
+            C.play_wav(o)
+        root.after(1000, self.bg)
+
+    def idx(self, cls):
+        for i, (_n, c) in enumerate(PAGES):
+            if c is cls:
+                return i
+        return 0
+
+    def do_splash(self):
+        root = self.root
+        root.withdraw()
+        sp = tk.Toplevel(root)
+        sp.overrideredirect(True)
+        sp.configure(bg=BG)
+        w, h = 340, 200
+        sp.geometry('%dx%d+%d+%d' % (w, h, (root.winfo_screenwidth() - w) // 2, (root.winfo_screenheight() - h) // 3))
+        if self.logo:
+            tk.Label(sp, image=self.logo, bg=BG).pack(pady=(26, 4))
+        tk.Label(sp, text='GOO', bg=BG, fg=TXT, font=(FONT, 22, 'bold')).pack()
+        tk.Label(sp, text='الأدوات الذكية', bg=BG, fg=SUB, font=(FONT, 11)).pack()
+
+        def done():
+            try:
+                sp.destroy()
+            except Exception:
+                pass
+            root.deiconify()
+        sp.after(900, done)
+        sp.update()
+
+    def hov(self, i, h):
+        if i != self.cur:
+            f, bar, l = self.navs[i]
+            c = '#161f3b' if h else SIDE
+            f.config(bg=c)
+            l.config(bg=c)
+
+    def show(self, i):
+        if i == self.cur:
+            return
+        if self.cur >= 0:
+            p = self.pages[self.cur]
+            p.on_hide()
+            p.pack_forget()
+            f, bar, l = self.navs[self.cur]
+            f.config(bg=SIDE)
+            bar.config(bg=SIDE)
+            l.config(bg=SIDE, fg=SUB)
+        if self.pages[i] is None:
+            self.pages[i] = PAGES[i][1](self)
+        self.cur = i
+        f, bar, l = self.navs[i]
+        f.config(bg='#1a2347')
+        l.config(bg='#1a2347', fg=TXT)
+        bar.config(bg=ACC)
+        self.pages[i].pack(fill='both', expand=True)
+        self.pages[i].on_show()
+        try:
+            self.root.update_idletasks()
+            total = max(1, self.nav.winfo_height())
+            y = f.winfo_y()
+            top = self.sc.canvasy(0)
+            vis = self.sc.winfo_height()
+            if y < top or y + 40 > top + vis:
+                self.sc.yview_moveto(max(0.0, (y - vis / 3.0) / total))
+        except Exception:
+            pass
+
+    def save(self):
+        return C.save_data(self.data)
+
+    def copy(self, text):
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+        except Exception:
+            pass
+
+    # ---- background features (work from any page while the app is open)
+    def focus_start(self, minutes):
+        n = time.time()
+        self.focus.update({'on': True, 'end': n + minutes * 60, 'killed': 0, 'last': 0.0, 'acc': n, 'msg': ''})
+
+    def focus_stop(self, done):
+        self.focus['on'] = False
+        self.focus['msg'] = 'خلص التركيز. شغل ممتاز!' if done else 'خرجت من وضع التركيز.'
+        self.save()
+        if done:
+            beep('work')
+            self.root.bell()
+
+    def play_warning(self):
+        w = self.data.get('warn_wav')
+        if not (w and os.path.exists(w) and C.play_wav(w)):
+            beep('break')
+
+    def streaks(self):
+        days = set(d for d, v in self.data.get('sessions', {}).items() if v.get('n', 0) > 0)
+        days |= set(d for d, m in self.data.get('focus', {}).items() if m >= 10)
+        try:
+            ds = sorted(datetime.date.fromisoformat(d) for d in days)
+        except Exception:
+            ds = []
+        best = run = 0
+        prev = None
+        for d in ds:
+            run = run + 1 if prev and (d - prev).days == 1 else 1
+            best = max(best, run)
+            prev = d
+        t = datetime.date.today()
+        cur = 0
+        d = t if t in ds else t - datetime.timedelta(days=1)
+        s = set(ds)
+        while d in s:
+            cur += 1
+            d -= datetime.timedelta(days=1)
+        return cur, max(best, self.data.get('best_streak', 0))
+
+    def banner(self, text):
+        try:
+            b = tk.Toplevel(self.root)
+            b.title('GOO')
+            b.configure(bg=CARD)
+            b.attributes('-topmost', True)
+            b.geometry('420x150+%d+%d' % ((self.root.winfo_screenwidth() - 420) // 2, 60))
+            tk.Label(b, text=text, bg=CARD, fg=TXT, font=(FONT, 14, 'bold'), wraplength=380, justify='center').pack(expand=True, padx=20, pady=(16, 6))
+            Btn(b, 'تمام', b.destroy, ACC, size=11).pack(pady=(0, 14))
+        except Exception:
+            pass
+
+    def bg(self):
+        now = time.time()
+        try:
+            f = self.focus
+            if f['on']:
+                if now >= f['end']:
+                    self.focus_stop(True)
+                else:
+                    if now - f['last'] >= 2 and self.data.get('block'):
+                        f['last'] = now
+                        for pid, nm in C.find_pids(self.data['block']):
+                            ok, _m = C.kill_process(pid, nm)
+                            if ok:
+                                f['killed'] += 1
+                    if now - f['acc'] >= 60:
+                        f['acc'] = now
+                        fm = self.data.setdefault('focus', {})
+                        fm[today_str()] = fm.get(today_str(), 0) + 1
+                        self.dirty = True
+            games = self.data.get('games')
+            if games and now - self.t_game >= 5:
+                dt = min(15.0, now - self.t_game)
+                self.t_game = now
+                live = set(nm.lower() for _p, nm in C.find_pids(games))
+                self.live = live
+                if live:
+                    gs = self.data.setdefault('gsec', {}).setdefault(today_str(), {})
+                    for g in live:
+                        gs[g] = gs.get(g, 0) + dt
+                    self.dirty = True
+            elif not games:
+                self.live = set()
+            if now - self.t_cur >= 30:
+                self.t_cur = now
+                d = self.data.get('curfew')
+                if d and d.get('on'):
+                    n = datetime.datetime.now()
+                    nm_ = n.hour * 60 + n.minute
+                    s_, e_ = d['h'] * 60 + d['m'], d['eh'] * 60
+                    inwin = (nm_ >= s_ or nm_ < e_) if s_ > e_ else (s_ <= nm_ < e_ if s_ < e_ else False)
+                    if inwin and now - self.last_warn >= d.get('every', 10) * 60:
+                        self.last_warn = now
+                        self.play_warning()
+                        self.banner('الوقت اتأخر. روّح نام وكمّل بكرة بدماغ فايقة.')
+            if self.dirty and now - self.t_save >= 60:
+                self.t_save = now
+                self.dirty = False
+                self.save()
+        except Exception:
+            import traceback
+            C.log_crash(traceback.format_exc())
+        self.root.after(1000, self.bg)
+
+    def close(self):
+        try:
+            p = self.pages[self.idx(TimerPage)]
+            if p is not None:
+                p.apply_cfg()
+            n = self.pages[self.idx(NotesPage)]
+            if n is not None:
+                self.data['notes'] = n.t.get('1.0', 'end-1c')
+            self.save()
+        except Exception:
+            pass
+        self.root.destroy()
+
+    def run(self):
+        self.root.mainloop()
+
+
+def today_str():
+    return datetime.date.today().isoformat()
+
+
+def main():
+    page = 0
+    size = None
+    explicit = False
+    a = sys.argv[1:]
+    for i, x in enumerate(a):
+        try:
+            if x == '--page':
+                page = int(a[i + 1])
+                explicit = True
+            elif x == '--size':
+                size = tuple(int(v) for v in a[i + 1].split('x'))
+        except Exception:
+            pass
+    try:
+        App(page, size, splash=not explicit).run()
+    except Exception:
+        import traceback
+        C.log_crash(traceback.format_exc())
+        try:
+            mb.showerror('GOO', 'حصلت مشكلة. التفاصيل في crash.log جوه: %s' % C.DATA_DIR)
+        except Exception:
+            pass
+
+
+if __name__ == '__main__':
+    if len(sys.argv) > 1 and sys.argv[1] == '--selftest':
+        t, a = C.mem_info()
+        print('selftest ok', t > 0, len(C.list_processes()) > 0, len(PAGES))
+        sys.exit(0)
+    main()

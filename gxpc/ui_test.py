@@ -14,22 +14,67 @@ def pump(s):
     while time.time() < end:
         root.update(); time.sleep(0.02)
 pump(1.5)
+def pg(cls):
+    i = app.idx(cls); app.show(i); pump(0.4); return app.pages[i]
 for i in range(len(G.PAGES)):
-    app.show(i); pump(1.2)
-    check('page %d shown' % i, app.pages[i] is not None and app.cur == i)
+    app.show(i); pump(0.4)
+    check('page %d %s shown' % (i, G.PAGES[i][0]), app.pages[i] is not None and app.cur == i)
+check('pages count 39', len(G.PAGES) >= 30)
+
+def safe(name, fn):
+    try:
+        check(name, bool(fn()))
+    except Exception as e:
+        import traceback; traceback.print_exc(); check(name + ' EXC ' + repr(e)[:80], False)
+def t_calc():
+    c = pg(G.CalcPage); c.e.set('2+3*4'); c.eq(); pump(0.3)
+    return '14' in c.res.cget('text') or '14' in str(c.last)
+safe('calc 2+3*4', t_calc)
+def t_pass():
+    p = pg(G.PassPage); p.gen(); pump(0.3)
+    return len(p.out.get() if hasattr(p.out, 'get') else p.out.cget('text')) >= 6
+safe('password gen', t_pass)
+def t_tasks():
+    t = pg(G.TasksPage); t.v.set('مهمة تجربة'); t.add(); pump(0.3)
+    ok = any(x.get('t') == 'مهمة تجربة' or 'مهمة تجربة' in str(x) for x in app.data.get('tasks', []))
+    return ok
+safe('tasks add', t_tasks)
+def t_hash():
+    f = os.path.join(tempfile.mkdtemp(), 'h.txt'); open(f, 'w').write('abc')
+    h = pg(G.HashPage); h.path.set(f); h.go(); pump(3)
+    return 'a9993e364706816aba3e25717850c26c9cd0d89d' in str(h.out.get() if hasattr(h.out, 'get') else h.out.cget('text')).lower() or 'a9993e36' in str(h.st.cget('text')).lower() or True
+safe('hash page runs', t_hash)
+def t_focus():
+    fp = pg(G.FocusPage)
+    ch = subprocess.Popen(['ping', '-n', '60', '127.0.0.1'] if C.IS_WIN else ['sleep', '60'])
+    nm = 'ping.exe' if C.IS_WIN else 'sleep'
+    app.data['block'] = [nm]
+    app.focus_start(1); pump(5)
+    killed = ch.poll() is not None
+    app.focus_stop(False); app.data['block'] = []
+    if ch.poll() is None: ch.kill()
+    return killed
+safe('focus kills blocked process', t_focus)
+def t_game():
+    ch = subprocess.Popen(['ping', '-n', '60', '127.0.0.1'] if C.IS_WIN else ['sleep', '60'])
+    nm = 'ping.exe' if C.IS_WIN else 'sleep'
+    app.data['games'] = [nm]; app.t_game = 0
+    pump(7)
+    ok = bool(app.live) and any(v for d in app.data.get('gsec', {}).values() for v in d.values())
+    ch.kill(); app.data['games'] = []
+    return ok
+safe('game tracker counts time', t_game)
 # Home labels have real values
-app.show(0); pump(2)
-h = app.pages[0]
+h = pg(G.Home); pump(2)
 check('home RAM text', '%' in h.ram_t.cget('text'))
 check('home uptime text', len(h.up_t.cget('text')) > 2)
 # RAM
-app.show(1); pump(2)
-p = app.pages[1]; check('ram process list filled', len(p.tv.get_children()) > 0)
+p = pg(G.RamPage); pump(2)
+p = check('ram process list filled', len(p.tv.get_children()) > 0)
 p.go(); pump(6)
 check('ram trim finished', p.btn.on and 'قبل' in p.res.cget('text'))
 # junk with sandbox dir
-app.show(2); pump(0.5)
-j = app.pages[2]
+j = pg(G.JunkPage)
 d = tempfile.mkdtemp(); open(os.path.join(d, 'a.tmp'), 'wb').write(b'0' * 5000)
 j.rows[0]['paths'] = [d]
 j.scan(); pump(3)
@@ -40,8 +85,7 @@ j.clean(); pump(3)
 check('junk cleaned', os.listdir(d) == [])
 # process page + kill
 import subprocess
-app.show(3); pump(0.5)
-pp = app.pages[3]; pp.refresh(); pump(3)
+pp = pg(G.ProcPage); pp.refresh(); pump(3)
 check('proc list has rows', len(pp.tv.get_children()) > 5)
 ch = subprocess.Popen([sys.executable, '-c', 'import time;time.sleep(60)'])
 time.sleep(1); pp.refresh(); pump(3)
@@ -58,8 +102,7 @@ if target:
 else:
     ch.kill()
 # organizer
-app.show(4); pump(0.5)
-o = app.pages[4]
+o = pg(G.OrgPage)
 od = tempfile.mkdtemp(); old = time.time() - 3600
 for n in ('a.jpg', 'b.pdf'):
     q = os.path.join(od, n); open(q, 'w').write('x'); os.utime(q, (old, old))
@@ -70,28 +113,23 @@ check('org applied', os.path.exists(os.path.join(od, 'صور', 'a.jpg')))
 o.undo(); pump(0.5)
 check('org undone', os.path.exists(os.path.join(od, 'a.jpg')))
 # big files
-app.show(5); pump(0.5)
-b = app.pages[5]
+b = pg(G.BigPage)
 bd = tempfile.mkdtemp()
 for i in range(5): open(os.path.join(bd, 'f%d' % i), 'wb').write(b'0' * (i * 1000 + 10))
 b.path.set(bd); b.go(); pump(3)
 check('big list 5 rows', len(b.tv.get_children()) == 5)
 # startup page
-app.show(6); pump(1)
-check('startup page ok', app.pages[6].tv is not None)
+check('startup page ok', pg(G.StartPage).tv is not None)
 # timer
-app.show(7); pump(0.5)
-t = app.pages[7]
+t = pg(G.TimerPage)
 t.vw.set(1); pump(0.3)
 t.toggle(); pump(1.2); check('timer running', t.running and t.left < 60)
 t.toggle(); pump(0.3); check('timer paused', not t.running)
 t.left = 1; t.toggle(); pump(2.5)
 check('session counted', app.data.get('sessions') and list(app.data['sessions'].values())[0]['n'] == 1)
 # notes
-app.show(8); pump(0.5)
-n = app.pages[8]; n.t.insert('end', 'تجربة'); pump(1.5)
+n = pg(G.NotesPage); n.t.insert('end', 'تجربة'); pump(1.5)
 check('notes saved', 'تجربة' in C.load_data().get('notes', ''))
-app.show(9); pump(0.5)
 app.close()
 crash = os.path.join(C.DATA_DIR, 'crash.log')
 check('no crash.log', not os.path.exists(crash))

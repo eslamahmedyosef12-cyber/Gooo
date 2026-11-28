@@ -20,7 +20,7 @@ try:
 except Exception:
     winsound = None
 
-VERSION = '1.0.0'
+VERSION = '2.0.0'
 BG = '#0b0f1a'
 SIDE = '#0f1528'
 CARD = '#151c33'
@@ -235,8 +235,8 @@ class Home(Page):
         lbl(self.body, 'اختصارات سريعة', 12, TXT, True, bg=BG).pack(anchor='e', pady=(14, 6))
         row = tk.Frame(self.body, bg=BG)
         row.pack(fill='x')
-        for txt, idx in (('تنظيف الرام', 1), ('الملفات المؤقتة', 2), ('العمليات', 3), ('تايمر المذاكرة', 7)):
-            b = Btn(row, txt, lambda i=idx: app.show(i), CARD2, TXT, 11, pady=10)
+        for txt, cls in (('تنظيف الرام', RamPage), ('الملفات المؤقتة', JunkPage), ('العمليات', ProcPage), ('تايمر المذاكرة', TimerPage)):
+            b = Btn(row, txt, lambda c=cls: app.show(app.idx(c)), CARD2, TXT, 11, pady=10)
             b.pack(side='right', expand=True, fill='x', padx=4)
         self.job = None
 
@@ -368,6 +368,12 @@ class JunkPage(Page):
             tk.Checkbutton(f, text=label, variable=var, bg=CARD, fg=TXT, selectcolor=CARD2, activebackground=CARD,
                            activeforeground=TXT, font=(FONT, 11), anchor='e', highlightthickness=0, bd=0).pack(side='right')
             self.rows.append({'key': key, 'paths': paths, 'var': var, 'sz': sz, 'n': 0, 'size': 0})
+        rc = card(self.body)
+        rc.pack(fill='x', pady=(8, 0))
+        self.rb_lbl = lbl(rc, '...', 10, SUB)
+        self.rb_lbl.pack(side='left')
+        Btn(rc, 'إفراغ السلة', self.empty_rb, CARD2, TXT, 10, pady=4).pack(side='right', padx=(8, 0))
+        lbl(rc, 'سلة المحذوفات', 11, TXT).pack(side='right')
         self.total = lbl(self.body, 'اضغط فحص.', 14, TXT, True, bg=BG)
         self.total.pack(anchor='e', pady=(12, 4))
         self.msg = lbl(self.body, '', 10, SUB, bg=BG, justify='right', wraplength=700)
@@ -380,6 +386,22 @@ class JunkPage(Page):
         self.scan_btn = Btn(r, 'فحص', self.scan, ACC)
         self.scan_btn.pack(side='right')
         lbl(self.body, 'مش بنلمس ملفاتك الشخصية، ولا سلة المحذوفات، ولا التحميلات.', 9, SUB, bg=BG).pack(anchor='e', pady=(12, 0))
+
+    def on_show(self):
+        self.rb_refresh()
+
+    def rb_refresh(self):
+        r = C.recycle_info()
+        self.rb_lbl.config(text=('%d عنصر  ·  %s' % (r[1], C.fmt_size(r[0]))) if r else 'غير متاح')
+
+    def empty_rb(self):
+        r = C.recycle_info()
+        if not r or r[1] == 0:
+            mb.showinfo('GOO', 'السلة فاضية.')
+            return
+        if mb.askyesno('تأكيد', 'هتتمسح %d عنصر (%s) من السلة نهائي. متأكد؟' % (r[1], C.fmt_size(r[0]))):
+            C.recycle_empty()
+            self.rb_refresh()
 
     def scan(self):
         self.scan_btn.enable(False)
@@ -945,36 +967,1946 @@ class NotesPage(Page):
 
 class AboutPage(Page):
     title = 'عن البرنامج'
-    sub = 'أدوات GOO الذكية  ·  الإصدار %s' % VERSION
+    sub = 'أدوات GOO الذكية  ·  الإصدار %s  ·  أوفلاين بالكامل' % VERSION
 
     def __init__(self, app):
         Page.__init__(self, app)
         c = card(self.body)
         c.pack(fill='x')
-        for t, col, b in (('تطوير: المصري Goo', TXT, True),
-                          ('مجاني، بدون إعلانات وبدون إنترنت. كل الأدوات بتشتغل على جهازك بس.', SUB, False)):
-            lbl(c, t, 12, col, b, justify='right', wraplength=680).pack(anchor='e', pady=2)
+        lbl(c, 'تطوير: المصري Goo', 12, TXT, True, justify='right').pack(anchor='e', pady=2)
+        lbl(c, 'مجاني، بدون إعلانات وبدون إنترنت خالص. كل الأدوات بتشتغل على جهازك بس، وكل بياناتك محفوظة عندك.', 10, SUB, justify='right', wraplength=680).pack(anchor='e', pady=2)
         c2 = card(self.body)
         c2.pack(fill='x', pady=(10, 0))
-        lbl(c2, 'اللي كل أداة بتعمله فعلا', 12, TXT, True).pack(anchor='e', pady=(0, 6))
-        for t in ('تنظيف الرام: بيطلب من ويندوز يسترجع ذاكرة البرامج الخاملة. بيفيد لحظيا ومش دائم.',
-                  'الملفات المؤقتة: بيمسح مؤقتات ويندوز والمستخدم وكاش كروم بعد معاينة وتأكيد.',
-                  'العمليات: بيقفل البرامج اللي تختارها. برامج النظام محمية.',
-                  'المنظم: بينقل الملفات لفولدرات حسب النوع مع تراجع.',
-                  'أكبر الملفات وبدء التشغيل: عرض حقيقي وتحكم بعد تأكيد.',
-                  'مفيش حاجة هنا بتزود الفريمات أو بتسرّع المعالج. ده مش ممكن من برنامج عادي.'):
+        lbl(c2, 'ملاحظات صريحة', 12, TXT, True).pack(anchor='e', pady=(0, 6))
+        for t in ('تنظيف الرام بيفيد لحظيا لو الرام ممتلية، ومش حل دائم.',
+                  'مفيش حاجة هنا بتزود الفريمات أو بتسرّع المعالج. ده مش ممكن من برنامج عادي.',
+                  'وضع التركيز ومراقبة الألعاب ومنع السهر بيشتغلوا طول ما البرنامج مفتوح بس.',
+                  'مواقيت الصلاة بتتحسب فلكيا وتقريبية. اتأكد من التقويم الرسمي.',
+                  'تسجيل الصوت تجريبي ومحتاج مايك. بديله اختيار ملف WAV.',
+                  'أي حذف نهائي بيطلب تأكيد منك قبل التنفيذ.'):
             lbl(c2, t, 10, SUB, justify='right', wraplength=680).pack(anchor='e', pady=1)
         lbl(self.body, 'ملفاتك وإعداداتك بتتحفظ في: %s' % C.DATA_DIR, 9, SUB, bg=BG, justify='right', wraplength=700).pack(anchor='e', pady=(12, 0))
 
 
+# ================================================================ v2 pages
+def ent(parent, var=None, width=None, justify='right', **kw):
+    e = tk.Entry(parent, textvariable=var, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat',
+                 justify=justify, **kw)
+    if width:
+        e.config(width=width)
+    return e
+
+
+def chk(parent, text, var, bg=CARD, **kw):
+    return tk.Checkbutton(parent, text=text, variable=var, bg=bg, fg=TXT, selectcolor=CARD2, activebackground=bg,
+                          activeforeground=TXT, font=(FONT, 10), highlightthickness=0, bd=0, **kw)
+
+
+def combo(parent, values, var, width=18):
+    return ttk.Combobox(parent, values=values, textvariable=var, state='readonly', width=width, font=(FONT, 10), justify='right')
+
+
+def spin(parent, var, lo, hi, width=5, **kw):
+    return tk.Spinbox(parent, from_=lo, to=hi, width=width, textvariable=var, font=(FONT, 11), justify='center',
+                      bg=CARD2, fg=TXT, buttonbackground=CARD2, relief='flat', insertbackground=TXT, **kw)
+
+
+def open_loc(path):
+    try:
+        subprocess.Popen(['explorer', '/select,', os.path.normpath(path)])
+    except Exception:
+        pass
+
+
+class ScanPage(Page):
+    """Shared helpers for pages that scan folders in a background thread."""
+
+    def init_scan(self, default_path, btn_text='ابدأ الفحص'):
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        self.go_btn = Btn(r, btn_text, self.go, ACC)
+        self.go_btn.pack(side='left')
+        self.stop_btn = Btn(r, 'إيقاف', self.stop, CARD2, TXT, 10)
+        self.stop_btn.pack(side='left', padx=8)
+        self.stop_btn.enable(False)
+        Btn(r, 'اختيار فولدر', self.pick, CARD2, TXT, 10).pack(side='right')
+        self.path = tk.StringVar(value=default_path)
+        ent(r, self.path, justify='left').pack(side='right', fill='x', expand=True, ipady=6, padx=8)
+        self.status = lbl(self.body, '', 10, SUB, bg=BG)
+        self.status.pack(anchor='e', pady=(8, 4))
+        self.cancel = False
+        self.cnt = {'n': 0}
+        self.running = False
+
+    def pick(self):
+        d = fd.askdirectory(initialdir=self.path.get())
+        if d:
+            self.path.set(os.path.normpath(d))
+
+    def stop(self):
+        self.cancel = True
+
+    def begin(self):
+        self.cancel = False
+        self.cnt['n'] = 0
+        self.running = True
+        self.go_btn.enable(False)
+        self.stop_btn.enable(True)
+        self.status.config(text='بنفحص...', fg=WARN)
+        self.poll()
+
+    def poll(self):
+        if self.running:
+            self.status.config(text='بنفحص... %d ملف' % self.cnt['n'], fg=WARN)
+            self.after(300, self.poll)
+
+    def end(self):
+        self.running = False
+        self.go_btn.enable(True)
+        self.stop_btn.enable(False)
+
+    def prog(self, n):
+        self.cnt['n'] = n
+
+
+class FolderPage(ScanPage):
+    title = 'حجم الفولدرات'
+    sub = 'بتشوف أنهي فولدر واخد مساحة أكتر جوه المكان اللي تختاره.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.init_scan(os.path.expanduser('~'))
+        w, self.tv = mk_tree(self.body, ('pc', 'size', 'name'), ('النسبة', 'الحجم', 'الاسم'), (80, 110, 480), 13)
+        w.pack(fill='both', expand=True)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=(8, 0))
+        Btn(b, 'فتح', self.opn, CARD2, TXT, 10).pack(side='right')
+
+    def go(self):
+        root = self.path.get()
+        if not os.path.isdir(root):
+            mb.showwarning('GOO', 'المكان ده مش موجود.')
+            return
+        self.begin()
+        self.tv.delete(*self.tv.get_children())
+
+        def done(r):
+            self.end()
+            if r is None:
+                self.status.config(text='حصلت مشكلة', fg=BAD)
+                return
+            rows, tot = r
+            for sz, nm, isd in rows:
+                self.tv.insert('', 'end', values=('%d%%' % (100 * sz / tot if tot else 0), C.fmt_size(sz), ('[فولدر] ' if isd else '') + nm))
+            self.status.config(text='الإجمالي %s  ·  %d عنصر' % (C.fmt_size(tot), len(rows)) + ('  (اتوقف قبل ما يخلص)' if self.cancel else ''), fg=OK)
+        self.bg_task(lambda: C.folder_sizes(root, lambda: self.cancel, self.prog), done)
+
+    def opn(self):
+        s = self.tv.selection()
+        if s:
+            nm = self.tv.item(s[0], 'values')[2].replace('[فولدر] ', '')
+            try:
+                os.startfile(os.path.join(self.path.get(), nm))
+            except Exception:
+                pass
+
+
+class DupPage(ScanPage):
+    title = 'ملفات مكررة'
+    sub = 'بيدوّر على ملفات متطابقة بالبايت (الحجم ثم البصمة) عشان تمسح النسخ الزيادة. بتختار وتأكد، ومينفعش تمسح كل نسخ الملف.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.init_scan(C.user_downloads())
+        r2 = tk.Frame(self.body, bg=BG)
+        r2.pack(anchor='e')
+        self.mn = tk.StringVar(value='1')
+        spin(r2, self.mn, 0, 1000, 5).pack(side='right', padx=6)
+        lbl(r2, 'الحد الأدنى لحجم الملف (MB):', 10, SUB, bg=BG).pack(side='right')
+        w, self.tv = mk_tree(self.body, ('g', 'size', 'path'), ('مجموعة', 'الحجم', 'المسار'), (70, 90, 520), 10)
+        w.pack(fill='both', expand=True)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=(8, 0))
+        Btn(b, 'حذف المحدد', self.delete, BAD, size=10).pack(side='right', padx=(8, 0))
+        Btn(b, 'تحديد النسخ الزيادة', self.auto, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'فتح مكان الملف', self.opn, CARD2, TXT, 10).pack(side='right')
+
+    def go(self):
+        root = self.path.get()
+        if not os.path.isdir(root):
+            mb.showwarning('GOO', 'المكان ده مش موجود.')
+            return
+        try:
+            mn = int(max(0.001, float(C.to_western(self.mn.get()))) * 1048576)
+        except Exception:
+            mn = 1048576
+        self.begin()
+        self.tv.delete(*self.tv.get_children())
+
+        def done(groups):
+            self.end()
+            if groups is None:
+                self.status.config(text='حصلت مشكلة', fg=BAD)
+                return
+            waste = 0
+            for i, (s, ps) in enumerate(groups):
+                waste += s * (len(ps) - 1)
+                for p in ps:
+                    self.tv.insert('', 'end', values=(i + 1, C.fmt_size(s), p))
+            self.status.config(text=('لقينا %d مجموعة مكررة. المساحة الزيادة %s.' % (len(groups), C.fmt_size(waste))) if groups else 'مفيش ملفات مكررة بالحجم ده.', fg=OK if groups else SUB)
+        self.bg_task(lambda: C.find_duplicates(root, mn, lambda: self.cancel, self.prog), done)
+
+    def auto(self):
+        seen = set()
+        sel = []
+        for i in self.tv.get_children():
+            g = self.tv.item(i, 'values')[0]
+            if g in seen:
+                sel.append(i)
+            seen.add(g)
+        self.tv.selection_set(sel)
+
+    def delete(self):
+        sel = self.tv.selection()
+        if not sel:
+            return
+        tot = {}
+        pick = {}
+        for i in self.tv.get_children():
+            g = self.tv.item(i, 'values')[0]
+            tot[g] = tot.get(g, 0) + 1
+            if i in sel:
+                pick[g] = pick.get(g, 0) + 1
+        if any(pick.get(g, 0) >= n for g, n in tot.items()):
+            mb.showwarning('GOO', 'لازم تسيب نسخة واحدة على الأقل من كل ملف. شيل التحديد عن نسخة من كل مجموعة.')
+            return
+        if not mb.askyesno('حذف نهائي', 'هتتحذف %d ملف نهائي (مش هتروح السلة). متأكد؟' % len(sel)):
+            return
+        bad = 0
+        for i in list(sel):
+            p = self.tv.item(i, 'values')[2]
+            try:
+                os.remove(p)
+                self.tv.delete(i)
+            except Exception:
+                bad += 1
+        if bad:
+            mb.showwarning('GOO', 'مقدرناش نحذف %d ملف.' % bad)
+
+    def opn(self):
+        s = self.tv.selection()
+        if s:
+            open_loc(self.tv.item(s[0], 'values')[2])
+
+
+class EmptyPage(ScanPage):
+    title = 'فولدرات فاضية'
+    sub = 'بيدوّر على الفولدرات الفاضية خالص (حتى اللي جواها فولدرات فاضية بس) وتمسحها بتأكيد.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.init_scan(C.user_downloads())
+        w, self.tv = mk_tree(self.body, ('path',), ('المسار',), (700,), 13)
+        w.pack(fill='both', expand=True)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=(8, 0))
+        self.del_btn = Btn(b, 'حذف كل الفاضي', self.delete, BAD, size=10)
+        self.del_btn.pack(side='right')
+        self.del_btn.enable(False)
+        self.found = []
+
+    def go(self):
+        root = self.path.get()
+        if not os.path.isdir(root):
+            mb.showwarning('GOO', 'المكان ده مش موجود.')
+            return
+        self.begin()
+        self.tv.delete(*self.tv.get_children())
+
+        def done(r):
+            self.end()
+            self.found = r or []
+            for p in sorted(self.found):
+                self.tv.insert('', 'end', values=(p,))
+            self.status.config(text=('لقينا %d فولدر فاضي.' % len(self.found)) if self.found else 'مفيش فولدرات فاضية.', fg=OK if self.found else SUB)
+            self.del_btn.enable(bool(self.found))
+        self.bg_task(lambda: C.find_empty_dirs(root, lambda: self.cancel), done)
+
+    def delete(self):
+        if not self.found or not mb.askyesno('تأكيد', 'هتتحذف %d فولدر فاضي. متأكد؟' % len(self.found)):
+            return
+        ok, bad = C.remove_dirs(self.found)
+        self.status.config(text='اتحذف %d فولدر%s.' % (ok, ('، و %d فشل' % bad) if bad else ''), fg=OK)
+        self.tv.delete(*self.tv.get_children())
+        self.found = []
+        self.del_btn.enable(False)
+
+
+class RenamePage(Page):
+    title = 'إعادة تسمية جماعية'
+    sub = 'غيّر أسماء ملفات كتير مرة واحدة. الاسم الجديد بيظهر قدامك قبل التنفيذ، وفي زرار تراجع.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'اختيار ملفات', self.pick, ACC, size=10).pack(side='right')
+        self.info = lbl(r, 'لسه ماختارتش ملفات.', 10, SUB, bg=BG)
+        self.info.pack(side='right', padx=10)
+        c = card(self.body)
+        c.pack(fill='x', pady=8)
+        self.v = dict((k, tk.StringVar()) for k in ('find', 'repl', 'pre', 'suf'))
+        self.num = tk.IntVar(value=0)
+        self.nstart = tk.StringVar(value='1')
+        self.case = tk.StringVar(value='none')
+        g = tk.Frame(c, bg=CARD)
+        g.pack(fill='x')
+        for i, (k, t) in enumerate((('find', 'دوّر على'), ('repl', 'بدّله بـ'), ('pre', 'ضيف قبل الاسم'), ('suf', 'ضيف بعد الاسم'))):
+            f = tk.Frame(g, bg=CARD)
+            f.grid(row=i // 2, column=1 - i % 2, padx=8, pady=4, sticky='e')
+            ent(f, self.v[k], 18).pack(side='left', ipady=3)
+            lbl(f, t, 10, SUB).pack(side='left', padx=6)
+            self.v[k].trace('w', lambda *a: self.render())
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e', pady=(6, 0))
+        spin(f, self.nstart, 0, 9999, 5, command=self.render).pack(side='left')
+        self.nstart.trace('w', lambda *a: self.render())
+        chk(f, 'ترقيم تلقائي من', self.num, command=self.render).pack(side='left', padx=8)
+        for t, k in (('حروف كبيرة', 'upper'), ('حروف صغيرة', 'lower'), ('بدون تغيير', 'none')):
+            tk.Radiobutton(f, text=t, variable=self.case, value=k, bg=CARD, fg=TXT, selectcolor=CARD2, activebackground=CARD,
+                           activeforeground=TXT, font=(FONT, 10), highlightthickness=0, command=self.render).pack(side='left', padx=4)
+        w, self.tv = mk_tree(self.body, ('new', 'old'), ('الاسم الجديد', 'الاسم الحالي'), (300, 300), 8)
+        w.pack(fill='both', expand=True)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=(8, 0))
+        self.undo_btn = Btn(b, 'تراجع عن آخر تسمية', self.undo, CARD2, TXT, 10)
+        self.undo_btn.pack(side='right', padx=(8, 0))
+        self.apply_btn = Btn(b, 'تنفيذ التسمية', self.apply, OK, size=10)
+        self.apply_btn.pack(side='right')
+        self.apply_btn.enable(False)
+        self.files = []
+        self.pairs = []
+        self.undo_btn.enable(bool(app.data.get('last_ren')))
+
+    def pick(self):
+        fs = fd.askopenfilenames()
+        if fs:
+            self.set_files(list(fs))
+
+    def set_files(self, fs):
+        self.files = [os.path.normpath(f) for f in fs]
+        self.info.config(text='%d ملف' % len(self.files), fg=TXT)
+        self.render()
+
+    def render(self):
+        try:
+            n = int(C.to_western(self.nstart.get())) if self.num.get() else None
+        except Exception:
+            n = 0
+        cs = self.case.get()
+        self.pairs = C.plan_rename(self.files, self.v['find'].get(), self.v['repl'].get(), self.v['pre'].get(), self.v['suf'].get(),
+                                   n, None if cs == 'none' else cs)
+        self.tv.delete(*self.tv.get_children())
+        ch = 0
+        for s, d in self.pairs:
+            self.tv.insert('', 'end', values=(os.path.basename(d), os.path.basename(s)))
+            ch += (s != d)
+        self.apply_btn.enable(ch > 0)
+
+    def apply(self):
+        if not mb.askyesno('تأكيد', 'هنغيّر أسماء %d ملف. تقدر تتراجع بعدها. نكمل؟' % sum(1 for s, d in self.pairs if s != d)):
+            return
+        done, bad = C.apply_rename(self.pairs)
+        self.app.data['last_ren'] = [[a, b] for a, b in done]
+        self.app.save()
+        self.info.config(text='اتغيّر %d ملف%s.' % (len(done), ('، و %d اتخطى (اسم موجود أو غير صالح)' % bad) if bad else ''), fg=OK)
+        dm = dict(done)
+        self.files = [dm.get(s, s) for s, d in self.pairs]
+        self.render()
+        self.undo_btn.enable(bool(done))
+
+    def undo(self):
+        mv = self.app.data.get('last_ren') or []
+        if not mv:
+            return
+        ok, bad = C.undo_rename([(a, b) for a, b in mv])
+        self.app.data['last_ren'] = []
+        self.app.save()
+        self.info.config(text='اترجع %d ملف%s.' % (ok, ('، و %d مش موجود' % bad) if bad else ''), fg=OK)
+        self.undo_btn.enable(False)
+        self.files = [a for a, b in mv if os.path.exists(a)]
+        self.render()
+
+
+class HashPage(Page):
+    title = 'بصمة الملف (Hash)'
+    sub = 'احسب MD5 وSHA-1 وSHA-256 لأي ملف وتأكد إنه مش متعدّل أو إنه مطابق لنسخة تانية.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'اختيار ملف', self.pick, ACC, size=10).pack(side='right')
+        self.path = tk.StringVar()
+        ent(r, self.path, justify='left').pack(side='right', fill='x', expand=True, ipady=6, padx=8)
+        c = card(self.body)
+        c.pack(fill='x', pady=10)
+        self.out = {}
+        for k in ('md5', 'sha1', 'sha256'):
+            f = tk.Frame(c, bg=CARD)
+            f.pack(fill='x', pady=4)
+            v = tk.StringVar()
+            e = tk.Entry(f, textvariable=v, font=('Consolas', 10), bg=CARD2, fg=TXT, relief='flat', readonlybackground=CARD2,
+                         state='readonly', justify='left')
+            e.pack(side='right', fill='x', expand=True, ipady=4)
+            lbl(f, k.upper(), 10, SUB, width=8).pack(side='right')
+            Btn(f, 'نسخ', lambda v=v: self.app.copy(v.get()), CARD2, TXT, 9, padx=8, pady=3).pack(side='left', padx=(0, 6))
+            self.out[k] = v
+        self.st = lbl(self.body, '', 10, SUB, bg=BG)
+        self.st.pack(anchor='e')
+        c2 = card(self.body)
+        c2.pack(fill='x', pady=10)
+        lbl(c2, 'قارن مع بصمة عندك (الصقها هنا):', 10, SUB).pack(anchor='e')
+        self.cmp = tk.StringVar()
+        ent(c2, self.cmp, justify='left').pack(fill='x', ipady=5, pady=4)
+        self.cmp.trace('w', lambda *a: self.compare())
+        self.cres = lbl(c2, '', 12, TXT, True)
+        self.cres.pack(anchor='e')
+
+    def pick(self):
+        f = fd.askopenfilename()
+        if f:
+            self.path.set(os.path.normpath(f))
+            self.go()
+
+    def go(self):
+        p = self.path.get()
+        if not os.path.isfile(p):
+            self.st.config(text='الملف مش موجود.', fg=BAD)
+            return
+        self.st.config(text='بنحسب... (الملفات الكبيرة بتاخد وقت)', fg=WARN)
+        for v in self.out.values():
+            v.set('')
+
+        def done(h):
+            if not h:
+                self.st.config(text='معرفناش نقرا الملف.', fg=BAD)
+                return
+            for k, v in h.items():
+                self.out[k].set(v)
+            self.st.config(text='تمام. الحجم %s' % C.fmt_size(os.path.getsize(p)), fg=OK)
+            self.compare()
+        self.bg_task(lambda: C.file_hash(p), done)
+
+    def compare(self):
+        c = self.cmp.get().strip().lower().replace(' ', '')
+        if not c:
+            self.cres.config(text='')
+            return
+        if not self.out['md5'].get():
+            self.cres.config(text='اختار ملف الأول.', fg=SUB)
+            return
+        hit = [k for k, v in self.out.items() if v.get() == c]
+        self.cres.config(text=('مطابق (%s)' % hit[0].upper()) if hit else 'مش مطابق', fg=OK if hit else BAD)
+
+
+class PassPage(Page):
+    title = 'مولد كلمات السر'
+    sub = 'كلمات سر عشوائية قوية بتتولد على جهازك بس. مبتتحفظش في أي مكان.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.out = tk.StringVar()
+        e = tk.Entry(c, textvariable=self.out, font=('Consolas', 18, 'bold'), bg=CARD2, fg=OK, relief='flat', readonlybackground=CARD2,
+                     state='readonly', justify='center')
+        e.pack(fill='x', ipady=10)
+        self.str = lbl(c, '', 10, SUB)
+        self.str.pack(anchor='e', pady=(8, 0))
+        o = card(self.body)
+        o.pack(fill='x', pady=10)
+        f = tk.Frame(o, bg=CARD)
+        f.pack(anchor='e')
+        self.n = tk.StringVar(value='16')
+        spin(f, self.n, 4, 64, 5, command=self.gen).pack(side='left')
+        lbl(f, 'الطول', 10, SUB).pack(side='left', padx=8)
+        self.opt = dict((k, tk.IntVar(value=1)) for k in ('lower', 'upper', 'digits', 'symbols'))
+        for k, t in (('symbols', 'رموز'), ('digits', 'أرقام'), ('upper', 'حروف كبيرة'), ('lower', 'حروف صغيرة')):
+            chk(f, t, self.opt[k], command=self.gen).pack(side='left', padx=6)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e')
+        Btn(b, 'نسخ', lambda: self.app.copy(self.out.get()), CARD2, TXT, 11).pack(side='right', padx=(8, 0))
+        Btn(b, 'توليد جديدة', self.gen, ACC, size=12).pack(side='right')
+        self.gen()
+
+    def gen(self):
+        try:
+            n = int(C.to_western(self.n.get()))
+        except Exception:
+            n = 16
+        n = max(4, min(64, n))
+        pw, bits = C.gen_password(n, **dict((k, bool(v.get())) for k, v in self.opt.items()))
+        self.out.set(pw)
+        lvl = ('ضعيفة', BAD) if bits < 45 else ('متوسطة', WARN) if bits < 70 else ('قوية', OK) if bits < 110 else ('قوية جدا', OK)
+        self.str.config(text='القوة: %s  (حوالي %d بت)' % (lvl[0], bits), fg=lvl[1])
+
+
+class ShutPage(Page):
+    title = 'إيقاف الجهاز بموعد'
+    sub = 'اطفي الجهاز أو اعمله ريستارت بعد وقت معين، وتقدر تلغي قبل الموعد.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e')
+        self.act = tk.StringVar(value='off')
+        for t, k in (('ريستارت', 'restart'), ('إطفاء', 'off')):
+            tk.Radiobutton(f, text=t, variable=self.act, value=k, bg=CARD, fg=TXT, selectcolor=CARD2, activebackground=CARD,
+                           activeforeground=TXT, font=(FONT, 12), highlightthickness=0).pack(side='left', padx=10)
+        f2 = tk.Frame(c, bg=CARD)
+        f2.pack(anchor='e', pady=12)
+        self.mins = tk.StringVar(value='30')
+        spin(f2, self.mins, 1, 600, 6).pack(side='left')
+        lbl(f2, 'بعد كام دقيقة:', 11, SUB).pack(side='left', padx=8)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=12)
+        Btn(b, 'إلغاء الجدولة', self.abort, CARD2, TXT, 11).pack(side='right', padx=(8, 0))
+        Btn(b, 'ابدأ العد', self.start, BAD, size=12).pack(side='right')
+        self.st = lbl(self.body, '', 12, TXT, True, bg=BG)
+        self.st.pack(anchor='e')
+        lbl(self.body, 'بيستخدم أمر shutdown بتاع ويندوز نفسه. احفظ شغلك قبل الموعد، والإلغاء بيشتغل لحد آخر لحظة.', 9, SUB, bg=BG, wraplength=700, justify='right').pack(anchor='e', pady=8)
+
+    def start(self):
+        try:
+            m = int(C.to_western(self.mins.get()))
+        except Exception:
+            m = 30
+        m = max(1, min(600, m))
+        if not mb.askyesno('تأكيد', 'الجهاز هيتـ%s بعد %d دقيقة. تكمل؟' % ('عمله ريستارت' if self.act.get() == 'restart' else 'طفي', m)):
+            return
+        C.shutdown_abort()
+        r = C.shutdown_schedule(self.act.get(), m * 60)
+        if r == 0:
+            at = datetime.datetime.now() + datetime.timedelta(minutes=m)
+            self.st.config(text='مجدول الساعة %s' % at.strftime('%H:%M'), fg=WARN)
+        else:
+            self.st.config(text='مقدرناش نجدول (كود %s). جرب كمسؤول.' % r, fg=BAD)
+
+    def abort(self):
+        r = C.shutdown_abort()
+        self.st.config(text='اتلغت الجدولة.' if r == 0 else 'مفيش جدولة شغالة.', fg=OK if r == 0 else SUB)
+
+
+class TasksPage(Page):
+    title = 'المهام'
+    sub = 'قايمة مهام بسيطة بتتحفظ. دوس مرتين على مهمة عشان تعلّم عليها إنها خلصت.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'إضافة', self.add, ACC, size=10).pack(side='left')
+        self.v = tk.StringVar()
+        e = ent(r, self.v)
+        e.pack(side='right', fill='x', expand=True, ipady=6, padx=(10, 0))
+        e.bind('<Return>', lambda ev: self.add())
+        w, self.tv = mk_tree(self.body, ('s', 't'), ('الحالة', 'المهمة'), (80, 600), 12, ['center', 'e'])
+        w.pack(fill='both', expand=True, pady=8)
+        self.tv.bind('<Double-1>', lambda e: self.toggle())
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e')
+        Btn(b, 'مسح المنتهي', self.clear, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'حذف المحدد', self.dele, BAD, size=10).pack(side='right', padx=(8, 0))
+        Btn(b, 'خلصت / رجّع', self.toggle, OK, size=10).pack(side='right')
+        self.cnt = lbl(self.body, '', 10, SUB, bg=BG)
+        self.cnt.pack(anchor='e', pady=(6, 0))
+        self.items = app.data.setdefault('tasks', [])
+        self.fill()
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        for i, t in enumerate(self.items):
+            self.tv.insert('', 'end', iid=str(i), values=('تم' if t['d'] else '', t['t']))
+        d = sum(1 for t in self.items if t['d'])
+        self.cnt.config(text='%d مهمة  ·  خلص %d' % (len(self.items), d))
+
+    def add(self):
+        t = self.v.get().strip()
+        if t:
+            self.items.append({'t': t, 'd': False})
+            self.v.set('')
+            self.app.save()
+            self.fill()
+
+    def toggle(self):
+        for s in self.tv.selection():
+            self.items[int(s)]['d'] = not self.items[int(s)]['d']
+        self.app.save()
+        self.fill()
+
+    def dele(self):
+        sel = set(int(s) for s in self.tv.selection())
+        self.items[:] = [t for i, t in enumerate(self.items) if i not in sel]
+        self.app.save()
+        self.fill()
+
+    def clear(self):
+        self.items[:] = [t for t in self.items if not t['d']]
+        self.app.save()
+        self.fill()
+
+
+def fmt_sw(t):
+    t = max(0.0, t)
+    h, r = divmod(int(t), 3600)
+    m, s = divmod(r, 60)
+    tenth = int((t - int(t)) * 10)
+    return ('%d:%02d:%02d.%d' % (h, m, s, tenth)) if h else ('%02d:%02d.%d' % (m, s, tenth))
+
+
+class StopPage(Page):
+    title = 'ساعة إيقاف وعد تنازلي'
+    sub = 'ساعة إيقاف بلفّات، وعد تنازلي بصوت في الآخر.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        row = tk.Frame(self.body, bg=BG)
+        row.pack(fill='both', expand=True)
+        a = card(row)
+        a.pack(side='right', fill='both', expand=True, padx=(10, 0))
+        lbl(a, 'ساعة الإيقاف', 12, TXT, True).pack(anchor='e')
+        self.sw = lbl(a, '00:00.0', 34, ACC2, True)
+        self.sw.pack(pady=10)
+        bf = tk.Frame(a, bg=CARD)
+        bf.pack()
+        self.lap_b = Btn(bf, 'لفّة', self.lap, CARD2, TXT, 10)
+        self.lap_b.pack(side='left', padx=3)
+        Btn(bf, 'تصفير', self.sw_reset, CARD2, TXT, 10).pack(side='left', padx=3)
+        self.sw_b = Btn(bf, 'ابدأ', self.sw_toggle, ACC, size=11)
+        self.sw_b.pack(side='left', padx=3)
+        self.laps = tk.Listbox(a, height=7, bg=CARD2, fg=TXT, font=(FONT, 10), relief='flat', highlightthickness=0, justify='center')
+        self.laps.pack(fill='x', pady=(10, 0))
+        b = card(row)
+        b.pack(side='right', fill='both', expand=True)
+        lbl(b, 'العد التنازلي', 12, TXT, True).pack(anchor='e')
+        self.cd = lbl(b, '05:00', 34, OK, True)
+        self.cd.pack(pady=10)
+        f = tk.Frame(b, bg=CARD)
+        f.pack()
+        self.cm = tk.StringVar(value='5')
+        self.cs = tk.StringVar(value='0')
+        spin(f, self.cs, 0, 59, 4).pack(side='left')
+        lbl(f, 'ث', 10, SUB).pack(side='left', padx=(2, 10))
+        spin(f, self.cm, 0, 999, 5).pack(side='left')
+        lbl(f, 'د', 10, SUB).pack(side='left', padx=2)
+        bf2 = tk.Frame(b, bg=CARD)
+        bf2.pack(pady=10)
+        Btn(bf2, 'تصفير', self.cd_reset, CARD2, TXT, 10).pack(side='left', padx=3)
+        self.cd_b = Btn(bf2, 'ابدأ', self.cd_toggle, ACC, size=11)
+        self.cd_b.pack(side='left', padx=3)
+        self.msg = lbl(b, '', 11, WARN, True)
+        self.msg.pack()
+        self.sw_run = False
+        self.sw_acc = 0.0
+        self.sw_t0 = 0.0
+        self.sw_last = 0.0
+        self.cd_run = False
+        self.cd_left = 300.0
+        self.cd_end = 0.0
+
+    def sw_now(self):
+        return self.sw_acc + ((time.time() - self.sw_t0) if self.sw_run else 0)
+
+    def sw_toggle(self):
+        if self.sw_run:
+            self.sw_acc += time.time() - self.sw_t0
+            self.sw_run = False
+            self.sw_b.config(text='كمّل')
+        else:
+            self.sw_t0 = time.time()
+            self.sw_run = True
+            self.sw_b.config(text='إيقاف')
+            self.sw_tick()
+
+    def sw_tick(self):
+        if self.sw_run:
+            self.sw.config(text=fmt_sw(self.sw_now()))
+            self.after(50, self.sw_tick)
+
+    def lap(self):
+        t = self.sw_now()
+        if t > 0:
+            self.laps.insert(0, 'لفّة %d:   %s     (+%s)' % (self.laps.size() + 1, fmt_sw(t), fmt_sw(t - self.sw_last)))
+            self.sw_last = t
+
+    def sw_reset(self):
+        self.sw_run = False
+        self.sw_acc = self.sw_last = 0.0
+        self.sw.config(text='00:00.0')
+        self.sw_b.config(text='ابدأ')
+        self.laps.delete(0, 'end')
+
+    def cd_set(self):
+        try:
+            return int(C.to_western(self.cm.get())) * 60 + int(C.to_western(self.cs.get()))
+        except Exception:
+            return 300
+
+    def cd_show(self, t):
+        t = max(0, int(round(t)))
+        self.cd.config(text=('%02d:%02d' % divmod(t, 60)) if t < 3600 else '%d:%02d:%02d' % (t // 3600, t % 3600 // 60, t % 60))
+
+    def cd_toggle(self):
+        if self.cd_run:
+            self.cd_left = max(0, self.cd_end - time.time())
+            self.cd_run = False
+            self.cd_b.config(text='كمّل')
+        else:
+            if self.cd_b.cget('text') == 'ابدأ':
+                self.cd_left = float(self.cd_set())
+            if self.cd_left <= 0:
+                return
+            self.msg.config(text='')
+            self.cd_end = time.time() + self.cd_left
+            self.cd_run = True
+            self.cd_b.config(text='إيقاف مؤقت')
+            self.cd_tick()
+
+    def cd_tick(self):
+        if not self.cd_run:
+            return
+        left = self.cd_end - time.time()
+        self.cd_show(left)
+        if left <= 0:
+            self.cd_run = False
+            self.cd_b.config(text='ابدأ')
+            self.msg.config(text='خلص الوقت!')
+            beep('work')
+            self.app.root.bell()
+            return
+        self.after(200, self.cd_tick)
+
+    def cd_reset(self):
+        self.cd_run = False
+        self.cd_left = float(self.cd_set())
+        self.cd_show(self.cd_left)
+        self.cd_b.config(text='ابدأ')
+        self.msg.config(text='')
+
+
+class CalcPage(Page):
+    title = 'الآلة الحاسبة'
+    sub = 'اكتب العملية واضغط Enter. بتفهم الأرقام العربي والإنجليزي، والأقواس، والنسبة %، والأُس ^، وsqrt وsin وcos وtan وlog وln وpi.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.v = tk.StringVar()
+        e = tk.Entry(c, textvariable=self.v, font=('Consolas', 18), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', justify='left')
+        e.pack(fill='x', ipady=8)
+        e.bind('<Return>', lambda ev: self.eq())
+        self.e = e
+        self.res = lbl(c, '= 0', 24, OK, True)
+        self.res.pack(anchor='e', pady=(8, 0))
+        pad = tk.Frame(self.body, bg=BG)
+        pad.pack(pady=10)
+        keys = ['7', '8', '9', '÷', '(', '4', '5', '6', '×', ')', '1', '2', '3', '-', '^', '0', '.', '%', '+', 'sqrt(']
+        for i, k in enumerate(keys):
+            Btn(pad, k, lambda k=k: self.ins(k), CARD2, TXT, 12, padx=14, pady=8, width=3).grid(row=i // 5, column=i % 5, padx=3, pady=3)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack()
+        Btn(b, 'مسح الكل', self.clr, CARD2, TXT, 10).pack(side='left', padx=4)
+        Btn(b, 'حذف حرف', self.back, CARD2, TXT, 10).pack(side='left', padx=4)
+        Btn(b, 'نسخ النتيجة', lambda: self.app.copy(self.last), CARD2, TXT, 10).pack(side='left', padx=4)
+        Btn(b, '=', self.eq, ACC, size=12, padx=30).pack(side='left', padx=4)
+        self.hist = tk.Listbox(self.body, height=4, bg=CARD, fg=SUB, font=('Consolas', 10), relief='flat', highlightthickness=0)
+        self.hist.pack(fill='x', pady=(10, 0))
+        self.last = '0'
+        self.v.trace('w', lambda *a: self.live())
+
+    def ins(self, k):
+        self.e.insert('end', k)
+        self.e.focus_set()
+
+    def clr(self):
+        self.v.set('')
+
+    def back(self):
+        self.v.set(self.v.get()[:-1])
+
+    def live(self):
+        try:
+            self.res.config(text='= ' + C.fmt_num(C.calc_eval(self.v.get())), fg=OK)
+        except Exception:
+            self.res.config(text='= ...' if self.v.get().strip() else '= 0', fg=SUB)
+
+    def eq(self):
+        try:
+            r = C.fmt_num(C.calc_eval(self.v.get()))
+        except ZeroDivisionError:
+            self.res.config(text='مينفعش القسمة على صفر', fg=BAD)
+            return
+        except Exception:
+            self.res.config(text='العملية مش صحيحة', fg=BAD)
+            return
+        self.hist.insert(0, '%s = %s' % (self.v.get(), r))
+        self.last = r
+        self.v.set(r)
+        self.e.icursor('end')
+
+
+class UnitsPage(Page):
+    title = 'محوّل الوحدات'
+    sub = 'طول ووزن وحجم بيانات ووقت وسرعة ومساحة وحرارة. النتيجة بتتحدث وإنت بتكتب.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.cat = tk.StringVar(value='الطول')
+        f0 = tk.Frame(c, bg=CARD)
+        f0.pack(anchor='e')
+        cb = combo(f0, list(C.UNITS.keys()), self.cat, 16)
+        cb.pack(side='left')
+        lbl(f0, 'النوع', 10, SUB).pack(side='left', padx=8)
+        cb.bind('<<ComboboxSelected>>', lambda e: self.reset_units())
+        f1 = tk.Frame(c, bg=CARD)
+        f1.pack(anchor='e', pady=12)
+        self.fr = tk.StringVar()
+        self.to = tk.StringVar()
+        self.val = tk.StringVar(value='1')
+        self.fc = combo(f1, [], self.to, 16)
+        self.fc.pack(side='left')
+        lbl(f1, 'إلى', 10, SUB).pack(side='left', padx=8)
+        self.tc = combo(f1, [], self.fr, 16)
+        self.tc.pack(side='left')
+        ent(f1, self.val, 12, justify='center').pack(side='left', padx=8, ipady=3)
+        lbl(f1, 'من', 10, SUB).pack(side='left')
+        self.out = lbl(c, '', 22, OK, True)
+        self.out.pack(anchor='e', pady=(6, 0))
+        for v in (self.val, self.fr, self.to):
+            v.trace('w', lambda *a: self.calc())
+        self.reset_units()
+
+    def reset_units(self):
+        names = [n for n, _f in C.UNITS[self.cat.get()]]
+        self.tc.config(values=names)
+        self.fc.config(values=names)
+        self.fr.set(names[0])
+        self.to.set(names[2] if self.cat.get() == 'الطول' else names[min(1, len(names) - 1)])
+        self.calc()
+
+    def calc(self):
+        try:
+            v = float(C.to_western(self.val.get()).replace(',', '.'))
+            r = C.convert(self.cat.get(), self.fr.get(), self.to.get(), v)
+            self.out.config(text='%s  =  %s' % (self.val.get(), C.fmt_num(float('%.10g' % r))), fg=OK)
+        except Exception:
+            self.out.config(text='اكتب رقم صحيح', fg=SUB)
+
+
+class TextPage(Page):
+    title = 'أدوات النصوص'
+    sub = 'عدّاد كلمات وحروف، وتحويل الأرقام، وحذف التشكيل، وحذف الأسطر المكررة، وترتيب الأسطر.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        w = tk.Frame(self.body, bg=CARD)
+        w.pack(fill='both', expand=True)
+        self.t = tk.Text(w, font=(FONT, 12), bg=CARD, fg=TXT, insertbackground=TXT, relief='flat', wrap='word', padx=10, pady=8, undo=True, height=8)
+        sb = ttk.Scrollbar(w, orient='vertical', command=self.t.yview, style='G.Vertical.TScrollbar')
+        self.t.configure(yscrollcommand=sb.set)
+        sb.pack(side='left', fill='y')
+        self.t.pack(side='right', fill='both', expand=True)
+        self.t.bind('<<Modified>>', self.mod)
+        self.st = lbl(self.body, '', 10, SUB, bg=BG)
+        self.st.pack(anchor='e', pady=6)
+        fr = tk.Frame(self.body, bg=BG)
+        fr.pack(anchor='e')
+        ops = (('أرقام عربية ← إنجليزية', C.to_western), ('أرقام إنجليزية ← عربية', C.to_hindi),
+               ('حذف التشكيل', C.strip_tashkeel), ('حذف الأسطر المكررة', C.dedupe_lines),
+               ('ترتيب الأسطر', lambda s: '\n'.join(sorted(s.split('\n'), key=lambda x: x.strip().lower()))),
+               ('حروف إنجليزية كبيرة', str.upper), ('حروف إنجليزية صغيرة', str.lower))
+        for i, (t, fn) in enumerate(ops):
+            Btn(fr, t, lambda fn=fn: self.apply(fn), CARD2, TXT, 9, padx=8, pady=5).grid(row=i // 4, column=3 - i % 4, padx=3, pady=3)
+        fr2 = tk.Frame(self.body, bg=BG)
+        fr2.pack(anchor='e', pady=(6, 0))
+        Btn(fr2, 'مسح', lambda: self.t.delete('1.0', 'end'), CARD2, TXT, 9).pack(side='right', padx=3)
+        Btn(fr2, 'نسخ الكل', lambda: self.app.copy(self.t.get('1.0', 'end-1c')), ACC, size=9).pack(side='right', padx=3)
+        self.stats()
+
+    def mod(self, e=None):
+        if not self.t.edit_modified():
+            return
+        self.t.edit_modified(False)
+        self.stats()
+
+    def stats(self):
+        s = C.text_stats(self.t.get('1.0', 'end-1c'))
+        self.st.config(text='%d كلمة  ·  %d حرف (%d بدون مسافات)  ·  %d سطر  ·  قراءة حوالي %.1f دقيقة' % (s['words'], s['chars'], s['nospace'], s['lines'], s['minutes']))
+
+    def apply(self, fn):
+        s = self.t.get('1.0', 'end-1c')
+        self.t.delete('1.0', 'end')
+        self.t.insert('1.0', fn(s))
+        self.stats()
+
+
+class DatePage(Page):
+    title = 'حاسبة التاريخ'
+    sub = 'الفرق بين تاريخين، العمر بالظبط، وإضافة أو طرح أيام. اكتب التاريخ كده: 28/11/2026.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e')
+        self.a = tk.StringVar(value='')
+        self.b = tk.StringVar(value=datetime.date.today().strftime('%d/%m/%Y'))
+        ent(f, self.b, 14, justify='center').pack(side='left', ipady=4)
+        lbl(f, 'إلى تاريخ', 10, SUB).pack(side='left', padx=8)
+        ent(f, self.a, 14, justify='center').pack(side='left', ipady=4)
+        lbl(f, 'من تاريخ (أو تاريخ الميلاد)', 10, SUB).pack(side='left', padx=8)
+        self.r1 = lbl(c, 'اكتب التاريخ الأول.', 12, TXT, justify='right', wraplength=700)
+        self.r1.pack(anchor='e', pady=(10, 0))
+        c2 = card(self.body)
+        c2.pack(fill='x', pady=10)
+        f2 = tk.Frame(c2, bg=CARD)
+        f2.pack(anchor='e')
+        self.d0 = tk.StringVar(value=datetime.date.today().strftime('%d/%m/%Y'))
+        self.n = tk.StringVar(value='30')
+        ent(f2, self.n, 8, justify='center').pack(side='left', ipady=4)
+        lbl(f2, 'يوم (سالب للطرح)  +', 10, SUB).pack(side='left', padx=8)
+        ent(f2, self.d0, 14, justify='center').pack(side='left', ipady=4)
+        lbl(f2, 'ابدأ من', 10, SUB).pack(side='left', padx=8)
+        self.r2 = lbl(c2, '', 12, TXT, justify='right')
+        self.r2.pack(anchor='e', pady=(10, 0))
+        for v in (self.a, self.b):
+            v.trace('w', lambda *x: self.calc1())
+        for v in (self.d0, self.n):
+            v.trace('w', lambda *x: self.calc2())
+        self.calc2()
+
+    def calc1(self):
+        try:
+            a = C.parse_date(self.a.get())
+            b = C.parse_date(self.b.get())
+        except Exception:
+            self.r1.config(text='اكتب التواريخ بشكل صحيح (يوم/شهر/سنة).', fg=SUB)
+            return
+        y, m, d = C.ymd_diff(a, b)
+        days = abs((b - a).days)
+        self.r1.config(text='الفرق: %d سنة و %d شهر و %d يوم\nإجمالي الأيام: %d  ·  الأسابيع: %.1f  ·  الساعات: %d\nيوم %s و يوم %s' % (
+            y, m, d, days, days / 7.0, days * 24, C.AR_DAYS[a.weekday()], C.AR_DAYS[b.weekday()]), fg=OK)
+
+    def calc2(self):
+        try:
+            d = C.parse_date(self.d0.get())
+            r = d + datetime.timedelta(days=int(C.to_western(self.n.get())))
+            self.r2.config(text='النتيجة: %s  (يوم %s)' % (r.strftime('%d/%m/%Y'), C.AR_DAYS[r.weekday()]), fg=OK)
+        except Exception:
+            self.r2.config(text='...', fg=SUB)
+
+
+class SysPage(Page):
+    title = 'معلومات الجهاز'
+    sub = 'مواصفات وحالة جهازك الحقيقية. تقدر تنسخها كلها.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.c = card(self.body)
+        self.c.pack(fill='x')
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=10)
+        Btn(b, 'تحديث', self.fill, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'نسخ الكل', self.copy_all, ACC, size=10).pack(side='right')
+        self.rows = []
+
+    def on_show(self):
+        self.fill()
+
+    def fill(self):
+        for w in self.c.winfo_children():
+            w.destroy()
+        self.rows = C.sysinfo((self.root.winfo_screenwidth(), self.root.winfo_screenheight()))
+        for k, v in self.rows:
+            f = tk.Frame(self.c, bg=CARD)
+            f.pack(fill='x', pady=3)
+            lbl(f, v, 10, TXT, justify='left', wraplength=520).pack(side='left')
+            lbl(f, k, 10, SUB).pack(side='right')
+
+    def copy_all(self):
+        self.app.copy('\n'.join('%s: %s' % r for r in self.rows))
+
+
+class ZipPage(Page):
+    title = 'ضغط وفك ZIP'
+    sub = 'اضغط فولدر أو ملف في ZIP، أو فك أي ZIP لمكان جنب الملف. شغال أوفلاين.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        a = card(self.body)
+        a.pack(fill='x')
+        lbl(a, 'ضغط', 12, TXT, True).pack(anchor='e')
+        r = tk.Frame(a, bg=CARD)
+        r.pack(fill='x', pady=6)
+        Btn(r, 'ملف', lambda: self.pk(False), CARD2, TXT, 10).pack(side='right', padx=(6, 0))
+        Btn(r, 'فولدر', lambda: self.pk(True), CARD2, TXT, 10).pack(side='right')
+        self.src = tk.StringVar()
+        ent(r, self.src, justify='left').pack(side='right', fill='x', expand=True, ipady=5, padx=8)
+        self.zb = Btn(a, 'اضغط', self.zip, ACC, size=11)
+        self.zb.pack(anchor='e')
+        b = card(self.body)
+        b.pack(fill='x', pady=10)
+        lbl(b, 'فك الضغط', 12, TXT, True).pack(anchor='e')
+        r2 = tk.Frame(b, bg=CARD)
+        r2.pack(fill='x', pady=6)
+        Btn(r2, 'اختيار ZIP', self.pz, CARD2, TXT, 10).pack(side='right')
+        self.zp = tk.StringVar()
+        ent(r2, self.zp, justify='left').pack(side='right', fill='x', expand=True, ipady=5, padx=8)
+        self.ub = Btn(b, 'فك الضغط (جنب الملف)', self.unzip, ACC, size=11)
+        self.ub.pack(anchor='e')
+        self.st = lbl(self.body, '', 11, SUB, bg=BG, justify='right', wraplength=700)
+        self.st.pack(anchor='e')
+
+    def pk(self, folder):
+        p = fd.askdirectory() if folder else fd.askopenfilename()
+        if p:
+            self.src.set(os.path.normpath(p))
+
+    def pz(self):
+        p = fd.askopenfilename(filetypes=[('ZIP', '*.zip'), ('كل الملفات', '*.*')])
+        if p:
+            self.zp.set(os.path.normpath(p))
+
+    def zip(self):
+        s = self.src.get()
+        if not os.path.exists(s):
+            self.st.config(text='اختار ملف أو فولدر الأول.', fg=BAD)
+            return
+        base = os.path.splitext(s)[0] if os.path.isfile(s) else s.rstrip('\\/')
+        dst = base + '.zip'
+        i = 2
+        while os.path.exists(dst):
+            dst = '%s (%d).zip' % (base, i)
+            i += 1
+        self.zb.enable(False)
+        self.st.config(text='بنضغط...', fg=WARN)
+
+        def done(r):
+            self.zb.enable(True)
+            if r is None:
+                self.st.config(text='حصلت مشكلة في الضغط.', fg=BAD)
+                return
+            self.st.config(text='اتضغط %d ملف (%s) في:\n%s  (%s)' % (r[0], C.fmt_size(r[1]), dst, C.fmt_size(os.path.getsize(dst))), fg=OK)
+        self.bg_task(lambda: C.zip_folder(s, dst), done)
+
+    def unzip(self):
+        z = self.zp.get()
+        if not os.path.isfile(z):
+            self.st.config(text='اختار ملف ZIP الأول.', fg=BAD)
+            return
+        dest = os.path.splitext(z)[0]
+        if os.path.exists(dest):
+            i = 2
+            while os.path.exists('%s (%d)' % (dest, i)):
+                i += 1
+            dest = '%s (%d)' % (dest, i)
+        self.ub.enable(False)
+        self.st.config(text='بنفك...', fg=WARN)
+
+        def done(r):
+            self.ub.enable(True)
+            if r is None:
+                self.st.config(text='الملف ده مش ZIP سليم.', fg=BAD)
+                return
+            self.st.config(text='اتفك %d ملف في:\n%s%s' % (r[0], dest, ('  (اتخطى %d)' % r[1]) if r[1] else ''), fg=OK)
+        self.bg_task(lambda: C.unzip_to(z, dest), done)
+
+
+class SvcPage(Page):
+    title = 'خدمات ويندوز'
+    sub = 'عرض كل الخدمات وحالتها ونوع تشغيلها. للعرض بس عشان تعرف إيه اللي شغال، والتعديل من أداة ويندوز نفسها.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'تحديث', self.load, ACC, size=10).pack(side='left')
+        Btn(r, 'فتح services.msc', self.msc, CARD2, TXT, 10).pack(side='left', padx=8)
+        self.q = tk.StringVar()
+        self.only = tk.IntVar(value=0)
+        chk(r, 'الشغالة بس', self.only, bg=BG, command=self.fill).pack(side='left', padx=8)
+        ent(r, self.q, 24).pack(side='right', ipady=4)
+        lbl(r, 'بحث:', 10, SUB, bg=BG).pack(side='right', padx=6)
+        self.q.trace('w', lambda *a: self.fill())
+        w, self.tv = mk_tree(self.body, ('st', 'start', 'disp', 'name'), ('الحالة', 'التشغيل', 'الاسم المعروض', 'اسم الخدمة'), (80, 80, 330, 190), 14, ['center', 'center', 'e', 'e'])
+        w.pack(fill='both', expand=True, pady=8)
+        self.info = lbl(self.body, '', 10, SUB, bg=BG)
+        self.info.pack(anchor='e')
+        self.svcs = []
+        self.loaded = False
+
+    def on_show(self):
+        if not self.loaded:
+            self.load()
+
+    def msc(self):
+        try:
+            os.startfile('services.msc')
+        except Exception:
+            pass
+
+    def load(self):
+        self.info.config(text='بنقرا الخدمات...', fg=WARN)
+
+        def done(r):
+            self.loaded = True
+            self.svcs = r or []
+            self.fill()
+        self.bg_task(C.list_services, done)
+
+    def fill(self):
+        q = self.q.get().strip().lower()
+        self.tv.delete(*self.tv.get_children())
+        stn = {'running': 'شغال', 'stopped': 'واقف', 'other': '...'}
+        sn = {'auto': 'تلقائي', 'manual': 'يدوي', 'disabled': 'معطل', 'boot': 'إقلاع', 'system': 'نظام', 'other': '-'}
+        n = 0
+        for name, disp, st, start in self.svcs:
+            if self.only.get() and st != 'running':
+                continue
+            if q and q not in name.lower() and q not in disp.lower():
+                continue
+            self.tv.insert('', 'end', values=(stn[st], sn[start], disp, name))
+            n += 1
+        run = sum(1 for s in self.svcs if s[2] == 'running')
+        self.info.config(text='%d خدمة معروضة من %d  ·  الشغال منهم %d' % (n, len(self.svcs), run), fg=SUB)
+
+
+class ClipPage(Page):
+    title = 'سجل الحافظة'
+    sub = 'بيسجل النصوص اللي بتنسخها (Ctrl+C) عشان ترجع لأي واحد. النص بس، وطول ما البرنامج مفتوح، ومبيتحفظش على الهارد.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.lb = tk.Listbox(self.body, bg=CARD, fg=TXT, font=(FONT, 11), relief='flat', highlightthickness=0, selectbackground=ACC,
+                             activestyle='none')
+        self.lb.pack(fill='both', expand=True)
+        self.lb.bind('<Double-1>', lambda e: self.back())
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=8)
+        Btn(b, 'مسح السجل', self.clear, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'حذف المحدد', self.dele, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'نسخ المحدد تاني', self.back, ACC, size=10).pack(side='right')
+        self.info = lbl(self.body, 'دوس مرتين على أي عنصر عشان ينسخ تاني.', 10, SUB, bg=BG)
+        self.info.pack(anchor='e')
+        self.items = []
+        self.last = None
+        self.watch()
+
+    def watch(self):
+        try:
+            t = self.root.clipboard_get()
+        except Exception:
+            t = None
+        if t and t != self.last:
+            self.last = t
+            if t in self.items:
+                self.items.remove(t)
+            self.items.insert(0, t)
+            del self.items[40:]
+            self.fill()
+        self.after(1000, self.watch)
+
+    def fill(self):
+        self.lb.delete(0, 'end')
+        for t in self.items:
+            self.lb.insert('end', ' '.join(t.split())[:110])
+
+    def back(self):
+        s = self.lb.curselection()
+        if s:
+            t = self.items[s[0]]
+            self.last = t
+            self.root.clipboard_clear()
+            self.root.clipboard_append(t)
+            self.info.config(text='اتنسخ تاني.', fg=OK)
+
+    def dele(self):
+        for i in reversed(self.lb.curselection()):
+            del self.items[i]
+        self.fill()
+
+    def clear(self):
+        self.items = []
+        self.fill()
+
+
+class SearchPage(ScanPage):
+    title = 'بحث عن ملفات'
+    sub = 'دوّر بالاسم أو النوع أو الحجم أو آخر تعديل جوه فولدر أو قرص.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        drs = C.fixed_drives()
+        self.init_scan(drs[0][0] if drs else C.user_downloads(), 'بحث')
+        f = tk.Frame(self.body, bg=BG)
+        f.pack(anchor='e')
+        self.nm = tk.StringVar()
+        self.ex = tk.StringVar()
+        self.sz = tk.StringVar(value='0')
+        self.dy = tk.StringVar(value='0')
+        for var, t, w_ in ((self.dy, 'آخر تعديل خلال (يوم، 0 = أي وقت)', 5), (self.sz, 'أصغر حجم MB', 5), (self.ex, 'النوع (مثال: pdf,jpg)', 14), (self.nm, 'جزء من الاسم', 16)):
+            ent(f, var, w_, justify='center').pack(side='left', ipady=3, padx=(0, 4))
+            lbl(f, t, 9, SUB, bg=BG).pack(side='left', padx=(0, 10))
+        w, self.tv = mk_tree(self.body, ('size', 'date', 'path'), ('الحجم', 'آخر تعديل', 'المسار'), (90, 130, 460), 10)
+        w.pack(fill='both', expand=True, pady=(6, 0))
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e', pady=(8, 0))
+        Btn(b, 'فتح مكان الملف', self.opn, CARD2, TXT, 10).pack(side='right')
+
+    def go(self):
+        root = self.path.get()
+        if not os.path.isdir(root):
+            mb.showwarning('GOO', 'المكان ده مش موجود.')
+            return
+        try:
+            mn = int(float(C.to_western(self.sz.get())) * 1048576)
+            dy = int(float(C.to_western(self.dy.get())))
+        except Exception:
+            mn = dy = 0
+        nm, ex = self.nm.get(), self.ex.get()
+        self.begin()
+        self.tv.delete(*self.tv.get_children())
+
+        def done(r):
+            self.end()
+            if r is None:
+                self.status.config(text='حصلت مشكلة', fg=BAD)
+                return
+            res, n = r
+            for sz, mt, p in res:
+                self.tv.insert('', 'end', values=(C.fmt_size(sz), time.strftime('%Y-%m-%d %H:%M', time.localtime(mt)), p))
+            self.status.config(text='لقينا %d ملف من %d اتفحص%s.' % (len(res), n, ' (أول 500 بس)' if len(res) >= 500 else ''), fg=OK if res else SUB)
+        self.bg_task(lambda: C.search_files(root, nm, ex, mn, dy, lambda: self.cancel, 500, self.prog), done)
+
+    def opn(self):
+        s = self.tv.selection()
+        if s:
+            open_loc(self.tv.item(s[0], 'values')[2])
+
+
+class ExamPage(Page):
+    title = 'عدّاد الامتحانات'
+    sub = 'ضيف امتحاناتك أو أي مواعيد مهمة وشوف باقي كام يوم. بتتحفظ.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'إضافة', self.add, ACC, size=10).pack(side='left')
+        self.d = tk.StringVar()
+        self.n = tk.StringVar()
+        ent(r, self.d, 12, justify='center').pack(side='left', padx=8, ipady=5)
+        lbl(r, 'التاريخ (يوم/شهر/سنة)', 9, SUB, bg=BG).pack(side='left')
+        ent(r, self.n).pack(side='right', fill='x', expand=True, ipady=5, padx=(0, 8))
+        w, self.tv = mk_tree(self.body, ('left', 'date', 'name'), ('باقي', 'التاريخ', 'الاسم'), (130, 110, 400), 11, ['center', 'center', 'e'])
+        w.pack(fill='both', expand=True, pady=8)
+        Btn(self.body, 'حذف المحدد', self.dele, BAD, size=10).pack(anchor='e')
+        self.items = app.data.setdefault('exams', [])
+        self.fill()
+
+    def on_show(self):
+        self.fill()
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        td = datetime.date.today()
+        rows = []
+        for i, e in enumerate(self.items):
+            try:
+                d = C.parse_date(e['d'])
+            except Exception:
+                continue
+            rows.append(((d - td).days, i, d, e['n']))
+        rows.sort()
+        for days, i, d, n in rows:
+            t = 'النهاردة!' if days == 0 else ('فات من %d يوم' % -days) if days < 0 else 'باقي %d يوم' % days
+            self.tv.insert('', 'end', iid=str(i), values=(t, d.strftime('%d/%m/%Y'), n))
+
+    def add(self):
+        try:
+            d = C.parse_date(self.d.get())
+        except Exception:
+            mb.showwarning('GOO', 'اكتب التاريخ كده: 28/11/2026')
+            return
+        n = self.n.get().strip() or 'موعد'
+        self.items.append({'n': n, 'd': d.strftime('%d/%m/%Y')})
+        self.n.set('')
+        self.d.set('')
+        self.app.save()
+        self.fill()
+
+    def dele(self):
+        sel = set(int(s) for s in self.tv.selection())
+        self.items[:] = [e for i, e in enumerate(self.items) if i not in sel]
+        self.app.save()
+        self.fill()
+
+
+class GpaPage(Page):
+    title = 'حاسبة المعدل (GPA)'
+    sub = 'اكتب كل مادة وساعاتها ونقاطها حسب نظام كليتك. المعدل = مجموع (الساعات × النقاط) ÷ مجموع الساعات.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'إضافة', self.add, ACC, size=10).pack(side='left')
+        self.n = tk.StringVar()
+        self.h = tk.StringVar(value='3')
+        self.p = tk.StringVar(value='4')
+        ent(r, self.p, 5, justify='center').pack(side='left', padx=(8, 2), ipady=5)
+        lbl(r, 'النقاط', 9, SUB, bg=BG).pack(side='left')
+        ent(r, self.h, 5, justify='center').pack(side='left', padx=(8, 2), ipady=5)
+        lbl(r, 'الساعات', 9, SUB, bg=BG).pack(side='left')
+        ent(r, self.n).pack(side='right', fill='x', expand=True, ipady=5, padx=(0, 8))
+        w, self.tv = mk_tree(self.body, ('p', 'h', 'n'), ('النقاط', 'الساعات', 'المادة'), (90, 90, 400), 10, ['center', 'center', 'e'])
+        w.pack(fill='both', expand=True, pady=8)
+        self.res = lbl(self.body, '', 18, OK, True, bg=BG)
+        self.res.pack(anchor='e')
+        Btn(self.body, 'حذف المحدد', self.dele, BAD, size=10).pack(anchor='e', pady=6)
+        self.items = app.data.setdefault('gpa', [])
+        self.fill()
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        th = tp = 0.0
+        for i, c in enumerate(self.items):
+            self.tv.insert('', 'end', iid=str(i), values=(C.fmt_num(c['p']), C.fmt_num(c['h']), c['n']))
+            th += c['h']
+            tp += c['h'] * c['p']
+        self.res.config(text=('المعدل: %.2f  (من %s ساعة)' % (tp / th, C.fmt_num(th))) if th else 'ضيف مواد وهيتحسب المعدل.', fg=OK if th else SUB)
+
+    def add(self):
+        try:
+            h = float(C.to_western(self.h.get()))
+            p = float(C.to_western(self.p.get()))
+            if h <= 0 or p < 0:
+                raise ValueError('neg')
+        except Exception:
+            mb.showwarning('GOO', 'الساعات لازم تكون رقم أكبر من صفر، والنقاط رقم.')
+            return
+        self.items.append({'n': self.n.get().strip() or 'مادة', 'h': h, 'p': p})
+        self.n.set('')
+        self.app.save()
+        self.fill()
+
+    def dele(self):
+        sel = set(int(s) for s in self.tv.selection())
+        self.items[:] = [c for i, c in enumerate(self.items) if i not in sel]
+        self.app.save()
+        self.fill()
+
+
+class PrayerPage(Page):
+    title = 'مواقيت الصلاة'
+    sub = 'بتتحسب فلكيا على جهازك من خط الطول والعرض (طريقة الهيئة المصرية: الفجر 19.5 والعشاء 17.5). تقريبية، وممكن تفرق دقيقة أو اتنين عن التقويم الرسمي.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e')
+        self.city = tk.StringVar(value=app.data.get('city', 'القاهرة'))
+        cb = combo(f, [x[0] for x in C.CITIES], self.city, 14)
+        cb.pack(side='left')
+        lbl(f, 'المدينة', 10, SUB).pack(side='left', padx=8)
+        cb.bind('<<ComboboxSelected>>', lambda e: self.pick())
+        self.lat = tk.StringVar()
+        self.lon = tk.StringVar()
+        ent(f, self.lon, 9, justify='center').pack(side='left', padx=(10, 2), ipady=3)
+        lbl(f, 'طول', 9, SUB).pack(side='left')
+        ent(f, self.lat, 9, justify='center').pack(side='left', padx=(10, 2), ipady=3)
+        lbl(f, 'عرض', 9, SUB).pack(side='left')
+        for v in (self.lat, self.lon):
+            v.trace('w', lambda *a: self.calc())
+        self.nxt = lbl(self.body, '', 16, ACC, True, bg=BG)
+        self.nxt.pack(anchor='e', pady=(12, 4))
+        self.tbl = card(self.body)
+        self.tbl.pack(fill='x')
+        self.vals = {}
+        for k, t in (('fajr', 'الفجر'), ('sunrise', 'الشروق'), ('dhuhr', 'الظهر'), ('asr', 'العصر'), ('sunset', 'المغرب'), ('isha', 'العشاء')):
+            r = tk.Frame(self.tbl, bg=CARD)
+            r.pack(fill='x', pady=3)
+            v = lbl(r, '--:--', 14, TXT, True)
+            v.pack(side='left')
+            lbl(r, t, 13, SUB).pack(side='right')
+            self.vals[k] = v
+        self.tzl = lbl(self.body, '', 9, SUB, bg=BG)
+        self.tzl.pack(anchor='e', pady=6)
+        self.times = {}
+        self.pick()
+        self.tick()
+
+    def pick(self):
+        for n, la, lo in C.CITIES:
+            if n == self.city.get():
+                self.lat.set('%.4f' % la)
+                self.lon.set('%.4f' % lo)
+        self.app.data['city'] = self.city.get()
+
+    def calc(self):
+        try:
+            la, lo = float(self.lat.get()), float(self.lon.get())
+            tz = C.local_tz_hours()
+            self.times = C.prayer_times(datetime.date.today(), la, lo, tz)
+        except Exception:
+            self.times = {}
+        for k, v in self.vals.items():
+            v.config(text=C.hm(self.times[k]) if self.times else '--:--')
+        self.tzl.config(text='فرق التوقيت المستخدم من ويندوز: GMT%+g' % C.local_tz_hours())
+        self.show_next()
+
+    def show_next(self):
+        if not self.times:
+            self.nxt.config(text='')
+            return
+        now = datetime.datetime.now()
+        h = now.hour + now.minute / 60.0 + now.second / 3600.0
+        for k, t in (('fajr', 'الفجر'), ('dhuhr', 'الظهر'), ('asr', 'العصر'), ('sunset', 'المغرب'), ('isha', 'العشاء')):
+            if self.times[k] > h:
+                m = int((self.times[k] - h) * 60)
+                self.nxt.config(text='الصلاة الجاية: %s بعد %d س %d د' % (t, m // 60, m % 60))
+                return
+        self.nxt.config(text='خلصت صلوات النهاردة. الفجر بكرة بإذن الله.')
+
+    def tick(self):
+        self.calc()
+        self.after(30000, self.tick)
+
+
+class LaunchPage(Page):
+    title = 'اختصاراتي'
+    sub = 'ضيف برامج وفولدرات وملفات بتفتحها كتير وافتحها بضغطة. بتتحفظ.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e')
+        Btn(b, 'إضافة فولدر', lambda: self.add(True), CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'إضافة ملف / برنامج', lambda: self.add(False), ACC, size=10).pack(side='right')
+        w, self.tv = mk_tree(self.body, ('p', 'n'), ('المسار', 'الاسم'), (420, 200), 12)
+        w.pack(fill='both', expand=True, pady=8)
+        self.tv.bind('<Double-1>', lambda e: self.opn())
+        b2 = tk.Frame(self.body, bg=BG)
+        b2.pack(anchor='e')
+        Btn(b2, 'حذف من القايمة', self.dele, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b2, 'افتح', self.opn, OK, size=10).pack(side='right')
+        self.items = app.data.setdefault('launch', [])
+        self.fill()
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        for i, it in enumerate(self.items):
+            self.tv.insert('', 'end', iid=str(i), values=(it['p'], it['n']))
+
+    def add(self, folder):
+        p = fd.askdirectory() if folder else fd.askopenfilename()
+        if p:
+            p = os.path.normpath(p)
+            self.items.append({'n': os.path.basename(p) or p, 'p': p})
+            self.app.save()
+            self.fill()
+
+    def opn(self):
+        s = self.tv.selection()
+        if s:
+            p = self.items[int(s[0])]['p']
+            try:
+                os.startfile(p)
+            except Exception:
+                mb.showwarning('GOO', 'مقدرناش نفتحه. اتأكد إنه لسه موجود.')
+
+    def dele(self):
+        sel = set(int(s) for s in self.tv.selection())
+        self.items[:] = [c for i, c in enumerate(self.items) if i not in sel]
+        self.app.save()
+        self.fill()
+
+
+class GamePage(Page):
+    title = 'مراقبة الألعاب'
+    sub = 'اختار لعبة أو برنامج وهيتسجل وقت تشغيله لوحده طول ما أدوات GOO مفتوحة. بيقيس مدة تشغيل البرنامج بس، مش الأداء ولا الفريمات.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'تتبّع', self.add, ACC, size=10).pack(side='left')
+        Btn(r, 'تحديث القايمة', self.refresh_names, CARD2, TXT, 10).pack(side='left', padx=8)
+        self.v = tk.StringVar()
+        self.cb = ttk.Combobox(r, textvariable=self.v, values=[], width=30, font=(FONT, 10), justify='left')
+        self.cb.pack(side='right')
+        lbl(r, 'اسم البرنامج (مثال: game.exe):', 10, SUB, bg=BG).pack(side='right', padx=8)
+        w, self.tv = mk_tree(self.body, ('tot', 'wk', 'td', 'live', 'n'), ('الإجمالي', '7 أيام', 'النهاردة', 'الآن', 'البرنامج'), (90, 90, 90, 70, 250), 10, ['center', 'center', 'center', 'center', 'e'])
+        w.pack(fill='both', expand=True, pady=8)
+        b = tk.Frame(self.body, bg=BG)
+        b.pack(anchor='e')
+        Btn(b, 'تصفير السجل', self.reset, CARD2, TXT, 10).pack(side='right', padx=(8, 0))
+        Btn(b, 'إلغاء تتبع المحدد', self.dele, BAD, size=10).pack(side='right')
+        self.refresh_names()
+
+    def on_show(self):
+        self.fill()
+        self.after(5000, self.auto_refresh)
+
+    def auto_refresh(self):
+        if self.app.cur == self.app.idx(GamePage):
+            self.fill()
+            self.after(5000, self.auto_refresh)
+
+    def refresh_names(self):
+        self.bg_task(C.running_names, lambda r: self.cb.config(values=r or []))
+
+    def add(self):
+        n = self.v.get().strip().lower()
+        if n:
+            if not n.endswith('.exe'):
+                n += '.exe'
+            if n not in self.app.data.setdefault('games', []):
+                self.app.data['games'].append(n)
+                self.app.save()
+            self.fill()
+
+    def dele(self):
+        sel = [self.tv.item(s, 'values')[4] for s in self.tv.selection()]
+        self.app.data['games'] = [g for g in self.app.data.get('games', []) if g not in sel]
+        self.app.save()
+        self.fill()
+
+    def reset(self):
+        if mb.askyesno('تأكيد', 'هيتمسح سجل وقت التشغيل كله. متأكد؟'):
+            self.app.data['gsec'] = {}
+            self.app.save()
+            self.fill()
+
+    def fill(self):
+        d = self.app.data
+        gs = d.get('gsec', {})
+        td = datetime.date.today()
+        days = [(td - datetime.timedelta(days=i)).isoformat() for i in range(7)]
+        self.tv.delete(*self.tv.get_children())
+        for g in d.get('games', []):
+            tot = sum(v.get(g, 0) for v in gs.values())
+            wk = sum(gs.get(x, {}).get(g, 0) for x in days)
+            t0 = gs.get(td.isoformat(), {}).get(g, 0)
+            self.tv.insert('', 'end', values=('%d د' % (tot // 60), '%d د' % (wk // 60), '%d د' % (t0 // 60), 'شغال' if g in self.app.live else '', g))
+
+
+class FocusPage(Page):
+    title = 'وضع التركيز'
+    sub = 'بيقفل البرامج اللي إنت اخترتها (ألعاب أو غيرها) طول مدة المذاكرة. اختياري بالكامل، وزرار الخروج موجود دايما.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.big = lbl(c, 'وضع التركيز مقفول', 18, TXT, True)
+        self.big.pack(anchor='e')
+        self.st = lbl(c, '', 10, SUB, justify='right')
+        self.st.pack(anchor='e', pady=(4, 8))
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e')
+        self.go_b = Btn(f, 'ابدأ التركيز', self.start, ACC, size=12)
+        self.go_b.pack(side='left')
+        self.exit_b = Btn(f, 'خروج الآن', self.exit, BAD, size=12)
+        self.exit_b.pack(side='left', padx=8)
+        self.exit_b.enable(False)
+        self.mins = tk.StringVar(value='25')
+        spin(f, self.mins, 1, 600, 5).pack(side='left', padx=(16, 4))
+        lbl(f, 'دقيقة', 10, SUB).pack(side='left')
+        lbl(self.body, 'البرامج اللي هتتقفل لو اتفتحت أثناء التركيز', 11, TXT, True, bg=BG).pack(anchor='e', pady=(12, 4))
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'إضافة', self.add, CARD2, TXT, 10).pack(side='left')
+        Btn(r, 'تحديث', self.refresh_names, CARD2, TXT, 10).pack(side='left', padx=6)
+        self.v = tk.StringVar()
+        self.cb = ttk.Combobox(r, textvariable=self.v, values=[], width=30, font=(FONT, 10), justify='left')
+        self.cb.pack(side='right')
+        w, self.tv = mk_tree(self.body, ('n',), ('البرنامج',), (400,), 6)
+        w.pack(fill='both', expand=True, pady=6)
+        Btn(self.body, 'حذف المحدد', self.dele, CARD2, TXT, 10).pack(anchor='e')
+        lbl(self.body, 'ملحوظة: القفل بيقفل البرنامج على طول من غير تحذير، فمتحطش برامج فيها شغل مش متسيف. برامج النظام محمية ومش بتتقفل.', 9, SUB, bg=BG, wraplength=700, justify='right').pack(anchor='e', pady=6)
+        self.refresh_names()
+        self.fill()
+
+    def on_show(self):
+        self.refresh_ui()
+
+    def refresh_names(self):
+        self.bg_task(C.running_names, lambda r: self.cb.config(values=r or []))
+
+    def fill(self):
+        self.tv.delete(*self.tv.get_children())
+        for n in self.app.data.setdefault('block', []):
+            self.tv.insert('', 'end', values=(n,))
+
+    def add(self):
+        n = self.v.get().strip().lower()
+        if not n:
+            return
+        if not n.endswith('.exe'):
+            n += '.exe'
+        if C.is_protected(n, 1000):
+            mb.showinfo('GOO', 'ده برنامج نظام ومحمي.')
+            return
+        if n not in self.app.data['block']:
+            self.app.data['block'].append(n)
+            self.app.save()
+            self.fill()
+
+    def dele(self):
+        sel = [self.tv.item(s, 'values')[0] for s in self.tv.selection()]
+        self.app.data['block'] = [b for b in self.app.data['block'] if b not in sel]
+        self.app.save()
+        self.fill()
+
+    def start(self):
+        try:
+            m = max(1, min(600, int(C.to_western(self.mins.get()))))
+        except Exception:
+            m = 25
+        if not self.app.data.get('block') and not mb.askyesno('GOO', 'مفيش برامج في القايمة. تبدأ التركيز كعدّاد وقت بس؟'):
+            return
+        self.app.focus_start(m)
+        self.refresh_ui()
+
+    def exit(self):
+        self.app.focus_stop(False)
+        self.refresh_ui()
+
+    def refresh_ui(self):
+        f = self.app.focus
+        on = f['on']
+        self.go_b.enable(not on)
+        self.exit_b.enable(on)
+        if on:
+            left = max(0, int(f['end'] - time.time()))
+            self.big.config(text='تركيز شغال  %02d:%02d' % divmod(left, 60), fg=ACC)
+            self.st.config(text='اتقفل %d برنامج لحد دلوقتي.' % f['killed'])
+            if self.app.cur == self.app.idx(FocusPage):
+                self.after(1000, self.refresh_ui)
+        else:
+            self.big.config(text='وضع التركيز مقفول', fg=TXT)
+            self.st.config(text=f.get('msg', ''))
+
+
+class CurfewPage(Page):
+    title = 'منع السهر والتنبيهات'
+    sub = 'بيفكّرك بالنوم بعد الميعاد اللي تحدده بصوت وتنبيه على الشاشة. تذكير بس، مبيقفلش الجهاز ولا بيمنعك.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        d = app.data.setdefault('curfew', {'on': False, 'h': 0, 'm': 0, 'eh': 5, 'every': 10})
+        c = card(self.body)
+        c.pack(fill='x')
+        self.on = tk.IntVar(value=1 if d['on'] else 0)
+        chk(c, 'شغّل التذكير', self.on, command=self.save).pack(anchor='e')
+        f = tk.Frame(c, bg=CARD)
+        f.pack(anchor='e', pady=8)
+        self.h = tk.StringVar(value=str(d['h']))
+        self.m = tk.StringVar(value=str(d['m']))
+        self.eh = tk.StringVar(value=str(d['eh']))
+        self.ev = tk.StringVar(value=str(d['every']))
+        spin(f, self.ev, 1, 120, 4, command=self.save).pack(side='left')
+        lbl(f, 'كرّر كل (دقيقة)', 10, SUB).pack(side='left', padx=(4, 16))
+        spin(f, self.eh, 0, 23, 4, command=self.save).pack(side='left')
+        lbl(f, 'لحد الساعة', 10, SUB).pack(side='left', padx=(4, 16))
+        spin(f, self.m, 0, 59, 4, command=self.save).pack(side='left')
+        lbl(f, ':', 12, SUB).pack(side='left')
+        spin(f, self.h, 0, 23, 4, command=self.save).pack(side='left')
+        lbl(f, 'ابدأ من الساعة (24 ساعة)', 10, SUB).pack(side='left', padx=4)
+        for v in (self.h, self.m, self.eh, self.ev):
+            v.trace('w', lambda *a: self.save())
+        self.cs = lbl(c, '', 10, SUB)
+        self.cs.pack(anchor='e')
+        s = card(self.body)
+        s.pack(fill='x', pady=10)
+        lbl(s, 'صوت التنبيه', 12, TXT, True).pack(anchor='e')
+        self.wl = lbl(s, '', 10, SUB, justify='right', wraplength=640)
+        self.wl.pack(anchor='e', pady=4)
+        r = tk.Frame(s, bg=CARD)
+        r.pack(anchor='e')
+        Btn(r, 'تجربة', self.test, CARD2, TXT, 10).pack(side='right', padx=(6, 0))
+        Btn(r, 'رجّع الافتراضي', self.default, CARD2, TXT, 10).pack(side='right', padx=(6, 0))
+        self.rec_b = Btn(r, 'سجّل صوتك (تجريبي)', self.rec, CARD2, TXT, 10)
+        self.rec_b.pack(side='right', padx=(6, 0))
+        Btn(r, 'اختيار ملف WAV', self.pick, ACC, size=10).pack(side='right')
+        lbl(s, 'التسجيل محتاج مايك شغال. لو مفيش مايك هيقولك. تقدر بدل كده تختار أي ملف WAV عندك.', 9, SUB, wraplength=640, justify='right').pack(anchor='e', pady=(6, 0))
+        s2 = card(self.body)
+        s2.pack(fill='x')
+        lbl(s2, 'صوت فتح البرنامج (اختياري)', 12, TXT, True).pack(anchor='e')
+        self.ol = lbl(s2, '', 10, SUB, justify='right', wraplength=640)
+        self.ol.pack(anchor='e', pady=4)
+        r2 = tk.Frame(s2, bg=CARD)
+        r2.pack(anchor='e')
+        Btn(r2, 'إلغاء', self.open_clear, CARD2, TXT, 10).pack(side='right', padx=(6, 0))
+        Btn(r2, 'اختيار ملف WAV', self.open_pick, ACC, size=10).pack(side='right')
+        self.recording = False
+        self.show()
+
+    def save(self):
+        d = self.app.data['curfew']
+        try:
+            d['on'] = bool(self.on.get())
+            d['h'] = max(0, min(23, int(C.to_western(self.h.get()))))
+            d['m'] = max(0, min(59, int(C.to_western(self.m.get()))))
+            d['eh'] = max(0, min(23, int(C.to_western(self.eh.get()))))
+            d['every'] = max(1, min(120, int(C.to_western(self.ev.get()))))
+        except Exception:
+            return
+        self.app.save()
+        self.cs.config(text=('شغال: من %02d:%02d لحد %02d:00 كل %d دقيقة.' % (d['h'], d['m'], d['eh'], d['every'])) if d['on'] else 'مقفول.')
+
+    def show(self):
+        d = self.app.data
+        w = d.get('warn_wav')
+        self.wl.config(text=('ملف: ' + w) if w and os.path.exists(w) else 'الصوت الافتراضي (صافرة قصيرة).')
+        o = d.get('open_wav')
+        self.ol.config(text=('ملف: ' + o) if o and os.path.exists(o) else 'مفيش صوت عند الفتح.')
+        self.save()
+
+    def pick(self):
+        p = fd.askopenfilename(filetypes=[('WAV', '*.wav')])
+        if p:
+            self.app.data['warn_wav'] = os.path.normpath(p)
+            self.show()
+
+    def default(self):
+        self.app.data.pop('warn_wav', None)
+        self.show()
+
+    def test(self):
+        self.app.play_warning()
+
+    def rec(self):
+        if not self.recording:
+            if C.rec_start():
+                self.recording = True
+                self.rec_b.config(text='إيقاف وحفظ')
+            else:
+                mb.showwarning('GOO', 'مفيش مايك شغال على الجهاز ده، أو ويندوز رفض التسجيل. اختار ملف WAV بدل كده.')
+        else:
+            self.recording = False
+            self.rec_b.config(text='سجّل صوتك (تجريبي)')
+            p = os.path.join(C.DATA_DIR, 'warning.wav')
+            if C.rec_stop(p):
+                self.app.data['warn_wav'] = p
+                self.show()
+            else:
+                mb.showwarning('GOO', 'التسجيل معملش ملف. جرب تاني أو اختار WAV.')
+
+    def open_pick(self):
+        p = fd.askopenfilename(filetypes=[('WAV', '*.wav')])
+        if p:
+            self.app.data['open_wav'] = os.path.normpath(p)
+            self.show()
+
+    def open_clear(self):
+        self.app.data.pop('open_wav', None)
+        self.show()
+
+
+class PointsPage(Page):
+    title = 'النقاط والسلسلة'
+    sub = 'النقاط بتتحسب من شغلك الفعلي: جلسات المذاكرة ووقت التركيز. مفيش نقاط ببلاش.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.pts = lbl(c, '0', 40, ACC, True)
+        self.pts.pack()
+        self.lv = lbl(c, '', 12, TXT)
+        self.lv.pack()
+        self.bar = Bar(c, h=14)
+        self.bar.pack(fill='x', pady=8)
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x', pady=10)
+        self.s1 = card(r)
+        self.s1.pack(side='right', fill='both', expand=True, padx=(8, 0))
+        self.s2 = card(r)
+        self.s2.pack(side='right', fill='both', expand=True)
+        self.streak = lbl(self.s1, '', 20, OK, True)
+        self.streak.pack()
+        lbl(self.s1, 'أيام متتالية', 10, SUB).pack()
+        self.best = lbl(self.s2, '', 20, WARN, True)
+        self.best.pack()
+        lbl(self.s2, 'أطول سلسلة', 10, SUB).pack()
+        self.det = lbl(self.body, '', 10, SUB, bg=BG, justify='right', wraplength=700)
+        self.det.pack(anchor='e')
+        lbl(self.body, 'القاعدة: 10 نقاط لكل جلسة مذاكرة كاملة، و1 نقطة لكل 5 دقايق وضع تركيز. اليوم بيتحسب في السلسلة لو فيه جلسة أو 10 دقايق تركيز على الأقل.', 9, SUB, bg=BG, wraplength=700, justify='right').pack(anchor='e', pady=8)
+
+    def on_show(self):
+        a = self.app
+        s = a.data.get('sessions', {})
+        f = a.data.get('focus', {})
+        n = sum(v.get('n', 0) for v in s.values())
+        fm = int(sum(f.values()))
+        pts = n * 10 + fm // 5
+        self.pts.config(text=str(pts))
+        self.lv.config(text='المستوى %d  ·  فاضل %d نقطة للمستوى الجاي' % (pts // 100 + 1, 100 - pts % 100))
+        self.bar.set(pts % 100)
+        st, best = a.streaks()
+        self.streak.config(text=str(st))
+        self.best.config(text=str(best))
+        self.det.config(text='%d جلسة مذاكرة  ·  %d دقيقة تركيز' % (n, fm))
+        if best > a.data.get('best_streak', 0):
+            a.data['best_streak'] = best
+            a.save()
+
+
+class KeyPage(Page):
+    title = 'اختبار الكيبورد والماوس'
+    sub = 'اضغط أي زرار وشوف هل بيتسجل. مفيد تتأكد إن كل أزرار الكيبورد والماوس شغالة.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='x')
+        self.k = lbl(c, '...', 40, ACC, True)
+        self.k.pack()
+        self.d = lbl(c, 'اضغط أي زرار (وانت واقف على الصفحة دي).', 10, SUB)
+        self.d.pack()
+        m = card(self.body)
+        m.pack(fill='x', pady=10)
+        self.m = lbl(m, 'جرب أزرار الماوس والعجلة فوق المربع ده.', 11, SUB)
+        self.m.pack()
+        self.area = tk.Frame(m, bg=CARD2, height=90, cursor='hand2')
+        self.area.pack(fill='x', pady=8)
+        names = {1: 'زرار الماوس الشمال', 2: 'زرار الماوس الأوسط', 3: 'زرار الماوس اليمين'}
+        for i in (1, 2, 3):
+            self.area.bind('<Button-%d>' % i, lambda e, i=i: self.mouse(names[i]))
+        self.area.bind('<MouseWheel>', lambda e: self.mouse('العجلة ' + ('لفوق' if e.delta > 0 else 'لتحت')))
+        self.area.bind('<Double-1>', lambda e: self.mouse('دبل كليك'))
+        self.hist = lbl(self.body, '', 10, SUB, bg=BG, justify='right', wraplength=700)
+        self.hist.pack(anchor='e')
+        self.seen = set()
+        self.root.bind('<Key>', self.key, add='+')
+
+    def key(self, e):
+        if self.app.cur != self.app.idx(KeyPage):
+            return
+        self.k.config(text=e.keysym)
+        self.d.config(text='الكود %s  ·  الحرف: %r' % (e.keycode, e.char))
+        self.seen.add(e.keysym)
+        self.hist.config(text='اتجرب %d زرار: %s' % (len(self.seen), '  '.join(sorted(self.seen))))
+
+    def mouse(self, t):
+        self.m.config(text=t, fg=OK)
+
+
+class GameNotesPage(Page):
+    title = 'ملاحظات الألعاب'
+    sub = 'احفظ تكتيكاتك وإعداداتك وأكواد الألعاب، كل واحدة بعنوان. بتتحفظ على جهازك.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        row = tk.Frame(self.body, bg=BG)
+        row.pack(fill='both', expand=True)
+        left = tk.Frame(row, bg=BG)
+        left.pack(side='left', fill='y')
+        self.lb = tk.Listbox(left, width=22, bg=CARD, fg=TXT, font=(FONT, 10), relief='flat', highlightthickness=0, selectbackground=ACC, activestyle='none')
+        self.lb.pack(fill='y', expand=True)
+        self.lb.bind('<<ListboxSelect>>', lambda e: self.load())
+        right = tk.Frame(row, bg=BG)
+        right.pack(side='right', fill='both', expand=True, padx=(0, 10))
+        self.t = tk.StringVar()
+        ent(right, self.t).pack(fill='x', ipady=6)
+        w = tk.Frame(right, bg=CARD)
+        w.pack(fill='both', expand=True, pady=8)
+        self.x = tk.Text(w, font=(FONT, 11), bg=CARD, fg=TXT, insertbackground=TXT, relief='flat', wrap='word', padx=10, pady=8, undo=True)
+        self.x.pack(fill='both', expand=True)
+        b = tk.Frame(right, bg=BG)
+        b.pack(anchor='e')
+        Btn(b, 'حذف', self.dele, BAD, size=10).pack(side='right', padx=(8, 0))
+        Btn(b, 'حفظ', self.save, OK, size=10).pack(side='right', padx=(8, 0))
+        Btn(b, 'ملاحظة جديدة', self.new, ACC, size=10).pack(side='right')
+        self.st = lbl(right, '', 9, SUB, bg=BG)
+        self.st.pack(anchor='e')
+        self.items = app.data.setdefault('gnotes', [])
+        self.sel = None
+        self.fill()
+
+    def fill(self):
+        self.lb.delete(0, 'end')
+        for it in self.items:
+            self.lb.insert('end', it['t'])
+
+    def new(self):
+        self.sel = None
+        self.t.set('')
+        self.x.delete('1.0', 'end')
+        self.lb.selection_clear(0, 'end')
+
+    def load(self):
+        s = self.lb.curselection()
+        if s:
+            self.sel = s[0]
+            self.t.set(self.items[self.sel]['t'])
+            self.x.delete('1.0', 'end')
+            self.x.insert('1.0', self.items[self.sel]['b'])
+
+    def save(self):
+        t = self.t.get().strip() or 'ملاحظة'
+        b = self.x.get('1.0', 'end-1c')
+        if self.sel is None:
+            self.items.append({'t': t, 'b': b})
+            self.sel = len(self.items) - 1
+        else:
+            self.items[self.sel] = {'t': t, 'b': b}
+        self.app.save()
+        self.fill()
+        self.lb.selection_set(self.sel)
+        self.st.config(text='اتحفظت %s' % time.strftime('%H:%M:%S'))
+
+    def dele(self):
+        if self.sel is not None:
+            del self.items[self.sel]
+            self.app.save()
+            self.new()
+            self.fill()
+
+
+
 # ================================================================ app
-PAGES = [('الرئيسية', Home), ('تنظيف الرام', RamPage), ('الملفات المؤقتة', JunkPage), ('العمليات', ProcPage),
-         ('منظم التحميلات', OrgPage), ('أكبر الملفات', BigPage), ('بدء التشغيل', StartPage),
-         ('تايمر المذاكرة', TimerPage), ('ملاحظات', NotesPage), ('عن البرنامج', AboutPage)]
+NAV = [
+    ('الصيانة', [('الرئيسية', Home), ('تنظيف الرام', RamPage), ('الملفات المؤقتة', JunkPage), ('العمليات', ProcPage),
+                 ('خدمات ويندوز', SvcPage), ('بدء التشغيل', StartPage), ('معلومات الجهاز', SysPage)]),
+    ('الملفات', [('منظم التحميلات', OrgPage), ('أكبر الملفات', BigPage), ('حجم الفولدرات', FolderPage), ('ملفات مكررة', DupPage),
+                 ('فولدرات فاضية', EmptyPage), ('بحث عن ملفات', SearchPage), ('إعادة تسمية', RenamePage),
+                 ('بصمة الملف', HashPage), ('ضغط وفك ZIP', ZipPage)]),
+    ('أدوات', [('الآلة الحاسبة', CalcPage), ('محوّل الوحدات', UnitsPage), ('أدوات النصوص', TextPage), ('حاسبة التاريخ', DatePage),
+               ('مولد كلمات السر', PassPage), ('سجل الحافظة', ClipPage), ('إيقاف الجهاز بموعد', ShutPage),
+               ('اختصاراتي', LaunchPage), ('اختبار الكيبورد', KeyPage)]),
+    ('المذاكرة', [('تايمر المذاكرة', TimerPage), ('وضع التركيز', FocusPage), ('النقاط والسلسلة', PointsPage), ('المهام', TasksPage),
+                  ('عدّاد الامتحانات', ExamPage), ('حاسبة المعدل', GpaPage), ('ساعة إيقاف وعد', StopPage),
+                  ('مواقيت الصلاة', PrayerPage), ('ملاحظات', NotesPage)]),
+    ('الألعاب', [('مراقبة الألعاب', GamePage), ('ملاحظات الألعاب', GameNotesPage), ('منع السهر والتنبيهات', CurfewPage)]),
+    ('', [('عن البرنامج', AboutPage)]),
+]
+PAGES = [it for _g, items in NAV for it in items]
 
 
 class App:
-    def __init__(self, page=0, size=None):
+    def __init__(self, page=0, size=None, splash=False):
         global FONT
         self.root = root = tk.Tk()
         try:
@@ -989,9 +2921,9 @@ class App:
         root.title('أدوات GOO الذكية')
         root.configure(bg=BG)
         sw, sh = root.winfo_screenwidth(), root.winfo_screenheight()
-        ww, wh = min(960, sw - 20), min(640, sh - 70)
+        ww, wh = min(980, sw - 20), min(660, sh - 70)
         root.geometry('%dx%d+%d+%d' % (ww, wh, max(0, (sw - ww) // 2), 5))
-        root.minsize(min(820, sw - 20), min(560, sh - 70))
+        root.minsize(min(840, sw - 20), min(560, sh - 70))
         if size:
             root.geometry('%dx%d+0+0' % size)
         try:
@@ -999,6 +2931,13 @@ class App:
         except Exception:
             pass
         self.data = C.load_data()
+        self.focus = {'on': False, 'end': 0.0, 'killed': 0, 'last': 0.0, 'acc': 0.0, 'msg': ''}
+        self.live = set()
+        self.t_game = time.time()
+        self.t_cur = 0.0
+        self.last_warn = 0.0
+        self.dirty = False
+        self.t_save = time.time()
         st = ttk.Style(root)
         try:
             st.theme_use('clam')
@@ -1009,38 +2948,94 @@ class App:
         st.map('G.Treeview', background=[('selected', ACC)], foreground=[('selected', 'white')])
         st.map('G.Treeview.Heading', background=[('active', CARD2)])
         st.configure('G.Vertical.TScrollbar', background=CARD2, troughcolor=BG, bordercolor=BG, arrowcolor=SUB, lightcolor=CARD2, darkcolor=CARD2)
+        st.configure('TCombobox', fieldbackground=CARD2, background=CARD2, foreground=TXT, arrowcolor=SUB, bordercolor=CARD2,
+                     lightcolor=CARD2, darkcolor=CARD2, selectbackground=CARD2, selectforeground=TXT)
+        st.map('TCombobox', fieldbackground=[('readonly', CARD2)], foreground=[('readonly', TXT)],
+               selectbackground=[('readonly', CARD2)], selectforeground=[('readonly', TXT)])
+        root.option_add('*TCombobox*Listbox.background', CARD2)
+        root.option_add('*TCombobox*Listbox.foreground', TXT)
+        root.option_add('*TCombobox*Listbox.selectBackground', ACC)
 
-        self.side = tk.Frame(root, bg=SIDE, width=210)
+        self.side = tk.Frame(root, bg=SIDE, width=214)
         self.side.pack(side='right', fill='y')
         self.side.pack_propagate(False)
         self.content = tk.Frame(root, bg=BG)
         self.content.pack(side='left', fill='both', expand=True)
         try:
             self.logo = tk.PhotoImage(file=res_path('logo.png'))
-            tk.Label(self.side, image=self.logo, bg=SIDE).pack(pady=(18, 4))
+            tk.Label(self.side, image=self.logo, bg=SIDE).pack(pady=(12, 2))
         except Exception:
-            pass
-        tk.Label(self.side, text='GOO', bg=SIDE, fg=TXT, font=(FONT, 20, 'bold')).pack()
-        tk.Label(self.side, text='الأدوات الذكية', bg=SIDE, fg=SUB, font=(FONT, 10)).pack(pady=(0, 14))
+            self.logo = None
+        tk.Label(self.side, text='GOO', bg=SIDE, fg=TXT, font=(FONT, 18, 'bold')).pack()
+        tk.Label(self.side, text='الأدوات الذكية', bg=SIDE, fg=SUB, font=(FONT, 9)).pack(pady=(0, 6))
+        tk.Label(self.side, text='تطوير: المصري Goo', bg=SIDE, fg=SUB, font=(FONT, 8)).pack(side='bottom', pady=6)
+        self.sc = sc = tk.Canvas(self.side, bg=SIDE, highlightthickness=0, yscrollincrement=24)
+        sc.pack(side='top', fill='both', expand=True)
+        nav = tk.Frame(sc, bg=SIDE)
+        self.nav = nav
+        self.navwin = sc.create_window((0, 0), window=nav, anchor='nw')
+        nav.bind('<Configure>', lambda e: sc.configure(scrollregion=sc.bbox('all')))
+        sc.bind('<Configure>', lambda e: sc.itemconfigure(self.navwin, width=e.width))
         self.navs = []
         self.pages = []
-        for i, (name, cls) in enumerate(PAGES):
-            f = tk.Frame(self.side, bg=SIDE, cursor='hand2')
-            f.pack(fill='x', pady=1)
-            bar = tk.Frame(f, bg=SIDE, width=4)
-            bar.pack(side='right', fill='y')
-            l = tk.Label(f, text=name, bg=SIDE, fg=SUB, font=(FONT, 11), anchor='e', padx=14, pady=8)
-            l.pack(side='right', fill='x', expand=True)
-            for w in (f, l):
-                w.bind('<Button-1>', lambda e, i=i: self.show(i))
-                w.bind('<Enter>', lambda e, i=i: self.hov(i, True))
-                w.bind('<Leave>', lambda e, i=i: self.hov(i, False))
-            self.navs.append((f, bar, l))
-            self.pages.append(None)
-        tk.Label(self.side, text='تطوير: المصري Goo', bg=SIDE, fg=SUB, font=(FONT, 8)).pack(side='bottom', pady=10)
+        i = 0
+        for gname, items in NAV:
+            if gname:
+                tk.Label(nav, text=gname, bg=SIDE, fg=ACC, font=(FONT, 9, 'bold'), anchor='e', padx=14).pack(fill='x', pady=(10, 1))
+            for name, cls in items:
+                f = tk.Frame(nav, bg=SIDE, cursor='hand2')
+                f.pack(fill='x', pady=0)
+                bar = tk.Frame(f, bg=SIDE, width=4)
+                bar.pack(side='right', fill='y')
+                l = tk.Label(f, text=name, bg=SIDE, fg=SUB, font=(FONT, 10), anchor='e', padx=12, pady=5)
+                l.pack(side='right', fill='x', expand=True)
+                for w in (f, l):
+                    w.bind('<Button-1>', lambda e, i=i: self.show(i))
+                    w.bind('<Enter>', lambda e, i=i: self.hov(i, True))
+                    w.bind('<Leave>', lambda e, i=i: self.hov(i, False))
+                self.navs.append((f, bar, l))
+                self.pages.append(None)
+                i += 1
+        wheel = lambda e: sc.yview_scroll(int(-e.delta / 120) * 2, 'units')
+        for w in [sc, nav] + list(nav.winfo_children()) + [x for c in nav.winfo_children() for x in c.winfo_children()]:
+            w.bind('<MouseWheel>', wheel)
         self.cur = -1
         self.show(page)
         root.protocol('WM_DELETE_WINDOW', self.close)
+        if splash:
+            self.do_splash()
+        o = self.data.get('open_wav')
+        if o and os.path.exists(o):
+            C.play_wav(o)
+        root.after(1000, self.bg)
+
+    def idx(self, cls):
+        for i, (_n, c) in enumerate(PAGES):
+            if c is cls:
+                return i
+        return 0
+
+    def do_splash(self):
+        root = self.root
+        root.withdraw()
+        sp = tk.Toplevel(root)
+        sp.overrideredirect(True)
+        sp.configure(bg=BG)
+        w, h = 340, 200
+        sp.geometry('%dx%d+%d+%d' % (w, h, (root.winfo_screenwidth() - w) // 2, (root.winfo_screenheight() - h) // 3))
+        if self.logo:
+            tk.Label(sp, image=self.logo, bg=BG).pack(pady=(26, 4))
+        tk.Label(sp, text='GOO', bg=BG, fg=TXT, font=(FONT, 22, 'bold')).pack()
+        tk.Label(sp, text='الأدوات الذكية', bg=BG, fg=SUB, font=(FONT, 11)).pack()
+
+        def done():
+            try:
+                sp.destroy()
+            except Exception:
+                pass
+            root.deiconify()
+        sp.after(900, done)
+        sp.update()
 
     def hov(self, i, h):
         if i != self.cur:
@@ -1069,16 +3064,138 @@ class App:
         bar.config(bg=ACC)
         self.pages[i].pack(fill='both', expand=True)
         self.pages[i].on_show()
+        try:
+            self.root.update_idletasks()
+            total = max(1, self.nav.winfo_height())
+            y = f.winfo_y()
+            top = self.sc.canvasy(0)
+            vis = self.sc.winfo_height()
+            if y < top or y + 40 > top + vis:
+                self.sc.yview_moveto(max(0.0, (y - vis / 3.0) / total))
+        except Exception:
+            pass
 
     def save(self):
         return C.save_data(self.data)
 
+    def copy(self, text):
+        try:
+            self.root.clipboard_clear()
+            self.root.clipboard_append(text)
+        except Exception:
+            pass
+
+    # ---- background features (work from any page while the app is open)
+    def focus_start(self, minutes):
+        n = time.time()
+        self.focus.update({'on': True, 'end': n + minutes * 60, 'killed': 0, 'last': 0.0, 'acc': n, 'msg': ''})
+
+    def focus_stop(self, done):
+        self.focus['on'] = False
+        self.focus['msg'] = 'خلص التركيز. شغل ممتاز!' if done else 'خرجت من وضع التركيز.'
+        self.save()
+        if done:
+            beep('work')
+            self.root.bell()
+
+    def play_warning(self):
+        w = self.data.get('warn_wav')
+        if not (w and os.path.exists(w) and C.play_wav(w)):
+            beep('break')
+
+    def streaks(self):
+        days = set(d for d, v in self.data.get('sessions', {}).items() if v.get('n', 0) > 0)
+        days |= set(d for d, m in self.data.get('focus', {}).items() if m >= 10)
+        try:
+            ds = sorted(datetime.date.fromisoformat(d) for d in days)
+        except Exception:
+            ds = []
+        best = run = 0
+        prev = None
+        for d in ds:
+            run = run + 1 if prev and (d - prev).days == 1 else 1
+            best = max(best, run)
+            prev = d
+        t = datetime.date.today()
+        cur = 0
+        d = t if t in ds else t - datetime.timedelta(days=1)
+        s = set(ds)
+        while d in s:
+            cur += 1
+            d -= datetime.timedelta(days=1)
+        return cur, max(best, self.data.get('best_streak', 0))
+
+    def banner(self, text):
+        try:
+            b = tk.Toplevel(self.root)
+            b.title('GOO')
+            b.configure(bg=CARD)
+            b.attributes('-topmost', True)
+            b.geometry('420x150+%d+%d' % ((self.root.winfo_screenwidth() - 420) // 2, 60))
+            tk.Label(b, text=text, bg=CARD, fg=TXT, font=(FONT, 14, 'bold'), wraplength=380, justify='center').pack(expand=True, padx=20, pady=(16, 6))
+            Btn(b, 'تمام', b.destroy, ACC, size=11).pack(pady=(0, 14))
+        except Exception:
+            pass
+
+    def bg(self):
+        now = time.time()
+        try:
+            f = self.focus
+            if f['on']:
+                if now >= f['end']:
+                    self.focus_stop(True)
+                else:
+                    if now - f['last'] >= 2 and self.data.get('block'):
+                        f['last'] = now
+                        for pid, nm in C.find_pids(self.data['block']):
+                            ok, _m = C.kill_process(pid, nm)
+                            if ok:
+                                f['killed'] += 1
+                    if now - f['acc'] >= 60:
+                        f['acc'] = now
+                        fm = self.data.setdefault('focus', {})
+                        fm[today_str()] = fm.get(today_str(), 0) + 1
+                        self.dirty = True
+            games = self.data.get('games')
+            if games and now - self.t_game >= 5:
+                dt = min(15.0, now - self.t_game)
+                self.t_game = now
+                live = set(nm.lower() for _p, nm in C.find_pids(games))
+                self.live = live
+                if live:
+                    gs = self.data.setdefault('gsec', {}).setdefault(today_str(), {})
+                    for g in live:
+                        gs[g] = gs.get(g, 0) + dt
+                    self.dirty = True
+            elif not games:
+                self.live = set()
+            if now - self.t_cur >= 30:
+                self.t_cur = now
+                d = self.data.get('curfew')
+                if d and d.get('on'):
+                    n = datetime.datetime.now()
+                    nm_ = n.hour * 60 + n.minute
+                    s_, e_ = d['h'] * 60 + d['m'], d['eh'] * 60
+                    inwin = (nm_ >= s_ or nm_ < e_) if s_ > e_ else (s_ <= nm_ < e_ if s_ < e_ else False)
+                    if inwin and now - self.last_warn >= d.get('every', 10) * 60:
+                        self.last_warn = now
+                        self.play_warning()
+                        self.banner('الوقت اتأخر. روّح نام وكمّل بكرة بدماغ فايقة.')
+            if self.dirty and now - self.t_save >= 60:
+                self.t_save = now
+                self.dirty = False
+                self.save()
+        except Exception:
+            import traceback
+            C.log_crash(traceback.format_exc())
+        self.root.after(1000, self.bg)
+
     def close(self):
         try:
-            p = self.pages[7]
+            p = self.pages[self.idx(TimerPage)]
             if p is not None:
                 p.apply_cfg()
-            n = self.pages[8]
+            n = self.pages[self.idx(NotesPage)]
             if n is not None:
                 self.data['notes'] = n.t.get('1.0', 'end-1c')
             self.save()
@@ -1090,20 +3207,26 @@ class App:
         self.root.mainloop()
 
 
+def today_str():
+    return datetime.date.today().isoformat()
+
+
 def main():
     page = 0
     size = None
+    explicit = False
     a = sys.argv[1:]
     for i, x in enumerate(a):
         try:
             if x == '--page':
                 page = int(a[i + 1])
+                explicit = True
             elif x == '--size':
                 size = tuple(int(v) for v in a[i + 1].split('x'))
         except Exception:
             pass
     try:
-        App(page, size).run()
+        App(page, size, splash=not explicit).run()
     except Exception:
         import traceback
         C.log_crash(traceback.format_exc())
@@ -1116,6 +3239,6 @@ def main():
 if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--selftest':
         t, a = C.mem_info()
-        print('selftest ok', t > 0, len(C.list_processes()) > 0)
+        print('selftest ok', t > 0, len(C.list_processes()) > 0, len(PAGES))
         sys.exit(0)
     main()

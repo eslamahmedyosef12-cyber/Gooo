@@ -613,3 +613,766 @@ def startup_enable(name, command):
 def user_downloads():
     p = os.path.join(os.path.expanduser('~'), 'Downloads')
     return p if os.path.isdir(p) else os.path.expanduser('~')
+
+
+# ================================================================ v2 additions
+import hashlib
+import secrets
+import string
+import subprocess
+import ast
+import operator
+import math
+import datetime
+import calendar
+import getpass
+
+NOWIN = 0x08000000 if IS_WIN else 0
+
+
+def file_hash(path, algos=('md5', 'sha1', 'sha256'), cancel=None):
+    hs = dict((a, hashlib.new(a)) for a in algos)
+    with open(path, 'rb') as f:
+        while True:
+            if cancel and cancel():
+                return None
+            b = f.read(1 << 20)
+            if not b:
+                break
+            for h in hs.values():
+                h.update(b)
+    return dict((a, h.hexdigest()) for a, h in hs.items())
+
+
+def find_duplicates(root, min_size=102400, cancel=None, progress=None):
+    """[(size, [paths])] groups of byte-identical files (size, then 64KB prefix, then full SHA-1)."""
+    by = {}
+    n = 0
+    for p in walk_files(root):
+        if cancel and cancel():
+            return []
+        n += 1
+        try:
+            sz = os.path.getsize(p)
+        except Exception:
+            continue
+        if sz >= min_size:
+            by.setdefault(sz, []).append(p)
+        if progress and n % 200 == 0:
+            progress(n)
+    if progress:
+        progress(n)
+    groups = []
+    for s, ps in by.items():
+        if len(ps) < 2:
+            continue
+        part = {}
+        for p in ps:
+            if cancel and cancel():
+                return groups
+            try:
+                with open(p, 'rb') as f:
+                    k = hashlib.sha1(f.read(65536)).hexdigest()
+            except Exception:
+                continue
+            part.setdefault(k, []).append(p)
+        for k, qs in part.items():
+            if len(qs) < 2:
+                continue
+            full = {}
+            for p in qs:
+                try:
+                    h = file_hash(p, ('sha1',), cancel)
+                except Exception:
+                    continue
+                if h is None:
+                    return groups
+                full.setdefault(h['sha1'], []).append(p)
+            for h, rs in full.items():
+                if len(rs) > 1:
+                    groups.append((s, sorted(rs)))
+    groups.sort(key=lambda g: -g[0] * (len(g[1]) - 1))
+    return groups
+
+
+def folder_sizes(root, cancel=None, progress=None):
+    """([(size, name, is_dir)] desc, total). Direct children of root."""
+    res = []
+    n = 0
+    try:
+        names = os.listdir(root)
+    except Exception:
+        return [], 0
+    for nm in names:
+        if cancel and cancel():
+            break
+        p = os.path.join(root, nm)
+        try:
+            if _is_reparse(p):
+                continue
+            if os.path.isdir(p):
+                sz = 0
+                for f in walk_files(p):
+                    if cancel and cancel():
+                        break
+                    try:
+                        sz += os.path.getsize(f)
+                    except Exception:
+                        pass
+                    n += 1
+                    if progress and n % 300 == 0:
+                        progress(n)
+                res.append((sz, nm, True))
+            elif os.path.isfile(p):
+                res.append((os.path.getsize(p), nm, False))
+        except Exception:
+            continue
+    res.sort(key=lambda r: -r[0])
+    return res, sum(r[0] for r in res)
+
+
+def find_empty_dirs(root, cancel=None):
+    empties = []
+
+    def rec(d):
+        if cancel and cancel():
+            return False
+        try:
+            entries = os.listdir(d)
+        except Exception:
+            return False
+        empty = True
+        for e in entries:
+            p = os.path.join(d, e)
+            if _is_reparse(p):
+                empty = False
+            elif os.path.isdir(p):
+                if not rec(p):
+                    empty = False
+            else:
+                empty = False
+        if empty:
+            empties.append(d)
+        return empty
+    try:
+        for e in os.listdir(root):
+            p = os.path.join(root, e)
+            if os.path.isdir(p) and not _is_reparse(p):
+                rec(p)
+    except Exception:
+        pass
+    return empties
+
+
+def remove_dirs(dirs):
+    ok = bad = 0
+    for d in sorted(dirs, key=lambda x: -len(x)):
+        try:
+            os.rmdir(d)
+            ok += 1
+        except Exception:
+            bad += 1
+    return ok, bad
+
+
+BAD_NAME = '<>:"/\\|?*'
+
+
+def plan_rename(paths, find='', repl='', prefix='', suffix='', number=None, case=None):
+    out = []
+    for i, p in enumerate(paths):
+        d, n = os.path.split(p)
+        b, e = os.path.splitext(n)
+        nb = b
+        if find:
+            nb = nb.replace(find, repl)
+        if case == 'lower':
+            nb = nb.lower()
+        elif case == 'upper':
+            nb = nb.upper()
+        nb = prefix + nb + suffix
+        if number is not None:
+            nb = '%s %02d' % (nb, number + i)
+        out.append((p, os.path.join(d, nb + e)))
+    return out
+
+
+def apply_rename(pairs):
+    done = []
+    bad = 0
+    used = set()
+    for s, d in pairs:
+        if s == d:
+            continue
+        nn = os.path.basename(d)
+        stem = os.path.splitext(nn)[0]
+        if not stem.strip() or any(c in nn for c in BAD_NAME) or d.lower() in used:
+            bad += 1
+            continue
+        if os.path.exists(d) and d.lower() != s.lower():
+            bad += 1
+            continue
+        try:
+            os.rename(s, d)
+            done.append((s, d))
+            used.add(d.lower())
+        except Exception:
+            bad += 1
+    return done, bad
+
+
+def undo_rename(done):
+    ok = bad = 0
+    for s, d in reversed(done):
+        try:
+            if os.path.exists(d) and not os.path.exists(s):
+                os.rename(d, s)
+                ok += 1
+            else:
+                bad += 1
+        except Exception:
+            bad += 1
+    return ok, bad
+
+
+def gen_password(n=16, upper=True, lower=True, digits=True, symbols=True):
+    pools = []
+    if lower:
+        pools.append(string.ascii_lowercase)
+    if upper:
+        pools.append(string.ascii_uppercase)
+    if digits:
+        pools.append(string.digits)
+    if symbols:
+        pools.append('!@#$%^&*()-_=+[]{};:,.?')
+    if not pools:
+        pools = [string.ascii_lowercase]
+    n = max(n, len(pools))
+    pw = [secrets.choice(p) for p in pools]
+    allc = ''.join(pools)
+    pw += [secrets.choice(allc) for _ in range(n - len(pw))]
+    secrets.SystemRandom().shuffle(pw)
+    return ''.join(pw), n * math.log(len(allc), 2)
+
+
+def shutdown_cmd(action, seconds):
+    flag = '/r' if action == 'restart' else '/s'
+    return ['shutdown', flag, '/t', str(int(seconds))]
+
+
+def _run(args):
+    r = subprocess.run(args, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=NOWIN)
+    return r.returncode
+
+
+def shutdown_schedule(action, seconds):
+    if not IS_WIN:
+        return None
+    return _run(shutdown_cmd(action, seconds))
+
+
+def shutdown_abort():
+    if not IS_WIN:
+        return None
+    return _run(['shutdown', '/a'])
+
+
+if IS_WIN:
+    class _RBI(ctypes.Structure):
+        _fields_ = [('cbSize', wintypes.DWORD), ('i64Size', ctypes.c_longlong), ('i64NumItems', ctypes.c_longlong)]
+
+
+def recycle_info():
+    """(size_bytes, items) or None when unavailable."""
+    if not IS_WIN:
+        return None
+    try:
+        i = _RBI()
+        i.cbSize = ctypes.sizeof(_RBI)
+        r = ctypes.windll.shell32.SHQueryRecycleBinW(None, ctypes.byref(i))
+        if r != 0:
+            return None
+        return int(i.i64Size), int(i.i64NumItems)
+    except Exception:
+        return None
+
+
+def recycle_empty():
+    if not IS_WIN:
+        return False
+    try:
+        return ctypes.windll.shell32.SHEmptyRecycleBinW(None, None, 0x7) == 0
+    except Exception:
+        return False
+
+
+# ---- calculator (safe: no eval) ----
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul, ast.Div: operator.truediv,
+        ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod, ast.Pow: operator.pow}
+_FUN = {'sqrt': math.sqrt, 'sin': lambda x: math.sin(math.radians(x)), 'cos': lambda x: math.cos(math.radians(x)),
+        'tan': lambda x: math.tan(math.radians(x)), 'log': math.log10, 'ln': math.log, 'abs': abs, 'round': round}
+_CONST = {'pi': math.pi, 'e': math.e}
+_AR = {ord(c): str(i) for i, c in enumerate('٠١٢٣٤٥٦٧٨٩')}
+_AR.update({ord('×'): '*', ord('÷'): '/', ord('٫'): '.', ord('،'): ',', ord('^'): '**'})
+_FA = {ord(c): str(i) for i, c in enumerate('۰۱۲۳۴۵۶۷۸۹')}
+
+
+def to_western(s):
+    return s.translate(_AR).translate(_FA)
+
+
+def to_hindi(s):
+    m = dict((ord(str(i)), c) for i, c in enumerate('٠١٢٣٤٥٦٧٨٩'))
+    return s.translate(m)
+
+
+def calc_eval(expr):
+    expr = to_western(expr).replace('%', '/100').strip()
+    if not expr or len(expr) > 200:
+        raise ValueError('empty')
+    tree = ast.parse(expr, mode='eval')
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Num):
+            return n.n
+        if isinstance(n, ast.BinOp) and type(n.op) in _OPS:
+            a, b = ev(n.left), ev(n.right)
+            if isinstance(n.op, ast.Pow) and abs(b) > 1000:
+                raise ValueError('big')
+            return _OPS[type(n.op)](a, b)
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            return -ev(n.operand) if isinstance(n.op, ast.USub) else ev(n.operand)
+        if isinstance(n, ast.Name) and n.id in _CONST:
+            return _CONST[n.id]
+        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in _FUN and len(n.args) == 1 and not n.keywords:
+            return _FUN[n.func.id](ev(n.args[0]))
+        raise ValueError('bad')
+    v = ev(tree)
+    if isinstance(v, float) and (v != v or v in (float('inf'), float('-inf'))):
+        raise ValueError('nan')
+    return v
+
+
+def fmt_num(v):
+    if isinstance(v, float):
+        if v == int(v) and abs(v) < 1e15:
+            return str(int(v))
+        return ('%.10g' % v)
+    return str(v)
+
+
+UNITS = {
+    'الطول': [('مللي (mm)', 0.001), ('سنتي (cm)', 0.01), ('متر (m)', 1.0), ('كيلومتر (km)', 1000.0), ('بوصة (inch)', 0.0254),
+              ('قدم (ft)', 0.3048), ('ياردة (yd)', 0.9144), ('ميل (mile)', 1609.344)],
+    'الوزن': [('جرام (g)', 0.001), ('كيلو (kg)', 1.0), ('طن (ton)', 1000.0), ('رطل (lb)', 0.45359237), ('أونصة (oz)', 0.028349523125)],
+    'حجم البيانات': [('بايت (B)', 1.0), ('KB', 1024.0), ('MB', 1024.0 ** 2), ('GB', 1024.0 ** 3), ('TB', 1024.0 ** 4)],
+    'الوقت': [('ثانية', 1.0), ('دقيقة', 60.0), ('ساعة', 3600.0), ('يوم', 86400.0), ('أسبوع', 604800.0)],
+    'السرعة': [('متر/ثانية', 1.0), ('كم/ساعة', 1 / 3.6), ('ميل/ساعة', 0.44704), ('عقدة', 0.514444)],
+    'المساحة': [('سم مربع', 0.0001), ('متر مربع', 1.0), ('كم مربع', 1e6), ('هكتار', 1e4), ('فدان', 4200.83), ('قدم مربع', 0.09290304)],
+    'الحرارة': [('مئوية C', None), ('فهرنهايت F', None), ('كلفن K', None)],
+}
+
+
+def convert(cat, fr, to, v):
+    if cat == 'الحرارة':
+        c = v if fr.startswith('مئوية') else (v - 32) * 5 / 9.0 if fr.startswith('فهر') else v - 273.15
+        return c if to.startswith('مئوية') else c * 9 / 5.0 + 32 if to.startswith('فهر') else c + 273.15
+    f = dict(UNITS[cat])
+    return v * f[fr] / f[to]
+
+
+# ---- text tools ----
+def text_stats(t):
+    words = len(t.split())
+    return {'chars': len(t), 'nospace': len(''.join(t.split())), 'words': words,
+            'lines': len(t.splitlines()) if t else 0, 'minutes': words / 200.0}
+
+
+def strip_tashkeel(t):
+    return ''.join(c for c in t if not (0x064B <= ord(c) <= 0x065F or ord(c) in (0x0670, 0x0640)))
+
+
+def dedupe_lines(t):
+    seen = set()
+    out = []
+    for ln in t.split('\n'):
+        k = ln.strip()
+        if k in seen:
+            continue
+        seen.add(k)
+        out.append(ln)
+    return '\n'.join(out)
+
+
+# ---- dates ----
+AR_DAYS = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد']
+
+
+def parse_date(s):
+    s = to_western(s).strip().replace('/', '-').replace('.', '-')
+    p = [x for x in s.split('-') if x]
+    if len(p) != 3:
+        raise ValueError('fmt')
+    a, b, c = [int(x) for x in p]
+    if a > 31:
+        return datetime.date(a, b, c)
+    return datetime.date(c, b, a)
+
+
+def ymd_diff(a, b):
+    if a > b:
+        a, b = b, a
+    y = b.year - a.year
+    m = b.month - a.month
+    d = b.day - a.day
+    if d < 0:
+        m -= 1
+        pm = b.month - 1 or 12
+        py = b.year if b.month > 1 else b.year - 1
+        d += calendar.monthrange(py, pm)[1]
+    if m < 0:
+        y -= 1
+        m += 12
+    return y, m, d
+
+
+# ---- system info ----
+def power_status():
+    if not IS_WIN:
+        return 'غير متاح'
+    try:
+        class SPS(ctypes.Structure):
+            _fields_ = [('ac', ctypes.c_ubyte), ('flag', ctypes.c_ubyte), ('pct', ctypes.c_ubyte), ('sf', ctypes.c_ubyte),
+                        ('life', wintypes.DWORD), ('full', wintypes.DWORD)]
+        s = SPS()
+        _k32.GetSystemPowerStatus(ctypes.byref(s))
+        if s.flag == 128:
+            return 'كمبيوتر مكتبي (مفيش بطارية)'
+        ac = 'موصل بالكهرباء' if s.ac == 1 else 'على البطارية'
+        return '%s، %s%%' % (ac, s.pct if s.pct <= 100 else '?')
+    except Exception:
+        return 'غير متاح'
+
+
+def sysinfo(screen=None):
+    t, a = mem_info()
+    out = []
+    try:
+        out.append(('اسم الجهاز', platform.node()))
+    except Exception:
+        pass
+    try:
+        out.append(('المستخدم', getpass.getuser()))
+    except Exception:
+        pass
+    ver = os_name()
+    if IS_WIN:
+        try:
+            v = sys.getwindowsversion()
+            ver = 'Windows %d.%d (build %d) %s' % (v.major, v.minor, v.build, v.service_pack or '')
+        except Exception:
+            pass
+    out.append(('النظام', ver.strip()))
+    out.append(('المعالج', cpu_name()))
+    out.append(('عدد الأنوية', str(os.cpu_count() or 1)))
+    out.append(('الرام', '%s (متاح %s)' % (fmt_size(t), fmt_size(a))))
+    if screen:
+        out.append(('الشاشة', '%d x %d' % screen))
+    out.append(('الكهرباء', power_status()))
+    s = uptime_seconds()
+    out.append(('مدة التشغيل', '%d س %d د' % (s // 3600, s % 3600 // 60)))
+    for r, tot, used, free in fixed_drives():
+        out.append(('قرص ' + r, 'حر %s من %s' % (fmt_size(free), fmt_size(tot))))
+    out.append(('مجلد المستخدم', os.path.expanduser('~')))
+    return out
+
+
+# ---- zip ----
+import zipfile
+import re
+
+
+def zip_folder(src, dst, cancel=None):
+    """Zip a folder (or one file). Returns (files, bytes_in). Never includes dst itself."""
+    n = tot = 0
+    dst_abs = os.path.abspath(dst).lower()
+    base = os.path.basename(os.path.abspath(src).rstrip('\\/')) or 'files'
+    with zipfile.ZipFile(dst, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as z:
+        if os.path.isfile(src):
+            z.write(src, os.path.basename(src))
+            return 1, os.path.getsize(src)
+        for p in walk_files(src):
+            if cancel and cancel():
+                break
+            if os.path.abspath(p).lower() == dst_abs:
+                continue
+            try:
+                z.write(p, os.path.join(base, os.path.relpath(p, src)))
+                n += 1
+                tot += os.path.getsize(p)
+            except Exception:
+                pass
+    return n, tot
+
+
+def zip_list(path):
+    with zipfile.ZipFile(path) as z:
+        return [(i.filename, i.file_size) for i in z.infolist() if not i.filename.endswith('/')]
+
+
+def unzip_to(path, dest, cancel=None):
+    """Safe extraction (blocks paths escaping dest). Returns (extracted, skipped)."""
+    ok = bad = 0
+    root = os.path.realpath(dest)
+    os.makedirs(root, exist_ok=True)
+    with zipfile.ZipFile(path) as z:
+        for i in z.infolist():
+            if cancel and cancel():
+                break
+            tgt = os.path.realpath(os.path.join(root, i.filename))
+            if not (tgt == root or tgt.startswith(root + os.sep)):
+                bad += 1
+                continue
+            try:
+                if i.filename.endswith('/'):
+                    os.makedirs(tgt, exist_ok=True)
+                    continue
+                os.makedirs(os.path.dirname(tgt), exist_ok=True)
+                with z.open(i) as s, open(tgt, 'wb') as d:
+                    shutil.copyfileobj(s, d)
+                ok += 1
+            except Exception:
+                bad += 1
+    return ok, bad
+
+
+# ---- services (read only) ----
+def list_services():
+    """[(name, display, state, start)] state: running/stopped/other, start: auto/manual/disabled/other."""
+    if not IS_WIN:
+        return []
+    r = subprocess.run(['sc', 'query', 'type=', 'service', 'state=', 'all'], stdout=subprocess.PIPE,
+                       stderr=subprocess.PIPE, creationflags=NOWIN)
+    txt = r.stdout.decode('mbcs', 'replace') if r.stdout else ''
+    out = []
+    for blk in re.split(r'\r?\n\r?\n', txt):
+        m = re.search(r'SERVICE_NAME:\s*(\S+)', blk)
+        if not m:
+            continue
+        name = m.group(1)
+        d = re.search(r'DISPLAY_NAME:\s*(.+)', blk)
+        s = re.search(r'STATE\s*:\s*(\d+)', blk)
+        st = 'other'
+        if s:
+            st = 'running' if s.group(1) == '4' else 'stopped' if s.group(1) == '1' else 'other'
+        start = 'other'
+        try:
+            k = winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Services\%s' % name)
+            v = winreg.QueryValueEx(k, 'Start')[0]
+            start = {2: 'auto', 3: 'manual', 4: 'disabled', 0: 'boot', 1: 'system'}.get(v, 'other')
+            winreg.CloseKey(k)
+        except Exception:
+            pass
+        out.append((name, d.group(1).strip() if d else name, st, start))
+    return out
+
+
+# ---- file search ----
+def search_files(root, name='', ext='', min_size=0, days=0, cancel=None, limit=500, progress=None):
+    res = []
+    name = name.lower()
+    exts = set(('.' + e.strip().lstrip('.').lower()) for e in ext.replace(';', ',').split(',') if e.strip())
+    now = time.time()
+    n = 0
+    for p in walk_files(root):
+        if cancel and cancel():
+            break
+        n += 1
+        if progress and n % 500 == 0:
+            progress(n)
+        b = os.path.basename(p)
+        if name and name not in b.lower():
+            continue
+        if exts and os.path.splitext(b)[1].lower() not in exts:
+            continue
+        try:
+            st = os.stat(p)
+        except Exception:
+            continue
+        if st.st_size < min_size:
+            continue
+        if days and now - st.st_mtime > days * 86400:
+            continue
+        res.append((st.st_size, st.st_mtime, p))
+        if len(res) >= limit:
+            break
+    return res, n
+
+
+# ---- prayer times (astronomical, approximate) ----
+CITIES = [('القاهرة', 30.0444, 31.2357), ('الجيزة', 30.0131, 31.2089), ('الإسكندرية', 31.2001, 29.9187),
+          ('المنصورة', 31.0409, 31.3785), ('طنطا', 30.7865, 31.0004), ('بورسعيد', 31.2653, 32.3019),
+          ('السويس', 29.9668, 32.5498), ('أسيوط', 27.1783, 31.1859), ('الأقصر', 25.6872, 32.6396),
+          ('أسوان', 24.0889, 32.8998)]
+
+
+def _fix(a, b):
+    a = a - b * math.floor(a / b)
+    return a + b if a < 0 else a
+
+
+def _julian(y, m, d):
+    if m <= 2:
+        y -= 1
+        m += 12
+    A = math.floor(y / 100.0)
+    B = 2 - A + math.floor(A / 4.0)
+    return math.floor(365.25 * (y + 4716)) + math.floor(30.6001 * (m + 1)) + d + B - 1524.5
+
+
+def prayer_times(date, lat, lon, tz, fajr=19.5, isha=17.5):
+    sin = lambda x: math.sin(math.radians(x))
+    cos = lambda x: math.cos(math.radians(x))
+    tan = lambda x: math.tan(math.radians(x))
+    asin = lambda x: math.degrees(math.asin(x))
+    acos = lambda x: math.degrees(math.acos(x))
+    atan2 = lambda y, x: math.degrees(math.atan2(y, x))
+    jd0 = _julian(date.year, date.month, date.day) - lon / 360.0
+
+    def sunpos(jd):
+        D = jd - 2451545.0
+        g = _fix(357.529 + 0.98560028 * D, 360)
+        q = _fix(280.459 + 0.98564736 * D, 360)
+        L = _fix(q + 1.915 * sin(g) + 0.020 * sin(2 * g), 360)
+        e = 23.439 - 0.00000036 * D
+        RA = _fix(atan2(cos(e) * sin(L), cos(L)) / 15.0, 24)
+        return asin(sin(e) * sin(L)), q / 15.0 - RA
+
+    def mid(t):
+        return _fix(12 - sunpos(jd0 + t)[1], 24)
+
+    def at(angle, t, ccw=False):
+        decl = sunpos(jd0 + t)[0]
+        x = (-sin(angle) - sin(decl) * sin(lat)) / (cos(decl) * cos(lat))
+        x = max(-1.0, min(1.0, x))
+        v = acos(x) / 15.0
+        return mid(t) + (-v if ccw else v)
+
+    def asr(t):
+        decl = sunpos(jd0 + t)[0]
+        ang = -math.degrees(math.atan(1.0 / (1 + tan(abs(lat - decl)))))
+        return at(-ang, t)
+    # one refinement pass using the first estimates (same scheme as the PrayTimes library)
+    est = dict(fajr=5, sunrise=6, dhuhr=12, asr=13, sunset=18, isha=18)
+    t = dict((k, v / 24.0) for k, v in est.items())
+    r = {}
+    r['fajr'] = at(fajr, t['fajr'], True)
+    r['sunrise'] = at(0.833, t['sunrise'], True)
+    r['dhuhr'] = mid(t['dhuhr'])
+    r['asr'] = at(-math.degrees(math.atan(1.0 / (1 + tan(abs(lat - sunpos(jd0 + t['asr'])[0]))))), t['asr'])
+    r['sunset'] = at(0.833, t['sunset'])
+    r['isha'] = at(isha, t['isha'])
+    off = tz - lon / 15.0
+    return dict((k, _fix(v + off, 24)) for k, v in r.items())
+
+
+def hm(h):
+    m = int(round(h * 60))
+    return '%02d:%02d' % ((m // 60) % 24, m % 60)
+
+
+def local_tz_hours(d=None):
+    d = d or datetime.date.today()
+    t = time.mktime(datetime.datetime(d.year, d.month, d.day, 12).timetuple())
+    lt = time.localtime(t)
+    off = -(time.altzone if lt.tm_isdst > 0 else time.timezone)
+    return off / 3600.0
+
+
+# ---- v2: process names, MCI recording ----
+def find_pids(names):
+    """[(pid, name)] for running processes whose lowercase exe name is in names (protected ones excluded)."""
+    names = set(n.lower() for n in names)
+    out = []
+    if not IS_WIN:
+        for d in os.listdir('/proc'):
+            if d.isdigit():
+                try:
+                    nm = open('/proc/%s/comm' % d).read().strip()
+                    if nm.lower() in names:
+                        out.append((int(d), nm))
+                except Exception:
+                    pass
+        return out
+    snap = _k32.CreateToolhelp32Snapshot(0x2, 0)
+    if not snap or snap == ctypes.c_void_p(-1).value:
+        return out
+    try:
+        pe = _PE32()
+        pe.dwSize = ctypes.sizeof(_PE32)
+        ok = _k32.Process32FirstW(snap, ctypes.byref(pe))
+        while ok:
+            if pe.szExeFile.lower() in names and not is_protected(pe.szExeFile, int(pe.th32ProcessID)):
+                out.append((int(pe.th32ProcessID), pe.szExeFile))
+            ok = _k32.Process32NextW(snap, ctypes.byref(pe))
+    finally:
+        _k32.CloseHandle(snap)
+    return out
+
+
+def running_names():
+    names = set()
+    if not IS_WIN:
+        return sorted(set(n for _p, n, _m in list_processes()))
+    snap = _k32.CreateToolhelp32Snapshot(0x2, 0)
+    if not snap or snap == ctypes.c_void_p(-1).value:
+        return []
+    try:
+        pe = _PE32()
+        pe.dwSize = ctypes.sizeof(_PE32)
+        ok = _k32.Process32FirstW(snap, ctypes.byref(pe))
+        while ok:
+            names.add(pe.szExeFile)
+            ok = _k32.Process32NextW(snap, ctypes.byref(pe))
+    finally:
+        _k32.CloseHandle(snap)
+    return sorted(names, key=lambda s: s.lower())
+
+
+def mci(cmd):
+    """(error_code, text). Windows only."""
+    if not IS_WIN:
+        return -1, 'not windows'
+    try:
+        buf = ctypes.create_unicode_buffer(256)
+        r = ctypes.windll.winmm.mciSendStringW(cmd, buf, 255, 0)
+        return r, buf.value
+    except Exception as e:
+        return -1, str(e)
+
+
+def rec_start():
+    mci('close goorec')
+    r, t = mci('open new type waveaudio alias goorec')
+    if r:
+        return False
+    r, t = mci('record goorec')
+    return r == 0
+
+
+def rec_stop(path):
+    mci('stop goorec')
+    r, t = mci('save goorec "%s"' % path)
+    mci('close goorec')
+    return r == 0 and os.path.exists(path)
+
+
+def play_wav(path):
+    try:
+        import winsound
+        winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC)
+        return True
+    except Exception:
+        return False

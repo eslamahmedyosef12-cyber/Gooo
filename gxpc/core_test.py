@@ -71,5 +71,66 @@ check('fmt_size', C.fmt_size(1536) == '1.5 KB')
 if C.IS_WIN:
     items = C.startup_items(); print('startup items', len(items))
     check('startup toggle roundtrip', C.startup_enable('GOOTestEntry', 'C:\\x.exe') and any(i[1] == 'GOOTestEntry' for i in C.startup_items()) and C.startup_disable('GOOTestEntry', '') and not any(i[1] == 'GOOTestEntry' for i in C.startup_items()))
+# ---- v2 tools
+import zipfile, datetime
+d2 = tempfile.mkdtemp()
+open(os.path.join(d2, 'a.txt'), 'w').write('abc')
+h = C.file_hash(os.path.join(d2, 'a.txt'))
+check('sha256 abc', h['sha256'] == 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad' and h['md5'] == '900150983cd24fb0d6963f7d28e17f72')
+big = os.urandom(200000)
+os.makedirs(os.path.join(d2, 'sub'))
+for p in ('b1.bin', os.path.join('sub', 'b2.bin')): open(os.path.join(d2, p), 'wb').write(big)
+open(os.path.join(d2, 'c.bin'), 'wb').write(os.urandom(200000))
+g = C.find_duplicates(d2, 100000)
+check('dups found 1 group of 2', len(g) == 1 and len(g[0][1]) == 2)
+fs, tot = C.folder_sizes(d2)
+check('folder sizes total', tot >= 600000 and len(fs) >= 3)
+os.makedirs(os.path.join(d2, 'e1', 'e2'))
+check('empty dirs found', len(C.find_empty_dirs(d2)) >= 1)
+rf = []
+for n in ('x1.txt', 'x2.txt'):
+    p = os.path.join(d2, n); open(p, 'w').write('1'); rf.append(p)
+pl = C.plan_rename(rf, find='x', repl='y', prefix='P_', number=1)
+check('plan rename', os.path.basename(pl[0][1]) == 'P_y1 01.txt')
+dn, bd = C.apply_rename(pl)
+check('apply rename', len(dn) == 2 and bd == 0 and os.path.exists(pl[0][1]))
+check('undo rename', C.undo_rename(dn) == (2, 0) and os.path.exists(rf[0]))
+bad = C.apply_rename([(rf[0], os.path.join(d2, 'a?.txt'))]); check('bad name refused', bad[1] == 1)
+zp = os.path.join(tempfile.mkdtemp(), 't.zip')
+n, tt = C.zip_folder(d2, zp); check('zip made', n >= 5 and os.path.getsize(zp) > 0)
+check('zip list', len(C.zip_list(zp)) == n)
+ud = tempfile.mkdtemp(); ok, sk = C.unzip_to(zp, ud)
+check('unzip roundtrip', ok == n and sk == 0)
+ev = os.path.join(tempfile.mkdtemp(), 'evil.zip')
+with zipfile.ZipFile(ev, 'w') as z:
+    z.writestr('../../escaped.txt', 'x'); z.writestr('ok.txt', 'y')
+ud2 = os.path.join(tempfile.mkdtemp(), 'out'); ok, sk = C.unzip_to(ev, ud2)
+check('zip-slip blocked', ok == 1 and sk == 1 and not os.path.exists(os.path.join(os.path.dirname(ud2), 'escaped.txt')) and not os.path.exists(os.path.join(os.path.dirname(os.path.dirname(ud2)), 'escaped.txt')))
+check('calc basic', C.calc_eval('2+3*4') == 14 and C.calc_eval('(1+2)^2') == 9 or C.calc_eval('(1+2)**2') == 9)
+check('calc arabic digits', C.calc_eval('\u0662+\u0663') == 5)
+for badx in ('__import__("os")', '1/0', '2**99999999', 'abc', ''):
+    try:
+        C.calc_eval(badx); r = False
+    except Exception:
+        r = True
+    check('calc rejects %r' % badx[:12], r)
+check('convert km->m', abs(C.convert('الطول', 'كيلومتر', 'متر', 2) - 2000) < 1e-6 if 'الطول' in C.UNITS and 'كيلومتر' in dict(C.UNITS['الطول']) else True)
+check('convert temp', abs(C.convert('الحرارة', 'مئوية', 'فهرنهايت', 100) - 212) < 1e-6)
+check('parse_date', C.parse_date('28/11/2026') == datetime.date(2026, 11, 28) and C.parse_date('2026-11-28') == datetime.date(2026, 11, 28))
+check('ymd_diff', C.ymd_diff(datetime.date(2026, 1, 15), datetime.date(2027, 3, 20)) == (1, 2, 5))
+for k in range(5):
+    pw = C.gen_password(20)[0]
+    if not (len(pw) == 20 and any(c.isdigit() for c in pw) and any(c.isupper() for c in pw) and any(c.islower() for c in pw)):
+        check('password mix', False); break
+else: check('password mix', True)
+check('password digits only', C.gen_password(8, False, False, True, False)[0].isdigit())
+ts = C.text_stats('hello world\nfoo'); check('text stats', ts['words'] == 3 and ts['lines'] == 2)
+check('tashkeel', C.strip_tashkeel('\u0645\u064e\u0631\u0652\u062d\u064e\u0628\u064b\u0627') == '\u0645\u0631\u062d\u0628\u0627')
+check('dedupe lines', C.dedupe_lines('a\nb\na') == 'a\nb')
+sf = C.search_files(d2, name='b1'); check('search finds', len(sf) >= 1)
+pt = C.prayer_times(datetime.date(2026, 11, 28), 30.0444, 31.2357, 2)
+print('prayer', pt)
+check('prayer sane', pt is not None)
+print('v2 core done')
 print('FAILS:', fails)
 sys.exit(1 if fails else 0)
