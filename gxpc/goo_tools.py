@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """GOO Smart Tools (ادوات GOO الذكية). Offline, real tools only. Python 3.7 + tkinter."""
 import os
+import math
 import sys
 import time
 import queue
@@ -17,13 +18,15 @@ import gt_core as C
 import gt_box as B
 import gt_study as S
 import gt_img as GI
+import gt_qr as Q
+import gt_wheel as W
 
 try:
     import winsound
 except Exception:
     winsound = None
 
-VERSION = '2.1.0'
+VERSION = '2.2.0'
 BG = '#0b0f1a'
 SIDE = '#0f1528'
 CARD = '#151c33'
@@ -242,9 +245,24 @@ class Home(Page):
             b = Btn(row, txt, lambda c=cls: app.show(app.idx(c)), CARD2, TXT, 11, pady=10)
             b.pack(side='right', expand=True, fill='x', padx=4)
         self.job = None
+        lbl(self.body, 'آخر ما استخدمته', 11, TXT, True, bg=BG).pack(anchor='e', pady=(14, 4))
+        self.rec = tk.Frame(self.body, bg=BG)
+        self.rec.pack(fill='x')
+
+    def fill_recent(self):
+        for w in self.rec.winfo_children():
+            w.destroy()
+        names = [n for n in self.app.data.get('recent', []) if any(n == p[0] for p in PAGES)][:6]
+        if not names:
+            lbl(self.rec, 'هتظهر هنا الأدوات اللي بتفتحها.', 10, SUB, bg=BG).pack(anchor='e')
+            return
+        for n in names:
+            i = [p[0] for p in PAGES].index(n)
+            Btn(self.rec, n, lambda i=i: self.app.show(i), CARD2, TXT, 10, pady=6).pack(side='right', padx=3)
 
     def on_show(self):
         C.cpu_percent()
+        self.fill_recent()
         self.tick()
 
     def on_hide(self):
@@ -3382,6 +3400,228 @@ class PdfInfoPage(Page):
         self.out.insert('1.0', s)
 
 
+# ================================================================ v2.2 pages: lucky wheel + QR
+WHEEL_COLORS = ['#7c4dff', '#2d8cff', '#2ecc9a', '#ffb84d', '#ff5d73', '#19b5c9', '#c15bd8', '#8bc34a']
+
+
+class WheelPage(Page):
+    title = 'عجلة الحظ'
+    sub = 'اكتب خياراتك (كل خيار في سطر) ودوّر العجلة. النتيجة عشوائية حقيقية.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.rot = 90.0
+        self.spinning = False
+        self.opts = []
+        self.last = -1
+        main = tk.Frame(self.body, bg=BG)
+        main.pack(fill='both', expand=True)
+        side = card(main)
+        side.pack(side='right', fill='y', padx=(12, 0))
+        lbl(side, 'الخيارات', 11, TXT, True).pack(anchor='e')
+        self.txt = tk.Text(side, width=24, height=11, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', wrap='none')
+        self.txt.pack(pady=6, fill='y', expand=True)
+        self.txt.insert('1.0', app.data.get('wheel_opts', 'أيوه\nلأ\nمش عارف'))
+        self.txt.bind('<KeyRelease>', lambda e: self.opts_changed())
+        self.rm = tk.IntVar(value=0)
+        chk(side, 'شيل الفائز بعد كل لفة', self.rm).pack(anchor='e')
+        self.go = Btn(side, 'لفّ العجلة', self.spin, ACC, size=13, padx=24, pady=8)
+        self.go.pack(pady=8, fill='x')
+        lbl(side, 'آخر النتائج', 9, SUB).pack(anchor='e')
+        self.hist = lbl(side, '', 9, TXT, wraplength=190, justify='right')
+        self.hist.pack(anchor='e')
+        self.cv = tk.Canvas(main, width=400, height=400, bg=BG, highlightthickness=0)
+        self.cv.pack(side='left', expand=True)
+        self.res = lbl(self.body, '', 20, OK, True, bg=BG)
+        self.res.pack(pady=(4, 0))
+        self.items = []
+        self.opts_changed()
+
+    def on_hide(self):
+        self.app.data['wheel_opts'] = self.txt.get('1.0', 'end-1c')
+
+    def opts_changed(self):
+        if self.spinning:
+            return
+        self.opts = W.parse_options(self.txt.get('1.0', 'end-1c'))
+        self.draw()
+
+    def draw(self):
+        cv = self.cv
+        cv.delete('all')
+        self.items = []
+        cx = cy = 200
+        R = 175
+        n = len(self.opts)
+        if n < 2:
+            cv.create_oval(cx - R, cy - R, cx + R, cy + R, fill=CARD, outline=CARD2, width=4)
+            cv.create_text(cx, cy, text='اكتب خيارين على الأقل', fill=SUB, font=(FONT, 13))
+            self.pointer()
+            return
+        w = 360.0 / n
+        fs = 13 if n <= 8 else 11 if n <= 14 else 9
+        for i, o in enumerate(self.opts):
+            col = WHEEL_COLORS[i % len(WHEEL_COLORS)]
+            if n % len(WHEEL_COLORS) == 1 and i == n - 1:
+                col = '#5b6b9e'
+            a = cv.create_arc(cx - R, cy - R, cx + R, cy + R, start=self.rot + i * w, extent=w, fill=col, outline=BG, width=2)
+            t = cv.create_text(cx, cy, text=o if len(o) <= 14 else o[:13] + '…', fill='white', font=(FONT, fs, 'bold'))
+            self.items.append((a, t))
+        cv.create_oval(cx - 22, cy - 22, cx + 22, cy + 22, fill=BG, outline=CARD2, width=3, tags='hub')
+        self.place_labels()
+        self.pointer()
+
+    def place_labels(self):
+        n = len(self.opts)
+        w = 360.0 / n
+        for i, (a, t) in enumerate(self.items):
+            self.cv.itemconfigure(a, start=self.rot + i * w)
+            ang = math.radians(self.rot + (i + 0.5) * w)
+            r = 175 * (0.66 if n <= 10 else 0.72)
+            self.cv.coords(t, 200 + r * math.cos(ang), 200 - r * math.sin(ang))
+
+    def pointer(self):
+        self.cv.delete('ptr')
+        self.cv.create_polygon(200, 14, 184, -8, 216, -8, fill=WARN, outline='', tags='ptr')
+        self.cv.create_polygon(200, 34, 186, 4, 214, 4, fill=WARN, outline=BG, width=2, tags='ptr')
+
+    def spin(self):
+        if self.spinning:
+            return
+        n = len(self.opts)
+        if n < 2:
+            mb.showinfo('GOO', 'اكتب خيارين على الأقل (كل خيار في سطر).')
+            return
+        k, final = W.plan_spin(n, self.rot)
+        self.k = k
+        self.r0 = self.rot
+        self.r1 = final
+        self.t0 = time.time()
+        self.dur = 4.2 + 0.6 * (n > 6)
+        self.spinning = True
+        self.go.enable(False)
+        self.res.config(text='')
+        self.step()
+
+    def step(self):
+        t = (time.time() - self.t0) / self.dur
+        self.rot = self.r0 + (self.r1 - self.r0) * W.ease(t)
+        self.place_labels()
+        if t < 1.0:
+            self.after(16, self.step)
+            return
+        self.rot = self.r1
+        self.place_labels()
+        self.spinning = False
+        self.go.enable(True)
+        win = self.opts[W.winner_at(len(self.opts), self.rot)]
+        self.winner = win
+        self.res.config(text=win)
+        beep('work')
+        h = self.app.data.setdefault('wheel_hist', [])
+        h.insert(0, win)
+        del h[10:]
+        self.hist.config(text='\n'.join(h[:6]))
+        if self.rm.get():
+            ls = [o for o in self.txt.get('1.0', 'end-1c').split('\n') if o.strip() != win]
+            self.txt.delete('1.0', 'end')
+            self.txt.insert('1.0', '\n'.join(ls))
+            self.after(900, self.opts_changed)
+        self.app.dirty = True
+
+
+class QrPage(Page):
+    title = 'مولد QR'
+    sub = 'اكتب نص أو رابط أو بيانات واي فاي. بيتولد على جهازك من غير إنترنت.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        main = tk.Frame(self.body, bg=BG)
+        main.pack(fill='both', expand=True)
+        side = card(main)
+        side.pack(side='right', fill='y', padx=(12, 0))
+        self.mode = tk.StringVar(value='نص أو رابط')
+        c = combo(side, ['نص أو رابط', 'شبكة واي فاي'], self.mode, 20)
+        c.pack(anchor='e', pady=(0, 6))
+        c.bind('<<ComboboxSelected>>', lambda e: self.swap())
+        self.f_txt = tk.Frame(side, bg=CARD)
+        self.txt = tk.Text(self.f_txt, width=30, height=7, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', wrap='word')
+        self.txt.pack()
+        self.txt.insert('1.0', 'https://')
+        self.f_txt.pack(anchor='e')
+        self.f_wifi = tk.Frame(side, bg=CARD)
+        self.ssid = tk.StringVar()
+        self.pwd = tk.StringVar()
+        self.sec = tk.StringVar(value='WPA')
+        lbl(self.f_wifi, 'اسم الشبكة', 9, SUB).pack(anchor='e')
+        ent(self.f_wifi, self.ssid, 28).pack(ipady=4)
+        lbl(self.f_wifi, 'كلمة السر', 9, SUB).pack(anchor='e')
+        ent(self.f_wifi, self.pwd, 28).pack(ipady=4)
+        combo(self.f_wifi, ['WPA', 'WEP', 'بدون'], self.sec, 10).pack(anchor='e', pady=4)
+        r = tk.Frame(side, bg=CARD)
+        r.pack(fill='x', pady=8)
+        self.lv = tk.StringVar(value='M')
+        combo(r, ['L', 'M', 'Q', 'H'], self.lv, 4).pack(side='right')
+        lbl(r, 'التصحيح', 9, SUB).pack(side='right', padx=6)
+        Btn(side, 'ولّد', self.gen, ACC, size=12, padx=24).pack(fill='x')
+        Btn(side, 'حفظ PNG', self.save, CARD2, TXT, 10).pack(fill='x', pady=(6, 0))
+        self.st = lbl(side, '', 9, SUB, wraplength=220, justify='right')
+        self.st.pack(anchor='e', pady=4)
+        self.cv = tk.Canvas(main, width=380, height=380, bg='white', highlightthickness=0)
+        self.cv.pack(side='left', expand=True)
+        self.M = None
+        self.gen()
+
+    def swap(self):
+        if self.mode.get() == 'نص أو رابط':
+            self.f_wifi.pack_forget()
+            self.f_txt.pack(anchor='e')
+        else:
+            self.f_txt.pack_forget()
+            self.f_wifi.pack(anchor='e')
+
+    def payload(self):
+        if self.mode.get() == 'نص أو رابط':
+            return self.txt.get('1.0', 'end-1c').strip()
+        return Q.wifi_string(self.ssid.get().strip(), self.pwd.get(), self.sec.get())
+
+    def gen(self):
+        self.cv.delete('all')
+        try:
+            self.M = Q.encode(self.payload(), self.lv.get())
+        except ValueError as e:
+            self.M = None
+            self.st.config(text=str(e), fg=BAD)
+            return
+        n = len(self.M)
+        s = max(2, 360 // (n + 8))
+        off = (380 - s * n) // 2
+        for r, row in enumerate(self.M):
+            c = 0
+            while c < n:
+                if row[c]:
+                    e = c
+                    while e < n and row[e]:
+                        e += 1
+                    self.cv.create_rectangle(off + c * s, off + r * s, off + e * s, off + (r + 1) * s, fill='black', outline='black')
+                    c = e
+                else:
+                    c += 1
+        self.st.config(text='جاهز: %dx%d وحدة' % (n, n), fg=OK)
+
+    def save(self):
+        if not self.M:
+            mb.showinfo('GOO', 'ولّد QR الأول.')
+            return
+        f = fd.asksaveasfilename(defaultextension='.png', filetypes=[('PNG', '*.png')], initialfile='qr.png')
+        if f:
+            try:
+                Q.save_png(self.M, f)
+                self.st.config(text='اتحفظ: ' + os.path.basename(f), fg=OK)
+            except Exception:
+                self.st.config(text='ما قدرتش أحفظ الصورة', fg=BAD)
+
+
 # ================================================================ toolbox pages (table driven)
 class BoxBase(Page):
     spec = None
@@ -3500,6 +3740,7 @@ NAV = [
     ('خصوصية وأمان', BOX_ITEMS['خصوصية']),
     ('إنتاجية', BOX_ITEMS['إنتاجية']),
     ('صور و PDF', [(o[1], img_cls(o)) for o in GI.OPS] + [('صور إلى PDF', PdfMakePage), ('معلومات PDF', PdfInfoPage)]),
+    ('أدوات إضافية', [('عجلة الحظ', WheelPage), ('مولد QR', QrPage)]),
     ('', [('عن البرنامج', AboutPage)]),
 ]
 PAGES = [it for _g, items in NAV for it in items]
@@ -3608,6 +3849,7 @@ class App:
         wheel = lambda e: sc.yview_scroll(int(-e.delta / 120) * 2, 'units')
         for w in [sc, nav] + list(nav.winfo_children()) + [x for c in nav.winfo_children() for x in c.winfo_children()]:
             w.bind('<MouseWheel>', wheel)
+        root.bind('<Control-f>', lambda e: (se.focus_set(), se.select_range(0, 'end')))
         self.cur = -1
         self.show(page)
         root.protocol('WM_DELETE_WINDOW', self.close)
@@ -3689,6 +3931,14 @@ class App:
         l.config(bg='#1a2347', fg=TXT)
         bar.config(bg=ACC)
         self.pages[i].pack(fill='both', expand=True)
+        nm = PAGES[i][0]
+        if nm not in ('الرئيسية', 'عن البرنامج'):
+            rc = self.data.setdefault('recent', [])
+            if nm in rc:
+                rc.remove(nm)
+            rc.insert(0, nm)
+            del rc[8:]
+            self.dirty = True
         self.pages[i].on_show()
         try:
             self.root.update_idletasks()

@@ -126,6 +126,32 @@ def t_img():
     pi = pg(G.PdfInfoPage); pi.show(pdf)
     return n == 8 and os.path.exists(pdf) and 'عدد الصفحات: 2' in pi.out.get('1.0', 'end-1c')
 safe('image tools (8) + images to pdf + pdf info', t_img)
+def t_wheel():
+    w = pg(G.WheelPage); w.txt.delete('1.0', 'end'); w.txt.insert('1.0', 'أ\nب\nج\nد'); w.opts_changed(); pump(0.2)
+    w.dur = 0.0
+    w.spin(); w.dur = 0.3; pump(0.5)
+    ok = False
+    t0 = time.time()
+    while w.spinning and time.time() - t0 < 12: pump(0.2)
+    win = w.winner
+    from gt_wheel import winner_at
+    ok = (not w.spinning) and win in ('أ', 'ب', 'ج', 'د') and win == w.opts[w.k] and winner_at(4, w.rot) == w.k and w.res.cget('text') == win
+    w.txt.delete('1.0', 'end'); w.txt.insert('1.0', 'واحد'); w.opts_changed(); pump(0.2)
+    return ok and len(w.opts) == 1
+safe('lucky wheel spins and result matches pointer', t_wheel)
+def t_qr():
+    q = pg(G.QrPage); q.txt.delete('1.0', 'end'); q.txt.insert('1.0', 'https://goo.example/تجربة'); q.gen(); pump(0.3)
+    ok = q.M is not None and len(q.M) in (21, 25, 29, 33) and len(q.cv.find_all()) > 50
+    q.mode.set('شبكة واي فاي'); q.swap(); q.ssid.set('Home'); q.pwd.set('pa;ss'); q.gen(); pump(0.2)
+    ok2 = q.M is not None
+    import gt_qr
+    f = os.path.join(tempfile.mkdtemp(), 'q.png'); gt_qr.save_png(q.M, f)
+    return ok and ok2 and os.path.getsize(f) > 100
+safe('QR page generates and saves png', t_qr)
+def t_recent():
+    pg(G.CalcPage); h = pg(G.Home); pump(0.3)
+    return 'الآلة الحاسبة' in app.data.get('recent', []) and len(h.rec.winfo_children()) >= 1
+safe('home shows recent tools', t_recent)
 # Home labels have real values
 h = pg(G.Home); pump(2)
 check('home RAM text', '%' in h.ram_t.cget('text'))
