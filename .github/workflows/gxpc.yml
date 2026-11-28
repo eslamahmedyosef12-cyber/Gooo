@@ -123,7 +123,7 @@ jobs:
           $t = 0
           foreach ($c in $cfg) {
             $p = Start-Process -FilePath .\GOO-Smart-Tools.exe -ArgumentList $c -PassThru
-            Start-Sleep -Seconds 3
+            Start-Sleep -Seconds 2
             $all = Get-Process -Name 'GOO-Smart-Tools' -ErrorAction SilentlyContinue
             $ws = [math]::Round((($all | Measure-Object WorkingSet64 -Sum).Sum)/1MB,1)
             "page $($c -join ' ') workingset_MB=$ws"
@@ -133,7 +133,9 @@ jobs:
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
             $bmp.Save("$PWD\..\..\shot$t.png")
             "shot $t alive: $(-not $p.HasExited)"
-            Stop-Process -Id $p.Id -Force
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Get-Process -Name "GOO-Smart-Tools" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
             $t++
           }
           $cl = Join-Path $env:APPDATA 'GOOSmartTools\crash.log'
