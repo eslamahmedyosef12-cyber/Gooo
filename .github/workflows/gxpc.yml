@@ -46,13 +46,13 @@ jobs:
           "vcruntime exists: $(Test-Path $vc)"
           if (Test-Path $vc) { $bins += '--add-binary'; $bins += "$vc;." }
           "binary args: $($bins.Count / 2)"
-          pyinstaller --onedir --noconfirm --windowed --name GOO-Smart-Tools --icon icon.ico --hidden-import gt_core --hidden-import gt_box --hidden-import gt_study --hidden-import gt_img --hidden-import gt_qr --hidden-import gt_wheel --hidden-import PIL.Image --add-data "icon.ico;." --add-data "logo.png;." --add-data "hero.png;." @bins goo_tools.py
+          pyinstaller --onefile --windowed --name GOO-Smart-Tools --icon icon.ico --hidden-import gt_core --hidden-import gt_box --hidden-import gt_study --hidden-import gt_img --hidden-import gt_qr --hidden-import gt_wheel --hidden-import PIL.Image --add-data "icon.ico;." --add-data "logo.png;." --add-data "hero.png;." @bins goo_tools.py
           $n = (Get-ChildItem -Recurse build -Filter PKG-00.toc | Select-String -Pattern 'api-ms-win-crt|ucrtbase|vcruntime140' | Measure-Object).Count
           "crt/vcruntime entries in package: $n"
           # app-local UCRT: the bootloader needs these BEFORE it can unpack anything, so they must sit beside the exe
           $pk = "pkg\GOO-Smart-Tools"
           New-Item -ItemType Directory -Force $pk | Out-Null
-          Copy-Item dist\GOO-Smart-Tools\* $pk -Recurse -Force
+          Copy-Item dist\GOO-Smart-Tools.exe $pk
           Get-ChildItem $ucrt -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $pk }
           if (Test-Path $vc) { Copy-Item $vc $pk }
           $rd = "الأول: فك الضغط عن المجلد كله (Extract All) وبعدين شغّل GOO-Smart-Tools.exe من جواه. لا تشغله من داخل الـ ZIP. سيب ملفات الـ dll جنب البرنامج."
@@ -81,13 +81,13 @@ jobs:
       - name: selftest
         shell: pwsh
         run: |
-          cd gxpc\dist\GOO-Smart-Tools
+          cd gxpc\dist
           $p = Start-Process -FilePath .\GOO-Smart-Tools.exe -ArgumentList '--selftest' -Wait -PassThru -NoNewWindow
           "exit $($p.ExitCode)"
       - name: robustness
         shell: pwsh
         run: |
-          $exe = "$PWD\gxpc\dist\GOO-Smart-Tools\GOO-Smart-Tools.exe"
+          $exe = "$PWD\gxpc\dist\GOO-Smart-Tools.exe"
           function Probe($label, $path, $secs) {
             $p = Start-Process -FilePath $path -PassThru
             Start-Sleep -Seconds $secs
@@ -104,15 +104,15 @@ jobs:
           # B: arabic + spaces path
           $d = Join-Path $env:RUNNER_TEMP 'مجلد تجربة فيه مسافات'
           New-Item -ItemType Directory -Force $d | Out-Null
-          Copy-Item (Split-Path $exe) "$d\app" -Recurse
-          Probe 'ARABIC_PATH' "$d\app\GOO-Smart-Tools.exe" 8
+          Copy-Item $exe "$d\GOO-Smart-Tools.exe"
+          Probe 'ARABIC_PATH' "$d\GOO-Smart-Tools.exe" 8
           # C: unwritable APPDATA
           $env:APPDATA = 'Z:\nope\x'
           $d2 = Join-Path $env:RUNNER_TEMP 'portable'
           New-Item -ItemType Directory -Force $d2 | Out-Null
-          Copy-Item (Split-Path $exe) "$d2\app" -Recurse
-          Probe 'APPDATA_UNWRITABLE' "$d2\app\GOO-Smart-Tools.exe" 8
-          "fallback dir created next to exe: $(Test-Path "$d2\app\GOOData")"
+          Copy-Item $exe "$d2\GOO-Smart-Tools.exe"
+          Probe 'APPDATA_UNWRITABLE' "$d2\GOO-Smart-Tools.exe" 8
+          "fallback dir created next to exe: $(Test-Path "$d2\GOOData")"
           # D: corrupt data file
           $env:APPDATA = Join-Path $env:RUNNER_TEMP 'ad'
           New-Item -ItemType Directory -Force "$env:APPDATA\GOOSmartTools" | Out-Null
@@ -123,7 +123,7 @@ jobs:
       - name: gui screenshots
         shell: pwsh
         run: |
-          cd gxpc\dist\GOO-Smart-Tools
+          cd gxpc\dist
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
           $cfg = @(); for ($i = 0; $i -lt 117; $i++) { $cfg += ,@('--page', "$i") }; $cfg += ,@('--page','0','--size','860x560')
           $t = 0
@@ -137,7 +137,7 @@ jobs:
             $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
             $g = [System.Drawing.Graphics]::FromImage($bmp)
             $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
-            $bmp.Save("$PWD\..\..\..\shot$t.png")
+            $bmp.Save("$PWD\..\..\shot$t.png")
             "shot $t alive: $(-not $p.HasExited)"
             Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
             Get-Process -Name "GOO-Smart-Tools" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
