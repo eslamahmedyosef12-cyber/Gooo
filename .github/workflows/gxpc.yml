@@ -21,6 +21,8 @@ jobs:
           cd gxpc
           python core_test.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
+          python box_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
           python ui_test.py
           if ($LASTEXITCODE -ne 0) { exit 1 }
       - name: build exe
@@ -38,7 +40,7 @@ jobs:
           "vcruntime exists: $(Test-Path $vc)"
           if (Test-Path $vc) { $bins += '--add-binary'; $bins += "$vc;." }
           "binary args: $($bins.Count / 2)"
-          pyinstaller --onefile --windowed --name GOO-Smart-Tools --icon icon.ico --hidden-import gt_core --add-data "icon.ico;." --add-data "logo.png;." --add-data "hero.png;." @bins goo_tools.py
+          pyinstaller --onefile --windowed --name GOO-Smart-Tools --icon icon.ico --hidden-import gt_core --hidden-import gt_box --add-data "icon.ico;." --add-data "logo.png;." --add-data "hero.png;." @bins goo_tools.py
           $n = (Get-ChildItem -Recurse build -Filter PKG-00.toc | Select-String -Pattern 'api-ms-win-crt|ucrtbase|vcruntime140' | Measure-Object).Count
           "crt/vcruntime entries in package: $n"
           # app-local UCRT: the bootloader needs these BEFORE it can unpack anything, so they must sit beside the exe
@@ -117,11 +119,11 @@ jobs:
         run: |
           cd gxpc\dist
           Add-Type -AssemblyName System.Windows.Forms, System.Drawing
-          $cfg = @(); for ($i = 0; $i -lt 38; $i++) { $cfg += ,@('--page', "$i") }; $cfg += ,@('--page','0','--size','860x560')
+          $cfg = @(); for ($i = 0; $i -lt 87; $i++) { $cfg += ,@('--page', "$i") }; $cfg += ,@('--page','0','--size','860x560')
           $t = 0
           foreach ($c in $cfg) {
             $p = Start-Process -FilePath .\GOO-Smart-Tools.exe -ArgumentList $c -PassThru
-            Start-Sleep -Seconds 4
+            Start-Sleep -Seconds 3
             $all = Get-Process -Name 'GOO-Smart-Tools' -ErrorAction SilentlyContinue
             $ws = [math]::Round((($all | Measure-Object WorkingSet64 -Sum).Sum)/1MB,1)
             "page $($c -join ' ') workingset_MB=$ws"
@@ -147,4 +149,4 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ inputs.tag }}" gxpc/GOO-Smart-Tools-win32.zip --repo "${{ github.repository }}" --title "أدوات GOO الذكية (ويندوز)" --notes "الإصدار 2: 38 أداة تعمل بدون إنترنت. صيانة وملفات وأدوات ومذاكرة وألعاب. 32 بت، ويندوز 7 فما فوق. فك الضغط عن المجلد كله قبل التشغيل."
+          gh release create "${{ inputs.tag }}" gxpc/GOO-Smart-Tools-win32.zip --repo "${{ github.repository }}" --title "أدوات GOO الذكية (ويندوز)" --notes "الإصدار 2: 87 أداة تعمل بدون إنترنت. صيانة وملفات وأدوات ومذاكرة وألعاب. 32 بت، ويندوز 7 فما فوق. فك الضغط عن المجلد كله قبل التشغيل."

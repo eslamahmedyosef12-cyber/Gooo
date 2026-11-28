@@ -14,6 +14,7 @@ import tkinter.filedialog as fd
 import tkinter.font as tkfont
 
 import gt_core as C
+import gt_box as B
 
 try:
     import winsound
@@ -2886,6 +2887,103 @@ class GameNotesPage(Page):
 
 
 
+# ================================================================ toolbox pages (table driven)
+class BoxBase(Page):
+    spec = None
+
+    def __init__(self, app):
+        cat, tid, title, desc, fn, params, hint, multi = self.spec
+        self.title = title
+        self.sub = desc
+        Page.__init__(self, app)
+        self.fn = fn
+        self.vars = {}
+        c = card(self.body)
+        c.pack(fill='both', expand=True)
+        if params:
+            pr = tk.Frame(c, bg=CARD)
+            pr.pack(fill='x', pady=(0, 8))
+            for key, label, ch in params:
+                v = tk.StringVar(value=ch[0])
+                self.vars[key] = v
+                if len(ch) == 1:
+                    w = tk.Entry(pr, textvariable=v, width=8, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', justify='center')
+                else:
+                    w = combo(pr, ch, v, 22)
+                w.pack(side='right', padx=(6, 0))
+                lbl(pr, label, 10, SUB).pack(side='right', padx=(10, 0))
+        lbl(c, 'المدخل', 10, SUB).pack(anchor='e')
+        if multi:
+            self.inp = tk.Text(c, height=7, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', wrap='word', undo=True)
+            self.inp.pack(fill='both', expand=True, pady=(2, 8))
+        else:
+            self.inp = tk.Entry(c, font=(FONT, 13), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat')
+            self.inp.pack(fill='x', pady=(2, 8), ipady=6)
+            self.inp.bind('<Return>', lambda e: self.run())
+        self.multi = multi
+        if hint:
+            self.put(hint)
+        row = tk.Frame(c, bg=CARD)
+        row.pack(fill='x')
+        Btn(row, 'تنفيذ', self.run, ACC, size=11, padx=26).pack(side='right')
+        Btn(row, 'نسخ النتيجة', self.cp, CARD2, TXT, 10, padx=14).pack(side='right', padx=6)
+        Btn(row, 'مسح', self.clear, CARD2, TXT, 10, padx=14).pack(side='right')
+        self.st = lbl(row, '', 10, SUB)
+        self.st.pack(side='left')
+        lbl(c, 'النتيجة', 10, SUB).pack(anchor='e', pady=(8, 0))
+        self.out = tk.Text(c, height=8, font=(FONT, 11), bg=BG, fg=TXT, relief='flat', wrap='word')
+        self.out.pack(fill='both', expand=True, pady=(2, 0))
+
+    def put(self, s):
+        if self.multi:
+            self.inp.delete('1.0', 'end')
+            self.inp.insert('1.0', s)
+        else:
+            self.inp.delete(0, 'end')
+            self.inp.insert(0, s)
+
+    def get_in(self):
+        return self.inp.get('1.0', 'end-1c') if self.multi else self.inp.get()
+
+    def set_out(self, s):
+        self.out.config(state='normal')
+        self.out.delete('1.0', 'end')
+        self.out.insert('1.0', s)
+
+    def run(self):
+        try:
+            r = self.fn(self.get_in(), dict((k, v.get()) for k, v in self.vars.items()))
+            self.set_out(r)
+            self.st.config(text='تم', fg=OK)
+        except ValueError as e:
+            self.set_out('')
+            self.st.config(text=str(e), fg=BAD)
+        except Exception as e:
+            self.set_out('')
+            self.st.config(text='خطأ في المدخل', fg=BAD)
+
+    def cp(self):
+        t = self.out.get('1.0', 'end-1c')
+        if t:
+            self.app.copy(t)
+            self.st.config(text='اتنسخ', fg=OK)
+
+    def clear(self):
+        self.put('')
+        self.set_out('')
+        self.st.config(text='')
+
+
+def box_cls(spec):
+    return type('Box_' + spec[1], (BoxBase,), {'spec': spec})
+
+
+BOX_CATS = ['نصوص', 'مطور', 'حاسبات', 'خصوصية', 'إنتاجية']
+BOX_ITEMS = dict((c, []) for c in BOX_CATS)
+for _s in B.TOOLS:
+    BOX_ITEMS[_s[0]].append((_s[2], box_cls(_s)))
+
+
 # ================================================================ app
 NAV = [
     ('الصيانة', [('الرئيسية', Home), ('تنظيف الرام', RamPage), ('الملفات المؤقتة', JunkPage), ('العمليات', ProcPage),
@@ -2900,6 +2998,11 @@ NAV = [
                   ('عدّاد الامتحانات', ExamPage), ('حاسبة المعدل', GpaPage), ('ساعة إيقاف وعد', StopPage),
                   ('مواقيت الصلاة', PrayerPage), ('ملاحظات', NotesPage)]),
     ('الألعاب', [('مراقبة الألعاب', GamePage), ('ملاحظات الألعاب', GameNotesPage), ('منع السهر والتنبيهات', CurfewPage)]),
+    ('نصوص (تفصيلي)', BOX_ITEMS['نصوص']),
+    ('مطور', BOX_ITEMS['مطور']),
+    ('حاسبات', BOX_ITEMS['حاسبات']),
+    ('خصوصية وأمان', BOX_ITEMS['خصوصية']),
+    ('إنتاجية', BOX_ITEMS['إنتاجية']),
     ('', [('عن البرنامج', AboutPage)]),
 ]
 PAGES = [it for _g, items in NAV for it in items]
@@ -2969,6 +3072,10 @@ class App:
         tk.Label(self.side, text='GOO', bg=SIDE, fg=TXT, font=(FONT, 18, 'bold')).pack()
         tk.Label(self.side, text='الأدوات الذكية', bg=SIDE, fg=SUB, font=(FONT, 9)).pack(pady=(0, 6))
         tk.Label(self.side, text='تطوير: المصري Goo', bg=SIDE, fg=SUB, font=(FONT, 8)).pack(side='bottom', pady=6)
+        self.q = tk.StringVar()
+        se = tk.Entry(self.side, textvariable=self.q, font=(FONT, 10), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', justify='right')
+        se.pack(side='top', fill='x', padx=10, pady=(0, 6), ipady=4)
+        self.q.trace('w', lambda *a: self.filt())
         self.sc = sc = tk.Canvas(self.side, bg=SIDE, highlightthickness=0, yscrollincrement=24)
         sc.pack(side='top', fill='both', expand=True)
         nav = tk.Frame(sc, bg=SIDE)
@@ -2977,14 +3084,19 @@ class App:
         nav.bind('<Configure>', lambda e: sc.configure(scrollregion=sc.bbox('all')))
         sc.bind('<Configure>', lambda e: sc.itemconfigure(self.navwin, width=e.width))
         self.navs = []
+        self.groups = []
         self.pages = []
         i = 0
         for gname, items in NAV:
+            gl = None
             if gname:
-                tk.Label(nav, text=gname, bg=SIDE, fg=ACC, font=(FONT, 9, 'bold'), anchor='e', padx=14).pack(fill='x', pady=(10, 1))
+                gl = tk.Label(nav, text=gname, bg=SIDE, fg=ACC, font=(FONT, 9, 'bold'), anchor='e', padx=14)
+                gl.pack(fill='x', pady=(10, 1))
+            self.groups.append((gl, []))
             for name, cls in items:
                 f = tk.Frame(nav, bg=SIDE, cursor='hand2')
                 f.pack(fill='x', pady=0)
+                self.groups[-1][1].append((f, name))
                 bar = tk.Frame(f, bg=SIDE, width=4)
                 bar.pack(side='right', fill='y')
                 l = tk.Label(f, text=name, bg=SIDE, fg=SUB, font=(FONT, 10), anchor='e', padx=12, pady=5)
@@ -3008,6 +3120,23 @@ class App:
         if o and os.path.exists(o):
             C.play_wav(o)
         root.after(1000, self.bg)
+
+    def filt(self):
+        q = self.q.get().strip().lower()
+        for gl, items in self.groups:
+            if gl is not None:
+                gl.pack_forget()
+            for f, n in items:
+                f.pack_forget()
+        for gl, items in self.groups:
+            vis = [f for f, n in items if not q or q in n.lower()]
+            if not vis:
+                continue
+            if gl is not None:
+                gl.pack(fill='x', pady=(10, 1))
+            for f in vis:
+                f.pack(fill='x', pady=0)
+        self.sc.yview_moveto(0)
 
     def idx(self, cls):
         for i, (_n, c) in enumerate(PAGES):
