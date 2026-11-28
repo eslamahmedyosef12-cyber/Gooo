@@ -15,13 +15,15 @@ import tkinter.font as tkfont
 
 import gt_core as C
 import gt_box as B
+import gt_study as S
+import gt_img as GI
 
 try:
     import winsound
 except Exception:
     winsound = None
 
-VERSION = '2.0.0'
+VERSION = '2.1.0'
 BG = '#0b0f1a'
 SIDE = '#0f1528'
 CARD = '#151c33'
@@ -2887,6 +2889,499 @@ class GameNotesPage(Page):
 
 
 
+# ================================================================ v2.1 study pages
+class FlashPage(Page):
+    title = 'بطاقات المراجعة'
+    sub = 'اعمل مجموعات بطاقات وراجع بنظام التكرار المتباعد (كل ما تجاوب صح البطاقة تتأخر أكتر).'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.decks = app.data.setdefault('flash', {})
+        self.cur = None
+        self.v = tk.StringVar()
+        top = tk.Frame(self.body, bg=BG)
+        top.pack(fill='x')
+        Btn(top, 'مجموعة جديدة', self.new_deck, CARD2, TXT, 10).pack(side='right', padx=(6, 0))
+        Btn(top, 'حذف المجموعة', self.del_deck, BAD, size=10).pack(side='left')
+        self.cb = combo(top, [], self.v, 28)
+        self.cb.pack(side='right', padx=6)
+        self.cb.bind('<<ComboboxSelected>>', lambda e: self.pick())
+        self.info = lbl(self.body, '', 10, SUB, bg=BG)
+        self.info.pack(anchor='e', pady=(6, 4))
+        c = card(self.body)
+        c.pack(fill='both', expand=True)
+        self.q = lbl(c, 'اختار مجموعة أو اعمل واحدة جديدة.', 18, TXT, True, wraplength=600, justify='center')
+        self.q.pack(pady=(16, 6), fill='x')
+        self.a = lbl(c, '', 15, OK, False, wraplength=600, justify='center')
+        self.a.pack(pady=6, fill='x')
+        r = tk.Frame(c, bg=CARD)
+        r.pack(pady=8)
+        self.b_show = Btn(r, 'اظهر الإجابة', self.show_a, ACC, size=11, padx=20)
+        self.b_show.pack(side='left', padx=4)
+        self.b_ok = Btn(r, 'عرفتها', lambda: self.mark(True), OK, '#06251c', 11, padx=20)
+        self.b_ok.pack(side='left', padx=4)
+        self.b_no = Btn(r, 'لسه', lambda: self.mark(False), BAD, size=11, padx=20)
+        self.b_no.pack(side='left', padx=4)
+        self.txt = tk.Text(c, height=5, font=(FONT, 11), bg=CARD2, fg=TXT, insertbackground=TXT, relief='flat', wrap='word')
+        self.txt.pack(fill='x', pady=(10, 4))
+        r2 = tk.Frame(c, bg=CARD)
+        r2.pack(fill='x')
+        Btn(r2, 'إضافة بطاقات', self.add_cards, CARD2, TXT, 10).pack(side='right')
+        lbl(r2, 'كل بطاقة في سطر:  السؤال | الإجابة', 9, SUB).pack(side='right', padx=8)
+        self.queue = []
+        self.idx = None
+        self.refresh_decks()
+
+    def refresh_decks(self):
+        self.cb['values'] = sorted(self.decks)
+        if self.cur not in self.decks:
+            self.cur = None
+            self.v.set('')
+        self.update_info()
+
+    def new_deck(self):
+        n = ask_text(self.root, 'اسم المجموعة')
+        if n and n not in self.decks:
+            self.decks[n] = []
+            self.cur = n
+            self.v.set(n)
+            self.app.save()
+            self.refresh_decks()
+            self.pick()
+
+    def del_deck(self):
+        if self.cur and mb.askyesno('تأكيد', 'تحذف المجموعة "%s" بكل بطاقاتها؟' % self.cur):
+            del self.decks[self.cur]
+            self.cur = None
+            self.app.save()
+            self.refresh_decks()
+            self.q.config(text='اختار مجموعة.')
+            self.a.config(text='')
+
+    def pick(self):
+        self.cur = self.v.get() if self.v.get() in self.decks else None
+        self.start()
+
+    def update_info(self):
+        if not self.cur:
+            self.info.config(text='')
+            return
+        cs = self.decks[self.cur]
+        self.info.config(text='%d بطاقة  ·  %d مستحقة اليوم' % (len(cs), len(S.due_cards(cs))))
+
+    def start(self):
+        cs = self.decks.get(self.cur, [])
+        self.queue = S.due_cards(cs)
+        self.next_card()
+
+    def next_card(self):
+        self.update_info()
+        self.a.config(text='')
+        cs = self.decks.get(self.cur, [])
+        if not self.cur:
+            return
+        if not cs:
+            self.q.config(text='المجموعة فاضية. ضيف بطاقات من تحت.')
+            self.idx = None
+            return
+        if not self.queue:
+            self.q.config(text='خلصت مراجعة النهاردة. برافو!')
+            self.idx = None
+            return
+        self.idx = self.queue[0]
+        self.q.config(text=cs[self.idx]['q'])
+
+    def show_a(self):
+        if self.idx is not None:
+            self.a.config(text=self.decks[self.cur][self.idx]['a'])
+
+    def mark(self, ok):
+        if self.idx is None:
+            return
+        c = self.decks[self.cur][self.idx]
+        S.grade(c, ok)
+        self.queue.pop(0)
+        if not ok:
+            self.queue.append(self.idx)
+        self.app.save()
+        self.next_card()
+
+    def add_cards(self):
+        if not self.cur:
+            mb.showinfo('GOO', 'اعمل مجموعة الأول.')
+            return
+        cs = S.parse_cards(self.txt.get('1.0', 'end-1c'))
+        if not cs:
+            mb.showwarning('GOO', 'مفيش بطاقات صالحة. اكتب: السؤال | الإجابة')
+            return
+        for q, a in cs:
+            self.decks[self.cur].append(S.new_card(q, a))
+        self.txt.delete('1.0', 'end')
+        self.app.save()
+        self.start()
+
+
+def ask_text(root, title):
+    r = {'v': None}
+    w = tk.Toplevel(root)
+    w.title(title)
+    w.configure(bg=CARD)
+    w.transient(root)
+    lbl(w, title, 11, TXT).pack(padx=20, pady=(14, 4))
+    e = ent(w, width=28)
+    e.pack(padx=20, ipady=5)
+    e.focus_set()
+
+    def ok(ev=None):
+        r['v'] = e.get().strip()
+        w.destroy()
+    e.bind('<Return>', ok)
+    Btn(w, 'تمام', ok, ACC, size=10).pack(pady=12)
+    w.update_idletasks()
+    w.geometry('+%d+%d' % (root.winfo_x() + 200, root.winfo_y() + 160))
+    w.grab_set()
+    root.wait_window(w)
+    return r['v']
+
+
+class StudyPage(Page):
+    title = 'متتبع المذاكرة'
+    sub = 'سجّل ساعات مذاكرتك لكل مادة وشوف الإجماليات.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.log = app.data.setdefault('study', [])
+        self.sv = tk.StringVar()
+        self.mv = tk.StringVar(value='60')
+        self.dv = tk.StringVar(value=datetime.date.today().strftime('%d/%m/%Y'))
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'تسجيل', self.add, ACC, size=10).pack(side='left')
+        ent(r, self.dv, 11, justify='center').pack(side='left', padx=6, ipady=5)
+        lbl(r, 'التاريخ', 9, SUB, bg=BG).pack(side='left')
+        lbl(r, 'دقيقة', 9, SUB, bg=BG).pack(side='right')
+        ent(r, self.mv, 6, justify='center').pack(side='right', padx=6, ipady=5)
+        self.sc = combo_edit(r, self.sv, 16)
+        self.sc.pack(side='right', padx=6)
+        lbl(r, 'المادة', 9, SUB, bg=BG).pack(side='right')
+        self.tot = lbl(self.body, '', 12, TXT, True, bg=BG)
+        self.tot.pack(anchor='e', pady=(10, 4))
+        w, self.tv = mk_tree(self.body, ('week', 'all', 'sub'), ('الأسبوع ده', 'الإجمالي', 'المادة'), (130, 130, 300), 6, ['center', 'center', 'e'])
+        w.pack(fill='x')
+        lbl(self.body, 'آخر التسجيلات', 10, SUB, bg=BG).pack(anchor='e', pady=(10, 2))
+        w2, self.tv2 = mk_tree(self.body, ('d', 'm', 's'), ('التاريخ', 'الدقائق', 'المادة'), (120, 100, 300), 6, ['center', 'center', 'e'])
+        w2.pack(fill='both', expand=True)
+        Btn(self.body, 'حذف المحدد', self.dele, BAD, size=10).pack(anchor='e', pady=6)
+        self.fill()
+
+    def on_show(self):
+        self.fill()
+
+    @staticmethod
+    def fmt(m):
+        return '%d س %d د' % (m // 60, m % 60)
+
+    def fill(self):
+        subs = sorted(set(e['s'] for e in self.log))
+        self.sc['values'] = subs
+        t = datetime.date.today()
+        ws = S.week_start(t)
+        wk = S.study_totals(self.log, ws)
+        al = S.study_totals(self.log)
+        self.tot.config(text='الأسبوع ده: %s   ·   الإجمالي: %s' % (self.fmt(sum(wk.values())), self.fmt(sum(al.values()))))
+        self.tv.delete(*self.tv.get_children())
+        for s in sorted(al, key=lambda k: -al[k]):
+            self.tv.insert('', 'end', values=(self.fmt(wk.get(s, 0)), self.fmt(al[s]), s))
+        self.tv2.delete(*self.tv2.get_children())
+        for i in sorted(range(len(self.log)), key=lambda k: self.log[k]['d'], reverse=True)[:60]:
+            e = self.log[i]
+            try:
+                dd = datetime.date.fromisoformat(e['d']).strftime('%d/%m/%Y')
+            except Exception:
+                dd = e['d']
+            self.tv2.insert('', 'end', iid=str(i), values=(dd, e['m'], e['s']))
+
+    def add(self):
+        s = self.sv.get().strip()
+        try:
+            m = int(float(C.to_western(self.mv.get())))
+            d = C.parse_date(self.dv.get())
+        except Exception:
+            mb.showwarning('GOO', 'اكتب دقائق صحيحة وتاريخ زي 28/11/2026')
+            return
+        if not s or m <= 0 or m > 1440:
+            mb.showwarning('GOO', 'اكتب اسم المادة ودقائق من 1 إلى 1440')
+            return
+        self.log.append({'d': d.isoformat(), 's': s, 'm': m})
+        self.app.save()
+        self.fill()
+
+    def dele(self):
+        sel = set(int(x) for x in self.tv2.selection())
+        self.log[:] = [e for i, e in enumerate(self.log) if i not in sel]
+        self.app.save()
+        self.fill()
+
+
+def combo_edit(parent, var, width=16):
+    return ttk.Combobox(parent, textvariable=var, width=width, font=(FONT, 10), justify='right')
+
+
+class PlanPage(Page):
+    title = 'خطة المذاكرة الأسبوعية'
+    sub = 'حدد ساعات مستهدفة لكل مادة، والتقدم بيتحسب من متتبع المذاكرة (الأسبوع بيبدأ السبت).'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.plan = app.data.setdefault('plan', {})
+        self.log = app.data.setdefault('study', [])
+        self.sv = tk.StringVar()
+        self.hv = tk.StringVar(value='5')
+        r = tk.Frame(self.body, bg=BG)
+        r.pack(fill='x')
+        Btn(r, 'حفظ الهدف', self.add, ACC, size=10).pack(side='left')
+        lbl(r, 'ساعة', 9, SUB, bg=BG).pack(side='right')
+        ent(r, self.hv, 6, justify='center').pack(side='right', padx=6, ipady=5)
+        self.sc = combo_edit(r, self.sv, 18)
+        self.sc.pack(side='right', padx=6)
+        lbl(r, 'المادة', 9, SUB, bg=BG).pack(side='right')
+        self.box = tk.Frame(self.body, bg=BG)
+        self.box.pack(fill='both', expand=True, pady=10)
+        self.fill()
+
+    def on_show(self):
+        self.fill()
+
+    def fill(self):
+        for w in self.box.winfo_children():
+            w.destroy()
+        self.sc['values'] = sorted(set(list(self.plan) + [e['s'] for e in self.log]))
+        rows = S.plan_progress(self.plan, self.log)
+        if not rows:
+            lbl(self.box, 'ضيف مادة وهدف ساعات.', 11, SUB, bg=BG).pack(pady=20)
+        tot_t = tot_d = 0
+        for s, h, m, pct in rows:
+            c = card(self.box)
+            c.pack(fill='x', pady=3)
+            top = tk.Frame(c, bg=CARD)
+            top.pack(fill='x')
+            Btn(top, 'حذف', lambda s=s: self.dele(s), CARD2, BAD, 9, padx=8, pady=2).pack(side='left')
+            lbl(top, '%s   %d%%' % (s, pct), 11, TXT, True).pack(side='right')
+            b = Bar(c, h=10)
+            b.pack(fill='x', pady=4)
+            b.set(pct)
+            lbl(c, '%d د من %s ساعة' % (m, g_(h)), 9, SUB).pack(anchor='e')
+            tot_t += h * 60
+            tot_d += min(m, h * 60)
+        if rows:
+            lbl(self.box, 'الإجمالي: %d%% من خطة الأسبوع' % int(tot_d * 100 / tot_t) if tot_t else '', 11, OK, True, bg=BG).pack(anchor='e', pady=6)
+
+    def add(self):
+        s = self.sv.get().strip()
+        try:
+            h = float(C.to_western(self.hv.get()))
+        except Exception:
+            h = 0
+        if not s or not 0 < h <= 100:
+            mb.showwarning('GOO', 'اكتب المادة وعدد ساعات من 0.5 إلى 100')
+            return
+        self.plan[s] = h
+        self.app.save()
+        self.fill()
+
+    def dele(self, s):
+        self.plan.pop(s, None)
+        self.app.save()
+        self.fill()
+
+
+def g_(x):
+    return str(int(x)) if x == int(x) else str(x)
+
+
+# ================================================================ image / pdf pages
+class ImgBase(Page):
+    op = None
+
+    def __init__(self, app):
+        _i, t, d, fn, params = self.op
+        self.title = t
+        self.sub = d + '. الصور الأصلية ما بتتغيرش، والنتيجة بتتحفظ في فولدر GOO-out جنبها.'
+        Page.__init__(self, app)
+        self.fn = fn
+        self.files = []
+        self.vars = {}
+        c = card(self.body)
+        c.pack(fill='both', expand=True)
+        r = tk.Frame(c, bg=CARD)
+        r.pack(fill='x')
+        Btn(r, 'اختيار صور', self.pick, ACC, size=10).pack(side='right')
+        self.cnt = lbl(r, 'لسه ما اخترتش', 10, SUB)
+        self.cnt.pack(side='right', padx=10)
+        if params:
+            pr = tk.Frame(c, bg=CARD)
+            pr.pack(fill='x', pady=8)
+            for key, label, ch in params:
+                v = tk.StringVar(value=ch[0])
+                self.vars[key] = v
+                w = ent(pr, v, 10, justify='center') if len(ch) == 1 else combo(pr, ch, v, 16)
+                w.pack(side='right', padx=(6, 0))
+                lbl(pr, label, 10, SUB).pack(side='right', padx=(10, 0))
+        row = tk.Frame(c, bg=CARD)
+        row.pack(fill='x', pady=6)
+        self.go_b = Btn(row, 'تنفيذ', self.run, ACC, size=11, padx=26)
+        self.go_b.pack(side='right')
+        self.st = lbl(row, '', 10, SUB)
+        self.st.pack(side='right', padx=10)
+        self.out = tk.Text(c, height=10, font=(FONT, 10), bg=BG, fg=TXT, relief='flat', wrap='word')
+        self.out.pack(fill='both', expand=True, pady=(6, 0))
+
+    def pick(self):
+        fs = fd.askopenfilenames(title='اختار صور', filetypes=[('صور', '*.png *.jpg *.jpeg *.bmp *.gif *.webp'), ('كل الملفات', '*.*')])
+        if fs:
+            self.set_files(list(fs))
+
+    def set_files(self, fs):
+        self.files = fs
+        self.cnt.config(text='%d صورة' % len(fs))
+
+    def log(self, s):
+        self.out.insert('end', s + '\n')
+        self.out.see('end')
+
+    def run(self):
+        if not self.files:
+            mb.showinfo('GOO', 'اختار صور الأول.')
+            return
+        self.go_b.enable(False)
+        self.out.delete('1.0', 'end')
+        files = list(self.files)
+        params = dict((k, v.get()) for k, v in self.vars.items())
+        fn = self.fn
+
+        def work():
+            res = []
+            for f in files:
+                try:
+                    o, m = fn(f, os.path.join(os.path.dirname(f), 'GOO-out'), params)
+                    res.append((True, os.path.basename(f), m))
+                except ValueError as e:
+                    res.append((False, os.path.basename(f), str(e)))
+                except Exception as e:
+                    res.append((False, os.path.basename(f), 'فشل: %s' % type(e).__name__))
+            return res
+
+        def done(res):
+            self.go_b.enable(True)
+            res = res or []
+            ok = 0
+            for g_ok, n, m in res:
+                ok += g_ok
+                self.log(('تم  ' if g_ok else 'فشل  ') + n + '  ' + m)
+            self.st.config(text='تم %d من %d' % (ok, len(res)), fg=OK if ok == len(res) else WARN)
+        self.bg_task(work, done)
+
+
+def img_cls(op):
+    return type('Img_' + op[0], (ImgBase,), {'op': op})
+
+
+class PdfMakePage(Page):
+    title = 'صور إلى PDF'
+    sub = 'اجمع صورك في ملف PDF واحد بترتيب الاختيار.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        self.files = []
+        c = card(self.body)
+        c.pack(fill='both', expand=True)
+        r = tk.Frame(c, bg=CARD)
+        r.pack(fill='x')
+        Btn(r, 'اختيار صور', self.pick, ACC, size=10).pack(side='right')
+        self.cnt = lbl(r, 'لسه ما اخترتش', 10, SUB)
+        self.cnt.pack(side='right', padx=10)
+        self.go_b = Btn(r, 'اعمل PDF', self.run, OK, '#06251c', 11, padx=20)
+        self.go_b.pack(side='left')
+        self.out = tk.Text(c, height=12, font=(FONT, 10), bg=BG, fg=TXT, relief='flat', wrap='word')
+        self.out.pack(fill='both', expand=True, pady=8)
+
+    def pick(self):
+        fs = fd.askopenfilenames(title='اختار صور', filetypes=[('صور', '*.png *.jpg *.jpeg *.bmp *.gif *.webp')])
+        if fs:
+            self.set_files(list(fs))
+
+    def set_files(self, fs):
+        self.files = fs
+        self.cnt.config(text='%d صورة' % len(fs))
+        self.out.delete('1.0', 'end')
+        self.out.insert('1.0', '\n'.join(os.path.basename(f) for f in fs))
+
+    def run(self):
+        if not self.files:
+            mb.showinfo('GOO', 'اختار صور الأول.')
+            return
+        fs = list(self.files)
+        o = os.path.join(os.path.dirname(fs[0]), 'GOO-out', 'صور.pdf')
+        base = o
+        n = 1
+        while os.path.exists(o):
+            n += 1
+            o = base[:-4] + '_%d.pdf' % n
+        self.go_b.enable(False)
+
+        def work():
+            try:
+                import gt_img as I
+                return (True, I.images_to_pdf(fs, o))
+            except ValueError as e:
+                return (False, str(e))
+            except Exception as e:
+                return (False, 'فشل: %s' % type(e).__name__)
+
+        def done(r):
+            self.go_b.enable(True)
+            r = r or (False, 'فشل')
+            self.out.delete('1.0', 'end')
+            self.out.insert('1.0', ('تم. الملف: ' if r[0] else 'مشكلة: ') + r[1])
+            if r[0]:
+                open_loc(r[1])
+        self.bg_task(work, done)
+
+
+class PdfInfoPage(Page):
+    title = 'معلومات PDF'
+    sub = 'الحجم والإصدار وعدد الصفحات. العدد تقريبي لو الملف مضغوط بطريقة خاصة.'
+
+    def __init__(self, app):
+        Page.__init__(self, app)
+        c = card(self.body)
+        c.pack(fill='both', expand=True)
+        Btn(c, 'اختيار ملف PDF', self.pick, ACC, size=10).pack(anchor='e')
+        self.out = tk.Text(c, height=10, font=(FONT, 12), bg=BG, fg=TXT, relief='flat', wrap='word')
+        self.out.pack(fill='both', expand=True, pady=8)
+
+    def pick(self):
+        f = fd.askopenfilename(title='اختار PDF', filetypes=[('PDF', '*.pdf')])
+        if f:
+            self.show(f)
+
+    def show(self, f):
+        import gt_img as I
+        self.out.delete('1.0', 'end')
+        try:
+            r = I.pdf_info(f)
+            s = 'الملف: %s\nالحجم: %s\nالإصدار: %s\nعدد الصفحات: %s\nمشفّر: %s' % (os.path.basename(f), C.fmt_size(r['size']), r['version'], r['pages'], 'أيوه' if r['encrypted'] else 'لأ')
+            if r['title']:
+                s += '\nالعنوان: ' + r['title']
+            if r.get('note'):
+                s += '\n(%s)' % r['note']
+        except ValueError as e:
+            s = str(e)
+        except Exception as e:
+            s = 'فشل في قراءة الملف'
+        self.out.insert('1.0', s)
+
+
 # ================================================================ toolbox pages (table driven)
 class BoxBase(Page):
     spec = None
@@ -2996,13 +3491,15 @@ NAV = [
                ('اختصاراتي', LaunchPage), ('اختبار الكيبورد', KeyPage)]),
     ('المذاكرة', [('تايمر المذاكرة', TimerPage), ('وضع التركيز', FocusPage), ('النقاط والسلسلة', PointsPage), ('المهام', TasksPage),
                   ('عدّاد الامتحانات', ExamPage), ('حاسبة المعدل', GpaPage), ('ساعة إيقاف وعد', StopPage),
-                  ('مواقيت الصلاة', PrayerPage), ('ملاحظات', NotesPage)]),
+                  ('مواقيت الصلاة', PrayerPage), ('ملاحظات', NotesPage),
+                  ('بطاقات المراجعة', FlashPage), ('متتبع المذاكرة', StudyPage), ('خطة أسبوعية', PlanPage)]),
     ('الألعاب', [('مراقبة الألعاب', GamePage), ('ملاحظات الألعاب', GameNotesPage), ('منع السهر والتنبيهات', CurfewPage)]),
     ('نصوص (تفصيلي)', BOX_ITEMS['نصوص']),
     ('مطور', BOX_ITEMS['مطور']),
     ('حاسبات', BOX_ITEMS['حاسبات']),
     ('خصوصية وأمان', BOX_ITEMS['خصوصية']),
     ('إنتاجية', BOX_ITEMS['إنتاجية']),
+    ('صور و PDF', [(o[1], img_cls(o)) for o in GI.OPS] + [('صور إلى PDF', PdfMakePage), ('معلومات PDF', PdfInfoPage)]),
     ('', [('عن البرنامج', AboutPage)]),
 ]
 PAGES = [it for _g, items in NAV for it in items]

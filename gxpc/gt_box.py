@@ -575,6 +575,133 @@ def eq_solve(t, p):
     return 'مفيش جذور حقيقية (المميز %s)' % g(d)
 
 
+
+def word_freq(t, p):
+    ws = re.findall(r'[\w\u0600-\u06FF]+', t.lower())
+    if not ws:
+        raise ValueError('اكتب نص')
+    d = {}
+    for w in ws:
+        d[w] = d.get(w, 0) + 1
+    top = sorted(d.items(), key=lambda x: (-x[1], x[0]))[:30]
+    return 'كلمات مختلفة: %d من %d\n\n' % (len(d), len(ws)) + '\n'.join('%s  ×%d' % x for x in top)
+
+
+def number_lines(t, p):
+    return '\n'.join('%d. %s' % (i + 1, l) for i, l in enumerate(t.split('\n')))
+
+
+def find_replace(t, p):
+    f = p['find']
+    if not f:
+        raise ValueError('اكتب الكلمة المطلوب البحث عنها')
+    if p['mode'] == 'Regex':
+        try:
+            r = re.compile(f)
+        except re.error as e:
+            raise ValueError('نمط غير صالح: %s' % e)
+        out, n = r.subn(p['repl'], t)
+    else:
+        n = t.count(f)
+        out = t.replace(f, p['repl'])
+    return out + '\n\n(%d استبدال)' % n
+
+
+def strip_html(t, p):
+    t = re.sub(r'(?is)<(script|style).*?>.*?</\1>', '', t)
+    return html.unescape(re.sub(r'<[^>]+>', '', t)).strip()
+
+
+def slugify(t, p):
+    s = re.sub(r'[^\w\u0600-\u06FF]+', '-', t.strip().lower()).strip('-')
+    if not s:
+        raise ValueError('اكتب نص')
+    return s
+
+
+def digits_conv(t, p):
+    if p['mode'] == 'إلى إنجليزي':
+        return ''.join(_AR_DIG.get(c, c) for c in t)
+    inv = dict(zip('0123456789', '٠١٢٣٤٥٦٧٨٩'))
+    return ''.join(inv.get(c, c) for c in t)
+
+
+def join_lines(t, p):
+    ls = [l.strip() for l in t.split('\n') if l.strip()]
+    sep = {'مسافة': ' ', 'فاصلة': ', ', 'شرطة': ' - '}[p['sep']]
+    return sep.join(ls)
+
+
+def extract(t, p):
+    m = p['what']
+    pat = {'إيميلات': r'[\w.+-]+@[\w-]+(?:\.[\w-]+)+', 'روابط': r'https?://[^\s<>"]+', 'أرقام': r'-?\d+(?:\.\d+)?'}[m]
+    r = re.findall(pat, ''.join(_AR_DIG.get(c, c) for c in t) if m == 'أرقام' else t)
+    if not r:
+        return 'مفيش نتائج'
+    return '%d نتيجة\n' % len(r) + '\n'.join(r)
+
+
+def url_parse(t, p):
+    u = urllib.parse.urlparse(t.strip())
+    if not u.scheme or not u.netloc:
+        raise ValueError('اكتب رابط كامل يبدأ بـ http')
+    q = urllib.parse.parse_qsl(u.query)
+    return 'البروتوكول: %s\nالدومين: %s\nالمسار: %s\nالاستعلام: %s' % (u.scheme, u.netloc, u.path or '/', ('\n' + '\n'.join('  %s = %s' % kv for kv in q)) if q else 'مفيش')
+
+
+def loan(t, p):
+    a, r, y = (nums(t) + [0, 0, 0])[:3]
+    if a <= 0 or y <= 0 or r < 0:
+        raise ValueError('اكتب المبلغ، الفائدة السنوية %، المدة بالسنين')
+    n = int(round(y * 12))
+    i = r / 1200.0
+    m = a / n if i == 0 else a * i / (1 - (1 + i) ** -n)
+    return 'القسط الشهري: %s\nإجمالي المدفوع: %s\nإجمالي الفوائد: %s' % (g(round(m, 2)), g(round(m * n, 2)), g(round(m * n - a, 2)))
+
+
+def zakat(t, p):
+    w, n = (nums(t) + [0, 0])[:2]
+    if w < 0 or n <= 0:
+        raise ValueError('اكتب إجمالي المال ثم قيمة النصاب (من سعر الذهب النهارده، 85 جرام ذهب عيار 24)')
+    if w < n:
+        return 'المال أقل من النصاب. مفيش زكاة.'
+    return 'الزكاة (2.5%%): %s\n(النصاب بتدخله إنت. اتأكد منه ومن شروط الحول من جهة موثوقة)' % g(round(w * 0.025, 2))
+
+
+def speed(t, p):
+    a, b = (nums(t) + [0, 0])[:2]
+    if a <= 0 or b <= 0:
+        raise ValueError('اكتب قيمتين موجبتين')
+    m = p['mode']
+    if m == 'السرعة (مسافة، زمن بالساعة)':
+        return 'السرعة: %s' % g(round(a / b, 4))
+    if m == 'الزمن (مسافة، سرعة)':
+        h = a / b
+        return 'الزمن: %s ساعة (%d س %d د)' % (g(round(h, 4)), int(h), round((h - int(h)) * 60))
+    return 'المسافة: %s' % g(round(a * b, 4))
+
+
+def fuel(t, p):
+    d, c, pr = (nums(t) + [0, 0, 0])[:3]
+    if d <= 0 or c <= 0 or pr <= 0:
+        raise ValueError('اكتب المسافة كم، الاستهلاك لتر لكل 100 كم، سعر اللتر')
+    l = d * c / 100.0
+    return 'اللترات: %s\nالتكلفة: %s' % (g(round(l, 2)), g(round(l * pr, 2)))
+
+
+def time_add(t, p):
+    m = re.findall(r'(\d+):(\d+)', ''.join(_AR_DIG.get(c, c) for c in t))
+    if not m:
+        raise ValueError('اكتب أوقات زي 1:30 و 0:45 (ساعة:دقيقة)')
+    tot = sum(int(h) * 60 + int(x) for h, x in m)
+    return 'المجموع: %d:%02d  (%d دقيقة)' % (tot // 60, tot % 60, tot)
+
+
+def avg_grade(t, p):
+    v = nums(t)
+    return 'المتوسط: %s\nالمجموع: %s\nالعدد: %d' % (g(round(sum(v) / len(v), 3)), g(round(sum(v), 3)), len(v))
+
+
 # spec: (cat, id, title, desc, fn, params, hint, multiline_input)
 M = lambda *x: ('mode', 'الوضع', list(x))
 TOOLS = [
@@ -627,4 +754,19 @@ TOOLS = [
     ('إنتاجية', 'pick', 'اختيار عشوائي', 'كل خيار في سطر', picker, [], '', True),
     ('إنتاجية', 'dice', 'نرد', 'عدد وأوجه', dice, [('n', 'العدد', ['1']), ('sides', 'الأوجه', ['6'])], '', False),
     ('إنتاجية', 'coin', 'ملك أو كتابة', 'عملة رقمية', coin, [], '', False),
+    ('نصوص', 'freq', 'تكرار الكلمات', 'أكتر الكلمات استخداما', word_freq, [], '', True),
+    ('نصوص', 'numl', 'ترقيم الأسطر', 'أضف رقم لكل سطر', number_lines, [], '', True),
+    ('نصوص', 'repl', 'بحث واستبدال', 'عادي أو Regex', find_replace, [('find', 'ابحث عن', ['']), ('repl', 'استبدل بـ', ['']), M('عادي', 'Regex')], '', True),
+    ('نصوص', 'joinl', 'دمج الأسطر', 'ضم الأسطر في سطر واحد', join_lines, [('sep', 'الفاصل', ['مسافة', 'فاصلة', 'شرطة'])], '', True),
+    ('نصوص', 'digits', 'تحويل الأرقام', 'عربي وإنجليزي', digits_conv, [M('إلى إنجليزي', 'إلى عربي')], '', True),
+    ('نصوص', 'extract', 'استخراج من النص', 'إيميلات أو روابط أو أرقام', extract, [('what', 'استخرج', ['إيميلات', 'روابط', 'أرقام'])], '', True),
+    ('مطور', 'html2t', 'إزالة وسوم HTML', 'نص صافي من HTML', strip_html, [], '', True),
+    ('مطور', 'slug', 'مولد Slug', 'رابط نظيف من عنوان', slugify, [], '', False),
+    ('مطور', 'urlp', 'تحليل الرابط', 'الدومين والمسار والمعاملات', url_parse, [], 'https://example.com/a/b?x=1&y=2', False),
+    ('حاسبات', 'loan', 'حاسبة القسط', 'المبلغ، الفائدة السنوية %، السنين', loan, [], '100000 15 5', False),
+    ('حاسبات', 'zakat', 'حاسبة الزكاة', 'إجمالي المال ثم النصاب', zakat, [], '200000 150000', False),
+    ('حاسبات', 'speed', 'السرعة والزمن والمسافة', 'احسب الناقص', speed, [('mode', 'احسب', ['السرعة (مسافة، زمن بالساعة)', 'الزمن (مسافة، سرعة)', 'المسافة (سرعة، زمن)'])], '120 80', False),
+    ('حاسبات', 'fuel', 'تكلفة الوقود', 'مسافة، لتر/100كم، سعر اللتر', fuel, [], '300 8 12', False),
+    ('حاسبات', 'tadd', 'جمع الأوقات', 'ساعة:دقيقة لكل سطر', time_add, [], '1:30\n0:45\n2:10', True),
+    ('حاسبات', 'avg', 'متوسط الدرجات', 'اكتب الدرجات', avg_grade, [], '85 90 78', False),
 ]

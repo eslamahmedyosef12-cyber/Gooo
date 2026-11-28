@@ -77,7 +77,8 @@ def t_boxes():
         if not issubclass(cls, G.BoxBase): continue
         p = pg(cls)
         tid = cls.spec[1]
-        p.put(cls.spec[6] or {'words': 'one two three', 'chars': 'abc', 'sent': 'a. b.', 'para': 'a\n\nb', 'read': 'hello world', 'case': 'abc', 'clean': ' a  b ', 'dedupe': 'a\na', 'sort': 'b\na', 'revl': 'a\nb', 'revt': 'abc', 'b64': 'hi', 'url': 'a b', 'html': '<a>', 'arnorm': 'احمد', 'tashk': 'مَرْحَبًا', 'uni': 'A', 'json': '{"a":1}', 'uuid': '', 'hash': 'abc', 'jcsv': '[{"a":1}]', 'jwt': 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig', 'stats': '1 2 3', 'pstr': 'Abc12345!', 'pphr': '', 'pin': '', 'tok': '', 'pick': 'a\nb', 'dice': '', 'coin': '', 'lorem': '', 'int': '1000 10 2'}.get(tid, '1'))
+        p.put(cls.spec[6] or {'words': 'one two three', 'chars': 'abc', 'sent': 'a. b.', 'para': 'a\n\nb', 'read': 'hello world', 'case': 'abc', 'clean': ' a  b ', 'dedupe': 'a\na', 'sort': 'b\na', 'revl': 'a\nb', 'revt': 'abc', 'b64': 'hi', 'url': 'a b', 'html': '<a>', 'arnorm': 'احمد', 'tashk': 'مَرْحَبًا', 'uni': 'A', 'json': '{"a":1}', 'uuid': '', 'hash': 'abc', 'jcsv': '[{"a":1}]', 'jwt': 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjMifQ.sig', 'stats': '1 2 3', 'pstr': 'Abc12345!', 'pphr': '', 'pin': '', 'tok': '', 'pick': 'a\nb', 'dice': '', 'coin': '', 'lorem': '', 'int': '1000 10 2', 'freq': 'a b a', 'numl': 'a\nb', 'repl': 'a1', 'joinl': 'a\nb', 'digits': '123', 'extract': 'a@b.com 5', 'html2t': '<b>x</b>', 'slug': 'Hello World', 'tadd': '1:30'}.get(tid, '1'))
+        if tid == 'repl': p.vars['find'].set('1'); p.vars['repl'].set('2')
         p.run(); pump(0.1)
         out = p.out.get('1.0', 'end-1c')
         if out.strip(): n_ok += 1
@@ -92,6 +93,39 @@ def t_search():
     vis2 = sum(1 for gl, its in app.groups for f, n in its if f.winfo_manager())
     return 0 < vis < 6 and vis2 == len(G.PAGES)
 safe('sidebar search filters', t_search)
+def t_study():
+    f = pg(G.FlashPage)
+    app.data['flash']['t'] = []
+    f.cur = 't'; f.txt.insert('1.0', 'س1 | ج1\nس2 | ج2'); f.add_cards(); pump(0.3)
+    ok1 = len(app.data['flash']['t']) == 2 and f.idx is not None
+    f.show_a(); ok2 = f.a.cget('text') == 'ج1'
+    f.mark(True); pump(0.2)
+    ok3 = app.data['flash']['t'][0]['box'] == 1
+    sp = pg(G.StudyPage); sp.sv.set('رياضة'); sp.mv.set('90'); sp.add(); pump(0.3)
+    ok4 = any(e['s'] == 'رياضة' and e['m'] == 90 for e in app.data['study'])
+    pl = pg(G.PlanPage); pl.sv.set('رياضة'); pl.hv.set('3'); pl.add(); pump(0.3)
+    ok5 = app.data['plan'].get('رياضة') == 3
+    return ok1 and ok2 and ok3 and ok4 and ok5
+safe('flashcards + study log + weekly plan', t_study)
+def t_img():
+    try:
+        from PIL import Image
+    except Exception:
+        return False
+    d = tempfile.mkdtemp(); fp = os.path.join(d, 'a.png'); Image.new('RGB', (200, 100), (255, 0, 0)).save(fp)
+    n = 0
+    for nm, cls in G.PAGES:
+        if issubclass(cls, G.ImgBase):
+            p = pg(cls); p.set_files([fp]); p.run(); pump(2.0)
+            if 'تم 1 من 1' in p.st.cget('text'): n += 1
+            else: print('img tool failed', nm, p.st.cget('text'), p.out.get('1.0', 'end-1c'))
+    pm = pg(G.PdfMakePage); pm.set_files([fp, fp])
+    G.open_loc = lambda p: None
+    pm.run(); pump(3)
+    pdf = os.path.join(d, 'GOO-out', 'صور.pdf')
+    pi = pg(G.PdfInfoPage); pi.show(pdf)
+    return n == 8 and os.path.exists(pdf) and 'عدد الصفحات: 2' in pi.out.get('1.0', 'end-1c')
+safe('image tools (8) + images to pdf + pdf info', t_img)
 # Home labels have real values
 h = pg(G.Home); pump(2)
 check('home RAM text', '%' in h.ram_t.cget('text'))

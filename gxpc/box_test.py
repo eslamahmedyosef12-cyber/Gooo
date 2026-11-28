@@ -84,6 +84,23 @@ check('token', len(run('tok', '', n='32', mode='Hex')) == 32 and len(run('tok', 
 check('picker', run('pick', 'a\nb\nc').startswith('الاختيار: ') and bad('pick', 'a'))
 check('dice', 1 <= int(run('dice', '', n='1', sides='6')) <= 6)
 check('coin', run('coin', '') in ('ملك', 'كتابة'))
+check('freq', run('freq', 'a b a c a b').split('\n')[2] == 'a  ×3')
+check('numl', run('numl', 'x\ny') == '1. x\n2. y')
+check('repl plain', run('repl', 'a-b-a', find='a', repl='z', mode='عادي').startswith('z-b-z') and '(2 استبدال)' in run('repl', 'a-b-a', find='a', repl='z', mode='عادي'))
+check('repl regex', run('repl', 'a1b22', find=r'\d+', repl='#', mode='Regex').startswith('a#b#') and bad('repl', 'x', find='(', repl='', mode='Regex') and bad('repl', 'x', find='', repl='', mode='عادي'))
+check('joinl', run('joinl', 'a\n\nb', sep='فاصلة') == 'a, b')
+check('digits', run('digits', '123', mode='إلى عربي') == '١٢٣' and run('digits', '١٢٣', mode='إلى إنجليزي') == '123')
+check('extract', 'a@b.com' in run('extract', 'mail a@b.com now', what='إيميلات') and '2 نتيجة' in run('extract', '5 and 7.5', what='أرقام'))
+check('html2t', run('html2t', '<p>hi <b>x</b></p><script>bad()</script>') == 'hi x')
+check('slug', run('slug', 'Hello World!') == 'hello-world')
+check('urlp', 'الدومين: example.com' in run('urlp', 'https://example.com/a?x=1') and bad('urlp', 'abc'))
+check('loan', 'القسط الشهري: 2379.0' in run('loan', '100000 15 5') or 'القسط الشهري: 2378' in run('loan', '100000 15 5'))
+check('loan 0%', 'القسط الشهري: 1000' in run('loan', '12000 0 1'))
+check('zakat', 'الزكاة (2.5%): 5000' in run('zakat', '200000 150000') and 'مفيش زكاة' in run('zakat', '10 100') and bad('zakat', '5 0'))
+check('speed', 'السرعة: 60' in run('speed', '120 2', mode='السرعة (مسافة، زمن بالساعة)') and '1 س 30 د' in run('speed', '120 80', mode='الزمن (مسافة، سرعة)'))
+check('fuel', 'التكلفة: 288' in run('fuel', '300 8 12'))
+check('tadd', 'المجموع: 4:25' in run('tadd', '1:30\n0:45\n2:10') and bad('tadd', 'x'))
+check('avg', 'المتوسط: 84.333' in run('avg', '85 90 78'))
 # every tool: junk input never raises anything but ValueError
 for t in B.TOOLS:
     for junk in ('', '   ', 'zzz', '٠', '-1 -1 -1', '9' * 40, '\u0000'):
@@ -94,6 +111,20 @@ for t in B.TOOLS:
             pass
         except Exception as e:
             check('junk %s %r -> %s' % (t[1], junk[:6], type(e).__name__), False)
+import gt_study as S, datetime
+check('cards parse', S.parse_cards('a | b\nbad\nc=d\n | x') == [('a', 'b'), ('c', 'd')])
+c = S.new_card('q', 'a', datetime.date(2026, 11, 28))
+S.grade(c, True, datetime.date(2026, 11, 28)); check('grade right box1 due +1', c['box'] == 1 and c['due'] == '2026-11-29')
+S.grade(c, True, datetime.date(2026, 11, 29)); S.grade(c, True, datetime.date(2026, 11, 30)); check('box3 due +4', c['box'] == 3 and c['due'] == '2026-12-04')
+S.grade(c, False, datetime.date(2026, 12, 4)); check('wrong resets', c['box'] == 0 and c['due'] == '2026-12-04')
+for _ in range(9): S.grade(c, True, datetime.date(2026, 12, 4))
+check('box capped', c['box'] == 5)
+check('due cards', S.due_cards([{'due': '2026-11-28'}, {'due': '2026-12-01'}], datetime.date(2026, 11, 29)) == [0])
+check('week start saturday', S.week_start(datetime.date(2026, 11, 28)) == datetime.date(2026, 11, 28) and S.week_start(datetime.date(2026, 12, 2)) == datetime.date(2026, 11, 28) and S.week_start(datetime.date(2026, 11, 27)) == datetime.date(2026, 11, 21))
+log = [{'d': '2026-11-28', 's': 'math', 'm': 60}, {'d': '2026-11-30', 's': 'math', 'm': 30}, {'d': '2026-11-20', 's': 'math', 'm': 500}, {'d': 'bad', 's': 'x', 'm': 1}]
+check('totals', S.study_totals(log) == {'math': 590, 'x': 0} or S.study_totals(log) == {'math': 590})
+pp = S.plan_progress({'math': 3, 'sci': 0}, log, datetime.date(2026, 12, 1))
+check('plan progress', pp[0] == ('math', 3, 90, 50) and pp[1][3] == 0)
 print('tools', len(B.TOOLS))
 print('FAILS:', fails)
 sys.exit(1 if fails else 0)

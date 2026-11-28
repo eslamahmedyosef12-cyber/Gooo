@@ -137,5 +137,33 @@ pt = C.prayer_times(datetime.date(2026, 11, 28), 30.0444, 31.2357, 2)
 print('prayer', pt)
 check('prayer sane', pt is not None)
 print('v2 core done')
+try:
+    import gt_img as I
+    from PIL import Image
+    d3 = tempfile.mkdtemp(); ip = os.path.join(d3, 'a.png'); Image.new('RGB', (200, 100), (10, 20, 30)).save(ip)
+    o3 = os.path.join(d3, 'o')
+    r = I.resize(ip, o3, {'mode': 'نسبة %', 'val': '50'})[0]; check('img resize 100x50', Image.open(r).size == (100, 50))
+    r = I.convert(ip, o3, {'fmt': 'JPEG'})[0]; check('img convert jpeg', Image.open(r).format == 'JPEG')
+    r = I.crop(ip, o3, {'val': '10 10 10 10'})[0]; check('img crop 160x80', Image.open(r).size == (160, 80))
+    r = I.rotate(ip, o3, {'mode': 'يمين 90'})[0]; check('img rotate 100x200', Image.open(r).size == (100, 200))
+    r = I.gray(ip, o3, {})[0]; check('img gray', Image.open(r).mode == 'L')
+    try:
+        I.info(os.path.join(d3, 'nope.txt'), o3, {}); okx = False
+    except ValueError:
+        okx = True
+    open(os.path.join(d3, 'bad.png'), 'w').write('notimage')
+    try:
+        I.info(os.path.join(d3, 'bad.png'), o3, {}); okx = False
+    except ValueError:
+        pass
+    check('img bad file rejected', okx)
+    pdf = I.images_to_pdf([ip, ip, ip], os.path.join(o3, 'x.pdf')); check('pdf 3 pages', I.pdf_info(pdf)['pages'] == 3)
+    try:
+        I.pdf_info(ip); okx = False
+    except ValueError:
+        okx = True
+    check('pdf_info rejects non pdf', okx)
+except ImportError:
+    check('Pillow available', False)
 print('FAILS:', fails)
 sys.exit(1 if fails else 0)
