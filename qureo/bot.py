@@ -41,6 +41,7 @@ from telegram.ext import (
 )
 
 import assistant
+import codecheck
 import content as C
 import db
 
@@ -414,6 +415,9 @@ def practice_kb(lv: int, ls: int, i: int, marks: dict) -> InlineKeyboardMarkup:
         row.append(InlineKeyboardButton("💡 تلميح", callback_data=f"lxh:{lv}:{ls}:{i}"))
     row.append(InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"))
     rows.append(row)
+    rows.append(
+        [InlineKeyboardButton("✍️ ابعت كودك وأنا أصححه", callback_data=f"lxc:{lv}:{ls}:{i}")]
+    )
     rows.append(
         [
             InlineKeyboardButton("✅ حليتها صح", callback_data=f"lxm:1:{lv}:{ls}:{i}"),
@@ -1048,6 +1052,43 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         # بدل السكوت، نرجّعه لبداية التسجيل.
         await update.message.reply_text(reg_prompt_text(), reply_markup=reg_intro_kb())
         return
+    chk = context.user_data.get("check")
+    if chk:
+        context.user_data.pop("check", None)
+        lv, ls, i = chk.get("lv"), chk.get("ls"), chk.get("i")
+        ex = lesson_exercises(lv, ls) if isinstance(lv, int) and isinstance(ls, int) else []
+        if isinstance(i, int) and 0 <= i < len(ex):
+            bi, b = ex[i]
+            res = codecheck.compare(update.message.text or "", b.get("solution") or [])
+            marks = db.exercise_marks(u.id, lv, ls)
+            if res["ok"]:
+                db.mark_exercise(u.id, lv, ls, bi, "done")
+                head = "✅ <b>تمام — الكود مظبوط</b>"
+                tail = "علّمت التمرين ده إنك حلّيته."
+            elif res["score"] >= 70:
+                head = f"🟡 <b>قريب جدًا ({res['score']}%)</b>"
+                tail = "فيه فرق بسيط عن الحل المرجعي:"
+            else:
+                head = f"🔴 <b>لسه فيه اختلاف ({res['score']}%)</b>"
+                tail = "قارن السطر ده بالحل:"
+            parts = [head]
+            if res["want"] or res["got"]:
+                parts.append(tail)
+                parts.append(f"<b>المتوقع:</b> <code>{esc(res['want'])}</code>")
+                parts.append(f"<b>اللي عندك:</b> <code>{esc(res['got'])}</code>")
+            for n in res["notes"][:3]:
+                parts.append(f"• {n}")
+            kb = InlineKeyboardMarkup(
+                [
+                    [
+                        InlineKeyboardButton("🔁 جرّب تاني", callback_data=f"lxc:{lv}:{ls}:{i}"),
+                        InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
+                    ],
+                    [InlineKeyboardButton("🏋️ التمرين", callback_data=f"lx:{lv}:{ls}:{i}")],
+                ]
+            )
+            await update.message.reply_text("\n\n".join(p for p in parts if p), reply_markup=kb)
+            return
     if not context.user_data.get("await_ask"):
         # مستخدم مسجل بيبعت نص عادي (مش في وضع سؤال): منسكتش أبدًا.
         txt = (update.message.text or "").strip()
@@ -1307,6 +1348,29 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not valid_lv(lv) or not (1 <= ls <= len(C.level(lv)["lessons"])):
             return
         marks = db.exercise_marks(u.id, lv, ls)
+        if parts[0] == "lxc":
+            ex = lesson_exercises(lv, ls)
+            if not (0 <= i < len(ex)):
+                await q.edit_message_text("التمرين ده مش موجود.", reply_markup=back_kb(f"ls:{lv}:{ls}:0"))
+                return
+            bi, b = ex[i]
+            context.user_data["check"] = {"lv": lv, "ls": ls, "i": i, "bi": bi}
+            body = practice_text(lv, ls, i, marks) or ex_text(b)
+            await q.edit_message_text(
+                body
+                + "\n\n✍️ <b>ابعت كودك في رسالة واحدة</b> وأنا هقارنه بالحل المرجعي "
+                + "وأقولك أول اختلاف بالظبط.\n"
+                + "<i>اكتبه نص عادي (مش صورة)، والكود اللي بين علامتين تنصيص إنجليزي.</i>",
+                reply_markup=InlineKeyboardMarkup(
+                    [
+                        [
+                            InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
+                            InlineKeyboardButton("🔙 رجوع", callback_data=f"lx:{lv}:{ls}:{i}"),
+                        ]
+                    ]
+                ),
+            )
+            return
         if parts[0] == "lxm":
             ex = lesson_exercises(lv, ls)
             if 0 <= i < len(ex):
@@ -1360,10 +1424,10 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if key == "editor":
         await q.edit_message_text(
             "💻 <b>محرر الأكواد</b>\n\n"
-            "المحرر بيفتح جوه تيليجرام، ومحتاج رابط HTTPS عام.\n"
-            "لو مش شغال دلوقتي: شغّل <code>bash tunnel.sh</code> على الجهاز اللي فيه المشروع، "
-            "وبعدها هتلاقي زر المحرر ظهر تلقائيًا.\n"
-            "التفاصيل في DEPLOY_AR.md.",
+            "اكتب الكود عندك (في أي محرر أو على الموبايل)، وبعدين ابعت الكود هنا كرسالة — "
+            "وأنا أقارنه بالحل المرجعي وأقولك أول اختلاف.\n\n"
+            "من صفحة أي تمرين اضغط <b>✍️ ابعت كودك وأنا أصححه</b>.\n"
+            "<i>المحرر اللي جوه تيليجرام محتاج رابط HTTPS عام، وده اختياري — تفاصيله في DEPLOY_AR.md.</i>",
             reply_markup=back_kb(),
         )
         return
