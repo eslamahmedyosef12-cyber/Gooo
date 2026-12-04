@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'core/local_accounts.dart';
 import 'core/cloud.dart';
+import 'core/notifications.dart';
 import 'features/auth/auth_screens.dart';
 import 'features/home/home_screen.dart';
 
@@ -19,6 +20,7 @@ class _AuthGateState extends State<AuthGate> {
     super.initState();
     _check = LocalAccounts.instance.hasSession();
     Cloud.instance.sync();
+    Notifier.instance.reschedule();
   }
 
   void refresh() => setState(() => _check = LocalAccounts.instance.hasSession());

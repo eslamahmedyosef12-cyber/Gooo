@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/progress.dart';
 import '../courses/course_repository.dart';
 import '../about/about_screen.dart';
+import '../../core/notifications.dart';
 
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
@@ -87,6 +88,8 @@ class _ProgressScreenState extends State<ProgressScreen> {
                       trailing: TextButton(onPressed: () => _pickGoal(s.dailyGoal), child: const Text('غيّر')),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  const _ReminderCard(),
                   const SizedBox(height: 18),
                   const Text('تقدمك في المسارات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
@@ -162,5 +165,68 @@ class _StatCard extends StatelessWidget {
             Text(label, style: const TextStyle(fontSize: 12)),
           ]),
         ),
+      );
+}
+
+class _ReminderCard extends StatefulWidget {
+  const _ReminderCard();
+  @override
+  State<_ReminderCard> createState() => _ReminderCardState();
+}
+
+class _ReminderCardState extends State<_ReminderCard> {
+  bool on = false;
+  TimeOfDay at = const TimeOfDay(hour: 20, minute: 0);
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final e = await Notifier.instance.enabled();
+    final t = await Notifier.instance.time();
+    if (!mounted) return;
+    setState(() {
+      on = e;
+      at = t;
+    });
+  }
+
+  void _msg(String m) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+
+  @override
+  Widget build(BuildContext context) => Card(
+        child: Column(children: [
+          SwitchListTile(
+            title: const Text('تذكير يومي بالمذاكرة'),
+            subtitle: Text('كل يوم الساعة ${at.format(context)}'),
+            value: on,
+            onChanged: (v) async {
+              final ok = await Notifier.instance.setEnabled(v);
+              if (!ok) _msg('لازم تسمح بالإشعارات من إعدادات الموبايل');
+              await _load();
+            },
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+            TextButton(
+              onPressed: () async {
+                final t = await showTimePicker(context: context, initialTime: at);
+                if (t == null) return;
+                await Notifier.instance.setEnabled(on, at: t);
+                await _load();
+              },
+              child: const Text('غيّر الوقت'),
+            ),
+            TextButton(
+              onPressed: () async {
+                final ok = await Notifier.instance.showNow();
+                if (!ok) _msg('الإشعارات مش مسموحة');
+              },
+              child: const Text('جرّب إشعار الآن'),
+            ),
+          ]),
+        ]),
       );
 }
