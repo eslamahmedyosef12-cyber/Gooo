@@ -39,10 +39,18 @@ def main() -> int:
                 fh.write(alive + "\n")
         except Exception:  # noqa: BLE001
             pass
+    run("git", "pull", "--rebase", "--quiet", "origin", "main")
     run("git", "add", "live.db", "bot_alive.txt")
     run("git", "-c", "user.email=bot@users.noreply.github.com",
         "-c", "user.name=qureo-bot", "commit", "-m", "db sync")
+    before = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO,
+                            capture_output=True, text=True).stdout.strip()
     run("git", "push", "--quiet", "origin", "HEAD:main")
+    after = subprocess.run(["git", "rev-parse", "origin/main"], cwd=REPO,
+                           capture_output=True, text=True).stdout.strip()
+    if before and after and before != after:
+        run("git", "pull", "--rebase", "--quiet", "origin", "main")
+        run("git", "push", "--quiet", "origin", "HEAD:main")
     print("synced")
     return 0
 
