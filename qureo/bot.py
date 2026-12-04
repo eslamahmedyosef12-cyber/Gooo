@@ -158,7 +158,7 @@ def levels_kb(seen: dict, answers: dict) -> InlineKeyboardMarkup:
         total = len(lv["lessons"])
         done = seen.get(n, 0)
         mark = "✅" if total and done >= total else ("🔸" if done else "▫️")
-        label = f"{mark} {n} — {short(lv['title'], 22)}"
+        label = f"{mark} {n} — {short(lv['title'], 16)} · {done}/{total}"
         rows.append([InlineKeyboardButton(label, callback_data=f"lv:{n}")])
     rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
     return InlineKeyboardMarkup(rows)
