@@ -1121,6 +1121,9 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 db.mark_exercise(u.id, lv, ls, bi, "done")
                 head = "✅ <b>تمام — الكود مظبوط</b>"
                 tail = "علّمت التمرين ده إنك حلّيته."
+            elif res.get("runtime_error"):
+                head = "🔴 <b>الكود بيدي خطأ لما بيتشغّل</b>"
+                tail = "شوف رسالة الخطأ تحت وصلّحها الأول:"
             elif res["score"] >= 70:
                 head = f"🟡 <b>قريب جدًا ({res['score']}%)</b>"
                 tail = "فيه فرق بسيط عن الحل المرجعي:"

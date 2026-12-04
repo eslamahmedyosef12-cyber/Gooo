@@ -5,7 +5,12 @@
 """
 
 import difflib
+import html
+import os
 import re
+import shutil
+import subprocess
+import tempfile
 
 TOKEN_RE = re.compile(
     r'"(?:[^"\\]|\\.)*"'
@@ -84,6 +89,30 @@ def _first_diff(a, b):
     return "", ""
 
 
+def _node_output(src: str, timeout: float = 4.0):
+    """يشغّل الكود بـ node (لو موجود) ويرجّع (الحالة، الناتج). الحالة: ok / error / timeout."""
+    node = shutil.which("node")
+    if not node or not src.strip():
+        return None
+    with tempfile.TemporaryDirectory() as d:
+        path = os.path.join(d, "main.js")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(src)
+        try:
+            r = subprocess.run(
+                [node, path], capture_output=True, text=True, timeout=timeout, cwd=d
+            )
+        except (subprocess.TimeoutExpired, OSError):
+            return ("timeout", "")
+    if r.returncode != 0:
+        lines = [ln.strip() for ln in (r.stderr or "").splitlines() if ln.strip()]
+        pick = next(
+            (ln for ln in lines if "Error" in ln or "error" in ln), lines[0] if lines else ""
+        )
+        return ("error", pick[:300])
+    return ("ok", (r.stdout or "").strip())
+
+
 def compare(student: str, solution_lines) -> dict:
     """يرجّع dict: ok / score / notes / want / got."""
     sol = "\n".join(solution_lines or [])
@@ -102,7 +131,43 @@ def compare(student: str, solution_lines) -> dict:
     score = int(round(100 * difflib.SequenceMatcher(a=a, b=b, autojunk=False).ratio()))
     src = clean(student)
     notes = _balance_notes(src) + _case_notes(src)
+    got_run = None
+    if src and len(src) <= 4000:
+        got_run = _node_output(src)
+        want_run = _node_output(sol)
+        if (
+            got_run
+            and want_run
+            and got_run[0] == "ok"
+            and want_run[0] == "ok"
+            and got_run[1] == want_run[1]
+            and want_run[1]
+        ):
+            return {
+                "ok": True,
+                "score": 100,
+                "notes": ["كودك مكتوب بطريقة مختلفة عن الحل، بس لما شغّلته طلع نفس الناتج بالظبط ✅"],
+                "want": "",
+                "got": "",
+                "by_output": True,
+            }
+        if got_run and got_run[0] == "error":
+            notes.insert(
+                0, f"الكود بيدي خطأ لما بيتشغّل: <code>{html.escape(got_run[1])}</code>"
+            )
+        elif got_run and got_run[0] == "timeout":
+            notes.insert(0, "الكود بيلفّ في حلقة من غير ما يقف — شوف شرط الخروج في الـ loop.")
     want, got = _first_diff(a, b)
     if not a:
         notes.append("مفيش كود في الرسالة — ابعته كرسالة نص عادية من غير صورة.")
+    if got_run and got_run[0] == "error":
+        # الكود مش بيشتغل خالص — مش هنقول له "تمام" حتى لو شبه الحل.
+        return {
+            "ok": False,
+            "score": min(score, 90),
+            "notes": notes,
+            "want": want,
+            "got": got,
+            "runtime_error": True,
+        }
     return {"ok": score >= 95, "score": score, "notes": notes, "want": want, "got": got}
