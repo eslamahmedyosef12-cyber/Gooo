@@ -4,6 +4,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+import textfix
+
 CONTENT_DIR = Path(__file__).resolve().parent / "content"
 
 
@@ -34,6 +36,14 @@ def level(n: int) -> dict:
             if pts:
                 lesson["summary"] = list(pts)
                 lesson["summary_source"] = "hand"
+    for lesson in data.get("lessons", []):
+        for b in lesson.get("blocks", []):
+            if b.get("t") != "ex":
+                continue
+            if b.get("prompt"):
+                b["prompt"] = textfix.clean_list(b["prompt"])
+            if b.get("hint"):
+                b["hint"] = textfix.clean(b["hint"])
     return data
 
 

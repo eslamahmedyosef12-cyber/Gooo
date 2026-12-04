@@ -275,6 +275,21 @@ def test_summaries():
     check("كل درس فيه نقطتين فكرة على الأقل", not thin, thin[:6])
     check("الخلاصات المكتوبة بإيد بتتطبق عند التحميل", C.level(1)["lessons"][0].get("summary_source") == "hand")
     check("عدد الخلاصات المكتوبة 54", len(C.fixes()) == 54, len(C.fixes()))
+    import re as _re
+
+    broken = []
+    total = 0
+    for lv in range(1, 18):
+        for L in C.level(lv)["lessons"]:
+            for b in L["blocks"]:
+                if b.get("t") != "ex":
+                    continue
+                total += 1
+                p = " ".join(b.get("prompt") or [])
+                if ".." in p or _re.search(r"،\s*\d", p) or _re.search(r"\s{2,}", p):
+                    broken.append(f"{lv}:{L['n']}:{b.get('n')}")
+    check("160 تمرين موجود", total == 160, total)
+    check("نصوص التمارين متنضفة من تكسير الـPDF", not broken, broken[:5])
 
 
 def main():
