@@ -75,16 +75,17 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       const ids = <String, int>{
         'python': 109, 'typescript': 101, 'c': 103, 'cpp': 105, 'java': 91,
         'csharp': 51, 'dart': 90, 'kotlin': 111, 'php': 98, 'go': 107,
-        'rust': 108, 'sql': 82,
+        'rust': 108, 'sql': 82, 'ruby': 72, 'lua': 64, 'bash': 46, 'swift': 83,
+        'r': 99, 'perl': 85, 'scala': 81, 'haskell': 61,
       };
       final langId = ids[language];
       if (langId == null) throw Exception('اللغة $language غير مدعومة في التشغيل.');
       final response = await http.post(
-        Uri.parse('https://ce.judge0.com/submissions?base64_encoded=false&wait=true'),
+        Uri.parse('https://ce.judge0.com/submissions?base64_encoded=true&wait=true'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode({
           'language_id': langId,
-          'source_code': code,
+          'source_code': base64.encode(utf8.encode(code)),
           'stdin': '',
           'cpu_time_limit': 5,
           'wall_time_limit': 10,
@@ -97,16 +98,20 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
         throw Exception('رفضت خدمة التشغيل الطلب (${response.statusCode}).');
       }
       final payload = jsonDecode(response.body);
+      String dec(dynamic v) {
+        if (v == null) return '';
+        try { return utf8.decode(base64.decode(v.toString().replaceAll(RegExp(r'\s'), '')), allowMalformed: true); } catch (_) { return ''; }
+      }
       if (payload is! Map) throw Exception('نتيجة التشغيل غير مفهومة.');
-      final stdout = (payload['stdout'] ?? '').toString().trim();
-      final stderr = (payload['stderr'] ?? '').toString().trim();
-      var compileOut = (payload['compile_output'] ?? '').toString().trim();
+      final stdout = dec(payload['stdout']).trim();
+      final stderr = dec(payload['stderr']).trim();
+      var compileOut = dec(payload['compile_output']).trim();
       compileOut = compileOut
           .split('\n')
           .where((l) => !l.contains('-Xverify:none'))
           .join('\n')
           .trim();
-      final message = (payload['message'] ?? '').toString().trim();
+      final message = dec(payload['message']).trim();
       final status = payload['status'] is Map ? (payload['status']['description'] ?? '').toString() : '';
       final parts = <String>[];
       if (compileOut.isNotEmpty) parts.add('رسائل الترجمة:\n$compileOut');
