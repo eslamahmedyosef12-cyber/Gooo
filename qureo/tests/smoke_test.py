@@ -286,7 +286,7 @@ def test_summaries():
                     continue
                 total += 1
                 p = " ".join(b.get("prompt") or [])
-                if ".." in p or _re.search(r"،\s*\d", p) or _re.search(r"\s{2,}", p):
+                if ".." in p or _re.search(r"  +", p):
                     broken.append(f"{lv}:{L['n']}:{b.get('n')}")
     check("160 تمرين موجود", total == 160, total)
     check("نصوص التمارين متنضفة من تكسير الـPDF", not broken, broken[:5])

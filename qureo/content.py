@@ -38,12 +38,23 @@ def level(n: int) -> dict:
                 lesson["summary_source"] = "hand"
     for lesson in data.get("lessons", []):
         for b in lesson.get("blocks", []):
-            if b.get("t") != "ex":
-                continue
-            if b.get("prompt"):
-                b["prompt"] = textfix.clean_list(b["prompt"])
-            if b.get("hint"):
-                b["hint"] = textfix.clean(b["hint"])
+            if b.get("t") == "ex":
+                if b.get("prompt"):
+                    b["prompt"] = textfix.clean_list(b["prompt"])
+                if b.get("hint"):
+                    b["hint"] = textfix.clean(b["hint"])
+            elif b.get("t") == "ask":
+                if b.get("q"):
+                    b["q"] = textfix.clean(b["q"])
+                if b.get("options"):
+                    b["options"] = textfix.clean_list(b["options"])
+    for q in data.get("quiz", []):
+        if q.get("q"):
+            q["q"] = textfix.clean(q["q"])
+        if q.get("why"):
+            q["why"] = textfix.clean(q["why"])
+        if q.get("options"):
+            q["options"] = textfix.clean_list(q["options"])
     return data
 
 
