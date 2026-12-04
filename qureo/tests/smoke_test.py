@@ -292,6 +292,28 @@ def test_summaries():
     check("نصوص التمارين متنضفة من تكسير الـPDF", not broken, broken[:5])
 
 
+def test_assistant():
+    print("\n[8] إجابات المساعد")
+    import assistant
+
+    cases = {
+        "ازاي اعمل مصفوفة": (16, 1),
+        "الفرق بين let و const": (5, 1),
+        "ازاي اكتب for loop": (10, 2),
+        "ازاي اطبع في الكونسول": (2, 1),
+        "الفرق بين == و ===": (15, 4),
+        "ايه طول المصفوفة": (16, 5),
+        "ايه هي الدالة": (12, 1),
+    }
+    for q, want in cases.items():
+        a = assistant.answer(q)
+        got = (a.links[0][0], a.links[0][1]) if a.links else None
+        check(f"إجابة: {q}", got == want, f"got {got} want {want}")
+    a = assistant.answer("ازاي اطبع في الكونسول")
+    check("الإجابة فيها شرح مباشر مش حوار", "💡" in a.text and "قصة" not in a.text)
+    check("الإجابة فيها إشارة للدرس", "المستوى" in a.text)
+
+
 def main():
     test_content()
     test_rendering()
@@ -300,6 +322,7 @@ def main():
     test_bot_texts()
     test_codecheck()
     test_summaries()
+    test_assistant()
     print("\n" + ("=" * 50))
     if FAILS:
         print(f"❌ فشل {len(FAILS)} اختبار: {FAILS}")
