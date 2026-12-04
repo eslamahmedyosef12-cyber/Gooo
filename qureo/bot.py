@@ -2064,6 +2064,10 @@ def main():
     app = build_app()
     log.info("QUREO bot starting (content: %s levels)", C.levels_count())
     try:
+        asyncio.set_event_loop(asyncio.new_event_loop())
+    except Exception:  # noqa: BLE001
+        pass
+    try:
         app.run_polling(drop_pending_updates=False, allowed_updates=Update.ALL_TYPES)
     except Conflict:
         log.error(

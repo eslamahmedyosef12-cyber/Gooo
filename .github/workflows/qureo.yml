@@ -20,6 +20,9 @@ jobs:
         with:
           sparse-checkout: |
             qureo
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - name: prepare
         env:
           DATA_TOKEN: ${{ secrets.QUREO_DATA_TOKEN }}
