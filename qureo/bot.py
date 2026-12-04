@@ -1920,6 +1920,19 @@ async def post_init(app):
 
     app.job_queue.run_repeating(backup_job, interval=86400, first=86400)
 
+    async def heartbeat_job(ctx):
+        """بصمة حياة: السيرفر بيزامن الملف ده، فبنعرف منه إن البوت فعلًا شغال."""
+        try:
+            Path(os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive")).write_text(
+                dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+                encoding="utf-8",
+            )
+        except Exception:  # noqa: BLE001
+            pass
+
+    await heartbeat_job(None)
+    app.job_queue.run_repeating(heartbeat_job, interval=60, first=60)
+
     async def plan_job(ctx):
         """تذكير يومي بخطة النهارده للمشتركين النشطين آخر 7 أيام."""
         sent = 0

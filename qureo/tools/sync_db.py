@@ -30,7 +30,16 @@ def main() -> int:
     except Exception as exc:  # noqa: BLE001
         print("backup failed:", exc)
         return 1
-    run("git", "add", "live.db")
+    hb = os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive")
+    if os.path.exists(hb):
+        try:
+            with open(hb, encoding="utf-8") as fh:
+                alive = fh.read().strip()
+            with open(os.path.join(REPO, "bot_alive.txt"), "w", encoding="utf-8") as fh:
+                fh.write(alive + "\n")
+        except Exception:  # noqa: BLE001
+            pass
+    run("git", "add", "live.db", "bot_alive.txt")
     run("git", "-c", "user.email=bot@users.noreply.github.com",
         "-c", "user.name=qureo-bot", "commit", "-m", "db sync")
     run("git", "push", "--quiet", "origin", "HEAD:main")
