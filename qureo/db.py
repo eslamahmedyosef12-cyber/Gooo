@@ -384,7 +384,8 @@ def clear_run(user_id):
 
 def get_student(user_id):
     with connection() as c:
-        return c.execute("SELECT * FROM students WHERE user_id=?", (user_id,)).fetchone()
+        row = c.execute("SELECT * FROM students WHERE user_id=?", (user_id,)).fetchone()
+        return dict(row) if row is not None else None
 
 
 def set_position(user_id, level=None, lesson=None, page=None):
