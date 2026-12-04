@@ -1,0 +1,43 @@
+# -*- coding: utf-8 -*-
+"""Merge real lessons into assets/courses/python.json. Runs every example and the
+reference solutions; stores the real output as expected_result. Fails on any error."""
+import json, subprocess, sys, importlib.util, os, glob
+here=os.path.dirname(__file__)
+path=os.path.join(here,'..','mobile','assets','courses','python.json')
+d=json.load(open(path,encoding='utf-8'))
+L={}
+for f in sorted(glob.glob(os.path.join(here,'py_lessons_*.py'))):
+    spec=importlib.util.spec_from_file_location('m',f);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);L.update(m.L)
+def run(code):
+    r=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=10)
+    return r.returncode,(r.stdout+r.stderr).strip()
+bad=0;n=0
+for mod in d['modules']:
+    for les in mod['lessons']:
+        c=L.get(les['id'])
+        if not c: continue
+        exs=[]
+        for t,code in c['examples']:
+            rc,out=run(code)
+            if rc!=0: print('EXAMPLE FAILED',les['id'],t,out);bad+=1
+            exs.append({"title":t,"language":"Python","code":code,"walkthrough":[],"expected_result":"الناتج:\n"+out})
+        rc,out=run(c['solution'])
+        if rc!=0: print('SOLUTION FAILED',les['id'],out);bad+=1
+        les.update({
+         "content_status":"reviewed_examples_run",
+         "estimated_minutes":c['minutes'],
+         "objectives":c['objectives'],
+         "prerequisites":[],
+         "explanation":{"simple_intro":c['intro'],"core_concept":c['concept'],"step_by_step":c['steps'],"key_terms":[{"term":a,"meaning":b} for a,b in c['terms']]},
+         "worked_examples":exs,
+         "common_mistakes":[{"mistake":a,"fix":b} for a,b in c['mistakes']],
+         "practice":{"tasks":[c['task']],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
+         "quiz":[{"question":q,"choices":ch,"answer_index":a,"explanation":e} for q,ch,a,e in c['quiz']],
+         "summary":c['summary'],
+         "homework":{"task":c['homework'],"deliverables":[]},
+        })
+        les.pop('teacher_note',None); les.pop('required_sections',None)
+        n+=1
+print('lessons rewritten',n,'failures',bad)
+if bad: sys.exit(1)
+json.dump(d,open(path,'w',encoding='utf-8'),ensure_ascii=False,indent=1)

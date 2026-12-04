@@ -32,6 +32,16 @@ class LessonScreen extends StatelessWidget {
             const SizedBox(height: 6),
             Text('حوالي ${lesson['estimated_minutes'] ?? 25} دقيقة',
                 style: const TextStyle(color: Colors.white60)),
+            if (!(lesson['content_status']?.toString() ?? '').startsWith('reviewed'))
+              Container(
+                margin: const EdgeInsets.only(top: 12),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0x33FFA000),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: const Text('تنبيه: محتوى هذا الدرس مسودة عامة لم تتم مراجعتها بعد، وسيتم استبدالها بمحتوى حقيقي. الدروس المراجعة تظهر بدون هذا التنبيه.'),
+              ),
             _section('هتتعلم إيه؟', _list(lesson['objectives']).map((x) => _bullet('$x')).toList()),
             if (_list(lesson['prerequisites']).isNotEmpty)
               _section('قبل ما تبدأ', _list(lesson['prerequisites']).map((x) => _bullet('$x')).toList()),
@@ -115,7 +125,27 @@ class LessonScreen extends StatelessWidget {
             if (_list(practice['tasks']).isNotEmpty)
               _section('تدريبات عليك', _list(practice['tasks']).map((x) => _bullet('$x')).toList()),
             if ((practice['starter_exercise'] ?? '').toString().isNotEmpty)
-              _section('ابدأ بنفسك', [Text(practice['starter_exercise'].toString())]),
+              _section('ابدأ بنفسك', [
+                Text(practice['starter_exercise'].toString()),
+                if ((practice['solution'] ?? '').toString().isNotEmpty)
+                  ExpansionTile(
+                    tilePadding: EdgeInsets.zero,
+                    title: const Text('شوف الحل (بعد ما تحاول)'),
+                    children: [
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF080D18),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: SelectableText(practice['solution'].toString(),
+                            textDirection: TextDirection.ltr,
+                            style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+                      ),
+                    ],
+                  ),
+              ]),
             if (quiz.isNotEmpty) _section('اختبر فهمك', [
               _QuizBlock(questions: quiz.map((x) => _map(x)).toList()),
             ]),
