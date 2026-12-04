@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
+import 'offline_card.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -223,6 +224,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   ),
                 ),
               ],
+              OfflineCard(slug: widget.slug),
               const SizedBox(height: 18),
               const Text('خريطة المنهج',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),

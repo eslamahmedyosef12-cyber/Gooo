@@ -21,6 +21,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
             .setMethodCallHandler { call, result ->
                 when (call.method) {
+                    "filesDir" -> result.success(filesDir.absolutePath)
                     "installApk" -> {
                         val url = call.argument<String>("url")
                         val fileName = call.argument<String>("fileName") ?: "ta3alam-update.apk"

@@ -39,6 +39,15 @@ sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
 tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(5); shot('09_after_register')
 tap_text('المناهج'); shot('10_courses_ordered')
 scroll_to('Python'); tap_text('Python'); shot('11_python_modules'); dump('11_python_modules')
+
+# ---- per-course offline download (real GitHub fetch, status shown on the card)
+scroll_to('الاستخدام بدون إنترنت',5)
+shot('11b_offline_before'); dump('11b_offline_before')
+tap_text('نزّل نسخة محدثة')
+time.sleep(14)
+shot('11c_offline_after'); dump('11c_offline_after')
+for _ in range(7):
+    sh('input','swipe','360','400','360','1000','300'); time.sleep(0.6)
 tap_text('ما البرمجة') or tap_xy(360,500); shot('12_lesson_top'); dump('12_lesson_top')
 for k in range(1,6):
     sh('input','swipe','360','1000','360','350','300'); time.sleep(1)
