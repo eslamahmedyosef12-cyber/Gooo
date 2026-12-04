@@ -32,7 +32,12 @@ jobs:
           set -u
           ( while true; do python3 qureo/tools/sync_db.py || true; sleep 180; done ) &
           cd qureo
-          DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" timeout 19800 python3 bot.py || true
+          end=$((SECONDS+19800))
+          while [ $SECONDS -lt $end ]; do
+            DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" timeout 900 python3 bot.py || true
+            echo "bot exited, restarting in 15s"
+            sleep 15
+          done
           cd ..
           python3 qureo/tools/sync_db.py || true
           echo "run finished"
