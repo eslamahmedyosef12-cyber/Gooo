@@ -333,6 +333,46 @@ def test_assistant():
     check("الإجابة فيها إشارة للدرس", "المستوى" in a.text)
 
 
+def test_quiz_outputs():
+    print("\n[9] إجابات أسئلة الكود (بتشغيل node لو موجود)")
+    import re as _re
+    import shutil
+    import subprocess
+
+    node = shutil.which("node")
+    if not node:
+        print("  skip: node مش موجود")
+        return
+    checked, bad = 0, []
+    for lv in range(1, 18):
+        for qi, q in enumerate(C.level(lv).get("quiz", [])):
+            if q.get("t") != "mcq":
+                continue
+            lines = q["q"].split("\n")
+            idx = None
+            for i, l in enumerate(lines):
+                if _re.search(r"\b(let|const|var|console\.log|function|for|while|if)\b\s*[\(\w]", l):
+                    idx = i
+                    break
+            if idx is None:
+                continue
+            code = "\n".join(lines[idx:]).strip()
+            try:
+                r = subprocess.run([node, "-e", code], capture_output=True, text=True, timeout=5)
+            except Exception:
+                continue
+            if r.returncode != 0:
+                continue
+            out = (r.stdout or "").strip()
+            checked += 1
+            opts = [str(o).strip() for o in q["options"]]
+            marked = opts[q["answer"]] if 0 <= q["answer"] < len(opts) else ""
+            norm = lambda t: t.replace(" ", "").replace("\n", "")
+            if not (norm(out) in norm(marked) or norm(marked) in norm(out)):
+                bad.append(f"{lv}:{qi} out={out!r} marked={marked!r}")
+    check(f"إجابات أسئلة الإخراج مطابقة لتشغيل الكود ({checked} سؤال)", not bad, bad[:4])
+
+
 def main():
     test_content()
     test_rendering()
@@ -342,6 +382,7 @@ def main():
     test_codecheck()
     test_summaries()
     test_assistant()
+    test_quiz_outputs()
     print("\n" + ("=" * 50))
     if FAILS:
         print(f"❌ فشل {len(FAILS)} اختبار: {FAILS}")

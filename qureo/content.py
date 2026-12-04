@@ -72,6 +72,12 @@ def level(n: int) -> dict:
                     b["q"] = textfix.clean(b["q"])
                 if b.get("options"):
                     b["options"] = textfix.clean_list(b["options"])
+    ans = quiz_answer_fixes()
+    if ans:
+        for qi, q in enumerate(data.get("quiz", [])):
+            fixed = ans.get(f"{int(n)}:{qi}")
+            if isinstance(fixed, int) and 0 <= fixed < len(q.get("options") or []):
+                q["answer"] = fixed
     for q in data.get("quiz", []):
         if q.get("q"):
             q["q"] = textfix.clean(q["q"])
@@ -80,6 +86,15 @@ def level(n: int) -> dict:
         if q.get("options"):
             q["options"] = textfix.clean_list(q["options"])
     return data
+
+
+@lru_cache(maxsize=1)
+def quiz_answer_fixes() -> dict:
+    """تصحيحات إجابات اتأكدت بتشغيل الكود فعليًا (مفتاح: 'مستوى:ترتيب السؤال')."""
+    p = CONTENT_DIR / "quiz_answer_fixes.json"
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
