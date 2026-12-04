@@ -1,0 +1,275 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../editor/code_editor_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+class LessonScreen extends StatelessWidget {
+  const LessonScreen({super.key, required this.courseName, required this.lesson});
+  final String courseName;
+  final Map<String, dynamic> lesson;
+
+  List<dynamic> _list(dynamic value) => value is List ? value : const [];
+  Map<String, dynamic> _map(dynamic value) =>
+      value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+  @override
+  Widget build(BuildContext context) {
+    final explanation = _map(lesson['explanation']);
+    final examples = _list(lesson['worked_examples']);
+    final mistakes = _list(lesson['common_mistakes']);
+    final quiz = _list(lesson['quiz']);
+    final practice = _map(lesson['practice']);
+    final homework = _map(lesson['homework']);
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: Text(courseName)),
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+          children: [
+            Text(lesson['title']?.toString() ?? 'الدرس',
+                style: const TextStyle(fontSize: 25, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('حوالي ${lesson['estimated_minutes'] ?? 25} دقيقة',
+                style: const TextStyle(color: Colors.white60)),
+            _section('هتتعلم إيه؟', _list(lesson['objectives']).map((x) => _bullet('$x')).toList()),
+            if (_list(lesson['prerequisites']).isNotEmpty)
+              _section('قبل ما تبدأ', _list(lesson['prerequisites']).map((x) => _bullet('$x')).toList()),
+            _section('شرح مبسط', [
+              Text(explanation['simple_intro']?.toString() ?? 'سيتم إضافة الشرح التفصيلي لهذا الجزء.'),
+              const SizedBox(height: 10),
+              Text(explanation['core_concept']?.toString() ?? ''),
+            ]),
+            if (_list(explanation['key_terms']).isNotEmpty)
+              _section('مصطلحات مهمة', _list(explanation['key_terms']).map((item) {
+                final term = _map(item);
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(term['term']?.toString() ?? ''),
+                  subtitle: Text(term['meaning']?.toString() ?? ''),
+                );
+              }).toList()),
+            if (_list(explanation['step_by_step']).isNotEmpty)
+              _section('خطوات التطبيق', _list(explanation['step_by_step']).asMap().entries.map((entry) {
+                return ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(radius: 14, child: Text('${entry.key + 1}')),
+                  title: Text('${entry.value}'),
+                );
+              }).toList()),
+            ...examples.map((item) {
+              final example = _map(item);
+              final code = example['code']?.toString() ?? '';
+              final walk = _list(example['walkthrough']);
+              return _section(example['title']?.toString() ?? 'مثال عملي', [
+                ...walk.map((line) => _bullet('$line')),
+                const SizedBox(height: 8),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF080D18),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white12),
+                  ),
+                  child: SelectableText(code,
+                      textDirection: TextDirection.ltr,
+                      style: const TextStyle(fontFamily: 'monospace', fontSize: 13)),
+                ),
+                if ((example['expected_result'] ?? '').toString().isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Text('الناتج المتوقع: ${example['expected_result']}'),
+                  ),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, children: [
+                  OutlinedButton.icon(
+                    onPressed: code.isEmpty ? null : () => Clipboard.setData(ClipboardData(text: code)),
+                    icon: const Icon(Icons.copy, size: 17),
+                    label: const Text('نسخ الكود'),
+                  ),
+                  FilledButton.icon(
+                    onPressed: code.isEmpty ? null : () {
+                      final lang = (example['language'] ?? courseName).toString().toLowerCase();
+                      Navigator.push(context, MaterialPageRoute(
+                        builder: (_) => CodeEditorScreen(initialCode: code, initialLanguage: lang),
+                      ));
+                    },
+                    icon: const Icon(Icons.play_arrow, size: 18),
+                    label: const Text('جرّب المثال في المحرر'),
+                  ),
+                ]),
+              ]);
+            }),
+            if (mistakes.isNotEmpty)
+              _section('أخطاء شائعة', mistakes.map((item) {
+                final mistake = _map(item);
+                return Card(
+                  child: ListTile(
+                    leading: const Icon(Icons.warning_amber_rounded, color: Colors.orange),
+                    title: Text(mistake['mistake']?.toString() ?? ''),
+                    subtitle: Text('التصحيح: ${mistake['fix'] ?? ''}'),
+                  ),
+                );
+              }).toList()),
+            if (_list(practice['tasks']).isNotEmpty)
+              _section('تدريبات عليك', _list(practice['tasks']).map((x) => _bullet('$x')).toList()),
+            if ((practice['starter_exercise'] ?? '').toString().isNotEmpty)
+              _section('ابدأ بنفسك', [Text(practice['starter_exercise'].toString())]),
+            if (quiz.isNotEmpty) _section('اختبر فهمك', [
+              _QuizBlock(questions: quiz.map((x) => _map(x)).toList()),
+            ]),
+            if (_list(lesson['summary']).isNotEmpty)
+              _section('الخلاصة', _list(lesson['summary']).map((x) => _bullet('$x')).toList()),
+            if (homework.isNotEmpty)
+              _section('واجب تطبيقي', [
+                Text(homework['task']?.toString() ?? ''),
+                ..._list(homework['deliverables']).map((x) => _bullet('$x')),
+              ]),
+            const SizedBox(height: 22),
+            _LessonCompletion(lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson'),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _section(String title, List<Widget> children) => Padding(
+    padding: const EdgeInsets.only(top: 20),
+    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+      const SizedBox(height: 9),
+      ...children,
+    ]),
+  );
+
+  Widget _bullet(String text) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text('•  '),
+      Expanded(child: Text(text)),
+    ]),
+  );
+}
+
+class _QuizBlock extends StatefulWidget {
+  const _QuizBlock({required this.questions});
+  final List<Map<String, dynamic>> questions;
+  @override
+  State<_QuizBlock> createState() => _QuizBlockState();
+}
+
+class _QuizBlockState extends State<_QuizBlock> {
+  final Map<int, int> answers = {};
+  bool submitted = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final score = widget.questions.asMap().entries.where((entry) =>
+      answers[entry.key] == (entry.value['answer_index'] is int ? entry.value['answer_index'] : -1)).length;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ...widget.questions.asMap().entries.map((entry) {
+        final index = entry.key;
+        final q = entry.value;
+        final choices = q['choices'] is List ? (q['choices'] as List) : const [];
+        final correct = q['answer_index'] is int ? q['answer_index'] as int : -1;
+        return Card(
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('${index + 1}. ${q['question'] ?? 'سؤال'}',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              ...choices.asMap().entries.map((choice) => RadioListTile<int>(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                value: choice.key,
+                groupValue: answers[index],
+                onChanged: submitted ? null : (value) => setState(() => answers[index] = value!),
+                title: Text('${choice.value}'),
+              )),
+              if (submitted)
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Text(
+                    '${answers[index] == correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ${correct >= 0 && correct < choices.length ? choices[correct] : 'غير محددة'}'}\n${q['explanation'] ?? ''}',
+                    style: TextStyle(color: answers[index] == correct ? Colors.greenAccent : Colors.orangeAccent),
+                  ),
+                ),
+            ]),
+          ),
+        );
+      }),
+      const SizedBox(height: 8),
+      FilledButton(
+        onPressed: submitted ? () => setState(() { answers.clear(); submitted = false; }) :
+          (answers.length == widget.questions.length && widget.questions.isNotEmpty
+            ? () => setState(() => submitted = true) : null),
+        child: Text(submitted ? 'إعادة الاختبار' : 'تصحيح الإجابات'),
+      ),
+      if (submitted)
+        Padding(
+          padding: const EdgeInsets.all(12),
+          child: Text('نتيجتك: $score من ${widget.questions.length}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        ),
+    ]);
+  }
+}
+
+
+class _LessonCompletion extends StatefulWidget {
+  const _LessonCompletion({required this.lessonId});
+  final String lessonId;
+
+  @override
+  State<_LessonCompletion> createState() => _LessonCompletionState();
+}
+
+class _LessonCompletionState extends State<_LessonCompletion> {
+  bool completed = false;
+  bool loaded = false;
+
+  String get storageKey => 'taalam_done_${widget.lessonId}';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      completed = prefs.getBool(storageKey) ?? false;
+      loaded = true;
+    });
+  }
+
+  Future<void> _toggle() async {
+    final prefs = await SharedPreferences.getInstance();
+    final next = !completed;
+    await prefs.setBool(storageKey, next);
+    if (!mounted) return;
+    setState(() => completed = next);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(next ? 'تم حفظ إنجاز الدرس على جهازك.' : 'تم إلغاء علامة الإنجاز.')),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!loaded) return const Center(child: CircularProgressIndicator());
+    return FilledButton.icon(
+      onPressed: _toggle,
+      icon: Icon(completed ? Icons.check_circle : Icons.task_alt),
+      label: Text(completed ? 'الدرس مكتمل — اضغط لإلغاء التحديد' : 'علّم الدرس كمكتمل'),
+      style: FilledButton.styleFrom(
+        backgroundColor: completed ? Colors.green.shade700 : null,
+        padding: const EdgeInsets.symmetric(vertical: 14),
+      ),
+    );
+  }
+}

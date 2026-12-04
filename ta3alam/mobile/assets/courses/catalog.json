@@ -1,0 +1,145 @@
+{
+  "product": "TA3ALAM / تعلّم",
+  "version": "2.0",
+  "language": "ar",
+  "courses": [
+    {
+      "slug": "c",
+      "name": "C",
+      "purpose": "أساسيات البرمجة والذاكرة والأنظمة",
+      "modules": 6,
+      "lessons": 24,
+      "json": "c.json",
+      "coursebook": "c.md"
+    },
+    {
+      "slug": "cpp",
+      "name": "C++",
+      "purpose": "البرمجة العامة والألعاب والأنظمة",
+      "modules": 6,
+      "lessons": 24,
+      "json": "cpp.json",
+      "coursebook": "cpp.md"
+    },
+    {
+      "slug": "csharp",
+      "name": "C#",
+      "purpose": "تطبيقات .NET وتطوير الألعاب",
+      "modules": 6,
+      "lessons": 24,
+      "json": "csharp.json",
+      "coursebook": "csharp.md"
+    },
+    {
+      "slug": "css",
+      "name": "CSS",
+      "purpose": "تنسيق وتصميم واجهات الويب",
+      "modules": 6,
+      "lessons": 24,
+      "json": "css.json",
+      "coursebook": "css.md"
+    },
+    {
+      "slug": "dart",
+      "name": "Dart",
+      "purpose": "لغة تطبيقات Flutter",
+      "modules": 6,
+      "lessons": 24,
+      "json": "dart.json",
+      "coursebook": "dart.md"
+    },
+    {
+      "slug": "go",
+      "name": "Go",
+      "purpose": "الخوادم والأدوات والأنظمة",
+      "modules": 6,
+      "lessons": 24,
+      "json": "go.json",
+      "coursebook": "go.md"
+    },
+    {
+      "slug": "html",
+      "name": "HTML",
+      "purpose": "بناء هيكل صفحات الويب",
+      "modules": 6,
+      "lessons": 24,
+      "json": "html.json",
+      "coursebook": "html.md"
+    },
+    {
+      "slug": "java",
+      "name": "Java",
+      "purpose": "تطبيقات وبرمجيات متعددة المنصات",
+      "modules": 6,
+      "lessons": 24,
+      "json": "java.json",
+      "coursebook": "java.md"
+    },
+    {
+      "slug": "javascript",
+      "name": "JavaScript",
+      "purpose": "برمجة الويب والتفاعل والتطبيقات",
+      "modules": 6,
+      "lessons": 24,
+      "json": "javascript.json",
+      "coursebook": "javascript.md"
+    },
+    {
+      "slug": "kotlin",
+      "name": "Kotlin",
+      "purpose": "تطوير Android والبرمجة الحديثة",
+      "modules": 6,
+      "lessons": 24,
+      "json": "kotlin.json",
+      "coursebook": "kotlin.md"
+    },
+    {
+      "slug": "php",
+      "name": "PHP",
+      "purpose": "تطوير الويب من جهة الخادم",
+      "modules": 6,
+      "lessons": 24,
+      "json": "php.json",
+      "coursebook": "php.md"
+    },
+    {
+      "slug": "python",
+      "name": "Python",
+      "purpose": "برمجة عامة وأتمتة وبيانات",
+      "modules": 7,
+      "lessons": 28,
+      "json": "python.json",
+      "coursebook": "python.md"
+    },
+    {
+      "slug": "rust",
+      "name": "Rust",
+      "purpose": "برمجة الأنظمة والذاكرة الآمنة",
+      "modules": 6,
+      "lessons": 24,
+      "json": "rust.json",
+      "coursebook": "rust.md"
+    },
+    {
+      "slug": "sql",
+      "name": "SQL",
+      "purpose": "إدارة البيانات وقواعد البيانات العلائقية",
+      "modules": 6,
+      "lessons": 24,
+      "json": "sql.json",
+      "coursebook": "sql.md"
+    },
+    {
+      "slug": "typescript",
+      "name": "TypeScript",
+      "purpose": "JavaScript مع نظام أنواع",
+      "modules": 6,
+      "lessons": 24,
+      "json": "typescript.json",
+      "coursebook": "typescript.md"
+    }
+  ],
+  "total_courses": 15,
+  "total_lessons": 364,
+  "note": "تم ملء هيكل كل درس بمحتوى تعليمي منظم. هذه مسودة تعليمية تحتاج مراجعة وتشغيل أمثلة قبل اعتمادها كنسخة نهائية منشورة."
+}
