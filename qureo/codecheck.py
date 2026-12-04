@@ -89,28 +89,45 @@ def _first_diff(a, b):
     return "", ""
 
 
-def _node_output(src: str, timeout: float = 4.0):
-    """يشغّل الكود بـ node (لو موجود) ويرجّع (الحالة، الناتج). الحالة: ok / error / timeout."""
+RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "sandbox_run.js")
+
+
+def _run_js(src: str, timeout: float = 8.0):
+    """يشغّل الكود في sandbox معزول (tools/sandbox_run.js).
+
+    الحالة: ok / error / timeout. بيئة الطفل من غير أي متغيرات بيئة،
+    ومن غير process/require/fetch/fs جوه الـ sandbox نفسه.
+    """
     node = shutil.which("node")
     if not node or not src.strip():
         return None
-    with tempfile.TemporaryDirectory() as d:
-        path = os.path.join(d, "main.js")
-        with open(path, "w", encoding="utf-8") as f:
-            f.write(src)
-        try:
-            r = subprocess.run(
-                [node, path], capture_output=True, text=True, timeout=timeout, cwd=d
-            )
-        except (subprocess.TimeoutExpired, OSError):
-            return ("timeout", "")
-    if r.returncode != 0:
-        lines = [ln.strip() for ln in (r.stderr or "").splitlines() if ln.strip()]
-        pick = next(
-            (ln for ln in lines if "Error" in ln or "error" in ln), lines[0] if lines else ""
+    try:
+        r = subprocess.run(
+            [node, "--max-old-space-size=64", "--no-warnings", RUNNER],
+            input=src,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            env={"PATH": "/usr/local/bin:/usr/bin:/bin"},
+            cwd=tempfile.gettempdir(),
         )
-        return ("error", pick[:300])
-    return ("ok", (r.stdout or "").strip())
+    except (subprocess.TimeoutExpired, OSError):
+        return ("timeout", "")
+    raw = (r.stdout or "").strip()
+    if not raw:
+        return ("error", "")
+    try:
+        import json as _json
+
+        data = _json.loads(raw.splitlines()[-1])
+    except ValueError:
+        return ("error", "")
+    if data.get("ok"):
+        return ("ok", str(data.get("out") or "").strip())
+    msg = str(data.get("err") or "")
+    if "timed out" in msg.lower() or "Script execution timed out" in msg:
+        return ("timeout", "")
+    return ("error", msg)
 
 
 def compare(student: str, solution_lines) -> dict:
@@ -133,8 +150,8 @@ def compare(student: str, solution_lines) -> dict:
     notes = _balance_notes(src) + _case_notes(src)
     got_run = None
     if src and len(src) <= 4000:
-        got_run = _node_output(src)
-        want_run = _node_output(sol)
+        got_run = _run_js(src)
+        want_run = _run_js(sol)
         if (
             got_run
             and want_run
