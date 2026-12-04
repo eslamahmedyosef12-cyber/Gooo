@@ -5,12 +5,7 @@
 """
 
 import difflib
-import html
-import os
 import re
-import shutil
-import subprocess
-import tempfile
 
 TOKEN_RE = re.compile(
     r'"(?:[^"\\]|\\.)*"'
@@ -89,52 +84,6 @@ def _first_diff(a, b):
     return "", ""
 
 
-RUNNER = os.path.join(os.path.dirname(os.path.abspath(__file__)), "tools", "sandbox_run.js")
-
-
-def _run_js(src: str, timeout: float = 8.0):
-    """يشغّل الكود في sandbox معزول (tools/sandbox_run.js).
-
-    الحالة: ok / error / timeout. بيئة الطفل من غير أي متغيرات بيئة،
-    ومن غير process/require/fetch/fs جوه الـ sandbox نفسه.
-    """
-    node = shutil.which("node")
-    if not node or not src.strip():
-        return None
-    try:
-        r = subprocess.run(
-            [node, "--max-old-space-size=64", "--no-warnings", RUNNER],
-            input=src,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env={"PATH": "/usr/local/bin:/usr/bin:/bin"},
-            cwd=tempfile.gettempdir(),
-        )
-    except (subprocess.TimeoutExpired, OSError):
-        return ("timeout", "")
-    raw = (r.stdout or "").strip()
-    if not raw:
-        return ("error", "")
-    try:
-        import json as _json
-
-        data = _json.loads(raw.splitlines()[-1])
-    except ValueError:
-        return ("error", "")
-    if data.get("ok"):
-        return ("ok", str(data.get("out") or "").strip())
-    msg = str(data.get("err") or "")
-    if "timed out" in msg.lower() or "Script execution timed out" in msg:
-        return ("timeout", "")
-    return ("error", msg)
-
-
-def run_only(src: str):
-    """يشغّل كود الطالب في الـ sandbox من غير مقارنة بحل — (الحالة، النص)."""
-    return _run_js(src)
-
-
 def compare(student: str, solution_lines) -> dict:
     """يرجّع dict: ok / score / notes / want / got."""
     sol = "\n".join(solution_lines or [])
@@ -153,43 +102,7 @@ def compare(student: str, solution_lines) -> dict:
     score = int(round(100 * difflib.SequenceMatcher(a=a, b=b, autojunk=False).ratio()))
     src = clean(student)
     notes = _balance_notes(src) + _case_notes(src)
-    got_run = None
-    if src and len(src) <= 4000:
-        got_run = _run_js(src)
-        want_run = _run_js(sol)
-        if (
-            got_run
-            and want_run
-            and got_run[0] == "ok"
-            and want_run[0] == "ok"
-            and got_run[1] == want_run[1]
-            and want_run[1]
-        ):
-            return {
-                "ok": True,
-                "score": 100,
-                "notes": ["كودك مكتوب بطريقة مختلفة عن الحل، بس لما شغّلته طلع نفس الناتج بالظبط ✅"],
-                "want": "",
-                "got": "",
-                "by_output": True,
-            }
-        if got_run and got_run[0] == "error":
-            notes.insert(
-                0, f"الكود بيدي خطأ لما بيتشغّل: <code>{html.escape(got_run[1])}</code>"
-            )
-        elif got_run and got_run[0] == "timeout":
-            notes.insert(0, "الكود بيلفّ في حلقة من غير ما يقف — شوف شرط الخروج في الـ loop.")
     want, got = _first_diff(a, b)
     if not a:
         notes.append("مفيش كود في الرسالة — ابعته كرسالة نص عادية من غير صورة.")
-    if got_run and got_run[0] == "error":
-        # الكود مش بيشتغل خالص — مش هنقول له "تمام" حتى لو شبه الحل.
-        return {
-            "ok": False,
-            "score": min(score, 90),
-            "notes": notes,
-            "want": want,
-            "got": got,
-            "runtime_error": True,
-        }
     return {"ok": score >= 95, "score": score, "notes": notes, "want": want, "got": got}

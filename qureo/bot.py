@@ -1118,38 +1118,18 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             sol = b.get("solution") or []
             code = update.message.text or ""
             if not sol:
-                # مفيش حل مرجعي للتمرين ده: نشغّل كوده في الـ sandbox ونقول له الناتج أو الخطأ.
-                run = codecheck.run_only(code)
-                state, msg = run if run else ("none", "")
-                if state == "ok":
-                    body = ["✅ <b>كودك شغّل تمام</b>"]
-                    if msg:
-                        body.append("<b>الناتج:</b>\n<pre>" + esc(msg[:600]) + "</pre>")
-                    else:
-                        body.append("الكود شغّل من غير أخطاء (مفيش حاجة اتطبعت).")
-                    body.append("التمرين ده مفيهوش حل مرجعي جاهز، فقولي لو حاسس إنك خلصته.")
-                elif state == "timeout":
-                    body = ["⏱ <b>الكود بيلفّ من غير ما يقف</b>", "شوف شرط الخروج في الـ loop."]
-                elif state == "error":
-                    body = [
-                        "🔴 <b>الكود بيدي خطأ لما بيتشغّل</b>",
-                        "<code>" + esc(msg) + "</code>",
-                    ]
-                else:
-                    body = ["مفيش كود واضح في الرسالة — ابعته رسالة نص عادية."]
+                # مفيش حل مرجعي: مفيش تنفيذ لأي كود، بس رسالة واضحة.
                 rows = [
-                    [
-                        InlineKeyboardButton(
-                            "✅ علّم إنك حلّيته", callback_data=f"lxm:1:{lv}:{ls}:{i}"
-                        )
-                    ],
+                    [InlineKeyboardButton("✅ علّم إنك حلّيته", callback_data=f"lxm:1:{lv}:{ls}:{i}")],
                     [
                         InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
                         InlineKeyboardButton("🏋️ التمرين", callback_data=f"lx:{lv}:{ls}:{i}"),
                     ],
                 ]
                 await update.message.reply_text(
-                    "\n\n".join(body), reply_markup=InlineKeyboardMarkup(rows)
+                    "📝 استلمت كودك.\n\nالتمرين ده مفيهوش حل مرجعي أقارن بيه، والبوت مبيشغّلش أي كود، "
+                    "فمقدرش أصححه. قارنه بنفسك مع الشرح، وعلّم إنك حلّيته لو خلصت.",
+                    reply_markup=InlineKeyboardMarkup(rows),
                 )
                 return
             res = codecheck.compare(code, sol)
@@ -1158,9 +1138,6 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 db.mark_exercise(u.id, lv, ls, bi, "done")
                 head = "✅ <b>تمام — الكود مظبوط</b>"
                 tail = "علّمت التمرين ده إنك حلّيته."
-            elif res.get("runtime_error"):
-                head = "🔴 <b>الكود بيدي خطأ لما بيتشغّل</b>"
-                tail = "شوف رسالة الخطأ تحت وصلّحها الأول:"
             elif res["score"] >= 70:
                 head = f"🟡 <b>قريب جدًا ({res['score']}%)</b>"
                 tail = "فيه فرق بسيط عن الحل المرجعي:"
