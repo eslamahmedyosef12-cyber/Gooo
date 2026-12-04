@@ -902,10 +902,12 @@ def leaderboard_text(user_id: int) -> str:
 
 
 # ---------------------------------------------------------------- اختبار سريع / شامل
-def _mcq_pool(level=None):
+def _mcq_pool(level=None, upto=None):
     pool = []
     for n in range(1, C.levels_count() + 1):
         if level and n != level:
+            continue
+        if upto and n > upto:
             continue
         for i, q in enumerate(C.level(n)["quiz"]):
             if q["t"] == "mcq":
@@ -934,9 +936,18 @@ def start_run(user_id: int, kind: str, level=0):
             if len(pick) >= 10:
                 break
     else:
-        pool = _mcq_pool()
+        # الاختبار الشامل بيتسحب من المستويات اللي وصلها بس، مش من مستوى 17
+        # وهو لسه في 9 (كان بيحطله أسئلة من مستويات مفتوحهاش).
+        student = db.get_student(user_id) or {}
+        upto = int(student.get("last_level") or 1)
+        pool = _mcq_pool(upto=upto)
+        if len(pool) < 5:
+            upto = C.levels_count()
+            pool = _mcq_pool()
         pick = _random.sample(pool, min(20, len(pool)))
     run = {"kind": kind, "lv": level, "items": pick, "pos": 0, "ok": 0}
+    if kind == "exam":
+        run["upto"] = upto
     db.save_run(user_id, _json.dumps(run, ensure_ascii=False))
     return run
 
@@ -960,6 +971,8 @@ def run_text(run) -> str:
         "quick": "⚡ <b>اختبار سريع</b>",
         "review": "🎯 <b>مراجعة أخطائي</b>",
     }.get(run["kind"], "📝 <b>الاختبار الشامل</b>")
+    if run["kind"] == "exam" and run.get("upto") and run["upto"] < C.levels_count():
+        title += f" <i>(من المستوى 1 لـ {run['upto']})</i>"
     head = f"{title} — سؤال {run['pos'] + 1}/{len(run['items'])}"
     sub = f"<i>من المستوى {lv}</i>" if run["kind"] != "exam" else f"<i>المستوى {lv} · سؤال {i + 1}</i>"
     return f"{head}\n{sub}\n\n{esc(q['q'])}"
