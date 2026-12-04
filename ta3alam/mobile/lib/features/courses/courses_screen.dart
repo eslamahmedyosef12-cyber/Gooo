@@ -169,8 +169,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                     const SizedBox(height: 12),
                     Text('$moduleCount وحدات · $lessonCount درسًا'),
                     const SizedBox(height: 8),
-                    const Text('المحتوى الحالي مسودة تعليمية قابلة للمراجعة، وليس اعتمادًا نهائيًا لكل درس.',
-                        style: TextStyle(fontSize: 12, color: Colors.white70)),
+                    if (CourseRepository.isDraft(widget.slug))
+                      const Text('هذا المسار لسه مسودة تعليمية: الدروس هتتستبدل بمحتوى حقيقي متجرب قريب.',
+                          style: TextStyle(fontSize: 12, color: Colors.white70)),
                   ],
                 ),
               ),

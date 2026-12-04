@@ -33,7 +33,26 @@ def judge0(lang,code):
         except Exception as e:
             time.sleep(4*(attempt+1)); last=str(e)
     return 1,'judge0 unreachable: '+last
+CACHE_PATH=os.path.join(cdir,'run_cache.json')
+CACHE={}
+if os.path.exists(CACHE_PATH):
+    try: CACHE=json.load(open(CACHE_PATH,encoding='utf-8'))
+    except Exception: CACHE={}
+_refresh='--refresh' in sys.argv
+_hits=[0]
+def _key(lang,code):
+    import hashlib
+    return lang+':'+hashlib.sha1(code.encode()).hexdigest()
 def run(lang,code):
+    k=_key(lang,code)
+    if not _refresh and k in CACHE:
+        _hits[0]+=1
+        return tuple(CACHE[k])
+    rc,out=_run_raw(lang,code)
+    CACHE[k]=[rc,out]
+    json.dump(CACHE,open(CACHE_PATH,'w',encoding='utf-8'),ensure_ascii=False)
+    return rc,out
+def _run_raw(lang,code):
     if lang=='python':
         r=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=20);return r.returncode,(r.stdout+r.stderr).strip()
     if lang=='javascript' and os.path.exists('/usr/bin/node'):
@@ -59,10 +78,13 @@ def check_markup(lang,code):
 def shuffled(lid,q,ch,a,e):
     rnd=random.Random(lid+q);order=list(range(len(ch)));rnd.shuffle(order)
     return {"question":q,"choices":[ch[i] for i in order],"answer_index":order.index(a),"explanation":e}
+only=[a.split('=',1)[1] for a in sys.argv if a.startswith('--only=')]
+only=set(only[0].split(',')) if only else None
 lang=META['lang']; bad=0; mods=[]; total=0
 for mi,(mt,ids) in enumerate(META['modules'],1):
     lessons=[]
     for lid in ids:
+        if only is not None and lid not in only: continue
         c=L[lid]; exs=[]
         for t,code in c['examples']:
             if lang in('html','css'):
@@ -82,8 +104,11 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
           "quiz":[shuffled(lid,q,ch,a,e) for q,ch,a,e in c['quiz']],"summary":c['summary'],"homework":{"task":c['homework'],"deliverables":[]}})
         total+=1
     mods.append({"id":f"{slug}_m{mi}","title":mt,"lessons":lessons})
-print('built',slug,'lessons',total,'failures',bad)
+print('built',slug,'lessons',total,'failures',bad,'cached',_hits[0])
 if bad: sys.exit(1)
+if only is not None:
+    print('partial run (--only): files not written')
+    sys.exit(0)
 course={"slug":slug,"title":META['name'],"language":"ar","purpose":META['purpose'],"level":"beginner_to_project","status":"reviewed_examples_run","modules":mods}
 ap=os.path.join(here,'..','mobile','assets','courses')
 json.dump(course,open(os.path.join(ap,slug+'.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)

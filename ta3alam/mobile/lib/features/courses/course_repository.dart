@@ -6,5 +6,7 @@ class CourseRepository {
  static const icons={'python':'🐍','html':'🌐','css':'🎨','javascript':'🟨','typescript':'🔷','c':'⚙️','cpp':'➕','java':'☕','csharp':'🟪','dart':'🎯','kotlin':'🟣','php':'🐘','sql':'🗄️','go':'🐹','rust':'🦀'};
  static Future<List<Map<String,dynamic>>> loadCatalog()async{final d=jsonDecode(await rootBundle.loadString('assets/courses/catalog.json')) as Map<String,dynamic>;return (d['courses'] as List).cast<Map<String,dynamic>>();}
  static Future<Map<String,dynamic>> loadCourse(String slug)async{if(!slugs.contains(slug))throw Exception('مسار غير معروف');return jsonDecode(await rootBundle.loadString('assets/courses/$slug.json')) as Map<String,dynamic>;}
+ static const draftSlugs={'java','csharp','dart','kotlin','php','sql','go','rust'};
+ static bool isDraft(String s)=>draftSlugs.contains(s);
  static String name(String s)=>names[s]??s;static String icon(String s)=>icons[s]??'💻';
 }
