@@ -247,6 +247,18 @@ def _caption(blocks, bi: int) -> str:
     return ""
 
 
+def summary_points(lv: int, ls: int, lesson: dict):
+    """نقط "الفكرة" في صفحة الدرس.
+
+    الخلاصات المكتوبة بإيد عربي سليم من غير كود، فمنفلترهاش بشرط الإنجليزي؛
+    الخلاصات المستخرجة من الـPDF هي اللي محتاجة الفلتر القديم.
+    """
+    pts = [x for x in (lesson.get("summary") or []) if x]
+    if C.has_hand_summary(lv, ls):
+        return [x for x in pts if len(x) >= 12 and "؟" not in x][:3]
+    return [x for x in pts if _good_point(x)][:3]
+
+
 def lesson_cards(lv: int, ls: int):
     """صفحات الدرس: الخلاصة الأول، بعدها أمثلة الكود والتمارين — من غير حوار."""
     data = C.level(lv)
@@ -259,7 +271,7 @@ def lesson_cards(lv: int, ls: int):
     learn = [x for x in (lesson.get("learn") or []) if x]
     if learn:
         head.append("🎯 <b>هتفهم:</b>\n" + "\n".join(f"• {esc(x)}" for x in learn[:4]))
-    pts = [x for x in (lesson.get("summary") or []) if _good_point(x)][:3]
+    pts = summary_points(lv, ls, lesson)
     if pts:
         head.append("🧩 <b>الفكرة:</b>\n" + "\n".join(f"• {esc(x)}" for x in pts))
     n_code = sum(1 for b in blocks if b.get("t") == "code")

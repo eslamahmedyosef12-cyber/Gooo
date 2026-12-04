@@ -13,11 +13,32 @@ def index() -> dict:
     return json.loads((CONTENT_DIR / "index.json").read_text(encoding="utf-8"))
 
 
+@lru_cache(maxsize=1)
+def fixes() -> dict:
+    """الخلاصات المكتوبة بإيد (تتطبق فوق المحتوى المستخرج من الـPDF)."""
+    p = CONTENT_DIR / "summary_fixes.json"
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
 @lru_cache(maxsize=4)
 def level(n: int) -> dict:
     """مستوى واحد كامل (شرح + تمارين + اختبار)."""
     path = CONTENT_DIR / "levels" / f"{int(n):02d}.json"
-    return json.loads(path.read_text(encoding="utf-8"))
+    data = json.loads(path.read_text(encoding="utf-8"))
+    fix = fixes()
+    if fix:
+        for lesson in data.get("lessons", []):
+            pts = fix.get(f"{int(n)}:{lesson.get('n')}")
+            if pts:
+                lesson["summary"] = list(pts)
+                lesson["summary_source"] = "hand"
+    return data
+
+
+def has_hand_summary(lv: int, ls: int) -> bool:
+    return f"{int(lv)}:{int(ls)}" in fixes()
 
 
 def levels_count() -> int:

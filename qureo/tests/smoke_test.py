@@ -261,6 +261,22 @@ def test_codecheck():
     check("زر إرسال الكود موجود في التمرين", any(c.startswith("lxc:") for c in flat if c))
 
 
+def test_summaries():
+    print("\n[7] خلاصة كل درس")
+    import bot
+
+    thin = []
+    for lv in range(1, 18):
+        d = C.level(lv)
+        for ls in range(1, len(d["lessons"]) + 1):
+            L = d["lessons"][ls - 1]
+            if len(bot.summary_points(lv, ls, L)) < 2:
+                thin.append(f"{lv}:{ls}")
+    check("كل درس فيه نقطتين فكرة على الأقل", not thin, thin[:6])
+    check("الخلاصات المكتوبة بإيد بتتطبق عند التحميل", C.level(1)["lessons"][0].get("summary_source") == "hand")
+    check("عدد الخلاصات المكتوبة 54", len(C.fixes()) == 54, len(C.fixes()))
+
+
 def main():
     test_content()
     test_rendering()
@@ -268,6 +284,7 @@ def main():
     test_web()
     test_bot_texts()
     test_codecheck()
+    test_summaries()
     print("\n" + ("=" * 50))
     if FAILS:
         print(f"❌ فشل {len(FAILS)} اختبار: {FAILS}")
