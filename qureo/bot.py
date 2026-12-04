@@ -2113,6 +2113,17 @@ async def on_error(update, context):
         os._exit(EXIT_CONFIG)
     log.exception("handler error", exc_info=context.error)
     try:
+        # للمتابعة: نوع الخطأ ومكانه بس (من غير نص الخطأ عشان ميتسربش توكن أو بيانات).
+        import traceback as _tb
+
+        err = context.error
+        frames = _tb.extract_tb(err.__traceback__) if err is not None else []
+        where = f"{os.path.basename(frames[-1].filename)}:{frames[-1].lineno}" if frames else "?"
+        uid = update.effective_user.id if isinstance(update, Update) and update.effective_user else 0
+        note_activity(uid, "error", f"{type(err).__name__} @ {where}")
+    except Exception:
+        pass
+    try:
         if isinstance(update, Update) and update.effective_message:
             await update.effective_message.reply_text("حصل خطأ مؤقت. جرّب تاني بعد لحظة 🙏")
     except TelegramError:
