@@ -17,14 +17,16 @@ L={}
 for f in sorted(glob.glob(os.path.join(cdir,'lessons_*.py'))): L.update(load(f).L)
 J0={'python':109,'typescript':101,'c':103,'cpp':105,'java':91,'csharp':51,'dart':90,'kotlin':111,'php':98,'go':107,'rust':108,'sql':82,'javascript':102,'ruby':72,'lua':64,'bash':46,'swift':83,'r':99,'perl':85,'scala':81,'haskell':61}
 def judge0(lang,code):
-    body=json.dumps({'language_id':J0[lang],'source_code':code,'stdin':'','cpu_time_limit':8,'wall_time_limit':15}).encode()
+    import base64
+    body=json.dumps({'language_id':J0[lang],'source_code':base64.b64encode(code.encode()).decode(),'stdin':'','cpu_time_limit':8,'wall_time_limit':15}).encode()
     for attempt in range(5):
         try:
-            req=urllib.request.Request('https://ce.judge0.com/submissions?base64_encoded=false&wait=true',data=body,headers={'Content-Type':'application/json'})
+            req=urllib.request.Request('https://ce.judge0.com/submissions?base64_encoded=true&wait=true',data=body,headers={'Content-Type':'application/json','User-Agent':'curl/8.0'})
             r=json.load(urllib.request.urlopen(req,timeout=60))
             st=r.get('status',{}).get('id')
-            out=(r.get('stdout') or '')
-            err=((r.get('stderr') or '')+(r.get('compile_output') or '')).strip()
+            dec=lambda v: base64.b64decode(v).decode('utf8','replace') if v else ''
+            out=dec(r.get('stdout'))
+            err=(dec(r.get('stderr'))+dec(r.get('compile_output'))).strip()
             err='\n'.join(l for l in err.split('\n') if 'Xverify' not in l).strip()
             time.sleep(1.2)
             return (0 if st==3 else 1),(out.strip() if st==3 else (out+err).strip())

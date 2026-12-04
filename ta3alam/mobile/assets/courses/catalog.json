@@ -60,9 +60,9 @@
     {
       "slug": "html",
       "name": "HTML",
-      "purpose": "بناء هيكل صفحات الويب",
-      "modules": 6,
-      "lessons": 24,
+      "purpose": "بناء هيكل صفحات الويب من الصفر لحد موقع كامل",
+      "modules": 3,
+      "lessons": 8,
       "json": "html.json",
       "coursebook": "html.md"
     },
