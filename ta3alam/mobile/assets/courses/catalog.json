@@ -132,9 +132,9 @@
     {
       "slug": "typescript",
       "name": "TypeScript",
-      "purpose": "JavaScript مع نظام أنواع",
-      "modules": 6,
-      "lessons": 24,
+      "purpose": "JavaScript بأنواع بيانات: كود أأمن وأسهل في الصيانة",
+      "modules": 3,
+      "lessons": 8,
       "json": "typescript.json",
       "coursebook": "typescript.md"
     }
