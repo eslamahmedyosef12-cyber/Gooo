@@ -91,6 +91,18 @@ def test_given_code_not_reversed():
     assert not bad, f"سطور كود مقلوبة: {bad}"
 
 
+def test_no_glued_words():
+    # كلمات التصقت من استخراج الـPDF (استدعالدالة / دالةتخبرك) لازم تتصلح
+    import textfix
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            for k in textfix.WORDS:
+                if k in s:
+                    bad.append((n, where, k))
+    assert not bad, f"كلمات ملزوقة: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -98,4 +110,5 @@ if __name__ == "__main__":
     test_fixed_quiz_questions()
     test_no_scrambled_options_left()
     test_given_code_not_reversed()
+    test_no_glued_words()
     print("✅ تصحيحات النص شغالة")
