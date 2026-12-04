@@ -3,6 +3,11 @@ on:
   schedule:
     - cron: '*/5 * * * *'
   workflow_dispatch:
+    inputs:
+      run_seconds:
+        description: 'how long the bot loop runs before handing over'
+        required: false
+        default: '18000'
 concurrency:
   group: qureo-bot
   cancel-in-progress: false
@@ -32,7 +37,7 @@ jobs:
           set -u
           ( while true; do python3 qureo/tools/sync_db.py || true; sleep 180; done ) &
           cd qureo
-          end=$((SECONDS+19800))
+          end=$((SECONDS+${{ inputs.run_seconds || 18000 }}))
           while [ $SECONDS -lt $end ]; do
             DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" timeout 3600 python3 bot.py || true
             echo "bot exited, restarting in 15s"
@@ -41,3 +46,18 @@ jobs:
           cd ..
           python3 qureo/tools/sync_db.py || true
           echo "run finished"
+      - name: chain next run
+        if: always()
+        env:
+          DATA_TOKEN: ${{ secrets.QUREO_DATA_TOKEN }}
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              -H "Authorization: token $DATA_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              -d '{"ref":"main"}' \
+              https://api.github.com/repos/eslamahmedyosef12-cyber/Gooo/actions/workflows/qureo.yml/dispatches)
+            echo "dispatch attempt $i -> $code"
+            [ "$code" = "204" ] && break
+            sleep 20
+          done
