@@ -147,6 +147,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           });
           final courseMap = data['course_map'] is Map
               ? Map<String, dynamic>.from(data['course_map']) : <String, dynamic>{};
+          final article = data['intro_article'] is Map
+              ? Map<String, dynamic>.from(data['intro_article'] as Map) : <String, dynamic>{};
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -175,6 +177,52 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   ],
                 ),
               ),
+              if (article.isNotEmpty) ...[
+                const SizedBox(height: 18),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${CourseRepository.name(widget.slug)} دي إيه وبتتستخدم في إيه؟',
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                        const SizedBox(height: 10),
+                        Text(article['what_it_is']?.toString() ?? '',
+                            style: const TextStyle(height: 1.6)),
+                        if (article['used_for'] is List && (article['used_for'] as List).isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          const Text('بتتستخدم في:', style: TextStyle(fontWeight: FontWeight.bold)),
+                          const SizedBox(height: 6),
+                          ...(article['used_for'] as List).map(
+                            (u) => Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Text('• $u', style: const TextStyle(height: 1.5)),
+                            ),
+                          ),
+                        ],
+                        if ((article['used_by'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text('من بيستخدمها: ${article['used_by']}',
+                              style: const TextStyle(height: 1.5, color: Colors.white70)),
+                        ],
+                        if ((article['why_start'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text('ليه تبدأ بيها؟ ${article['why_start']}',
+                              style: const TextStyle(height: 1.5)),
+                        ],
+                        if ((article['difficulty'] ?? '').toString().isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          Chip(
+                            avatar: const Icon(Icons.speed, size: 16),
+                            label: Text('مستوى البدء: ${article['difficulty']}'),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 18),
               const Text('خريطة المنهج',
                   style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
@@ -198,6 +246,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                         onTap: () => Navigator.push(context, MaterialPageRoute(
                           builder: (_) => LessonScreen(
                             courseName: CourseRepository.name(widget.slug),
+                            courseSlug: widget.slug,
                             lesson: lesson,
                           ),
                         )),

@@ -71,3 +71,20 @@ tap_text('بيئة التطوير') or tap_xy(360,520); time.sleep(2); shot('28_
 sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
+
+# ---- in-app update: check GitHub releases, download the APK, open the Android installer
+sh('appops','set','com.taalam.taalam','REQUEST_INSTALL_PACKAGES','allow')
+sh('input','keyevent','4'); time.sleep(1)
+sh('input','keyevent','4'); time.sleep(1)
+tap_text('تقدمي'); time.sleep(1.5)
+tap_text('عن التطبيق'); time.sleep(2)
+tap_text('تحقق من التحديث'); time.sleep(10)
+shot('29_update_checked'); dump('29_update_checked')
+tap_text('نزّل الإصدار المنشور وثبّته')
+for i in range(40):
+    time.sleep(3)
+    if find('تثبيت') or find('Install') or find('Update') or find('تحديث'):
+        print('install dialog after', i*3, 's'); break
+shot('30_install_dialog'); dump('30_install_dialog')
+tap_text('تثبيت') or tap_text('Install') or tap_text('Update') or tap_text('تحديث')
+time.sleep(25); shot('31_after_install'); dump('31_after_install')

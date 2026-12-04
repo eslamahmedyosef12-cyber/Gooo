@@ -4,9 +4,11 @@ import 'package:http/http.dart' as http;
 import 'package:webview_flutter/webview_flutter.dart';
 
 class CodeEditorScreen extends StatefulWidget {
-  const CodeEditorScreen({super.key, this.initialCode = '', this.initialLanguage = 'javascript'});
+  const CodeEditorScreen({super.key, this.initialCode = '', this.initialLanguage = 'javascript', this.task = '', this.expectedResult = ''});
   final String initialCode;
   final String initialLanguage;
+  final String task;
+  final String expectedResult;
 
   @override
   State<CodeEditorScreen> createState() => _CodeEditorScreenState();
@@ -16,6 +18,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
   late final WebViewController controller;
   bool ready = false;
   bool busy = false;
+  bool showExpected = false;
   String? loadError;
 
   static const Map<String, String> languageAliases = {
@@ -162,7 +165,27 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
             ),
         ],
       ),
-      body: Stack(children: [
+      body: Column(children: [
+        if (widget.task.isNotEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            color: const Color(0xFF16203A),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('المطلوب: ${widget.task}', style: const TextStyle(fontSize: 13, height: 1.5)),
+              if (widget.expectedResult.isNotEmpty)
+                TextButton(
+                  style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                  onPressed: () => setState(() => showExpected = !showExpected),
+                  child: Text(showExpected ? 'إخفاء الناتج المتوقع' : 'شوف الناتج المتوقع'),
+                ),
+              if (showExpected && widget.expectedResult.isNotEmpty)
+                Text(widget.expectedResult,
+                    textDirection: TextDirection.ltr,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 12)),
+            ]),
+          ),
+        Expanded(child: Stack(children: [
         WebViewWidget(controller: controller),
         if (!ready && loadError == null) const Center(child: CircularProgressIndicator()),
         if (loadError != null)
@@ -184,6 +207,7 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
           alignment: Alignment.topCenter,
           child: LinearProgressIndicator(),
         ),
+      ])),
       ]),
     ),
   );

@@ -100,7 +100,7 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
           "objectives":c['objectives'],"prerequisites":[],
           "explanation":{"simple_intro":c['intro'],"core_concept":c['concept'],"step_by_step":c['steps'],"key_terms":[{"term":a,"meaning":b} for a,b in c['terms']]},
           "worked_examples":exs,"common_mistakes":[{"mistake":a,"fix":b} for a,b in c['mistakes']],
-          "practice":{"tasks":[c['task']],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
+          "practice":{"tasks":[c['task']],"starter_code":c['starter'],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
           "quiz":[shuffled(lid,q,ch,a,e) for q,ch,a,e in c['quiz']],"summary":c['summary'],"homework":{"task":c['homework'],"deliverables":[]}})
         total+=1
     mods.append({"id":f"{slug}_m{mi}","title":mt,"lessons":lessons})
@@ -109,8 +109,14 @@ if bad: sys.exit(1)
 if only is not None:
     print('partial run (--only): files not written')
     sys.exit(0)
+_art=None
+try:
+    _sp=importlib.util.spec_from_file_location('art',os.path.join(here,'articles.py'))
+    _m=importlib.util.module_from_spec(_sp); _sp.loader.exec_module(_m); _art=_m.ARTICLES.get(slug)
+except Exception: _art=None
 course={"slug":slug,"title":META['name'],"language":"ar","purpose":META['purpose'],"level":"beginner_to_project","status":"reviewed_examples_run","modules":mods}
 ap=os.path.join(here,'..','mobile','assets','courses')
+if _art: course['intro_article']=_art
 json.dump(course,open(os.path.join(ap,slug+'.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)
 cat=json.load(open(os.path.join(ap,'catalog.json'),encoding='utf-8'))
 found=False

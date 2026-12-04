@@ -6,8 +6,9 @@ import '../../core/progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LessonScreen extends StatelessWidget {
-  const LessonScreen({super.key, required this.courseName, required this.lesson});
+  const LessonScreen({super.key, required this.courseName, required this.lesson, this.courseSlug = ''});
   final String courseName;
+  final String courseSlug;
   final Map<String, dynamic> lesson;
 
   List<dynamic> _list(dynamic value) => value is List ? value : const [];
@@ -124,6 +125,48 @@ class LessonScreen extends StatelessWidget {
                   ),
                 );
               }).toList()),
+            Builder(builder: (context) {
+              final taskText = _list(practice['tasks']).isNotEmpty
+                  ? practice['tasks'].first.toString()
+                  : (homework['task']?.toString() ?? '');
+              final starterCode = (practice['starter_code'] ?? '').toString();
+              final editorLang = courseSlug.isNotEmpty
+                  ? courseSlug
+                  : courseName.toLowerCase().replaceAll(' ', '');
+              return _section('اكتب بنفسك دلوقتي', [
+                const Text('المحرر هيفتح والكود الجاهز قدامك، واكتب انت الخطوة اللي اتعلمتها في الدرس ده.'),
+                const SizedBox(height: 8),
+                if (taskText.isNotEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF16203A),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Text('المطلوب: $taskText'),
+                  ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    onPressed: () => Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => CodeEditorScreen(
+                        initialCode: starterCode,
+                        initialLanguage: editorLang,
+                        task: taskText,
+                        expectedResult: _list(examples).isNotEmpty
+                            ? (_map(_list(examples).first)['expected_result'] ?? '').toString()
+                            : '',
+                      ),
+                    )),
+                    icon: const Icon(Icons.edit_note),
+                    label: const Text('افتح المحرر واكتب'),
+                  ),
+                ),
+              ]);
+            }),
             if (_list(practice['tasks']).isNotEmpty)
               _section('تدريبات عليك', _list(practice['tasks']).map((x) => _bullet('$x')).toList()),
             if ((practice['starter_exercise'] ?? '').toString().isNotEmpty)
