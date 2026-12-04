@@ -2050,6 +2050,21 @@ async def log_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
     return
 
 
+async def on_other(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    """أي رسالة مش نص (صورة/فويس/ملف/ستيكر): نرد بدل ما نسكت."""
+    u = update.effective_user
+    if not u:
+        return
+    if not is_registered(u.id):
+        await update.effective_message.reply_text(reg_prompt_text(), reply_markup=reg_intro_kb())
+        return
+    await update.effective_message.reply_text(
+        "وصلتني، بس أنا بشتغل بالكلام المكتوب 👀\n"
+        "اكتب سؤالك أو الكود كنص، وأنا أجاوبك أو أصححه على طول.",
+        reply_markup=home_kb(),
+    )
+
+
 async def on_error(update, context):
     # التوكن شغال في نسخة تانية: تيليجرام بيرفض بـ Conflict كل ما نحاول نسحب تحديثات.
     # بدل حلقة إعادة تشغيل صامتة، نقول السبب بوضوح ونقف.
@@ -2228,6 +2243,15 @@ def build_app():
     app.add_handler(CommandHandler("admin", cmd_admin))
     app.add_handler(CommandHandler("ask", cmd_ask))
     app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, on_text), group=1)
+    app.add_handler(
+        MessageHandler(
+            (filters.PHOTO | filters.VOICE | filters.AUDIO | filters.Document.ALL
+             | filters.Sticker.ALL | filters.VIDEO | filters.LOCATION | filters.CONTACT)
+            & ~filters.COMMAND,
+            on_other,
+        ),
+        group=2,
+    )
     app.add_handler(CommandHandler("help", cmd_help))
     app.add_handler(CommandHandler("progress", cmd_progress))
     app.add_handler(CommandHandler("plan", cmd_plan))
