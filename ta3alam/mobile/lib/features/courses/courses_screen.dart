@@ -235,7 +235,7 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                 final lessons = module['lessons'] is List ? module['lessons'] as List : const [];
                 return Card(
                   child: ExpansionTile(
-                    initiallyExpanded: entry.key == 0,
+                    initiallyExpanded: true,
                     title: Text('الوحدة ${entry.key + 1}: ${module['title'] ?? 'وحدة تعليمية'}'),
                     subtitle: Text('${lessons.length} دروس'),
                     children: lessons.map((rawLesson) {

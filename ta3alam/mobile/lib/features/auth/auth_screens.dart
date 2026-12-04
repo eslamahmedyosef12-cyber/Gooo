@@ -38,7 +38,7 @@ class _LoginScreenState extends State<LoginScreen> {
       }
       if (c.ok) {
         await LocalAccounts.instance.upsert((c.data!['display_name'] as String?) ?? '', _email.text, _password.text);
-        await Cloud.instance.sync();
+        try { await Cloud.instance.sync(); } catch (_) {}
       } else if (c.networkError) {
         await LocalAccounts.instance.login(_email.text, _password.text);
       } else {
@@ -97,7 +97,7 @@ class _LoginScreenState extends State<LoginScreen> {
                   style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(52)),
                   child: const Text('إنشاء حساب جديد')),
                 const SizedBox(height: 24),
-                const Text('الحساب يُحفظ على جهازك فقط ويعمل بدون إنترنت.',
+                const Text('الحساب بيتزامن أونلاين وبيشتغل برضه بدون إنترنت على الجهاز.',
                   textAlign: TextAlign.center, style: TextStyle(color: Color(0xFF7F8AA3), fontSize: 12)),
               ]),
             ),
@@ -129,8 +129,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _register() async {
-    if (_name.text.trim().isEmpty || _email.text.trim().isEmpty || _password.text.length < 8) {
-      setState(() => _error = 'أدخل الاسم والبريد، واجعل كلمة المرور 8 أحرف على الأقل');
+    final email = _email.text.trim();
+    if (_name.text.trim().isEmpty || email.isEmpty) {
+      setState(() => _error = 'اكتب الاسم والبريد الإلكتروني');
+      return;
+    }
+    if (!email.contains('@') || !email.contains('.')) {
+      setState(() => _error = 'البريد الإلكتروني مش مظبوط، مثل name@example.com');
+      return;
+    }
+    if (_password.text.length < 8) {
+      setState(() => _error = 'كلمة المرور لازم 8 أحرف على الأقل (اللي كتبته ${_password.text.length})');
       return;
     }
     setState(() { _busy = true; _error = null; });
@@ -138,7 +147,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
       final c = await Cloud.instance.register(_email.text, _password.text, _name.text);
       if (c.ok) {
         await LocalAccounts.instance.upsert(_name.text, _email.text, _password.text);
-        await Cloud.instance.sync();
+        // The account exists now; a sync hiccup must not look like a failed registration.
+        try { await Cloud.instance.sync(); } catch (_) {}
       } else if (c.networkError) {
         await LocalAccounts.instance.register(_name.text, _email.text, _password.text);
       } else {

@@ -238,16 +238,40 @@ class _QuizBlockState extends State<_QuizBlock> {
   final Map<int, int> answers = {};
   bool submitted = false;
 
+  int _correctOf(Map<String, dynamic> q) => q['answer_index'] is int ? q['answer_index'] as int : -1;
+
+  int get _score => widget.questions.asMap().entries.where((entry) {
+        final picked = answers[entry.key];
+        return picked != null && picked == _correctOf(entry.value);
+      }).length;
+
+  void _toggleSubmitted() {
+    setState(() {
+      if (submitted) {
+        answers.clear();
+        submitted = false;
+      } else {
+        submitted = true;
+        if (_score == widget.questions.length && widget.questions.isNotEmpty) {
+          Progress.recordActivity();
+        }
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
-    final score = widget.questions.asMap().entries.where((entry) =>
-      answers[entry.key] == (entry.value['answer_index'] is int ? entry.value['answer_index'] : -1)).length;
+    final total = widget.questions.length;
+    final answered = answers.length;
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       ...widget.questions.asMap().entries.map((entry) {
         final index = entry.key;
         final q = entry.value;
         final choices = q['choices'] is List ? (q['choices'] as List) : const [];
-        final correct = q['answer_index'] is int ? q['answer_index'] as int : -1;
+        final correct = _correctOf(q);
+        final picked = answers[index];
+        final isRight = picked != null && picked == correct;
+        final correctText = correct >= 0 && correct < choices.length ? '${choices[correct]}' : 'غير محددة';
         return Card(
           child: Padding(
             padding: const EdgeInsets.all(12),
@@ -259,7 +283,7 @@ class _QuizBlockState extends State<_QuizBlock> {
                 contentPadding: EdgeInsets.zero,
                 dense: true,
                 value: choice.key,
-                groupValue: answers[index],
+                groupValue: picked,
                 onChanged: submitted ? null : (value) => setState(() => answers[index] = value!),
                 title: Text('${choice.value}'),
               )),
@@ -267,8 +291,14 @@ class _QuizBlockState extends State<_QuizBlock> {
                 Padding(
                   padding: const EdgeInsets.only(top: 6),
                   child: Text(
-                    '${answers[index] == correct ? 'إجابة صحيحة' : 'الإجابة الصحيحة: ${correct >= 0 && correct < choices.length ? choices[correct] : 'غير محددة'}'}\n${q['explanation'] ?? ''}',
-                    style: TextStyle(color: answers[index] == correct ? Colors.greenAccent : Colors.orangeAccent),
+                    picked == null
+                        ? 'لم تجب على السؤال ده.\nالإجابة الصحيحة: $correctText\n${q['explanation'] ?? ''}'
+                        : (isRight
+                            ? 'إجابة صحيحة.\n${q['explanation'] ?? ''}'
+                            : 'إجابة غلط. الإجابة الصحيحة: $correctText\n${q['explanation'] ?? ''}'),
+                    style: TextStyle(color: picked == null
+                        ? Colors.white70
+                        : (isRight ? Colors.greenAccent : Colors.orangeAccent)),
                   ),
                 ),
             ]),
@@ -277,22 +307,29 @@ class _QuizBlockState extends State<_QuizBlock> {
       }),
       const SizedBox(height: 8),
       FilledButton(
-        onPressed: submitted ? () => setState(() { answers.clear(); submitted = false; }) :
-          (answers.length == widget.questions.length && widget.questions.isNotEmpty
-            ? () => setState(() => submitted = true) : null),
+        onPressed: _toggleSubmitted,
         child: Text(submitted ? 'إعادة الاختبار' : 'تصحيح الإجابات'),
       ),
+      if (!submitted && answered < total)
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text('جاوبت $answered من $total. تقدر تصحح في أي وقت، والأسئلة اللي مش هتجاوبها بتتحسب غلط.',
+              style: const TextStyle(fontSize: 12, color: Colors.white60)),
+        ),
       if (submitted)
         Padding(
           padding: const EdgeInsets.all(12),
-          child: Text('نتيجتك: $score من ${widget.questions.length}',
-              textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          child: Text(
+            answered < total
+                ? 'نتيجتك: $_score من $total · أسئلة من غير إجابة: ${total - answered}'
+                : 'نتيجتك: $_score من $total',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
         ),
     ]);
   }
 }
-
 
 class _LessonCompletion extends StatefulWidget {
   const _LessonCompletion({required this.lessonId});

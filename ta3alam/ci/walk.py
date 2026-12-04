@@ -30,13 +30,19 @@ def type_into(i,text):
     e=[n for n in nodes() if n.get('class')=='android.widget.EditText']
     if len(e)>i:
         x,y=center(e[i]);tap_xy(x,y);sh('input','text',text);sh('input','keyevent','4');time.sleep(0.8)
+def tap_radio(n=0):
+    rs=[x for x in nodes() if x.get('class')=='android.widget.RadioButton']
+    if len(rs)>n:
+        x,y=center(rs[n]);tap_xy(x,y);return True
+    return False
 def back_until(sub,tries=8):
     for _ in range(tries):
         if find(sub): return True
         sh('input','keyevent','4'); time.sleep(1.2)
     return False
 sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
-tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(5); shot('09_after_register')
+tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(3); shot('08a_register_short_password'); dump('08a_register_short_password')
+type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(6); shot('09_after_register'); dump('09_after_register')
 tap_text('المناهج'); shot('10_courses_ordered')
 scroll_to('Python'); tap_text('Python'); shot('11_python_modules'); dump('11_python_modules')
 
@@ -53,8 +59,12 @@ for k in range(1,6):
     sh('input','swipe','360','1000','360','350','300'); time.sleep(1)
     shot(f'13_lesson_scroll{k}')
 scroll_to('علّم الدرس',12); tap_text('علّم الدرس'); shot('13z_completed')
-scroll_to('تصحيح الإجابات',3)
+scroll_to('تصحيح الإجابات',4)
 shot('14_quiz_area')
+tap_text('تصحيح الإجابات'); time.sleep(2); shot('14b_quiz_empty'); dump('14b_quiz_empty')
+tap_text('إعادة الاختبار'); time.sleep(1.5)
+tap_radio(0); time.sleep(1)
+tap_text('تصحيح الإجابات'); time.sleep(2); shot('14c_quiz_one_answer'); dump('14c_quiz_one_answer')
 # open example in editor
 for _ in range(10):
     sh('input','swipe','360','400','360','1000','300')
