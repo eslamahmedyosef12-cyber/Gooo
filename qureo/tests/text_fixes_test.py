@@ -1,0 +1,101 @@
+# -*- coding: utf-8 -*-
+"""( )word / (.)word لازم يبقوا (word) — تكسير ترتيب الـPDF في النصوص العربية."""
+import re
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+import content  # noqa: E402
+
+BAD_PAREN = re.compile(r"\(\s*\.?\s*\)\s*[A-Za-z]")
+LEAD_LATIN = re.compile(r"^[A-Za-z]")
+
+
+def texts_of(level_no):
+    """كل النصوص اللي الطالب بيشوفها في مستوى."""
+    out = [("intro", content.level_brief(level_no).get("intro") or "")]
+    data = content.level(level_no)
+    for lesson in data["lessons"]:
+        for i, item in enumerate(lesson.get("learn") or []):
+            out.append((f"learn {lesson['n']}.{i}", item))
+        for i, b in enumerate(lesson.get("blocks") or []):
+            for k in ("text", "q", "hint", "label"):
+                if b.get(k):
+                    out.append((f"L{lesson['n']} blk{i} {b.get('t')}.{k}", b[k]))
+            for k in ("options", "lines", "prompt"):
+                for j, s in enumerate(b.get(k) or []):
+                    out.append((f"L{lesson['n']} blk{i} {b.get('t')}.{k}[{j}]", s))
+    for qi, q in enumerate(data.get("quiz") or []):
+        for k in ("q", "why"):
+            if q.get(k):
+                out.append((f"quiz{qi}.{k}", q[k]))
+        for j, s in enumerate(q.get("options") or []):
+            out.append((f"quiz{qi}.opt[{j}]", s))
+    return out
+
+
+def test_no_broken_parens():
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if BAD_PAREN.search(s):
+                bad.append((n, where, s[:120]))
+    assert not bad, f"نص مكسور: {bad[:5]}"
+
+
+def test_learn_not_leading_latin():
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for lesson in content.level(n)["lessons"]:
+            for item in lesson.get("learn") or []:
+                if LEAD_LATIN.match(item.strip()):
+                    bad.append((n, lesson["n"], item))
+    assert not bad, f"عناصر هتفهم مكسورة: {bad}"
+
+
+def test_level9_intro():
+    intro = content.level_brief(9)["intro"]
+    assert "(and)" in intro and "(or)" in intro, intro
+
+
+def test_fixed_quiz_questions():
+    # (مستوى, ترتيب السؤال) — الخيارات متكررة أو مش مفهومة كانت بتخلي السؤال مش بيتحل
+    for lv, qi in ((5, 1), (6, 0), (10, 2), (12, 0), (14, 5)):
+        q = content.level(lv)["quiz"][qi]
+        opts = q["options"]
+        assert len(opts) == len(set(opts)), f"{lv}:{qi} خيارات مكررة {opts}"
+        assert isinstance(q["answer"], int) and 0 <= q["answer"] < len(opts), f"{lv}:{qi} إجابة غلط"
+        assert not opts[q["answer"]].lstrip().startswith("}"), f"{lv}:{qi} الإجابة الصح مقلوبة"
+
+
+def test_no_scrambled_options_left():
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for qi, q in enumerate(content.level(n)["quiz"]):
+            for o in q.get("options") or []:
+                if o.lstrip().startswith("}"):
+                    bad.append((n, qi, o[:60]))
+    assert not bad, f"خيارات مقلوبة: {bad}"
+
+
+def test_given_code_not_reversed():
+    # سطور الكود اللي بتتعرض للطالب كانت بتطلع مقلوبة من الـPDF (;let number / ;]let num = [...)
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for qi, q in enumerate(content.level(n)["quiz"]):
+            for line in q.get("given") or []:
+                t = line.lstrip()
+                if t[:1] in (";", "]", "{"):
+                    bad.append((n, qi, line[:60]))
+    assert not bad, f"سطور كود مقلوبة: {bad}"
+
+
+if __name__ == "__main__":
+    test_no_broken_parens()
+    test_learn_not_leading_latin()
+    test_level9_intro()
+    test_fixed_quiz_questions()
+    test_no_scrambled_options_left()
+    test_given_code_not_reversed()
+    print("✅ تصحيحات النص شغالة")

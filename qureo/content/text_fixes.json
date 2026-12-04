@@ -1,0 +1,278 @@
+{
+  "intro": {
+    "1": "مرحبا بك في عالم البرمجة! في هذا الفصل، سنتعلم البرمجة معا بطريقة ممتعة. سنبدأ بسؤال: «ماذا يمكن أن تفعل البرمجة؟» ثم نتدرج إلى كتابة برنامجك الخاص لعرض النصوص على الشاشة.",
+    "2": "ستتعلم كيفية إخراج النصوص والأرقام والمعادلات إلى وحدة التحكم (console).",
+    "5": "ستتعلم برنامج التفرع الشرطي الذي يقول: إذا تحقق الشرط، نفذ العملية A.",
+    "6": "ستتعلم كيفية كتابة برنامج تفرع شرطي يقول: إذا تحقق الشرط، نفذ العملية A، وإلا نفذ العملية B.",
+    "7": "ستتعلم كيفية كتابة برنامج تفرع شرطي يقول: إذا تحقق الشرط، نفذ العملية A؛ وإلا إذا تحقق الشرط، نفذ العملية B.",
+    "9": "ستتعلم كيفية كتابة واستخدام العوامل المنطقية «و» (and) و«أو» (or).",
+    "10": "ستتعلم كيفية كتابة جملة التكرار «for» التي تكرر عملية معينة عددا محددا من المرات.",
+    "15": "سنتعلم كيفية التمييز والمقارنة بين نوع النصوص (string) ونوع الأرقام (number)."
+  },
+  "learn": {
+    "5:3": [
+      "كيفية كتابة العبارات الشرطية if"
+    ],
+    "7:2": [
+      "كيفية كتابة else if",
+      "ملاحظات حول التفرعات الشرطية"
+    ],
+    "7:3": [
+      "ملاحظات حول جمل else if",
+      "ما هي «التنفيذ المتسلسل»"
+    ],
+    "9:1": [
+      "كيفية كتابة المعامل المنطقي and",
+      "كيفية كتابة المعامل المنطقي or"
+    ]
+  },
+  "say": {
+    "3:1:16": "وبالمناسبة، إنشاء متغير جديد يسمى «إعلان» (declaring) في عالم البرمجة.",
+    "8:1:5": "صحيح! إذا أردت التعبير عن «If ~, then do ___» في برنامج، عليك أن تكتب if (conditional){processing}!",
+    "10:2:38": "الأقواس ( ) بعد for تعني صرّح عن المتغير count وأعطه القيمة الأولى 0، وإذا كانت القيمة أقل من 10 أضف 1 في كل مرة.",
+    "10:3:8": "إذن، لنراجع جملة for مرة أخرى. الجملة for (let count = 0; count < 10; count = count + 1) تعمل بهذا الشكل.",
+    "10:5:7": "لقد كتبت برنامجا جيدا باستخدام جملة for! تغيير عدد مرات التكرار أمر سهل! فقط غير الرقم i < 10 داخل الأقواس ( ) بعد for."
+  },
+  "quiz": {
+    "7:0": {
+      "options": [
+        "if (conditional){\nA\n}else if (conditional){\nB\n}",
+        "if (conditional){A}else{B}",
+        "else if (conditional){A}else if{B}",
+        "if {A}else if (conditional){B}"
+      ],
+      "answer": 0
+    },
+    "13:0": {
+      "options": [
+        "console.log(Math.random());",
+        "console.log(Math.max());",
+        "console.log(random());",
+        "console.log(Math.min());"
+      ],
+      "answer": 0
+    },
+    "5:1": {
+      "q": "اختر برنامجا يقول: «إذا ~، إذن ________».",
+      "options": [
+        "if (conditional){\nprocessing\n}",
+        "if {processing}(conditional)",
+        "(conditional){processing} if"
+      ],
+      "answer": 0
+    },
+    "6:0": {
+      "options": [
+        "if (conditional){\nA\n}else{\nB\n}",
+        "if (conditional) else{A}{B}",
+        "else{B} if (conditional){A}",
+        "if (conditional){A}else{B"
+      ],
+      "answer": 0
+    },
+    "10:2": {
+      "options": [
+        "for (let i=0; i<10; i++){\nSpecified process\n}",
+        "for (let i=0; i<10; i++) Specified process",
+        "for (i<10; let i=0; i++){\nSpecified process\n}",
+        "for (let i=10; i>0; i++){\nSpecified process\n}"
+      ],
+      "answer": 0
+    },
+    "12:0": {
+      "q": "اختر البرنامج الصحيح لإنشاء دالة يكون اسمها calc واسم معاملها num.",
+      "options": [
+        "function calc(num){\nprocessing\n}",
+        "calc function(num){\nprocessing\n}",
+        "function (num) calc{\nprocessing\n}",
+        "(num)function calc{\nprocessing\n}"
+      ],
+      "answer": 0
+    },
+    "14:5": {
+      "options": [
+        "function sum(num) {\nprocessing\n}",
+        "function sum{\nprocessing\n}",
+        "function (num) sum{\nprocessing\n}",
+        "(num)function sum{\nprocessing\n}"
+      ],
+      "answer": 0
+    },
+    "3:3": {
+      "given": [
+        "let number;"
+      ]
+    },
+    "3:4": {
+      "given": [
+        "let number;",
+        "number = 10;"
+      ]
+    },
+    "3:5": {
+      "given": [
+        "let number;",
+        "number = 3;"
+      ]
+    },
+    "4:1": {
+      "given": [
+        "النص المطلوب: Hello"
+      ]
+    },
+    "6:4": {
+      "given": [
+        "let score = 80;",
+        "if (____){console.log(\"Pass\");}",
+        "else {console.log(\"Fail\");}"
+      ]
+    },
+    "7:1": {
+      "given": [
+        "let num = 2;",
+        "if (num == 1){console.log(\"One\");}"
+      ]
+    },
+    "7:2": {
+      "given": [
+        "let score = 82;",
+        "if (score == 100){console.log(\"Perfect score\");}"
+      ]
+    },
+    "8:2": {
+      "given": [
+        "let score = 70;",
+        "if(____){console.log(\"Pass\");}",
+        "else{console.log(\"Fail\");}"
+      ]
+    },
+    "8:4": {
+      "given": [
+        "let num = 100;",
+        "if (num == 100) {",
+        "  console.log(\"correct\");",
+        "} else {",
+        "  console.log(\"miss\");",
+        "}"
+      ]
+    },
+    "9:3": {
+      "given": [
+        "let a = 5;",
+        "let b = 10;",
+        "if (____){console.log(\"Condition met\");}"
+      ]
+    },
+    "9:4": {
+      "given": [
+        "let a = 4;",
+        "let b = 3;",
+        "if (____){console.log(\"Condition met\");}"
+      ]
+    },
+    "10:3": {
+      "given": [
+        "for ( ) {",
+        "console.log(\"Hello\");",
+        "}"
+      ]
+    },
+    "11:6": {
+      "given": [
+        "let a = 4;",
+        "let b = 3;",
+        "if (____) {",
+        "console.log(\"Condition met\");",
+        "}"
+      ]
+    },
+    "11:7": {
+      "given": [
+        "for (____) {",
+        "console.log(\"Hello\");",
+        "}"
+      ]
+    },
+    "12:4": {
+      "given": [
+        "function calc(num) {",
+        "let result = num * 5;",
+        "return result;",
+        "}",
+        "console.log(____);"
+      ]
+    },
+    "12:5": {
+      "given": [
+        "function calc(num) {",
+        "let result = num * 7;",
+        "}",
+        "console.log(calc(10));"
+      ]
+    },
+    "13:4": {
+      "given": [
+        "if (____) {",
+        "console.log(\"Excellent luck\");",
+        "} else {",
+        "console.log(\"Bad luck\");",
+        "}"
+      ]
+    },
+    "14:4": {
+      "given": [
+        "console.log(____);"
+      ]
+    },
+    "14:7": {
+      "given": [
+        "function calc(num) {",
+        "let result = num * 5;",
+        "return result;",
+        "}",
+        "console.log(____);"
+      ]
+    },
+    "16:0": {
+      "given": [
+        "let num = [ ];"
+      ]
+    },
+    "16:2": {
+      "given": [
+        "let num = [5, 10, 15, 20, 25];",
+        "console.log(____);"
+      ]
+    },
+    "16:4": {
+      "given": [
+        "let num = [5, 10, 15, 20, 25];",
+        "console.log(____);"
+      ]
+    },
+    "17:5": {
+      "given": [
+        "let num = [ ];"
+      ]
+    },
+    "17:7": {
+      "given": [
+        "let num = [2, 4, 6, 8, 10];",
+        "console.log(____);"
+      ]
+    },
+    "17:9": {
+      "given": [
+        "let num = [2, 4, 6, 8, 10];"
+      ]
+    },
+    "8:6": {
+      "given": [
+        "let num = 4;",
+        "if (____){console.log(\"A\");}",
+        "else if (____){console.log(\"B\");}",
+        "____{console.log(\"C\");}"
+      ]
+    }
+  }
+}

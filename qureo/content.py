@@ -36,6 +36,19 @@ def level(n: int) -> dict:
             if pts:
                 lesson["summary"] = list(pts)
                 lesson["summary_source"] = "hand"
+    tf = text_fixes()
+    for lesson in data.get("lessons", []):
+        key = f"{int(n)}:{lesson.get('n')}"
+        if tf.get("learn", {}).get(key):
+            lesson["learn"] = list(tf["learn"][key])
+        if lesson.get("learn"):
+            lesson["learn"] = textfix.clean_text_list(lesson["learn"])
+        if lesson.get("title"):
+            lesson["title"] = textfix.clean_text(lesson["title"])
+        for idx, b in enumerate(lesson.get("blocks", [])):
+            fixed_say = tf.get("say", {}).get(f"{key}:{idx}")
+            if fixed_say and b.get("t") == "say":
+                b["text"] = fixed_say
     extra = extra_exercises()
     if extra:
         for lesson in data.get("lessons", []):
@@ -72,6 +85,24 @@ def level(n: int) -> dict:
                     b["q"] = textfix.clean(b["q"])
                 if b.get("options"):
                     b["options"] = textfix.clean_list(b["options"])
+            elif b.get("t") == "say":
+                if b.get("text"):
+                    b["text"] = textfix.clean_text(b["text"])
+            elif b.get("t") == "media":
+                if b.get("label"):
+                    b["label"] = textfix.clean_text(b["label"])
+    for qi, q in enumerate(data.get("quiz", [])):
+        ov = tf.get("quiz", {}).get(f"{int(n)}:{qi}")
+        if not ov:
+            continue
+        if ov.get("q"):
+            q["q"] = ov["q"]
+        if ov.get("options"):
+            q["options"] = list(ov["options"])
+        if ov.get("given"):
+            q["given"] = list(ov["given"])
+        if isinstance(ov.get("answer"), int):
+            q["answer"] = ov["answer"]
     ans = quiz_answer_fixes()
     if ans:
         for qi, q in enumerate(data.get("quiz", [])):
@@ -86,6 +117,15 @@ def level(n: int) -> dict:
         if q.get("options"):
             q["options"] = textfix.clean_list(q["options"])
     return data
+
+
+@lru_cache(maxsize=1)
+def text_fixes() -> dict:
+    """تصحيحات نصية مكتوبة بإيد للنص اللي اتلغبط من ترتيب الـPDF (مفتاح: 'مستوى:درس')."""
+    p = CONTENT_DIR / "text_fixes.json"
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 @lru_cache(maxsize=1)
@@ -124,7 +164,10 @@ def level_title(n: int) -> str:
 def level_brief(n: int) -> dict:
     for lv in index()["levels"]:
         if lv["n"] == n:
-            return lv
+            out = dict(lv)
+            fixed = text_fixes().get("intro", {}).get(str(int(n)))
+            out["intro"] = fixed or textfix.clean_text(lv.get("intro", ""))
+            return out
     return {"n": n, "title": f"المستوى {n}", "lessons": [], "quiz_count": 0, "intro": ""}
 
 
