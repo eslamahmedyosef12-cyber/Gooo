@@ -130,6 +130,11 @@ def _run_js(src: str, timeout: float = 8.0):
     return ("error", msg)
 
 
+def run_only(src: str):
+    """يشغّل كود الطالب في الـ sandbox من غير مقارنة بحل — (الحالة، النص)."""
+    return _run_js(src)
+
+
 def compare(student: str, solution_lines) -> dict:
     """يرجّع dict: ok / score / notes / want / got."""
     sol = "\n".join(solution_lines or [])

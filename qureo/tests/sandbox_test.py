@@ -38,6 +38,13 @@ sol = ["let total = 0;", "for (let i = 1; i <= 5; i++) {", "  total += i;", "}",
 alt = ["var sum = 0", "for (var n = 1; n <= 5; n++) sum = sum + n", "console.log(sum)"]
 bad = ["let total = 0", "for (let i = 1; i <= 5; i++ {", "  total += i", "}", "console.log(total)"]
 
+r_only = codecheck.run_only("console.log(2 * 3)")
+if r_only != ("ok", "6"):
+    fails.append(f"run_only should return ('ok','6'), got {r_only!r}")
+r_only_err = codecheck.run_only("throw new Error('boom')")
+if not r_only_err or r_only_err[0] != "error":
+    fails.append(f"run_only should report a runtime error, got {r_only_err!r}")
+
 r_alt = codecheck.compare("\n".join(alt), sol)
 r_bad = codecheck.compare("\n".join(bad), sol)
 if not r_alt["ok"]:

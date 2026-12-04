@@ -1115,7 +1115,44 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ex = lesson_exercises(lv, ls) if isinstance(lv, int) and isinstance(ls, int) else []
         if isinstance(i, int) and 0 <= i < len(ex):
             bi, b = ex[i]
-            res = codecheck.compare(update.message.text or "", b.get("solution") or [])
+            sol = b.get("solution") or []
+            code = update.message.text or ""
+            if not sol:
+                # مفيش حل مرجعي للتمرين ده: نشغّل كوده في الـ sandbox ونقول له الناتج أو الخطأ.
+                run = codecheck.run_only(code)
+                state, msg = run if run else ("none", "")
+                if state == "ok":
+                    body = ["✅ <b>كودك شغّل تمام</b>"]
+                    if msg:
+                        body.append("<b>الناتج:</b>\n<pre>" + esc(msg[:600]) + "</pre>")
+                    else:
+                        body.append("الكود شغّل من غير أخطاء (مفيش حاجة اتطبعت).")
+                    body.append("التمرين ده مفيهوش حل مرجعي جاهز، فقولي لو حاسس إنك خلصته.")
+                elif state == "timeout":
+                    body = ["⏱ <b>الكود بيلفّ من غير ما يقف</b>", "شوف شرط الخروج في الـ loop."]
+                elif state == "error":
+                    body = [
+                        "🔴 <b>الكود بيدي خطأ لما بيتشغّل</b>",
+                        "<code>" + esc(msg) + "</code>",
+                    ]
+                else:
+                    body = ["مفيش كود واضح في الرسالة — ابعته رسالة نص عادية."]
+                rows = [
+                    [
+                        InlineKeyboardButton(
+                            "✅ علّم إنك حلّيته", callback_data=f"lxm:1:{lv}:{ls}:{i}"
+                        )
+                    ],
+                    [
+                        InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
+                        InlineKeyboardButton("🏋️ التمرين", callback_data=f"lx:{lv}:{ls}:{i}"),
+                    ],
+                ]
+                await update.message.reply_text(
+                    "\n\n".join(body), reply_markup=InlineKeyboardMarkup(rows)
+                )
+                return
+            res = codecheck.compare(code, sol)
             marks = db.exercise_marks(u.id, lv, ls)
             if res["ok"]:
                 db.mark_exercise(u.id, lv, ls, bi, "done")
