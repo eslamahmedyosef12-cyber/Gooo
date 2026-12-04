@@ -1,0 +1,51 @@
+name: qureo-bot
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+concurrency:
+  group: qureo-bot
+  cancel-in-progress: false
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            qureo
+      - name: prepare
+        env:
+          DATA_TOKEN: ${{ secrets.QUREO_DATA_TOKEN }}
+        run: |
+          python3 -m pip install --quiet -r qureo/requirements.txt
+          git clone --quiet --depth 1 "https://x-access-token:$DATA_TOKEN@github.com/eslamahmedyosef12-cyber/qureo-data.git" /tmp/data-repo
+          if [ -f /tmp/data-repo/live.db ]; then cp /tmp/data-repo/live.db /tmp/live.db; fi
+          ls -l /tmp/live.db 2>/dev/null || echo "fresh db"
+      - name: run bot
+        env:
+          QUREO_TOKEN: ${{ secrets.QUREO_TOKEN }}
+          DATA_TOKEN: ${{ secrets.QUREO_DATA_TOKEN }}
+        run: |
+          set -u
+          cd qureo
+          sync_db() {
+            python3 - <<'PY' || true
+import sqlite3
+try:
+    s=sqlite3.connect('/tmp/live.db'); d=sqlite3.connect('/tmp/data-repo/live.db')
+    s.backup(d); d.close(); s.close()
+except Exception as e:
+    print('backup failed', e)
+PY
+            cd /tmp/data-repo
+            git add live.db >/dev/null 2>&1
+            git -c user.email=bot@users.noreply.github.com -c user.name=qureo-bot commit -m "db sync $(date -u +%H:%M)" >/dev/null 2>&1 || true
+            git push --quiet origin HEAD:main >/dev/null 2>&1 || true
+            cd - >/dev/null
+          }
+          ( while true; do sync_db; sleep 180; done ) &
+          DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" timeout 19800 python3 bot.py || true
+          sync_db
+          echo "run finished"
