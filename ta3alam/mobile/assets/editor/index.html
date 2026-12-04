@@ -1,26 +1,348 @@
-<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"><meta name="color-scheme" content="dark"><title>TA3ALAM Code Lab</title>
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>TA3ALAM Code Lab</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#141c2e;--line:#26334c;--text:#eef2ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif}.top{display:flex;align-items:center;gap:8px;padding:10px;background:#111a2b;border-bottom:1px solid var(--line)}select,button{background:#202b42;color:var(--text);border:1px solid #34425f;border-radius:9px;padding:9px;font-size:13px}select{flex:1;min-width:0}button.run{background:#6258db;border:0;font-weight:700;padding-inline:18px}#editor{height:calc(100vh - 115px);overflow:auto;direction:ltr;text-align:left;font:14px/1.55 monospace}textarea.fallback{width:100%;height:100%;background:#0b1020;color:#e8edff;border:0;outline:0;resize:none;padding:14px;direction:ltr;text-align:left;font:14px/1.55 monospace}.bottom{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;border-top:1px solid var(--line);color:#9ba8c2;font-size:12px}#output{display:none;position:fixed;inset:0;background:#080d18;z-index:10;flex-direction:column}.outhead{padding:12px;display:flex;justify-content:space-between;align-items:center;background:#141c2e}#outtext{padding:14px;white-space:pre-wrap;overflow:auto;direction:ltr;text-align:left;font:13px/1.5 monospace;flex:1;color:#d7e3ff}#preview{display:none;flex:1;border:0;background:white;width:100%}.cm-editor{height:100%;font-size:14px}.cm-scroller{overflow:auto!important}
+:root{--bg:#0b1020;--panel:#141c2e;--line:#26334c;--text:#eef2ff;--muted:#9ba8c2;--accent:#6258db;--kw:#c792ea;--str:#c3e88d;--num:#f78c6c;--com:#6b7a99;--fn:#82aaff;--ln:#4a5878}
+body.light{--bg:#f6f7fd;--panel:#e8ebf8;--line:#cfd5ee;--text:#1b2140;--muted:#56608a;--accent:#5148c8;--kw:#7b3fc4;--str:#2d7d2d;--num:#c2410c;--com:#8a93b5;--fn:#1d5fd1;--ln:#9aa3c7}
+*{box-sizing:border-box}html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--text);font:14px system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.top{display:flex;align-items:center;gap:6px;padding:8px;background:var(--panel);border-bottom:1px solid var(--line)}
+select,button{background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font:inherit;font-size:13px}
+select{flex:1;min-width:0}
+button.run{background:var(--accent);color:#fff;border:0;font-weight:700;padding-inline:16px}
+.tools{display:flex;gap:6px;padding:6px 8px;background:var(--panel);border-bottom:1px solid var(--line);overflow-x:auto}
+.tools button{white-space:nowrap;padding:6px 10px}
+#wrap{position:relative;flex:1;overflow:hidden;direction:ltr}
+#gutter,#hl,#ta{position:absolute;top:0;margin:0;padding:10px 8px;font:var(--fs,14px)/1.6 ui-monospace,Menlo,Consolas,monospace;white-space:pre;tab-size:2;border:0}
+#gutter{left:0;width:42px;text-align:right;color:var(--ln);overflow:hidden;background:var(--bg);padding-right:6px;user-select:none}
+#hl{left:42px;right:0;bottom:0;overflow:hidden;pointer-events:none;color:var(--text)}
+#ta{left:42px;right:0;bottom:0;width:calc(100% - 42px);height:100%;background:transparent;color:transparent;caret-color:var(--text);resize:none;outline:0;overflow:auto;-webkit-text-fill-color:transparent;direction:ltr;text-align:left}
+#ta::selection{background:rgba(98,88,219,.45);-webkit-text-fill-color:transparent}
+.kw{color:var(--kw)}.st{color:var(--str)}.nm{color:var(--num)}.cm{color:var(--com);font-style:italic}.fn{color:var(--fn)}
+.errline{background:rgba(255,80,80,.22);display:inline-block;width:100%}
+#sugg{display:flex;gap:6px;padding:4px 8px;background:var(--panel);overflow-x:auto;min-height:34px;direction:ltr}
+#sugg button{padding:4px 10px;font-family:ui-monospace,monospace}
+#sugg .hint{color:var(--muted);font-size:12px;align-self:center}
+#syms{display:flex;gap:5px;padding:5px 8px 8px;background:var(--panel);border-top:1px solid var(--line);overflow-x:auto;direction:ltr}
+#syms button{min-width:38px;padding:8px 6px;font-family:ui-monospace,monospace;font-size:16px}
+.bottom{display:flex;justify-content:space-between;padding:4px 12px;color:var(--muted);font-size:11px;background:var(--panel)}
+#output{display:none;position:fixed;inset:0;background:var(--bg);z-index:10;flex-direction:column}
+.outhead{padding:12px;display:flex;justify-content:space-between;align-items:center;background:var(--panel)}
+#outbody{flex:1;overflow:auto;display:flex;flex-direction:column}
+#outtext{padding:14px;white-space:pre-wrap;direction:ltr;text-align:left;font:13px/1.5 ui-monospace,monospace;color:var(--text);margin:0}
+#explain{margin:10px;padding:12px;border-radius:12px;background:rgba(98,88,219,.18);border:1px solid var(--accent);line-height:1.8;display:none}
+#explain b{color:var(--accent)}
+#preview{display:none;flex:1;border:0;background:#fff;width:100%}
+#hintbox{display:none;margin:8px;padding:12px;border-radius:12px;background:rgba(255,200,60,.14);border:1px solid #e0b030;line-height:1.8}
 </style></head><body>
-<div class="top"><select id="language"><option value="python">Python</option><option value="html">HTML</option><option value="css">CSS</option><option value="javascript" selected>JavaScript</option><option value="typescript">TypeScript</option><option value="c">C</option><option value="cpp">C++</option><option value="java">Java</option><option value="csharp">C#</option><option value="dart">Dart</option><option value="kotlin">Kotlin</option><option value="php">PHP</option><option value="sql">SQL</option><option value="go">Go</option><option value="rust">Rust</option></select><button id="run" class="run">▶ تشغيل</button><button id="clear">مسح</button></div>
-<div id="editor"></div><div class="bottom"><span id="status">المحرر جاهز</span><span>تعلّم · Code Lab</span></div>
-<div id="output"><div class="outhead"><b id="outtitle">نتيجة التشغيل</b><button id="close">إغلاق ✕</button></div><pre id="outtext"></pre><iframe id="preview" sandbox="allow-scripts"></iframe></div>
-<script type="module">
-const samples={python:"print('Hello from TA3ALAM!')",html:"<!doctype html>\n<html lang=\"ar\">\n<head><meta charset=\"UTF-8\"><title>صفحتي</title></head>\n<body>\n  <h1>أهلاً بك في تعلّم</h1>\n  <p>هذه أول صفحة HTML.</p>\n</body>\n</html>",css:"body {\n  font-family: sans-serif;\n  background: #f2f5ff;\n  color: #202844;\n  padding: 24px;\n}\nh1 { color: #5148c8; }",javascript:"const name = 'TA3ALAM';\nconsole.log('Hello ' + name);\nconsole.log('2 + 3 =', 2 + 3);",typescript:"const greet = (name: string): string => `Hello ${name}`;\nconsole.log(greet('TA3ALAM'));",c:'#include <stdio.h>\nint main(void) {\n  printf("Hello from TA3ALAM!\\n");\n  return 0;\n}',cpp:'#include <iostream>\nint main() {\n  std::cout << "Hello from TA3ALAM!\\n";\n  return 0;\n}',java:'public class Main {\n  public static void main(String[] args) {\n    System.out.println("Hello from TA3ALAM!");\n  }\n}',csharp:'using System;\nclass Program {\n  static void Main() { Console.WriteLine("Hello from TA3ALAM!"); }\n}',dart:"void main() {\n  print('Hello from TA3ALAM!');\n}",kotlin:'fun main() {\n  println("Hello from TA3ALAM!")\n}',php:"<?php\necho 'Hello from TA3ALAM!';\n",sql:"CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);\nINSERT INTO students VALUES (1, 'Ali');\nSELECT * FROM students;",go:'package main\nimport "fmt"\nfunc main() { fmt.Println("Hello from TA3ALAM!") }',rust:'fn main() {\n    println!("Hello from TA3ALAM!");\n}'};
-let editorView=null,fallback=null,current='javascript';const host=document.getElementById('editor'),statusEl=document.getElementById('status'),lang=document.getElementById('language'),output=document.getElementById('output'),outtext=document.getElementById('outtext'),preview=document.getElementById('preview');
+<div class="top">
+ <select id="language"></select>
+ <button class="run" id="run">▶ تشغيل</button>
+ <button id="clear">مسح</button>
+</div>
+<div class="tools">
+ <button id="explainCode">🧠 اشرح الكود</button>
+ <button id="fontMinus">A−</button><button id="fontPlus">A+</button>
+ <button id="themeBtn">🌓 الثيم</button>
+ <button id="formatBtn">⇥ ترتيب المسافات</button>
+</div>
+<div id="wrap"><pre id="gutter"></pre><pre id="hl"></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
+<div id="sugg"><span class="hint">الاقتراحات تظهر وإنت بتكتب</span></div>
+<div id="syms"></div>
+<div class="bottom"><span id="status">المحرر جاهز · يشتغل بدون إنترنت</span><span id="pos">1:1</span></div>
+<div id="output"><div class="outhead"><b id="outtitle">نتيجة التشغيل</b><button id="close">إغلاق ✕</button></div>
+ <div id="outbody"><pre id="outtext"></pre><div id="explain"></div><div id="hintbox"></div><iframe id="preview" sandbox="allow-scripts"></iframe></div></div>
+<script>
+const LANGS={python:'Python',javascript:'JavaScript',typescript:'TypeScript',html:'HTML',css:'CSS',java:'Java',c:'C',cpp:'C++',csharp:'C#',dart:'Dart',kotlin:'Kotlin',php:'PHP',sql:'SQL',go:'Go',rust:'Rust',ruby:'Ruby',lua:'Lua',bash:'Bash',swift:'Swift',r:'R',perl:'Perl',scala:'Scala',haskell:'Haskell'};
+const KW={
+ python:'False None True and as assert async await break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield print input len range int str float list dict set tuple open enumerate sorted sum min max abs round type isinstance append items keys values split join format strip upper lower',
+ javascript:'async await break case catch class const continue debugger default delete do else export extends finally for function if import in instanceof let new of return static super switch this throw try typeof var void while yield true false null undefined console log map filter reduce forEach push pop shift slice splice join split includes indexOf JSON parse stringify Promise setTimeout fetch document querySelector addEventListener',
+ java:'abstract boolean break byte case catch char class continue default do double else enum extends final finally float for if implements import instanceof int interface long new null package private protected public return short static super switch this throw throws try void while true false String System out println ArrayList HashMap List Map Scanner main',
+ c:'auto break case char const continue default do double else enum extern float for goto if int long register return short signed sizeof static struct switch typedef union unsigned void volatile while printf scanf include define main NULL malloc free',
+ cpp:'alignas bool break case catch char class const continue default delete do double else enum explicit false float for friend if include inline int long namespace new nullptr operator private protected public return short signed sizeof static struct switch template this throw true try typedef typename union unsigned using virtual void while std cout cin endl string vector map main',
+ csharp:'abstract bool break byte case catch char class const continue decimal default delegate do double else enum false finally float for foreach if in int interface internal is long namespace new null object override private protected public readonly ref return static string struct switch this throw true try using var virtual void while Console WriteLine ReadLine List Dictionary',
+ dart:'abstract as async await break case catch class const continue default do dynamic else enum extends false final finally for if implements import in is late new null on required return static super switch this throw true try var void while with yield print int double String bool List Map Future main',
+ kotlin:'as break class continue do else false for fun if in interface is null object override package return super this throw true try typealias val var when while println readLine listOf mapOf mutableListOf main data sealed open',
+ php:'abstract and array as break case catch class clone const continue default do echo else elseif empty extends final finally for foreach function global if implements include instanceof interface isset new null or print private protected public require return static switch this throw try unset use var while true false count strlen str_replace explode implode',
+ sql:'SELECT FROM WHERE INSERT INTO VALUES UPDATE SET DELETE CREATE TABLE DROP ALTER INDEX JOIN INNER LEFT RIGHT OUTER ON GROUP BY ORDER HAVING LIMIT AS AND OR NOT NULL IN LIKE BETWEEN DISTINCT COUNT SUM AVG MIN MAX PRIMARY KEY FOREIGN REFERENCES DEFAULT UNIQUE CASE WHEN THEN ELSE END',
+ go:'break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var true false nil fmt Println Printf main make append len string int float64 bool error',
+ rust:'as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while println vec String Vec Option Some None Result Ok Err main',
+ ruby:'alias and begin break case class def defined do else elsif end ensure false for if in module next nil not or redo rescue retry return self super then true undef unless until when while yield puts print gets each map select',
+ lua:'and break do else elseif end false for function goto if in local nil not or repeat return then true until while print pairs ipairs table insert remove string format',
+ bash:'if then else elif fi for while do done case esac function in echo read export local return exit cd ls cat grep sed awk test true false',
+ swift:'associatedtype class deinit enum extension fileprivate func import init inout internal let open operator private protocol public return static struct subscript typealias var break case continue default defer do else fallthrough for guard if in repeat switch where while true false nil print String Int Double Bool Array Dictionary',
+ r:'if else repeat while function for next break TRUE FALSE NULL NA Inf NaN in print cat paste length c list vector data.frame matrix seq rep sum mean max min',
+ perl:'my our local sub if elsif else unless while until for foreach last next return use strict warnings print say push pop shift keys values defined scalar',
+ scala:'abstract case catch class def do else extends false final finally for if implicit import lazy match new null object override package private protected return sealed super this throw trait true try type val var while with yield println List Map Seq Option Some None',
+ haskell:'case class data deriving do else if import in infix instance let module newtype of then type where main putStrLn print show map filter foldr foldl Just Nothing Maybe Int String Bool True False',
+ html:'html head body title meta link script style div span p a img ul ol li table tr td th form input button label select option textarea h1 h2 h3 h4 h5 h6 header nav main section article aside footer class id href src alt lang charset viewport',
+ css:'color background background-color font-size font-family font-weight margin padding border border-radius width height max-width min-width display flex grid gap justify-content align-items position top right bottom left text-align line-height box-shadow transition transform animation opacity overflow cursor hover important'
+};
+KW.typescript=KW.javascript+' interface type enum implements readonly number string boolean any unknown never';
+const SYMS=['Tab','{','}','(',')','[',']',';','=',':','"',"'",'<','>','/','.',',','#','_','+','-','*','&','|','!'];
+const COMMENT={python:'#',ruby:'#',bash:'#',perl:'#',r:'#',sql:'--',lua:'--',haskell:'--'};
+const SAMPLES={
+python:"# اكتب كودك هنا\nname = input_name = 'TA3ALAM'\nprint('أهلاً بيك في', name)\n",
+javascript:"// اكتب كودك هنا\nconst name = 'TA3ALAM';\nconsole.log('أهلاً بيك في ' + name);\n",
+typescript:"const name: string = 'TA3ALAM';\nconsole.log(`أهلاً بيك في ${name}`);\n",
+html:"<!doctype html>\n<html lang=\"ar\" dir=\"rtl\">\n<head><meta charset=\"UTF-8\"><title>صفحتي</title></head>\n<body>\n  <h1>أهلاً بك في تعلّم</h1>\n  <p>دي أول صفحة HTML.</p>\n</body>\n</html>\n",
+css:"body {\n  font-family: sans-serif;\n  background: #f2f5ff;\n  color: #202844;\n  padding: 24px;\n}\nh1 { color: #5148c8; }\n",
+java:"public class Main {\n  public static void main(String[] args) {\n    System.out.println(\"Hello TA3ALAM\");\n  }\n}\n",
+c:"#include <stdio.h>\nint main() {\n  printf(\"Hello TA3ALAM\\n\");\n  return 0;\n}\n",
+cpp:"#include <iostream>\nint main() {\n  std::cout << \"Hello TA3ALAM\" << std::endl;\n  return 0;\n}\n",
+csharp:"using System;\nclass Program {\n  static void Main() {\n    Console.WriteLine(\"Hello TA3ALAM\");\n  }\n}\n",
+dart:"void main() {\n  print('Hello TA3ALAM');\n}\n",
+kotlin:"fun main() {\n  println(\"Hello TA3ALAM\")\n}\n",
+php:"<?php\necho \"Hello TA3ALAM\\n\";\n",
+sql:"SELECT 'Hello TA3ALAM' AS message;\n",
+go:"package main\nimport \"fmt\"\nfunc main() {\n  fmt.Println(\"Hello TA3ALAM\")\n}\n",
+rust:"fn main() {\n  println!(\"Hello TA3ALAM\");\n}\n",
+ruby:"puts 'Hello TA3ALAM'\n",lua:"print('Hello TA3ALAM')\n",bash:"echo 'Hello TA3ALAM'\n",
+swift:"print(\"Hello TA3ALAM\")\n",r:"cat('Hello TA3ALAM\\n')\n",perl:"print \"Hello TA3ALAM\\n\";\n",
+scala:"object Main extends App {\n  println(\"Hello TA3ALAM\")\n}\n",haskell:"main :: IO ()\nmain = putStrLn \"Hello TA3ALAM\"\n"
+};
+SAMPLES.python="# اكتب كودك هنا\nname = 'TA3ALAM'\nprint('أهلاً بيك في', name)\n";
+const $=id=>document.getElementById(id);
+const ta=$('ta'),hl=$('hl'),gut=$('gutter'),sugg=$('sugg'),sel=$('language');
+let current='python',errLine=0;
+const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const send=p=>{if(window.TaalamBridge)window.TaalamBridge.postMessage(JSON.stringify(p));};
-function getCode(){return editorView?editorView.state.doc.toString():fallback.value;}
-function setCode(v){if(editorView){const s=editorView.state;editorView.dispatch({changes:{from:0,to:s.doc.length,insert:v}});}else if(fallback)fallback.value=v;}
-let queue=Promise.resolve();const enqueue=f=>{queue=queue.then(f).catch(()=>{});return queue;};
-async function setup(value){if(value===undefined)value=samples[current]||'';try{
-const [{EditorView,basicSetup},{EditorState},js,py,ht,cs,jv,cp,ph,sq,go,rs]=await Promise.all([import('https://esm.sh/codemirror'),import('https://esm.sh/@codemirror/state'),import('https://esm.sh/@codemirror/lang-javascript'),import('https://esm.sh/@codemirror/lang-python'),import('https://esm.sh/@codemirror/lang-html'),import('https://esm.sh/@codemirror/lang-css'),import('https://esm.sh/@codemirror/lang-java'),import('https://esm.sh/@codemirror/lang-cpp'),import('https://esm.sh/@codemirror/lang-php'),import('https://esm.sh/@codemirror/lang-sql'),import('https://esm.sh/@codemirror/lang-go'),import('https://esm.sh/@codemirror/lang-rust')]);
-const ext=()=>({javascript:js.javascript(),typescript:js.javascript({typescript:true}),python:py.python(),html:ht.html(),css:cs.css(),java:jv.java(),cpp:cp.cpp(),c:cp.cpp(),csharp:cp.cpp(),php:ph.php(),sql:sq.sql(),go:go.go(),rust:rs.rust()}[current]||[]);
-host.innerHTML='';editorView=new EditorView({state:EditorState.create({doc:value,extensions:[basicSetup,ext(),EditorView.theme({'&':{height:'100%',backgroundColor:'#0b1020',color:'#eef2ff'},'.cm-gutters':{backgroundColor:'#111a2b',color:'#64748b',border:'none'}})]}),parent:host});fallback=null;statusEl.textContent='CodeMirror · تلوين الصياغة مفعّل';
-}catch(e){host.innerHTML='';fallback=document.createElement('textarea');fallback.className='fallback';fallback.spellcheck=false;fallback.value=value;host.appendChild(fallback);editorView=null;statusEl.textContent='محرر أساسي · الاتصال مطلوب للتلوين الاحترافي';}}
-function showText(title,text){document.getElementById('outtitle').textContent=title;outtext.style.display='block';preview.style.display='none';outtext.textContent=text;output.style.display='flex';}
-function showPreview(html){document.getElementById('outtitle').textContent='معاينة الصفحة';outtext.style.display='none';preview.style.display='block';preview.srcdoc=html;output.style.display='flex';}
-document.getElementById('run').onclick=()=>{const code=getCode(),l=current;if(l==='html'){showPreview(code);return;}if(l==='css'){showPreview('<!doctype html><meta charset="utf-8"><style>'+code.replace(/<\/style/gi,'')+'</style><body><h1>معاينة CSS</h1><p>غيّر التنسيقات وشاهد النتيجة.</p><button>زر تجريبي</button></body>');return;}if(l==='javascript'){const safe=code.replace(/<\/script/gi,'<\\/script');showPreview('<!doctype html><meta charset="utf-8"><body style="font:16px system-ui;padding:18px"><h3>نتائج JavaScript</h3><pre id="logs"></pre><script>(function(){const el=document.getElementById("logs");const log=(...a)=>{el.textContent+=a.map(x=>typeof x==="object"?JSON.stringify(x):String(x)).join(" ")+"\\n"};console.log=log;console.info=log;console.warn=(...a)=>log("تحذير:",...a);console.error=(...a)=>log("خطأ:",...a);try{'+safe+'}catch(e){log("Error: "+e.message)}})()<\\/script></body>');return;}showText('تشغيل '+l,'جاري إرسال الكود إلى مشغل اللغة عبر الإنترنت…');send({type:'run',language:l,code});};
-document.getElementById('clear').onclick=()=>setCode('');document.getElementById('close').onclick=()=>{output.style.display='none';preview.srcdoc='about:blank';};lang.onchange=()=>enqueue(()=>{current=lang.value;return setup();});window.showRunnerResult=(t,s)=>showText(t,s);
-window.setEditorContent=(language,code)=>enqueue(()=>{const map={'c++':'cpp','c#':'csharp','js':'javascript'};const l=map[language]||language;if(!samples.hasOwnProperty(l))return;current=l;lang.value=current;return setup(code);});
-enqueue(()=>setup());
+Object.keys(LANGS).forEach(k=>{const o=document.createElement('option');o.value=k;o.textContent=LANGS[k];sel.appendChild(o)});
+
+/* ---------- highlight ---------- */
+const esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+function highlight(code,lang){
+  const kws=new Set((KW[lang]||'').split(/\s+/)); const lc=COMMENT[lang];
+  const caseless=lang==='sql';
+  let re;
+  if(lang==='html'||lang==='css'){ re=/(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/)|("(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*')|(\b\d+(?:\.\d+)?(?:px|rem|em|%|vh|vw)?\b|#[0-9a-fA-F]{3,8}\b)|([A-Za-z_][\w-]*)/g; }
+  else{ const c=lc?(lc==='#'?'#[^\\n]*':lc+'[^\\n]*'):'//[^\\n]*'; re=new RegExp('('+c+'|\\/\\*[\\s\\S]*?\\*\\/'+(lc?'':'')+')|("(?:[^"\\\\\\n]|\\\\.)*"|\'(?:[^\'\\\\\\n]|\\\\.)*\'|`(?:[^`\\\\]|\\\\.)*`)|(\\b\\d+(?:\\.\\d+)?\\b)|([A-Za-z_][\\w]*)','g'); }
+  let out='',last=0,m;
+  while((m=re.exec(code))){
+    out+=esc(code.slice(last,m.index)); last=re.lastIndex;
+    if(m[1]) out+='<span class="cm">'+esc(m[1])+'</span>';
+    else if(m[2]) out+='<span class="st">'+esc(m[2])+'</span>';
+    else if(m[3]) out+='<span class="nm">'+esc(m[3])+'</span>';
+    else{const w=m[4];const isK=kws.has(caseless?w.toUpperCase():w);
+      if(isK) out+='<span class="kw">'+esc(w)+'</span>';
+      else if(code[last]==='('&&lang!=='html'&&lang!=='css') out+='<span class="fn">'+esc(w)+'</span>';
+      else out+=esc(w);}
+  }
+  return out+esc(code.slice(last));
+}
+function render(){
+  const code=ta.value; const lines=code.split('\n');
+  let h=highlight(code,current).split('\n');
+  if(errLine>0&&errLine<=h.length) h[errLine-1]='<span class="errline">'+h[errLine-1]+' </span>';
+  hl.innerHTML=h.join('\n')+'\n';
+  gut.textContent=lines.map((_,i)=>i+1).join('\n');
+  syncScroll(); updatePos();
+}
+function syncScroll(){hl.scrollTop=ta.scrollTop;hl.scrollLeft=ta.scrollLeft;gut.scrollTop=ta.scrollTop;}
+function updatePos(){const p=ta.selectionStart;const b=ta.value.slice(0,p).split('\n');$('pos').textContent=b.length+':'+(b[b.length-1].length+1);}
+ta.addEventListener('scroll',syncScroll);
+
+/* ---------- edit helpers ---------- */
+function insertText(t,caretBack){
+  const s=ta.selectionStart,e=ta.selectionEnd;
+  ta.setRangeText(t,s,e,'end');
+  if(caretBack){ta.selectionStart=ta.selectionEnd=ta.selectionStart-caretBack;}
+  onEdit();
+}
+const PAIRS={'(':')','[':']','{':'}','"':'"',"'":"'",'`':'`'};
+function lineIndent(upTo){const ls=ta.value.lastIndexOf('\n',upTo-1)+1;return (ta.value.slice(ls,upTo).match(/^[ \t]*/)||[''])[0];}
+function enterKey(){
+  const s=ta.selectionStart,v=ta.value;const before=v.slice(0,s),after=v.slice(ta.selectionEnd);
+  const ind=lineIndent(s);const prevCh=before.trimEnd().slice(-1);const nextCh=after[0];
+  let extra='';if('{[(:'.includes(prevCh)&&(current==='python'?prevCh===':':true))extra='  ';
+  if(current!=='python'&&current!=='html'&&current!=='css'&&(prevCh==='{'||prevCh==='('||prevCh==='[')&&nextCh&&'}])'.includes(nextCh)){
+    insertText('\n'+ind+extra+'\n'+ind,ind.length+1);return;}
+  if(current==='html'&&prevCh==='>'&&nextCh==='<'){insertText('\n'+ind+'  \n'+ind,ind.length+1);return;}
+  insertText('\n'+ind+extra);
+}
+ta.addEventListener('keydown',e=>{
+  if(e.key==='Enter'){e.preventDefault();enterKey();return;}
+  if(e.key==='Tab'){e.preventDefault();insertText('  ');return;}
+});
+ta.addEventListener('beforeinput',e=>{
+  if(e.inputType==='insertText'&&e.data&&e.data.length===1){
+    const c=e.data,s=ta.selectionStart,t=ta.selectionEnd,v=ta.value;
+    if(s!==t&&PAIRS[c]){e.preventDefault();ta.setRangeText(c+v.slice(s,t)+PAIRS[c],s,t,'end');ta.selectionStart=s+1;ta.selectionEnd=t+1;onEdit();return;}
+    if(v[s]===c&&')]}"\'`'.includes(c)){e.preventDefault();ta.selectionStart=ta.selectionEnd=s+1;onEdit();return;}
+    if(PAIRS[c]){
+      const prev=v[s-1]||'';
+      if((c==='"'||c==="'"||c==='`')&&/\w/.test(prev)) return;
+      if(current==='html'&&c==="'") return;
+      e.preventDefault();insertText(c+PAIRS[c],1);return;}
+  }
+});
+ta.addEventListener('input',onEdit);
+ta.addEventListener('keyup',updatePos);ta.addEventListener('click',updatePos);
+
+/* ---------- autocomplete ---------- */
+function currentWord(){const s=ta.selectionStart;const m=ta.value.slice(0,s).match(/[A-Za-z_][\w-]*$/);return m?m[0]:'';}
+function suggest(){
+  const w=currentWord();sugg.innerHTML='';
+  if(w.length<2){sugg.innerHTML='<span class="hint">الاقتراحات تظهر وإنت بتكتب</span>';return;}
+  const words=new Set((KW[current]||'').split(/\s+/));
+  (ta.value.match(/[A-Za-z_][\w]{2,}/g)||[]).forEach(x=>words.add(x));
+  const lw=w.toLowerCase();
+  const list=[...words].filter(x=>x&&x!==w&&x.toLowerCase().startsWith(lw)).sort((a,b)=>a.length-b.length).slice(0,8);
+  if(!list.length){sugg.innerHTML='<span class="hint">مفيش اقتراحات</span>';return;}
+  list.forEach(x=>{const b=document.createElement('button');b.textContent=x;
+    b.onmousedown=b.ontouchstart=ev=>{ev.preventDefault();const s=ta.selectionStart;ta.setRangeText(x,s-w.length,s,'end');onEdit();ta.focus();};
+    sugg.appendChild(b);});
+}
+let saveT=null;
+function onEdit(){errLine=0;render();suggest();clearTimeout(saveT);saveT=setTimeout(()=>{store.set('ta3_code_'+current,ta.value);send({type:'saved',language:current});},400);}
+
+/* ---------- symbol bar ---------- */
+SYMS.forEach(s=>{const b=document.createElement('button');b.textContent=s;
+  b.onmousedown=b.ontouchstart=ev=>{ev.preventDefault();ta.focus();
+    if(s==='Tab')insertText('  ');
+    else if(PAIRS[s]&&'([{'.includes(s))insertText(s+PAIRS[s],1);
+    else if(s==='"'||s==="'")insertText(s+s,1);
+    else insertText(s);};
+  $('syms').appendChild(b);});
+
+/* ---------- settings ---------- */
+let fs=parseInt(store.get('ta3_fs','14'));
+function applyFs(){document.documentElement.style.setProperty('--fs',fs+'px');render();}
+$('fontPlus').onclick=()=>{fs=Math.min(24,fs+1);store.set('ta3_fs',fs);applyFs();};
+$('fontMinus').onclick=()=>{fs=Math.max(10,fs-1);store.set('ta3_fs',fs);applyFs();};
+function applyTheme(){document.body.classList.toggle('light',store.get('ta3_theme','dark')==='light');}
+$('themeBtn').onclick=()=>{store.set('ta3_theme',store.get('ta3_theme','dark')==='light'?'dark':'light');applyTheme();};
+$('formatBtn').onclick=()=>{ // normalise tabs and trailing spaces only (safe, no semantic changes)
+  ta.value=ta.value.replace(/\t/g,'  ').replace(/[ \t]+$/gm,'');onEdit();};
+
+/* ---------- language switching ---------- */
+function loadLang(l,code){
+  if(!LANGS[l])return; current=l; sel.value=l; errLine=0;
+  ta.value=(code!==undefined&&code!==null&&code!=='')?code:store.get('ta3_code_'+l,SAMPLES[l]||'');
+  render();suggest();$('status').textContent='لغة: '+LANGS[l]+' · محفوظ تلقائيًا على جهازك';
+}
+sel.onchange=()=>{store.set('ta3_code_'+current,ta.value);loadLang(sel.value);};
+$('clear').onclick=()=>{ta.value='';onEdit();ta.focus();};
+window.setEditorContent=(language,code)=>{const map={'c++':'cpp','c#':'csharp','js':'javascript','ts':'typescript'};const l=map[language]||language;loadLang(LANGS[l]?l:'javascript',code);store.set('ta3_code_'+current,ta.value);};
+
+/* ---------- output + error explanation ---------- */
+const out=$('output'),outtext=$('outtext'),preview=$('preview'),expl=$('explain');
+function show(title,text,isPreview){$('outtitle').textContent=title;
+  outtext.style.display=isPreview?'none':'block';preview.style.display=isPreview?'block':'none';expl.style.display='none';$('hintbox').style.display='none';
+  if(!isPreview)outtext.textContent=text;out.style.display='flex';}
+const ERRS=[
+ [/SyntaxError: (invalid syntax|expected ':'|unterminated string|EOL while|unexpected EOF|invalid decimal)/i,'فيه غلطة في كتابة الكود نفسها (قواعد اللغة). غالبًا نسيت نقطتين : في آخر if/for/def، أو قفلة قوس أو علامة تنصيص. بص على السطر المذكور والسطر اللي قبله.'],
+ [/IndentationError/i,'المسافات في بداية السطر مش مظبوطة. في بايثون السطور اللي جوه if/for/def لازم تبقى مزاحة بنفس المقدار (4 مسافات مثلًا) ومتخلطش بين Tab ومسافات.'],
+ [/NameError: name '([^']+)' is not defined/i,m=>`إنت استخدمت الاسم "${m[1]}" وهو مش معرّف. يا إما كتبته غلط (حروف كبيرة/صغيرة)، يا إما نسيت تعمله قبل ما تستخدمه.`],
+ [/TypeError/i,'بتحاول تعمل عملية على نوعين مش متوافقين، مثلًا تجمع نص مع رقم. حوّل النوع بـ str() أو int() حسب اللي محتاجه.'],
+ [/ZeroDivisionError|division by zero/i,'قسمت على صفر وده مستحيل رياضيًا. اتأكد إن المقسوم عليه مش صفر قبل القسمة.'],
+ [/IndexError|out of range|ArrayIndexOutOfBounds/i,'بتطلب عنصر رقمه أكبر من عدد العناصر الموجودة. الترقيم بيبدأ من 0، فآخر عنصر رقمه (الطول - 1).'],
+ [/KeyError/i,'المفتاح اللي بتدور عليه مش موجود في القاموس. اتأكد من كتابته أو استخدم .get().'],
+ [/ValueError/i,'القيمة مش مناسبة للعملية، مثلًا تحويل نص حروف لرقم بـ int(). اتأكد إن المدخل رقم فعلًا.'],
+ [/ReferenceError: (\w+) is not defined/i,m=>`الاسم "${m[1]}" مش معرّف في JavaScript. اتأكد من الكتابة وإنك عرّفته بـ let أو const قبل الاستخدام.`],
+ [/Cannot read propert(?:y|ies) of (undefined|null)|is not a function/i,'بتحاول تستخدم قيمة فاضية (undefined/null) أو تنادي حاجة مش دالة. اتأكد إن المتغير له قيمة قبل ما تستخدم خصائصه.'],
+ [/Unexpected token|Unexpected identifier|missing \)|expected expression/i,'فيه رمز في مكان غلط، غالبًا نسيت فاصلة أو قوس أو علامة تنصيص قبل المكان المذكور.'],
+ [/Assignment to constant variable/i,'عرّفت المتغير بـ const وبعدين حاولت تغير قيمته. استخدم let لو عاوز تغيّره.'],
+ [/error: expected ';'|expected ';'|missing semicolon/i,'نسيت الفاصلة المنقوطة ; في آخر السطر. بص على السطر اللي قبل رقم السطر المذكور.'],
+ [/undeclared|was not declared|cannot find symbol|not declared in this scope|unresolved reference/i,'استخدمت اسم مش معرّف (متغير أو دالة). اتأكد من الكتابة ومن إنك عرّفته قبل الاستخدام أو عملت import/include لازم.'],
+ [/incompatible types|cannot convert|mismatched types|type mismatch/i,'نوع القيمة مش متوافق مع نوع المتغير. حوّل النوع أو غيّر نوع المتغير.'],
+ [/Segmentation fault|SIGSEGV/i,'البرنامج حاول يوصل لمكان في الذاكرة مش مسموح له. غالبًا مؤشر فاضي أو فهرس برا حدود المصفوفة.'],
+ [/Time limit exceeded|timed out/i,'الكود أخد وقت أطول من المسموح. غالبًا فيه حلقة لا نهائية: اتأكد إن شرط الحلقة بيبقى false في وقت ما.'],
+ [/no such table|no such column/i,'اسم الجدول أو العمود مش موجود. اتأكد من الكتابة ومن إنك عملت CREATE TABLE الأول.'],
+ [/syntax error/i,'فيه غلطة في قواعد اللغة (Syntax). راجع الأقواس والفواصل والكلمات المحجوزة في السطر المذكور وما قبله.']
+];
+function explainError(text){
+  for(const [re,msg] of ERRS){const m=text.match(re);if(m)return typeof msg==='function'?msg(m):msg;}
+  return null;
+}
+function lineOf(text){const m=text.match(/(?:line |:)(\d+)(?::\d+)?/i);return m?parseInt(m[1]):0;}
+window.showRunnerResult=(title,text)=>{
+  show(title,text,false);
+  const ex=/(error|exception|traceback|syntaxerror|الحالة: (?!Accepted)|رسائل الترجمة|رسائل الخطأ)/i.test(text)?explainError(text):null;
+  if(ex){expl.innerHTML='<b>💡 شرح بسيط للخطأ:</b><br>'+esc(ex);expl.style.display='block';
+    const ln=lineOf(text);if(ln){errLine=ln;render();expl.innerHTML+='<br>السطر المحتمل: '+ln+' (متعلّم بالأحمر في المحرر)';}}
+  else if(/خطأ|error/i.test(text)){expl.innerHTML='<b>💡</b> ما قدرتش أفسر الخطأ ده تلقائيًا. اقرأ آخر سطر في الرسالة (فيه اسم الخطأ)، وبص على رقم السطر.';expl.style.display='block';}
+};
+$('close').onclick=()=>{out.style.display='none';preview.srcdoc='about:blank';};
+
+/* ---------- run ---------- */
+$('run').onclick=()=>{
+  const code=ta.value,l=current;errLine=0;render();
+  if(l==='html'){show('معاينة الصفحة','',true);preview.srcdoc=code;return;}
+  if(l==='css'){show('معاينة CSS','',true);preview.srcdoc='<!doctype html><meta charset="utf-8"><style>'+code.replace(/<\/style/gi,'')+'</style><body><h1>معاينة CSS</h1><p>غيّر التنسيقات وشاهد النتيجة.</p><button>زر تجريبي</button><ul><li>عنصر 1</li><li>عنصر 2</li></ul></body>';return;}
+  if(l==='javascript'){
+    show('نتائج JavaScript','',false);
+    // run in an isolated iframe, collect console output and error line numbers via postMessage
+    preview.style.display='none';
+    const safe=code.replace(/<\/script/gi,'<\\/script');
+    const f=document.createElement('iframe');f.sandbox='allow-scripts';f.style.display='none';
+    const lines=[];
+    const handler=ev=>{if(ev.source!==f.contentWindow)return;const d=ev.data;if(!d||d.t!=='ta3')return;
+      if(d.k==='log')lines.push(d.v);
+      if(d.k==='err'){lines.push('خطأ: '+d.v+(d.line?' (سطر '+d.line+')':''));window.removeEventListener('message',handler);finish(true,d.line);}
+      if(d.k==='done'){window.removeEventListener('message',handler);finish(false);}};
+    const finish=(bad,line)=>{const t=lines.join('\n')||'انتهى التشغيل دون طباعة ناتج.';
+      if(bad)window.showRunnerResult('نتائج JavaScript',t+(line?'\nError at line '+line:''));else{outtext.textContent=t;}
+      f.remove();};
+    window.addEventListener('message',handler);
+    const boot='<script>(function(){const P=m=>parent.postMessage(Object.assign({t:"ta3"},m),"*");const fmt=x=>{try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}};'+
+      'console.log=console.info=(...a)=>P({k:"log",v:a.map(fmt).join(" ")});console.warn=(...a)=>P({k:"log",v:"تحذير: "+a.map(fmt).join(" ")});console.error=(...a)=>P({k:"log",v:"خطأ: "+a.map(fmt).join(" ")});'+
+      'window.onerror=(m,s,l)=>{P({k:"err",v:String(m),line:Math.max(1,l-1)});return true};window.addEventListener("unhandledrejection",e=>P({k:"err",v:String(e.reason&&e.reason.message||e.reason)}));'+
+      'setTimeout(()=>P({k:"done"}),1500);})()<\/script>';
+    f.srcdoc='<!doctype html><meta charset="utf-8">'+boot+'<script>\n'+safe+'\n<\/script>';
+    document.body.appendChild(f);
+    return;}
+  show('تشغيل '+LANGS[l],'جاري إرسال الكود إلى مشغل اللغة عبر الإنترنت…',false);
+  send({type:'run',language:l,code});
+};
+
+/* ---------- explain code (rule-based, offline, honest) ---------- */
+const RULES=[
+ [/^\s*(#|\/\/|--)/,'تعليق: ملاحظة للقارئ والكمبيوتر بيتجاهلها.'],
+ [/^\s*(import|from)\s+(\S+)/,m=>`استدعاء مكتبة/ملف جاهز (${m[2]}) علشان نستخدم أدواته.`],
+ [/^\s*#include\s*(\S+)/,m=>`إضافة مكتبة ${m[1]} علشان نستخدم دوالها.`],
+ [/^\s*using\s+(\S+)/,m=>`استخدام ${m[1]} علشان نختصر الكتابة.`],
+ [/^\s*def\s+(\w+)\s*\(([^)]*)\)/,m=>`تعريف دالة اسمها ${m[1]}${m[2].trim()?' وبتستقبل: '+m[2]:' من غير مدخلات'}. الدالة كود تقدر تناديه أكتر من مرة.`],
+ [/^\s*(?:async\s+)?function\s+(\w+)\s*\(([^)]*)\)/,m=>`تعريف دالة اسمها ${m[1]}${m[2].trim()?' وبتستقبل: '+m[2]:''}.`],
+ [/^\s*(?:const|let|var)\s+(\w+)\s*=\s*(?:async\s*)?\(?[^=]*\)?\s*=>/,m=>`تعريف دالة سهمية اسمها ${m[1]}.`],
+ [/^\s*class\s+(\w+)/,m=>`تعريف كلاس (قالب) اسمه ${m[1]} بنعمل منه كائنات.`],
+ [/^\s*(if|else if|elif)\b(.*)/,m=>`شرط: لو${m[2].trim()?' ('+m[2].replace(/[:{]\s*$/,'').trim()+')':''} اتحقق بينفذ الأسطر اللي جواه.`],
+ [/^\s*else\b/,'الحالة البديلة: بتتنفذ لو الشرط اللي قبلها ماتحققش.'],
+ [/^\s*for\s*(.*)/,m=>`حلقة تكرار: بتنفذ الأسطر اللي جواها أكتر من مرة (${m[1].replace(/[:{]\s*$/,'').trim()}).`],
+ [/^\s*while\b(.*)/,m=>`حلقة while: بتكرر طول ما الشرط${m[1].replace(/[:{]\s*$/,'')} صحيح.`],
+ [/^\s*return\b(.*)/,m=>`إرجاع القيمة${m[1].trim()?' '+m[1].trim():''} من الدالة وإنهاء تنفيذها.`],
+ [/^\s*(print|console\.log|System\.out\.println|println!?|echo|puts|cout|Console\.WriteLine|fmt\.Println|print_r)\b/,'طباعة قيمة على الشاشة (الناتج) علشان تشوفها.'],
+ [/^\s*(input|readline|scanner|cin|gets)\b|=\s*input\(/,'قراءة قيمة من المستخدم.'],
+ [/^\s*try\b/,'محاولة تنفيذ كود ممكن يعمل خطأ بدون ما البرنامج يقع.'],
+ [/^\s*(except|catch)\b/,'لو حصل خطأ في try، الكود اللي هنا بيتنفذ بدل ما البرنامج يقف.'],
+ [/^\s*(SELECT)\b/i,'استعلام SQL: بيجيب بيانات من جدول.'],
+ [/^\s*(INSERT)\b/i,'إضافة صف جديد لجدول.'],
+ [/^\s*(UPDATE)\b/i,'تعديل بيانات موجودة.'],
+ [/^\s*(DELETE)\b/i,'حذف صفوف من جدول.'],
+ [/^\s*(CREATE\s+TABLE)\b/i,'إنشاء جدول جديد.'],
+ [/^\s*<(\w+)[^>]*>/,m=>`وسم HTML <${m[1]}> بيعمل عنصر في الصفحة.`],
+ [/^\s*([.#]?[\w-]+(?:\s*[,>+ ]\s*[.#]?[\w-]+)*)\s*\{\s*$/,m=>`قاعدة CSS: بتنسق العنصر ${m[1]}.`],
+ [/^\s*([\w-]+)\s*:\s*[^;]+;\s*$/,m=>`خاصية CSS: بتغير ${m[1]}.`],
+ [/^\s*[\w.$\[\]"']+\s*(\+|-|\*|\/)?=\s*.+/,m=>'تخزين قيمة في متغير (المتغير زي علبة بنحط فيها بيانات).'],
+ [/^\s*(?:int|float|double|char|string|String|bool|boolean|var|val|let|const|auto)\s+\w+/,'تعريف متغير وتخزين قيمة فيه.']
+];
+$('explainCode').onclick=()=>{
+  let a=ta.selectionStart,b=ta.selectionEnd;const v=ta.value;
+  let text=a!==b?v.slice(a,b):v;
+  const startLine=a!==b?v.slice(0,a).split('\n').length:1;
+  const lines=text.split('\n');const res=[];
+  lines.forEach((ln,i)=>{if(!ln.trim()||/^[\s{}()\[\];]*$/.test(ln))return;
+    for(const [re,msg] of RULES){const m=ln.match(re);if(m){res.push('سطر '+(startLine+i)+': '+(typeof msg==='function'?msg(m):msg)+'\n    '+ln.trim().slice(0,70));return;}}
+    res.push('سطر '+(startLine+i)+': (مفيش شرح تلقائي للسطر ده)\n    '+ln.trim().slice(0,70));});
+  show(a!==b?'شرح الجزء المحدد':'شرح الكود','',false);
+  outtext.textContent=res.length?res.join('\n\n'):'اكتب كود الأول.';
+  expl.innerHTML='<b>ملاحظة:</b> ده شرح آلي مبسط بالقواعد (بدون ذكاء اصطناعي) يوضح كل سطر بشكل عام. حدد جزء معين من الكود قبل الضغط علشان تشرح الجزء ده بس.';expl.style.display='block';
+};
+
+/* ---------- graduated hints (called by lessons via bridge) ---------- */
+window.showHint=(level,text)=>{const h=$('hintbox');h.style.display='block';h.innerHTML='<b>تلميح '+level+':</b> '+esc(text);};
+
+applyTheme();applyFs();
+loadLang('python',null);
+window.__ta3ready=true;
 </script></body></html>
