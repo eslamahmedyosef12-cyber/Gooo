@@ -47,7 +47,14 @@ class _CoursesScreenState extends State<CoursesScreen> {
           final rows = snapshot.data!.where((course) {
             final text = '${course['name'] ?? ''} ${course['purpose'] ?? ''} ${course['slug'] ?? ''}';
             return text.toLowerCase().contains(query.trim().toLowerCase());
-          }).toList();
+          }).toList()
+            ..sort((a, b) {
+              int pos(Map<String, dynamic> c) {
+                final i = CourseRepository.slugs.indexOf(c['slug']?.toString() ?? '');
+                return i < 0 ? 999 : i;
+              }
+              return pos(a).compareTo(pos(b));
+            });
 
           return Column(children: [
             Padding(
