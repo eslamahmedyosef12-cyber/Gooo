@@ -30,6 +30,11 @@ def type_into(i,text):
     e=[n for n in nodes() if n.get('class')=='android.widget.EditText']
     if len(e)>i:
         x,y=center(e[i]);tap_xy(x,y);sh('input','text',text);sh('input','keyevent','4');time.sleep(0.8)
+def back_until(sub,tries=8):
+    for _ in range(tries):
+        if find(sub): return True
+        sh('input','keyevent','4'); time.sleep(1.2)
+    return False
 sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
 tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(5); shot('09_after_register')
 tap_text('المناهج'); shot('10_courses_ordered')
@@ -49,7 +54,7 @@ scroll_to('جرّب المثال'); tap_text('جرّب المثال'); time.slee
 if not tap_text('تشغيل'): tap_text('Run')
 time.sleep(12); shot('16_editor_after_run'); dump('16_editor_after_run')
 # ---- new in 0.6: progress tab, about, notification test, bug hunt, C++ course
-sh('input','keyevent','4'); time.sleep(1)
+back_until('تقدمي')
 tap_text('تقدمي'); time.sleep(2); shot('20_progress'); dump('20_progress')
 tap_text('عن التطبيق'); time.sleep(2); shot('26_about'); dump('26_about')
 sh('input','keyevent','4'); time.sleep(1.5)
@@ -74,8 +79,7 @@ open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
 # ---- in-app update: check GitHub releases, download the APK, open the Android installer
 sh('appops','set','com.taalam.taalam','REQUEST_INSTALL_PACKAGES','allow')
-sh('input','keyevent','4'); time.sleep(1)
-sh('input','keyevent','4'); time.sleep(1)
+back_until('تقدمي')
 tap_text('تقدمي'); time.sleep(1.5)
 tap_text('عن التطبيق'); time.sleep(2)
 tap_text('تحقق من التحديث'); time.sleep(10)
