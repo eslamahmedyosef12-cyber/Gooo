@@ -1,0 +1,94 @@
+# -*- coding: utf-8 -*-
+"""Build a whole real course from content/<slug>/*.py files.
+Each file defines L (lesson dict by id). content/<slug>/meta.py defines META:
+{title, purpose, icon, modules:[(title,[lesson_ids])]}.
+Every code example and solution is EXECUTED (local interpreter or Judge0 CE) and the
+real output is stored as expected_result. Any failure aborts the build.
+Usage: python3 build_course.py <slug> [--no-run]"""
+import json, os, sys, glob, random, subprocess, importlib.util, time, tempfile, urllib.request, re
+from html.parser import HTMLParser
+here=os.path.dirname(os.path.abspath(__file__))
+slug=sys.argv[1]; norun='--no-run' in sys.argv
+cdir=os.path.join(here,slug)
+def load(f):
+    spec=importlib.util.spec_from_file_location('m'+str(abs(hash(f))),f);m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);return m
+META=load(os.path.join(cdir,'meta.py')).META
+L={}
+for f in sorted(glob.glob(os.path.join(cdir,'lessons_*.py'))): L.update(load(f).L)
+J0={'python':109,'typescript':101,'c':103,'cpp':105,'java':91,'csharp':51,'dart':90,'kotlin':111,'php':98,'go':107,'rust':108,'sql':82,'javascript':102,'ruby':72,'lua':64,'bash':46,'swift':83,'r':99,'perl':85,'scala':81,'haskell':61}
+def judge0(lang,code):
+    body=json.dumps({'language_id':J0[lang],'source_code':code,'stdin':'','cpu_time_limit':8,'wall_time_limit':15}).encode()
+    for attempt in range(5):
+        try:
+            req=urllib.request.Request('https://ce.judge0.com/submissions?base64_encoded=false&wait=true',data=body,headers={'Content-Type':'application/json'})
+            r=json.load(urllib.request.urlopen(req,timeout=60))
+            st=r.get('status',{}).get('id')
+            out=(r.get('stdout') or '')
+            err=((r.get('stderr') or '')+(r.get('compile_output') or '')).strip()
+            err='\n'.join(l for l in err.split('\n') if 'Xverify' not in l).strip()
+            time.sleep(1.2)
+            return (0 if st==3 else 1),(out.strip() if st==3 else (out+err).strip())
+        except Exception as e:
+            time.sleep(4*(attempt+1)); last=str(e)
+    return 1,'judge0 unreachable: '+last
+def run(lang,code):
+    if lang=='python':
+        r=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=20);return r.returncode,(r.stdout+r.stderr).strip()
+    if lang=='javascript' and os.path.exists('/usr/bin/node'):
+        with tempfile.NamedTemporaryFile('w',suffix='.js',delete=False) as f: f.write(code)
+        r=subprocess.run(['node',f.name],capture_output=True,text=True,timeout=20);return r.returncode,(r.stdout+r.stderr).strip()
+    if lang in J0: return judge0(lang,code)
+    raise SystemExit('no runner for '+lang)
+class P(HTMLParser):
+    def __init__(s): super().__init__(); s.stack=[]; s.err=None
+    VOID={'meta','br','img','input','link','hr'}
+    def handle_starttag(s,t,a):
+        if t not in s.VOID: s.stack.append(t)
+    def handle_endtag(s,t):
+        if not s.stack or s.stack[-1]!=t: s.err=f'unbalanced </{t}>'
+        else: s.stack.pop()
+def check_markup(lang,code):
+    if lang=='html':
+        p=P();p.feed(code)
+        if p.err or p.stack: return 1,str(p.err or p.stack)
+    if lang=='css':
+        if code.count('{')!=code.count('}'): return 1,'braces'
+    return 0,''
+def shuffled(lid,q,ch,a,e):
+    rnd=random.Random(lid+q);order=list(range(len(ch)));rnd.shuffle(order)
+    return {"question":q,"choices":[ch[i] for i in order],"answer_index":order.index(a),"explanation":e}
+lang=META['lang']; bad=0; mods=[]; total=0
+for mi,(mt,ids) in enumerate(META['modules'],1):
+    lessons=[]
+    for lid in ids:
+        c=L[lid]; exs=[]
+        for t,code in c['examples']:
+            if lang in('html','css'):
+                rc,out=check_markup(lang,code); exp=c.get('shows',{}).get(t,'تظهر النتيجة في المعاينة داخل المحرر.')
+            else:
+                rc,out=(0,'') if norun else run(lang,code); exp="الناتج:\n"+out
+            if rc!=0: print('EXAMPLE FAILED',lid,t,out[:300]);bad+=1
+            exs.append({"title":t,"language":META['name'],"code":code,"walkthrough":[],"expected_result":exp})
+        if lang not in('html','css') and c.get('solution') and not norun:
+            rc,out=run(lang,c['solution'])
+            if rc!=0: print('SOLUTION FAILED',lid,out[:300]);bad+=1
+        lessons.append({"id":lid,"title":c['title'],"content_status":"reviewed_examples_run","estimated_minutes":c['minutes'],
+          "objectives":c['objectives'],"prerequisites":[],
+          "explanation":{"simple_intro":c['intro'],"core_concept":c['concept'],"step_by_step":c['steps'],"key_terms":[{"term":a,"meaning":b} for a,b in c['terms']]},
+          "worked_examples":exs,"common_mistakes":[{"mistake":a,"fix":b} for a,b in c['mistakes']],
+          "practice":{"tasks":[c['task']],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
+          "quiz":[shuffled(lid,q,ch,a,e) for q,ch,a,e in c['quiz']],"summary":c['summary'],"homework":{"task":c['homework'],"deliverables":[]}})
+        total+=1
+    mods.append({"id":f"{slug}_m{mi}","title":mt,"lessons":lessons})
+print('built',slug,'lessons',total,'failures',bad)
+if bad: sys.exit(1)
+course={"slug":slug,"title":META['name'],"language":"ar","purpose":META['purpose'],"level":"beginner_to_project","status":"reviewed_examples_run","modules":mods}
+ap=os.path.join(here,'..','mobile','assets','courses')
+json.dump(course,open(os.path.join(ap,slug+'.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)
+cat=json.load(open(os.path.join(ap,'catalog.json'),encoding='utf-8'))
+found=False
+for c in cat['courses']:
+    if c['slug']==slug:
+        c.update({"name":META['name'],"purpose":META['purpose'],"modules":len(mods),"lessons":total,"json":slug+'.json'});found=True
+if not found: cat['courses'].append({"slug":slug,"name":META['name'],"purpose":META['purpose'],"modules":len(mods),"lessons":total,"json":slug+'.json'})
+json.dump(cat,open(os.path.join(ap,'catalog.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)

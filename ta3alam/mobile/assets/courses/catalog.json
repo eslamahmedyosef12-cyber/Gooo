@@ -78,9 +78,9 @@
     {
       "slug": "javascript",
       "name": "JavaScript",
-      "purpose": "برمجة الويب والتفاعل والتطبيقات",
-      "modules": 6,
-      "lessons": 24,
+      "purpose": "لغة الويب: تفاعل الصفحات والتطبيقات والخوادم",
+      "modules": 3,
+      "lessons": 8,
       "json": "javascript.json",
       "coursebook": "javascript.md"
     },
