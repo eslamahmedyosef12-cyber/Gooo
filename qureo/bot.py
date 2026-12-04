@@ -1021,6 +1021,23 @@ async def cmd_ask(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb or back_kb())
 
 
+QUESTION_STARTS = (
+    "ازاي", "إزاي", "ايه", "إيه", "ليه", "ليش", "امتى", "إمتى", "يعني", "مش فاهم",
+    "فسر", "اشرح", "وضح", "عرفني", "difference", "what", "how", "why", "explain",
+)
+
+
+def is_question(text: str) -> bool:
+    """سؤال حر من الطالب؟ (بنسأل المساعد المحلي بدل ما نسكت)."""
+    t = (text or "").strip()
+    if not t:
+        return False
+    if "?" in t or "؟" in t:
+        return True
+    low = t.lower()
+    return any(low.startswith(w) for w in QUESTION_STARTS)
+
+
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if u and not is_registered(u.id):
@@ -1029,6 +1046,17 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(reg_prompt_text(), reply_markup=reg_intro_kb())
         return
     if not context.user_data.get("await_ask"):
+        # مستخدم مسجل بيبعت نص عادي (مش في وضع سؤال): منسكتش أبدًا.
+        txt = (update.message.text or "").strip()
+        if is_question(txt):
+            text, kb = assist_answer(txt)
+            await update.message.reply_text(text, reply_markup=kb or back_kb())
+            return
+        await update.message.reply_text(
+            "تحت أمرك 👇 اختار من القائمة اللي تحت، أو اكتب سؤالك في JavaScript "
+            "وأنا أجاوبك على طول.",
+            reply_markup=home_kb(),
+        )
         return
     context.user_data.pop("await_ask", None)
     text, kb = assist_answer(update.message.text or "")
