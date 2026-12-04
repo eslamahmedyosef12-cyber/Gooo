@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Merge real lessons into assets/courses/python.json. Runs every example and the
 reference solutions; stores the real output as expected_result. Fails on any error."""
-import json, subprocess, sys, importlib.util, os, glob
+import random, json, subprocess, sys, importlib.util, os, glob
 here=os.path.dirname(__file__)
 path=os.path.join(here,'..','mobile','assets','courses','python.json')
 d=json.load(open(path,encoding='utf-8'))
@@ -11,6 +11,9 @@ for f in sorted(glob.glob(os.path.join(here,'py_lessons_*.py'))):
 def run(code):
     r=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=10)
     return r.returncode,(r.stdout+r.stderr).strip()
+def shuffled(lid,q,ch,a,e):
+    rnd=random.Random(lid+q); order=list(range(len(ch))); rnd.shuffle(order)
+    return {"question":q,"choices":[ch[i] for i in order],"answer_index":order.index(a),"explanation":e}
 bad=0;n=0
 for mod in d['modules']:
     for les in mod['lessons']:
@@ -32,7 +35,7 @@ for mod in d['modules']:
          "worked_examples":exs,
          "common_mistakes":[{"mistake":a,"fix":b} for a,b in c['mistakes']],
          "practice":{"tasks":[c['task']],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
-         "quiz":[{"question":q,"choices":ch,"answer_index":a,"explanation":e} for q,ch,a,e in c['quiz']],
+         "quiz":[shuffled(les['id'],q,ch,a,e) for q,ch,a,e in c['quiz']],
          "summary":c['summary'],
          "homework":{"task":c['homework'],"deliverables":[]},
         })
