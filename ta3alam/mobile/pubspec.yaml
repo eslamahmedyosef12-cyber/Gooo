@@ -25,3 +25,4 @@ flutter:
   assets:
     - assets/editor/index.html
     - assets/courses/
+    - assets/bughunt.json
