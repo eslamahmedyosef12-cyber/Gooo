@@ -36,6 +36,11 @@ def level(n: int) -> dict:
             if pts:
                 lesson["summary"] = list(pts)
                 lesson["summary_source"] = "hand"
+    extra = extra_exercises()
+    if extra:
+        for lesson in data.get("lessons", []):
+            for item in extra.get(f"{int(n)}:{lesson.get('n')}", []):
+                lesson.setdefault("blocks", []).append(dict(item))
     for lesson in data.get("lessons", []):
         blocks = lesson.get("blocks", [])
         # تمارين "شغّل الكود زي ما هو" ملهاش حل في الأصل، ومفيش زر تشغيل في تيليجرام:
@@ -75,6 +80,15 @@ def level(n: int) -> dict:
         if q.get("options"):
             q["options"] = textfix.clean_list(q["options"])
     return data
+
+
+@lru_cache(maxsize=1)
+def extra_exercises() -> dict:
+    """تمارين إضافية مكتوبة بإيد لدروس ناقصة (بتتضاف وقت التحميل)."""
+    p = CONTENT_DIR / "extra_exercises.json"
+    if not p.exists():
+        return {}
+    return json.loads(p.read_text(encoding="utf-8"))
 
 
 def has_hand_summary(lv: int, ls: int) -> bool:

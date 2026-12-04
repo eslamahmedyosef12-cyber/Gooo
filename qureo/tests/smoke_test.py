@@ -65,7 +65,7 @@ def test_content():
             else:
                 if not item.get("answer"):
                     bad_ans += 1
-    check("160 تمرين", ex == 160, ex)
+    check("عدد التمارين 160 أو أكتر", ex >= 160, ex)
     check("107 سؤال", q == 107, q)
     # مفيش سؤال اختياري بخيارات مكررة (ده بيخلي الإجابة الصح تتحسب غلط)
     dup = 0
@@ -288,7 +288,7 @@ def test_summaries():
                 p = " ".join(b.get("prompt") or [])
                 if ".." in p or _re.search(r"  +", p):
                     broken.append(f"{lv}:{L['n']}:{b.get('n')}")
-    check("160 تمرين موجود", total == 160, total)
+    check("كل التمارين موجودة (160+)", total >= 160, total)
     check("نصوص التمارين متنضفة من تكسير الـPDF", not broken, broken[:5])
     no_sol = []
     for lv in range(1, 18):
