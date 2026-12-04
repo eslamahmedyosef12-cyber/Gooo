@@ -28,6 +28,7 @@ from telegram import (
 from telegram.constants import ParseMode
 from telegram.error import BadRequest, Conflict, InvalidToken, TelegramError
 from telegram.ext import (
+    PicklePersistence,
     Defaults,
     TypeHandler,
     Application,
@@ -59,6 +60,8 @@ log = logging.getLogger("qureo")
 
 load_dotenv(ROOT / ".env")
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
+# حالة المحادثات (التسجيل/الدخول) بتتحفظ على القرص عشان متضيعش لو البوت أعاد التشغيل
+STATE_PATH = os.environ.get("PTB_STATE", "/tmp/qureo_state.pickle")
 DEV_MODE = os.getenv("DEV_MODE", "false").lower() == "true"
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.isdigit()}
 ASK_NAME, ASK_GRADE, ASK_SCHOOL, ASK_PIN = range(4)
@@ -2007,6 +2010,7 @@ def build_app():
     app = (
         Application.builder()
         .token(TOKEN)
+        .persistence(PicklePersistence(STATE_PATH))
         .defaults(
             Defaults(
                 parse_mode=ParseMode.HTML,
