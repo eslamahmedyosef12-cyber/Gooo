@@ -77,6 +77,17 @@ sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
+
+# ---- JavaScript run inside the offline editor (sandboxed iframe path)
+back_until('المناهج')
+tap_text('المناهج'); time.sleep(1.5)
+if scroll_to('JavaScript',8): tap_text('JavaScript')
+time.sleep(2); shot('32_js_modules')
+tap_xy(360,520); time.sleep(2)
+scroll_to('جرّب المثال',12)
+tap_text('جرّب المثال'); time.sleep(6)
+tap_text('تشغيل') or tap_text('Run')
+time.sleep(10); shot('33_js_editor_run'); dump('33_js_editor_run')
 # ---- in-app update: check GitHub releases, download the APK, open the Android installer
 sh('appops','set','com.taalam.taalam','REQUEST_INSTALL_PACKAGES','allow')
 back_until('تقدمي')
