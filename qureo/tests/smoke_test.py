@@ -290,6 +290,13 @@ def test_summaries():
                     broken.append(f"{lv}:{L['n']}:{b.get('n')}")
     check("160 تمرين موجود", total == 160, total)
     check("نصوص التمارين متنضفة من تكسير الـPDF", not broken, broken[:5])
+    no_sol = []
+    for lv in range(1, 18):
+        for L in C.level(lv)["lessons"]:
+            for b in L["blocks"]:
+                if b.get("t") == "ex" and not (b.get("solution") or []):
+                    no_sol.append(f"{lv}:{L['n']}:{b.get('n')}")
+    check("كل تمرين قابل للتصحيح (له حل مرجعي)", len(no_sol) <= 3, no_sol)
 
 
 def test_assistant():

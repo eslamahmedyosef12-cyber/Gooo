@@ -37,7 +37,26 @@ def level(n: int) -> dict:
                 lesson["summary"] = list(pts)
                 lesson["summary_source"] = "hand"
     for lesson in data.get("lessons", []):
-        for b in lesson.get("blocks", []):
+        blocks = lesson.get("blocks", [])
+        # تمارين "شغّل الكود زي ما هو" ملهاش حل في الأصل، ومفيش زر تشغيل في تيليجرام:
+        # بنحوّلها لمهمة "اكتب الكود بإيدك" وحلّها آخر كود قبلها، فتبقى قابلة للتصحيح.
+        for idx, b in enumerate(blocks):
+            if b.get("t") != "ex" or (b.get("solution") or []):
+                continue
+            prev = None
+            for j in range(idx - 1, -1, -1):
+                if blocks[j].get("t") == "code" and blocks[j].get("lines"):
+                    prev = blocks[j]
+                    break
+            if not prev:
+                continue
+            b["solution"] = list(prev["lines"])
+            b["prompt"] = [
+                "اكتب الكود اللي فوق بإيدك في محررك (من غير نسخ ولصق)، وشغّله، "
+                "وبعدين ابعته هنا — هقارنه بالكود الأصلي وأقولك لو فيه فرق."
+            ]
+            b["auto"] = True
+        for b in blocks:
             if b.get("t") == "ex":
                 if b.get("prompt"):
                     b["prompt"] = textfix.clean_list(b["prompt"])

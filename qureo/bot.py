@@ -429,9 +429,10 @@ def practice_kb(lv: int, ls: int, i: int, marks: dict) -> InlineKeyboardMarkup:
         row.append(InlineKeyboardButton("💡 تلميح", callback_data=f"lxh:{lv}:{ls}:{i}"))
     row.append(InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"))
     rows.append(row)
-    rows.append(
-        [InlineKeyboardButton("✍️ ابعت كودك وأنا أصححه", callback_data=f"lxc:{lv}:{ls}:{i}")]
-    )
+    if b.get("solution"):
+        rows.append(
+            [InlineKeyboardButton("✍️ ابعت كودك وأنا أصححه", callback_data=f"lxc:{lv}:{ls}:{i}")]
+        )
     rows.append(
         [
             InlineKeyboardButton("✅ حليتها صح", callback_data=f"lxm:1:{lv}:{ls}:{i}"),
