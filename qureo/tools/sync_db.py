@@ -39,8 +39,18 @@ def main() -> int:
                 fh.write(alive + "\n")
         except Exception:  # noqa: BLE001
             pass
+    act = os.environ.get("ACTIVITY_PATH", "/tmp/qureo_activity.jsonl")
+    act_files = []
+    if os.path.exists(act):
+        try:
+            import shutil
+
+            shutil.copyfile(act, os.path.join(REPO, "activity.jsonl"))
+            act_files.append("activity.jsonl")
+        except Exception:  # noqa: BLE001
+            pass
     run("git", "pull", "--rebase", "--quiet", "origin", "main")
-    run("git", "add", "live.db", "bot_alive.txt")
+    run("git", "add", "live.db", "bot_alive.txt", *act_files)
     run("git", "-c", "user.email=bot@users.noreply.github.com",
         "-c", "user.name=qureo-bot", "commit", "-m", "db sync")
     before = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO,

@@ -63,6 +63,8 @@ load_dotenv(ROOT / ".env")
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
 # حالة المحادثات (التسجيل/الدخول) بتتحفظ على القرص عشان متضيعش لو البوت أعاد التشغيل
 STATE_PATH = os.environ.get("PTB_STATE", "/tmp/qureo_state.pickle")
+# سجل مختصر لكل ضغطة/رسالة — بيتسحب مع الداتا عشان نعرف الطالب عمل إيه
+ACTIVITY_PATH = os.environ.get("ACTIVITY_PATH", "/tmp/qureo_activity.jsonl")
 DEV_MODE = os.getenv("DEV_MODE", "false").lower() == "true"
 ADMIN_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.isdigit()}
 ASK_NAME, ASK_GRADE, ASK_SCHOOL, ASK_PIN = range(4)
@@ -1940,14 +1942,37 @@ async def cmd_quick(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+def note_activity(uid: int, kind: str, data: str) -> None:
+    """يكتب سطر JSON لكل تفاعل في /tmp/qureo_activity.jsonl (بيتسحب مع live.db)."""
+    try:
+        import json as _json
+
+        line = _json.dumps(
+            {"ts": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+             "uid": uid, "kind": kind, "data": (data or "")[:120]},
+            ensure_ascii=False,
+        )
+        with open(ACTIVITY_PATH, "a", encoding="utf-8") as fh:
+            fh.write(line + "\n")
+        if os.path.getsize(ACTIVITY_PATH) > 400_000:
+            with open(ACTIVITY_PATH, encoding="utf-8") as fh:
+                rows = fh.readlines()[-1500:]
+            with open(ACTIVITY_PATH, "w", encoding="utf-8") as fh:
+                fh.writelines(rows)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 async def log_update(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """يسجّل كل تحديث جاي من تيليجرام — للتشخيص ومعرفة إن البوت شايف الرسالة."""
     u = update.effective_user
     if update.callback_query:
         log.info("update %s from %s (%s) callback=%s", update.update_id, u.id if u else "?", u.username if u else "", update.callback_query.data)
+        note_activity(u.id if u else 0, "cb", update.callback_query.data or "")
     elif update.message:
         txt = (update.message.text or "")[:80].replace("\n", " ")
         log.info("update %s from %s (%s) text=%r", update.update_id, u.id if u else "?", u.username if u else "", txt)
+        note_activity(u.id if u else 0, "text", txt)
     return
 
 

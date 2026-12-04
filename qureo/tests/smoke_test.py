@@ -309,6 +309,18 @@ def test_assistant():
         a = assistant.answer(q)
         got = (a.links[0][0], a.links[0][1]) if a.links else None
         check(f"إجابة: {q}", got == want, f"got {got} want {want}")
+    import tempfile
+
+    ap = tempfile.mktemp()
+    os.environ["ACTIVITY_PATH"] = ap
+    import bot as _bot
+
+    _bot.ACTIVITY_PATH = ap
+    _bot.note_activity(123, "cb", "ls:1:1:0")
+    line = open(ap, encoding="utf-8").read().strip()
+    check("سجل النشاط بيكتب سطر JSON", '"data": "ls:1:1:0"' in line, line[:80])
+    check("سجل النشاط فيه وقت", '"ts"' in line)
+
     a = assistant.answer("ازاي اطبع في الكونسول")
     check("الإجابة فيها شرح مباشر مش حوار", "💡" in a.text and "قصة" not in a.text)
     check("الإجابة فيها إشارة للدرس", "المستوى" in a.text)
