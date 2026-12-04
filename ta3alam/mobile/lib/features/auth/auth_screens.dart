@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/local_accounts.dart';
+import '../../core/cloud.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key, required this.onAuthenticated});
@@ -30,7 +31,19 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      await LocalAccounts.instance.login(_email.text, _password.text);
+      var c = await Cloud.instance.login(_email.text, _password.text);
+      if (c.error == 'bad_credentials' && await LocalAccounts.instance.verify(_email.text, _password.text)) {
+        // account created offline earlier: publish it online now
+        c = await Cloud.instance.register(_email.text, _password.text, await LocalAccounts.instance.displayName());
+      }
+      if (c.ok) {
+        await LocalAccounts.instance.upsert((c.data!['display_name'] as String?) ?? '', _email.text, _password.text);
+        await Cloud.instance.sync();
+      } else if (c.networkError) {
+        await LocalAccounts.instance.login(_email.text, _password.text);
+      } else {
+        throw Exception(Cloud.arabicError(c.error));
+      }
       widget.onAuthenticated();
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
@@ -122,7 +135,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     setState(() { _busy = true; _error = null; });
     try {
-      await LocalAccounts.instance.register(_name.text, _email.text, _password.text);
+      final c = await Cloud.instance.register(_email.text, _password.text, _name.text);
+      if (c.ok) {
+        await LocalAccounts.instance.upsert(_name.text, _email.text, _password.text);
+        await Cloud.instance.sync();
+      } else if (c.networkError) {
+        await LocalAccounts.instance.register(_name.text, _email.text, _password.text);
+      } else {
+        throw Exception(Cloud.arabicError(c.error));
+      }
       if (!mounted) return;
       widget.onRegistered();
       Navigator.of(context).pop();

@@ -46,6 +46,24 @@ class LocalAccounts {
     await p.setString(_sessionKey, key);
   }
 
+  /// Create or refresh the on-device copy after a successful online login/register.
+  Future<void> upsert(String name, String email, String password) async {
+    final key = email.trim().toLowerCase();
+    final users = await _users();
+    final rnd = Random.secure();
+    final salt = base64.encode(List<int>.generate(16, (_) => rnd.nextInt(256)));
+    final old = users[key];
+    users[key] = {'name': name.trim().isEmpty ? (old?['name'] ?? '') : name.trim(), 'salt': salt, 'hash': _hash(password, salt)};
+    final p = await SharedPreferences.getInstance();
+    await p.setString(_usersKey, jsonEncode(users));
+    await p.setString(_sessionKey, key);
+  }
+
+  Future<bool> verify(String email, String password) async {
+    final u = (await _users())[email.trim().toLowerCase()];
+    return u != null && _hash(password, u['salt'] as String) == u['hash'];
+  }
+
   Future<void> login(String email, String password) async {
     final key = email.trim().toLowerCase();
     final users = await _users();

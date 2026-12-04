@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../editor/code_editor_screen.dart';
+import '../../core/cloud.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LessonScreen extends StatelessWidget {
@@ -282,6 +283,7 @@ class _LessonCompletionState extends State<_LessonCompletion> {
     final prefs = await SharedPreferences.getInstance();
     final next = !completed;
     await prefs.setBool(storageKey, next);
+    Cloud.instance.pushLocal();
     if (!mounted) return;
     setState(() => completed = next);
     ScaffoldMessenger.of(context).showSnackBar(
