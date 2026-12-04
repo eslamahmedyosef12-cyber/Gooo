@@ -516,6 +516,12 @@ def quiz_kb(lv: int, i: int) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
+def quiz_passed(user_id: int, lv: int) -> bool:
+    total = len(C.level(lv)["quiz"])
+    _n, ok = db.quiz_summary(user_id, lv)
+    return ok >= max(1, int(round(total * 0.7))) if total else False
+
+
 def quiz_result_text(user_id: int, lv: int) -> str:
     data = C.level(lv)
     total = len(data["quiz"])
@@ -1128,15 +1134,18 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 parts.append(f"<b>اللي عندك:</b> <code>{esc(res['got'])}</code>")
             for n in res["notes"][:3]:
                 parts.append(f"• {n}")
-            kb = InlineKeyboardMarkup(
+            rows = [
                 [
-                    [
-                        InlineKeyboardButton("🔁 جرّب تاني", callback_data=f"lxc:{lv}:{ls}:{i}"),
-                        InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
-                    ],
-                    [InlineKeyboardButton("🏋️ التمرين", callback_data=f"lx:{lv}:{ls}:{i}")],
+                    InlineKeyboardButton("🔁 جرّب تاني", callback_data=f"lxc:{lv}:{ls}:{i}"),
+                    InlineKeyboardButton("👀 الحل", callback_data=f"lxs:{lv}:{ls}:{i}"),
                 ]
-            )
+            ]
+            if res["ok"] and i + 1 < len(ex):
+                rows.append(
+                    [InlineKeyboardButton("➡️ التمرين اللي بعده", callback_data=f"lx:{lv}:{ls}:{i + 1}")]
+                )
+            rows.append([InlineKeyboardButton("🏋️ التمرين", callback_data=f"lx:{lv}:{ls}:{i}")])
+            kb = InlineKeyboardMarkup(rows)
             await update.message.reply_text("\n\n".join(p for p in parts if p), reply_markup=kb)
             return
     if not context.user_data.get("await_ask"):
@@ -1644,7 +1653,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         answers = db.answer_map(u.id, lv)
         start_i = next((i for i in range(len(data["quiz"])) if i not in answers), None)
         if start_i is None:
-            await q.edit_message_text(quiz_result_text(u.id, lv), reply_markup=quiz_done_kb(lv))
+            await q.edit_message_text(quiz_result_text(u.id, lv), reply_markup=quiz_done_kb(lv, quiz_passed(u.id, lv)))
             return
         await q.edit_message_text(quiz_question_text(lv, start_i), reply_markup=quiz_kb(lv, start_i))
         return
@@ -1656,7 +1665,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             return
         data = C.level(lv)
         if i >= len(data["quiz"]):
-            await q.edit_message_text(quiz_result_text(u.id, lv), reply_markup=quiz_done_kb(lv))
+            await q.edit_message_text(quiz_result_text(u.id, lv), reply_markup=quiz_done_kb(lv, quiz_passed(u.id, lv)))
             return
         await q.edit_message_text(quiz_question_text(lv, i), reply_markup=quiz_kb(lv, i))
         return
@@ -1931,13 +1940,15 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await q.edit_message_text("مش فاهم الطلب، جرّب من القائمة.", reply_markup=home_kb())
 
 
-def quiz_done_kb(lv: int) -> InlineKeyboardMarkup:
-    return InlineKeyboardMarkup(
-        [
-            [InlineKeyboardButton("🔁 راجع الدروس", callback_data=f"lv:{lv}")],
-            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
-        ]
-    )
+def quiz_done_kb(lv: int, passed: bool = False) -> InlineKeyboardMarkup:
+    rows = []
+    if passed and lv < C.levels_count():
+        rows.append(
+            [InlineKeyboardButton(f"➡️ المستوى {lv + 1}", callback_data=f"lv:{lv + 1}")]
+        )
+    rows.append([InlineKeyboardButton("🔁 راجع الدروس", callback_data=f"lv:{lv}")])
+    rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
 
 
 def related_target(lv: int, i: int):
