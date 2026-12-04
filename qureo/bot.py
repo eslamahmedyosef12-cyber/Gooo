@@ -1070,6 +1070,20 @@ QUESTION_STARTS = (
 )
 
 
+CODE_HINT_RE = re.compile(
+    r"console\.log|\b(let|const|var|function|return|typeof|for|while)\b\s*[\w\(]|[;{}]\s*$"
+)
+
+
+def looks_like_code(t: str) -> bool:
+    """هل النص اللي الطالب بعته شكله كود JavaScript؟"""
+    t = (t or "").strip()
+    if len(t) < 6:
+        return False
+    hits = len(CODE_HINT_RE.findall(t))
+    return hits >= 1 and (";" in t or "(" in t or "{" in t or "console" in t)
+
+
 def is_question(text: str) -> bool:
     """سؤال حر من الطالب؟ (بنسأل المساعد المحلي بدل ما نسكت)."""
     t = (text or "").strip()
@@ -1128,6 +1142,27 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not context.user_data.get("await_ask"):
         # مستخدم مسجل بيبعت نص عادي (مش في وضع سؤال): منسكتش أبدًا.
         txt = (update.message.text or "").strip()
+        if looks_like_code(txt):
+            st = db.get_student(u.id)
+            lv = max(1, min(int((st or {}).get("last_level") or 1), C.levels_count()))
+            ls = max(1, min(int((st or {}).get("last_lesson") or 1), len(C.level(lv)["lessons"])))
+            ex = lesson_exercises(lv, ls)
+            rows = []
+            for idx, (bi, b) in enumerate(ex[:3]):
+                if b.get("solution"):
+                    rows.append(
+                        [InlineKeyboardButton(
+                            f"✍️ صحّحه على تمرين {idx + 1}",
+                            callback_data=f"lxc:{lv}:{ls}:{idx}",
+                        )]
+                    )
+            rows.append([InlineKeyboardButton("📖 افتح الدرس", callback_data=f"ls:{lv}:{ls}:0")])
+            await update.message.reply_text(
+                "الكود ده شكله كود JavaScript 👀\n"
+                f"عايزني أقارنه بحل تمرين من درسك الحالي (المستوى {lv} · درس {ls})؟",
+                reply_markup=InlineKeyboardMarkup(rows),
+            )
+            return
         if is_question(txt):
             text, kb = assist_answer(txt)
             await update.message.reply_text(text, reply_markup=kb or back_kb())

@@ -328,6 +328,12 @@ def test_assistant():
     check("سجل النشاط بيكتب سطر JSON", '"data": "ls:1:1:0"' in line, line[:80])
     check("سجل النشاط فيه وقت", '"ts"' in line)
 
+    import bot as _b
+
+    check("كود ملصوق بيتمسك", _b.looks_like_code('console.log("hi");'))
+    check("سؤال عربي مش كود", not _b.looks_like_code("ايه هي المصفوفة؟"))
+    check("شكرا مش كود", not _b.looks_like_code("شكرا"))
+
     a = assistant.answer("ازاي اطبع في الكونسول")
     check("الإجابة فيها شرح مباشر مش حوار", "💡" in a.text and "قصة" not in a.text)
     check("الإجابة فيها إشارة للدرس", "المستوى" in a.text)
