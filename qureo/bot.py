@@ -1161,18 +1161,16 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
         )
         return
     db.touch_activity(u.id)
+    # الطالب المسجل بيدخل على المحتوى على طول — مفيش مقدمات ولا قوائم قبل الدرس.
     st = db.get_student(u.id)
-    reg = db.get_registration(u.id)
-    s = C.stats()
-    await update.message.reply_text(
-        f"أهلًا {esc(reg['name'] if reg else (u.first_name or 'يا بطل'))} 👋\n"
-        f"أنا <b>QUREO</b>: شرح كامل لمستويات JavaScript 1–17، تمارين بحلولها، "
-        f"واختبار لكل مستوى ({s.get('lessons', 54)} درس · {s.get('exercises', 160)} تمرين · "
-        f"{s.get('mcq', 57) + s.get('code_q', 50)} سؤال).\n\n"
-        f"آخر حاجة كنت فيها: المستوى {st['last_level'] if st else 1}\n"
-        "اختار من القائمة:",
-        reply_markup=home_kb(),
-    )
+    lv = st["last_level"] if st and st.get("last_level") else 1
+    lv = max(1, min(int(lv), C.levels_count()))
+    ls = st["last_lesson"] if st and st.get("last_lesson") else 1
+    ls = max(1, min(int(ls), len(C.level(lv)["lessons"])))
+    page = st["last_page"] if st and st.get("last_page") else 0
+    db.mark_lesson(u.id, lv, ls)
+    text, kb, _, _ = render_lesson(lv, ls, page)
+    await update.message.reply_text(text, reply_markup=kb)
 
 
 async def cmd_progress(update: Update, context: ContextTypes.DEFAULT_TYPE):
