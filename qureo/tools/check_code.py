@@ -53,7 +53,30 @@ def main() -> int:
                 Path(tmp).unlink(missing_ok=True)
                 if res.returncode != 0:
                     fails.append((path.stem, li, bi, "حل تمرين: " + code.splitlines()[0][:40]))
-    print(f"أمثلة الكود: {total} — حلول التمارين: {ex_total} — أخطاء syntax: {len(fails)}")
+    quiz_total = 0
+    for path in sorted((ROOT / "content" / "levels").glob("*.json")):
+        data = json.loads(path.read_text(encoding="utf-8"))
+        for qi, item in enumerate(data.get("quiz", [])):
+            if item.get("t") != "code":
+                continue
+            ans = item.get("answer") or []
+            if isinstance(ans, str):
+                ans = [ans]
+            code = "\n".join(ans).strip()
+            if not code:
+                continue
+            quiz_total += 1
+            with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as fh:
+                fh.write(code + "\n")
+                tmp = fh.name
+            res = subprocess.run(["node", "--check", tmp], capture_output=True, text=True)
+            Path(tmp).unlink(missing_ok=True)
+            if res.returncode != 0:
+                fails.append((path.stem, qi, -1, "حل سؤال كود: " + code.splitlines()[0][:40]))
+    print(
+        f"أمثلة الكود: {total} — حلول التمارين: {ex_total} — أسئلة الكود: {quiz_total} "
+        f"— أخطاء syntax: {len(fails)}"
+    )
     for f in fails:
         print("  ", f)
     return 1 if fails else 0
