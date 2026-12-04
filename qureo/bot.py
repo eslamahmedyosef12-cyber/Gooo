@@ -1456,15 +1456,22 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 marks = db.exercise_marks(u.id, lv, ls)
             nxt = i + 1
             if nxt >= len(ex):
-                await q.edit_message_text(
-                    practice_summary(u.id, lv, ls),
-                    reply_markup=InlineKeyboardMarkup(
+                rows = [
+                    [InlineKeyboardButton("📖 الدرس", callback_data=f"ls:{lv}:{ls}:0")],
+                    [InlineKeyboardButton("🧠 اختبار المستوى", callback_data=f"quiz:{lv}")],
+                ]
+                if ls < len(C.level(lv)["lessons"]):
+                    rows.insert(
+                        1,
                         [
-                            [InlineKeyboardButton("📖 الدرس", callback_data=f"ls:{lv}:{ls}:0")],
-                            [InlineKeyboardButton("🧠 اختبار المستوى", callback_data=f"quiz:{lv}")],
-                            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
-                        ]
-                    ),
+                            InlineKeyboardButton(
+                                "➡️ الدرس اللي بعده", callback_data=f"ls:{lv}:{ls + 1}:0"
+                            )
+                        ],
+                    )
+                rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+                await q.edit_message_text(
+                    practice_summary(u.id, lv, ls), reply_markup=InlineKeyboardMarkup(rows)
                 )
                 return
             i = nxt
