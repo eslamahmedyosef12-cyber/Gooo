@@ -31,13 +31,14 @@ def type_into(i,text):
     if len(e)>i:
         x,y=center(e[i]);tap_xy(x,y);sh('input','text',text);sh('input','keyevent','4');time.sleep(0.8)
 sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
-tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'ali@test.com'); type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(2)
+tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(5); shot('09_after_register')
 tap_text('المناهج'); shot('10_courses_ordered')
 scroll_to('Python'); tap_text('Python'); shot('11_python_modules'); dump('11_python_modules')
 tap_text('ما البرمجة') or tap_xy(360,500); shot('12_lesson_top'); dump('12_lesson_top')
 for k in range(1,6):
     sh('input','swipe','360','1000','360','350','300'); time.sleep(1)
     shot(f'13_lesson_scroll{k}')
+scroll_to('علّم الدرس',12); tap_text('علّم الدرس'); shot('13z_completed')
 scroll_to('تصحيح الإجابات',3)
 shot('14_quiz_area')
 # open example in editor
