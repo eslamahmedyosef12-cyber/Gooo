@@ -357,6 +357,10 @@ def lesson_kb(lv: int, ls: int, page: int, cards) -> InlineKeyboardMarkup:
             )
     if lesson_exercises(lv, ls):
         rows.append([InlineKeyboardButton("🎯 تدرّب على الدرس", callback_data=f"lx:{lv}:{ls}:0")])
+    if len(cards) > 1:
+        rows.append(
+            [InlineKeyboardButton(f"📄 الدرس كامل ({len(cards)} صفحات مرة واحدة)", callback_data=f"lfull:{lv}:{ls}")]
+        )
     rows.append([InlineKeyboardButton("💬 الحوار الأصلي (اختياري)", callback_data=f"dlg:{lv}:{ls}")])
     rows.append(
         [
@@ -375,6 +379,23 @@ def lesson_header(lv: int, ls: int, page: int, total: int) -> str:
         f"📖 <b>المستوى {lv} · درس {lesson['n']}</b> — {esc(lesson['title'])}\n"
         f"<i>صفحة {page + 1} من {total}</i>"
     )
+
+
+def lesson_full_texts(lv: int, ls: int, limit: int = 3800):
+    """الدرس كله في رسايل قليلة — للطالب اللي عايز يقرأ من غير تنقّل صفحة صفحة."""
+    cards = lesson_cards(lv, ls)
+    head = f"📖 <b>المستوى {lv} · درس {ls}</b> — {esc(C.level(lv)['lessons'][ls - 1]['title'])}"
+    chunks, cur = [], head
+    for card in cards:
+        piece = "\n\n" + card["text"]
+        if len(cur) + len(piece) > limit:
+            chunks.append(cur)
+            cur = piece.strip()
+        else:
+            cur += piece
+    if cur.strip():
+        chunks.append(cur)
+    return chunks
 
 
 def render_lesson(lv: int, ls: int, page: int):
@@ -1464,6 +1485,25 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.edit_message_text("اختار مستوى من القائمة:", reply_markup=home_kb())
             return
         await show_level(q, lv)
+        return
+
+    if key.startswith("lfull:"):
+        try:
+            _, lv, ls = key.split(":")
+            lv, ls = int(lv), int(ls)
+        except ValueError:
+            return
+        if not valid_lv(lv) or not (1 <= ls <= len(C.level(lv)["lessons"])):
+            return
+        db.mark_lesson(u.id, lv, ls)
+        db.set_position(u.id, level=lv, lesson=ls, page=0)
+        chunks = lesson_full_texts(lv, ls)
+        await q.edit_message_text(chunks[0], reply_markup=back_kb(f"ls:{lv}:{ls}:0"))
+        for extra in chunks[1:6]:
+            try:
+                await q.message.reply_text(extra, reply_markup=back_kb(f"ls:{lv}:{ls}:0"))
+            except TelegramError:
+                break
         return
 
     if key.startswith("ls:"):
