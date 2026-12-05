@@ -938,10 +938,12 @@ def start_run(user_id: int, kind: str, level=0):
     else:
         # الاختبار الشامل بيتسحب من المستويات اللي وصلها بس، مش من مستوى 17
         # وهو لسه في 9 (كان بيحطله أسئلة من مستويات مفتوحهاش).
+        # ملاحظة: لو الأسئلة قليلة (طالب لسه في مستوى 1) الاختبار بيقصر بدل ما
+        # يرجع يسأله من مستويات عالية — ده كان بيلغي الإصلاح للطلبة الجدد.
         student = db.get_student(user_id) or {}
         upto = int(student.get("last_level") or 1)
         pool = _mcq_pool(upto=upto)
-        if len(pool) < 5:
+        if not pool:
             upto = C.levels_count()
             pool = _mcq_pool()
         pick = _random.sample(pool, min(20, len(pool)))
@@ -971,7 +973,7 @@ def run_text(run) -> str:
         "quick": "⚡ <b>اختبار سريع</b>",
         "review": "🎯 <b>مراجعة أخطائي</b>",
     }.get(run["kind"], "📝 <b>الاختبار الشامل</b>")
-    if run["kind"] == "exam" and run.get("upto") and run["upto"] < C.levels_count():
+    if run["kind"] == "exam" and run.get("upto", 0) > 1 and run["upto"] < C.levels_count():
         title += f" <i>(من المستوى 1 لـ {run['upto']})</i>"
     head = f"{title} — سؤال {run['pos'] + 1}/{len(run['items'])}"
     sub = f"<i>من المستوى {lv}</i>" if run["kind"] != "exam" else f"<i>المستوى {lv} · سؤال {i + 1}</i>"

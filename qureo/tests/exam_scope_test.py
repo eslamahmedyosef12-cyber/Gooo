@@ -50,7 +50,29 @@ def test_full_course_exam_has_later_levels():
     assert max(seen) > 9, f"الاختبار الشامل مش بيجيب مستويات متقدمة: {sorted(seen)}"
 
 
+def test_new_student_exam_stays_in_level_1():
+    """طالب جديد في مستوى 1 كان بياخد أسئلة من 17 مستوى (الأسئلة القليلة كانت بتلغي الإصلاح)."""
+    set_level(1)
+    run = bot.start_run(UID, "exam")
+    assert run["items"], "الاختبار فاضي"
+    assert set(levels_of(run)) == {1}, f"أسئلة من بره مستواه: {sorted(set(levels_of(run)))}"
+    assert run["upto"] == 1, run["upto"]
+    head = bot.run_text(run)
+    assert "لـ 1" not in head, head[:120]
+
+
+def test_every_level_exam_in_scope():
+    for lv in range(1, C.levels_count() + 1):
+        set_level(lv)
+        for _ in range(2):
+            run = bot.start_run(UID, "exam")
+            assert run["items"], f"اختبار فاضي في مستوى {lv}"
+            assert max(levels_of(run)) <= lv, (lv, sorted(set(levels_of(run))))
+
+
 if __name__ == "__main__":
     test_exam_stays_in_reached_levels()
     test_full_course_exam_has_later_levels()
+    test_new_student_exam_stays_in_level_1()
+    test_every_level_exam_in_scope()
     print("✅ الاختبار الشامل بيسأل من مستواك بس")
