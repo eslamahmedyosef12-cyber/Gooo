@@ -178,6 +178,26 @@ def test_forward_solution_keeps_extra_prompt_lines():
     assert '"codycoins."' in " ".join(prompt), prompt
 
 
+def test_glued_punct_and_quiz_hints():
+    """تعجب/نقطة ملزوقة، مسافة قبل النقطة، وهينتس الاختبار."""
+    import textfix
+    cases = {
+        "أحسنت!يستخدم البرنامج": "أحسنت! يستخدم البرنامج",
+        "الشرط الأول و الشرط الثاني .": "الشرط الأول و الشرط الثاني.",
+        "فسيقوم بتقريبه ويعيد .5": "فسيقوم بتقريبه ويعيد 5.",
+        "ضع القيم: 150 ,100": "ضع القيم: 150,100",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    # مفيش هينت فيه مسافة زيادة أو علامة ترقيم سايبة مسافة قبلها
+    for n in range(1, content.levels_count() + 1):
+        for qi, q in enumerate(content.level(n).get("quiz") or []):
+            h = q.get("hint") or ""
+            assert "  " not in h, (n, qi, h)
+            assert not re.search(r"\s[.,!?؟،]", h), (n, qi, h)
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -187,4 +207,5 @@ if __name__ == "__main__":
     test_given_code_not_reversed()
     test_no_glued_words()
     test_no_glued_scripts()
+    test_glued_punct_and_quiz_hints()
     print("✅ تصحيحات النص شغالة")

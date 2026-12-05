@@ -124,6 +124,8 @@ def level(n: int) -> dict:
             q["given"] = list(ov["given"])
         if isinstance(ov.get("answer"), int):
             q["answer"] = ov["answer"]
+        if ov.get("hint"):
+            q["hint"] = ov["hint"]
     ans = quiz_answer_fixes()
     if ans:
         for qi, q in enumerate(data.get("quiz", [])):
@@ -135,6 +137,8 @@ def level(n: int) -> dict:
             q["q"] = textfix.clean(q["q"])
         if q.get("why"):
             q["why"] = textfix.clean(q["why"])
+        if q.get("hint"):
+            q["hint"] = textfix.clean(q["hint"])
         if q.get("options"):
             q["options"] = textfix.clean_list(q["options"])
     return data
