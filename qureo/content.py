@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 """طبقة المحتوى: تحميل المستويات عند الطلب فقط (مش كل المذكرة في الذاكرة)."""
 import json
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -91,6 +92,9 @@ def level(n: int) -> dict:
             elif b.get("t") == "media":
                 if b.get("label"):
                     b["label"] = textfix.clean_text(b["label"])
+        lesson["blocks"] = [
+            b for b in blocks if not (b.get("t") == "say" and _JUNK_SAY.match(b.get("text") or ""))
+        ]
     for qi, q in enumerate(data.get("quiz", [])):
         ov = tf.get("quiz", {}).get(f"{int(n)}:{qi}")
         if not ov:
@@ -117,6 +121,11 @@ def level(n: int) -> dict:
         if q.get("options"):
             q["options"] = textfix.clean_list(q["options"])
     return data
+
+
+# بلوكات "say" اللي فيها قوس قافل لوحده (} أو } }) بقت من بقايا استخراج الـPDF:
+# بتظهر للطالب كصفحة معناها صفر، فبنشيلها وهي بتتحمّل.
+_JUNK_SAY = re.compile(r"^[\s}{)(\[\];,.]*$")
 
 
 @lru_cache(maxsize=1)

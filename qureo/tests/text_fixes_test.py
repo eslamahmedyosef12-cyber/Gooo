@@ -122,6 +122,18 @@ def test_no_glued_scripts():
     assert not bad, f"نص ملزوق: {bad[:5]}"
 
 
+def test_no_junk_say_pages():
+    """مفيش صفحة شرح فيها قوس قافل لوحده (} / } }) — كانت بتطلع من تكسير الـPDF."""
+    junk = re.compile(r"^[\s}{)(\[\];,.]*$")
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for lesson in content.level(n)["lessons"]:
+            for i, b in enumerate(lesson.get("blocks") or []):
+                if b.get("t") == "say" and junk.match(b.get("text") or ""):
+                    bad.append((n, lesson["n"], i, b.get("text")))
+    assert not bad, f"صفحات فاضية: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
