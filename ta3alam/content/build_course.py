@@ -15,6 +15,9 @@ def load(f):
 META=load(os.path.join(cdir,'meta.py')).META
 L={}
 for f in sorted(glob.glob(os.path.join(cdir,'lessons_*.py'))): L.update(load(f).L)
+WALK_OVERLAY={}
+for _f in sorted(glob.glob(os.path.join(cdir,'walk_*.py'))):
+    WALK_OVERLAY.update(load(_f).W)
 J0={'python':109,'typescript':101,'c':103,'cpp':105,'java':91,'csharp':51,'dart':90,'kotlin':111,'php':98,'go':107,'rust':108,'sql':82,'javascript':102,'ruby':72,'lua':64,'bash':46,'swift':83,'r':99,'perl':85,'scala':81,'haskell':61}
 def judge0(lang,code):
     import base64
@@ -62,7 +65,7 @@ def _run_raw(lang,code):
     raise SystemExit('no runner for '+lang)
 class P(HTMLParser):
     def __init__(s): super().__init__(); s.stack=[]; s.err=None
-    VOID={'meta','br','img','input','link','hr'}
+    VOID={'meta','br','img','input','link','hr','source','track','wbr','area','base','col','embed','param'}
     def handle_starttag(s,t,a):
         if t not in s.VOID: s.stack.append(t)
     def handle_endtag(s,t):
@@ -88,7 +91,7 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
         c=L[lid]; exs=[]
         for _ex in c['examples']:
             t,code=_ex[0],_ex[1]
-            _walk=_ex[2] if len(_ex)>2 else []
+            _walk=_ex[2] if len(_ex)>2 else (WALK_OVERLAY.get(lid,{}).get(len(exs)) or [])
             if lang in('html','css'):
                 rc,out=check_markup(lang,code); exp=c.get('shows',{}).get(t,'تظهر النتيجة في المعاينة داخل المحرر.')
             else:

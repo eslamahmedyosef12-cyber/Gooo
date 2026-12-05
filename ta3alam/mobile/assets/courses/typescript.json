@@ -49,7 +49,32 @@
        "title": "أنواع أساسية",
        "language": "TypeScript",
        "code": "const userName: string = 'Sara';\nlet age: number = 20;\nconst isStudent: boolean = true;\nlet score = 95; // TypeScript تستنتج number\nscore = score + 5;\nconsole.log(`${userName} عمرها ${age}، الدرجة ${score}، طالبة؟ ${isStudent}`);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "const userName: string = 'Sara';",
+         "explain": "const معناها ثابت، و userName اسم المتغير. الجزء الجديد في TypeScript هو : string — النقطتين بعد الاسم معناها (نوعه كذا)، فبنقول إن القيمة نص. لو حطيت رقم هيرفض المترجم."
+        },
+        {
+         "line": "let age: number = 20;",
+         "explain": "let معناها متغير بيتغير، و : number معناها النوع رقم (صحيح أو عشري، كله number). 20 قيمة."
+        },
+        {
+         "line": "const isStudent: boolean = true;",
+         "explain": ": boolean معناها النوع منطقي، وقيمه بس true أو false. isStudent معناها (هل طالب؟)."
+        },
+        {
+         "line": "let score = 95; // TypeScript تستنتج number",
+         "explain": "هنا مش كتبنا نوع. TypeScript بتستنتج النوع من القيمة، فبتعتبره number تلقائيًا. الاستنتاج ده اسمه type inference، وهو اللي بيخلي الكود مختصر وآمن في نفس الوقت."
+        },
+        {
+         "line": "score = score + 5;",
+         "explain": "بنغير القيمة لـ100. مسموح لأن score متغير بـlet. لو حاولت تحط نص في score، المترجم هيرفض قبل ما الكود يشتغل أصلاً."
+        },
+        {
+         "line": "console.log(`${userName} عمرها ${age}، الدرجة ${score}، طالبة؟ ${isStudent}`);",
+         "explain": "نص بـbacktick فيه ${ } بيحط قيم المتغيرات جوه النص. الناتج: Sara عمرها 20، الدرجة 100، طالبة؟ true."
+        }
+       ],
        "expected_result": "الناتج:\nSara عمرها 20، الدرجة 100، طالبة؟ true"
       }
      ],
@@ -67,6 +92,7 @@
       "tasks": [
        "عرّف متغير price من نوع number وtitle من نوع string واطبع جملة فيهم."
       ],
+      "starter_code": "// اكتب هنا\n",
       "starter_exercise": "عرّف متغير price من نوع number وtitle من نوع string واطبع جملة فيهم.\n\nكود البداية:\n// اكتب هنا\n",
       "solution": "const title: string = 'كتاب';\nconst price: number = 120;\nconsole.log(`${title} سعره ${price} جنيه`);",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -138,6 +164,11 @@
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
       },
       {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
        "term": "let",
        "read": "لِت",
        "meaning": "معناها: اعمل متغير جديد (في جافاسكريبت)."
@@ -161,6 +192,11 @@
        "term": "true",
        "read": "تْرُو",
        "meaning": "معناها: صح."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
       }
      ]
     },
@@ -203,7 +239,64 @@
        "title": "دوال بأنواع",
        "language": "TypeScript",
        "code": "function add(a: number, b: number): number {\n  return a + b;\n}\nfunction greet(name: string, title?: string): string {\n  return title ? `${title} ${name}` : `أهلاً ${name}`;\n}\nfunction log(msg: string): void {\n  console.log(msg);\n}\nconst double = (n: number): number => n * 2;\nlog(String(add(2, 3)));\nlog(greet('سارة'));\nlog(greet('أحمد', 'د.'));\nlog(String(double(21)));",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "function add(a: number, b: number): number {",
+         "explain": "دالة جمع: البارامترات بأنواعها، والنقطتين اللي بعد القوس : number معناها (الدالة هترجع رقم). لو رجّعت نص، المترجم هيرفض."
+        },
+        {
+         "line": "  return a + b;",
+         "explain": "بترجع مجموع الرقمين. المترجم عارف إن a و b أرقام، فمش هيسمح بجمعهم مع نص بالغلط."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function greet(name: string, title?: string): string {",
+         "explain": "دالة ترحيب. علامة ? بعد اسم البارامتر معناها (اختياري)، يعني ممكن تبعت title وممكن تسيبه. الدالة بترجع نص."
+        },
+        {
+         "line": "  return title ? `${title} ${name}` : `أهلاً ${name}`;",
+         "explain": "صيغة الشرط المختصر: لو title موجود استخدم الأول، وإلا استخدم التاني. الناتج إما (د. أحمد) أو (أهلاً سارة)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function log(msg: string): void {",
+         "explain": ": void معناها (الدالة دي مش بترجع أي قيمة)، وبتطبع بس. ده بيوضح نية الكود للقارئ وللمترجم."
+        },
+        {
+         "line": "  console.log(msg);",
+         "explain": "بنطبع الرسالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const double = (n: number): number => n * 2;",
+         "explain": "دالة سهمية بنوع للبارامتر ونوع للإرجاع. double معناها (ضاعف)، فبترجع الرقم × 2."
+        },
+        {
+         "line": "log(String(add(2, 3)));",
+         "explain": "String بتحول الناتج الرقمي لنص، لأن log بتاخد نص. الناتج 5. الأقواس الداخلية بتتحسب الأول."
+        },
+        {
+         "line": "log(greet('سارة'));",
+         "explain": "بعتنا الاسم بس، فـ title مش موجود، فالناتج: أهلاً سارة."
+        },
+        {
+         "line": "log(greet('أحمد', 'د.'));",
+         "explain": "بعتنا الاتنين، فالناتج: د. أحمد. لاحظ إن البارامتر الاختياري هو الأخير في الترتيب."
+        },
+        {
+         "line": "log(String(double(21)));",
+         "explain": "بنضاعف 21 فالناتج 42، وبنحوله لنص للطباعة."
+        }
+       ],
        "expected_result": "الناتج:\n5\nأهلاً سارة\nد. أحمد\n42"
       }
      ],
@@ -221,6 +314,7 @@
       "tasks": [
        "اكتب دالة area(width: number, height: number): number وارجع المساحة، واطبعها."
       ],
+      "starter_code": "",
       "starter_exercise": "اكتب دالة area(width: number, height: number): number وارجع المساحة، واطبعها.\n\nكود البداية:\n",
       "solution": "function area(width: number, height: number): number {\n  return width * height;\n}\nconsole.log(area(4, 5));",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -290,6 +384,11 @@
        "term": "console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
       },
       {
        "term": "double",
@@ -387,7 +486,68 @@
        "title": "interface وextends",
        "language": "TypeScript",
        "code": "interface User {\n  readonly id: number;\n  name: string;\n  email?: string;\n}\ninterface Admin extends User {\n  permissions: string[];\n}\nconst u: User = { id: 1, name: 'سارة' };\nconst a: Admin = { id: 2, name: 'كريم', email: 'k@x.com', permissions: ['delete', 'edit'] };\nfunction describe(user: User): string {\n  return `#${user.id} ${user.name}${user.email ? ' <' + user.email + '>' : ''}`;\n}\nconsole.log(describe(u));\nconsole.log(describe(a), a.permissions.join(','));",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "interface User {",
+         "explain": "interface (تُقرأ: إنترفيس) معناها (واجهة/عقد): بنوصف شكل الكائن، إيه المفاتيح وأنواعها. مش كود بيتنفذ، هو عقد بيتأكد منه المترجم."
+        },
+        {
+         "line": "  readonly id: number;",
+         "explain": "readonly معناها (للقراءة بس): القيمة بتتحدد مرة ومينفعش تتغير بعد كده. حماية مهمة للـid."
+        },
+        {
+         "line": "  name: string;",
+         "explain": "الاسم نص، وإجباري."
+        },
+        {
+         "line": "  email?: string;",
+         "explain": "علامة ? معناها اختياري: ممكن الكائن يكون فيه إيميل وممكن لأ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "interface Admin extends User {",
+         "explain": "extends معناها (بيرث من): الأدمن عنده كل خصائص المستخدم وزيادة. ده بيوفر تكرار الأكواد."
+        },
+        {
+         "line": "  permissions: string[];",
+         "explain": "مصفوفة نصوص للصلاحيات (string[] معناها قائمة نصوص)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا واجهة الأدمن."
+        },
+        {
+         "line": "const u: User = { id: 1, name: 'سارة' };",
+         "explain": "كائن مطابق للواجهة: فيه id و name، ومفيش email لأن اختياري. لو نسيت name، المترجم هيرفض."
+        },
+        {
+         "line": "const a: Admin = { id: 2, name: 'كريم', email: 'k@x.com', permissions: ['delete', 'edit'] };",
+         "explain": "كائن أدمن فيه كل خصائص المستخدم + الصلاحيات."
+        },
+        {
+         "line": "function describe(user: User): string {",
+         "explain": "دالة بتاخد أي User (أو Admin، لأنه بيرث منه) وبترجع نص."
+        },
+        {
+         "line": "  return `#${user.id} ${user.name}${user.email ? ' <' + user.email + '>' : ''}`;",
+         "explain": "بتبني نص: رقم واسم، ولو فيه إيميل بتضيفه بين < >، وإلا بتضيف نص فاضي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "console.log(describe(u));",
+         "explain": "الناتج: #1 سارة (بدون إيميل)."
+        },
+        {
+         "line": "console.log(describe(a), a.permissions.join(','));",
+         "explain": "الناتج: #2 كريم <k@x.com> ثم الصلاحيات مفصولة بفاصلة: delete,edit."
+        }
+       ],
        "expected_result": "الناتج:\n#1 سارة\n#2 كريم <k@x.com> delete,edit"
       }
      ],
@@ -405,6 +565,7 @@
       "tasks": [
        "اعمل interface Product فيه name وprice واكتب دالة تطبع المنتج."
       ],
+      "starter_code": "",
       "starter_exercise": "اعمل interface Product فيه name وprice واكتب دالة تطبع المنتج.\n\nكود البداية:\n",
       "solution": "interface Product {\n  name: string;\n  price: number;\n}\nfunction show(p: Product): string {\n  return `${p.name}: ${p.price}`;\n}\nconsole.log(show({ name: 'قلم', price: 5 }));",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -471,6 +632,11 @@
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
       },
       {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
        "term": "extends",
        "read": "إِكْسْتِنْدز",
        "meaning": "معناها: يمتد/يورث من كلاس تاني."
@@ -479,6 +645,11 @@
        "term": "from",
        "read": "فْرُوم",
        "meaning": "معناها: من. بتحدد مصدر الاستيراد."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
       },
       {
        "term": "implements",
@@ -567,7 +738,60 @@
        "title": "union وliteral وtuple",
        "language": "TypeScript",
        "code": "type Size = 'S' | 'M' | 'L';\ntype Id = string | number;\nfunction price(size: Size): number {\n  return size === 'S' ? 10 : size === 'M' ? 15 : 20;\n}\nfunction show(id: Id): string {\n  return typeof id === 'number' ? `رقم ${id}` : `كود ${id.toUpperCase()}`;\n}\nconst point: [number, number] = [3, 4];\nconst names: string[] = ['أحمد', 'سارة'];\nenum Color { Red, Green, Blue }\nconsole.log(price('M'), show(7), show('ab'));\nconsole.log(point[0] + point[1], names.length, Color[Color.Green], Color.Blue);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "type Size = 'S' | 'M' | 'L';",
+         "explain": "type معناها (عرّف نوع). العلامة | معناها (أو)، فالقيمة المسموحة واحدة من التلاتة بس. ده اسمه literal types: قيم محددة حرفيًا بدل أي نص."
+        },
+        {
+         "line": "type Id = string | number;",
+         "explain": "نوع يقبل نص أو رقم (union). مفيد لما السيرفر بيرجع رقم أو كود نصي."
+        },
+        {
+         "line": "function price(size: Size): number {",
+         "explain": "دالة بتحسب السعر، وبتقبل المقاسات التلاتة بس."
+        },
+        {
+         "line": "  return size === 'S' ? 10 : size === 'M' ? 15 : 20;",
+         "explain": "شروط مختصرة متداخلة: S بـ10، M بـ15، والباقي (L) بـ20."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function show(id: Id): string {",
+         "explain": "دالة بتتعامل مع نوعين: نص أو رقم."
+        },
+        {
+         "line": "  return typeof id === 'number' ? `رقم ${id}` : `كود ${id.toUpperCase()}`;",
+         "explain": "typeof بتفحص النوع وقت التشغيل. لو رقم بنطبع رقم، وإلا فبيكون نص ونستخدم toUpperCase (حروف كبيرة). الفحص ده اسمه narrowing (تضييق النوع)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const point: [number, number] = [3, 4];",
+         "explain": "tuple (تُقرأ: تابل) معناها مصفوفة بعدد عناصر ونوع محددين: رقمين بس. مفيدة للإحداثيات."
+        },
+        {
+         "line": "const names: string[] = ['أحمد', 'سارة'];",
+         "explain": "مصفوفة نصوص، و string[] معناها (قائمة من نصوص)."
+        },
+        {
+         "line": "enum Color { Red, Green, Blue }",
+         "explain": "enum (تُقرأ: إنم) معناها تعداد: مجموعة قيم ثابتة بأسماء. القيم بتبدأ من 0 تلقائيًا (Red=0 و Green=1 و Blue=2)."
+        },
+        {
+         "line": "console.log(price('M'), show(7), show('ab'));",
+         "explain": "الناتج: 15 رقم 7 كود AB. لاحظ إن price('X') كان هيرفضه المترجم."
+        },
+        {
+         "line": "console.log(point[0] + point[1], names.length, Color[Color.Green], Color.Blue);",
+         "explain": "3 + 4 = 7، وعدد الأسماء 2، و Color[1] بيرجع الاسم Green، و Color.Blue بيرجع رقمه 2. الناتج: 7 2 Green 2."
+        }
+       ],
        "expected_result": "الناتج:\n15 رقم 7 كود AB\n7 2 Green 2"
       }
      ],
@@ -585,6 +809,7 @@
       "tasks": [
        "اعمل type Status = 'open' | 'closed' ودالة label بترجع نص عربي لكل حالة."
       ],
+      "starter_code": "",
       "starter_exercise": "اعمل type Status = 'open' | 'closed' ودالة label بترجع نص عربي لكل حالة.\n\nكود البداية:\n",
       "solution": "type Status = 'open' | 'closed';\nfunction label(s: Status): string {\n  return s === 'open' ? 'مفتوح' : 'مغلق';\n}\nconsole.log(label('open'), label('closed'));",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -656,9 +881,19 @@
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
       },
       {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
        "term": "enum",
        "read": "إِينَم",
        "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
       },
       {
        "term": "interface",
@@ -756,7 +991,80 @@
        "title": "حساب بنكي",
        "language": "TypeScript",
        "code": "interface BankAccount {\n  deposit(n: number): void;\n  balance(): number;\n}\nclass Bank implements BankAccount {\n  private _balance = 0;\n  constructor(public owner: string) {}\n  balance(): number { return this._balance; }\n  deposit(n: number): void {\n    if (n <= 0) throw new Error('المبلغ لازم يكون موجب');\n    this._balance += n;\n  }\n}\nconst acc = new Bank('سارة');\nacc.deposit(100);\nacc.deposit(50);\nconsole.log(acc.owner, acc.balance());\ntry { acc.deposit(-5); } catch (e) { console.log((e as Error).message); }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "interface BankAccount {",
+         "explain": "واجهة (عقد) بتوصف أي حساب بنكي: لازم يكون فيه إيداع وقراءة رصيد. أي كلاس بيلتزم بيها لازم ينفذ الدالتين."
+        },
+        {
+         "line": "  deposit(n: number): void;",
+         "explain": "deposit (تُقرأ: ديبوزت) معناها (إيداع). بتاخد رقم ومش بترجع حاجة (void)."
+        },
+        {
+         "line": "  balance(): number;",
+         "explain": "balance (تُقرأ: بالانس) معناها (الرصيد). بترجع رقم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "class Bank implements BankAccount {",
+         "explain": "implements معناها (يلتزم بـ): الكلاس ده لازم ينفذ كل حاجة في الواجهة، وإلا المترجم يرفض."
+        },
+        {
+         "line": "  private _balance = 0;",
+         "explain": "private معناها (خاص بالكلاس): مينفعش حد من بره يقراه أو يعدله مباشرة، فمحدش يقدر يزود رصيده بنفسه. بيبدأ من صفر."
+        },
+        {
+         "line": "  constructor(public owner: string) {}",
+         "explain": "public معناها (عام) — في البارامتر بتعمل حاجتين: تعرّف خاصية owner وتخزن القيمة فيها تلقائيًا. اختصار شائع في TypeScript."
+        },
+        {
+         "line": "  balance(): number { return this._balance; }",
+         "explain": "دالة بترجع الرصيد الحالي. this معناها (الكائن نفسه)."
+        },
+        {
+         "line": "  deposit(n: number): void {",
+         "explain": "دالة الإيداع."
+        },
+        {
+         "line": "    if (n <= 0) throw new Error('المبلغ لازم يكون موجب');",
+         "explain": "بنرفض الإيداع الصفر أو السالب برمي خطأ. الحماية دي جوه الكلاس، فمفيش طريقة تلتف حولها."
+        },
+        {
+         "line": "    this._balance += n;",
+         "explain": "بنزود الرصيد بالمبلغ. التعديل بيحصل جوه الكلاس بس، وده معنى التغليف (encapsulation)."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا deposit."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "const acc = new Bank('سارة');",
+         "explain": "بننشئ حساب باسم سارة. new معناها (اعمل كائن جديد من الكلاس)."
+        },
+        {
+         "line": "acc.deposit(100);",
+         "explain": "إيداع 100، الرصيد بقى 100."
+        },
+        {
+         "line": "acc.deposit(50);",
+         "explain": "إيداع 50، الرصيد بقى 150."
+        },
+        {
+         "line": "console.log(acc.owner, acc.balance());",
+         "explain": "بنطبع صاحب الحساب والرصيد: سارة 150."
+        },
+        {
+         "line": "try { acc.deposit(-5); } catch (e) { console.log((e as Error).message); }",
+         "explain": "بنحاول نودع سالب في jurّح خطأ. as Error معناها (اعتبر الخطأ من نوع Error) عشان نقدر نقرا message. الناتج: المبلغ لازم يكون موجب."
+        }
+       ],
        "expected_result": "الناتج:\nسارة 150\nالمبلغ لازم يكون موجب"
       }
      ],
@@ -774,6 +1082,7 @@
       "tasks": [
        "اعمل كلاس Counter فيه private count وincrement ودالة value."
       ],
+      "starter_code": "",
       "starter_exercise": "اعمل كلاس Counter فيه private count وincrement ودالة value.\n\nكود البداية:\n",
       "solution": "class Counter {\n  private count = 0;\n  increment(): void { this.count++; }\n  value(): number { return this.count; }\n}\nconst c = new Counter();\nc.increment();\nc.increment();\nconsole.log(c.value());",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -858,6 +1167,11 @@
        "term": "console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
       },
       {
        "term": "count",
@@ -950,6 +1264,11 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
+       "term": "try",
+       "read": "تْرَاي",
+       "meaning": "معناها: جرّب. بنحط فيها الكود اللي ممكن يغلط."
+      },
+      {
        "term": "value",
        "read": "فَالْيُو",
        "meaning": "معناها: قيمة."
@@ -1000,7 +1319,76 @@
        "title": "دوال وكلاس generic",
        "language": "TypeScript",
        "code": "function first<T>(items: T[]): T | undefined {\n  return items[0];\n}\nfunction longest<T extends { length: number }>(a: T, b: T): T {\n  return a.length >= b.length ? a : b;\n}\nclass Stack<T> {\n  private items: T[] = [];\n  push(x: T): void { this.items.push(x); }\n  pop(): T | undefined { return this.items.pop(); }\n  size(): number { return this.items.length; }\n}\nconsole.log(first([10, 20]), first(['a', 'b']), first([]));\nconsole.log(longest('abc', 'de'), longest([1, 2], [3]));\nconst s = new Stack<number>();\ns.push(1); s.push(2);\nconsole.log(s.pop(), s.size());",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "function first<T>(items: T[]): T | undefined {",
+         "explain": "Generics (تُقرأ: جينيريكس): الحرف T بين <> هو (نوع مؤقت) بيتحدد وقت الاستخدام. فالدالة دي بتشتغل مع أي نوع، وبترجع عنصر من نفس النوع أو undefined لو المصفوفة فاضية."
+        },
+        {
+         "line": "  return items[0];",
+         "explain": "بنرجع أول عنصر. لو المصفوفة فاضية بيرجع undefined، عشان كده النوع فيه | undefined."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function longest<T extends { length: number }>(a: T, b: T): T {",
+         "explain": "T extends { length: number } معناها (أي نوع بس بشرط يكون عنده طول)، فبتشتغل مع النصوص والمصفوفات ومش بتشتغل مع الأرقام."
+        },
+        {
+         "line": "  return a.length >= b.length ? a : b;",
+         "explain": "بترجع الأطول. لو الطولين متساويين بترجع الأول."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "class Stack<T> {",
+         "explain": "كلاس generic: كومة (Stack) بتخزن أي نوع. نفس الكلاس يشتغل مع أرقام أو نصوص من غير ما تكرره."
+        },
+        {
+         "line": "  private items: T[] = [];",
+         "explain": "المخزن الداخلي خاص (private) ومصفوفة من النوع T، وبيبدأ فاضي."
+        },
+        {
+         "line": "  push(x: T): void { this.items.push(x); }",
+         "explain": "push معناها (حط فوق): بتضيف عنصر في نهاية المصفوفة."
+        },
+        {
+         "line": "  pop(): T | undefined { return this.items.pop(); }",
+         "explain": "pop معناها (شيل اللي فوق): بتشيل آخر عنصر وبترجعه. لو فاضية بترجع undefined."
+        },
+        {
+         "line": "  size(): number { return this.items.length; }",
+         "explain": "عدد العناصر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "console.log(first([10, 20]), first(['a', 'b']), first([]));",
+         "explain": "نفس الدالة اشتغلت مع أرقام ونصوص ومصفوفة فاضية: 10 a undefined."
+        },
+        {
+         "line": "console.log(longest('abc', 'de'), longest([1, 2], [3]));",
+         "explain": "الأطول نص abc، والأطول مصفوفة [1, 2]. الدالة واحدة، والنوع بيتحدد لوحده."
+        },
+        {
+         "line": "const s = new Stack<number>();",
+         "explain": "بننشئ كومة مخصصة للأرقام. لو حاولت تحط نص، المترجم هيرفض."
+        },
+        {
+         "line": "s.push(1); s.push(2);",
+         "explain": "بنحط 1 و 2."
+        },
+        {
+         "line": "console.log(s.pop(), s.size());",
+         "explain": "بنشيل الأخير فيرجع 2، ويفضل عنصر واحد فالحجم 1. الناتج: 2 1."
+        }
+       ],
        "expected_result": "الناتج:\n10 a undefined\nabc [ 1, 2 ]\n2 1"
       }
      ],
@@ -1018,6 +1406,7 @@
       "tasks": [
        "اكتب دالة generic اسمها last بترجع آخر عنصر."
       ],
+      "starter_code": "",
       "starter_exercise": "اكتب دالة generic اسمها last بترجع آخر عنصر.\n\nكود البداية:\n",
       "solution": "function last<T>(items: T[]): T | undefined {\n  return items[items.length - 1];\n}\nconsole.log(last([1, 2, 3]), last(['x', 'y']));",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1084,9 +1473,19 @@
        "meaning": "معناها: باسم/كـ. بتدّي اسم مختصر."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
       },
       {
        "term": "extends",
@@ -1215,7 +1614,72 @@
        "title": "تضييق وأدوات",
        "language": "TypeScript",
        "code": "type Shape =\n  | { kind: 'circle'; r: number }\n  | { kind: 'rect'; w: number; h: number };\nfunction area(s: Shape): number {\n  switch (s.kind) {\n    case 'circle': return Math.round(Math.PI * s.r ** 2);\n    case 'rect': return s.w * s.h;\n  }\n}\ninterface User { id: number; name: string; email: string }\nconst patch: Partial<User> = { name: 'جديد' };\nconst card: Pick<User, 'id' | 'name'> = { id: 1, name: 'سارة' };\nconst noEmail: Omit<User, 'email'> = { id: 2, name: 'كريم' };\nconst prices: Record<string, number> = { قلم: 5, كراس: 12 };\nconsole.log(area({ kind: 'circle', r: 2 }), area({ kind: 'rect', w: 3, h: 4 }));\nconsole.log(patch, card, noEmail, prices['كراس']);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "type Shape =",
+         "explain": "بنعرّف نوع الشكل، وهيكون واحد من احتمالين."
+        },
+        {
+         "line": "  | { kind: 'circle'; r: number }",
+         "explain": "دائرة: نوعها circle ونصف القطر r رقم."
+        },
+        {
+         "line": "  | { kind: 'rect'; w: number; h: number };",
+         "explain": "مستطيل: نوعه rect وفيه عرض w وارتفاع h. المفتاح kind هو المميز اللي بيفرق بينهم، وده اسمه discriminated union."
+        },
+        {
+         "line": "function area(s: Shape): number {",
+         "explain": "دالة بتحسب المساحة لأي شكل."
+        },
+        {
+         "line": "  switch (s.kind) {",
+         "explain": "بنفحص المميز kind، فيعرف المترجم جوه كل حالة إيه الخصائص المتاحة."
+        },
+        {
+         "line": "    case 'circle': return Math.round(Math.PI * s.r ** 2);",
+         "explain": "مساحة الدائرة = ط × نق². العلامة ** معناها أس. Math.round بتقرّب لأقرب صحيح. عند r=2 الناتج 13."
+        },
+        {
+         "line": "    case 'rect': return s.w * s.h;",
+         "explain": "مساحة المستطيل = العرض × الارتفاع = 12."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "interface User { id: number; name: string; email: string }",
+         "explain": "واجهة مستخدم بثلاث خصائص إجبارية."
+        },
+        {
+         "line": "const patch: Partial<User> = { name: 'جديد' };",
+         "explain": "Partial (تُقرأ: بارشال) معناها (جزء): بتحول كل الخصائص لاختيارية، فممكن نبعت الاسم بس زي حالة التعديل الجزئي."
+        },
+        {
+         "line": "const card: Pick<User, 'id' | 'name'> = { id: 1, name: 'سارة' };",
+         "explain": "Pick معناها (اختار): نوع فيه الخصائص المذكورة بس، مناسب لكارت العرض المختصر."
+        },
+        {
+         "line": "const noEmail: Omit<User, 'email'> = { id: 2, name: 'كريم' };",
+         "explain": "Omit معناها (استبعد): كل الخصائص ما عدا email."
+        },
+        {
+         "line": "const prices: Record<string, number> = { قلم: 5, كراس: 12 };",
+         "explain": "Record معناها (سجل): كائن مفاتيحه نصوص وقيمه أرقام. زي قاموس أسعار."
+        },
+        {
+         "line": "console.log(area({ kind: 'circle', r: 2 }), area({ kind: 'rect', w: 3, h: 4 }));",
+         "explain": "الناتج: 13 12. لاحظ إن أي شكل ناقص خصائصه هيرفضه المترجم قبل التشغيل."
+        },
+        {
+         "line": "console.log(patch, card, noEmail, prices['كراس']);",
+         "explain": "بنطبع الأنواع الأربعة، وسعر الكراس 12."
+        }
+       ],
        "expected_result": "الناتج:\n13 12\n{ name: 'جديد' } { id: 1, name: 'سارة' } { id: 2, name: 'كريم' } 12"
       }
      ],
@@ -1233,6 +1697,7 @@
       "tasks": [
        "اعمل Pick من interface Product يشمل name فقط."
       ],
+      "starter_code": "",
       "starter_exercise": "اعمل Pick من interface Product يشمل name فقط.\n\nكود البداية:\n",
       "solution": "interface Product { id: number; name: string; price: number }\nconst p: Pick<Product, 'name'> = { name: 'قلم' };\nconsole.log(p);",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1309,9 +1774,19 @@
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
       },
       {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
        "term": "enum",
        "read": "إِينَم",
        "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
       },
       {
        "term": "in",
@@ -1405,7 +1880,412 @@
        "title": "Task Engine",
        "language": "TypeScript",
        "code": "// مشروع: محرك إدارة مهام (Task Engine) بأنواع صارمة\ntype Priority = 'low' | 'medium' | 'high';\ntype Status = 'todo' | 'doing' | 'done';\n\ninterface Task {\n  readonly id: number;\n  title: string;\n  priority: Priority;\n  status: Status;\n  tags: string[];\n  estimate: number; // ساعات\n}\n\ntype Result<T> = { ok: true; value: T } | { ok: false; error: string };\n\ntype AppEvent =\n  | { type: 'added'; task: Task }\n  | { type: 'moved'; id: number; from: Status; to: Status }\n  | { type: 'removed'; id: number };\n\nclass Emitter<E> {\n  private handlers: ((e: E) => void)[] = [];\n  on(h: (e: E) => void): void { this.handlers.push(h); }\n  emit(e: E): void { this.handlers.forEach(h => h(e)); }\n}\n\nclass TaskStore {\n  private tasks: { [id: number]: Task } = {};\n  private all(): Task[] {\n    return Object.keys(this.tasks).map(k => this.tasks[Number(k)]);\n  }\n  private nextId = 1;\n  readonly events = new Emitter<AppEvent>();\n\n  add(input: Omit<Task, 'id' | 'status'>): Result<Task> {\n    if (input.title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };\n    if (input.estimate <= 0) return { ok: false, error: 'التقدير لازم يكون موجب' };\n    const task: Task = { id: this.nextId++, title: input.title, priority: input.priority, status: 'todo', tags: input.tags, estimate: input.estimate };\n    this.tasks[task.id] = task;\n    this.events.emit({ type: 'added', task });\n    return { ok: true, value: task };\n  }\n\n  move(id: number, to: Status): Result<Task> {\n    const t = this.tasks[id];\n    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };\n    const order: Status[] = ['todo', 'doing', 'done'];\n    if (order.indexOf(to) < order.indexOf(t.status)) return { ok: false, error: 'مينفعش ترجع لمرحلة أقدم' };\n    const from = t.status;\n    t.status = to;\n    this.events.emit({ type: 'moved', id, from, to });\n    return { ok: true, value: t };\n  }\n\n  remove(id: number): boolean {\n    const ok = id in this.tasks;\n    if (ok) {\n      delete this.tasks[id];\n      this.events.emit({ type: 'removed', id });\n    }\n    return ok;\n  }\n\n  query(filter: Partial<Pick<Task, 'status' | 'priority'>> = {}, sortBy: 'estimate' | 'title' = 'title'): Task[] {\n    return this.all()\n      .filter(t => (filter.status ? t.status === filter.status : true) && (filter.priority ? t.priority === filter.priority : true))\n      .sort((a, b) => (sortBy === 'estimate' ? a.estimate - b.estimate : a.title.localeCompare(b.title)));\n  }\n\n  stats(): Record<Status, number> & { hoursLeft: number } {\n    const base = { todo: 0, doing: 0, done: 0 };\n    let hoursLeft = 0;\n    this.all().forEach(t => {\n      base[t.status]++;\n      if (t.status !== 'done') hoursLeft += t.estimate;\n    });\n    return { todo: base.todo, doing: base.doing, done: base.done, hoursLeft: hoursLeft };\n  }\n}\n\nfunction groupByTag(tasks: Task[]): Record<string, string[]> {\n  const out: Record<string, string[]> = {};\n  tasks.forEach(t => t.tags.forEach(tag => {\n    if (!out[tag]) out[tag] = [];\n    out[tag].push(t.title);\n  }));\n  return out;\n}\n\nconst store = new TaskStore();\nconst log: string[] = [];\nstore.events.on(e => {\n  switch (e.type) {\n    case 'added': log.push(`+ ${e.task.title}`); break;\n    case 'moved': log.push(`~ #${e.id} ${e.from} -> ${e.to}`); break;\n    case 'removed': log.push(`- #${e.id}`); break;\n  }\n});\n\nconst a = store.add({ title: 'تصميم الشاشة', priority: 'high', tags: ['ui'], estimate: 4 });\nconst b = store.add({ title: 'كتابة الاختبارات', priority: 'medium', tags: ['qa', 'backend'], estimate: 3 });\nstore.add({ title: 'نشر النسخة', priority: 'low', tags: ['ops'], estimate: 1 });\nconst bad = store.add({ title: 'x', priority: 'low', tags: [], estimate: 1 });\nif (a.ok) store.move(a.value.id, 'doing');\nif (a.ok) store.move(a.value.id, 'done');\nconst back = a.ok ? store.move(a.value.id, 'todo') : null;\nif (b.ok) store.move(b.value.id, 'doing');\nstore.remove(3);\n\nconsole.log(log.join('\\n'));\nconsole.log('رفض:', bad.ok === false ? bad.error : '');\nconsole.log('رجوع:', back !== null && back.ok === false ? back.error : '');\nconsole.log('جاري:', store.query({ status: 'doing' }).map(t => t.title));\nconsole.log('الإحصائيات:', JSON.stringify(store.stats()));\nconsole.log('الوسوم:', JSON.stringify(groupByTag(store.query())));",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "// مشروع: محرك إدارة مهام (Task Engine) بأنواع صارمة",
+         "explain": "المشروع: محرك لإدارة المهام. كلمة (صارمة) معناها إن الأنواع بتمنع أي غلطة قبل التشغيل: مفيش حالة غير معروفة ولا قيمة مفتوحة."
+        },
+        {
+         "line": "type Priority = 'low' | 'medium' | 'high';",
+         "explain": "الأولوية ثلاث قيم مسموحة بس: منخفضة، متوسطة، عالية. أي نص تاني هيرفضه المترجم."
+        },
+        {
+         "line": "type Status = 'todo' | 'doing' | 'done';",
+         "explain": "حالة المهمة: مطلوبة، بتتعمل، خلصت. تسمية واضحة بدل أرقام غامضة."
+        },
+        {
+         "line": "interface Task {",
+         "explain": "عقد شكل المهمة الواحدة."
+        },
+        {
+         "line": "  readonly id: number;",
+         "explain": "الرقم للقراءة بس، فمحدش يقدر يغيّر هوية المهمة بعد إنشائها."
+        },
+        {
+         "line": "  title: string;",
+         "explain": "عنوان المهمة نص."
+        },
+        {
+         "line": "  priority: Priority;",
+         "explain": "الأولوية لازم تكون واحدة من التلاتة، مش أي نص."
+        },
+        {
+         "line": "  status: Status;",
+         "explain": "الحالة من التلاتة برضه."
+        },
+        {
+         "line": "  tags: string[];",
+         "explain": "الوسوم قائمة نصوص (زي ui أو qa)."
+        },
+        {
+         "line": "  estimate: number; // ساعات",
+         "explain": "التقدير الزمني بالساعات كرقم. التعليق بيوضح الوحدة عشان محدش يغلط ويحسبها أيام."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا عقد المهمة."
+        },
+        {
+         "line": "type Result<T> = { ok: true; value: T } | { ok: false; error: string };",
+         "explain": "نوع نتيجة عام: إما نجاح وفيه القيمة، أو فشل وفيه رسالة الخطأ. الفايدة إن الدالة بترجع الفشل كقيمة بدل ما ترمي خطأ، فالمستدعي مجبر يتعامل مع الحالتين."
+        },
+        {
+         "line": "type AppEvent =",
+         "explain": "الأحداث اللي التطبيق بيعلن عنها، وكل حدث له شكل."
+        },
+        {
+         "line": "  | { type: 'added'; task: Task }",
+         "explain": "حدث إضافة: معاه المهمة الجديدة."
+        },
+        {
+         "line": "  | { type: 'moved'; id: number; from: Status; to: Status }",
+         "explain": "حدث نقل: رقم المهمة ومن أي حالة لأي حالة. وجود from و to مفيد للتاريخ (audit)."
+        },
+        {
+         "line": "  | { type: 'removed'; id: number };",
+         "explain": "حدث حذف: رقم المهمة بس."
+        },
+        {
+         "line": "class Emitter<E> {",
+         "explain": "كلاس ناشر أحداث عام: بيشتغل مع أي نوع حدث E. ده نمط المراقب (observer) اللي بيسمح لأجزاء التطبيق تسمع التغييرات من غير ما تتشابك."
+        },
+        {
+         "line": "  private handlers: ((e: E) => void)[] = [];",
+         "explain": "قائمة الدوال المستمعة. النوع ((e: E) => void)[] معناها (مصفوفة دوال بتاخد حدث وترجع لا شيء). مخزنة private."
+        },
+        {
+         "line": "  on(h: (e: E) => void): void { this.handlers.push(h); }",
+         "explain": "on معناها (سجل مستمع): بتضيف دالة للقائمة، فبتتنفذ مع كل حدث جديد."
+        },
+        {
+         "line": "  emit(e: E): void { this.handlers.forEach(h => h(e)); }",
+         "explain": "emit معناها (أعلن): بتمر على كل المستمعين وبتبعث لكل واحد الحدث."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الناشر."
+        },
+        {
+         "line": "class TaskStore {",
+         "explain": "المخزن: المسؤول عن المهام والقواعد والاستعلامات. هو قلب المشروع."
+        },
+        {
+         "line": "  private tasks: { [id: number]: Task } = {};",
+         "explain": "خزن المهام في كائن مفاتيحه أرقام. الشكل { [id: number]: Task } اسمه index signature، وهو أسرع وصول بالمفتاح من البحث في مصفوفة."
+        },
+        {
+         "line": "  private all(): Task[] {",
+         "explain": "دالة داخلية ترجع كل المهام كمصفوفة."
+        },
+        {
+         "line": "    return Object.keys(this.tasks).map(k => this.tasks[Number(k)]);",
+         "explain": "Object.keys بترجع المفاتيح كنصوص، و Number بتحولها أرقام، و map بتحول كل مفتاح للمهمة بتاعته. لازم التحويل لأن مفاتيح الكائنات دايمًا نصوص."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا all."
+        },
+        {
+         "line": "  private nextId = 1;",
+         "explain": "عدّاد الأرقام. بيزود واحد مع كل إضافة، فمفيش رقمين متكررين."
+        },
+        {
+         "line": "  readonly events = new Emitter<AppEvent>();",
+         "explain": "ناشر الأحداث متاح للقراءة من بره بس (readonly)، فمحدش يقدر يستبدله، لكن يقدر يسجل مستمع."
+        },
+        {
+         "line": "  add(input: Omit<Task, 'id' | 'status'>): Result<Task> {",
+         "explain": "الإضافة بتاخد كل خصائص المهمة ما عدا id و status، لأنهم بيتحددوا جوه. وترجع Result فبتقول نجحت ولا لأ."
+        },
+        {
+         "line": "    if (input.title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };",
+         "explain": "trim بتشيل المسافات من الطرفين، فالعنوان الفاضي أو المسافات بس بيترفض. أقل طول 3 حروف."
+        },
+        {
+         "line": "    if (input.estimate <= 0) return { ok: false, error: 'التقدير لازم يكون موجب' };",
+         "explain": "التقدير لازم أكبر من صفر، وإلا بنرجع فشل برسالة واضحة بدل ما نرمي خطأ."
+        },
+        {
+         "line": "    const task: Task = { id: this.nextId++, title: input.title, priority: input.priority, status: 'todo', tags: input.tags, estimate: input.estimate };",
+         "explain": "بنبني المهمة كاملة. nextId++ معناها (استخدم الرقم الحالي وزوده بعدها). الحالة بتبدأ todo دايمًا."
+        },
+        {
+         "line": "    this.tasks[task.id] = task;",
+         "explain": "بنحفظ المهمة في المخزن بمفتاح رقمها."
+        },
+        {
+         "line": "    this.events.emit({ type: 'added', task });",
+         "explain": "بنعلن الحدث، فأي واجهة مستمعة هتتحدث لوحدها من غير ما نستدعيها."
+        },
+        {
+         "line": "    return { ok: true, value: task };",
+         "explain": "بنرجع النجاح مع المهمة اللي فيها الرقم النهائي."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا add."
+        },
+        {
+         "line": "  move(id: number, to: Status): Result<Task> {",
+         "explain": "نقل مهمة لحالة تانية."
+        },
+        {
+         "line": "    const t = this.tasks[id];",
+         "explain": "بنجيب المهمة بالمفتاح."
+        },
+        {
+         "line": "    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };",
+         "explain": "لو الرقم مش موجود بنرجع فشل. !t معناها (لو مش موجود)."
+        },
+        {
+         "line": "    const order: Status[] = ['todo', 'doing', 'done'];",
+         "explain": "ترتيب المراحل، وده اللي هنستخدمه لمنع الرجوع للخلف."
+        },
+        {
+         "line": "    if (order.indexOf(to) < order.indexOf(t.status)) return { ok: false, error: 'مينفعش ترجع لمرحلة أقدم' };",
+         "explain": "indexOf بترجع مكان الحالة في الترتيب. لو المكان الجديد أصغر من القديم يبقى ده رجوع للخلف، فبنرفض. قاعدة العمل متحكم فيها في مكان واحد."
+        },
+        {
+         "line": "    const from = t.status;",
+         "explain": "بنحفظ الحالة القديمة قبل التغيير عشان نبعت بها الحدث."
+        },
+        {
+         "line": "    t.status = to;",
+         "explain": "بنغير الحالة."
+        },
+        {
+         "line": "    this.events.emit({ type: 'moved', id, from, to });",
+         "explain": "بنعلن النقل مع الحالتين، فالتاريخ يقدر يتسجل."
+        },
+        {
+         "line": "    return { ok: true, value: t };",
+         "explain": "بنرجع المهمة بعد التعديل."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا move."
+        },
+        {
+         "line": "  remove(id: number): boolean {",
+         "explain": "حذف مهمة. بترجع true لو اتحذفت فعلًا، و false لو مش موجودة."
+        },
+        {
+         "line": "    const ok = id in this.tasks;",
+         "explain": "in بتسأل هل المفتاح موجود في الكائن."
+        },
+        {
+         "line": "    if (ok) {",
+         "explain": "لو موجود."
+        },
+        {
+         "line": "      delete this.tasks[id];",
+         "explain": "delete بتحذف الخاصية من الكائن."
+        },
+        {
+         "line": "      this.events.emit({ type: 'removed', id });",
+         "explain": "بنعلن الحذف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    return ok;",
+         "explain": "بنرجع نتيجة العملية."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا remove."
+        },
+        {
+         "line": "  query(filter: Partial<Pick<Task, 'status' | 'priority'>> = {}, sortBy: 'estimate' | 'title' = 'title'): Task[] {",
+         "explain": "استعلام: فلتر اختياري (أي جزء من الحالة والأولوية) وترتيب افتراضي بالعنوان. علامة = {} معناها قيمة افتراضية، فتقدر تستدعي query() من غير بارامترات."
+        },
+        {
+         "line": "    return this.all()",
+         "explain": "بنبدأ بكل المهام."
+        },
+        {
+         "line": "      .filter(t => (filter.status ? t.status === filter.status : true) && (filter.priority ? t.priority === filter.priority : true))",
+         "explain": "بنفلتر: لو الفلتر فيه status نقارن بيه، وإلا نعدي الكل (true). نفس الفكرة للأولوية. العلامة && معناها (و) لازم الاتنين يتحققوا."
+        },
+        {
+         "line": "      .sort((a, b) => (sortBy === 'estimate' ? a.estimate - b.estimate : a.title.localeCompare(b.title)));",
+         "explain": "الترتيب: بالتقدير تصاعدي (a - b)، أو بالعنوان أبجديًا بـlocaleCompare اللي بتفهم الحروف العربية صح."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا query."
+        },
+        {
+         "line": "  stats(): Record<Status, number> & { hoursLeft: number } {",
+         "explain": "إحصائيات: عدد المهام في كل حالة، ومجموع الساعات المتبقية. العلامة & معناها (و) بين نوعين، فالناتج فيه الاتنين."
+        },
+        {
+         "line": "    const base = { todo: 0, doing: 0, done: 0 };",
+         "explain": "عدّادات بتبدأ من صفر."
+        },
+        {
+         "line": "    let hoursLeft = 0;",
+         "explain": "مجموع الساعات المتبقية بيبدأ صفر."
+        },
+        {
+         "line": "    this.all().forEach(t => {",
+         "explain": "بنمر على كل المهام."
+        },
+        {
+         "line": "      base[t.status]++;",
+         "explain": "بنزود عدّاد الحالة اللي المهمة فيها. الوصول بالمفتاح ده أسرع من if متكررة."
+        },
+        {
+         "line": "      if (t.status !== 'done') hoursLeft += t.estimate;",
+         "explain": "الساعات بتتحسب للمهام اللي لسه مخلصتش بس، وده اللي بيهم المستخدم فعلًا."
+        },
+        {
+         "line": "    });",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    return { todo: base.todo, doing: base.doing, done: base.done, hoursLeft: hoursLeft };",
+         "explain": "بنرجع الشكل النهائي. كتبنا الحقول صريحة عشان النوع يطابق Record<Status, number>."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا stats."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المخزن."
+        },
+        {
+         "line": "function groupByTag(tasks: Task[]): Record<string, string[]> {",
+         "explain": "دالة تجميع: بترجع كائن، كل مفتاح فيه وسم، وقيمته عناوين المهام اللي عليها الوسم ده."
+        },
+        {
+         "line": "  const out: Record<string, string[]> = {};",
+         "explain": "الكائن اللي هنجمع فيه، بيبدأ فاضي."
+        },
+        {
+         "line": "  tasks.forEach(t => t.tags.forEach(tag => {",
+         "explain": "حلقة داخل حلقة: لكل مهمة، ولكل وسم فيها."
+        },
+        {
+         "line": "    if (!out[tag]) out[tag] = [];",
+         "explain": "لو الوسم جديد، بنعمل له مصفوفة فاضية الأول. من غير السطر ده، push هتفشل لأن القيمة مش موجودة."
+        },
+        {
+         "line": "    out[tag].push(t.title);",
+         "explain": "بنضيف عنوان المهمة تحت الوسم."
+        },
+        {
+         "line": "  }));",
+         "explain": "قفلنا الحلقتين."
+        },
+        {
+         "line": "  return out;",
+         "explain": "بنرجع التجميع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const store = new TaskStore();",
+         "explain": "بننشئ المخزن."
+        },
+        {
+         "line": "const log: string[] = [];",
+         "explain": "مصفوفة هنشيل فيها سجل الأحداث كنصوص."
+        },
+        {
+         "line": "store.events.on(e => {",
+         "explain": "بنسجل مستمع لكل حدث."
+        },
+        {
+         "line": "  switch (e.type) {",
+         "explain": "بنفحص نوع الحدث. هنا بيبان جمال النوع المميز: جوه كل حالة المترجم عارف الخصائص المتاحة، فلو كتبت e.task في حالة moved هيشتكي."
+        },
+        {
+         "line": "    case 'added': log.push(`+ ${e.task.title}`); break;",
+         "explain": "حدث إضافة: بنسجل + وعنوان المهمة."
+        },
+        {
+         "line": "    case 'moved': log.push(`~ #${e.id} ${e.from} -> ${e.to}`); break;",
+         "explain": "حدث نقل: بنسجل ~ والرقم ومن أين إلى أين."
+        },
+        {
+         "line": "    case 'removed': log.push(`- #${e.id}`); break;",
+         "explain": "حدث حذف: بنسجل - والرقم."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "});",
+         "explain": "قفلنا المستمع."
+        },
+        {
+         "line": "const a = store.add({ title: 'تصميم الشاشة', priority: 'high', tags: ['ui'], estimate: 4 });",
+         "explain": "أول مهمة: تصميم الشاشة، أولوية عالية، 4 ساعات. النتيجة بتتخزن في a عشان نستخدمها بعدين."
+        },
+        {
+         "line": "const b = store.add({ title: 'كتابة الاختبارات', priority: 'medium', tags: ['qa', 'backend'], estimate: 3 });",
+         "explain": "تاني مهمة بوسمين، فتظهر تحت اتنين في التجميع."
+        },
+        {
+         "line": "store.add({ title: 'نشر النسخة', priority: 'low', tags: ['ops'], estimate: 1 });",
+         "explain": "تالت مهمة، رقمها 3 (مش محتاجين نحتفظ بالنتيجة)."
+        },
+        {
+         "line": "const bad = store.add({ title: 'x', priority: 'low', tags: [], estimate: 1 });",
+         "explain": "محاولة عنوانه حرف واحد، فلازم تترفض. بنحتفظ بالنتيجة عشان نطبع رسالة الرفض بعدين."
+        },
+        {
+         "line": "if (a.ok) store.move(a.value.id, 'doing');",
+         "explain": "لو الإضافة نجحت، بننقل المهمة لجاري. الفحص a.ok لازم لأن a.value موجود في حالة النجاح بس."
+        },
+        {
+         "line": "if (a.ok) store.move(a.value.id, 'done');",
+         "explain": "بننقلها لخلصت، وده مسموح لأنه تقدم للأمام."
+        },
+        {
+         "line": "const back = a.ok ? store.move(a.value.id, 'todo') : null;",
+         "explain": "محاولة رجوع من done لـtodo. المفروض تترفض، وبنحتفظ بالنتيجة في back."
+        },
+        {
+         "line": "if (b.ok) store.move(b.value.id, 'doing');",
+         "explain": "المهمة التانية بقت جارية."
+        },
+        {
+         "line": "store.remove(3);",
+         "explain": "بنحذف المهمة رقم 3، فسطر الحذف هيظهر في السجل."
+        },
+        {
+         "line": "console.log(log.join('\\n'));",
+         "explain": "بنطبع السجل، كل حدث في سطر. join بتربط السطور بنص فاصل سطر جديد."
+        },
+        {
+         "line": "console.log('رفض:', bad.ok === false ? bad.error : '');",
+         "explain": "بنطبع رسالة رفض العنوان القصير. المقارنة ok === false بتخلي المترجم يعرف إننا في حالة الفشل ويسمح بقراءة error."
+        },
+        {
+         "line": "console.log('رجوع:', back !== null && back.ok === false ? back.error : '');",
+         "explain": "بنطبع رسالة رفض الرجوع للخلف. اتأكدنا من null الأول لأن back ممكن يكون null."
+        },
+        {
+         "line": "console.log('جاري:', store.query({ status: 'doing' }).map(t => t.title));",
+         "explain": "بنستعلم عن المهام الجارية ونطبع عناوينها. المتوقع مهمة واحدة: كتابة الاختبارات."
+        },
+        {
+         "line": "console.log('الإحصائيات:', JSON.stringify(store.stats()));",
+         "explain": "بنطبع الإحصائيات كنص JSON عشان تبان في سطر واحد: مطلوبة 1، جارية 1، خلصت 1، والساعات المتبقية 3 (المهمة اللي خلصت ساعاتها متحسبتش)."
+        },
+        {
+         "line": "console.log('الوسوم:', JSON.stringify(groupByTag(store.query())));",
+         "explain": "بنطبع التجميع بالوسوم: qa و backend فيهم (كتابة الاختبارات)، ui فيه (تصميم الشاشة). الوسم ops اختفى لأن مهمته اتحذفت."
+        }
+       ],
        "expected_result": "الناتج:\n+ تصميم الشاشة\n+ كتابة الاختبارات\n+ نشر النسخة\n~ #1 todo -> doing\n~ #1 doing -> done\n~ #2 todo -> doing\n- #3\nرفض: العنوان قصير\nرجوع: مينفعش ترجع لمرحلة أقدم\nجاري: [ 'كتابة الاختبارات' ]\nالإحصائيات: {\"todo\":0,\"doing\":1,\"done\":1,\"hoursLeft\":3}\nالوسوم: {\"ui\":[\"تصميم الشاشة\"],\"qa\":[\"كتابة الاختبارات\"],\"backend\":[\"كتابة الاختبارات\"]}"
       }
      ],
@@ -1423,6 +2303,7 @@
       "tasks": [
        "ضيف دالة rename(id, title) تتحقق من الطول (3 أحرف على الأقل) وتبعت حدث 'renamed'، وجرّبها."
       ],
+      "starter_code": "// مشروع: محرك إدارة مهام (Task Engine) بأنواع صارمة\ntype Priority = 'low' | 'medium' | 'high';\ntype Status = 'todo' | 'doing' | 'done';\n\ninterface Task {\n  readonly id: number;\n  title: string;\n  priority: Priority;\n  status: Status;\n  tags: string[];\n  estimate: number; // ساعات\n}\n\ntype Result<T> = { ok: true; value: T } | { ok: false; error: string };\n\ntype AppEvent =\n  | { type: 'added'; task: Task }\n  | { type: 'moved'; id: number; from: Status; to: Status }\n  | { type: 'removed'; id: number };\n\nclass Emitter<E> {\n  private handlers: ((e: E) => void)[] = [];\n  on(h: (e: E) => void): void { this.handlers.push(h); }\n  emit(e: E): void { this.handlers.forEach(h => h(e)); }\n}\n\nclass TaskStore {\n  private tasks: { [id: number]: Task } = {};\n  private all(): Task[] {\n    return Object.keys(this.tasks).map(k => this.tasks[Number(k)]);\n  }\n  private nextId = 1;\n  readonly events = new Emitter<AppEvent>();\n\n  add(input: Omit<Task, 'id' | 'status'>): Result<Task> {\n    if (input.title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };\n    if (input.estimate <= 0) return { ok: false, error: 'التقدير لازم يكون موجب' };\n    const task: Task = { id: this.nextId++, title: input.title, priority: input.priority, status: 'todo', tags: input.tags, estimate: input.estimate };\n    this.tasks[task.id] = task;\n    this.events.emit({ type: 'added', task });\n    return { ok: true, value: task };\n  }\n\n  move(id: number, to: Status): Result<Task> {\n    const t = this.tasks[id];\n    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };\n    const order: Status[] = ['todo', 'doing', 'done'];\n    if (order.indexOf(to) < order.indexOf(t.status)) return { ok: false, error: 'مينفعش ترجع لمرحلة أقدم' };\n    const from = t.status;\n    t.status = to;\n    this.events.emit({ type: 'moved', id, from, to });\n    return { ok: true, value: t };\n  }\n\n  remove(id: number): boolean {\n    const ok = id in this.tasks;\n    if (ok) {\n      delete this.tasks[id];\n      this.events.emit({ type: 'removed', id });\n    }\n    return ok;\n  }\n\n  query(filter: Partial<Pick<Task, 'status' | 'priority'>> = {}, sortBy: 'estimate' | 'title' = 'title'): Task[] {\n    return this.all()\n      .filter(t => (filter.status ? t.status === filter.status : true) && (filter.priority ? t.priority === filter.priority : true))\n      .sort((a, b) => (sortBy === 'estimate' ? a.estimate - b.estimate : a.title.localeCompare(b.title)));\n  }\n\n  stats(): Record<Status, number> & { hoursLeft: number } {\n    const base = { todo: 0, doing: 0, done: 0 };\n    let hoursLeft = 0;\n    this.all().forEach(t => {\n      base[t.status]++;\n      if (t.status !== 'done') hoursLeft += t.estimate;\n    });\n    return { todo: base.todo, doing: base.doing, done: base.done, hoursLeft: hoursLeft };\n  }\n}\n\nfunction groupByTag(tasks: Task[]): Record<string, string[]> {\n  const out: Record<string, string[]> = {};\n  tasks.forEach(t => t.tags.forEach(tag => {\n    if (!out[tag]) out[tag] = [];\n    out[tag].push(t.title);\n  }));\n  return out;\n}\n\nconst store = new TaskStore();\nconst log: string[] = [];\nstore.events.on(e => {\n  switch (e.type) {\n    case 'added': log.push(`+ ${e.task.title}`); break;\n    case 'moved': log.push(`~ #${e.id} ${e.from} -> ${e.to}`); break;\n    case 'removed': log.push(`- #${e.id}`); break;\n  }\n});\n\nconst a = store.add({ title: 'تصميم الشاشة', priority: 'high', tags: ['ui'], estimate: 4 });\nconst b = store.add({ title: 'كتابة الاختبارات', priority: 'medium', tags: ['qa', 'backend'], estimate: 3 });\nstore.add({ title: 'نشر النسخة', priority: 'low', tags: ['ops'], estimate: 1 });\nconst bad = store.add({ title: 'x', priority: 'low', tags: [], estimate: 1 });\nif (a.ok) store.move(a.value.id, 'doing');\nif (a.ok) store.move(a.value.id, 'done');\nconst back = a.ok ? store.move(a.value.id, 'todo') : null;\nif (b.ok) store.move(b.value.id, 'doing');\nstore.remove(3);\n\nconsole.log(log.join('\\n'));\nconsole.log('رفض:', bad.ok === false ? bad.error : '');\nconsole.log('رجوع:', back !== null && back.ok === false ? back.error : '');\nconsole.log('جاري:', store.query({ status: 'doing' }).map(t => t.title));\nconsole.log('الإحصائيات:', JSON.stringify(store.stats()));\nconsole.log('الوسوم:', JSON.stringify(groupByTag(store.query())));",
       "starter_exercise": "ضيف دالة rename(id, title) تتحقق من الطول (3 أحرف على الأقل) وتبعت حدث 'renamed'، وجرّبها.\n\nكود البداية:\n// مشروع: محرك إدارة مهام (Task Engine) بأنواع صارمة\ntype Priority = 'low' | 'medium' | 'high';\ntype Status = 'todo' | 'doing' | 'done';\n\ninterface Task {\n  readonly id: number;\n  title: string;\n  priority: Priority;\n  status: Status;\n  tags: string[];\n  estimate: number; // ساعات\n}\n\ntype Result<T> = { ok: true; value: T } | { ok: false; error: string };\n\ntype AppEvent =\n  | { type: 'added'; task: Task }\n  | { type: 'moved'; id: number; from: Status; to: Status }\n  | { type: 'removed'; id: number };\n\nclass Emitter<E> {\n  private handlers: ((e: E) => void)[] = [];\n  on(h: (e: E) => void): void { this.handlers.push(h); }\n  emit(e: E): void { this.handlers.forEach(h => h(e)); }\n}\n\nclass TaskStore {\n  private tasks: { [id: number]: Task } = {};\n  private all(): Task[] {\n    return Object.keys(this.tasks).map(k => this.tasks[Number(k)]);\n  }\n  private nextId = 1;\n  readonly events = new Emitter<AppEvent>();\n\n  add(input: Omit<Task, 'id' | 'status'>): Result<Task> {\n    if (input.title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };\n    if (input.estimate <= 0) return { ok: false, error: 'التقدير لازم يكون موجب' };\n    const task: Task = { id: this.nextId++, title: input.title, priority: input.priority, status: 'todo', tags: input.tags, estimate: input.estimate };\n    this.tasks[task.id] = task;\n    this.events.emit({ type: 'added', task });\n    return { ok: true, value: task };\n  }\n\n  move(id: number, to: Status): Result<Task> {\n    const t = this.tasks[id];\n    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };\n    const order: Status[] = ['todo', 'doing', 'done'];\n    if (order.indexOf(to) < order.indexOf(t.status)) return { ok: false, error: 'مينفعش ترجع لمرحلة أقدم' };\n    const from = t.status;\n    t.status = to;\n    this.events.emit({ type: 'moved', id, from, to });\n    return { ok: true, value: t };\n  }\n\n  remove(id: number): boolean {\n    const ok = id in this.tasks;\n    if (ok) {\n      delete this.tasks[id];\n      this.events.emit({ type: 'removed', id });\n    }\n    return ok;\n  }\n\n  query(filter: Partial<Pick<Task, 'status' | 'priority'>> = {}, sortBy: 'estimate' | 'title' = 'title'): Task[] {\n    return this.all()\n      .filter(t => (filter.status ? t.status === filter.status : true) && (filter.priority ? t.priority === filter.priority : true))\n      .sort((a, b) => (sortBy === 'estimate' ? a.estimate - b.estimate : a.title.localeCompare(b.title)));\n  }\n\n  stats(): Record<Status, number> & { hoursLeft: number } {\n    const base = { todo: 0, doing: 0, done: 0 };\n    let hoursLeft = 0;\n    this.all().forEach(t => {\n      base[t.status]++;\n      if (t.status !== 'done') hoursLeft += t.estimate;\n    });\n    return { todo: base.todo, doing: base.doing, done: base.done, hoursLeft: hoursLeft };\n  }\n}\n\nfunction groupByTag(tasks: Task[]): Record<string, string[]> {\n  const out: Record<string, string[]> = {};\n  tasks.forEach(t => t.tags.forEach(tag => {\n    if (!out[tag]) out[tag] = [];\n    out[tag].push(t.title);\n  }));\n  return out;\n}\n\nconst store = new TaskStore();\nconst log: string[] = [];\nstore.events.on(e => {\n  switch (e.type) {\n    case 'added': log.push(`+ ${e.task.title}`); break;\n    case 'moved': log.push(`~ #${e.id} ${e.from} -> ${e.to}`); break;\n    case 'removed': log.push(`- #${e.id}`); break;\n  }\n});\n\nconst a = store.add({ title: 'تصميم الشاشة', priority: 'high', tags: ['ui'], estimate: 4 });\nconst b = store.add({ title: 'كتابة الاختبارات', priority: 'medium', tags: ['qa', 'backend'], estimate: 3 });\nstore.add({ title: 'نشر النسخة', priority: 'low', tags: ['ops'], estimate: 1 });\nconst bad = store.add({ title: 'x', priority: 'low', tags: [], estimate: 1 });\nif (a.ok) store.move(a.value.id, 'doing');\nif (a.ok) store.move(a.value.id, 'done');\nconst back = a.ok ? store.move(a.value.id, 'todo') : null;\nif (b.ok) store.move(b.value.id, 'doing');\nstore.remove(3);\n\nconsole.log(log.join('\\n'));\nconsole.log('رفض:', bad.ok === false ? bad.error : '');\nconsole.log('رجوع:', back !== null && back.ok === false ? back.error : '');\nconsole.log('جاري:', store.query({ status: 'doing' }).map(t => t.title));\nconsole.log('الإحصائيات:', JSON.stringify(store.stats()));\nconsole.log('الوسوم:', JSON.stringify(groupByTag(store.query())));",
       "solution": "// مشروع: محرك إدارة مهام (Task Engine) بأنواع صارمة\ntype Priority = 'low' | 'medium' | 'high';\ntype Status = 'todo' | 'doing' | 'done';\n\ninterface Task {\n  readonly id: number;\n  title: string;\n  priority: Priority;\n  status: Status;\n  tags: string[];\n  estimate: number; // ساعات\n}\n\ntype Result<T> = { ok: true; value: T } | { ok: false; error: string };\n\ntype AppEvent =\n  | { type: 'renamed'; id: number; title: string }\n  | { type: 'added'; task: Task }\n  | { type: 'moved'; id: number; from: Status; to: Status }\n  | { type: 'removed'; id: number };\n\nclass Emitter<E> {\n  private handlers: ((e: E) => void)[] = [];\n  on(h: (e: E) => void): void { this.handlers.push(h); }\n  emit(e: E): void { this.handlers.forEach(h => h(e)); }\n}\n\nclass TaskStore {\n  private tasks: { [id: number]: Task } = {};\n  private all(): Task[] {\n    return Object.keys(this.tasks).map(k => this.tasks[Number(k)]);\n  }\n  private nextId = 1;\n  readonly events = new Emitter<AppEvent>();\n\n  add(input: Omit<Task, 'id' | 'status'>): Result<Task> {\n    if (input.title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };\n    if (input.estimate <= 0) return { ok: false, error: 'التقدير لازم يكون موجب' };\n    const task: Task = { id: this.nextId++, title: input.title, priority: input.priority, status: 'todo', tags: input.tags, estimate: input.estimate };\n    this.tasks[task.id] = task;\n    this.events.emit({ type: 'added', task });\n    return { ok: true, value: task };\n  }\n\n  move(id: number, to: Status): Result<Task> {\n    const t = this.tasks[id];\n    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };\n    const order: Status[] = ['todo', 'doing', 'done'];\n    if (order.indexOf(to) < order.indexOf(t.status)) return { ok: false, error: 'مينفعش ترجع لمرحلة أقدم' };\n    const from = t.status;\n    t.status = to;\n    this.events.emit({ type: 'moved', id, from, to });\n    return { ok: true, value: t };\n  }\n\n  rename(id: number, title: string): Result<Task> {\n    const t = this.tasks[id];\n    if (!t) return { ok: false, error: `المهمة ${id} مش موجودة` };\n    if (title.trim().length < 3) return { ok: false, error: 'العنوان قصير' };\n    t.title = title;\n    this.events.emit({ type: 'renamed', id, title });\n    return { ok: true, value: t };\n  }\n\n  remove(id: number): boolean {\n    const ok = id in this.tasks;\n    if (ok) {\n      delete this.tasks[id];\n      this.events.emit({ type: 'removed', id });\n    }\n    return ok;\n  }\n\n  query(filter: Partial<Pick<Task, 'status' | 'priority'>> = {}, sortBy: 'estimate' | 'title' = 'title'): Task[] {\n    return this.all()\n      .filter(t => (filter.status ? t.status === filter.status : true) && (filter.priority ? t.priority === filter.priority : true))\n      .sort((a, b) => (sortBy === 'estimate' ? a.estimate - b.estimate : a.title.localeCompare(b.title)));\n  }\n\n  stats(): Record<Status, number> & { hoursLeft: number } {\n    const base = { todo: 0, doing: 0, done: 0 };\n    let hoursLeft = 0;\n    this.all().forEach(t => {\n      base[t.status]++;\n      if (t.status !== 'done') hoursLeft += t.estimate;\n    });\n    return { todo: base.todo, doing: base.doing, done: base.done, hoursLeft: hoursLeft };\n  }\n}\n\nfunction groupByTag(tasks: Task[]): Record<string, string[]> {\n  const out: Record<string, string[]> = {};\n  tasks.forEach(t => t.tags.forEach(tag => {\n    if (!out[tag]) out[tag] = [];\n    out[tag].push(t.title);\n  }));\n  return out;\n}\n\nconst store = new TaskStore();\nconst log: string[] = [];\nstore.events.on(e => {\n  switch (e.type) {\n    case 'added': log.push(`+ ${e.task.title}`); break;\n    case 'moved': log.push(`~ #${e.id} ${e.from} -> ${e.to}`); break;\n    case 'removed': log.push(`- #${e.id}`); break;\n    case 'renamed': log.push(`* #${e.id} => ${e.title}`); break;\n  }\n});\n\nconst a = store.add({ title: 'تصميم الشاشة', priority: 'high', tags: ['ui'], estimate: 4 });\nconst b = store.add({ title: 'كتابة الاختبارات', priority: 'medium', tags: ['qa', 'backend'], estimate: 3 });\nstore.add({ title: 'نشر النسخة', priority: 'low', tags: ['ops'], estimate: 1 });\nconst bad = store.add({ title: 'x', priority: 'low', tags: [], estimate: 1 });\nif (a.ok) store.move(a.value.id, 'doing');\nif (a.ok) store.move(a.value.id, 'done');\nconst back = a.ok ? store.move(a.value.id, 'todo') : null;\nif (b.ok) store.move(b.value.id, 'doing');\nstore.remove(3);\n\nconsole.log(log.join('\\n'));\nconsole.log('رفض:', bad.ok === false ? bad.error : '');\nconsole.log('رجوع:', back !== null && back.ok === false ? back.error : '');\nconsole.log('جاري:', store.query({ status: 'doing' }).map(t => t.title));\nconsole.log('الإحصائيات:', JSON.stringify(store.stats()));\nconsole.log('الوسوم:', JSON.stringify(groupByTag(store.query())));\nstore.rename(2, 'كتابة اختبارات الوحدة');\nconsole.log(log[log.length - 1]);",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1499,6 +2380,11 @@
        "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
@@ -1519,6 +2405,11 @@
        "meaning": "معناها: من. بتحدد مصدر الاستيراد."
       },
       {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
@@ -1529,9 +2420,19 @@
        "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
       },
       {
+       "term": "index",
+       "read": "إِنْدِكْس",
+       "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+      },
+      {
        "term": "input",
        "read": "إِنْبُوت",
        "meaning": "معناها: إدخال، خانة يكتب فيها المستخدم."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
       },
       {
        "term": "length",
@@ -1790,6 +2691,11 @@
    "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
   },
   {
+   "term": "index",
+   "read": "إِنْدِكْس",
+   "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+  },
+  {
    "term": "input",
    "read": "إِنْبُوت",
    "meaning": "معناها: إدخال، خانة يكتب فيها المستخدم."
@@ -1923,6 +2829,11 @@
    "term": "true",
    "read": "تْرُو",
    "meaning": "معناها: صح."
+  },
+  {
+   "term": "try",
+   "read": "تْرَاي",
+   "meaning": "معناها: جرّب. بنحط فيها الكود اللي ممكن يغلط."
   },
   {
    "term": "type",

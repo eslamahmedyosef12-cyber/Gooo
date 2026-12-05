@@ -49,7 +49,40 @@
        "title": "أول قاعدة",
        "language": "CSS",
        "code": "h1 {\n  color: #5148c8;\n  text-align: center;\n}\n\np {\n  font-size: 18px;\n  line-height: 1.8;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "h1 {",
+         "explain": "h1 هو العنصر اللي بنستهدفه (أكبر عنوان في الصفحة). القوس المعقوف { معناه (ابدأ القاعدة) وكل اللي جواه خصائص بتتطبق على العناصر دي."
+        },
+        {
+         "line": "  color: #5148c8;",
+         "explain": "color (تُقرأ: كالر) معناها لون النص. #5148c8 كود لون سداسي: كل زوجين بيمثلوا الأحمر والأخضر والأزرق. لازم سيميكولون ; بعد كل خاصية."
+        },
+        {
+         "line": "  text-align: center;",
+         "explain": "text-align معناها محاذاة النص، و center بيخليه في نص السطر."
+        },
+        {
+         "line": "}",
+         "explain": "القوس ده بيقفل القاعدة. أي قاعدة بعديه مستقلة."
+        },
+        {
+         "line": "p {",
+         "explain": "p هو عنصر الفقرة. المحدد ده بيطبق على كل الفقرات في الصفحة."
+        },
+        {
+         "line": "  font-size: 18px;",
+         "explain": "font-size معناها حجم الخط. px اختصار pixel (بكسل) وهي وحدة ثابتة."
+        },
+        {
+         "line": "  line-height: 1.8;",
+         "explain": "line-height معناها ارتفاع السطر. الرقم من غير وحدة معناه نسبة من حجم الخط، فالمسافة بين السطور تبقى مريحة للقراءة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا قاعدة الفقرة."
+        }
+       ],
        "expected_result": "العناوين h1 بتبقى بنفسجي ومتوسطة، والفقرات بخط 18 بكسل وتباعد أسطر مريح."
       }
      ],
@@ -67,6 +100,7 @@
       "tasks": [
        "خلي كل الفقرات لونها رمادي غامق وحجمها 17px."
       ],
+      "starter_code": "p {\n}",
       "starter_exercise": "خلي كل الفقرات لونها رمادي غامق وحجمها 17px.\n\nكود البداية:\np {\n}",
       "solution": "p {\n  color: #333;\n  font-size: 17px;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -198,7 +232,36 @@
        "title": "محددات مختلفة",
        "language": "CSS",
        "code": "p { color: #444; }\n.note { background: #fff7d6; padding: 8px; }\n#title { font-size: 28px; }\nnav a { text-decoration: none; }\nnav a:hover { color: #e63946; }\nh2, h3 { margin-top: 24px; }\nli:first-child { font-weight: bold; }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "p { color: #444; }",
+         "explain": "محدد بالعنصر: كل الفقرات. اللون رمادي غامق. الكتابة في سطر واحد مسموحة، بس السطور المتعددة أوضح."
+        },
+        {
+         "line": ".note { background: #fff7d6; padding: 8px; }",
+         "explain": "النقطة . معناها كلاس: أي عنصر في الصفحة عنده class=\"note\" هيتطبق عليه. background لون الخلفية، و padding مسافة داخلية."
+        },
+        {
+         "line": "#title { font-size: 28px; }",
+         "explain": "العلامة # معناها id: عنصر واحد بس في الصفحة. الـid أقوى من الكلاس في الأولوية."
+        },
+        {
+         "line": "nav a { text-decoration: none; }",
+         "explain": "مسافة بين محددين معناها (جوه): كل رابط a جوه nav. text-decoration: none بيشيل الخط تحت الرابط."
+        },
+        {
+         "line": "nav a:hover { color: #e63946; }",
+         "explain": ":hover حالة الماوس فوق العنصر، فاللون بيتغير لما تقف عليه. الحالات دي بتشتغل من غير JavaScript."
+        },
+        {
+         "line": "h2, h3 { margin-top: 24px; }",
+         "explain": "الفاصلة معناها (و): نفس الخصائص على h2 و h3. margin-top المسافة من فوق."
+        },
+        {
+         "line": "li:first-child { font-weight: bold; }",
+         "explain": ":first-child معناها أول عنصر جوه أبوه، فبيتطبق على أول عنصر في القائمة بس. font-weight: bold معناها خط عريض."
+        }
+       ],
        "expected_result": "فقرات رمادية، عنصر .note بخلفية صفراء فاتحة، عنوان #title كبير، روابط القايمة بدون خط وتحمر عند اللمس، وأول عنصر قايمة غامق."
       }
      ],
@@ -216,6 +279,7 @@
       "tasks": [
        "اعمل class اسمه .warning بلون أحمر وخلفية وردية."
       ],
+      "starter_code": ".warning {\n}",
       "starter_exercise": "اعمل class اسمه .warning بلون أحمر وخلفية وردية.\n\nكود البداية:\n.warning {\n}",
       "solution": ".warning {\n  color: #b00020;\n  background: #ffe3e8;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -367,7 +431,56 @@
        "title": "كارت بصندوق صحيح",
        "language": "CSS",
        "code": "* { box-sizing: border-box; }\n.card {\n  width: 280px;\n  padding: 16px;\n  margin: 12px auto;\n  border: 2px solid #5148c8;\n  border-radius: 14px;\n  background: hsl(245 60% 97%);\n  font-family: Tahoma, sans-serif;\n  font-size: 1rem;\n  box-shadow: 0 4px 14px rgba(0,0,0,.12);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "* { box-sizing: border-box; }",
+         "explain": "* معناها (كل العناصر). box-sizing: border-box بتخلي العرض والطول شاملين الـpadding والحدود، فالصندوق ميتكبرش أكتر من المقاس اللي كتبته. أهم سطر في أي مشروع CSS."
+        },
+        {
+         "line": ".card {",
+         "explain": "كلاس الكارت، وده اللي هنرسمه كصندوق كامل."
+        },
+        {
+         "line": "  width: 280px;",
+         "explain": "عرض الكارت 280 بكسل، وبفضل box-sizing العرض شامل كل حاجة."
+        },
+        {
+         "line": "  padding: 16px;",
+         "explain": "مسافة داخلية 16 بكسل بين الحدود والمحتوى، عشان الكلام ميبقاش لازق."
+        },
+        {
+         "line": "  margin: 12px auto;",
+         "explain": "margin المسافة الخارجية. 12px فوق وتحت، و auto يمين وشمال معناها (وزّع الباقي بالتساوي) فالكارت بيتوسّط أفقيًا."
+        },
+        {
+         "line": "  border: 2px solid #5148c8;",
+         "explain": "حد بسُمك 2 بكسل، نوعه solid (خط متصل)، ولونه بنفسجي. الترتيب في الاختصار: سمك، نوع، لون."
+        },
+        {
+         "line": "  border-radius: 14px;",
+         "explain": "استدارة الأركان 14 بكسل، فالصندوق يبان ناعم مش حاد."
+        },
+        {
+         "line": "  background: hsl(245 60% 97%);",
+         "explain": "خلفية بلون hsl: الدرجة 245 (بنفسجي)، التشبع 60%، والإضاءة 97% (فاتح جدًا). نظام hsl أسهل في التحكم من الأكواد السداسية."
+        },
+        {
+         "line": "  font-family: Tahoma, sans-serif;",
+         "explain": "الخطوط بالترتيب: جرّب Tahoma، ولو مش موجود استخدم أي خط sans-serif (من غير زخرفة). آخر عنصر دايمًا خط عام متاح."
+        },
+        {
+         "line": "  font-size: 1rem;",
+         "explain": "1rem معناها حجم الخط الأساسي للصفحة (عادة 16 بكسل). الوحدة rem بتكبر مع إعدادات المستخدم، فبتفضل مقروءة."
+        },
+        {
+         "line": "  box-shadow: 0 4px 14px rgba(0,0,0,.12);",
+         "explain": "ظل: إزاحة أفقية 0، رأسية 4 بكسل، تمويه 14 بكسل، ولون أسود بشفافية 12%. الأرقام الأربعة دي بترتيب ثابت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكارت."
+        }
+       ],
        "expected_result": "كارت عرضه 280px بالظبط (حتى مع padding وإطار) بحواف مدورة وظل خفيف، ومتوسّط أفقيًا."
       }
      ],
@@ -385,6 +498,7 @@
       "tasks": [
        "اعمل .btn بحشو 10px 20px وحواف مدورة 999px وخلفية بنفسجي."
       ],
+      "starter_code": ".btn {\n}",
       "starter_exercise": "اعمل .btn بحشو 10px 20px وحواف مدورة 999px وخلفية بنفسجي.\n\nكود البداية:\n.btn {\n}",
       "solution": ".btn {\n  padding: 10px 20px;\n  border-radius: 999px;\n  background: #5148c8;\n  color: #fff;\n  border: 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -537,7 +651,44 @@
        "title": "شريط تنقل",
        "language": "CSS",
        "code": "nav {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 16px;\n  padding: 12px 20px;\n}\nnav .links { display: flex; gap: 12px; flex-wrap: wrap; }\nnav .search { flex: 1; max-width: 320px; }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "nav {",
+         "explain": "شريط التنقل."
+        },
+        {
+         "line": "  display: flex;",
+         "explain": "display: flex بيحول العنصر لصندوق مرن: أبناؤه بيترتبوا في صف واحد بمرونة. ده أساس تخطيطات كتير."
+        },
+        {
+         "line": "  justify-content: space-between;",
+         "explain": "توزيع أفقي: space-between بيحط أول عنصر في البداية وآخر عنصر في النهاية وبينهم مسافة."
+        },
+        {
+         "line": "  align-items: center;",
+         "explain": "محاذاة رأسية: center بيخلي كل العناصر في نص ارتفاع الشريط."
+        },
+        {
+         "line": "  gap: 16px;",
+         "explain": "gap المسافة بين العناصر، وأسهل وأنضف من margins على كل عنصر."
+        },
+        {
+         "line": "  padding: 12px 20px;",
+         "explain": "مسافة داخلية: 12 فوق وتحت، و20 يمين وشمال."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشريط."
+        },
+        {
+         "line": "nav .links { display: flex; gap: 12px; flex-wrap: wrap; }",
+         "explain": "الروابط نفسها صندوق مرن بمسافة 12. flex-wrap: wrap معناها (لو المساحة مش كفاية انزل لسطر جديد) بدل ما الروابط تخرج بره الشاشة."
+        },
+        {
+         "line": "nav .search { flex: 1; max-width: 320px; }",
+         "explain": "flex: 1 معناها (خد كل المساحة الفاضية)، و max-width بتمنع الصندوق إنه يكبر أكتر من 320 بكسل على الشاشات الكبيرة."
+        }
+       ],
        "expected_result": "شريط فيه الشعار في طرف والروابط في الطرف التاني وحقل بحث ياخد المساحة الفاضية."
       }
      ],
@@ -555,6 +706,7 @@
       "tasks": [
        "رتب 3 كروت في صف بينهم مسافة 16px وينزلوا لسطر جديد لو الشاشة صغيرة."
       ],
+      "starter_code": ".row {\n}",
       "starter_exercise": "رتب 3 كروت في صف بينهم مسافة 16px وينزلوا لسطر جديد لو الشاشة صغيرة.\n\nكود البداية:\n.row {\n}",
       "solution": ".row {\n  display: flex;\n  gap: 16px;\n  flex-wrap: wrap;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -691,7 +843,56 @@
        "title": "شبكة كروت متجاوبة",
        "language": "CSS",
        "code": ".cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n  gap: 16px;\n}\n.cards .wide { grid-column: span 2; }\n.layout {\n  display: grid;\n  grid-template-columns: 240px 1fr;\n  grid-template-areas: \"side main\";\n  gap: 20px;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".cards {",
+         "explain": "حاوية الكروت."
+        },
+        {
+         "line": "  display: grid;",
+         "explain": "display: grid بيعمل شبكة بأعمدة وصفوف، وده أقوى من flex لما تحتاج ترتيب في اتجاهين."
+        },
+        {
+         "line": "  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));",
+         "explain": "السطر ده سحري: repeat معناها (كرر)، و auto-fit معناها (حط أكبر عدد أعمدة ممكن)، و minmax(220px, 1fr) معناها كل عمود ميقِلّش عن 220 بكسل وياخد الباقي بالتساوي. النتيجة شبكة متجاوبة من غير media queries."
+        },
+        {
+         "line": "  gap: 16px;",
+         "explain": "مسافة 16 بكسل بين الأعمدة والصفوف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشبكة."
+        },
+        {
+         "line": ".cards .wide { grid-column: span 2; }",
+         "explain": "span 2 معناها (خد مكان عمودين): الكارت العريض بيمتد على عمودين."
+        },
+        {
+         "line": ".layout {",
+         "explain": "تخطيط الصفحة الكبيرة."
+        },
+        {
+         "line": "  display: grid;",
+         "explain": "شبكة."
+        },
+        {
+         "line": "  grid-template-columns: 240px 1fr;",
+         "explain": "عمودين: الأول ثابت 240 بكسل (الشريط الجانبي)، والتاني 1fr بياخد الباقي كله (المحتوى)."
+        },
+        {
+         "line": "  grid-template-areas: \"side main\";",
+         "explain": "بنسمي المناطق: side على الشمال و main على اليمين. بعد كده أي عنصر تقوله grid-area: side يروح مكانه، وده بيخلي الترتيب مفهوم."
+        },
+        {
+         "line": "  gap: 20px;",
+         "explain": "مسافة 20 بكسل بين العمودين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التخطيط."
+        }
+       ],
        "expected_result": "كروت بتتوزع تلقائيًا من عمود لكام عمود حسب عرض الشاشة، وكارت واحد ياخد عمودين، وتخطيط جانبي بعمودين."
       }
      ],
@@ -709,6 +910,7 @@
       "tasks": [
        "اعمل شبكة 3 أعمدة متساوية بمسافة 12px."
       ],
+      "starter_code": ".grid {\n}",
       "starter_exercise": "اعمل شبكة 3 أعمدة متساوية بمسافة 12px.\n\nكود البداية:\n.grid {\n}",
       "solution": ".grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 12px;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -775,9 +977,9 @@
        "meaning": "طريقة عرض العنصر."
       },
       {
-       "term": "double",
-       "read": "دَبَل",
-       "meaning": "عدد عشري بدقة أكبر."
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
       },
       {
        "term": "float",
@@ -850,7 +1052,52 @@
        "title": "تجاوب بثلاث مستويات",
        "language": "CSS",
        "code": "h1 { font-size: clamp(1.6rem, 5vw, 3rem); }\n.container { padding: 16px; }\n.cards { display: grid; gap: 12px; grid-template-columns: 1fr; }\n@media (min-width: 640px) {\n  .cards { grid-template-columns: repeat(2, 1fr); }\n}\n@media (min-width: 1024px) {\n  .container { max-width: 1100px; margin: 0 auto; padding: 32px; }\n  .cards { grid-template-columns: repeat(3, 1fr); }\n}\nheader { position: sticky; top: 0; z-index: 10; }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "h1 { font-size: clamp(1.6rem, 5vw, 3rem); }",
+         "explain": "clamp معناها (احصر بين حدين): أصغر حجم 1.6rem، ويفضّل 5vw (5% من عرض الشاشة)، وأكبر حجم 3rem. فالخط بيكبر مع الشاشة من غير ما يبقى ضخم أو صغير أوي."
+        },
+        {
+         "line": ".container { padding: 16px; }",
+         "explain": "حاوية المحتوى بمسافة داخلية صغيرة على الموبايل."
+        },
+        {
+         "line": ".cards { display: grid; gap: 12px; grid-template-columns: 1fr; }",
+         "explain": "على الموبايل عمود واحد بس، فالكروت تحت بعض."
+        },
+        {
+         "line": "@media (min-width: 640px) {",
+         "explain": "@media معناها (لو الشرط اتحقق). min-width: 640px معناها (لو عرض الشاشة 640 بكسل أو أكثر) — يعني تابلت وما فوق. القواعد اللي جوه بتتطبق في الحالة دي بس."
+        },
+        {
+         "line": "  .cards { grid-template-columns: repeat(2, 1fr); }",
+         "explain": "عمودين متساويين على التابلت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا أول media."
+        },
+        {
+         "line": "@media (min-width: 1024px) {",
+         "explain": "لابتوب وشاشات أكبر."
+        },
+        {
+         "line": "  .container { max-width: 1100px; margin: 0 auto; padding: 32px; }",
+         "explain": "بنحدد أقصى عرض 1100 بكسل، والـ margin auto بتوسّط الحاوية، والمسافة الداخلية بقت 32."
+        },
+        {
+         "line": "  .cards { grid-template-columns: repeat(3, 1fr); }",
+         "explain": "تلات أعمدة على الشاشات الكبيرة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التاني."
+        },
+        {
+         "line": "header { position: sticky; top: 0; z-index: 10; }",
+         "explain": "position: sticky معناها (الصق): الهيدر بيفضل ظاهر فوق وانت بتنزل في الصفحة، و top: 0 بيحدد مكان اللصق. z-index: 10 بيرفعه فوق باقي العناصر عشان ميتغطاش."
+        }
+       ],
        "expected_result": "عمود واحد على الموبايل، عمودين من 640px، وثلاثة مع حاوية محدودة العرض من 1024px، وهيدر ثابت وخط مرن."
       }
      ],
@@ -868,6 +1115,7 @@
       "tasks": [
        "خلي .cards عمود على الموبايل وعمودين من 700px."
       ],
+      "starter_code": ".cards {\n  display: grid;\n}",
       "starter_exercise": "خلي .cards عمود على الموبايل وعمودين من 700px.\n\nكود البداية:\n.cards {\n  display: grid;\n}",
       "solution": ".cards {\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 12px;\n}\n@media (min-width: 700px) {\n  .cards { grid-template-columns: repeat(2, 1fr); }\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -932,11 +1180,6 @@
        "term": "display",
        "read": "دِسْبْلَاي",
        "meaning": "طريقة عرض العنصر."
-      },
-      {
-       "term": "double",
-       "read": "دَبَل",
-       "meaning": "عدد عشري بدقة أكبر."
       },
       {
        "term": "float",
@@ -1035,7 +1278,48 @@
        "title": "ثيم بمتغيرات وحركة",
        "language": "CSS",
        "code": ":root { --bg: #fff; --text: #1b1b2f; --accent: #5148c8; }\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --text: #eef0ff; --accent: #8f84ff; }\n}\nbody { background: var(--bg); color: var(--text); }\n.btn { background: var(--accent); transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81,72,200,.35); }\n@keyframes pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }\n.card { animation: pop .4s ease both; }\n@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ":root { --bg: #fff; --text: #1b1b2f; --accent: #5148c8; }",
+         "explain": ":root معناها أعلى عنصر في الصفحة، والمتغيرات اللي بنكتبها فيه بتبقى متاحة لكل الصفحة. المتغير بيبدأ بشرطتين --، وده بيخلي تغيير الثيم من مكان واحد."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "prefers-color-scheme: dark معناها (لو المستخدم مفعّل الوضع الداكن في نظامه). المتصفح بيقراها لوحده، فالتطبيق بيتوافق مع إعداد المستخدم."
+        },
+        {
+         "line": "  :root { --bg: #0f1226; --text: #eef0ff; --accent: #8f84ff; }",
+         "explain": "بنعيد تعريف نفس المتغيرات بألوان داكنة، وكل حاجة كانت بتستخدمها بتتغير معاها تلقائيًا."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الوضع الداكن."
+        },
+        {
+         "line": "body { background: var(--bg); color: var(--text); }",
+         "explain": "var(--bg) معناها (هات قيمة المتغير ده). مفيش ألوان مكتوبة هنا، فالثيم كله بيتحكم من مكان واحد."
+        },
+        {
+         "line": ".btn { background: var(--accent); transition: transform .2s ease, box-shadow .2s ease; }",
+         "explain": "الزر بلون الثيم، و transition معناها (انتقال تدريجي): أي تغيير في transform أو box-shadow بياخد 0.2 ثانية بحركة ناعمة بدل ما ينط."
+        },
+        {
+         "line": ".btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81,72,200,.35); }",
+         "explain": "لما الماوس ييجي على الزر: بيرتفع 2 بكسل لفوق (translateY بالسالب يعني فوق) وبيظهر ظل أكبر، فبيبان زي ما هو مضغوط."
+        },
+        {
+         "line": "@keyframes pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }",
+         "explain": "@keyframes معناها (عرّف حركة) باسم pop. من حالة (شفافية 0 وحجم 90%) لحالة (ظاهر بالكامل وحجمه الطبيعي). scale بتحجم العنصر."
+        },
+        {
+         "line": ".card { animation: pop .4s ease both; }",
+         "explain": "بنشغل الحركة على الكارت: اسمها pop، مدتها 0.4 ثانية، و both معناها احتفظ بحالة البداية قبل الحركة وحالة النهاية بعدها."
+        },
+        {
+         "line": "@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }",
+         "explain": "احترام إعداد المستخدم: لو طلب تقليل الحركة (بيحصل مع دوار الحركة أو حساسية)، بنلغي كل الحركات بـ none. السطر ده شرط أساسي لإمكانية الوصول."
+        }
+       ],
        "expected_result": "ثيم فاتح ويتحول لداكن تلقائيًا حسب إعداد الجهاز، زر يرتفع بنعومة عند المرور، كروت تظهر بحركة، وتتوقف الحركة لمن يفضل ذلك."
       }
      ],
@@ -1053,6 +1337,7 @@
       "tasks": [
        "عرّف متغير --radius: 14px واستخدمه في .card."
       ],
+      "starter_code": ":root {\n}\n.card {\n}",
       "starter_exercise": "عرّف متغير --radius: 14px واستخدمه في .card.\n\nكود البداية:\n:root {\n}\n.card {\n}",
       "solution": ":root { --radius: 14px; }\n.card { border-radius: var(--radius); }",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1117,6 +1402,11 @@
        "term": "background",
        "read": "بَاك جْرَاوْنْد",
        "meaning": "الخلفية."
+      },
+      {
+       "term": "body",
+       "read": "بُودِي",
+       "meaning": "معناها: جسم الصفحة اللي بيتعرض."
       },
       {
        "term": "border",
@@ -1205,7 +1495,176 @@
        "title": "نظام التصميم واللوحة",
        "language": "CSS",
        "code": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */",
+         "explain": "المشروع: نظام تصميم (design system) ولوحة تحكم. معنى نظام التصميم إن كل الألوان والمسافات والاستدارات معرّفة كمتغيرات مرة واحدة، فأي صفحة جديدة تلتزم بنفس الشكل."
+        },
+        {
+         "line": ":root {",
+         "explain": "بنبدأ بالمتغيرات العامة اللي كل الصفحة هتستخدمها."
+        },
+        {
+         "line": "  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;",
+         "explain": "خلفية الصفحة، وخلفية الكروت (surface)، ولون النص الأساسي، ولون النص الهادئ الثانوي (muted)."
+        },
+        {
+         "line": "  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;",
+         "explain": "ألوان الهوية (accent) واللون التاني للتدرجات، وألوان الحالات: نجاح (ok)، تحذير (warn)، خطأ (bad). تسمية بالمعنى مش باللون، فلو غيّرت اللون مش هتحتاج تعدل الأسماء."
+        },
+        {
+         "line": "  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;",
+         "explain": "استدارة موحدة، وظل موحد، ومسافة موحدة. توحيد القيم دي هو اللي بيخلي الشكل احترافي ومتسق."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المتغيرات."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "الوضع الداكن بيتفعل لوحده حسب إعداد نظام المستخدم."
+        },
+        {
+         "line": "  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }",
+         "explain": "بنعيد تعريف نفس الأسماء بألوان داكنة وظل أقوى (الظل الفاتح مش بيبان على الغامق). كل الصفحة بتتقلب لوضع داكن من غير سطر كود زيادة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الوضع الداكن."
+        },
+        {
+         "line": "* { box-sizing: border-box; }",
+         "explain": "كل العناصر: العرض شامل الـpadding والحدود، فالحسابات تبقى متوقعة."
+        },
+        {
+         "line": "body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }",
+         "explain": "margin: 0 بيشيل الهامش الافتراضي حول الصفحة. system-ui بيستخدم خط النظام (سريع ومريح للعين)، و Tahoma احتياطي للعربي، و line-height 1.7 لقراءة مريحة."
+        },
+        {
+         "line": ".app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }",
+         "explain": "الحاوية الرئيسية شبكة بعمود واحد على الموبايل. min-height: 100vh معناها أقل ارتفاع = ارتفاع الشاشة كلها، فالصفحة ميبقاش فيها فراغ غريب."
+        },
+        {
+         "line": ".sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }",
+         "explain": "الشريط الجانبي بتدرج لوني من accent لـaccent-2 بزاوية 160 درجة، ونص أبيض، ومسافة داخلية 20."
+        },
+        {
+         "line": ".sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }",
+         "explain": "روابط الشريط: display: block بيخلي كل رابط في سطر لوحده وبيملأ العرض، color: inherit بياخد لون الأب (الأبيض) فمش محتاج تكتبه، والحركة الناعمة على الخلفية."
+        },
+        {
+         "line": ".sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }",
+         "explain": "التمييز بيحصل في حالتين: الماوس فوق الرابط، أو الرابط هو الصفحة الحالية عن طريق aria-current=\"page\". الاعتماد على aria-current بيدي نفس التمييز لقارئ الشاشة، وده الفرق بين تصميم شكله حلو وتصميم سليم."
+        },
+        {
+         "line": ".content { padding: 20px; }",
+         "explain": "منطقة المحتوى بمسافة داخلية 20."
+        },
+        {
+         "line": ".topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }",
+         "explain": "شريط علوي مرن: العناصر في النص رأسيًا، متوزعة على الطرفين، بمسافة موحدة، وبتنزل لسطر جديد لو المساحة ضاقت."
+        },
+        {
+         "line": ".topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }",
+         "explain": "عنوان الشريط حجمه مرن بين 1.4 و2rem حسب عرض الشاشة، و margin: 0 بيشيل الهامش الافتراضي."
+        },
+        {
+         "line": ".stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }",
+         "explain": "شبكة إحصائيات متجاوبة تلقائيًا: أعمدة بعرض 200 بكسل على الأقل وبتزيد لو المساحة سامحة، من غير أي media query."
+        },
+        {
+         "line": ".card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }",
+         "explain": "الكارت بيستخدم متغيرات النظام كلها، وفيه حركة ظهور اسمها rise."
+        },
+        {
+         "line": ".card:nth-child(2) { animation-delay: .06s; }",
+         "explain": "الكارت التاني بيبدأ حركته بعد 0.06 ثانية، فالكروت بتظهر ورا بعض زي الطابور."
+        },
+        {
+         "line": ".card:nth-child(3) { animation-delay: .12s; }",
+         "explain": "التالت بعد 0.12 ثانية، وده اللي بيعمل إحساس الحركة المتدرجة."
+        },
+        {
+         "line": ".card .value { font-size: 2rem; font-weight: 700; }",
+         "explain": "الرقم الكبير جوه الكارت: حجم 2rem ووزن خط 700 (عريض)."
+        },
+        {
+         "line": ".card .label { color: var(--muted); }",
+         "explain": "الوصف تحت الرقم بلون هادئ عشان الرقم يبقى هو البطل."
+        },
+        {
+         "line": ".badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }",
+         "explain": "الشارة (badge): inline-block عشان تاخد حجمها بس وتقعد جنب النص، و border-radius: 999px بيعمل شكل كبسولة."
+        },
+        {
+         "line": ".badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }",
+         "explain": "تلات أنواع شارات بألوان الحالات. الكلاس الأساسي badge للشكل، والكلاس التاني للون بس، وده فصل مسؤوليات نظيف."
+        },
+        {
+         "line": ".table-wrap { margin-top: 24px; overflow-x: auto; }",
+         "explain": "غلاف الجدول: overflow-x: auto معناها (لو الجدول أعرض من الشاشة اعمل سكرول أفقي) بدل ما الصفحة كلها تتكسر على الموبايل."
+        },
+        {
+         "line": "table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }",
+         "explain": "الجدول بياخد العرض كله، و border-collapse: collapse بتلحم الحدود المتجاورة في خط واحد، و overflow: hidden بيخلي الاستدارة تقص الزوايا صح."
+        },
+        {
+         "line": "th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }",
+         "explain": "خلايا الرأس والبيانات: مسافة داخلية، ومحاذاة لليمين (صح للعربي)، وخط فاصل خفيف تحت كل صف."
+        },
+        {
+         "line": "tbody tr:hover { background: rgba(127,127,160,.1); }",
+         "explain": "الصف اللي الماوس عليه بيتلوّن، فالمستخدم يقدر يتابع سطر طويل بعينه."
+        },
+        {
+         "line": ".btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }",
+         "explain": "الزر: لون الهوية، بلا حدود، شكل كبسولة، cursor: pointer بيخلي الماوس إيد، و font: inherit بياخد خط الصفحة بدل خط المتصفح الافتراضي، وحركة ناعمة."
+        },
+        {
+         "line": ".btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }",
+         "explain": "عند المرور: الزر بيرتفع 2 بكسل وبيظهر ظل بلون الهوية بشفافية 35%."
+        },
+        {
+         "line": ".btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }",
+         "explain": "مهم جدًا للكيبورد: :focus-visible بتظهر إطار واضح لما المستخدم يوصل للزر بالتاب، و outline-offset بيعمل مسافة بين الإطار والزر. من غير السطر ده، مستخدم الكيبورد بيتوه."
+        },
+        {
+         "line": "@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }",
+         "explain": "حركة الظهور: من شفافية صفر ومكان أوطى 12 بكسل، لحالة ظاهر بالكامل ومكانه الطبيعي."
+        },
+        {
+         "line": "@media (min-width: 900px) {",
+         "explain": "على الشاشات الكبيرة (لابتوب وما فوق) بنحوّل التخطيط لنسخة بسايدبار."
+        },
+        {
+         "line": "  .app { grid-template-columns: 240px 1fr; }",
+         "explain": "عمودين: الشريط الجانبي 240 بكسل، والمحتوى بياخد الباقي."
+        },
+        {
+         "line": "  .sidebar { position: sticky; top: 0; height: 100vh; }",
+         "explain": "الشريط بيفضل ثابت وانت بتنزل (sticky) وارتفاعه ارتفاع الشاشة، فالروابط متاحة دايمًا."
+        },
+        {
+         "line": "  .content { padding: 32px; }",
+         "explain": "مسافة أكبر للمحتوى على الشاشات الكبيرة، لأن المساحة متاحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا media الكبيرة."
+        },
+        {
+         "line": "@media (prefers-reduced-motion: reduce) {",
+         "explain": "لو المستخدم طلب تقليل الحركة في نظامه."
+        },
+        {
+         "line": "  * { animation: none !important; transition: none !important; }",
+         "explain": "بنلغي كل الحركات. !important هنا مقصودة عشان تتغلب على حركات الكروت والأزرار، وهي من الحالات القليلة اللي تستحقها."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا آخر media."
+        }
+       ],
        "expected_result": "لوحة تحكم: سايدبار بتدرج لوني (يظهر فوق المحتوى على الموبايل وعلى الجنب من 900px)، كروت إحصائيات بحركة دخول، شارات حالة ملونة، جدول بتمرير أفقي، أزرار بحركة hover، ووضع داكن تلقائي. (تم التحقق من توازن الأقواس؛ العرض الفعلي في المعاينة.)"
       }
      ],
@@ -1223,6 +1682,7 @@
       "tasks": [
        "ضيف بادج جديد .badge.info بلون --accent-2 وكارت إحصائية رابع بتأخير حركة .18s."
       ],
+      "starter_code": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
       "starter_exercise": "ضيف بادج جديد .badge.info بلون --accent-2 وكارت إحصائية رابع بتأخير حركة .18s.\n\nكود البداية:\n/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
       "solution": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}\n.badge.info { background: var(--accent-2); }\n.card:nth-child(4) { animation-delay: .18s; }",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1289,6 +1749,11 @@
        "meaning": "الخلفية."
       },
       {
+       "term": "body",
+       "read": "بُودِي",
+       "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+      },
+      {
        "term": "border",
        "read": "بُورْدَر",
        "meaning": "الإطار."
@@ -1302,11 +1767,6 @@
        "term": "display",
        "read": "دِسْبْلَاي",
        "meaning": "طريقة عرض العنصر."
-      },
-      {
-       "term": "double",
-       "read": "دَبَل",
-       "meaning": "عدد عشري بدقة أكبر."
       },
       {
        "term": "flex",
@@ -1446,6 +1906,11 @@
    "meaning": "الخلفية."
   },
   {
+   "term": "body",
+   "read": "بُودِي",
+   "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+  },
+  {
    "term": "border",
    "read": "بُورْدَر",
    "meaning": "الإطار."
@@ -1464,11 +1929,6 @@
    "term": "display",
    "read": "دِسْبْلَاي",
    "meaning": "طريقة عرض العنصر."
-  },
-  {
-   "term": "double",
-   "read": "دَبَل",
-   "meaning": "عدد عشري بدقة أكبر."
   },
   {
    "term": "flex",
