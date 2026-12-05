@@ -51,7 +51,15 @@ class Progress {
   /// device instead of the account.
   static String doneKey(String lessonId) => '$_donePrefix$lessonId';
   static String get _daysKey => 'ta3_active_days_${LocalAccounts.ns}';
-  static const _goalKey = 'ta3_daily_goal';
+  static String get _goalKey => 'ta3_daily_goal_${LocalAccounts.ns}';
+  static const _legacyGoalKey = 'ta3_daily_goal';
+
+  /// One account's count of lessons finished on a given day.
+  static String _countKey(String day) => 'ta3_count_${LocalAccounts.ns}_$day';
+
+  /// Old builds counted the day in a single device-wide key, so a second
+  /// account on the same phone inherited the first account's number.
+  static String _legacyCountKey(String day) => 'ta3_count_$day';
   static String get _bugKey => 'ta3_bug_solved_${LocalAccounts.ns}';
 
   static String dayKey(DateTime d) =>
@@ -66,19 +74,45 @@ class Progress {
       days.add(today);
       await p.setStringList(_daysKey, days);
     }
-    final countKey = 'ta3_count_$today';
+    final countKey = _countKey(today);
     await p.setInt(countKey, (p.getInt(countKey) ?? 0) + 1);
   }
 
   static Future<void> recordUndo() async {
     final p = await SharedPreferences.getInstance();
-    final countKey = 'ta3_count_${dayKey(DateTime.now())}';
+    final countKey = _countKey(dayKey(DateTime.now()));
     final c = p.getInt(countKey) ?? 0;
     if (c > 0) await p.setInt(countKey, c - 1);
   }
 
-  static Future<int> dailyGoal() async =>
-      (await SharedPreferences.getInstance()).getInt(_goalKey) ?? 1;
+  static Future<int> dailyGoal() async {
+    final p = await SharedPreferences.getInstance();
+    final mine = p.getInt(_goalKey);
+    if (mine != null) return mine;
+    final legacy = p.getInt(_legacyGoalKey);
+    if (legacy != null) {
+      // Move the old device-wide goal to the first account that reads it, then
+      // drop it so the next account starts from the default.
+      await p.setInt(_goalKey, legacy);
+      await p.remove(_legacyGoalKey);
+      return legacy;
+    }
+    return 1;
+  }
+
+  /// The day's count for this account, migrating an old device-wide count once
+  /// and only into an account that has lessons of its own.
+  static Future<int> _dayCount(SharedPreferences p, String day, {required bool hasOwnWork}) async {
+    final key = _countKey(day);
+    final mine = p.getInt(key);
+    if (mine != null) return mine;
+    final legacy = p.getInt(_legacyCountKey(day));
+    if (legacy != null && hasOwnWork) {
+      await p.setInt(key, legacy);
+      return legacy;
+    }
+    return 0;
+  }
 
   static Future<void> setDailyGoal(int n) async =>
       (await SharedPreferences.getInstance()).setInt(_goalKey, n);
@@ -176,8 +210,8 @@ class Progress {
       totalDone: doneIds.length,
       streak: streak,
       bestStreak: best,
-      todayCount: p.getInt('ta3_count_$today') ?? 0,
-      dailyGoal: p.getInt(_goalKey) ?? 1,
+      todayCount: await _dayCount(p, today, hasOwnWork: doneIds.isNotEmpty),
+      dailyGoal: await dailyGoal(),
       courses: courses,
       badges: badges,
       activeDays: days.length,

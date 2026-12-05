@@ -48,4 +48,49 @@ void main() {
     final a = await Progress.load();
     expect(a.totalDone, 1);
   });
+
+  test('the daily counter and the daily goal belong to the account', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    final p = await SharedPreferences.getInstance();
+
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await p.setBool(Progress.doneKey('python_l1'), true);
+    await Progress.recordActivity();
+    await Progress.setDailyGoal(3);
+    var a = await Progress.load();
+    expect(a.todayCount, 1, reason: 'A finished one lesson today');
+    expect(a.dailyGoal, 3);
+    expect(a.streak, 1);
+    expect(a.bestStreak, 1);
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    final b = await Progress.load();
+    expect(b.todayCount, 0,
+        reason: "a second account must not inherit today's count from the device");
+    expect(b.dailyGoal, 1, reason: 'the goal is a per-account setting');
+    expect(b.streak, 0, reason: 'no study days of its own yet');
+    expect(b.bestStreak, 0);
+
+    LocalAccounts.activeKey = 'user.a@example.com';
+    a = await Progress.load();
+    expect(a.todayCount, 1, reason: 'A keeps its own count after re-login');
+    expect(a.dailyGoal, 3);
+  });
+
+  test('a legacy device-wide daily count moves only into an account with lessons',
+      () async {
+    final today = Progress.dayKey(DateTime.now());
+    SharedPreferences.setMockInitialValues(<String, Object>{'ta3_count_$today': 2});
+    final p = await SharedPreferences.getInstance();
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    var b = await Progress.load();
+    expect(b.todayCount, 0,
+        reason: 'a brand-new account must not inherit the old device count');
+
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await p.setBool(Progress.doneKey('python_l1'), true);
+    final a = await Progress.load();
+    expect(a.todayCount, 2, reason: 'the account that has the lessons keeps the count');
+  });
 }

@@ -78,7 +78,11 @@ def dump(name):
 def type_into(i,text):
     e=[n for n in nodes() if n.get('class')=='android.widget.EditText']
     if len(e)>i:
-        tap_node(e[i]);sh('input','text',text);sh('input','keyevent','4');time.sleep(0.8)
+        tap_node(e[i])
+        # clear first: typing appends to whatever is already in the field, which
+        # once stored '123password123' and made the login step fail
+        sh('input','keyevent','123'); sh('input','keyevent',*['67']*45)
+        sh('input','text',text);sh('input','keyevent','4');time.sleep(0.8)
 
 sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
 
@@ -164,8 +168,14 @@ tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); ti
 go_progress(); shot('52_progress_userB'); dump('52_progress_userB')
 tap_text('الرئيسية'); time.sleep(2)
 do_logout()
-type_into(0,EMAIL_A); type_into(1,'password123'); time.sleep(1)
-tap_text('تسجيل الدخول'); time.sleep(9); shot('53b_after_login_A'); dump('53b_after_login_A')
+PASS_A='password123'
+for attempt in (1,2):
+    type_into(0,EMAIL_A); type_into(1,PASS_A); time.sleep(1)
+    shot('53a_login_filled'); dump('53a_login_filled')
+    tap_text('تسجيل الدخول'); time.sleep(10)
+    shot('53b_after_login_A'); dump('53b_after_login_A')
+    if find('تقدمي') or find('الرئيسية'): break
+    print('login attempt',attempt,'did not reach the app')
 go_progress(); shot('53_progress_userA_again'); dump('53_progress_userA_again')
 print('ACCOUNTS A=',EMAIL_A,'B=',EMAIL_B)
 
