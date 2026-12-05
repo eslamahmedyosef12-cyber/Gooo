@@ -95,6 +95,9 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
         for _ex in c['examples']:
             t,code=_ex[0],_ex[1]
             _walk=(WALK_OVERLAY.get(lid,{}).get(len(exs)) or (_ex[2] if len(_ex)>2 else []))
+            if _walk and isinstance(_walk[0],str):
+                _lines=[ln for ln in code.split('\n') if ln.strip()]
+                _walk=list(zip(_lines,_walk))
             if lang in('html','css'):
                 rc,out=check_markup(lang,code); exp=c.get('shows',{}).get(t,'تظهر النتيجة في المعاينة داخل المحرر.')
             else:

@@ -7,8 +7,8 @@
       "slug": "c",
       "name": "C",
       "purpose": "أساسيات البرمجة والذاكرة والأنظمة",
-      "modules": 3,
-      "lessons": 8,
+      "modules": 7,
+      "lessons": 16,
       "json": "c.json",
       "coursebook": "c.md"
     },
