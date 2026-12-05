@@ -3238,5 +3238,33 @@
   "used_by": "MySQL وPostgreSQL وSQL Server وSQLite كلهم بيتكلموا SQL، ومعظم التطبيقات بتخزن بياناتها في واحدة منهم.",
   "why_start": "مهارة مطلوبة في كل مجال فيه بيانات، وبتشتغل بيها في التحليل والبرمجة على حد سواء.",
   "difficulty": "سهلة"
- }
+ },
+ "sources": [
+  {
+   "title": "PostgreSQL Tutorial (SQL) — postgresql.org",
+   "url": "https://www.postgresql.org/docs/current/tutorial.html",
+   "covers": "أساسيات SQL على قاعدة بيانات حقيقية"
+  },
+  {
+   "title": "Queries — postgresql.org",
+   "url": "https://www.postgresql.org/docs/current/queries.html",
+   "covers": "شكل استعلام SELECT والجداول والربط"
+  },
+  {
+   "title": "SELECT — postgresql.org",
+   "url": "https://www.postgresql.org/docs/current/sql-select.html",
+   "covers": "المرجع الكامل لـ SELECT وWHERE وORDER BY وGROUP BY"
+  },
+  {
+   "title": "INSERT — postgresql.org",
+   "url": "https://www.postgresql.org/docs/current/sql-insert.html",
+   "covers": "إدخال البيانات وتحديثها"
+  },
+  {
+   "title": "SQL language — sqlite.org",
+   "url": "https://sqlite.org/lang.html",
+   "covers": "مرجع صيغة SQL المستخدمة في التطبيقات المحمولة"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

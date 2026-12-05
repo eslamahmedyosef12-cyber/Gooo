@@ -3238,5 +3238,28 @@
   "used_by": "ألعاب كتير على Unity مكتوبة بـ C#، وأنظمة شركات على .NET.",
   "why_start": "لغة مرتبة وسهلة القراءة، وبتفتح لك باب الألعاب (Unity) وتطبيقات ويندوز والويب في لغة واحدة.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "A tour of C# — Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/dotnet/csharp/tour-of-csharp/",
+   "covers": "نظرة عامة على اللغة وأمثلتها"
+  },
+  {
+   "title": "Built-in types — Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/built-in-types",
+   "covers": "الأنواع المدمجة وأحجامها ومداها"
+  },
+  {
+   "title": "Object-oriented programming — Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/dotnet/csharp/fundamentals/object-oriented/",
+   "covers": "الكلاسات والوراثة والتجريد والتغليف"
+  },
+  {
+   "title": "LINQ — Microsoft Learn",
+   "url": "https://learn.microsoft.com/en-us/dotnet/csharp/linq/",
+   "covers": "الاستعلام عن البيانات داخل الكود"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

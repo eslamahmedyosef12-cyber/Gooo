@@ -973,5 +973,28 @@
   "used_by": "محرر VS Code نفسه مكتوب بـ TypeScript، وكذلك Angular.",
   "why_start": "لو عرفت JavaScript، TypeScript بتخليك تكتب كود أكبر بأمان لأن المترجم بيمسك الأخطاء قبل ما البرنامج يشتغل.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "TypeScript Handbook",
+   "url": "https://www.typescriptlang.org/docs/handbook/intro.html",
+   "covers": "فهرس الكتاب الرسمي وطريقة التعلّم"
+  },
+  {
+   "title": "Everyday Types",
+   "url": "https://www.typescriptlang.org/docs/handbook/2/everyday-types.html",
+   "covers": "الأنواع الأساسية والاتحادات والواجهات"
+  },
+  {
+   "title": "More on Functions",
+   "url": "https://www.typescriptlang.org/docs/handbook/2/functions.html",
+   "covers": "توقيعات الدوال والأنواع العامة"
+  },
+  {
+   "title": "Classes",
+   "url": "https://www.typescriptlang.org/docs/handbook/2/classes.html",
+   "covers": "الكلاسات والوراثة والوصول للحقول"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

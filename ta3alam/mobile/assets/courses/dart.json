@@ -3236,5 +3236,28 @@
   "used_by": "تطبيقات كتير على المتاجر مبنية بـ Flutter، ومنها تطبيق TA3ALAM نفسه.",
   "why_start": "لو نفسك تعمل تطبيق موبايل حقيقي، Dart هي الطريق الأقصر: نفس الكود بيطلع أندرويد وiOS.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "Dart language tour — dart.dev",
+   "url": "https://dart.dev/language",
+   "covers": "أساسيات اللغة والمتغيرات والدوال"
+  },
+  {
+   "title": "Classes — dart.dev",
+   "url": "https://dart.dev/language/classes",
+   "covers": "الكلاسات والوراثة والـmixins"
+  },
+  {
+   "title": "Collections — dart.dev",
+   "url": "https://dart.dev/language/collections",
+   "covers": "القوائم والمجموعات والقواميس"
+  },
+  {
+   "title": "Asynchronous programming — dart.dev",
+   "url": "https://dart.dev/language/async",
+   "covers": "Future وasync/await"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

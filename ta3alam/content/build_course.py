@@ -117,6 +117,17 @@ except Exception: _art=None
 course={"slug":slug,"title":META['name'],"language":"ar","purpose":META['purpose'],"level":"beginner_to_project","status":"reviewed_examples_run","modules":mods}
 ap=os.path.join(here,'..','mobile','assets','courses')
 if _art: course['intro_article']=_art
+try:
+    _sp2=importlib.util.spec_from_file_location('srcs',os.path.join(here,'sources.py'))
+    _s=importlib.util.module_from_spec(_sp2); _sp2.loader.exec_module(_s)
+    _src=_s.SOURCES.get(slug)
+    if _src:
+        course['sources']=[dict(x) for x in _src]
+        course['sources_checked']=_s.CHECKED
+    else:
+        print('WARNING: no sources for',slug)
+except Exception as e:
+    print('WARNING: sources not applied',e)
 json.dump(course,open(os.path.join(ap,slug+'.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=1)
 cat=json.load(open(os.path.join(ap,'catalog.json'),encoding='utf-8'))
 found=False

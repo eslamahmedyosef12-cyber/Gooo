@@ -969,5 +969,28 @@
   "used_by": "نواة لينكس وأدوات Unix الأساسية مكتوبة بـ C، وأي لغة حديثة تقريبًا بتعتمد على مكتبات C.",
   "why_start": "لو عايز تفهم الكمبيوتر بيشتغل إزاي من جوه: الذاكرة، المؤشرات، والملفات. بعدها أي لغة تانية تبقى أسهل.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "C language — cppreference",
+   "url": "https://en.cppreference.com/w/c/language",
+   "covers": "مرجع اللغة: التعبيرات والتصريحات والأنواع"
+  },
+  {
+   "title": "Statements — cppreference",
+   "url": "https://en.cppreference.com/w/c/language/statements",
+   "covers": "الشروط والحلقات والقفز داخل الدوال"
+  },
+  {
+   "title": "Pointer declaration — cppreference",
+   "url": "https://en.cppreference.com/w/c/language/pointer",
+   "covers": "المؤشرات والعناوين والوصول للذاكرة"
+  },
+  {
+   "title": "Program startup (main) — cppreference",
+   "url": "https://en.cppreference.com/w/c/program",
+   "covers": "شكل البرنامج وmain وقيمة الخروج"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

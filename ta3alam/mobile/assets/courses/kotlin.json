@@ -3237,5 +3237,33 @@
   "used_by": "تطبيقات جوجل على أندرويد وأغلب التطبيقات الحديثة على المتجر بتستخدم Kotlin.",
   "why_start": "أقل كود وأخطاء أقل من Java، وهي اللغة الأولى لأي حد عايز يعمل تطبيقات أندرويد.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "Basic syntax — kotlinlang.org",
+   "url": "https://kotlinlang.org/docs/basic-syntax.html",
+   "covers": "الصيغة الأساسية والمتغيرات والدوال"
+  },
+  {
+   "title": "Functions — kotlinlang.org",
+   "url": "https://kotlinlang.org/docs/functions.html",
+   "covers": "الدوال والمعاملات الافتراضية"
+  },
+  {
+   "title": "Classes — kotlinlang.org",
+   "url": "https://kotlinlang.org/docs/classes.html",
+   "covers": "الكلاسات والخصائص والوراثة"
+  },
+  {
+   "title": "Collections overview — kotlinlang.org",
+   "url": "https://kotlinlang.org/docs/collections-overview.html",
+   "covers": "القوائم والمجموعات والقواميس"
+  },
+  {
+   "title": "Null safety — kotlinlang.org",
+   "url": "https://kotlinlang.org/docs/null-safety.html",
+   "covers": "القيم الفارغة و? و!! بأمان"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

@@ -3237,5 +3237,28 @@
   "used_by": "Docker وKubernetes مكتوبين بـ Go، وكذلك أجزاء كبيرة من بنية جوجل.",
   "why_start": "لغة صغيرة بتتعلمها بسرعة، وبتطلع ملف تنفيذي واحد سهل تنشره، ومطلوبة في الشغل على السيرفرات.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "Effective Go — go.dev",
+   "url": "https://go.dev/doc/effective_go",
+   "covers": "الكتابة الصحيحة بـ Go: الدوال والأنواع والواجهات والأخطاء"
+  },
+  {
+   "title": "The Go Programming Language Specification",
+   "url": "https://go.dev/ref/spec",
+   "covers": "المرجع الرسمي للغة"
+  },
+  {
+   "title": "Getting started — go.dev",
+   "url": "https://go.dev/doc/tutorial/getting-started",
+   "covers": "أول برنامج Go وتشغيله"
+  },
+  {
+   "title": "fmt package — pkg.go.dev",
+   "url": "https://pkg.go.dev/fmt",
+   "covers": "الطباعة والتنسيق بـ fmt"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

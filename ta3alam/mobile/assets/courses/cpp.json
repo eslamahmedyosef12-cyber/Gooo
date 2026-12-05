@@ -3170,5 +3170,28 @@
   "used_by": "محرك Unreal Engine ومتصفح Chrome وأدوبي وبعض أجزاء ويندوز مكتوبة بـ C++.",
   "why_start": "أقوى مزيج بين السرعة والتنظيم: بتتعلم الأداء الحقيقي وفي نفس الوقت تكتب كود منظم بالكائنات.",
   "difficulty": "متقدمة"
- }
+ },
+ "sources": [
+  {
+   "title": "C++ language — cppreference",
+   "url": "https://en.cppreference.com/w/cpp/language",
+   "covers": "مرجع اللغة: النطاقات والأنواع والدوال"
+  },
+  {
+   "title": "std::vector — cppreference",
+   "url": "https://en.cppreference.com/w/cpp/container/vector",
+   "covers": "المصفوفة الديناميكية vector وعملياتها"
+  },
+  {
+   "title": "Classes — cppreference",
+   "url": "https://en.cppreference.com/w/cpp/language/classes",
+   "covers": "الكلاسات والوراثة والأعضاء"
+  },
+  {
+   "title": "std::sort — cppreference",
+   "url": "https://en.cppreference.com/w/cpp/algorithm/sort",
+   "covers": "الترتيب ودوال المقارنة"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

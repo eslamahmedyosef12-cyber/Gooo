@@ -3238,5 +3238,33 @@
   "used_by": "بنوك وشركات تأمين ومنصات كبيرة بتشغل Java في الأنظمة الأساسية بتاعتها.",
   "why_start": "لغة منظمة بقواعد واضحة، وسوق الشغل فيها كبير جدًا في الأنظمة المؤسسية.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "Java Language Basics — Dev.java (Oracle)",
+   "url": "https://dev.java/learn/language-basics/",
+   "covers": "المتغيرات والمعاملات والشروط والحلقات وswitch"
+  },
+  {
+   "title": "Classes and Objects — Dev.java (Oracle)",
+   "url": "https://dev.java/learn/classes-objects/",
+   "covers": "الكلاسات والكائنات والوراثة والواجهات"
+  },
+  {
+   "title": "Exceptions — Dev.java (Oracle)",
+   "url": "https://dev.java/learn/exceptions/",
+   "covers": "try/catch/finally والاستثناءات المخصصة"
+  },
+  {
+   "title": "java.util.ArrayList — Java SE 21 API",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/ArrayList.html",
+   "covers": "القوائم الديناميكية وطرقها"
+  },
+  {
+   "title": "java.util.HashMap — Java SE 21 API",
+   "url": "https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/HashMap.html",
+   "covers": "القواميس (مفاتيح وقيم) وطرقها"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

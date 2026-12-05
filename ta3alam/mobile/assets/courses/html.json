@@ -973,5 +973,28 @@
   "used_by": "كل موقع بتفتحه في المتصفح بيوصل لك في صورة HTML، من أبسط صفحة لحد أكبر منصة.",
   "why_start": "أول خطوة في طريق الويب: بتشوف نتيجتك على الشاشة فورًا، وبتفهم إزاي الصفحات بتتبني قبل أي لغة برمجة.",
   "difficulty": "سهلة"
- }
+ },
+ "sources": [
+  {
+   "title": "HTML: HyperText Markup Language — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML",
+   "covers": "أساسيات لغة HTML ومرجع العناصر"
+  },
+  {
+   "title": "Structuring content — MDN Learn",
+   "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Structuring_content",
+   "covers": "بناء صفحة كاملة بالعناوين والفقرات والصور والروابط"
+  },
+  {
+   "title": "HTML elements reference — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element",
+   "covers": "معنى كل عنصر واستخدامه الصحيح"
+  },
+  {
+   "title": "form element — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/HTML/Element/form",
+   "covers": "النماذج وحقول الإدخال والإرسال"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

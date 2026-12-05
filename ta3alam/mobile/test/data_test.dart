@@ -108,4 +108,21 @@ void main() {
           reason: '$slug: correct answer sits in the same slot every time');
     }
   });
+
+  test('كل مسار فيه قسم مصادر بروابط رسمية https', () async {
+    final dir = Directory('assets/courses');
+    final files = dir.listSync().whereType<File>().where((f) => f.path.endsWith('.json'));
+    for (final f in files) {
+      if (f.path.endsWith('catalog.json')) continue;
+      final data = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final sources = data['sources'];
+      expect(sources is List && sources.isNotEmpty, isTrue,
+          reason: '${f.path}: مفيش مصادر');
+      for (final raw in sources as List) {
+        final url = ((raw as Map)['url'] ?? '').toString();
+        expect(url.startsWith('https://'), isTrue, reason: '${f.path}: رابط مش https -> $url');
+        expect(((raw)['title'] ?? '').toString().isNotEmpty, isTrue, reason: '${f.path}: مصدر من غير عنوان');
+      }
+    }
+  });
 }

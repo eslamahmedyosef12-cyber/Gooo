@@ -3237,5 +3237,28 @@
   "used_by": "أجزاء من متصفح Firefox مكتوبة بـ Rust، وأدوات شهيرة زي ripgrep.",
   "why_start": "لو عايز أداء عالي من غير فخاخ الذاكرة، Rust بتعلمك تفكير دقيق في الملكية (ownership) بيخليك مبرمج أحسن في أي لغة.",
   "difficulty": "متقدمة"
- }
+ },
+ "sources": [
+  {
+   "title": "The Rust Programming Language (book)",
+   "url": "https://doc.rust-lang.org/book/",
+   "covers": "فهرس الكتاب الرسمي"
+  },
+  {
+   "title": "Common Programming Concepts — Rust book ch.3",
+   "url": "https://doc.rust-lang.org/book/ch03-00-common-programming-concepts.html",
+   "covers": "المتغيرات والأنواع والدوال والتحكم"
+  },
+  {
+   "title": "What is Ownership? — Rust book ch.4.1",
+   "url": "https://doc.rust-lang.org/book/ch04-01-what-is-ownership.html",
+   "covers": "الملكية والاستعارة وعمر القيم"
+  },
+  {
+   "title": "Rust standard library — doc.rust-lang.org/std",
+   "url": "https://doc.rust-lang.org/std/",
+   "covers": "المكتبة القياسية: Vec وString وOption وResult"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

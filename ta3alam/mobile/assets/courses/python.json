@@ -3908,5 +3908,33 @@
   "used_by": "شركات زي Instagram وSpotify وDropbox بنت أجزاء حقيقية من منتجاتها بـ Python.",
   "why_start": "أسهل لغة تبدأ بيها: الأخطاء واضحة، والنتيجة بتظهر بسرعة، ونفس اللغة اللي بتشتغل بيها في تحليل البيانات والذكاء الاصطناعي.",
   "difficulty": "سهلة"
- }
+ },
+ "sources": [
+  {
+   "title": "The Python Tutorial — docs.python.org",
+   "url": "https://docs.python.org/3/tutorial/index.html",
+   "covers": "فهرس الدليل الرسمي وترتيب تعلّم اللغة"
+  },
+  {
+   "title": "An Informal Introduction to Python",
+   "url": "https://docs.python.org/3/tutorial/introduction.html",
+   "covers": "الأرقام والنصوص والمتغيرات والقوائم الأولى"
+  },
+  {
+   "title": "More Control Flow Tools",
+   "url": "https://docs.python.org/3/tutorial/controlflow.html",
+   "covers": "if وfor وwhile والدوال وrange"
+  },
+  {
+   "title": "Data Structures",
+   "url": "https://docs.python.org/3/tutorial/datastructures.html",
+   "covers": "القوائم والقواميس والمجموعات وطرق استخدامها"
+  },
+  {
+   "title": "Built-in Types",
+   "url": "https://docs.python.org/3/library/stdtypes.html",
+   "covers": "أنواع البيانات المدمجة وعمليات النصوص والأرقام"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

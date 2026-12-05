@@ -974,5 +974,28 @@
   "used_by": "نفس CSS اللي بتتعلمها هي اللي بتشتغل في كل متصفح، ومكتبات زي Bootstrap وTailwind مبنية عليها.",
   "why_start": "أسرع طريقة تشوف بيها شغلك بيتحسن قدامك: سطر واحد بيغير الشكل كله، وده بيخلي التعلم ممتع.",
   "difficulty": "سهلة"
- }
+ },
+ "sources": [
+  {
+   "title": "CSS: Cascading Style Sheets — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS",
+   "covers": "أساسيات CSS والمحددات والخصائص"
+  },
+  {
+   "title": "CSS styling basics — MDN Learn",
+   "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics",
+   "covers": "التنسيق الأساسي والألوان والخطوط والصناديق"
+  },
+  {
+   "title": "CSS flexible box layout — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout",
+   "covers": "تخطيط Flexbox وترتيب العناصر"
+  },
+  {
+   "title": "CSS grid layout — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout",
+   "covers": "تخطيط الشبكة Grid والمساحات"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

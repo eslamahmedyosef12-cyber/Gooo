@@ -3237,5 +3237,28 @@
   "used_by": "WordPress لوحده بيشغل جزء ضخم من مواقع الإنترنت، وهو مكتوب بـ PHP.",
   "why_start": "أسهل طريق لموقع حقيقي شغال على استضافة رخيصة، وكودك بيشتغل على طول بدون إعداد معقد.",
   "difficulty": "سهلة"
- }
+ },
+ "sources": [
+  {
+   "title": "Basic syntax — php.net",
+   "url": "https://www.php.net/manual/en/language.basic-syntax.php",
+   "covers": "وسوم PHP وشكل الملف والتعليقات"
+  },
+  {
+   "title": "Types — php.net",
+   "url": "https://www.php.net/manual/en/language.types.php",
+   "covers": "أنواع القيم في PHP وتحويلاتها"
+  },
+  {
+   "title": "Classes and Objects — php.net",
+   "url": "https://www.php.net/manual/en/language.oop5.php",
+   "covers": "الكلاسات والكائنات والوراثة"
+  },
+  {
+   "title": "PDO — php.net",
+   "url": "https://www.php.net/manual/en/book.pdo.php",
+   "covers": "الاتصال بقواعد البيانات بأمان عن طريق PDO"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

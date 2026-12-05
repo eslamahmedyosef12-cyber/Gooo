@@ -1072,5 +1072,33 @@
   "used_by": "أي صفحة فيها حركة أو تفاعل، فيها JavaScript. وNode.js خلت نفس اللغة تدخل السيرفر.",
   "why_start": "اللغة الوحيدة اللي بتشتغل في كل مكان تقريبًا، وبتشوف نتيجتها في المتصفح على طول.",
   "difficulty": "متوسطة"
- }
+ },
+ "sources": [
+  {
+   "title": "JavaScript Guide — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide",
+   "covers": "خريطة تعلّم JavaScript من مرجع المتصفح"
+  },
+  {
+   "title": "Grammar and types — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Grammar_and_types",
+   "covers": "المتغيرات let/const والأنواع والنطاق"
+  },
+  {
+   "title": "Functions — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Functions",
+   "covers": "تعريف الدوال والمعاملات والدوال السهمية"
+  },
+  {
+   "title": "Array — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Array",
+   "covers": "المصفوفات وطرق map/filter/reduce"
+  },
+  {
+   "title": "Working with objects — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/JavaScript/Guide/Working_with_objects",
+   "covers": "الكائنات وخصائصها وthis"
+  }
+ ],
+ "sources_checked": "2026-12-05"
 }

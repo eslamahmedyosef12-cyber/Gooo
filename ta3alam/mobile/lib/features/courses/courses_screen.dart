@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
 import 'offline_card.dart';
+import 'sources_card.dart';
 
 class CoursesScreen extends StatefulWidget {
   const CoursesScreen({super.key});
@@ -222,6 +223,13 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                       ],
                     ),
                   ),
+                ),
+              ],
+              if (data['sources'] is List && (data['sources'] as List).isNotEmpty) ...[
+                const SizedBox(height: 18),
+                SourcesCard(
+                  sources: data['sources'] as List,
+                  checked: data['sources_checked']?.toString(),
                 ),
               ],
               OfflineCard(slug: widget.slug),
