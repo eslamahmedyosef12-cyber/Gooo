@@ -58,15 +58,24 @@ tap_any('CSS',20); time.sleep(3)
 course=json.load(open('ta3alam/mobile/assets/courses/css.json'))
 titles=[l['title'] for m in course['modules'] for l in m['lessons']]
 print('lessons',len(titles),flush=True)
+missed=[]
 for i,t in enumerate(titles):
     for _ in range(4): up()
-    if not tap_any(t,22): print('miss',i,t,flush=True); continue
+    if not tap_any(t,26): print('miss',i,t,flush=True); missed.append(t); continue
     time.sleep(1.8)
     ok = tap_any('علّم الدرس كمكتمل',20) or tap_any('الدرس مكتمل',6)
     print('done',i,ok,flush=True)
     sh('input','keyevent','4'); time.sleep(1.2)
-for _ in range(5): up()
-tap_any('حدّث العدّاد',18); time.sleep(2)
+# second pass over the lessons that were not found the first time
+for t in missed:
+    for _ in range(4): up()
+    if not tap_any(t,40): print('miss2',t,flush=True); continue
+    time.sleep(1.8)
+    ok = tap_any('علّم الدرس كمكتمل',24) or tap_any('الدرس مكتمل',6)
+    print('done2',t,ok,flush=True)
+    sh('input','keyevent','4'); time.sleep(1.2)
+for _ in range(6): up()
+tap_any('حدّث العدّاد',20); time.sleep(2)
 shot('02_course_done')
 if tap_any('استلم شهادة المسار',22):
     time.sleep(2.5); shot('03_certificate')
