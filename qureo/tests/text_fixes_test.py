@@ -134,6 +134,40 @@ def test_no_junk_say_pages():
     assert not bad, f"صفحات فاضية: {bad[:5]}"
 
 
+def test_every_exercise_has_solution():
+    """كل تمرين لازم يكون له حل مرجعي، وإلا "شوف الحل" بيطلع فاضي."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for lesson in content.level(n)["lessons"]:
+            for i, b in enumerate(lesson.get("blocks") or []):
+                if b.get("t") == "ex" and not (b.get("solution") or b.get("lines")):
+                    bad.append((n, lesson["n"], i))
+    assert not bad, f"تمارين من غير حل: {bad[:6]}"
+
+
+def test_exercise_code_after_exercise_used():
+    """تمرين كوده جاي بعده (زي مستوى 2 درس 3) لازم ياخد الكود ده كحل."""
+    lesson = [x for x in content.level(2)["lessons"] if x["n"] == 3][0]
+    ex = [b for b in lesson["blocks"] if b.get("t") == "ex"][0]
+    sol = ex.get("solution") or []
+    assert len(sol) >= 3, sol
+    assert "Drink menu" in " ".join(sol), sol
+
+
+def test_second_batch_glued_words():
+    import textfix
+
+    for raw, want in {
+        "جملة عادية ولمتكتب بطريقة": "جملة عادية ولم تكتب بطريقة",
+        "في الواقع ريكيمحق": "في الواقع ريكي محق",
+        "التيترجعها!": "التي ترجعها!",
+        "ضمن نطاقمعرف.": "ضمن نطاق معرف.",
+        "لقد قمتبإسناد عدد": "لقد قمت بإسناد عدد",
+    }.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()

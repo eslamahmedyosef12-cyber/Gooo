@@ -67,11 +67,26 @@ def level(n: int) -> dict:
                 if blocks[j].get("t") == "code" and blocks[j].get("lines"):
                     prev = blocks[j]
                     break
+            after = False
+            if not prev:
+                # بعض التمارين كودها جاي بعدها مش قبلها (وممكن يكون أكتر من بلوك ورا بعض)
+                for j in range(idx + 1, len(blocks)):
+                    if blocks[j].get("t") == "code" and blocks[j].get("lines"):
+                        prev = blocks[j]
+                        after = True
+                        lines = list(blocks[j]["lines"])
+                        k = j + 1
+                        while k < len(blocks) and blocks[k].get("t") == "code" and blocks[k].get("lines"):
+                            lines.extend(blocks[k]["lines"])
+                            k += 1
+                        prev = {"lines": lines}
+                        break
             if not prev:
                 continue
             b["solution"] = list(prev["lines"])
+            where = "اللي بعد التمرين" if after else "اللي فوق"
             b["prompt"] = [
-                "اكتب الكود اللي فوق بإيدك في محررك (من غير نسخ ولصق)، وشغّله، "
+                f"اكتب الكود {where} بإيدك في محررك (من غير نسخ ولصق)، وشغّله، "
                 "وبعدين ابعته هنا — هقارنه بالكود الأصلي وأقولك لو فيه فرق."
             ]
             b["auto"] = True
