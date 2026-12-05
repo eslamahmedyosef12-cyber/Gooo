@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 /// Version of this build. Must match pubspec.yaml (checked by test/data_test.dart).
-const String appVersion = '0.9.4';
+const String appVersion = '0.9.5';
 
 /// Repository that publishes the TA3ALAM releases.
 const String updateRepo = 'eslamahmedyosef12-cyber/Gooo';

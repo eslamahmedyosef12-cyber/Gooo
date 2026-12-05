@@ -34,8 +34,8 @@
       "slug": "css",
       "name": "CSS",
       "purpose": "تنسيق وتصميم صفحات الويب وجعلها متجاوبة وجميلة",
-      "modules": 3,
-      "lessons": 8,
+      "modules": 6,
+      "lessons": 16,
       "json": "css.json",
       "coursebook": "css.md"
     },
