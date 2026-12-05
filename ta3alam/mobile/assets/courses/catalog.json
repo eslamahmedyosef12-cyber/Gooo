@@ -123,8 +123,8 @@
     {
       "slug": "sql",
       "name": "SQL",
-      "purpose": "إدارة البيانات وقواعد البيانات العلائقية",
-      "modules": 6,
+      "purpose": "لغة قواعد البيانات: من الاستعلامات للتصميم والتحليل لحد مشروع احترافي",
+      "modules": 4,
       "lessons": 24,
       "json": "sql.json",
       "coursebook": "sql.md"
