@@ -179,16 +179,29 @@ open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:60
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
 
+def wake_screen():
+    sh('svc','power','stayon','true')
+    sh('settings','put','system','screen_off_timeout','2147483647')
+    sh('input','keyevent','224')
+    sh('wm','dismiss-keyguard')
+    time.sleep(1)
+
 def fresh(wait=10):
+    wake_screen()
     sh('am','force-stop','com.taalam.ta3alam'); time.sleep(2)
-    sh('am','start','-n','com.taalam.ta3alam/.MainActivity'); time.sleep(wait)
-    ok = bool(find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'))
-    print('fresh', ok)
-    return ok
+    for attempt in range(3):
+        sh('am','start','-n','com.taalam.ta3alam/.MainActivity'); time.sleep(wait)
+        ok = bool(find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'))
+        print('fresh', attempt, ok)
+        if ok: return True
+        wake_screen()
+    return False
 
 def ensure_app():
     if find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'): return True
     return fresh()
+
+wake_screen()
 
 # ---- two accounts on one device: progress must stay separate
 fresh(); time.sleep(1)
