@@ -124,4 +124,22 @@ void main() {
       }
     }
   });
+
+  test('كل مسار حقيقي فيه قاموس كلمات بنطق ومعنى', () async {
+    final dir = Directory('assets/courses');
+    for (final f in dir.listSync().whereType<File>()) {
+      if (!f.path.endsWith('.json') || f.path.endsWith('catalog.json')) continue;
+      final slug = f.path.split('/').last.replaceAll('.json', '');
+      if (draftCourses.contains(slug)) continue;
+      final data = jsonDecode(await f.readAsString()) as Map<String, dynamic>;
+      final glossary = data['glossary'];
+      expect(glossary is List && (glossary as List).isNotEmpty, isTrue,
+          reason: '$slug: مفيش قاموس كلمات');
+      for (final raw in glossary as List) {
+        final item = raw as Map;
+        expect((item['read'] ?? '').toString().isNotEmpty, isTrue, reason: '$slug: كلمة من غير نطق');
+        expect((item['meaning'] ?? '').toString().isNotEmpty, isTrue, reason: '$slug: كلمة من غير معنى');
+      }
+    }
+  });
 }

@@ -136,3 +136,6 @@ for c in cat['courses']:
         c.update({"name":META['name'],"purpose":META['purpose'],"modules":len(mods),"lessons":total,"json":slug+'.json'});found=True
 if not found: cat['courses'].append({"slug":slug,"name":META['name'],"purpose":META['purpose'],"modules":len(mods),"lessons":total,"json":slug+'.json'})
 json.dump(cat,open(os.path.join(ap,'catalog.json'),'w',encoding='utf-8'),ensure_ascii=False,indent=2)
+# قاموس الكلمات: كل درس ياخد كلماته الإنجليزية بنطقها ومعناها
+import subprocess as _sp
+_sp.run([sys.executable, os.path.join(here,'apply_glossary.py'), slug], check=False)

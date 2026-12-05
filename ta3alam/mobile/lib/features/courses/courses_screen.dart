@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
 import 'offline_card.dart';
+import 'glossary_card.dart';
 import 'sources_card.dart';
 
 class CoursesScreen extends StatefulWidget {
@@ -225,6 +226,18 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                   ),
                 ),
               ],
+              if (data['glossary'] is List && (data['glossary'] as List).isNotEmpty)
+                ExpansionTile(
+                  title: Text('قاموس كلمات المسار (${(data['glossary'] as List).length} كلمة)',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  children: [
+                    GlossaryCard(
+                      entries: data['glossary'] as List,
+                      title: 'كل الكلمات الإنجليزية في المسار',
+                      note: data['glossary_note']?.toString(),
+                    ),
+                  ],
+                ),
               if (data['sources'] is List && (data['sources'] as List).isNotEmpty) ...[
                 const SizedBox(height: 18),
                 SourcesCard(

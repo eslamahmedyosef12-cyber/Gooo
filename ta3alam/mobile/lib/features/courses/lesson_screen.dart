@@ -4,6 +4,7 @@ import '../editor/code_editor_screen.dart';
 import '../../core/cloud.dart';
 import '../../core/progress.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'glossary_card.dart';
 
 class LessonScreen extends StatelessWidget {
   const LessonScreen({super.key, required this.courseName, required this.lesson, this.courseSlug = ''});
@@ -194,6 +195,11 @@ class LessonScreen extends StatelessWidget {
             if (quiz.isNotEmpty) _section('اختبر فهمك', [
               _QuizBlock(questions: quiz.map((x) => _map(x)).toList()),
             ]),
+            if (_list(lesson['glossary']).isNotEmpty)
+              GlossaryCard(
+                entries: _list(lesson['glossary']),
+                note: 'الكلمات الإنجليزية اللي فوق في الدرس ده، بنطقها ومعناها بالعامية.',
+              ),
             if (_list(lesson['summary']).isNotEmpty)
               _section('الخلاصة', _list(lesson['summary']).map((x) => _bullet('$x')).toList()),
             if (homework.isNotEmpty)
