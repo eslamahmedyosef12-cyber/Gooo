@@ -25,6 +25,10 @@ def tap_text(sub,idx=0):
     return False
 def swipe_fast(): sh('input','swipe','360','1100','360','150','120');time.sleep(0.35)
 def up(): sh('input','swipe','360','400','360','1000','200');time.sleep(0.4)
+def tap_title(t,tries=26):
+    if tap_any(t,tries): return True
+    short=t[:12]
+    return tap_any(short,max(tries,34))
 def tap_any(sub,tries=25,scroller=None):
     m=find(sub)
     if m: tap_node(m[0]);return True
@@ -61,7 +65,7 @@ print('lessons',len(titles),flush=True)
 missed=[]
 for i,t in enumerate(titles):
     for _ in range(4): up()
-    if not tap_any(t,26): print('miss',i,t,flush=True); missed.append(t); continue
+    if not tap_title(t): print('miss',i,t,flush=True); missed.append(t); continue
     time.sleep(1.8)
     ok = tap_any('علّم الدرس كمكتمل',20) or tap_any('الدرس مكتمل',6)
     print('done',i,ok,flush=True)
@@ -69,7 +73,7 @@ for i,t in enumerate(titles):
 # second pass over the lessons that were not found the first time
 for t in missed:
     for _ in range(4): up()
-    if not tap_any(t,40): print('miss2',t,flush=True); continue
+    if not tap_title(t,40): print('miss2',t,flush=True); continue
     time.sleep(1.8)
     ok = tap_any('علّم الدرس كمكتمل',24) or tap_any('الدرس مكتمل',6)
     print('done2',t,ok,flush=True)
