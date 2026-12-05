@@ -178,11 +178,20 @@ sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
+
+def ensure_app():
+    if find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'): return True
+    sh('am','start','-n','com.taalam.taalam/.MainActivity'); time.sleep(9)
+    ok = bool(find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'))
+    print('ensure_app', ok)
+    return ok
+
 # ---- two accounts on one device: progress must stay separate
+ensure_app(); time.sleep(1)
 tap_text('الرئيسية'); time.sleep(2)
 tap_text('تقدمي'); time.sleep(3); shot('50_progress_userA'); dump('50_progress_userA')
 tap_text('الرئيسية'); time.sleep(2)
-tap_text('تسجيل الخروج'); time.sleep(4); shot('51_after_logout'); dump('51_after_logout')
+tap_text('تسجيل الخروج'); time.sleep(4); ensure_app(); shot('51_after_logout'); dump('51_after_logout')
 EMAIL_B='walkb%d@ta3alam-test.com'%int(time.time())
 tap_text('إنشاء حساب جديد'); time.sleep(2)
 type_into(0,'B'); type_into(1,EMAIL_B); type_into(2,'password123')
