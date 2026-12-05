@@ -9,9 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 // that are still generated drafts are declared here by slug; the app shows a
 // banner on them. When a draft becomes a real course, remove it from this set
 // in the same commit.
-const draftCourses = {
-  'rust',
-};
+const draftCourses = <String>{};
 
 void main() {
   final dir = Directory('assets/courses');

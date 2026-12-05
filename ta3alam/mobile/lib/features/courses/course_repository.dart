@@ -12,7 +12,7 @@ class CourseRepository {
   if(saved!=null)return saved;
   return jsonDecode(await rootBundle.loadString('assets/courses/$slug.json')) as Map<String,dynamic>;
  }
- static const draftSlugs={'rust'};
+ static const draftSlugs=<String>{};
  static bool isDraft(String s)=>draftSlugs.contains(s);
  static String name(String s)=>names[s]??s;static String icon(String s)=>icons[s]??'💻';
 }

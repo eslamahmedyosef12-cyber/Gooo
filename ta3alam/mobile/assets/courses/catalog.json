@@ -114,8 +114,8 @@
     {
       "slug": "rust",
       "name": "Rust",
-      "purpose": "برمجة الأنظمة والذاكرة الآمنة",
-      "modules": 6,
+      "purpose": "لغة الأمان والسرعة: من الأساسيات والملكية لحد الأدوات الذكية ومشروع احترافي",
+      "modules": 4,
       "lessons": 24,
       "json": "rust.json",
       "coursebook": "rust.md"
