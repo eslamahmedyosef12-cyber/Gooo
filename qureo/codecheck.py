@@ -105,4 +105,7 @@ def compare(student: str, solution_lines) -> dict:
     want, got = _first_diff(a, b)
     if not a:
         notes.append("مفيش كود في الرسالة — ابعته كرسالة نص عادية من غير صورة.")
-    return {"ok": score >= 95, "score": score, "notes": notes, "want": want, "got": got}
+    # ok يعني "مطابق بالظبط" بس. قبل كده كان score>=95، فكود فيه غلطة صغيرة
+    # (زي 250*2 بدل 250*1 أو حرف ناقص في نص) كان بيتعلّم "تمام" والتمرين بيتحسب
+    # محلول وهو غلط. القريب بيتقاله "قريب جدًا" مع أول فرق، من غير ما يتحسب.
+    return {"ok": False, "score": score, "notes": notes, "want": want, "got": got}
