@@ -49,7 +49,32 @@
        "title": "Hello C",
        "language": "C",
        "code": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello TA3ALAM\\n\");\n    printf(\"2 + 3 = %d\\n\", 2 + 3);\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "#include معناها (هات مكتبة). stdio.h هي مكتبة الإدخال والإخراج وفيها printf."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "main هي نقطة البداية. int معناها إنها بترجع عدد صحيح، و void معناها إنها مش بتاخد بارامترات."
+        },
+        {
+         "line": "    printf(\"Hello TA3ALAM\\n\");",
+         "explain": "printf بتطبع. علامة %d محفوظة للأرقام، و \\n معناها سطر جديد."
+        },
+        {
+         "line": "    printf(\"2 + 3 = %d\\n\", 2 + 3);",
+         "explain": "%d بيتحط مكانه نتيجة التعبير اللي بعد النص: 5."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0 معناها (البرنامج خلص بنجاح). أي رقم غير صفر معناه خطأ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nHello TA3ALAM\n2 + 3 = 5"
       }
      ],
@@ -67,6 +92,7 @@
       "tasks": [
        "اطبع اسمك وعمرك في سطرين."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "اطبع اسمك وعمرك في سطرين.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Ali\\n\");\n    printf(\"%d\\n\", 20);\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -131,6 +157,11 @@
        "term": "include",
        "read": "إِنْكْلُود",
        "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
       },
       {
        "term": "main",
@@ -198,7 +229,52 @@
        "title": "أنواع وعمليات",
        "language": "C",
        "code": "#include <stdio.h>\n\nint main(void) {\n    int a = 7, b = 2;\n    double price = 19.5;\n    char grade = 'A';\n    printf(\"%d / %d = %d\\n\", a, b, a / b);\n    printf(\"%d / %d = %.2f\\n\", a, b, (double)a / b);\n    printf(\"باقي: %d\\n\", a % b);\n    printf(\"سعر %.1f درجة %c\\n\", price, grade);\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int a = 7, b = 2;",
+         "explain": "int للأعداد الصحيحة، وممكن نعلن أكتر من متغير في سطر واحد."
+        },
+        {
+         "line": "    double price = 19.5;",
+         "explain": "double للأرقام العشرية بدقة أعلى من float."
+        },
+        {
+         "line": "    char grade = 'A';",
+         "explain": "char بيشيل حرف واحد، والحرف بين علامات تنصيص مفردة."
+        },
+        {
+         "line": "    printf(\"%d / %d = %d\\n\", a, b, a / b);",
+         "explain": "قسمة عددين صحيحين في C بتحذف الكسر: 7 / 2 = 3."
+        },
+        {
+         "line": "    printf(\"%d / %d = %.2f\\n\", a, b, (double)a / b);",
+         "explain": "(double)a بتحول a لعشري قبل القسمة، فالنتيجة 3.50. %.2f معناها رقم عشري بخانتين."
+        },
+        {
+         "line": "    printf(\"باقي: %d\\n\", a % b);",
+         "explain": "% باقي القسمة: 1."
+        },
+        {
+         "line": "    printf(\"سعر %.1f درجة %c\\n\", price, grade);",
+         "explain": "%f للعشري و %c للحرف."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n7 / 2 = 3\n7 / 2 = 3.50\nباقي: 1\nسعر 19.5 درجة A"
       }
      ],
@@ -216,6 +292,7 @@
       "tasks": [
        "احسب متوسط 3 أرقام (بكسر) واطبعه بخانتين."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "احسب متوسط 3 أرقام (بكسر) واطبعه بخانتين.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nint main(void) {\n    int a = 10, b = 15, c = 20;\n    double avg = (a + b + c) / 3.0;\n    printf(\"%.2f\\n\", avg);\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -285,6 +362,11 @@
        "term": "double",
        "read": "دَبَل",
        "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
       },
       {
        "term": "include",
@@ -367,7 +449,72 @@
        "title": "شروط وحلقات",
        "language": "C",
        "code": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 1; i <= 15; i++) {\n        if (i % 15 == 0) printf(\"FizzBuzz\\n\");\n        else if (i % 3 == 0) printf(\"Fizz\\n\");\n        else if (i % 5 == 0) printf(\"Buzz\\n\");\n        else printf(\"%d\\n\", i);\n    }\n    int day = 3;\n    switch (day) {\n        case 1: printf(\"السبت\\n\"); break;\n        case 3: printf(\"الاثنين\\n\"); break;\n        default: printf(\"يوم تاني\\n\");\n    }\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for (int i = 1; i <= 15; i++) {",
+         "explain": "حلقة for: البداية i = 1، الشرط i <= 15، والزيادة i++."
+        },
+        {
+         "line": "        if (i % 15 == 0) printf(\"FizzBuzz\\n\");",
+         "explain": "لو الرقم يقبل القسمة على 15 (يعني على 3 و5) بنطبع FizzBuzz."
+        },
+        {
+         "line": "        else if (i % 3 == 0) printf(\"Fizz\\n\");",
+         "explain": "لو يقبل القسمة على 3 بس."
+        },
+        {
+         "line": "        else if (i % 5 == 0) printf(\"Buzz\\n\");",
+         "explain": "لو يقبل القسمة على 5 بس."
+        },
+        {
+         "line": "        else printf(\"%d\\n\", i);",
+         "explain": "غير كده بنطبع الرقم نفسه."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    int day = 3;",
+         "explain": "رقم اليوم."
+        },
+        {
+         "line": "    switch (day) {",
+         "explain": "switch بتختار حسب القيمة، ودي أسرع وأوضح من سلسلة if طويلة."
+        },
+        {
+         "line": "        case 1: printf(\"السبت\\n\"); break;",
+         "explain": "case معناها (لو القيمة دي). break ضرورية عشان التنفيذ مايكملش للحالة اللي بعدها."
+        },
+        {
+         "line": "        case 3: printf(\"الاثنين\\n\"); break;",
+         "explain": "الحالة اللي هتتنفذ في المثال."
+        },
+        {
+         "line": "        default: printf(\"يوم تاني\\n\");",
+         "explain": "default لأي قيمة تانية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\nالاثنين"
       }
      ],
@@ -385,6 +532,7 @@
       "tasks": [
        "اطبع الأرقام الزوجية من 2 لـ 10."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "اطبع الأرقام الزوجية من 2 لـ 10.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 2; i <= 10; i += 2) printf(\"%d\\n\", i);\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -588,7 +736,88 @@
        "title": "دوال",
        "language": "C",
        "code": "#include <stdio.h>\n\nint square(int x);\nint max3(int a, int b, int c);\nvoid tryChange(int x);\n\nint main(void) {\n    int n = 5;\n    printf(\"%d\\n\", square(n));\n    printf(\"%d\\n\", max3(4, 9, 2));\n    tryChange(n);\n    printf(\"بعد المحاولة: %d\\n\", n);\n    return 0;\n}\n\nint square(int x) { return x * x; }\nint max3(int a, int b, int c) {\n    int m = a;\n    if (b > m) m = b;\n    if (c > m) m = c;\n    return m;\n}\nvoid tryChange(int x) { x = 100; }",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int square(int x);",
+         "explain": "إعلان مقدم للدالة (prototype): بيقول للمترجم شكل الدالة قبل تعريفها. ده ضروري لو التعريف تحت main."
+        },
+        {
+         "line": "int max3(int a, int b, int c);",
+         "explain": "إعلان دالة تانية."
+        },
+        {
+         "line": "void tryChange(int x);",
+         "explain": "إعلان تالت، وبترجع void يعني مفيش قيمة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int n = 5;",
+         "explain": "متغير."
+        },
+        {
+         "line": "    printf(\"%d\\n\", square(n));",
+         "explain": "بنستدعي square: الناتج 25."
+        },
+        {
+         "line": "    printf(\"%d\\n\", max3(4, 9, 2));",
+         "explain": "أكبر رقم من التلاتة: 9."
+        },
+        {
+         "line": "    tryChange(n);",
+         "explain": "بنبعت n. في C القيمة بتتبعت بنسخة، فالتغيير جوه الدالة مابيأثرش على الأصل."
+        },
+        {
+         "line": "    printf(\"بعد المحاولة: %d\\n\", n);",
+         "explain": "القيمة لسه 5."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "int square(int x) { return x * x; }",
+         "explain": "تعريف الدالة بسطر واحد."
+        },
+        {
+         "line": "int max3(int a, int b, int c) {",
+         "explain": "تعريف الدالة التانية."
+        },
+        {
+         "line": "    int m = a;",
+         "explain": "بنبدأ بأول قيمة."
+        },
+        {
+         "line": "    if (b > m) m = b;",
+         "explain": "بنقارن ونحدّث لو لقينا أكبر."
+        },
+        {
+         "line": "    if (c > m) m = c;",
+         "explain": "نفس الفكرة."
+        },
+        {
+         "line": "    return m;",
+         "explain": "بنرجع الأكبر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "void tryChange(int x) { x = 100; }",
+         "explain": "بنغير النسخة المحلية بس، والأصل زي ما هو."
+        }
+       ],
        "expected_result": "الناتج:\n25\n9\nبعد المحاولة: 5"
       }
      ],
@@ -606,6 +835,7 @@
       "tasks": [
        "اكتب دالة isEven بترجع 1 للزوجي، واطبع نتيجتها لـ 4 و7."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة isEven بترجع 1 للزوجي، واطبع نتيجتها لـ 4 و7.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nint isEven(int n) { return n % 2 == 0; }\n\nint main(void) {\n    printf(\"%d %d\\n\", isEven(4), isEven(7));\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -752,7 +982,72 @@
        "title": "مصفوفة ونص",
        "language": "C",
        "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    int scores[5] = {70, 85, 90, 60, 95};\n    int sum = 0, best = scores[0];\n    for (int i = 0; i < 5; i++) {\n        sum += scores[i];\n        if (scores[i] > best) best = scores[i];\n    }\n    printf(\"المجموع %d، الأعلى %d، المتوسط %.1f\\n\", sum, best, sum / 5.0);\n    char word[] = \"TA3ALAM\";\n    printf(\"%s طوله %d\\n\", word, (int)strlen(word));\n    for (int i = (int)strlen(word) - 1; i >= 0; i--) printf(\"%c\", word[i]);\n    printf(\"\\n\");\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص وفيها strlen."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int scores[5] = {70, 85, 90, 60, 95};",
+         "explain": "مصفوفة بحجم ثابت وخمس قيم. الفهرس بيبدأ من صفر."
+        },
+        {
+         "line": "    int sum = 0, best = scores[0];",
+         "explain": "المجموع صفر، والأعلى بيبدأ بأول عنصر."
+        },
+        {
+         "line": "    for (int i = 0; i < 5; i++) {",
+         "explain": "حلقة على كل العناصر."
+        },
+        {
+         "line": "        sum += scores[i];",
+         "explain": "بنضيف لللمجموع."
+        },
+        {
+         "line": "        if (scores[i] > best) best = scores[i];",
+         "explain": "بنحدّث الأعلى."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    printf(\"المجموع %d، الأعلى %d، المتوسط %.1f\\n\", sum, best, sum / 5.0);",
+         "explain": "بنقسم على 5.0 عشري عشان النتيجة تطلع كسر مش قسمة صحيحة."
+        },
+        {
+         "line": "    char word[] = \"TA3ALAM\";",
+         "explain": "نص كـمصفوفة حروف، و C بتحط حرف نهاية تلقائي في الآخر."
+        },
+        {
+         "line": "    printf(\"%s طوله %d\\n\", word, (int)strlen(word));",
+         "explain": "%s للنص، و strlen بترجع عدد الحروف قبل حرف النهاية."
+        },
+        {
+         "line": "    for (int i = (int)strlen(word) - 1; i >= 0; i--) printf(\"%c\", word[i]);",
+         "explain": "بنمشي من آخر حرف لأوله، و %c بيطبع حرف واحد: النتيجة MAL3AAT."
+        },
+        {
+         "line": "    printf(\"\\n\");",
+         "explain": "سطر جديد في الآخر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع 400، الأعلى 95، المتوسط 80.0\nTA3ALAM طوله 7\nMALA3AT"
       }
      ],
@@ -770,6 +1065,7 @@
       "tasks": [
        "اطبع أصغر عنصر في مصفوفة {8, 3, 9, 1}."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    return 0;\n}",
       "starter_exercise": "اطبع أصغر عنصر في مصفوفة {8, 3, 9, 1}.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    int m = a[0];\n    for (int i = 1; i < 4; i++) if (a[i] < m) m = a[i];\n    printf(\"%d\\n\", m);\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -936,7 +1232,84 @@
        "title": "مؤشرات وmalloc",
        "language": "C",
        "code": "#include <stdio.h>\n#include <stdlib.h>\n\nvoid addTen(int *x) { *x += 10; }\n\nint main(void) {\n    int n = 5;\n    int *p = &n;\n    *p = 8;\n    addTen(&n);\n    printf(\"n = %d\\n\", n);\n    int count = 4;\n    int *arr = malloc(count * sizeof(int));\n    if (arr == NULL) return 1;\n    for (int i = 0; i < count; i++) arr[i] = (i + 1) * (i + 1);\n    int sum = 0;\n    for (int i = 0; i < count; i++) sum += arr[i];\n    printf(\"مجموع المربعات = %d\\n\", sum);\n    free(arr);\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة وفيها malloc و free."
+        },
+        {
+         "line": "void addTen(int *x) { *x += 10; }",
+         "explain": "البارامتر مؤشر: بياخد عنوان المتغير. النجمة * معناها (القيمة اللي في العنوان ده)، فالتعديل بيأثر على الأصل."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int n = 5;",
+         "explain": "متغير عادي."
+        },
+        {
+         "line": "    int *p = &n;",
+         "explain": "& معناها (عنوان المتغير)، و p مؤشر بيشيل العنوان ده."
+        },
+        {
+         "line": "    *p = 8;",
+         "explain": "بنكتب في المكان اللي المؤشر بيشاور عليه، فقيمة n بقت 8."
+        },
+        {
+         "line": "    addTen(&n);",
+         "explain": "بنبعت العنوان، فالدالة تقدر تعدل الأصل: n بقى 18."
+        },
+        {
+         "line": "    printf(\"n = %d\\n\", n);",
+         "explain": "بنطبع القيمة بعد التعديل."
+        },
+        {
+         "line": "    int count = 4;",
+         "explain": "عدد العناصر المطلوبة."
+        },
+        {
+         "line": "    int *arr = malloc(count * sizeof(int));",
+         "explain": "malloc بتحجز ذاكرة وقت التشغيل. sizeof(int) بتعرف حجم العدد الصحيح بالبايت."
+        },
+        {
+         "line": "    if (arr == NULL) return 1;",
+         "explain": "لو الحجز فشل بترجع NULL، فلازم نتأكد قبل الاستخدام."
+        },
+        {
+         "line": "    for (int i = 0; i < count; i++) arr[i] = (i + 1) * (i + 1);",
+         "explain": "بنملا المصفوفة بمربعات الأرقام. المؤشر بيتعامل معاه كأنه مصفوفة."
+        },
+        {
+         "line": "    int sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (int i = 0; i < count; i++) sum += arr[i];",
+         "explain": "بنجمع العناصر: 30."
+        },
+        {
+         "line": "    printf(\"مجموع المربعات = %d\\n\", sum);",
+         "explain": "بنطبع الناتج."
+        },
+        {
+         "line": "    free(arr);",
+         "explain": "free بتحرر الذاكرة. من غيرها بيحصل تسريب ذاكرة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nn = 18\nمجموع المربعات = 30"
       }
      ],
@@ -954,6 +1327,7 @@
       "tasks": [
        "اكتب دالة swap(int *a, int *b) تبدّل قيمتين وجربها."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة swap(int *a, int *b) تبدّل قيمتين وجربها.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\nvoid swap(int *a, int *b) {\n    int t = *a;\n    *a = *b;\n    *b = t;\n}\n\nint main(void) {\n    int x = 1, y = 2;\n    swap(&x, &y);\n    printf(\"%d %d\\n\", x, y);\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1126,7 +1500,88 @@
        "title": "طلاب وترتيب",
        "language": "C",
        "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\ntypedef struct {\n    char name[20];\n    int age;\n    double gpa;\n} Student;\n\nint byGpa(const void *a, const void *b) {\n    double x = ((const Student *)a)->gpa, y = ((const Student *)b)->gpa;\n    return (x < y) - (x > y);\n}\n\nint main(void) {\n    Student s[3] = {{\"Sara\", 20, 3.6}, {\"Omar\", 21, 3.9}, {\"Lina\", 19, 3.2}};\n    qsort(s, 3, sizeof(Student), byGpa);\n    for (int i = 0; i < 3; i++) printf(\"%d) %s %.1f\\n\", i + 1, s[i].name, s[i].gpa);\n    Student *p = &s[0];\n    printf(\"الأول: %s عمره %d\\n\", p->name, p->age);\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة فيها qsort."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "typedef struct معناها (عرّف نوع جديد). البيانات اللي جوه بتبقى كائن واحد."
+        },
+        {
+         "line": "    char name[20];",
+         "explain": "مصفوفة حروف بحجم 20."
+        },
+        {
+         "line": "    int age;",
+         "explain": "السن."
+        },
+        {
+         "line": "    double gpa;",
+         "explain": "المعدل."
+        },
+        {
+         "line": "} Student;",
+         "explain": "Student بقى اسم النوع الجديد، فبنستخدمه زي int."
+        },
+        {
+         "line": "int byGpa(const void *a, const void *b) {",
+         "explain": "دالة مقارنة لـqsort. const void * معناها (مؤشر لأي نوع، ومش هنعدله)."
+        },
+        {
+         "line": "    double x = ((const Student *)a)->gpa, y = ((const Student *)b)->gpa;",
+         "explain": "(const Student *) بتحول المؤشر لنوع Student، و -> بتقرا الحقل من المؤشر."
+        },
+        {
+         "line": "    return (x < y) - (x > y);",
+         "explain": "حيلة ترجع -1 أو 0 أو 1 بأمان مع الأعداد العشرية، وده الترتيب التصاعدي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Student s[3] = {{\"Sara\", 20, 3.6}, {\"Omar\", 21, 3.9}, {\"Lina\", 19, 3.2}};",
+         "explain": "مصفوفة من نوع Student بقيمها."
+        },
+        {
+         "line": "    qsort(s, 3, sizeof(Student), byGpa);",
+         "explain": "qsort بترتب: المصفوفة، العدد، حجم العنصر، ودالة المقارنة."
+        },
+        {
+         "line": "    for (int i = 0; i < 3; i++) printf(\"%d) %s %.1f\\n\", i + 1, s[i].name, s[i].gpa);",
+         "explain": "بنطبع بعد الترتيب، والنقطة . بتقرا الحقل من قيمة عادية."
+        },
+        {
+         "line": "    Student *p = &s[0];",
+         "explain": "مؤشر لأول عنصر."
+        },
+        {
+         "line": "    printf(\"الأول: %s عمره %d\\n\", p->name, p->age);",
+         "explain": "p->name زي (*p).name بالظبط."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1) Omar 3.9\n2) Sara 3.6\n3) Lina 3.2\nالأول: Omar عمره 21"
       }
      ],
@@ -1144,6 +1599,7 @@
       "tasks": [
        "اعمل struct Point واحسب مربع المسافة بين نقطتين (من غير جذر)."
       ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "starter_exercise": "اعمل struct Point واحسب مربع المسافة بين نقطتين (من غير جذر).\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
       "solution": "#include <stdio.h>\n\ntypedef struct { int x, y; } Point;\n\nint main(void) {\n    Point a = {0, 0}, b = {3, 4};\n    printf(\"%d\\n\", (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1321,7 +1777,448 @@
        "title": "نظام المخزون",
        "language": "C",
        "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة (malloc/realloc/free) و qsort."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص (strcpy و strlen)."
+        },
+        {
+         "line": "/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */",
+         "explain": "تعليق بيوصف المشروع: مخزون بمصفوفة بتكبر لوحدها، وبحث وترتيب وتقارير وأخطاء واضحة."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "تعريف عنصر المخزون."
+        },
+        {
+         "line": "    int id;",
+         "explain": "رقم العنصر."
+        },
+        {
+         "line": "    char name[24];",
+         "explain": "اسم العنصر."
+        },
+        {
+         "line": "    int qty;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */",
+         "explain": "بنخزن السعر بالقروش كعدد صحيح: 25000 معناها 250.00. ده بيتجنب أخطاء التقريب في الأعداد العشرية."
+        },
+        {
+         "line": "} Item;",
+         "explain": "النوع اسمه Item."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "تعريف المخزون نفسه."
+        },
+        {
+         "line": "    Item *items;",
+         "explain": "مؤشر لأول عنصر في المصفوفة الديناميكية."
+        },
+        {
+         "line": "    int count;",
+         "explain": "عدد العناصر الحالي."
+        },
+        {
+         "line": "    int capacity;",
+         "explain": "السعة المحجوزة حاليًا."
+        },
+        {
+         "line": "} Inventory;",
+         "explain": "النوع اسمه Inventory."
+        },
+        {
+         "line": "typedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;",
+         "explain": "enum معناها قيم ثابتة محدودة. كل دالة بترجع Status، فبنعرف سبب الفشل بدقة بدل رقم غامض."
+        },
+        {
+         "line": "static const char *statusText(Status s) {",
+         "explain": "دالة بتحول الحالة لنص مفهوم. static معناها (الدالة دي داخل الملف ده بس)."
+        },
+        {
+         "line": "    switch (s) {",
+         "explain": "بنختار حسب الحالة."
+        },
+        {
+         "line": "        case OK: return \"تم\";",
+         "explain": "نجاح."
+        },
+        {
+         "line": "        case ERR_DUP: return \"رقم مكرر\";",
+         "explain": "رقم موجود."
+        },
+        {
+         "line": "        case ERR_NOT_FOUND: return \"غير موجود\";",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "        case ERR_STOCK: return \"المخزون لا يكفي\";",
+         "explain": "الكمية مش كافية."
+        },
+        {
+         "line": "        case ERR_INVALID: return \"بيانات غير صالحة\";",
+         "explain": "بيانات غلط."
+        },
+        {
+         "line": "        default: return \"نفاد الذاكرة\";",
+         "explain": "الحالة الأخيرة: فشل حجز الذاكرة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void invInit(Inventory *inv) {",
+         "explain": "بنهيئ المخزون. بنبعت مؤشر عشان التعديل يأثر على الأصل."
+        },
+        {
+         "line": "    inv->items = NULL;",
+         "explain": "مفيش مصفوفة لسه."
+        },
+        {
+         "line": "    inv->count = 0;",
+         "explain": "صفر عناصر."
+        },
+        {
+         "line": "    inv->capacity = 0;",
+         "explain": "صفر سعة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void invFree(Inventory *inv) {",
+         "explain": "تحرير الذاكرة."
+        },
+        {
+         "line": "    free(inv->items);",
+         "explain": "بنحرر المصفوفة."
+        },
+        {
+         "line": "    invInit(inv);",
+         "explain": "بنرجع الحالة الابتدائية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static int findIndex(const Inventory *inv, int id) {",
+         "explain": "دالة بحث بترجع مكان العنصر أو -1."
+        },
+        {
+         "line": "    for (int i = 0; i < inv->count; i++)",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        if (inv->items[i].id == id) return i;",
+         "explain": "لقيته: بنرجع مكانه."
+        },
+        {
+         "line": "    return -1;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {",
+         "explain": "إضافة عنصر مع تحقق كامل."
+        },
+        {
+         "line": "    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))",
+         "explain": "بنفحص كل البيانات مرة واحدة: رقم موجب، كمية مش سالبة، سعر موجب، اسم مش فاضي، واسم مش أطول من الخانة المحجوزة."
+        },
+        {
+         "line": "        return ERR_INVALID;",
+         "explain": "أي فحص فشل: نرجع خطأ واضح."
+        },
+        {
+         "line": "    if (findIndex(inv, id) >= 0) return ERR_DUP;",
+         "explain": "بنمنع تكرار الرقم."
+        },
+        {
+         "line": "    if (inv->count == inv->capacity) {",
+         "explain": "لو المصفوفة اتملت، محتاجين نكبرّها."
+        },
+        {
+         "line": "        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;",
+         "explain": "السعة الجديدة: 2 لو لسه فاضية، وإلا الضعف. النمو بالضعف بيخلي الإضافة سريعة على المدى الطويل."
+        },
+        {
+         "line": "        Item *bigger = realloc(inv->items, newCap * sizeof(Item));",
+         "explain": "realloc بتكبر الحجز وتحافظ على البيانات القديمة."
+        },
+        {
+         "line": "        if (bigger == NULL) return ERR_MEM;",
+         "explain": "لو فشل الحجز بنرجع خطأ بدل ما نكمل."
+        },
+        {
+         "line": "        inv->items = bigger;",
+         "explain": "بنحدّث المؤشر."
+        },
+        {
+         "line": "        inv->capacity = newCap;",
+         "explain": "بنحدّث السعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا التكبير."
+        },
+        {
+         "line": "    Item *it = &inv->items[inv->count++];",
+         "explain": "بناخد مكان العنصر الجديد ونزود العدد."
+        },
+        {
+         "line": "    it->id = id;",
+         "explain": "بنحط الرقم."
+        },
+        {
+         "line": "    strcpy(it->name, name);",
+         "explain": "بننسخ الاسم."
+        },
+        {
+         "line": "    it->qty = qty;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "    it->priceCents = priceCents;",
+         "explain": "السعر بالقروش."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invSell(Inventory *inv, int id, int qty, int *totalCents) {",
+         "explain": "دالة بيع بترجع الحالة، وبتطلع المبلغ في بارامتر مؤشر."
+        },
+        {
+         "line": "    int i = findIndex(inv, id);",
+         "explain": "بنلاقي العنصر."
+        },
+        {
+         "line": "    if (i < 0) return ERR_NOT_FOUND;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "    if (qty <= 0) return ERR_INVALID;",
+         "explain": "كمية غير صالحة."
+        },
+        {
+         "line": "    if (inv->items[i].qty < qty) return ERR_STOCK;",
+         "explain": "المخزون مش كافي."
+        },
+        {
+         "line": "    inv->items[i].qty -= qty;",
+         "explain": "بنخصم الكمية."
+        },
+        {
+         "line": "    *totalCents = qty * inv->items[i].priceCents;",
+         "explain": "بنحسب المبلغ ونكتبه في المكان اللي المؤشر بيشاور عليه."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invRemove(Inventory *inv, int id) {",
+         "explain": "حذف عنصر."
+        },
+        {
+         "line": "    int i = findIndex(inv, id);",
+         "explain": "مكانه."
+        },
+        {
+         "line": "    if (i < 0) return ERR_NOT_FOUND;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];",
+         "explain": "بنزح العناصر اللي بعده خطوة لورا عشان نسد الفراغ."
+        },
+        {
+         "line": "    inv->count--;",
+         "explain": "بنقلل العدد."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static int byValueDesc(const void *a, const void *b) {",
+         "explain": "دالة مقارنة لترتيب العناصر حسب قيمة المخزون تنازليًا."
+        },
+        {
+         "line": "    const Item *x = a, *y = b;",
+         "explain": "بنحول المؤشرين لنوع Item."
+        },
+        {
+         "line": "    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;",
+         "explain": "long بيحمي من الطفح لو الضرب كبر."
+        },
+        {
+         "line": "    return (vx < vy) - (vx > vy);",
+         "explain": "مقارنة ترجع -1 أو 0 أو 1."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void report(Inventory *inv) {",
+         "explain": "تقرير المخزون."
+        },
+        {
+         "line": "    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);",
+         "explain": "بنرتب بالقيمة من الأعلى."
+        },
+        {
+         "line": "    long total = 0;",
+         "explain": "إجمالي القيمة."
+        },
+        {
+         "line": "    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");",
+         "explain": "%-4s معناها (نص بعرض 4 ومحاذاة شمال). ده تنسيق جدول."
+        },
+        {
+         "line": "    for (int i = 0; i < inv->count; i++) {",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        long v = (long)inv->items[i].qty * inv->items[i].priceCents;",
+         "explain": "قيمة العنصر بالقروش."
+        },
+        {
+         "line": "        total += v;",
+         "explain": "بنضيف للإجمالي."
+        },
+        {
+         "line": "        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);",
+         "explain": "بنطبع السعر كجنيه وقروش: القسمة على 100 والباقي بخانتين. %02ld بيضمن صفر على الشمال."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);",
+         "explain": "بنطبع الإجمالي بنفس الطريقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Inventory inv;",
+         "explain": "متغير المخزون."
+        },
+        {
+         "line": "    invInit(&inv);",
+         "explain": "بنهيئه."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));",
+         "explain": "إضافة أول عنصر وطباعة الحالة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));",
+         "explain": "إضافة تالتة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));",
+         "explain": "رقم مكرر: لازم يرجع خطأ التكرار."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));",
+         "explain": "اسم فاضي: لازم يرجع بيانات غير صالحة."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "متغير المبلغ."
+        },
+        {
+         "line": "    Status s = invSell(&inv, 2, 5, &total);",
+         "explain": "بيع 5 من العنصر رقم 2."
+        },
+        {
+         "line": "    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);",
+         "explain": "بنطبع النتيجة والمبلغ: 450.00."
+        },
+        {
+         "line": "    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));",
+         "explain": "كمية أكبر من المخزون: خطأ المخزون."
+        },
+        {
+         "line": "    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));",
+         "explain": "عنصر مش موجود: خطأ البحث."
+        },
+        {
+         "line": "    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));",
+         "explain": "حذف العنصر رقم 1."
+        },
+        {
+         "line": "    report(&inv);",
+         "explain": "بنطبع التقرير المرتب."
+        },
+        {
+         "line": "    int ok = inv.count == 2 && inv.items[0].id == 3;",
+         "explain": "اختبار حقيقي: فاضل عنصرين، والأول بعد الترتيب هو رقم 3 لأنه أعلى قيمة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");",
+         "explain": "بنطبع نتيجة الاختبار."
+        },
+        {
+         "line": "    invFree(&inv);",
+         "explain": "بنحرر الذاكرة."
+        },
+        {
+         "line": "    return ok ? 0 : 1;",
+         "explain": "رمز الخروج بيعكس نجاح الاختبار، فأدوات البناء تعرف لو فشل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nتم\nتم\nتم\nرقم مكرر\nبيانات غير صالحة\nبيع: تم (450.00)\nبيع: المخزون لا يكفي\nبيع: غير موجود\nحذف: تم\nID   الاسم     الكمية القيمة\n3    Monitor            4   7200.00\n2    Mouse             20   1800.00\nإجمالي قيمة المخزون: 9000.00\nكل الاختبارات نجحت"
       }
      ],
@@ -1339,6 +2236,7 @@
       "tasks": [
        "ضيف دالة invRestock(inv, id, qty) تزود الكمية، وجرّبها على الماوس."
       ],
+      "starter_code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
       "starter_exercise": "ضيف دالة invRestock(inv, id, qty) تزود الكمية، وجرّبها على الماوس.\n\nكود البداية:\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
       "solution": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRestock(Inventory *inv, int id, int qty) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    inv->items[i].qty += qty;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    printf(\"توريد: %s\\n\", statusText(invRestock(&inv, 2, 10)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1475,6 +2373,11 @@
        "meaning": "حجم النوع بالبايت."
       },
       {
+       "term": "static",
+       "read": "سْتَاتِك",
+       "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
+      },
+      {
        "term": "string",
        "read": "سْتْرِينْج",
        "meaning": "معناها: نص."
@@ -1493,6 +2396,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "typedef",
+       "read": "تَايْب دِف",
+       "meaning": "تعريف اسم جديد لنوع."
       },
       {
        "term": "void",
@@ -1601,6 +2509,11 @@
    "meaning": "معناها: غلط."
   },
   {
+   "term": "float",
+   "read": "فْلُوت",
+   "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+  },
+  {
    "term": "for",
    "read": "فُور",
    "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
@@ -1659,6 +2572,11 @@
    "term": "sizeof",
    "read": "سَايْز أُوف",
    "meaning": "حجم النوع بالبايت."
+  },
+  {
+   "term": "static",
+   "read": "سْتَاتِك",
+   "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
   },
   {
    "term": "string",
