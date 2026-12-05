@@ -168,6 +168,16 @@ def test_second_batch_glued_words():
         assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
 
 
+def test_forward_solution_keeps_extra_prompt_lines():
+    """لما بنجيب حل التمرين من الكود اللي بعده، لازم سطور الشرح الزيادة تفضل."""
+    lesson = [x for x in content.level(2)["lessons"] if x["n"] == 3][0]
+    ex = [b for b in lesson["blocks"] if b.get("t") == "ex"][0]
+    prompt = ex.get("prompt") or []
+    assert len(prompt) >= 2, prompt
+    assert "codycoins" in " ".join(prompt), prompt
+    assert '"codycoins."' in " ".join(prompt), prompt
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()

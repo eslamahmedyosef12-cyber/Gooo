@@ -85,10 +85,12 @@ def level(n: int) -> dict:
                 continue
             b["solution"] = list(prev["lines"])
             where = "اللي بعد التمرين" if after else "اللي فوق"
+            # بنحافظ على أي سطر شرح زيادة كان في التمرين (بعد السطر الأول اللي بنستبدله)
+            extra_lines = list(b.get("prompt") or [])[1:]
             b["prompt"] = [
                 f"اكتب الكود {where} بإيدك في محررك (من غير نسخ ولصق)، وشغّله، "
                 "وبعدين ابعته هنا — هقارنه بالكود الأصلي وأقولك لو فيه فرق."
-            ]
+            ] + extra_lines
             b["auto"] = True
         for b in blocks:
             if b.get("t") == "ex":
