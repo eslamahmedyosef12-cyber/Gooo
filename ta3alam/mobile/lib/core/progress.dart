@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'local_accounts.dart';
 import '../features/courses/course_repository.dart';
 
 /// Real progress tracking computed from what the learner actually completed.
@@ -43,10 +44,10 @@ class StatsSnapshot {
 
 class Progress {
   Progress._();
-  static const _donePrefix = 'taalam_done_';
-  static const _daysKey = 'ta3_active_days';
+  static String get _donePrefix => 'taalam_done_${LocalAccounts.ns}_';
+  static String get _daysKey => 'ta3_active_days_${LocalAccounts.ns}';
   static const _goalKey = 'ta3_daily_goal';
-  static const _bugKey = 'ta3_bug_solved';
+  static String get _bugKey => 'ta3_bug_solved_${LocalAccounts.ns}';
 
   static String dayKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';

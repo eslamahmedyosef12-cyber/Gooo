@@ -18,7 +18,10 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
-    _check = LocalAccounts.instance.hasSession();
+    _check = LocalAccounts.instance.hasSession().then((ok) async {
+      if (ok) await LocalAccounts.migrateLegacy();
+      return ok;
+    });
     Cloud.instance.sync();
     Notifier.instance.reschedule();
   }

@@ -83,7 +83,8 @@ def type_into(i,text):
 sh('wm','size','720x1280');sh('wm','density','230');time.sleep(5)
 
 # ---- registration, including a deliberately bad password
-tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,'walk%d@ta3alam-test.com'%int(time.time())); type_into(2,'123')
+EMAIL_A='walk%d@ta3alam-test.com'%int(time.time())
+tap_text('إنشاء حساب جديد'); type_into(0,'Ali'); type_into(1,EMAIL_A); type_into(2,'123')
 tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(3); shot('08a_register_short_password'); dump('08a_register_short_password')
 type_into(2,'password123'); tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(6); shot('09_after_register'); dump('09_after_register')
 
@@ -176,3 +177,20 @@ open('shots/installed_version.txt','w').write(sh('dumpsys','package','com.taalam
 sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
+
+# ---- two accounts on one device: progress must stay separate
+tap_text('الرئيسية'); time.sleep(2)
+tap_text('تقدمي'); time.sleep(3); shot('50_progress_userA'); dump('50_progress_userA')
+tap_text('الرئيسية'); time.sleep(2)
+tap_text('تسجيل الخروج'); time.sleep(4); shot('51_after_logout'); dump('51_after_logout')
+EMAIL_B='walkb%d@ta3alam-test.com'%int(time.time())
+tap_text('إنشاء حساب جديد'); time.sleep(2)
+type_into(0,'B'); type_into(1,EMAIL_B); type_into(2,'password123')
+tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(8); shot('52b_after_register_B'); dump('52b_after_register_B')
+tap_text('تقدمي'); time.sleep(3); shot('52_progress_userB'); dump('52_progress_userB')
+tap_text('الرئيسية'); time.sleep(2)
+tap_text('تسجيل الخروج'); time.sleep(4)
+type_into(0,EMAIL_A); type_into(1,'password123'); time.sleep(1)
+tap_text('تسجيل الدخول'); time.sleep(9); shot('53b_after_login_A'); dump('53b_after_login_A')
+tap_text('تقدمي'); time.sleep(3); shot('53_progress_userA_again'); dump('53_progress_userA_again')
+print('ACCOUNTS A=',EMAIL_A,'B=',EMAIL_B)

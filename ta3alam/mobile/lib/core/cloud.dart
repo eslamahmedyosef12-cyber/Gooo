@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'local_accounts.dart';
 
 /// Global (online) account + progress sync on Supabase (free tier).
 /// Uses only the public anon key; all data access goes through ta3_* functions
@@ -19,7 +20,7 @@ class Cloud {
   static const _url = 'https://dinlporwlqeoyvllhapo.supabase.co';
   static const _anon = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbmxwb3J3bHFlb3l2bGxoYXBvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NTM5MjksImV4cCI6MjExMTEyOTkyOX0.V31jIYTikcYC5-Z36pxRVWWjbX_6W_akavzqH-a0e6k';
   static const _tokenKey = 'ta3alam_cloud_token';
-  static const _donePrefix = 'taalam_done_';
+  static String get _donePrefix => 'taalam_done_${LocalAccounts.ns}_';
 
   static String arabicError(String? code) {
     switch (code) {

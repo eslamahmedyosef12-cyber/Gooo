@@ -10,6 +10,19 @@ class LocalAccounts {
   static final instance = LocalAccounts._();
 
   static const _usersKey = 'taalam_local_users';
+  static String activeKey = '';
+  static String get ns => activeKey.isEmpty ? 'guest' : activeKey;
+
+  static Future<void> migrateLegacy() async {
+    final p = await SharedPreferences.getInstance();
+    const legacy = 'taalam_done_';
+    final old = p.getKeys().where((k) => k.startsWith(legacy) && !k.substring(legacy.length).contains('@')).toList();
+    for (final k in old) {
+      final id = k.substring(legacy.length);
+      if (p.getBool(k) ?? false) await p.setBool('taalam_done_${ns}_$id', true);
+      await p.remove(k);
+    }
+  }
   static const _sessionKey = 'taalam_local_session';
 
   String _hash(String password, String salt) {
@@ -44,6 +57,7 @@ class LocalAccounts {
     final p = await SharedPreferences.getInstance();
     await p.setString(_usersKey, jsonEncode(users));
     await p.setString(_sessionKey, key);
+    activeKey = key;
   }
 
   /// Create or refresh the on-device copy after a successful online login/register.
@@ -57,6 +71,7 @@ class LocalAccounts {
     final p = await SharedPreferences.getInstance();
     await p.setString(_usersKey, jsonEncode(users));
     await p.setString(_sessionKey, key);
+    activeKey = key;
   }
 
   Future<bool> verify(String email, String password) async {
@@ -72,11 +87,13 @@ class LocalAccounts {
     if (_hash(password, u['salt'] as String) != u['hash']) throw Exception('كلمة المرور غير صحيحة');
     final p = await SharedPreferences.getInstance();
     await p.setString(_sessionKey, key);
+    activeKey = key;
   }
 
   Future<bool> hasSession() async {
     final p = await SharedPreferences.getInstance();
     final s = p.getString(_sessionKey);
+    activeKey = s ?? '';
     if (s == null) return false;
     return (await _users()).containsKey(s);
   }
@@ -91,5 +108,6 @@ class LocalAccounts {
   Future<void> logout() async {
     final p = await SharedPreferences.getInstance();
     await p.remove(_sessionKey);
+    activeKey = '';
   }
 }
