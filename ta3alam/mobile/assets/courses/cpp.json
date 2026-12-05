@@ -54,14 +54,68 @@
        "title": "أول برنامج",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    std::cout << \"Hello TA3ALAM\" << std::endl;\n    std::cout << \"2 + 3 = \" << 2 + 3 << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "#include معناها (هات مكتبة). iostream هي مكتبة الإدخال والإخراج في C++."
+        },
+        {
+         "line": "int main() {",
+         "explain": "main نقطة البداية. int معناها إنها بترجع عدد صحيح."
+        },
+        {
+         "line": "    std::cout << \"Hello TA3ALAM\" << std::endl;",
+         "explain": "cout معناها (المخرج القياسي). علامة << بتوجه النص إليه. std::endl بتنزل سطر جديد. std:: معناها (من مكتبة std) وبنكتبها دايمًا لو مش عاملين using."
+        },
+        {
+         "line": "    std::cout << \"2 + 3 = \" << 2 + 3 << std::endl;",
+         "explain": "بنقدر نبعت نص ورقم في نفس السطر، والرقم بيتحول لنص تلقائيًا: 5."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nHello TA3ALAM\n2 + 3 = 5"
       },
       {
        "title": "طباعة أكتر من سطر",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    std::cout << \"أنا بتعلم C++\" << \"\\n\";\n    std::cout << \"النهاردة أول درس\" << \"\\n\";\n    std::cout << \"خلاص كده فهمت الأساس\" << \"\\n\";\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::cout << \"أنا بتعلم C++\" << \"\\n\";",
+         "explain": "بنقدر نبعت النص على جزئين، و \\n بتنزل سطر جديد زي endl."
+        },
+        {
+         "line": "    std::cout << \"النهاردة أول درس\" << \"\\n\";",
+         "explain": "سطر تاني."
+        },
+        {
+         "line": "    std::cout << \"خلاص كده فهمت الأساس\" << \"\\n\";",
+         "explain": "سطر تالت."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأنا بتعلم C++\nالنهاردة أول درس\nخلاص كده فهمت الأساس"
       }
      ],
@@ -79,6 +133,7 @@
       "tasks": [
        "اطبع اسمك وسنة ميلادك وحساب عمرك في 2026."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اطبع اسمك وسنة ميلادك وحساب عمرك في 2026.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nint main() {\n    int birth = 2007;\n    std::cout << \"سنة الميلاد: \" << birth << std::endl;\n    std::cout << \"العمر في 2026: \" << 2026 - birth << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -193,6 +248,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "using",
+       "read": "يُوزِينْج",
+       "meaning": "معناها: باستخدام. بتستورد مكتبة (في C#)."
       }
      ]
     },
@@ -240,14 +300,112 @@
        "title": "أنواع وعمليات",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nint main() {\n    int a = 7, b = 2;\n    double price = 19.5;\n    char grade = 'A';\n    bool passed = true;\n    std::string name = \"TA3ALAM\";\n    std::cout << \"قسمة صحيحة: \" << a / b << std::endl;\n    std::cout << \"قسمة عشرية: \" << (double)a / b << std::endl;\n    std::cout << \"الباقي: \" << a % b << std::endl;\n    std::cout << \"السعر: \" << price << \" الدرجة: \" << grade << std::endl;\n    std::cout << \"نجح؟ \" << passed << \" الاسم: \" << name << std::endl;\n    std::cout << \"حجم int: \" << sizeof(int) << \" بايت\" << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص: ضرورية عشان نستخدم std::string."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int a = 7, b = 2;",
+         "explain": "عددين صحيحين."
+        },
+        {
+         "line": "    double price = 19.5;",
+         "explain": "رقم عشري."
+        },
+        {
+         "line": "    char grade = 'A';",
+         "explain": "حرف واحد بين علامات تنصيص مفردة."
+        },
+        {
+         "line": "    bool passed = true;",
+         "explain": "bool نوع منطقي: true أو false."
+        },
+        {
+         "line": "    std::string name = \"TA3ALAM\";",
+         "explain": "نص كامل. std::string أسهل بكتير من مصفوفة الحروف في C."
+        },
+        {
+         "line": "    std::cout << \"قسمة صحيحة: \" << a / b << std::endl;",
+         "explain": "قسمة عددين صحيحين بتحذف الكسر: 3."
+        },
+        {
+         "line": "    std::cout << \"قسمة عشرية: \" << (double)a / b << std::endl;",
+         "explain": "(double)a بتحول a لعشري قبل القسمة: 3.5."
+        },
+        {
+         "line": "    std::cout << \"الباقي: \" << a % b << std::endl;",
+         "explain": "% باقي القسمة: 1."
+        },
+        {
+         "line": "    std::cout << \"السعر: \" << price << \" الدرجة: \" << grade << std::endl;",
+         "explain": "cout بيعرف يطبع كل نوع لوحده."
+        },
+        {
+         "line": "    std::cout << \"نجح؟ \" << passed << \" الاسم: \" << name << std::endl;",
+         "explain": "bool بيتطبع 1 أو 0. لو عايز true/false بنستخدم std::boolalpha."
+        },
+        {
+         "line": "    std::cout << \"حجم int: \" << sizeof(int) << \" بايت\" << std::endl;",
+         "explain": "sizeof بترجع حجم النوع بالبايت، وده بيفرق بين الأنظمة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقسمة صحيحة: 3\nقسمة عشرية: 3.5\nالباقي: 1\nالسعر: 19.5 الدرجة: A\nنجح؟ 1 الاسم: TA3ALAM\nحجم int: 4 بايت"
       },
       {
        "title": "ثابت وحساب",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    const double PI = 3.14159;\n    double r = 5.0;\n    std::cout << \"المساحة: \" << PI * r * r << std::endl;\n    std::cout << \"المحيط: \" << 2 * PI * r << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    const double PI = 3.14159;",
+         "explain": "const معناها (ثابت): القيمة دي مينفعش تتغير، ولو حاولت المترجم هيرفض."
+        },
+        {
+         "line": "    double r = 5.0;",
+         "explain": "نصف القطر."
+        },
+        {
+         "line": "    std::cout << \"المساحة: \" << PI * r * r << std::endl;",
+         "explain": "مساحة الدايرة: 78.5398."
+        },
+        {
+         "line": "    std::cout << \"المحيط: \" << 2 * PI * r << std::endl;",
+         "explain": "محيط الدايرة: 31.4159."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمساحة: 78.5397\nالمحيط: 31.4159"
       }
      ],
@@ -265,6 +423,7 @@
       "tasks": [
        "احسب متوسط 3 درجات بخانتين عشريتين."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "احسب متوسط 3 درجات بخانتين عشريتين.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <iomanip>\n\nint main() {\n    int a = 10, b = 15, c = 20;\n    double avg = (a + b + c) / 3.0;\n    std::cout << std::fixed << std::setprecision(2) << avg << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -451,14 +610,104 @@
        "title": "قراءة رقمين وجمعهم",
        "language": "C++",
        "code": "#include <iostream>\n#include <sstream>\n\nint main() {\n    std::istringstream input(\"12 30\");\n    int a = 0, b = 0;\n    input >> a >> b;\n    std::cout << \"المجموع: \" << a + b << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "#include <sstream>",
+         "explain": "مكتبة تسمح نقرا من نص كأنه مدخلات. مفيدة في الأمثلة عشان مانستناش إدخال حقيقي."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::istringstream input(\"12 30\");",
+         "explain": "istringstream بتحول النص لتيار إدخال، والقراءة منه بتشتغل بالظبط زي cin."
+        },
+        {
+         "line": "    int a = 0, b = 0;",
+         "explain": "متغيرين بيبدأوا صفر."
+        },
+        {
+         "line": "    input >> a >> b;",
+         "explain": "علامة >> بتقرا من التيار. أول رقم بيروح لـa والتاني لـb."
+        },
+        {
+         "line": "    std::cout << \"المجموع: \" << a + b << std::endl;",
+         "explain": "المجموع 42. في برنامج حقيقي مكان input بنستخدم std::cin."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 42"
       },
       {
        "title": "اسم كامل وتنسيق سعر",
        "language": "C++",
        "code": "#include <iostream>\n#include <sstream>\n#include <string>\n#include <iomanip>\n\nint main() {\n    std::istringstream input(\"Yosef Eslam 149.5\");\n    std::string first, last;\n    double price = 0;\n    input >> first >> last >> price;\n    std::cout << \"الاسم: \" << first << \" \" << last << std::endl;\n    std::cout << std::fixed << std::setprecision(2) << \"السعر: \" << price << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "#include <sstream>",
+         "explain": "للقراءة من نص."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "للنصوص."
+        },
+        {
+         "line": "#include <iomanip>",
+         "explain": "مكتبة التنسيق وفيها setprecision."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::istringstream input(\"Yosef Eslam 149.5\");",
+         "explain": "نص فيه كلمتين ورقم."
+        },
+        {
+         "line": "    std::string first, last;",
+         "explain": "متغيرين نص."
+        },
+        {
+         "line": "    double price = 0;",
+         "explain": "متغير عشري."
+        },
+        {
+         "line": "    input >> first >> last >> price;",
+         "explain": "القراءة بتفصل بالمسافات تلقائيًا: كلمة، كلمة، رقم."
+        },
+        {
+         "line": "    std::cout << \"الاسم: \" << first << \" \" << last << std::endl;",
+         "explain": "بنطبع الاسم كامل."
+        },
+        {
+         "line": "    std::cout << std::fixed << std::setprecision(2) << \"السعر: \" << price << std::endl;",
+         "explain": "fixed معناها (صيغة عشرية عادية) و setprecision(2) بخانتين. الإعداد بيفضل شغال لباقي الطباعة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: Yosef Eslam\nالسعر: 149.50"
       }
      ],
@@ -476,6 +725,7 @@
       "tasks": [
        "اقرأ اسم و3 درجات من نص، واطبع المتوسط بخانتين."
       ],
+      "starter_code": "#include <iostream>\n#include <sstream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اقرأ اسم و3 درجات من نص، واطبع المتوسط بخانتين.\n\nكود البداية:\n#include <iostream>\n#include <sstream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <sstream>\n#include <string>\n#include <iomanip>\n\nint main() {\n    std::istringstream input(\"Ali 12 18 15\");\n    std::string name;\n    int a = 0, b = 0, c = 0;\n    input >> name >> a >> b >> c;\n    double avg = (a + b + c) / 3.0;\n    std::cout << name << \" متوسطه \" << std::fixed << std::setprecision(2) << avg << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -642,14 +892,128 @@
        "title": "FizzBuzz كامل",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    for (int i = 1; i <= 15; i++) {\n        if (i % 15 == 0) std::cout << \"FizzBuzz\" << std::endl;\n        else if (i % 3 == 0) std::cout << \"Fizz\" << std::endl;\n        else if (i % 5 == 0) std::cout << \"Buzz\" << std::endl;\n        else std::cout << i << std::endl;\n    }\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for (int i = 1; i <= 15; i++) {",
+         "explain": "حلقة من 1 لـ15."
+        },
+        {
+         "line": "        if (i % 15 == 0) std::cout << \"FizzBuzz\" << std::endl;",
+         "explain": "يقبل القسمة على 15: FizzBuzz. لازم نتفحصه الأول قبل 3 و5."
+        },
+        {
+         "line": "        else if (i % 3 == 0) std::cout << \"Fizz\" << std::endl;",
+         "explain": "يقبل القسمة على 3."
+        },
+        {
+         "line": "        else if (i % 5 == 0) std::cout << \"Buzz\" << std::endl;",
+         "explain": "يقبل القسمة على 5."
+        },
+        {
+         "line": "        else std::cout << i << std::endl;",
+         "explain": "غير كده بنطبع الرقم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz"
       },
       {
        "title": "switch وwhile وcontinue",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    int day = 3;\n    switch (day) {\n        case 1: std::cout << \"السبت\" << std::endl; break;\n        case 3: std::cout << \"الاثنين\" << std::endl; break;\n        default: std::cout << \"يوم تاني\" << std::endl;\n    }\n    int n = 0;\n    while (n < 10) {\n        n++;\n        if (n % 2 != 0) continue;\n        std::cout << n << \" زوجي\" << std::endl;\n    }\n    int score = 75;\n    std::cout << (score >= 50 ? \"ناجح\" : \"راسب\") << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int day = 3;",
+         "explain": "رقم اليوم."
+        },
+        {
+         "line": "    switch (day) {",
+         "explain": "switch بتختار حسب القيمة."
+        },
+        {
+         "line": "        case 1: std::cout << \"السبت\" << std::endl; break;",
+         "explain": "الحالة الأولى، و break ضرورية."
+        },
+        {
+         "line": "        case 3: std::cout << \"الاثنين\" << std::endl; break;",
+         "explain": "الحالة اللي هتتنفذ."
+        },
+        {
+         "line": "        default: std::cout << \"يوم تاني\" << std::endl;",
+         "explain": "أي قيمة تانية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "    int n = 0;",
+         "explain": "عدّاد."
+        },
+        {
+         "line": "    while (n < 10) {",
+         "explain": "لف طول ما الشرط صح."
+        },
+        {
+         "line": "        n++;",
+         "explain": "بنزود."
+        },
+        {
+         "line": "        if (n % 2 != 0) continue;",
+         "explain": "لو فردي بنقفز للدورة الجاية."
+        },
+        {
+         "line": "        std::cout << n << \" زوجي\" << std::endl;",
+         "explain": "بنطبع الزوجي بس."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    int score = 75;",
+         "explain": "درجة."
+        },
+        {
+         "line": "    std::cout << (score >= 50 ? \"ناجح\" : \"راسب\") << std::endl;",
+         "explain": "الشرط المختصر: شرط ? قيمة_لو_صح : قيمة_لو_غلط."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاثنين\n2 زوجي\n4 زوجي\n6 زوجي\n8 زوجي\n10 زوجي\nناجح"
       }
      ],
@@ -667,6 +1031,7 @@
       "tasks": [
        "اطبع الأرقام من 1 لـ 20 اللي بتقبل القسمة على 3 أو 5."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اطبع الأرقام من 1 لـ 20 اللي بتقبل القسمة على 3 أو 5.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nint main() {\n    for (int i = 1; i <= 20; i++) {\n        if (i % 3 == 0 || i % 5 == 0) std::cout << i << std::endl;\n    }\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -879,14 +1244,108 @@
        "title": "دوال وتحميل",
        "language": "C++",
        "code": "#include <iostream>\n\nint add(int a, int b) { return a + b; }\ndouble add(double a, double b) { return a + b; }\nint power(int base, int exp = 2) {\n    int result = 1;\n    for (int i = 0; i < exp; i++) result *= base;\n    return result;\n}\n\nint main() {\n    std::cout << add(2, 3) << std::endl;\n    std::cout << add(1.5, 2.25) << std::endl;\n    std::cout << power(5) << \" و \" << power(2, 10) << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int add(int a, int b) { return a + b; }",
+         "explain": "دالة جمع للأعداد الصحيحة."
+        },
+        {
+         "line": "double add(double a, double b) { return a + b; }",
+         "explain": "نفس الاسم بنوع مختلف: ده اسمه overloading. المترجم بيختار النسخة حسب نوع القيم."
+        },
+        {
+         "line": "int power(int base, int exp = 2) {",
+         "explain": "الأس بقيمة افتراضية 2، فلو ناديتها بقيمة واحدة بتربع."
+        },
+        {
+         "line": "    int result = 1;",
+         "explain": "ناتج الضرب بيبدأ 1."
+        },
+        {
+         "line": "    for (int i = 0; i < exp; i++) result *= base;",
+         "explain": "بنضرب الأساس في نفسه exp مرة."
+        },
+        {
+         "line": "    return result;",
+         "explain": "بنرجع الناتج."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::cout << add(2, 3) << std::endl;",
+         "explain": "النسخة الصحيحة: 5."
+        },
+        {
+         "line": "    std::cout << add(1.5, 2.25) << std::endl;",
+         "explain": "النسخة العشرية: 3.75."
+        },
+        {
+         "line": "    std::cout << power(5) << \" و \" << power(2, 10) << std::endl;",
+         "explain": "الأولى بتربع 5 = 25، والتانية 2 أس 10 = 1024."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n5\n3.75\n25 و 1024"
       },
       {
        "title": "Factorial بالتكرار الذاتي",
        "language": "C++",
        "code": "#include <iostream>\n\nlong long factorial(int n) {\n    if (n <= 1) return 1;\n    return n * factorial(n - 1);\n}\n\nint main() {\n    for (int i = 1; i <= 6; i++) std::cout << i << \"! = \" << factorial(i) << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "long long factorial(int n) {",
+         "explain": "long long نوع بيشيل أرقام كبيرة، ومحتاجينه لأن المضروب بيكبر بسرعة."
+        },
+        {
+         "line": "    if (n <= 1) return 1;",
+         "explain": "الحالة الأساسية اللي بتوقف التكرار الذاتي."
+        },
+        {
+         "line": "    return n * factorial(n - 1);",
+         "explain": "الدالة بتنادي نفسها برقم أصغر. ده اسمه العودية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for (int i = 1; i <= 6; i++) std::cout << i << \"! = \" << factorial(i) << std::endl;",
+         "explain": "بنطبع المضروب من 1 لـ6: 1، 2، 6، 24، 120، 720."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1! = 1\n2! = 2\n3! = 6\n4! = 24\n5! = 120\n6! = 720"
       }
      ],
@@ -904,6 +1363,7 @@
       "tasks": [
        "اكتب دالة بترجع أكبر رقم في 3 أرقام."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة بترجع أكبر رقم في 3 أرقام.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nint largest(int a, int b, int c) {\n    int best = a;\n    if (b > best) best = b;\n    if (c > best) best = c;\n    return best;\n}\n\nint main() {\n    std::cout << largest(4, 19, 7) << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1090,14 +1550,120 @@
        "title": "مرجع بيعدل الأصل",
        "language": "C++",
        "code": "#include <iostream>\n\nvoid swapValues(int& a, int& b) {\n    int temp = a;\n    a = b;\n    b = temp;\n}\n\nint main() {\n    int x = 10, y = 20;\n    int& alias = x;\n    alias = 99;\n    std::cout << \"x بعد التعديل من المرجع: \" << x << std::endl;\n    swapValues(x, y);\n    std::cout << \"بعد التبديل: x=\" << x << \" y=\" << y << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "void swapValues(int& a, int& b) {",
+         "explain": "int& معناها (مرجع): اسم تاني لنفس المتغير الأصلي، مش نسخة. أي تعديل عليه بيأثر على الأصل."
+        },
+        {
+         "line": "    int temp = a;",
+         "explain": "بنحفظ قيمة a في متغير مؤقت."
+        },
+        {
+         "line": "    a = b;",
+         "explain": "a بياخد قيمة b."
+        },
+        {
+         "line": "    b = temp;",
+         "explain": "b بياخد القيمة القديمة لـa."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int x = 10, y = 20;",
+         "explain": "متغيرين."
+        },
+        {
+         "line": "    int& alias = x;",
+         "explain": "alias مرجع لـx، مش متغير جديد."
+        },
+        {
+         "line": "    alias = 99;",
+         "explain": "التعديل على المراجع بيعدل x نفسه."
+        },
+        {
+         "line": "    std::cout << \"x بعد التعديل من المرجع: \" << x << std::endl;",
+         "explain": "النتيجة 99."
+        },
+        {
+         "line": "    swapValues(x, y);",
+         "explain": "بنبعت المتغيرين نفسهم، فالدالة تقدر تبدلهم فعلاً."
+        },
+        {
+         "line": "    std::cout << \"بعد التبديل: x=\" << x << \" y=\" << y << std::endl;",
+         "explain": "بقوا 20 و 99."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nx بعد التعديل من المرجع: 99\nبعد التبديل: x=20 y=99"
       },
       {
        "title": "const& للقراءة بدون نسخ",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nvoid printTwice(const std::string& text) {\n    std::cout << text << \" | \" << text << std::endl;\n}\n\nint main() {\n    std::string name = \"TA3ALAM\";\n    printTwice(name);\n    std::cout << \"الطول: \" << name.size() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "void printTwice(const std::string& text) {",
+         "explain": "const& معناها (نقرا من غير ما ننسخ ومن غير ما نعدل). ده أسرع بكتير للنصوص الطويلة."
+        },
+        {
+         "line": "    std::cout << text << \" | \" << text << std::endl;",
+         "explain": "بنطبع النص مرتين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::string name = \"TA3ALAM\";",
+         "explain": "نص."
+        },
+        {
+         "line": "    printTwice(name);",
+         "explain": "بنمرره بالمرجع من غير نسخ."
+        },
+        {
+         "line": "    std::cout << \"الطول: \" << name.size() << std::endl;",
+         "explain": "size بترجع عدد الحروف."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nTA3ALAM | TA3ALAM\nالطول: 7"
       }
      ],
@@ -1115,6 +1681,7 @@
       "tasks": [
        "اكتب دالة بتزود قيمة المتغير 10 وتطبع النتيجة من main."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة بتزود قيمة المتغير 10 وتطبع النتيجة من main.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nvoid addTen(int& value) {\n    value += 10;\n}\n\nint main() {\n    int total = 5;\n    addTen(total);\n    std::cout << total << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1239,6 +1806,11 @@
        "term": "value",
        "read": "فَالْيُو",
        "meaning": "معناها: قيمة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
       }
      ]
     },
@@ -1286,14 +1858,108 @@
        "title": "مصفوفة ومجموع",
        "language": "C++",
        "code": "#include <iostream>\n\nint main() {\n    int scores[5] = {12, 18, 9, 20, 15};\n    int total = 0;\n    for (int i = 0; i < 5; i++) {\n        std::cout << \"الدرجة \" << i + 1 << \": \" << scores[i] << std::endl;\n        total += scores[i];\n    }\n    std::cout << \"المجموع: \" << total << std::endl;\n    std::cout << \"المتوسط: \" << (double)total / 5 << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int scores[5] = {12, 18, 9, 20, 15};",
+         "explain": "مصفوفة بحجم ثابت وخمس قيم. الفهرس من صفر."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (int i = 0; i < 5; i++) {",
+         "explain": "حلقة على كل العناصر."
+        },
+        {
+         "line": "        std::cout << \"الدرجة \" << i + 1 << \": \" << scores[i] << std::endl;",
+         "explain": "بنطبع الرقم التسلسلي والقيمة."
+        },
+        {
+         "line": "        total += scores[i];",
+         "explain": "بنضيف للمجموع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << \"المجموع: \" << total << std::endl;",
+         "explain": "المجموع 74."
+        },
+        {
+         "line": "    std::cout << \"المتوسط: \" << (double)total / 5 << std::endl;",
+         "explain": "بنقسم على عشري عشان النتيجة تطلع كسر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالدرجة 1: 12\nالدرجة 2: 18\nالدرجة 3: 9\nالدرجة 4: 20\nالدرجة 5: 15\nالمجموع: 74\nالمتوسط: 14.8"
       },
       {
        "title": "string بأدواتها",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nint main() {\n    std::string name = \"TA3ALAM Academy\";\n    std::cout << \"الطول: \" << name.size() << std::endl;\n    std::cout << \"أول 7 حروف: \" << name.substr(0, 7) << std::endl;\n    std::cout << \"فيه Academy؟ \" << (name.find(\"Academy\") != std::string::npos ? \"أيوة\" : \"لا\") << std::endl;\n    std::string greeting = \"أهلاً \" + name;\n    std::cout << greeting << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::string name = \"TA3ALAM Academy\";",
+         "explain": "نص."
+        },
+        {
+         "line": "    std::cout << \"الطول: \" << name.size() << std::endl;",
+         "explain": "size عدد الحروف."
+        },
+        {
+         "line": "    std::cout << \"أول 7 حروف: \" << name.substr(0, 7) << std::endl;",
+         "explain": "substr(0, 7) معناها (من الفهرس 0 وخد 7 حروف): TA3ALAM."
+        },
+        {
+         "line": "    std::cout << \"فيه Academy؟ \" << (name.find(\"Academy\") != std::string::npos ? \"أيوة\" : \"لا\") << std::endl;",
+         "explain": "find بترجع مكان الكلمة أو npos لو مش موجودة. فبنقارن بـnpos."
+        },
+        {
+         "line": "    std::string greeting = \"أهلاً \" + name;",
+         "explain": "علامة + بتضم النصوص لما يكون واحد منهم std::string."
+        },
+        {
+         "line": "    std::cout << greeting << std::endl;",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالطول: 15\nأول 7 حروف: TA3ALAM\nفيه Academy؟ أيوة\nأهلاً TA3ALAM Academy"
       }
      ],
@@ -1311,6 +1977,7 @@
       "tasks": [
        "خزن 6 درجات في مصفوفة واطبع أعلى درجة ورقمها."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "خزن 6 درجات في مصفوفة واطبع أعلى درجة ورقمها.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nint main() {\n    int scores[6] = {12, 18, 9, 20, 15, 11};\n    int best = 0;\n    for (int i = 1; i < 6; i++) if (scores[i] > scores[best]) best = i;\n    std::cout << \"أعلى درجة \" << scores[best] << \" ورقمها \" << best + 1 << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1507,14 +2174,140 @@
        "title": "vector بيضيف ويحسب",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> numbers;\n    numbers.push_back(5);\n    numbers.push_back(12);\n    numbers.push_back(7);\n    numbers.push_back(20);\n    int total = 0;\n    for (int i = 0; i < (int)numbers.size(); i++) {\n        std::cout << \"العنصر \" << i << \": \" << numbers[i] << std::endl;\n        total += numbers[i];\n    }\n    std::cout << \"العدد: \" << numbers.size() << \" المجموع: \" << total << std::endl;\n    numbers.pop_back();\n    std::cout << \"بعد الحذف آخر عنصر: \" << numbers.back() << std::endl;\n    std::cout << \"العنصر الثاني بـ at: \" << numbers.at(1) << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة vector: مصفوفة بتكبر وتصغر لوحدها."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<int> numbers;",
+         "explain": "فيكتور فاضي من الأعداد الصحيحة."
+        },
+        {
+         "line": "    numbers.push_back(5);",
+         "explain": "push_back بتضيف في الآخر."
+        },
+        {
+         "line": "    numbers.push_back(12);",
+         "explain": "عنصر تاني."
+        },
+        {
+         "line": "    numbers.push_back(7);",
+         "explain": "عنصر تالت."
+        },
+        {
+         "line": "    numbers.push_back(20);",
+         "explain": "عنصر رابع."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (int i = 0; i < (int)numbers.size(); i++) {",
+         "explain": "size بترجع نوع خاص، فبنحوله لـint عشان المقارنة ماتعملش تحذير."
+        },
+        {
+         "line": "        std::cout << \"العنصر \" << i << \": \" << numbers[i] << std::endl;",
+         "explain": "بنطبع العنصر."
+        },
+        {
+         "line": "        total += numbers[i];",
+         "explain": "بنضيف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << \"العدد: \" << numbers.size() << \" المجموع: \" << total << std::endl;",
+         "explain": "بنطبع العدد والمجموع."
+        },
+        {
+         "line": "    numbers.pop_back();",
+         "explain": "pop_back بتحذف آخر عنصر."
+        },
+        {
+         "line": "    std::cout << \"بعد الحذف آخر عنصر: \" << numbers.back() << std::endl;",
+         "explain": "back بترجع آخر عنصر."
+        },
+        {
+         "line": "    std::cout << \"العنصر الثاني بـ at: \" << numbers.at(1) << std::endl;",
+         "explain": "at بتقرا بفهرس وبتفحص الحدود وترمي استثناء لو الفهرس غلط."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالعنصر 0: 5\nالعنصر 1: 12\nالعنصر 2: 7\nالعنصر 3: 20\nالعدد: 4 المجموع: 44\nبعد الحذف آخر عنصر: 7\nالعنصر الثاني بـ at: 12"
       },
       {
        "title": "vector من نصوص",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nint main() {\n    std::vector<std::string> tasks;\n    tasks.push_back(\"مراجعة الدرس\");\n    tasks.push_back(\"حل التمرين\");\n    tasks.push_back(\"كتابة مشروع\");\n    for (const std::string& t : tasks) std::cout << \"- \" << t << std::endl;\n    std::cout << \"عدد المهام: \" << tasks.size() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة الفيكتور."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> tasks;",
+         "explain": "فيكتور من نصوص."
+        },
+        {
+         "line": "    tasks.push_back(\"مراجعة الدرس\");",
+         "explain": "مهمة أولى."
+        },
+        {
+         "line": "    tasks.push_back(\"حل التمرين\");",
+         "explain": "مهمة تانية."
+        },
+        {
+         "line": "    tasks.push_back(\"كتابة مشروع\");",
+         "explain": "مهمة تالتة."
+        },
+        {
+         "line": "    for (const std::string& t : tasks) std::cout << \"- \" << t << std::endl;",
+         "explain": "for بلوب جديدة: بتلف على كل عنصر بالمرجع من غير نسخ. const عشان ماتتعدلش بالغلط."
+        },
+        {
+         "line": "    std::cout << \"عدد المهام: \" << tasks.size() << std::endl;",
+         "explain": "عدد المهام."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n- مراجعة الدرس\n- حل التمرين\n- كتابة مشروع\nعدد المهام: 3"
       }
      ],
@@ -1532,6 +2325,7 @@
       "tasks": [
        "اقرأ أرقام في vector واطبع المتوسط وأكبر رقم."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اقرأ أرقام في vector واطبع المتوسط وأكبر رقم.\n\nكود البداية:\n#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> v = {10, 25, 7, 18};\n    int total = 0, best = v[0];\n    for (int x : v) { total += x; if (x > best) best = x; }\n    std::cout << \"المتوسط: \" << (double)total / v.size() << std::endl;\n    std::cout << \"الأكبر: \" << best << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1734,14 +2528,172 @@
        "title": "كلاس منتج",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Product {\npublic:\n    std::string name;\n    double price = 0;\n    int quantity = 0;\n\n    double total() const {\n        return price * quantity;\n    }\n};\n\nint main() {\n    Product p;\n    p.name = \"كيبورد\";\n    p.price = 250.0;\n    p.quantity = 2;\n    std::cout << p.name << \" الإجمالي: \" << p.total() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Product {",
+         "explain": "class معناها (قالب) بنوصف فيه بيانات الكائن ودواله."
+        },
+        {
+         "line": "public:",
+         "explain": "public معناها (الجزء ده متاح من بره الكلاس)."
+        },
+        {
+         "line": "    std::string name;",
+         "explain": "خاصية نصية."
+        },
+        {
+         "line": "    double price = 0;",
+         "explain": "سعر بقيمة ابتدائية."
+        },
+        {
+         "line": "    int quantity = 0;",
+         "explain": "كمية."
+        },
+        {
+         "line": "    double total() const {",
+         "explain": "دالة جوه الكلاس. const في الآخر معناها (الدالة دي مش بتعدل الكائن)."
+        },
+        {
+         "line": "        return price * quantity;",
+         "explain": "بترجع الإجمالي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس، والفاصلة المنقوطة بعد القوس ضرورية."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Product p;",
+         "explain": "بنعمل كائن من الكلاس."
+        },
+        {
+         "line": "    p.name = \"كيبورد\";",
+         "explain": "بنحدد الخاصية بالنقطة."
+        },
+        {
+         "line": "    p.price = 250.0;",
+         "explain": "السعر."
+        },
+        {
+         "line": "    p.quantity = 2;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "    std::cout << p.name << \" الإجمالي: \" << p.total() << std::endl;",
+         "explain": "بنستدعي دالة الكائن: 500."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nكيبورد الإجمالي: 500"
       },
       {
        "title": "كلاس طالب وحساب التقدير",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Student {\npublic:\n    std::string name;\n    int score = 0;\n\n    std::string grade() const {\n        if (score >= 90) return \"A\";\n        if (score >= 75) return \"B\";\n        if (score >= 60) return \"C\";\n        return \"F\";\n    }\n};\n\nint main() {\n    Student s;\n    s.name = \"Ali\";\n    s.score = 82;\n    std::cout << s.name << \" تقديره \" << s.grade() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Student {",
+         "explain": "كلاس طالب."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح من بره."
+        },
+        {
+         "line": "    std::string name;",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    int score = 0;",
+         "explain": "الدرجة."
+        },
+        {
+         "line": "    std::string grade() const {",
+         "explain": "دالة بترجع التقدير."
+        },
+        {
+         "line": "        if (score >= 90) return \"A\";",
+         "explain": "أول شرط."
+        },
+        {
+         "line": "        if (score >= 75) return \"B\";",
+         "explain": "التاني."
+        },
+        {
+         "line": "        if (score >= 60) return \"C\";",
+         "explain": "التالت."
+        },
+        {
+         "line": "        return \"F\";",
+         "explain": "لو مفيش شرط اتحقق."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Student s;",
+         "explain": "كائن طالب."
+        },
+        {
+         "line": "    s.name = \"Ali\";",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    s.score = 82;",
+         "explain": "الدرجة."
+        },
+        {
+         "line": "    std::cout << s.name << \" تقديره \" << s.grade() << std::endl;",
+         "explain": "التقدير B."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nAli تقديره B"
       }
      ],
@@ -1759,6 +2711,7 @@
       "tasks": [
        "اعمل كلاس Book فيه title وprice ودالة discount بترجع السعر بعد خصم 10%."
       ],
+      "starter_code": "#include <iostream>\n#include <string>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل كلاس Book فيه title وprice ودالة discount بترجع السعر بعد خصم 10%.\n\nكود البداية:\n#include <iostream>\n#include <string>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <string>\n\nclass Book {\npublic:\n    std::string title;\n    double price = 0;\n    double discounted() const { return price * 0.9; }\n};\n\nint main() {\n    Book b;\n    b.title = \"تعلم C++\";\n    b.price = 200;\n    std::cout << b.title << \" بعد الخصم: \" << b.discounted() << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -1950,14 +2903,176 @@
        "title": "منشئ ومدمر",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Counter {\npublic:\n    std::string name;\n    int value;\n\n    Counter(std::string n, int start) : name(n), value(start) {\n        std::cout << \"اتعمل \" << name << \" بقيمة \" << value << std::endl;\n    }\n\n    ~Counter() {\n        std::cout << \"خلص \" << name << std::endl;\n    }\n};\n\nint main() {\n    Counter a(\"عداد1\", 0);\n    {\n        Counter b(\"عداد2\", 5);\n        std::cout << b.name << \" = \" << b.value << std::endl;\n    }\n    std::cout << a.name << \" لسه شغال\" << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Counter {",
+         "explain": "كلاس عدّاد."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    std::string name;",
+         "explain": "اسم الكائن."
+        },
+        {
+         "line": "    int value;",
+         "explain": "القيمة."
+        },
+        {
+         "line": "    Counter(std::string n, int start) : name(n), value(start) {",
+         "explain": "المنشئ (constructor): بيتنفذ أول ما الكائن يتعمل. الجزء اللي بعد النقطتين قائمة تهيئة بتحط القيم قبل الجسم."
+        },
+        {
+         "line": "        std::cout << \"اتعمل \" << name << \" بقيمة \" << value << std::endl;",
+         "explain": "بنطبع إن الكائن اتعمل."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    ~Counter() {",
+         "explain": "المدمر (destructor): بيتنفذ تلقائيًا لما الكائن ينتهي. الاسم بنفس اسم الكلاس وقبله ~."
+        },
+        {
+         "line": "        std::cout << \"خلص \" << name << std::endl;",
+         "explain": "بنطبع إنه خلص."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المدمر."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Counter a(\"عداد1\", 0);",
+         "explain": "كائن بيعيش لحد آخر main."
+        },
+        {
+         "line": "    {",
+         "explain": "قوس بلوك بيعمل نطاق: أي كائن جواه بيتدمر في نهايته."
+        },
+        {
+         "line": "        Counter b(\"عداد2\", 5);",
+         "explain": "كائن جوه البلوك."
+        },
+        {
+         "line": "        std::cout << b.name << \" = \" << b.value << std::endl;",
+         "explain": "بنستخدمه."
+        },
+        {
+         "line": "    }",
+         "explain": "نهاية البلوك: b بيتدمر هنا."
+        },
+        {
+         "line": "    std::cout << a.name << \" لسه شغال\" << std::endl;",
+         "explain": "a لسه موجود."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة، وبعدها a بيتدمر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nاتعمل عداد1 بقيمة 0\nاتعمل عداد2 بقيمة 5\nعداد2 = 5\nخلص عداد2\nعداد1 لسه شغال\nخلص عداد1"
       },
       {
        "title": "كلاس حساب بمنشئ",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Account {\npublic:\n    std::string owner;\n    double balance;\n\n    Account(std::string o, double start) : owner(o), balance(start) {}\n\n    void deposit(double amount) { balance += amount; }\n    void show() const {\n        std::cout << owner << \": \" << balance << std::endl;\n    }\n};\n\nint main() {\n    Account acc(\"Yosef\", 100);\n    acc.deposit(50.5);\n    acc.show();\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Account {",
+         "explain": "كلاس حساب."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    std::string owner;",
+         "explain": "صاحب الحساب."
+        },
+        {
+         "line": "    double balance;",
+         "explain": "الرصيد."
+        },
+        {
+         "line": "    Account(std::string o, double start) : owner(o), balance(start) {}",
+         "explain": "منشئ بقائمة تهيئة وجسم فاضي."
+        },
+        {
+         "line": "    void deposit(double amount) { balance += amount; }",
+         "explain": "دالة إيداع بسطر واحد."
+        },
+        {
+         "line": "    void show() const {",
+         "explain": "دالة عرض لا تعدل الكائن."
+        },
+        {
+         "line": "        std::cout << owner << \": \" << balance << std::endl;",
+         "explain": "بنطبع الاسم والرصيد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Account acc(\"Yosef\", 100);",
+         "explain": "بنعمل حساب بالمنشئ."
+        },
+        {
+         "line": "    acc.deposit(50.5);",
+         "explain": "الرصيد بقى 150.5."
+        },
+        {
+         "line": "    acc.show();",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nYosef: 150.5"
       }
      ],
@@ -1975,6 +3090,7 @@
       "tasks": [
        "اعمل كلاس Timer بمنشئ بيطبع رسالة ومدمر بيطبع رسالة تانية، وجرب تعمل منه object جوه بلوك."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل كلاس Timer بمنشئ بيطبع رسالة ومدمر بيطبع رسالة تانية، وجرب تعمل منه object جوه بلوك.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nclass Timer {\npublic:\n    Timer() { std::cout << \"بدأ الوقت\" << std::endl; }\n    ~Timer() { std::cout << \"خلص الوقت\" << std::endl; }\n};\n\nint main() {\n    Timer t;\n    std::cout << \"شغل جوه البلوك\" << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -2096,6 +3212,11 @@
        "meaning": "معناها: من/بتاع. بتلف على القيم (في جافاسكريبت)."
       },
       {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
+      },
+      {
        "term": "return",
        "read": "رِيتِرْن",
        "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
@@ -2176,14 +3297,204 @@
        "title": "رصيد محمي بفحص",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Wallet {\nprivate:\n    double balance = 0;\npublic:\n    double getBalance() const { return balance; }\n    bool deposit(double amount) {\n        if (amount <= 0) return false;\n        balance += amount;\n        return true;\n    }\n    bool withdraw(double amount) {\n        if (amount <= 0 || amount > balance) return false;\n        balance -= amount;\n        return true;\n    }\n};\n\nint main() {\n    Wallet w;\n    std::cout << \"إيداع 100: \" << (w.deposit(100) ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"سحب 250: \" << (w.withdraw(250) ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"سحب 40: \" << (w.withdraw(40) ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"الرصيد: \" << w.getBalance() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Wallet {",
+         "explain": "كلاس محفظة."
+        },
+        {
+         "line": "private:",
+         "explain": "private معناها (الجزء ده مخفي عن بره الكلاس): محدش يقدر يعدله مباشرة."
+        },
+        {
+         "line": "    double balance = 0;",
+         "explain": "الرصيد محمي."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    double getBalance() const { return balance; }",
+         "explain": "دالة قراءة بس."
+        },
+        {
+         "line": "    bool deposit(double amount) {",
+         "explain": "الإيداع بيرجع true/false عشان نعرف نجح ولا لأ."
+        },
+        {
+         "line": "        if (amount <= 0) return false;",
+         "explain": "مبلغ غير صالح."
+        },
+        {
+         "line": "        balance += amount;",
+         "explain": "بنزود."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    bool withdraw(double amount) {",
+         "explain": "السحب."
+        },
+        {
+         "line": "        if (amount <= 0 || amount > balance) return false;",
+         "explain": "مبلغ غلط أو أكبر من الرصيد."
+        },
+        {
+         "line": "        balance -= amount;",
+         "explain": "بنخصم."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Wallet w;",
+         "explain": "محفظة جديدة."
+        },
+        {
+         "line": "    std::cout << \"إيداع 100: \" << (w.deposit(100) ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "الشرط المختصر بيحول النتيجة لنص."
+        },
+        {
+         "line": "    std::cout << \"سحب 250: \" << (w.withdraw(250) ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "أكبر من الرصيد: مرفوض."
+        },
+        {
+         "line": "    std::cout << \"سحب 40: \" << (w.withdraw(40) ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "ينفع: تم."
+        },
+        {
+         "line": "    std::cout << \"الرصيد: \" << w.getBalance() << std::endl;",
+         "explain": "الرصيد 60."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nإيداع 100: تم\nسحب 250: مرفوض\nسحب 40: تم\nالرصيد: 60"
       },
       {
        "title": "عمر بحد أدنى وأقصى",
        "language": "C++",
        "code": "#include <iostream>\n\nclass Person {\nprivate:\n    int age = 0;\npublic:\n    void setAge(int a) {\n        if (a < 0 || a > 120) {\n            std::cout << \"عمر غير منطقي: \" << a << std::endl;\n            return;\n        }\n        age = a;\n    }\n    int getAge() const { return age; }\n};\n\nint main() {\n    Person p;\n    p.setAge(200);\n    p.setAge(19);\n    std::cout << \"العمر: \" << p.getAge() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Person {",
+         "explain": "كلاس شخص."
+        },
+        {
+         "line": "private:",
+         "explain": "البيانات مخفية."
+        },
+        {
+         "line": "    int age = 0;",
+         "explain": "العمر."
+        },
+        {
+         "line": "public:",
+         "explain": "الدوال المتاحة."
+        },
+        {
+         "line": "    void setAge(int a) {",
+         "explain": "دالة تعديل بفحص."
+        },
+        {
+         "line": "        if (a < 0 || a > 120) {",
+         "explain": "عمر غير منطقي."
+        },
+        {
+         "line": "            std::cout << \"عمر غير منطقي: \" << a << std::endl;",
+         "explain": "بنرفض ونطبع سبب الرفض."
+        },
+        {
+         "line": "            return;",
+         "explain": "بنخرج من غير تعديل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        age = a;",
+         "explain": "التعديل المسموح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    int getAge() const { return age; }",
+         "explain": "قراءة العمر."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Person p;",
+         "explain": "كائن."
+        },
+        {
+         "line": "    p.setAge(200);",
+         "explain": "مرفوض."
+        },
+        {
+         "line": "    p.setAge(19);",
+         "explain": "مقبول."
+        },
+        {
+         "line": "    std::cout << \"العمر: \" << p.getAge() << std::endl;",
+         "explain": "العمر 19."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعمر غير منطقي: 200\nالعمر: 19"
       }
      ],
@@ -2201,6 +3512,7 @@
       "tasks": [
        "اعمل كلاس Product ببيانات private للسعر والكمية، وsetter للكمية يرفض السالب."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل كلاس Product ببيانات private للسعر والكمية، وsetter للكمية يرفض السالب.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nclass Product {\nprivate:\n    double price = 0;\n    int quantity = 0;\npublic:\n    void setPrice(double p) { if (p >= 0) price = p; }\n    bool setQuantity(int q) { if (q < 0) return false; quantity = q; return true; }\n    double total() const { return price * quantity; }\n};\n\nint main() {\n    Product p;\n    p.setPrice(30);\n    std::cout << \"كمية -5: \" << (p.setQuantity(-5) ? \"تم\" : \"مرفوض\") << std::endl;\n    p.setQuantity(4);\n    std::cout << \"الإجمالي: \" << p.total() << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -2265,6 +3577,11 @@
        "term": "bool",
        "read": "بُول",
        "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "const",
@@ -2397,14 +3714,224 @@
        "title": "وراثة وتعدد أشكال",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nclass Shape {\npublic:\n    virtual double area() const = 0;\n    virtual std::string name() const = 0;\n    virtual ~Shape() {}\n};\n\nclass Rect : public Shape {\n    double w, h;\npublic:\n    Rect(double w, double h) : w(w), h(h) {}\n    double area() const override { return w * h; }\n    std::string name() const override { return \"مستطيل\"; }\n};\n\nclass Circle : public Shape {\n    double r;\npublic:\n    Circle(double r) : r(r) {}\n    double area() const override { return 3.14159 * r * r; }\n    std::string name() const override { return \"دايرة\"; }\n};\n\nint main() {\n    std::vector<Shape*> shapes;\n    shapes.push_back(new Rect(3, 4));\n    shapes.push_back(new Circle(2));\n    for (Shape* s : shapes) {\n        std::cout << s->name() << \" المساحة: \" << s->area() << std::endl;\n    }\n    for (Shape* s : shapes) delete s;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم المرنة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Shape {",
+         "explain": "كلاس أساسي بيمثل أي شكل."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    virtual double area() const = 0;",
+         "explain": "virtual معناها (الدالة دي ممكن الكلاس الوارث يغيرها). = 0 معناها (مفيش تنفيذ هنا، لازم الوارث يكتبها): دي دالة مجردة."
+        },
+        {
+         "line": "    virtual std::string name() const = 0;",
+         "explain": "دالة مجردة تانية للاسم."
+        },
+        {
+         "line": "    virtual ~Shape() {}",
+         "explain": "مدمر virtual: ضروري عشان الحذف بالمؤشر الأساسي ينفذ مدمر الوارث الصح."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس الأساسي."
+        },
+        {
+         "line": "class Rect : public Shape {",
+         "explain": ": public Shape معناها (مستطيل وارث من الشكل)."
+        },
+        {
+         "line": "    double w, h;",
+         "explain": "عرض وارتفاع، مخفيين لأن مفيش public قبله."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    Rect(double w, double h) : w(w), h(h) {}",
+         "explain": "منشئ بيهيئ العرض والارتفاع."
+        },
+        {
+         "line": "    double area() const override { return w * h; }",
+         "explain": "override معناها (أنا بغير دالة الأب). بترجع العرض في الارتفاع."
+        },
+        {
+         "line": "    std::string name() const override { return \"مستطيل\"; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Circle : public Shape {",
+         "explain": "دايرة وارثة من الشكل."
+        },
+        {
+         "line": "    double r;",
+         "explain": "نصف القطر."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    Circle(double r) : r(r) {}",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "    double area() const override { return 3.14159 * r * r; }",
+         "explain": "مساحة الدايرة."
+        },
+        {
+         "line": "    std::string name() const override { return \"دايرة\"; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<Shape*> shapes;",
+         "explain": "قائمة من مؤشرات النوع الأساسي Shape: تقدر تشيل أي وارث منه."
+        },
+        {
+         "line": "    shapes.push_back(new Rect(3, 4));",
+         "explain": "new بتحجز كائن في الذاكرة وترجع مؤشره."
+        },
+        {
+         "line": "    shapes.push_back(new Circle(2));",
+         "explain": "دايرة كمان."
+        },
+        {
+         "line": "    for (Shape* s : shapes) {",
+         "explain": "بنلف على القائمة."
+        },
+        {
+         "line": "        std::cout << s->name() << \" المساحة: \" << s->area() << std::endl;",
+         "explain": "السهم -> بيوصل لدوال الكائن اللي المؤشر بيشاور عليه، والتنفيذ بيروح للكلاس الصح (تعدد الأشكال)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    for (Shape* s : shapes) delete s;",
+         "explain": "delete بتحرر الذاكرة اللي حجزناها بـ new."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمستطيل المساحة: 12\nدايرة المساحة: 12.5664"
       },
       {
        "title": "وراثة بسيطة",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\nclass Animal {\npublic:\n    std::string name;\n    Animal(std::string n) : name(n) {}\n    virtual std::string sound() const { return \"...\"; }\n    virtual ~Animal() {}\n};\n\nclass Cat : public Animal {\npublic:\n    Cat(std::string n) : Animal(n) {}\n    std::string sound() const override { return \"مياو\"; }\n};\n\nint main() {\n    Cat c(\"مشمش\");\n    std::cout << c.name << \" بتقول \" << c.sound() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Animal {",
+         "explain": "كلاس حيوان أساسي."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    std::string name;",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    Animal(std::string n) : name(n) {}",
+         "explain": "منشئ بيحط الاسم."
+        },
+        {
+         "line": "    virtual std::string sound() const { return \"...\"; }",
+         "explain": "صوت افتراضي، virtual عشان الوارث يغيره."
+        },
+        {
+         "line": "    virtual ~Animal() {}",
+         "explain": "مدمر virtual."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Cat : public Animal {",
+         "explain": "قطة وارثة من الحيوان."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    Cat(std::string n) : Animal(n) {}",
+         "explain": "منشئ القطة بينادي منشئ الأب عشان الاسم يتحط."
+        },
+        {
+         "line": "    std::string sound() const override { return \"مياو\"; }",
+         "explain": "بنتغير الصوت."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Cat c(\"مشمش\");",
+         "explain": "كائن قطة."
+        },
+        {
+         "line": "    std::cout << c.name << \" بتقول \" << c.sound() << std::endl;",
+         "explain": "الاسم ورثناه من الأب والصوت من القطة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمشمش بتقول مياو"
       }
      ],
@@ -2422,6 +3949,7 @@
       "tasks": [
        "اعمل كلاس أب Employee فيه دالة virtual salary، وابنين Manager وDeveloper لكل واحد راتب مختلف."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل كلاس أب Employee فيه دالة virtual salary، وابنين Manager وDeveloper لكل واحد راتب مختلف.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <string>\n#include <vector>\n\nclass Employee {\npublic:\n    std::string name;\n    Employee(std::string n) : name(n) {}\n    virtual double salary() const { return 3000; }\n    virtual ~Employee() {}\n};\n\nclass Manager : public Employee {\npublic:\n    Manager(std::string n) : Employee(n) {}\n    double salary() const override { return 8000; }\n};\n\nclass Developer : public Employee {\npublic:\n    Developer(std::string n) : Employee(n) {}\n    double salary() const override { return 6000; }\n};\n\nint main() {\n    std::vector<Employee*> team;\n    team.push_back(new Manager(\"Sara\"));\n    team.push_back(new Developer(\"Ali\"));\n    double total = 0;\n    for (Employee* e : team) {\n        std::cout << e->name << \": \" << e->salary() << std::endl;\n        total += e->salary();\n        delete e;\n    }\n    std::cout << \"إجمالي الرواتب: \" << total << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -2528,6 +4056,11 @@
        "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
       },
       {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
        "term": "main",
        "read": "مِين",
        "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
@@ -2629,14 +4162,132 @@
        "title": "const وauto",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n#include <vector>\n\nint main() {\n    const int MAX_SCORE = 100;\n    auto price = 149.5;\n    auto name = std::string(\"TA3ALAM\");\n    std::vector<int> scores = {10, 20, 30};\n    int total = 0;\n    for (const auto& s : scores) total += s;\n    std::cout << \"أعلى درجة: \" << MAX_SCORE << std::endl;\n    std::cout << \"السعر: \" << price << \" الاسم: \" << name << std::endl;\n    std::cout << \"المجموع: \" << total << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    const int MAX_SCORE = 100;",
+         "explain": "const معناها (قيمة ثابتة مينفعش تتغير بعد كده)."
+        },
+        {
+         "line": "    auto price = 149.5;",
+         "explain": "auto معناها (خلي المترجم يستنتج النوع لوحده): هنا double."
+        },
+        {
+         "line": "    auto name = std::string(\"TA3ALAM\");",
+         "explain": "auto استنتج النوع string."
+        },
+        {
+         "line": "    std::vector<int> scores = {10, 20, 30};",
+         "explain": "قائمة أرقام."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "مجموع يبدأ من صفر."
+        },
+        {
+         "line": "    for (const auto& s : scores) total += s;",
+         "explain": "const auto& معناها (هات كل عنصر من غير نسخة، وبقراءة بس) وده أسرع."
+        },
+        {
+         "line": "    std::cout << \"أعلى درجة: \" << MAX_SCORE << std::endl;",
+         "explain": "بنطبع الثابت."
+        },
+        {
+         "line": "    std::cout << \"السعر: \" << price << \" الاسم: \" << name << std::endl;",
+         "explain": "بنطبع السعر والاسم."
+        },
+        {
+         "line": "    std::cout << \"المجموع: \" << total << std::endl;",
+         "explain": "المجموع 60."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأعلى درجة: 100\nالسعر: 149.5 الاسم: TA3ALAM\nالمجموع: 60"
       },
       {
        "title": "auto مع أنواع مركبة",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n#include <map>\n\nint main() {\n    std::map<std::string, int> stock;\n    stock[\"كيبورد\"] = 5;\n    stock[\"ماوس\"] = 9;\n    for (const auto& item : stock) {\n        std::cout << item.first << \" = \" << item.second << std::endl;\n    }\n    auto it = stock.find(\"ماوس\");\n    if (it != stock.end()) std::cout << \"الماوس متاح: \" << it->second << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <map>",
+         "explain": "مكتبة الخرايط (مفتاح وقيمة)."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::map<std::string, int> stock;",
+         "explain": "خريطة مفتاحها نص وقيمتها رقم."
+        },
+        {
+         "line": "    stock[\"كيبورد\"] = 5;",
+         "explain": "بنحط قيمة بمفتاح."
+        },
+        {
+         "line": "    stock[\"ماوس\"] = 9;",
+         "explain": "قيمة تانية."
+        },
+        {
+         "line": "    for (const auto& item : stock) {",
+         "explain": "بنلف على الخريطة، وكل عنصر فيه first (المفتاح) و second (القيمة)."
+        },
+        {
+         "line": "        std::cout << item.first << \" = \" << item.second << std::endl;",
+         "explain": "بنطبع المفتاح والقيمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    auto it = stock.find(\"ماوس\");",
+         "explain": "find بترجع مؤشر للعنصر أو end لو مش موجود."
+        },
+        {
+         "line": "    if (it != stock.end()) std::cout << \"الماوس متاح: \" << it->second << std::endl;",
+         "explain": "لو لقيناه بنطبع قيمته بالسهم."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nكيبورد = 5\nماوس = 9\nالماوس متاح: 9"
       }
      ],
@@ -2654,6 +4305,7 @@
       "tasks": [
        "استخدم const وauto: ثابت لسعر الضريبة ومتغيرات auto لحساب فاتورة."
       ],
+      "starter_code": "#include <iostream>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "استخدم const وauto: ثابت لسعر الضريبة ومتغيرات auto لحساب فاتورة.\n\nكود البداية:\n#include <iostream>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n\nint main() {\n    const double VAT = 0.14;\n    auto price = 250.0;\n    auto tax = price * VAT;\n    auto total = price + tax;\n    std::cout << \"السعر: \" << price << \" الضريبة: \" << tax << \" الإجمالي: \" << total << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -2845,14 +4497,136 @@
        "title": "حلقات على الحاويات",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nint main() {\n    std::vector<int> prices = {100, 250, 75};\n    for (const auto& p : prices) std::cout << p << std::endl;\n    for (auto& p : prices) p = p + 10;\n    std::cout << \"بعد الزيادة:\" << std::endl;\n    for (int p : prices) std::cout << p << std::endl;\n    std::string word = \"TA3ALAM\";\n    for (char c : word) std::cout << c << \"-\";\n    std::cout << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<int> prices = {100, 250, 75};",
+         "explain": "قائمة أسعار."
+        },
+        {
+         "line": "    for (const auto& p : prices) std::cout << p << std::endl;",
+         "explain": "حلقة على العناصر بقراءة بس."
+        },
+        {
+         "line": "    for (auto& p : prices) p = p + 10;",
+         "explain": "من غير const: p مرجع للعنصر نفسه، فتعديله بيعدل القائمة."
+        },
+        {
+         "line": "    std::cout << \"بعد الزيادة:\" << std::endl;",
+         "explain": "عنوان للطباعة."
+        },
+        {
+         "line": "    for (int p : prices) std::cout << p << std::endl;",
+         "explain": "نسخة من كل عنصر (مش مرجع) للقراءة فقط."
+        },
+        {
+         "line": "    std::string word = \"TA3ALAM\";",
+         "explain": "نص."
+        },
+        {
+         "line": "    for (char c : word) std::cout << c << \"-\";",
+         "explain": "الحلقة بتشتغل على حروف النص واحد واحد."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد في الآخر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n100\n250\n75\nبعد الزيادة:\n110\n260\n85\nT-A-3-A-L-A-M-"
       },
       {
        "title": "حلقة على map",
        "language": "C++",
        "code": "#include <iostream>\n#include <map>\n#include <string>\n\nint main() {\n    std::map<std::string, int> grades;\n    grades[\"عربي\"] = 90;\n    grades[\"رياضة\"] = 85;\n    grades[\"علوم\"] = 78;\n    int total = 0;\n    for (const auto& g : grades) {\n        std::cout << g.first << \": \" << g.second << std::endl;\n        total += g.second;\n    }\n    std::cout << \"المتوسط: \" << (double)total / grades.size() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <map>",
+         "explain": "مكتبة الخرايط."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::map<std::string, int> grades;",
+         "explain": "خريطة درجات."
+        },
+        {
+         "line": "    grades[\"عربي\"] = 90;",
+         "explain": "درجة العربي."
+        },
+        {
+         "line": "    grades[\"رياضة\"] = 85;",
+         "explain": "درجة الرياضة."
+        },
+        {
+         "line": "    grades[\"علوم\"] = 78;",
+         "explain": "درجة العلوم."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (const auto& g : grades) {",
+         "explain": "حلقة على الخريطة."
+        },
+        {
+         "line": "        std::cout << g.first << \": \" << g.second << std::endl;",
+         "explain": "المفتاح والقيمة."
+        },
+        {
+         "line": "        total += g.second;",
+         "explain": "بنجمع القيم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << \"المتوسط: \" << (double)total / grades.size() << std::endl;",
+         "explain": "(double) تحويل لنوع عشري عشان القسمة متبقاش صحيحة، و size() عدد العناصر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nرياضة: 85\nعربي: 90\nعلوم: 78\nالمتوسط: 84.3333"
       }
      ],
@@ -2870,6 +4644,7 @@
       "tasks": [
        "لف على vector درجات بـ const auto& واحسب أعلى درجة."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "لف على vector درجات بـ const auto& واحسب أعلى درجة.\n\nكود البداية:\n#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n\nint main() {\n    std::vector<int> scores = {12, 18, 9, 20};\n    int best = 0;\n    for (const auto& s : scores) if (s > best) best = s;\n    std::cout << \"أعلى درجة: \" << best << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -3091,14 +4866,156 @@
        "title": "unique_ptr وshared_ptr",
        "language": "C++",
        "code": "#include <iostream>\n#include <memory>\n#include <string>\n\nclass Task {\npublic:\n    std::string title;\n    Task(std::string t) : title(t) { std::cout << \"اتعمل: \" << title << std::endl; }\n    ~Task() { std::cout << \"اتحرر: \" << title << std::endl; }\n};\n\nint main() {\n    std::unique_ptr<Task> one(new Task(\"مراجعة\"));\n    std::cout << one->title << std::endl;\n    std::unique_ptr<Task> moved = std::move(one);\n    std::cout << \"بعد النقل: \" << (one ? \"لسه موجود\" : \"فاضي\") << std::endl;\n    std::shared_ptr<Task> a(new Task(\"مشروع\"));\n    {\n        std::shared_ptr<Task> b = a;\n        std::cout << \"عدد الملّاك: \" << a.use_count() << std::endl;\n    }\n    std::cout << \"بعد خروج البلوك: \" << a.use_count() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <memory>",
+         "explain": "مكتبة المؤشرات الذكية."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Task {",
+         "explain": "كلاس مهمة."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    std::string title;",
+         "explain": "عنوان المهمة."
+        },
+        {
+         "line": "    Task(std::string t) : title(t) { std::cout << \"اتعمل: \" << title << std::endl; }",
+         "explain": "منشئ بيطبع إن المهمة اتعملت."
+        },
+        {
+         "line": "    ~Task() { std::cout << \"اتحرر: \" << title << std::endl; }",
+         "explain": "مدمر بيطبع إن الذاكرة اتحررت، وده اللي بيورينا المؤشر الذكي شغال."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::unique_ptr<Task> one(new Task(\"مراجعة\"));",
+         "explain": "unique_ptr مؤشر ذكي بيملك الكائن لوحده وبيمسحه تلقائيًا."
+        },
+        {
+         "line": "    std::cout << one->title << std::endl;",
+         "explain": "بنستخدمه زي المؤشر العادي."
+        },
+        {
+         "line": "    std::unique_ptr<Task> moved = std::move(one);",
+         "explain": "std::move بتنقل الملكية: واحد بس يقدر يملك unique_ptr."
+        },
+        {
+         "line": "    std::cout << \"بعد النقل: \" << (one ? \"لسه موجود\" : \"فاضي\") << std::endl;",
+         "explain": "بعد النقل one بقى فاضي (nullptr)."
+        },
+        {
+         "line": "    std::shared_ptr<Task> a(new Task(\"مشروع\"));",
+         "explain": "shared_ptr بيسمح بأكتر من مالك، وبيمسح الكائن لما آخر مالك يمشي."
+        },
+        {
+         "line": "    {",
+         "explain": "بلوك بنعمل جواه مالك تاني."
+        },
+        {
+         "line": "        std::shared_ptr<Task> b = a;",
+         "explain": "b بقى مالك مشارك: العدد بقى 2."
+        },
+        {
+         "line": "        std::cout << \"عدد الملّاك: \" << a.use_count() << std::endl;",
+         "explain": "use_count عدد الملّاك دلوقتي."
+        },
+        {
+         "line": "    }",
+         "explain": "نهاية البلوك: b اتمسح والعدد رجع 1."
+        },
+        {
+         "line": "    std::cout << \"بعد خروج البلوك: \" << a.use_count() << std::endl;",
+         "explain": "بنشوف العدد بعد ما b خرج."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة: a بيحرر الكائن لوحده."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nاتعمل: مراجعة\nمراجعة\nبعد النقل: فاضي\nاتعمل: مشروع\nعدد الملّاك: 2\nبعد خروج البلوك: 1\nاتحرر: مشروع\nاتحرر: مراجعة"
       },
       {
        "title": "shared_ptr في vector",
        "language": "C++",
        "code": "#include <iostream>\n#include <memory>\n#include <vector>\n\nint main() {\n    std::vector<std::shared_ptr<int>> numbers;\n    numbers.push_back(std::shared_ptr<int>(new int(10)));\n    numbers.push_back(std::shared_ptr<int>(new int(20)));\n    int total = 0;\n    for (const auto& n : numbers) total += *n;\n    std::cout << \"المجموع: \" << total << std::endl;\n    std::cout << \"عدد الملّاك للأول: \" << numbers[0].use_count() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <memory>",
+         "explain": "مكتبة المؤشرات الذكية."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::shared_ptr<int>> numbers;",
+         "explain": "قائمة من مؤشرات ذكية لأرقام."
+        },
+        {
+         "line": "    numbers.push_back(std::shared_ptr<int>(new int(10)));",
+         "explain": "new int(10) بتحجز رقم قيمته 10، والمؤشر الذكي بيملكه."
+        },
+        {
+         "line": "    numbers.push_back(std::shared_ptr<int>(new int(20)));",
+         "explain": "رقم تاني."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (const auto& n : numbers) total += *n;",
+         "explain": "النجمة * بترجع القيمة اللي المؤشر بيشاور عليها."
+        },
+        {
+         "line": "    std::cout << \"المجموع: \" << total << std::endl;",
+         "explain": "المجموع 30."
+        },
+        {
+         "line": "    std::cout << \"عدد الملّاك للأول: \" << numbers[0].use_count() << std::endl;",
+         "explain": "مالك واحد بس لكل رقم هنا."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة: القائمة بتحرر الأرقام لوحدها."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 30\nعدد الملّاك للأول: 1"
       }
      ],
@@ -3116,6 +5033,7 @@
       "tasks": [
        "اعمل unique_ptr لرقم واطبع قيمته، وبعدين انقله لمتغير تاني."
       ],
+      "starter_code": "#include <iostream>\n#include <memory>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل unique_ptr لرقم واطبع قيمته، وبعدين انقله لمتغير تاني.\n\nكود البداية:\n#include <iostream>\n#include <memory>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <memory>\n\nint main() {\n    std::unique_ptr<int> p(new int(42));\n    std::cout << \"القيمة: \" << *p << std::endl;\n    std::unique_ptr<int> q = std::move(p);\n    std::cout << \"بعد النقل: \" << *q << \" والأول \" << (p ? \"موجود\" : \"فاضي\") << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -3177,6 +5095,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "const",
        "read": "كُونْسْت",
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
@@ -3220,6 +5143,11 @@
        "term": "new",
        "read": "نْيُو",
        "meaning": "معناها: جديد. بتنشئ كائن جديد من الكلاس."
+      },
+      {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
       },
       {
        "term": "return",
@@ -3291,14 +5219,168 @@
        "title": "دالة تمبلت",
        "language": "C++",
        "code": "#include <iostream>\n#include <string>\n\ntemplate <typename T>\nT maxOf(T a, T b) {\n    return a > b ? a : b;\n}\n\ntemplate <typename T>\nvoid printPair(T a, T b) {\n    std::cout << a << \" و \" << b << std::endl;\n}\n\nint main() {\n    std::cout << maxOf(3, 9) << std::endl;\n    std::cout << maxOf(2.5, 1.5) << std::endl;\n    std::cout << maxOf(std::string(\"أحمد\"), std::string(\"باسم\")) << std::endl;\n    printPair(1, 2);\n    printPair(std::string(\"C++\"), std::string(\"STL\"));\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "template <typename T>",
+         "explain": "template معناها (قالب): الكود ده هيشتغل مع أي نوع T، والمترجم يبنيه لكل نوع تستخدمه."
+        },
+        {
+         "line": "T maxOf(T a, T b) {",
+         "explain": "دالة بترجع نفس نوع المدخلات."
+        },
+        {
+         "line": "    return a > b ? a : b;",
+         "explain": "الشرط المختصر: لو a أكبر ارجع a وإلا b."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "template <typename T>",
+         "explain": "قالب تاني."
+        },
+        {
+         "line": "void printPair(T a, T b) {",
+         "explain": "دالة بتطبع قيمتين بنفس النوع."
+        },
+        {
+         "line": "    std::cout << a << \" و \" << b << std::endl;",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::cout << maxOf(3, 9) << std::endl;",
+         "explain": "مع أعداد صحيحة: 9."
+        },
+        {
+         "line": "    std::cout << maxOf(2.5, 1.5) << std::endl;",
+         "explain": "مع أعداد عشرية: 2.5."
+        },
+        {
+         "line": "    std::cout << maxOf(std::string(\"أحمد\"), std::string(\"باسم\")) << std::endl;",
+         "explain": "مع نصوص: المقارنة أبجدية فترجع باسم."
+        },
+        {
+         "line": "    printPair(1, 2);",
+         "explain": "طباعة رقمين."
+        },
+        {
+         "line": "    printPair(std::string(\"C++\"), std::string(\"STL\"));",
+         "explain": "طباعة نصين."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n9\n2.5\nباسم\n1 و 2\nC++ و STL"
       },
       {
        "title": "كلاس تمبلت",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n\ntemplate <typename T>\nclass Box {\n    std::vector<T> items;\npublic:\n    void add(T item) { items.push_back(item); }\n    int count() const { return (int)items.size(); }\n    T last() const { return items.back(); }\n};\n\nint main() {\n    Box<int> numbers;\n    numbers.add(5);\n    numbers.add(11);\n    Box<std::string> words;\n    words.add(\"TA3ALAM\");\n    std::cout << \"أرقام: \" << numbers.count() << \" آخرها \" << numbers.last() << std::endl;\n    std::cout << \"كلمات: \" << words.count() << \" آخرها \" << words.last() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "template <typename T>",
+         "explain": "الكلاس ده قالب على النوع T."
+        },
+        {
+         "line": "class Box {",
+         "explain": "صندوق بيشيل أي نوع."
+        },
+        {
+         "line": "    std::vector<T> items;",
+         "explain": "قائمة جوه الكلاس من نوع T."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    void add(T item) { items.push_back(item); }",
+         "explain": "إضافة عنصر."
+        },
+        {
+         "line": "    int count() const { return (int)items.size(); }",
+         "explain": "العدد، وبنحول النوع لـ int."
+        },
+        {
+         "line": "    T last() const { return items.back(); }",
+         "explain": "آخر عنصر."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Box<int> numbers;",
+         "explain": "صندوق أرقام: المترجم بيبني نسخة من الكلاس بـ int."
+        },
+        {
+         "line": "    numbers.add(5);",
+         "explain": "إضافة."
+        },
+        {
+         "line": "    numbers.add(11);",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    Box<std::string> words;",
+         "explain": "صندوق نصوص: نسخة تانية من نفس الكلاس."
+        },
+        {
+         "line": "    words.add(\"TA3ALAM\");",
+         "explain": "إضافة نص."
+        },
+        {
+         "line": "    std::cout << \"أرقام: \" << numbers.count() << \" آخرها \" << numbers.last() << std::endl;",
+         "explain": "طباعة عدد الأرقام وآخرها."
+        },
+        {
+         "line": "    std::cout << \"كلمات: \" << words.count() << \" آخرها \" << words.last() << std::endl;",
+         "explain": "طباعة عدد الكلمات وآخرها."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأرقام: 2 آخرها 11\nكلمات: 1 آخرها TA3ALAM"
       }
      ],
@@ -3316,6 +5398,7 @@
       "tasks": [
        "اكتب دالة تمبلت sum بتحسب مجموع vector من أي نوع رقمي."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة تمبلت sum بتحسب مجموع vector من أي نوع رقمي.\n\nكود البداية:\n#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n\ntemplate <typename T>\nT sum(const std::vector<T>& values) {\n    T total = T();\n    for (const auto& v : values) total += v;\n    return total;\n}\n\nint main() {\n    std::cout << sum(std::vector<int>{1, 2, 3, 4}) << std::endl;\n    std::cout << sum(std::vector<double>{1.5, 2.5}) << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -3432,6 +5515,11 @@
        "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
       },
       {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
+      },
+      {
        "term": "return",
        "read": "رِيتِرْن",
        "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
@@ -3522,14 +5610,136 @@
        "title": "ثلاث حاويات",
        "language": "C++",
        "code": "#include <iostream>\n#include <array>\n#include <vector>\n#include <list>\n\nint main() {\n    std::array<int, 3> fixed = {1, 2, 3};\n    std::vector<int> dynamic = {10, 20, 30};\n    std::list<std::string> queue;\n    queue.push_back(\"أول\");\n    queue.push_front(\"تاني\");\n    std::cout << \"array الحجم: \" << fixed.size() << \" والعنصر الأول: \" << fixed[0] << std::endl;\n    dynamic.push_back(40);\n    std::cout << \"vector الحجم: \" << dynamic.size() << \" والأخير: \" << dynamic.back() << std::endl;\n    for (const auto& item : queue) std::cout << item << \" \"; \n    std::cout << std::endl;\n    std::cout << \"list الحجم: \" << queue.size() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <array>",
+         "explain": "مكتبة المصفوفة الثابتة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القائمة المرنة."
+        },
+        {
+         "line": "#include <list>",
+         "explain": "مكتبة القائمة المتصلة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::array<int, 3> fixed = {1, 2, 3};",
+         "explain": "array حجمه ثابت 3 معروف وقت الترجمة."
+        },
+        {
+         "line": "    std::vector<int> dynamic = {10, 20, 30};",
+         "explain": "vector بيكبر ويصغر وقت التشغيل."
+        },
+        {
+         "line": "    std::list<std::string> queue;",
+         "explain": "list قائمة متصلة: الإضافة في الأول والآخر رخيصة."
+        },
+        {
+         "line": "    queue.push_back(\"أول\");",
+         "explain": "إضافة في الآخر."
+        },
+        {
+         "line": "    queue.push_front(\"تاني\");",
+         "explain": "إضافة في الأول، وحاجة list بتعملها بسهولة."
+        },
+        {
+         "line": "    std::cout << \"array الحجم: \" << fixed.size() << \" والعنصر الأول: \" << fixed[0] << std::endl;",
+         "explain": "بنطبع حجم المصفوفة وأول عنصر."
+        },
+        {
+         "line": "    dynamic.push_back(40);",
+         "explain": "بنضيف للـ vector فحجمه بيكبر."
+        },
+        {
+         "line": "    std::cout << \"vector الحجم: \" << dynamic.size() << \" والأخير: \" << dynamic.back() << std::endl;",
+         "explain": "بنطبع الحجم وآخر عنصر."
+        },
+        {
+         "line": "    for (const auto& item : queue) std::cout << item << \" \"; ",
+         "explain": "حلقة بنطبع كل عنصر وبعده مسافة."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    std::cout << \"list الحجم: \" << queue.size() << std::endl;",
+         "explain": "حجم القائمة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\narray الحجم: 3 والعنصر الأول: 1\nvector الحجم: 4 والأخير: 40\nتاني أول \nlist الحجم: 2"
       },
       {
        "title": "اختيار الحاوية للبحث",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nint main() {\n    std::vector<std::string> names = {\"Ali\", \"Sara\", \"Yosef\"};\n    names.insert(names.begin() + 1, \"Nour\");\n    std::cout << \"بعد الإضافة: \" << names.size() << std::endl;\n    for (const auto& n : names) std::cout << n << \" \";\n    std::cout << std::endl;\n    std::cout << \"العنصر رقم 2: \" << names.at(1) << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القائمة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> names = {\"Ali\", \"Sara\", \"Yosef\"};",
+         "explain": "قائمة أسماء."
+        },
+        {
+         "line": "    names.insert(names.begin() + 1, \"Nour\");",
+         "explain": "begin() بتشاور على أول عنصر، و+1 على التاني، فبنحط الاسم قبله."
+        },
+        {
+         "line": "    std::cout << \"بعد الإضافة: \" << names.size() << std::endl;",
+         "explain": "الحجم بقى 4."
+        },
+        {
+         "line": "    for (const auto& n : names) std::cout << n << \" \";",
+         "explain": "بنطبع الأسماء."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    std::cout << \"العنصر رقم 2: \" << names.at(1) << std::endl;",
+         "explain": "at بتوصل للعنصر وتتحقق من الحدود، بخلاف [] اللي مش بتتحقق."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nبعد الإضافة: 4\nAli Nour Sara Yosef \nالعنصر رقم 2: Nour"
       }
      ],
@@ -3547,6 +5757,7 @@
       "tasks": [
        "اعمل array فيه 5 درجات واطبع المتوسط، وبعدين نفس الحاجة بـ vector."
       ],
+      "starter_code": "#include <iostream>\n#include <array>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل array فيه 5 درجات واطبع المتوسط، وبعدين نفس الحاجة بـ vector.\n\nكود البداية:\n#include <iostream>\n#include <array>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <array>\n\nint main() {\n    std::array<int, 5> scores = {10, 12, 14, 16, 18};\n    int total = 0;\n    for (const auto& s : scores) total += s;\n    std::cout << \"المجموع: \" << total << \" المتوسط: \" << (double)total / scores.size() << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -3743,14 +5954,116 @@
        "title": "map لعدّ الكلمات",
        "language": "C++",
        "code": "#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\n\nint main() {\n    std::vector<std::string> words = {\"كود\", \"مشروع\", \"كود\", \"درس\", \"كود\"};\n    std::map<std::string, int> counts;\n    for (const auto& w : words) counts[w]++;\n    for (const auto& c : counts) std::cout << c.first << \": \" << c.second << std::endl;\n    auto it = counts.find(\"درس\");\n    if (it != counts.end()) std::cout << \"درس موجود \" << it->second << \" مرة\" << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <map>",
+         "explain": "مكتبة الخرايط."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> words = {\"كود\", \"مشروع\", \"كود\", \"درس\", \"كود\"};",
+         "explain": "قائمة كلمات فيها تكرار."
+        },
+        {
+         "line": "    std::map<std::string, int> counts;",
+         "explain": "خريطة بتعد كل كلمة ظهرت كام مرة."
+        },
+        {
+         "line": "    for (const auto& w : words) counts[w]++;",
+         "explain": "أول ما تيجي كلمة جديدة بتتعمل بقيمة 0 وبعدين ++ بتزودها."
+        },
+        {
+         "line": "    for (const auto& c : counts) std::cout << c.first << \": \" << c.second << std::endl;",
+         "explain": "بنطبع كل كلمة وعددها، والترتيب أبجدي."
+        },
+        {
+         "line": "    auto it = counts.find(\"درس\");",
+         "explain": "بنبحث عن كلمة معينة."
+        },
+        {
+         "line": "    if (it != counts.end()) std::cout << \"درس موجود \" << it->second << \" مرة\" << std::endl;",
+         "explain": "لو لقيناها بنطبع عددها."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nدرس: 1\nكود: 3\nمشروع: 1\nدرس موجود 1 مرة"
       },
       {
        "title": "set بيرفض التكرار",
        "language": "C++",
        "code": "#include <iostream>\n#include <set>\n\nint main() {\n    std::set<int> unique;\n    int values[7] = {5, 3, 5, 9, 3, 1, 9};\n    for (int i = 0; i < 7; i++) unique.insert(values[i]);\n    std::cout << \"القيم الفريدة: \" << unique.size() << std::endl;\n    for (const auto& v : unique) std::cout << v << \" \";\n    std::cout << std::endl;\n    std::cout << \"فيه 9؟ \" << (unique.count(9) ? \"أيوة\" : \"لا\") << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <set>",
+         "explain": "مكتبة المجموعة اللي بترفض التكرار."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::set<int> unique;",
+         "explain": "set بيحفظ كل قيمة مرة واحدة بس."
+        },
+        {
+         "line": "    int values[7] = {5, 3, 5, 9, 3, 1, 9};",
+         "explain": "مصفوفة فيها تكرار."
+        },
+        {
+         "line": "    for (int i = 0; i < 7; i++) unique.insert(values[i]);",
+         "explain": "insert بتتجاهل المكرر لوحده."
+        },
+        {
+         "line": "    std::cout << \"القيم الفريدة: \" << unique.size() << std::endl;",
+         "explain": "الحجم بقى 4."
+        },
+        {
+         "line": "    for (const auto& v : unique) std::cout << v << \" \";",
+         "explain": "set بيرتب تصاعديًا تلقائيًا."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    std::cout << \"فيه 9؟ \" << (unique.count(9) ? \"أيوة\" : \"لا\") << std::endl;",
+         "explain": "count بترجع 1 لو موجودة و0 لو لأ."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالقيم الفريدة: 4\n1 3 5 9 \nفيه 9؟ أيوة"
       }
      ],
@@ -3768,6 +6081,7 @@
       "tasks": [
        "اعمل map لعدّ تكرار حروف كلمة، واطبع الحروف اللي جت أكتر من مرة."
       ],
+      "starter_code": "#include <iostream>\n#include <map>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اعمل map لعدّ تكرار حروف كلمة، واطبع الحروف اللي جت أكتر من مرة.\n\nكود البداية:\n#include <iostream>\n#include <map>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <map>\n#include <string>\n\nint main() {\n    std::string word = \"ta3alam\";\n    std::map<char, int> counts;\n    for (char c : word) counts[c]++;\n    for (const auto& c : counts) {\n        if (c.second > 1) std::cout << c.first << \" تكرر \" << c.second << std::endl;\n    }\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -3864,11 +6178,6 @@
        "meaning": "انزل سطر جديد (في C++)."
       },
       {
-       "term": "false",
-       "read": "فُولْس",
-       "meaning": "معناها: غلط."
-      },
-      {
        "term": "for",
        "read": "فُور",
        "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
@@ -3934,11 +6243,6 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
-       "term": "true",
-       "read": "تْرُو",
-       "meaning": "معناها: صح."
-      },
-      {
        "term": "vector",
        "read": "فِكْتَر",
        "meaning": "مصفوفة بتكبر (في C++)."
@@ -3989,14 +6293,168 @@
        "title": "ترتيب وبحث وعد",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <numeric>\n\nint main() {\n    std::vector<int> scores = {18, 9, 25, 12, 30, 7};\n    std::sort(scores.begin(), scores.end());\n    std::cout << \"مرتب تصاعديًا: \";\n    for (int s : scores) std::cout << s << \" \";\n    std::cout << std::endl;\n    std::sort(scores.begin(), scores.end(), [](int a, int b) { return a > b; });\n    std::cout << \"مرتب تنازليًا: \";\n    for (int s : scores) std::cout << s << \" \";\n    std::cout << std::endl;\n    auto it = std::find(scores.begin(), scores.end(), 25);\n    std::cout << \"25 موجود؟ \" << (it != scores.end() ? \"أيوة\" : \"لا\") << std::endl;\n    int high = std::count_if(scores.begin(), scores.end(), [](int s) { return s >= 18; });\n    std::cout << \"عدد الدرجات 18 أو أكتر: \" << high << std::endl;\n    int total = std::accumulate(scores.begin(), scores.end(), 0);\n    std::cout << \"المجموع: \" << total << \" المتوسط: \" << (double)total / scores.size() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <algorithm>",
+         "explain": "مكتبة الخوارزميات زي sort وfind."
+        },
+        {
+         "line": "#include <numeric>",
+         "explain": "مكتبة فيها accumulate."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<int> scores = {18, 9, 25, 12, 30, 7};",
+         "explain": "قائمة درجات."
+        },
+        {
+         "line": "    std::sort(scores.begin(), scores.end());",
+         "explain": "begin وend بيحددوا المدى اللي هيترتب."
+        },
+        {
+         "line": "    std::cout << \"مرتب تصاعديًا: \";",
+         "explain": "بنطبع عنوان من غير سطر جديد."
+        },
+        {
+         "line": "    for (int s : scores) std::cout << s << \" \";",
+         "explain": "بنطبع الدرجات."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    std::sort(scores.begin(), scores.end(), [](int a, int b) { return a > b; });",
+         "explain": "[](...){...} دي دالة لامدا: دالة صغيرة بنكتبها في مكانها عشان نحدد الترتيب."
+        },
+        {
+         "line": "    std::cout << \"مرتب تنازليًا: \";",
+         "explain": "عنوان تاني."
+        },
+        {
+         "line": "    for (int s : scores) std::cout << s << \" \";",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    auto it = std::find(scores.begin(), scores.end(), 25);",
+         "explain": "find بترجع مكان القيمة أو end لو مش موجودة."
+        },
+        {
+         "line": "    std::cout << \"25 موجود؟ \" << (it != scores.end() ? \"أيوة\" : \"لا\") << std::endl;",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "    int high = std::count_if(scores.begin(), scores.end(), [](int s) { return s >= 18; });",
+         "explain": "count_if بتعد العناصر اللي بتحقق الشرط."
+        },
+        {
+         "line": "    std::cout << \"عدد الدرجات 18 أو أكتر: \" << high << std::endl;",
+         "explain": "بنطبع العدد."
+        },
+        {
+         "line": "    int total = std::accumulate(scores.begin(), scores.end(), 0);",
+         "explain": "accumulate بتجمع، والصفر هو البداية."
+        },
+        {
+         "line": "    std::cout << \"المجموع: \" << total << \" المتوسط: \" << (double)total / scores.size() << std::endl;",
+         "explain": "المتوسط = المجموع ÷ العدد."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمرتب تصاعديًا: 7 9 12 18 25 30 \nمرتب تنازليًا: 30 25 18 12 9 7 \n25 موجود؟ أيوة\nعدد الدرجات 18 أو أكتر: 3\nالمجموع: 101 المتوسط: 16.8333"
       },
       {
        "title": "ترتيب نصوص وأعلى قيمة",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <string>\n\nint main() {\n    std::vector<std::string> names = {\"Yosef\", \"Ali\", \"Sara\", \"Nour\"};\n    std::sort(names.begin(), names.end());\n    for (const auto& n : names) std::cout << n << \" \";\n    std::cout << std::endl;\n    std::vector<int> values = {4, 19, 7};\n    std::cout << \"الأكبر: \" << *std::max_element(values.begin(), values.end()) << std::endl;\n    std::reverse(values.begin(), values.end());\n    for (int v : values) std::cout << v << \" \";\n    std::cout << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <algorithm>",
+         "explain": "مكتبة الخوارزميات."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> names = {\"Yosef\", \"Ali\", \"Sara\", \"Nour\"};",
+         "explain": "أسماء."
+        },
+        {
+         "line": "    std::sort(names.begin(), names.end());",
+         "explain": "الترتيب الأبجدي للنصوص شغال بنفس الدالة."
+        },
+        {
+         "line": "    for (const auto& n : names) std::cout << n << \" \";",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    std::vector<int> values = {4, 19, 7};",
+         "explain": "أرقام."
+        },
+        {
+         "line": "    std::cout << \"الأكبر: \" << *std::max_element(values.begin(), values.end()) << std::endl;",
+         "explain": "max_element بترجع مكان أكبر عنصر، والنجمة بتجيب القيمة."
+        },
+        {
+         "line": "    std::reverse(values.begin(), values.end());",
+         "explain": "reverse بتقلب ترتيب العناصر."
+        },
+        {
+         "line": "    for (int v : values) std::cout << v << \" \";",
+         "explain": "الطباعة بعد القلب."
+        },
+        {
+         "line": "    std::cout << std::endl;",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nAli Nour Sara Yosef \nالأكبر: 19\n7 19 4"
       }
      ],
@@ -4014,6 +6472,7 @@
       "tasks": [
        "رتب قائمة درجات واطبع أعلى 3 وعدد الراسبين (أقل من 50)."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "رتب قائمة درجات واطبع أعلى 3 وعدد الراسبين (أقل من 50).\n\nكود البداية:\n#include <iostream>\n#include <vector>\n#include <algorithm>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n#include <algorithm>\n\nint main() {\n    std::vector<int> scores = {45, 90, 67, 30, 88, 72};\n    std::sort(scores.begin(), scores.end(), [](int a, int b) { return a > b; });\n    std::cout << \"أعلى 3: \";\n    for (int i = 0; i < 3; i++) std::cout << scores[i] << \" \";\n    std::cout << std::endl;\n    int failed = std::count_if(scores.begin(), scores.end(), [](int s) { return s < 50; });\n    std::cout << \"عدد الراسبين: \" << failed << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -4205,14 +6664,200 @@
        "title": "هيدر + تنفيذ + استخدام",
        "language": "C++",
        "code": "// شكل المشروع الحقيقي في 3 ملفات:\n//   book.h   -> إعلان الكلاس\n//   book.cpp -> التنفيذ\n//   main.cpp -> الاستخدام\n// المشغّل هنا بيضم التلاتة في ملف واحد بنفس الترتيب علشان تشوف الشكل كامل.\n#include <iostream>\n#include <string>\n#include <cassert>\n\n// ===== book.h =====\nclass Book {\npublic:\n    Book(std::string title, double price);\n    double priceWithTax(double rate) const;\n    std::string title() const;\nprivate:\n    std::string title_;\n    double price_;\n};\n\n// ===== book.cpp =====\nBook::Book(std::string title, double price) : title_(title), price_(price) {}\n\ndouble Book::priceWithTax(double rate) const { return price_ * (1 + rate); }\n\nstd::string Book::title() const { return title_; }\n\n// ===== main.cpp =====\nint main() {\n    Book b(\"تعلم C++\", 200);\n    assert(b.title() == \"تعلم C++\");\n    assert(b.priceWithTax(0.14) > 227 && b.priceWithTax(0.14) < 229);\n    std::cout << b.title() << \" بالسعر النهائي: \" << b.priceWithTax(0.14) << std::endl;\n    std::cout << \"كل الاختبارات نجحت\" << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "// شكل المشروع الحقيقي في 3 ملفات:",
+         "explain": "التعليق بيبدأ بـ // وبيكمل لآخر السطر، والمترجم بيتجاهله."
+        },
+        {
+         "line": "//   book.h   -> إعلان الكلاس",
+         "explain": "الهيدر فيه الإعلان بس."
+        },
+        {
+         "line": "//   book.cpp -> التنفيذ",
+         "explain": "ملف التنفيذ فيه جسم الدوال."
+        },
+        {
+         "line": "//   main.cpp -> الاستخدام",
+         "explain": "ملف الاستخدام فيه main."
+        },
+        {
+         "line": "// المشغّل هنا بيضم التلاتة في ملف واحد بنفس الترتيب علشان تشوف الشكل كامل.",
+         "explain": "عشان كده كل ده مكتوب في مثال واحد."
+        },
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <cassert>",
+         "explain": "مكتبة assert للاختبار."
+        },
+        {
+         "line": "// ===== book.h =====",
+         "explain": "بداية جزء الهيدر."
+        },
+        {
+         "line": "class Book {",
+         "explain": "إعلان الكلاس."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    Book(std::string title, double price);",
+         "explain": "إعلان منشئ بس، من غير جسم: الجسم في book.cpp."
+        },
+        {
+         "line": "    double priceWithTax(double rate) const;",
+         "explain": "إعلان دالة السعر مع الضريبة."
+        },
+        {
+         "line": "    std::string title() const;",
+         "explain": "إعلان دالة العنوان."
+        },
+        {
+         "line": "private:",
+         "explain": "البيانات مخفية."
+        },
+        {
+         "line": "    std::string title_;",
+         "explain": "خاصية العنوان. الشرطة السفلية في الآخر عادة بتقول إنها عضوة جوه الكلاس."
+        },
+        {
+         "line": "    double price_;",
+         "explain": "خاصية السعر."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "// ===== book.cpp =====",
+         "explain": "بداية جزء التنفيذ."
+        },
+        {
+         "line": "Book::Book(std::string title, double price) : title_(title), price_(price) {}",
+         "explain": "Book:: معناها (الدالة دي بتاعة الكلاس Book)، وده تنفيذ المنشئ."
+        },
+        {
+         "line": "double Book::priceWithTax(double rate) const { return price_ * (1 + rate); }",
+         "explain": "تنفيذ حساب الضريبة."
+        },
+        {
+         "line": "std::string Book::title() const { return title_; }",
+         "explain": "تنفيذ قراءة العنوان."
+        },
+        {
+         "line": "// ===== main.cpp =====",
+         "explain": "بداية جزء الاستخدام."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Book b(\"تعلم C++\", 200);",
+         "explain": "بنعمل كائن."
+        },
+        {
+         "line": "    assert(b.title() == \"تعلم C++\");",
+         "explain": "assert بتوقف البرنامج لو الشرط غلط، وده اختبار حقيقي."
+        },
+        {
+         "line": "    assert(b.priceWithTax(0.14) > 227 && b.priceWithTax(0.14) < 229);",
+         "explain": "اختبار إن السعر مع ضريبة 14% في المدى الصح."
+        },
+        {
+         "line": "    std::cout << b.title() << \" بالسعر النهائي: \" << b.priceWithTax(0.14) << std::endl;",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "    std::cout << \"كل الاختبارات نجحت\" << std::endl;",
+         "explain": "لو وصلنا هنا يبقى الاختبارات نجحت."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nتعلم C++ بالسعر النهائي: 228\nكل الاختبارات نجحت"
       },
       {
        "title": "اختبار دالة بحالات",
        "language": "C++",
        "code": "#include <iostream>\n#include <cassert>\n\nint clamp(int value, int low, int high) {\n    if (value < low) return low;\n    if (value > high) return high;\n    return value;\n}\n\nint main() {\n    assert(clamp(5, 0, 10) == 5);\n    assert(clamp(-3, 0, 10) == 0);\n    assert(clamp(99, 0, 10) == 10);\n    std::cout << \"3 حالات نجحت\" << std::endl;\n    std::cout << clamp(99, 0, 10) << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <cassert>",
+         "explain": "مكتبة assert."
+        },
+        {
+         "line": "int clamp(int value, int low, int high) {",
+         "explain": "دالة بتحصر الرقم بين حد أدنى وحد أقصى."
+        },
+        {
+         "line": "    if (value < low) return low;",
+         "explain": "أصغر من الحد الأدنى نرجع الحد الأدنى."
+        },
+        {
+         "line": "    if (value > high) return high;",
+         "explain": "أكبر من الحد الأقصى نرجع الحد الأقصى."
+        },
+        {
+         "line": "    return value;",
+         "explain": "لو في النطاق نرجعه زي ما هو."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    assert(clamp(5, 0, 10) == 5);",
+         "explain": "حالة في النص."
+        },
+        {
+         "line": "    assert(clamp(-3, 0, 10) == 0);",
+         "explain": "حالة تحت الحد."
+        },
+        {
+         "line": "    assert(clamp(99, 0, 10) == 10);",
+         "explain": "حالة فوق الحد."
+        },
+        {
+         "line": "    std::cout << \"3 حالات نجحت\" << std::endl;",
+         "explain": "التلات حالات عدت."
+        },
+        {
+         "line": "    std::cout << clamp(99, 0, 10) << std::endl;",
+         "explain": "بنطبع الناتج الفعلي."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n3 حالات نجحت\n10"
       }
      ],
@@ -4230,6 +6875,7 @@
       "tasks": [
        "اكتب دالة isEven في ملف منفصل واستخدم assert لاختبار 3 حالات."
       ],
+      "starter_code": "#include <iostream>\n#include <cassert>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "اكتب دالة isEven في ملف منفصل واستخدم assert لاختبار 3 حالات.\n\nكود البداية:\n#include <iostream>\n#include <cassert>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <cassert>\n\nbool isEven(int n) { return n % 2 == 0; }\n\nint main() {\n    assert(isEven(4));\n    assert(!isEven(7));\n    assert(isEven(0));\n    std::cout << \"الاختبارات نجحت\" << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -4296,6 +6942,11 @@
        "meaning": "معناها: أكد. بتتأكد إن شرط صح وإلا ترمي خطأ."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "const",
        "read": "كُونْسْت",
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
@@ -4334,6 +6985,16 @@
        "term": "main",
        "read": "مِين",
        "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "private",
+       "read": "بْرَايْفِت",
+       "meaning": "معناها: خاص. مفيش وصول من بره الكلاس."
+      },
+      {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
       },
       {
        "term": "return",
@@ -4412,14 +7073,184 @@
        "title": "لعبة تخمين كاملة",
        "language": "C++",
        "code": "#include <iostream>\n#include <random>\n\nint main() {\n    std::mt19937 engine(42);\n    std::uniform_int_distribution<int> dist(1, 100);\n    int secret = dist(engine);\n    int low = 1, high = 100, attempts = 0;\n    int guess = 50;\n    while (true) {\n        attempts++;\n        std::cout << \"محاولة \" << attempts << \": \" << guess << std::endl;\n        if (guess == secret) {\n            std::cout << \"صح! الرقم هو \" << secret << \" في \" << attempts << \" محاولة\" << std::endl;\n            break;\n        }\n        if (guess < secret) {\n            std::cout << \"الرقم أكبر\" << std::endl;\n            low = guess + 1;\n        } else {\n            std::cout << \"الرقم أصغر\" << std::endl;\n            high = guess - 1;\n        }\n        guess = (low + high) / 2;\n    }\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <random>",
+         "explain": "مكتبة الأرقام العشوائية."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::mt19937 engine(42);",
+         "explain": "محرك أرقام عشوائية. الرقم 42 بذرة ثابتة، فالناتج بيتكرر في كل تشغيل وده مفيد للتعلم والاختبار."
+        },
+        {
+         "line": "    std::uniform_int_distribution<int> dist(1, 100);",
+         "explain": "توزيع بيطلع رقم صحيح من 1 لـ 100."
+        },
+        {
+         "line": "    int secret = dist(engine);",
+         "explain": "الرقم السري."
+        },
+        {
+         "line": "    int low = 1, high = 100, attempts = 0;",
+         "explain": "حدود البحث وعدّاد المحاولات."
+        },
+        {
+         "line": "    int guess = 50;",
+         "explain": "أول تخمين في النص."
+        },
+        {
+         "line": "    while (true) {",
+         "explain": "حلقة بتلف لحد ما نكسرها بـ break."
+        },
+        {
+         "line": "        attempts++;",
+         "explain": "محاولة جديدة."
+        },
+        {
+         "line": "        std::cout << \"محاولة \" << attempts << \": \" << guess << std::endl;",
+         "explain": "بنطبع التخمين."
+        },
+        {
+         "line": "        if (guess == secret) {",
+         "explain": "لو صح."
+        },
+        {
+         "line": "            std::cout << \"صح! الرقم هو \" << secret << \" في \" << attempts << \" محاولة\" << std::endl;",
+         "explain": "رسالة الفوز."
+        },
+        {
+         "line": "            break;",
+         "explain": "بنخرج من الحلقة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        if (guess < secret) {",
+         "explain": "لو تخميننا أصغر."
+        },
+        {
+         "line": "            std::cout << \"الرقم أكبر\" << std::endl;",
+         "explain": "بنقول للمستخدم."
+        },
+        {
+         "line": "            low = guess + 1;",
+         "explain": "بنرفع الحد الأدنى."
+        },
+        {
+         "line": "        } else {",
+         "explain": "لو تخميننا أكبر."
+        },
+        {
+         "line": "            std::cout << \"الرقم أصغر\" << std::endl;",
+         "explain": "بنقول."
+        },
+        {
+         "line": "            high = guess - 1;",
+         "explain": "بننزل الحد الأعلى."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        guess = (low + high) / 2;",
+         "explain": "التخمين الجديد في نص المدى: دي طريقة البحث الثنائي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمحاولة 1: 50\nالرقم أصغر\nمحاولة 2: 25\nالرقم أكبر\nمحاولة 3: 37\nالرقم أكبر\nمحاولة 4: 43\nالرقم أصغر\nمحاولة 5: 40\nالرقم أصغر\nمحاولة 6: 38\nصح! الرقم هو 38 في 6 محاولة"
       },
       {
        "title": "نسخة بحد أقصى للمحاولات",
        "language": "C++",
        "code": "#include <iostream>\n#include <random>\n\nint main() {\n    std::mt19937 engine(7);\n    int secret = std::uniform_int_distribution<int>(1, 20)(engine);\n    int maxAttempts = 5;\n    int guess = 10;\n    bool won = false;\n    for (int i = 1; i <= maxAttempts; i++) {\n        std::cout << \"محاولة \" << i << \": \" << guess << std::endl;\n        if (guess == secret) { won = true; break; }\n        guess += (guess < secret) ? 3 : -3;\n    }\n    std::cout << (won ? \"كسبت\" : \"خسرت\") << \" الرقم كان \" << secret << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <random>",
+         "explain": "مكتبة العشوائي."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::mt19937 engine(7);",
+         "explain": "محرك ببذرة 7."
+        },
+        {
+         "line": "    int secret = std::uniform_int_distribution<int>(1, 20)(engine);",
+         "explain": "توزيع مباشر من غير متغير: من 1 لـ 20."
+        },
+        {
+         "line": "    int maxAttempts = 5;",
+         "explain": "أقصى عدد محاولات."
+        },
+        {
+         "line": "    int guess = 10;",
+         "explain": "أول تخمين."
+        },
+        {
+         "line": "    bool won = false;",
+         "explain": "علم الفوز."
+        },
+        {
+         "line": "    for (int i = 1; i <= maxAttempts; i++) {",
+         "explain": "حلقة بعدد محاولات محدود."
+        },
+        {
+         "line": "        std::cout << \"محاولة \" << i << \": \" << guess << std::endl;",
+         "explain": "بنطبع المحاولة."
+        },
+        {
+         "line": "        if (guess == secret) { won = true; break; }",
+         "explain": "لو صح بنسجل الفوز ونخرج."
+        },
+        {
+         "line": "        guess += (guess < secret) ? 3 : -3;",
+         "explain": "لو تخميننا صغير نزود 3، ولو كبير ننقص 3 (شرط مختصر)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << (won ? \"كسبت\" : \"خسرت\") << \" الرقم كان \" << secret << std::endl;",
+         "explain": "النتيجة النهائية والرقم."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمحاولة 1: 10\nمحاولة 2: 7\nمحاولة 3: 4\nمحاولة 4: 1\nمحاولة 5: 4\nخسرت الرقم كان 2"
       }
      ],
@@ -4437,6 +7268,7 @@
       "tasks": [
        "خد لعبة التخمين وزود عدد المحاولات واطبع أفضل نتيجة (أقل محاولات) في آخر اللعب."
       ],
+      "starter_code": "#include <iostream>\n#include <random>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "خد لعبة التخمين وزود عدد المحاولات واطبع أفضل نتيجة (أقل محاولات) في آخر اللعب.\n\nكود البداية:\n#include <iostream>\n#include <random>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <random>\n\nint main() {\n    std::mt19937 engine(2026);\n    std::uniform_int_distribution<int> dist(1, 100);\n    int best = 0;\n    for (int round = 1; round <= 3; round++) {\n        int secret = dist(engine);\n        int low = 1, high = 100, attempts = 0, guess = 50;\n        while (true) {\n            attempts++;\n            if (guess == secret) break;\n            if (guess < secret) low = guess + 1; else high = guess - 1;\n            guess = (low + high) / 2;\n        }\n        std::cout << \"الجولة \" << round << \": \" << attempts << \" محاولة\" << std::endl;\n        if (best == 0 || attempts < best) best = attempts;\n    }\n    std::cout << \"أفضل نتيجة: \" << best << \" محاولة\" << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -4629,14 +7461,304 @@
        "title": "نظام مكتبة كامل",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nclass Book {\npublic:\n    std::string title;\n    std::string author;\n    bool borrowed = false;\n    Book(std::string t, std::string a) : title(t), author(a) {}\n};\n\nclass Library {\n    std::vector<Book> books;\npublic:\n    bool add(const std::string& title, const std::string& author) {\n        for (const auto& b : books) if (b.title == title) return false;\n        books.push_back(Book(title, author));\n        return true;\n    }\n    Book* find(const std::string& title) {\n        for (auto& b : books) if (b.title == title) return &b;\n        return nullptr;\n    }\n    bool borrow(const std::string& title) {\n        Book* b = find(title);\n        if (!b || b->borrowed) return false;\n        b->borrowed = true;\n        return true;\n    }\n    bool giveBack(const std::string& title) {\n        Book* b = find(title);\n        if (!b || !b->borrowed) return false;\n        b->borrowed = false;\n        return true;\n    }\n    void list() const {\n        for (const auto& b : books) std::cout << b.title << \" - \" << b.author << (b.borrowed ? \" (مستعار)\" : \" (متاح)\") << std::endl;\n    }\n    int availableCount() const {\n        int n = 0;\n        for (const auto& b : books) if (!b.borrowed) n++;\n        return n;\n    }\n};\n\nint main() {\n    Library lib;\n    std::cout << \"إضافة C++: \" << (lib.add(\"تعلم C++\", \"Yosef\") ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"إضافة مكرر: \" << (lib.add(\"تعلم C++\", \"Yosef\") ? \"تم\" : \"مرفوض\") << std::endl;\n    lib.add(\"أساسيات الخوارزميات\", \"Sara\");\n    std::cout << \"استعارة: \" << (lib.borrow(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"استعارة تانية: \" << (lib.borrow(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;\n    lib.list();\n    std::cout << \"المتاح: \" << lib.availableCount() << std::endl;\n    std::cout << \"إرجاع: \" << (lib.giveBack(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;\n    std::cout << \"المتاح بعد الإرجاع: \" << lib.availableCount() << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "class Book {",
+         "explain": "كلاس الكتاب."
+        },
+        {
+         "line": "public:",
+         "explain": "الجزء المتاح."
+        },
+        {
+         "line": "    std::string title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "    std::string author;",
+         "explain": "المؤلف."
+        },
+        {
+         "line": "    bool borrowed = false;",
+         "explain": "حالة الاستعارة، بتبدأ false."
+        },
+        {
+         "line": "    Book(std::string t, std::string a) : title(t), author(a) {}",
+         "explain": "منشئ الكتاب."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Library {",
+         "explain": "كلاس المكتبة اللي بيدير الكتب."
+        },
+        {
+         "line": "    std::vector<Book> books;",
+         "explain": "قائمة الكتب مخفية جوه المكتبة."
+        },
+        {
+         "line": "public:",
+         "explain": "الدوال المتاحة."
+        },
+        {
+         "line": "    bool add(const std::string& title, const std::string& author) {",
+         "explain": "const std::string& معناها (بنمرر النص من غير نسخة) وده أسرع."
+        },
+        {
+         "line": "        for (const auto& b : books) if (b.title == title) return false;",
+         "explain": "لو الكتاب موجود بالفعل نرفض الإضافة."
+        },
+        {
+         "line": "        books.push_back(Book(title, author));",
+         "explain": "بنضيف كتاب جديد."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجحت الإضافة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    Book* find(const std::string& title) {",
+         "explain": "دالة بحث بترجع مؤشر للكتاب."
+        },
+        {
+         "line": "        for (auto& b : books) if (b.title == title) return &b;",
+         "explain": "من غير const عشان نقدر نعدل الكتاب، و&b عنوانه."
+        },
+        {
+         "line": "        return nullptr;",
+         "explain": "nullptr معناها (مفيش حاجة): الكتاب مش موجود."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    bool borrow(const std::string& title) {",
+         "explain": "استعارة."
+        },
+        {
+         "line": "        Book* b = find(title);",
+         "explain": "بندور على الكتاب."
+        },
+        {
+         "line": "        if (!b || b->borrowed) return false;",
+         "explain": "مش موجود أو مستعار بالفعل: مرفوض."
+        },
+        {
+         "line": "        b->borrowed = true;",
+         "explain": "بنعلّمه مستعار."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجحت."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    bool giveBack(const std::string& title) {",
+         "explain": "إرجاع."
+        },
+        {
+         "line": "        Book* b = find(title);",
+         "explain": "بندور عليه."
+        },
+        {
+         "line": "        if (!b || !b->borrowed) return false;",
+         "explain": "مش موجود أو مش مستعار: مرفوض."
+        },
+        {
+         "line": "        b->borrowed = false;",
+         "explain": "بنرجعه متاح."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    void list() const {",
+         "explain": "عرض كل الكتب."
+        },
+        {
+         "line": "        for (const auto& b : books) std::cout << b.title << \" - \" << b.author << (b.borrowed ? \" (مستعار)\" : \" (متاح)\") << std::endl;",
+         "explain": "بنطبع العنوان والمؤلف وحالته."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    int availableCount() const {",
+         "explain": "عدد الكتب المتاحة."
+        },
+        {
+         "line": "        int n = 0;",
+         "explain": "عدّاد."
+        },
+        {
+         "line": "        for (const auto& b : books) if (!b.borrowed) n++;",
+         "explain": "بنزود واحد لكل كتاب متاح."
+        },
+        {
+         "line": "        return n;",
+         "explain": "بنرجع العدد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Library lib;",
+         "explain": "مكتبة جديدة."
+        },
+        {
+         "line": "    std::cout << \"إضافة C++: \" << (lib.add(\"تعلم C++\", \"Yosef\") ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "أول إضافة: تم."
+        },
+        {
+         "line": "    std::cout << \"إضافة مكرر: \" << (lib.add(\"تعلم C++\", \"Yosef\") ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "نفس الكتاب تاني: مرفوض."
+        },
+        {
+         "line": "    lib.add(\"أساسيات الخوارزميات\", \"Sara\");",
+         "explain": "كتاب تاني."
+        },
+        {
+         "line": "    std::cout << \"استعارة: \" << (lib.borrow(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "استعارة: تم."
+        },
+        {
+         "line": "    std::cout << \"استعارة تانية: \" << (lib.borrow(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "استعارة نفس الكتاب تاني: مرفوض."
+        },
+        {
+         "line": "    lib.list();",
+         "explain": "بنعرض الكتب."
+        },
+        {
+         "line": "    std::cout << \"المتاح: \" << lib.availableCount() << std::endl;",
+         "explain": "المتاح 1."
+        },
+        {
+         "line": "    std::cout << \"إرجاع: \" << (lib.giveBack(\"تعلم C++\") ? \"تم\" : \"مرفوض\") << std::endl;",
+         "explain": "إرجاع: تم."
+        },
+        {
+         "line": "    std::cout << \"المتاح بعد الإرجاع: \" << lib.availableCount() << std::endl;",
+         "explain": "المتاح بقى 2."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nإضافة C++: تم\nإضافة مكرر: مرفوض\nاستعارة: تم\nاستعارة تانية: مرفوض\nتعلم C++ - Yosef (مستعار)\nأساسيات الخوارزميات - Sara (متاح)\nالمتاح: 1\nإرجاع: تم\nالمتاح بعد الإرجاع: 2"
       },
       {
        "title": "بحث بالكلمة",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <string>\n\nint main() {\n    std::vector<std::string> titles = {\"تعلم C++\", \"C++ الحديثة\", \"أساسيات الشبكات\"};\n    std::string word = \"C++\";\n    int found = 0;\n    for (const auto& t : titles) {\n        if (t.find(word) != std::string::npos) {\n            std::cout << \"نتيجة: \" << t << std::endl;\n            found++;\n        }\n    }\n    std::cout << \"عدد النتائج: \" << found << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> titles = {\"تعلم C++\", \"C++ الحديثة\", \"أساسيات الشبكات\"};",
+         "explain": "عناوين كتب."
+        },
+        {
+         "line": "    std::string word = \"C++\";",
+         "explain": "الكلمة اللي بندور عليها."
+        },
+        {
+         "line": "    int found = 0;",
+         "explain": "عدّاد النتائج."
+        },
+        {
+         "line": "    for (const auto& t : titles) {",
+         "explain": "بنلف على العناوين."
+        },
+        {
+         "line": "        if (t.find(word) != std::string::npos) {",
+         "explain": "find بترجع مكان الكلمة، وnpos معناها (مش موجودة)."
+        },
+        {
+         "line": "            std::cout << \"نتيجة: \" << t << std::endl;",
+         "explain": "بنطبع العنوان اللي فيه الكلمة."
+        },
+        {
+         "line": "            found++;",
+         "explain": "بنزود العدّاد."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << \"عدد النتائج: \" << found << std::endl;",
+         "explain": "بنطبع العدد النهائي."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنتيجة: تعلم C++\nنتيجة: C++ الحديثة\nعدد النتائج: 2"
       }
      ],
@@ -4654,6 +7776,7 @@
       "tasks": [
        "زود للمكتبة دالة بترجع عدد الكتب المستعارة، واستخدمها في الطباعة."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "زود للمكتبة دالة بترجع عدد الكتب المستعارة، واستخدمها في الطباعة.\n\nكود البداية:\n#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n#include <string>\n\nclass Book {\npublic:\n    std::string title;\n    bool borrowed = false;\n    Book(std::string t) : title(t) {}\n};\n\nint main() {\n    std::vector<Book> books = {Book(\"A\"), Book(\"B\"), Book(\"C\")};\n    books[1].borrowed = true;\n    int borrowedCount = 0;\n    for (const auto& b : books) if (b.borrowed) borrowedCount++;\n    std::cout << \"مستعار: \" << borrowedCount << \" متاح: \" << books.size() - borrowedCount << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -4725,6 +7848,11 @@
        "meaning": "قيمة صح أو غلط بس (true/false)."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "const",
        "read": "كُونْسْت",
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
@@ -4788,6 +7916,11 @@
        "term": "null",
        "read": "نَل",
        "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
       },
       {
        "term": "return",
@@ -4875,14 +8008,188 @@
        "title": "تحليل درجات كامل",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <numeric>\n#include <string>\n\nstruct Student {\n    std::string name;\n    int score;\n};\n\nint main() {\n    std::vector<Student> students = {{\"Ali\", 82}, {\"Sara\", 95}, {\"Yosef\", 68}, {\"Nour\", 74}, {\"Hana\", 50}};\n    int total = 0;\n    for (const auto& s : students) total += s.score;\n    std::cout << \"المتوسط: \" << (double)total / students.size() << std::endl;\n    std::sort(students.begin(), students.end(), [](const Student& a, const Student& b) { return a.score < b.score; });\n    double median = (students.size() % 2 == 1) ? students[students.size() / 2].score\n        : (students[students.size() / 2 - 1].score + students[students.size() / 2].score) / 2.0;\n    std::cout << \"الوسيط: \" << median << std::endl;\n    std::cout << \"الأقل: \" << students.front().name << \" (\" << students.front().score << \")\" << std::endl;\n    std::cout << \"الأعلى: \" << students.back().name << \" (\" << students.back().score << \")\" << std::endl;\n    int a = 0, b = 0, c = 0, f = 0;\n    for (const auto& s : students) {\n        if (s.score >= 90) a++;\n        else if (s.score >= 75) b++;\n        else if (s.score >= 60) c++;\n        else f++;\n    }\n    std::cout << \"A: \" << a << \" B: \" << b << \" C: \" << c << \" F: \" << f << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <algorithm>",
+         "explain": "مكتبة sort."
+        },
+        {
+         "line": "#include <numeric>",
+         "explain": "مكتبة الحسابات زي accumulate."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "struct Student {",
+         "explain": "struct زي class بس أعضاؤه عامة افتراضيًا، ومناسب للأشكال البسيطة."
+        },
+        {
+         "line": "    std::string name;",
+         "explain": "اسم الطالب."
+        },
+        {
+         "line": "    int score;",
+         "explain": "درجته."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الـ struct."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<Student> students = {{\"Ali\", 82}, {\"Sara\", 95}, {\"Yosef\", 68}, {\"Nour\", 74}, {\"Hana\", 50}};",
+         "explain": "قائمة طلاب بقيم ابتدائية."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "مجموع الدرجات."
+        },
+        {
+         "line": "    for (const auto& s : students) total += s.score;",
+         "explain": "بنلف ونحمع."
+        },
+        {
+         "line": "    std::cout << \"المتوسط: \" << (double)total / students.size() << std::endl;",
+         "explain": "المتوسط = المجموع ÷ عدد الطلاب."
+        },
+        {
+         "line": "    std::sort(students.begin(), students.end(), [](const Student& a, const Student& b) { return a.score < b.score; });",
+         "explain": "بنرتب حسب الدرجة تصاعديًا عشان نحسب الوسيط."
+        },
+        {
+         "line": "    double median = (students.size() % 2 == 1) ? students[students.size() / 2].score",
+         "explain": "لو العدد فردي الوسيط هو العنصر اللي في النص، و% بترجع باقي القسمة."
+        },
+        {
+         "line": "        : (students[students.size() / 2 - 1].score + students[students.size() / 2].score) / 2.0;",
+         "explain": "لو زوجي الوسيط متوسط العنصرين اللي في النص."
+        },
+        {
+         "line": "    std::cout << \"الوسيط: \" << median << std::endl;",
+         "explain": "بنطبع الوسيط."
+        },
+        {
+         "line": "    std::cout << \"الأقل: \" << students.front().name << \" (\" << students.front().score << \")\" << std::endl;",
+         "explain": "front بترجع أول عنصر، والترتيب تصاعدي فهو الأقل."
+        },
+        {
+         "line": "    std::cout << \"الأعلى: \" << students.back().name << \" (\" << students.back().score << \")\" << std::endl;",
+         "explain": "back بترجع آخر عنصر، فهو الأعلى."
+        },
+        {
+         "line": "    int a = 0, b = 0, c = 0, f = 0;",
+         "explain": "عدّادات لكل تقدير."
+        },
+        {
+         "line": "    for (const auto& s : students) {",
+         "explain": "بنلف على الطلاب."
+        },
+        {
+         "line": "        if (s.score >= 90) a++;",
+         "explain": "90 أو أكتر: A."
+        },
+        {
+         "line": "        else if (s.score >= 75) b++;",
+         "explain": "من 75: B."
+        },
+        {
+         "line": "        else if (s.score >= 60) c++;",
+         "explain": "من 60: C."
+        },
+        {
+         "line": "        else f++;",
+         "explain": "أقل من كده: F."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::cout << \"A: \" << a << \" B: \" << b << \" C: \" << c << \" F: \" << f << std::endl;",
+         "explain": "بنطبع توزيع التقديرات."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمتوسط: 73.8\nالوسيط: 74\nالأقل: Hana (50)\nالأعلى: Sara (95)\nA: 1 B: 1 C: 2 F: 1"
       },
       {
        "title": "ترتيب بأسماء متساوية الدرجات",
        "language": "C++",
        "code": "#include <iostream>\n#include <vector>\n#include <algorithm>\n#include <string>\n\nint main() {\n    std::vector<std::pair<std::string, int>> rows = {{\"B\", 90}, {\"A\", 90}, {\"C\", 70}};\n    std::sort(rows.begin(), rows.end(), [](const auto& x, const auto& y) {\n        if (x.second != y.second) return x.second > y.second;\n        return x.first < y.first;\n    });\n    for (const auto& r : rows) std::cout << r.first << \": \" << r.second << std::endl;\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <algorithm>",
+         "explain": "مكتبة sort."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::pair<std::string, int>> rows = {{\"B\", 90}, {\"A\", 90}, {\"C\", 70}};",
+         "explain": "pair بيجمع قيمتين في عنصر واحد: first و second."
+        },
+        {
+         "line": "    std::sort(rows.begin(), rows.end(), [](const auto& x, const auto& y) {",
+         "explain": "ترتيب بدالة لامدا بتاخد عنصرين وتقول مين يجي الأول."
+        },
+        {
+         "line": "        if (x.second != y.second) return x.second > y.second;",
+         "explain": "الأعلى درجة الأول."
+        },
+        {
+         "line": "        return x.first < y.first;",
+         "explain": "لو الدرجات متساوية نرتب أبجديًا بالاسم."
+        },
+        {
+         "line": "    });",
+         "explain": "قفلنا الترتيب."
+        },
+        {
+         "line": "    for (const auto& r : rows) std::cout << r.first << \": \" << r.second << std::endl;",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nA: 90\nB: 90\nC: 70"
       }
      ],
@@ -4900,6 +8207,7 @@
       "tasks": [
        "زود للتحليل حساب الانحراف عن المتوسط لكل طالب واطبع اللي فوق المتوسط."
       ],
+      "starter_code": "#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "زود للتحليل حساب الانحراف عن المتوسط لكل طالب واطبع اللي فوق المتوسط.\n\nكود البداية:\n#include <iostream>\n#include <vector>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <vector>\n#include <numeric>\n\nint main() {\n    std::vector<int> scores = {82, 95, 68, 74};\n    double avg = (double)std::accumulate(scores.begin(), scores.end(), 0) / scores.size();\n    std::cout << \"المتوسط: \" << avg << std::endl;\n    for (int s : scores) if (s > avg) std::cout << s << \" فوق المتوسط بـ \" << s - avg << std::endl;\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -4971,6 +8279,11 @@
        "meaning": "اختصار character، معناها: حرف واحد."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "const",
        "read": "كُونْسْت",
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
@@ -4994,11 +8307,6 @@
        "term": "endl",
        "read": "إِنْدِل",
        "meaning": "انزل سطر جديد (في C++)."
-      },
-      {
-       "term": "false",
-       "read": "فُولْس",
-       "meaning": "معناها: غلط."
       },
       {
        "term": "for",
@@ -5061,11 +8369,6 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
-       "term": "true",
-       "read": "تْرُو",
-       "meaning": "معناها: صح."
-      },
-      {
        "term": "vector",
        "read": "فِكْتَر",
        "meaning": "مصفوفة بتكبر (في C++)."
@@ -5121,14 +8424,300 @@
        "title": "محرك بحث كامل بفهرس معكوس",
        "language": "C++",
        "code": "#include <iostream>\n#include <map>\n#include <vector>\n#include <string>\n#include <sstream>\n#include <algorithm>\n#include <cctype>\n\nstruct Doc {\n    std::string title;\n    std::string body;\n};\n\nstd::string lower(std::string s) {\n    for (char& c : s) c = (char)std::tolower((unsigned char)c);\n    return s;\n}\n\nstd::vector<std::string> tokenize(const std::string& text) {\n    std::vector<std::string> words;\n    std::string current;\n    for (char c : text) {\n        if (std::isalnum((unsigned char)c)) current += c;\n        else if (!current.empty()) { words.push_back(current); current.clear(); }\n    }\n    if (!current.empty()) words.push_back(current);\n    return words;\n}\n\nint main() {\n    std::vector<Doc> docs = {\n        {\"C++ للمبتدئين\", \"C++ لغة قوية. تعلم C++ بتمارين عملية ومشاريع\"},\n        {\"الخوارزميات\", \"الترتيب والبحث خوارزميات أساسية في كل لغة برمجة\"},\n        {\"قواعد البيانات\", \"SQL بتخزن البيانات والبحث فيها سريع بالفهرس\"}\n    };\n    std::map<std::string, std::map<int, int>> index;\n    std::map<std::string, std::map<int, int>> titleIndex;\n    for (int i = 0; i < (int)docs.size(); i++) {\n        for (const auto& w : tokenize(lower(docs[i].body))) index[w][i]++;\n        for (const auto& w : tokenize(lower(docs[i].title))) titleIndex[w][i]++;\n    }\n    std::string query = \"c++\";\n    std::map<int, int> scores;\n    for (const auto& q : tokenize(lower(query))) {\n        auto it = index.find(q);\n        if (it != index.end()) for (const auto& hit : it->second) scores[hit.first] += hit.second;\n        auto ti = titleIndex.find(q);\n        if (ti != titleIndex.end()) for (const auto& hit : ti->second) scores[hit.first] += hit.second * 5;\n    }\n    std::vector<std::pair<int, int>> ranked(scores.begin(), scores.end());\n    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });\n    std::cout << \"نتائج البحث عن: \" << query << \" (\" << ranked.size() << \")\" << std::endl;\n    for (const auto& r : ranked) {\n        std::cout << \"[\" << r.second << \" نقطة] \" << docs[r.first].title << std::endl;\n        std::cout << \"    \" << docs[r.first].body.substr(0, 45) << \"...\" << std::endl;\n    }\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <map>",
+         "explain": "مكتبة الخرايط."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <sstream>",
+         "explain": "مكتبة معالجة النصوص كتيار."
+        },
+        {
+         "line": "#include <algorithm>",
+         "explain": "مكتبة sort."
+        },
+        {
+         "line": "#include <cctype>",
+         "explain": "مكتبة دوال الحروف زي isalnum وtolower."
+        },
+        {
+         "line": "struct Doc {",
+         "explain": "وثيقة عندها عنوان ونص."
+        },
+        {
+         "line": "    std::string title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "    std::string body;",
+         "explain": "النص."
+        },
+        {
+         "line": "};",
+         "explain": "قفلنا الـ struct."
+        },
+        {
+         "line": "std::string lower(std::string s) {",
+         "explain": "دالة بتحول النص كله لحروف صغيرة عشان البحث يبقى عادل."
+        },
+        {
+         "line": "    for (char& c : s) c = (char)std::tolower((unsigned char)c);",
+         "explain": "المرجع & عشان التعديل يمس النص نفسه، والتحويل لـ unsigned char أأمن مع الحروف العربية."
+        },
+        {
+         "line": "    return s;",
+         "explain": "بنرجع النص بعد التحويل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "std::vector<std::string> tokenize(const std::string& text) {",
+         "explain": "دالة بتقسم النص لكلمات."
+        },
+        {
+         "line": "    std::vector<std::string> words;",
+         "explain": "قائمة الكلمات."
+        },
+        {
+         "line": "    std::string current;",
+         "explain": "الكلمة اللي بنجمعها دلوقتي."
+        },
+        {
+         "line": "    for (char c : text) {",
+         "explain": "بنلف على الحروف."
+        },
+        {
+         "line": "        if (std::isalnum((unsigned char)c)) current += c;",
+         "explain": "لو حرف أو رقم نضيفه للكلمة."
+        },
+        {
+         "line": "        else if (!current.empty()) { words.push_back(current); current.clear(); }",
+         "explain": "لو علامة ترقيم والكلمة مش فاضية نخلصها ونبدأ غيرها."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    if (!current.empty()) words.push_back(current);",
+         "explain": "آخر كلمة في النص بنحفظها كمان."
+        },
+        {
+         "line": "    return words;",
+         "explain": "بنرجع الكلمات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<Doc> docs = {",
+         "explain": "قائمة الوثائق."
+        },
+        {
+         "line": "        {\"C++ للمبتدئين\", \"C++ لغة قوية. تعلم C++ بتمارين عملية ومشاريع\"},",
+         "explain": "الوثيقة الأولى."
+        },
+        {
+         "line": "        {\"الخوارزميات\", \"الترتيب والبحث خوارزميات أساسية في كل لغة برمجة\"},",
+         "explain": "التانية."
+        },
+        {
+         "line": "        {\"قواعد البيانات\", \"SQL بتخزن البيانات والبحث فيها سريع بالفهرس\"}",
+         "explain": "التالتة، ومن غير فاصلة في الآخر لأنها الأخيرة."
+        },
+        {
+         "line": "    };",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "    std::map<std::string, std::map<int, int>> index;",
+         "explain": "الفهرس المعكوس: كلمة -> (رقم الوثيقة -> عدد مرات ظهورها)."
+        },
+        {
+         "line": "    std::map<std::string, std::map<int, int>> titleIndex;",
+         "explain": "فهرس تاني للعناوين بس، عشان العنوان ياخد وزن أكبر."
+        },
+        {
+         "line": "    for (int i = 0; i < (int)docs.size(); i++) {",
+         "explain": "بنلف على الوثائق بأرقامها."
+        },
+        {
+         "line": "        for (const auto& w : tokenize(lower(docs[i].body))) index[w][i]++;",
+         "explain": "كل كلمة في النص بتتسجل مع رقم الوثيقة."
+        },
+        {
+         "line": "        for (const auto& w : tokenize(lower(docs[i].title))) titleIndex[w][i]++;",
+         "explain": "ونفس الحكاية للعنوان."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::string query = \"c++\";",
+         "explain": "كلمة البحث."
+        },
+        {
+         "line": "    std::map<int, int> scores;",
+         "explain": "نقاط كل وثيقة."
+        },
+        {
+         "line": "    for (const auto& q : tokenize(lower(query))) {",
+         "explain": "بنقسم كلمة البحث كمان."
+        },
+        {
+         "line": "        auto it = index.find(q);",
+         "explain": "بندور عليها في فهرس النص."
+        },
+        {
+         "line": "        if (it != index.end()) for (const auto& hit : it->second) scores[hit.first] += hit.second;",
+         "explain": "كل وثيقة فيها الكلمة بتاخد نقط بعدد مرات ظهورها."
+        },
+        {
+         "line": "        auto ti = titleIndex.find(q);",
+         "explain": "بندور عليها في فهرس العناوين."
+        },
+        {
+         "line": "        if (ti != titleIndex.end()) for (const auto& hit : ti->second) scores[hit.first] += hit.second * 5;",
+         "explain": "الظهور في العنوان بياخد 5 أضعاف النقاط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    std::vector<std::pair<int, int>> ranked(scores.begin(), scores.end());",
+         "explain": "بنحول النقاط لقائمة عشان نرتبها."
+        },
+        {
+         "line": "    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });",
+         "explain": "الأعلى نقاط الأول."
+        },
+        {
+         "line": "    std::cout << \"نتائج البحث عن: \" << query << \" (\" << ranked.size() << \")\" << std::endl;",
+         "explain": "عدد النتائج."
+        },
+        {
+         "line": "    for (const auto& r : ranked) {",
+         "explain": "بنلف على النتائج."
+        },
+        {
+         "line": "        std::cout << \"[\" << r.second << \" نقطة] \" << docs[r.first].title << std::endl;",
+         "explain": "بنطبع النقاط والعنوان."
+        },
+        {
+         "line": "        std::cout << \"    \" << docs[r.first].body.substr(0, 45) << \"...\" << std::endl;",
+         "explain": "substr(0, 45) بتجيب أول 45 حرف كمقدمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنتائج البحث عن: c++ (1)\n[7 نقطة] C++ للمبتدئين\n    C++ لغة قوية. تعلم C++ بتمار�..."
       },
       {
        "title": "فهرس معكوس مبسط",
        "language": "C++",
        "code": "#include <iostream>\n#include <map>\n#include <string>\n#include <vector>\n\nint main() {\n    std::vector<std::string> docs = {\"تعلم البرمجة\", \"البرمجة سهلة\", \"الرياضيات أساس\"};\n    std::map<std::string, std::vector<int>> index;\n    std::vector<std::vector<std::string>> tokens = {{\"تعلم\", \"البرمجة\"}, {\"البرمجة\", \"سهلة\"}, {\"الرياضيات\", \"أساس\"}};\n    for (int i = 0; i < (int)tokens.size(); i++)\n        for (const auto& w : tokens[i]) index[w].push_back(i);\n    for (const auto& entry : index) {\n        std::cout << entry.first << \" في وثائق: \";\n        for (int d : entry.second) std::cout << d << \" \";\n        std::cout << std::endl;\n    }\n    return 0;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#include <iostream>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <map>",
+         "explain": "مكتبة الخرايط."
+        },
+        {
+         "line": "#include <string>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "#include <vector>",
+         "explain": "مكتبة القوائم."
+        },
+        {
+         "line": "int main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    std::vector<std::string> docs = {\"تعلم البرمجة\", \"البرمجة سهلة\", \"الرياضيات أساس\"};",
+         "explain": "الوثائق."
+        },
+        {
+         "line": "    std::map<std::string, std::vector<int>> index;",
+         "explain": "الفهرس: كلمة -> أرقام الوثائق اللي فيها الكلمة."
+        },
+        {
+         "line": "    std::vector<std::vector<std::string>> tokens = {{\"تعلم\", \"البرمجة\"}, {\"البرمجة\", \"سهلة\"}, {\"الرياضيات\", \"أساس\"}};",
+         "explain": "كلمات كل وثيقة جاهزة (بدل ما نقسمها بالكود)."
+        },
+        {
+         "line": "    for (int i = 0; i < (int)tokens.size(); i++)",
+         "explain": "بنلف على الوثائق."
+        },
+        {
+         "line": "        for (const auto& w : tokens[i]) index[w].push_back(i);",
+         "explain": "كل كلمة بتضيف رقم وثيقتها للفهرس."
+        },
+        {
+         "line": "    for (const auto& entry : index) {",
+         "explain": "بنلف على الفهرس كله."
+        },
+        {
+         "line": "        std::cout << entry.first << \" في وثائق: \";",
+         "explain": "بنطبع الكلمة."
+        },
+        {
+         "line": "        for (int d : entry.second) std::cout << d << \" \";",
+         "explain": "وأرقام الوثائق اللي فيها."
+        },
+        {
+         "line": "        std::cout << std::endl;",
+         "explain": "سطر جديد لكل كلمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأساس في وثائق: 2 \nالبرمجة في وثائق: 0 1 \nالرياضيات في وثائق: 2 \nتعلم في وثائق: 0 \nسهلة في وثائق: 1"
       }
      ],
@@ -5150,6 +8739,7 @@
       "tasks": [
        "زود للمحرك بحث بكلمتين: النتيجة لازم تحتوي الاتنين، ورتب حسب مجموع الدرجات."
       ],
+      "starter_code": "#include <iostream>\n#include <map>\n#include <string>\n\nint main() {\n    return 0;\n}",
       "starter_exercise": "زود للمحرك بحث بكلمتين: النتيجة لازم تحتوي الاتنين، ورتب حسب مجموع الدرجات.\n\nكود البداية:\n#include <iostream>\n#include <map>\n#include <string>\n\nint main() {\n    return 0;\n}",
       "solution": "#include <iostream>\n#include <map>\n#include <vector>\n#include <string>\n#include <algorithm>\n\nint main() {\n    std::vector<std::string> docs = {\"تعلم البرمجة بلغة\", \"البرمجة والتطبيقات\", \"التطبيقات الذكية\"};\n    std::vector<std::vector<std::string>> tokens = {{\"تعلم\", \"البرمجة\"}, {\"البرمجة\", \"التطبيقات\"}, {\"التطبيقات\", \"الذكية\"}};\n    std::map<std::string, std::vector<int>> index;\n    for (int i = 0; i < (int)tokens.size(); i++)\n        for (const auto& w : tokens[i]) index[w].push_back(i);\n    std::vector<std::string> query = {\"البرمجة\", \"التطبيقات\"};\n    std::map<int, int> scores;\n    for (const auto& q : query) {\n        auto it = index.find(q);\n        if (it != index.end()) for (int d : it->second) scores[d]++;\n    }\n    std::vector<std::pair<int, int>> ranked(scores.begin(), scores.end());\n    std::sort(ranked.begin(), ranked.end(), [](const auto& a, const auto& b) { return a.second > b.second; });\n    for (const auto& r : ranked) {\n        if (r.second == (int)query.size()) std::cout << \"مطابقة كاملة: \" << docs[r.first] << std::endl;\n        else std::cout << \"مطابقة جزئية: \" << docs[r.first] << std::endl;\n    }\n    return 0;\n}",
       "solution_policy": "حاول الأول، وبعدين قارن بالحل."
@@ -5312,9 +8902,9 @@
        "meaning": "معناها: نص."
       },
       {
-       "term": "switch",
-       "read": "سْوِيتْش",
-       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
       },
       {
        "term": "title",
@@ -5672,6 +9262,11 @@
    "term": "type",
    "read": "تَايْب",
    "meaning": "معناها: نوع."
+  },
+  {
+   "term": "using",
+   "read": "يُوزِينْج",
+   "meaning": "معناها: باستخدام. بتستورد مكتبة (في C#)."
   },
   {
    "term": "value",
