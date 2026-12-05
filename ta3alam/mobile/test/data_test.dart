@@ -10,7 +10,6 @@ import 'package:flutter_test/flutter_test.dart';
 // banner on them. When a draft becomes a real course, remove it from this set
 // in the same commit.
 const draftCourses = {
-  'kotlin',
   'php',
   'sql',
   'go',

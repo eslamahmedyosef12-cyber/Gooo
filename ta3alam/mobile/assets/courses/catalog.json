@@ -87,8 +87,8 @@
     {
       "slug": "kotlin",
       "name": "Kotlin",
-      "purpose": "تطوير Android والبرمجة الحديثة",
-      "modules": 6,
+      "purpose": "لغة أندرويد الرسمية: من الأساسيات للكائنات والكوروتينات لحد مشروع احترافي",
+      "modules": 4,
       "lessons": 24,
       "json": "kotlin.json",
       "coursebook": "kotlin.md"
