@@ -105,6 +105,71 @@ for k in range(1,6):
     down(); shot(f'13_lesson_scroll{k}')
 tap_scroll('علّم الدرس',30); shot('13z_completed')
 
+def wake_screen():
+    sh('svc','power','stayon','true')
+    sh('settings','put','system','screen_off_timeout','2147483647')
+    sh('input','keyevent','224')
+    sh('wm','dismiss-keyguard')
+    time.sleep(1)
+
+def nav_visible():
+    return bool(find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'))
+
+def fresh(wait=10):
+    wake_screen()
+    for _pkg in ('com.android.packageinstaller','com.google.android.packageinstaller','com.android.intentresolver'):
+        sh('am','force-stop',_pkg)
+    time.sleep(1)
+    for attempt in range(3):
+        # -S stops the app before starting it, -W waits for the launch, so a
+        # pushed screen such as About cannot survive as the foreground route
+        sh('am','start','-S','-W','-n','com.taalam.ta3alam/.MainActivity'); time.sleep(wait)
+        ok = nav_visible()
+        print('fresh', attempt, ok)
+        if ok: return True
+        for _ in range(3):
+            sh('input','keyevent','4'); time.sleep(1.2)
+            if nav_visible():
+                print('fresh back-nav ok'); return True
+        wake_screen()
+    return False
+
+def do_logout():
+    if tap_text('تسجيل الخروج'):
+        time.sleep(4); return True
+    tap_xy(690,70); time.sleep(4)
+    return bool(find('تسجيل الدخول') or find('إنشاء حساب جديد'))
+
+def go_progress():
+    if not nav_visible():
+        back_until('تقدمي',4)
+    tap_text('تقدمي'); time.sleep(3)
+
+def ensure_app():
+    if find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'): return True
+    return fresh()
+
+wake_screen()
+
+# ---- two accounts on one device: progress must stay separate
+fresh(); time.sleep(1)
+tap_text('الرئيسية'); time.sleep(2)
+go_progress(); shot('50_progress_userA'); dump('50_progress_userA')
+tap_text('الرئيسية'); time.sleep(2)
+do_logout(); fresh(); shot('51_after_logout'); dump('51_after_logout')
+EMAIL_B='walkb%d@ta3alam-test.com'%int(time.time())
+tap_text('إنشاء حساب جديد'); time.sleep(2)
+type_into(0,'B'); type_into(1,EMAIL_B); type_into(2,'password123')
+tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(8); shot('52b_after_register_B'); dump('52b_after_register_B')
+go_progress(); shot('52_progress_userB'); dump('52_progress_userB')
+tap_text('الرئيسية'); time.sleep(2)
+do_logout()
+type_into(0,EMAIL_A); type_into(1,'password123'); time.sleep(1)
+tap_text('تسجيل الدخول'); time.sleep(9); shot('53b_after_login_A'); dump('53b_after_login_A')
+go_progress(); shot('53_progress_userA_again'); dump('53_progress_userA_again')
+print('ACCOUNTS A=',EMAIL_A,'B=',EMAIL_B)
+
+
 # ---- quiz: check with nothing answered, then with one answer
 tap_up('تصحيح الإجابات',20); shot('14_quiz_area'); dump('14_quiz_area')
 tap_text('تصحيح الإجابات'); time.sleep(2); shot('14b_quiz_empty'); dump('14b_quiz_empty')
@@ -182,66 +247,4 @@ open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:60
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
 
-def wake_screen():
-    sh('svc','power','stayon','true')
-    sh('settings','put','system','screen_off_timeout','2147483647')
-    sh('input','keyevent','224')
-    sh('wm','dismiss-keyguard')
-    time.sleep(1)
 
-def nav_visible():
-    return bool(find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'))
-
-def fresh(wait=10):
-    wake_screen()
-    for _pkg in ('com.android.packageinstaller','com.google.android.packageinstaller','com.android.intentresolver'):
-        sh('am','force-stop',_pkg)
-    time.sleep(1)
-    for attempt in range(3):
-        # -S stops the app before starting it, -W waits for the launch, so a
-        # pushed screen such as About cannot survive as the foreground route
-        sh('am','start','-S','-W','-n','com.taalam.ta3alam/.MainActivity'); time.sleep(wait)
-        ok = nav_visible()
-        print('fresh', attempt, ok)
-        if ok: return True
-        for _ in range(3):
-            sh('input','keyevent','4'); time.sleep(1.2)
-            if nav_visible():
-                print('fresh back-nav ok'); return True
-        wake_screen()
-    return False
-
-def do_logout():
-    if tap_text('تسجيل الخروج'):
-        time.sleep(4); return True
-    tap_xy(690,70); time.sleep(4)
-    return bool(find('تسجيل الدخول') or find('إنشاء حساب جديد'))
-
-def go_progress():
-    if not nav_visible():
-        back_until('تقدمي',4)
-    tap_text('تقدمي'); time.sleep(3)
-
-def ensure_app():
-    if find('تقدمي') or find('تسجيل الدخول') or find('إنشاء حساب جديد'): return True
-    return fresh()
-
-wake_screen()
-
-# ---- two accounts on one device: progress must stay separate
-fresh(); time.sleep(1)
-tap_text('الرئيسية'); time.sleep(2)
-go_progress(); shot('50_progress_userA'); dump('50_progress_userA')
-tap_text('الرئيسية'); time.sleep(2)
-do_logout(); fresh(); shot('51_after_logout'); dump('51_after_logout')
-EMAIL_B='walkb%d@ta3alam-test.com'%int(time.time())
-tap_text('إنشاء حساب جديد'); time.sleep(2)
-type_into(0,'B'); type_into(1,EMAIL_B); type_into(2,'password123')
-tap_text('إنشاء الحساب',1) or tap_text('إنشاء الحساب'); time.sleep(8); shot('52b_after_register_B'); dump('52b_after_register_B')
-go_progress(); shot('52_progress_userB'); dump('52_progress_userB')
-tap_text('الرئيسية'); time.sleep(2)
-do_logout()
-type_into(0,EMAIL_A); type_into(1,'password123'); time.sleep(1)
-tap_text('تسجيل الدخول'); time.sleep(9); shot('53b_after_login_A'); dump('53b_after_login_A')
-go_progress(); shot('53_progress_userA_again'); dump('53_progress_userA_again')
-print('ACCOUNTS A=',EMAIL_A,'B=',EMAIL_B)
