@@ -3,8 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['ta3alam/**', '.github/workflows/ta3alam.yml']
-    paths-ignore: ['ta3alam/ci/**']
+    paths: ['ta3alam/**', '!ta3alam/ci/**', '.github/workflows/ta3alam.yml']
 permissions:
   contents: write
 jobs:
