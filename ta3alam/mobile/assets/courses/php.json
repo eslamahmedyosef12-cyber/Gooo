@@ -58,14 +58,76 @@
        "title": "أول برنامج",
        "language": "PHP",
        "code": "<?php\necho \"أهلًا بيك في PHP\\n\";\necho \"ده أول برنامج ليك\\n\";\n// ده تعليق مش بيتنفذ\necho 5 + 3;\necho \"\\n\";\necho \"PHP نسخة \", PHP_VERSION, \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "كل ملف PHP بيبدأ بهذا الوسم، وكل اللي بعده بيتنفذ على السيرفر."
+        },
+        {
+         "line": "echo \"أهلًا بيك في PHP\\n\";",
+         "explain": "echo بتطبع. علامة \\n معناها (سطر جديد). كل جملة بتنتهي بفاصلة منقوطة."
+        },
+        {
+         "line": "echo \"ده أول برنامج ليك\\n\";",
+         "explain": "سطر تاني بنفس الطريقة."
+        },
+        {
+         "line": "// ده تعليق مش بيتنفذ",
+         "explain": "التعليق بيبدأ بـ// وPHP بتتجاهله."
+        },
+        {
+         "line": "echo 5 + 3;",
+         "explain": "بنطبع نتيجة حسابية: 8."
+        },
+        {
+         "line": "echo \"\\n\";",
+         "explain": "بنطبع سطر جديد لوحده عشان الترتيب يبان."
+        },
+        {
+         "line": "echo \"PHP نسخة \", PHP_VERSION, \"\\n\";",
+         "explain": "echo بتقبل أكتر من قيمة مفصولة بفاصلة. PHP_VERSION ثابت جاهز فيه رقم النسخة."
+        }
+       ],
        "expected_result": "الناتج:\nأهلًا بيك في PHP\nده أول برنامج ليك\n8\nPHP نسخة 8.3.11"
       },
       {
        "title": "طباعة منظمة",
        "language": "PHP",
        "code": "<?php\n$name = \"يوسف\";\n$year = 2007;\n$now = 2026;\n\necho \"الاسم: $name\\n\";\necho \"سنة الميلاد: $year\\n\";\necho \"العمر في $now: \", $now - $year, \" سنة\\n\";\necho \"طول الاسم: \", strlen($name), \" حرف\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$name = \"يوسف\";",
+         "explain": "المتغيرات في PHP بتبدأ بعلامة $. مفيش تحديد نوع، PHP بتعرفه لوحدها."
+        },
+        {
+         "line": "$year = 2007;",
+         "explain": "عدد صحيح."
+        },
+        {
+         "line": "$now = 2026;",
+         "explain": "عدد صحيح تاني."
+        },
+        {
+         "line": "echo \"الاسم: $name\\n\";",
+         "explain": "جوه النص بين علامات تنصيص مزدوجة، المتغير بيتحول لقيمته تلقائيًا."
+        },
+        {
+         "line": "echo \"سنة الميلاد: $year\\n\";",
+         "explain": "نفس الفكرة."
+        },
+        {
+         "line": "echo \"العمر في $now: \", $now - $year, \" سنة\\n\";",
+         "explain": "هنا استخدمنا فاصلة وحسبنا الطرح بره النص: 19."
+        },
+        {
+         "line": "echo \"طول الاسم: \", strlen($name), \" حرف\\n\";",
+         "explain": "strlen بترجع عدد الحروف. الحروف العربية بتتحسب بالبايت في strlen، فطولها مش عدد الحروف الظاهرة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: يوسف\nسنة الميلاد: 2007\nالعمر في 2026: 19 سنة\nطول الاسم: 8 حرف"
       }
      ],
@@ -217,14 +279,112 @@
        "title": "متغيرات وأنواع",
        "language": "PHP",
        "code": "<?php\n$name = \"يوسف\";\n$age = 19;\n$gpa = 3.4;\n$isStudent = true;\n\necho \"$name عنده $age سنة\\n\";\necho \"المعدل: $gpa | طالب؟ \", $isStudent ? \"أيوه\" : \"لأ\", \"\\n\";\n\nvar_dump($age);\nvar_dump($gpa);\necho gettype($name), \"\\n\";\n\n$age = $age + 1;\necho \"بعد سنة: $age\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$name = \"يوسف\";",
+         "explain": "نص."
+        },
+        {
+         "line": "$age = 19;",
+         "explain": "عدد صحيح."
+        },
+        {
+         "line": "$gpa = 3.4;",
+         "explain": "عدد عشري."
+        },
+        {
+         "line": "$isStudent = true;",
+         "explain": "قيمة منطقية: true أو false."
+        },
+        {
+         "line": "echo \"$name عنده $age سنة\\n\";",
+         "explain": "بنركب النص من المتغيرات."
+        },
+        {
+         "line": "echo \"المعدل: $gpa | طالب؟ \", $isStudent ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "الشرط المختصر: شرط ? قيمة_لو_صح : قيمة_لو_غلط. الناتج أيوه."
+        },
+        {
+         "line": "var_dump($age);",
+         "explain": "var_dump بتطبع النوع والقيمة، وده مفيد جدًا في PHP للتأكد من الأنواع."
+        },
+        {
+         "line": "var_dump($gpa);",
+         "explain": "هنا النوع float."
+        },
+        {
+         "line": "echo gettype($name), \"\\n\";",
+         "explain": "gettype بترجع اسم النوع كنص: string."
+        },
+        {
+         "line": "$age = $age + 1;",
+         "explain": "بنغير القيمة."
+        },
+        {
+         "line": "echo \"بعد سنة: $age\\n\";",
+         "explain": "الناتج 20."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف عنده 19 سنة\nالمعدل: 3.4 | طالب؟ أيوه\nint(19)\nfloat(3.4)\nstring\nبعد سنة: 20"
       },
       {
        "title": "تحويل وثوابت",
        "language": "PHP",
        "code": "<?php\n$text = \"42\";\n$number = (int)$text;\necho $number + 8, \"\\n\";\n\necho 7 / 2, \"\\n\";\necho intdiv(7, 2), \"\\n\";\necho 7 % 2, \"\\n\";\n\ndefine(\"APP_NAME\", \"TA3ALAM\");\nconst TAX = 0.14;\necho APP_NAME, \" | الضريبة: \", TAX, \"\\n\";\n\n$price = 100;\necho \"السعر بعد الضريبة: \", $price * (1 + TAX), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$text = \"42\";",
+         "explain": "نص مش رقم."
+        },
+        {
+         "line": "$number = (int)$text;",
+         "explain": "(int) معناها (حوّل للنوع عدد صحيح). دي طريقة التحويل في PHP."
+        },
+        {
+         "line": "echo $number + 8, \"\\n\";",
+         "explain": "دلوقتي نقدر نجمع: 50."
+        },
+        {
+         "line": "echo 7 / 2, \"\\n\";",
+         "explain": "علامة / بترجع عشري: 3.5."
+        },
+        {
+         "line": "echo intdiv(7, 2), \"\\n\";",
+         "explain": "intdiv بترجع القسمة الصحيحة بدون كسر: 3."
+        },
+        {
+         "line": "echo 7 % 2, \"\\n\";",
+         "explain": "% باقي القسمة: 1."
+        },
+        {
+         "line": "define(\"APP_NAME\", \"TA3ALAM\");",
+         "explain": "define بتعمل ثابت. الثابت مابيتغيرش ومش بيبدأ بعلامة $."
+        },
+        {
+         "line": "const TAX = 0.14;",
+         "explain": "طريقة تانية لتعريف الثابت، وبتشتغل في نطاق الملف."
+        },
+        {
+         "line": "echo APP_NAME, \" | الضريبة: \", TAX, \"\\n\";",
+         "explain": "بنقرا الثوابت باسمها من غير $."
+        },
+        {
+         "line": "$price = 100;",
+         "explain": "السعر."
+        },
+        {
+         "line": "echo \"السعر بعد الضريبة: \", $price * (1 + TAX), \"\\n\";",
+         "explain": "بنحسب الضريبة بره النص: 114."
+        }
+       ],
        "expected_result": "الناتج:\n50\n3.5\n3\n1\nTA3ALAM | الضريبة: 0.14\nالسعر بعد الضريبة: 114"
       }
      ],
@@ -317,6 +477,16 @@
        "term": "const",
        "read": "كُونْسْت",
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "echo",
+       "read": "إِيكُو",
+       "meaning": "معناها: اطبع (في PHP)."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
       },
       {
        "term": "final",
@@ -417,14 +587,108 @@
        "title": "عمليات النص",
        "language": "PHP",
        "code": "<?php\n$raw = \"   يوسف يحب PHP   \";\n$clean = trim($raw);\n\necho \"[$clean]\\n\";\necho \"الطول: \", strlen($clean), \"\\n\";\necho \"كبير: \", strtoupper($clean), \"\\n\";\necho \"الاستبدال: \", str_replace(\"PHP\", \"Laravel\", $clean), \"\\n\";\n\n$words = explode(\" \", $clean);\necho \"الكلمات: \", count($words), \"\\n\";\necho \"الأول: \", $words[0], \"\\n\";\necho \"مقطع: \", substr($clean, 0, 4), \"\\n\";\necho \"موقع يحب: \", strpos($clean, \"يحب\"), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$raw = \"   يوسف يحب PHP   \";",
+         "explain": "نص فيه مسافات زيادة في الطرفين."
+        },
+        {
+         "line": "$clean = trim($raw);",
+         "explain": "trim بترجع نص جديد من غير المسافات اللي في الأول والآخر. النص الأصلي مابيتغيرش."
+        },
+        {
+         "line": "echo \"[$clean]\\n\";",
+         "explain": "القوسين المربعين للتوضيح بس، بيوريك إن المسافات اختفت."
+        },
+        {
+         "line": "echo \"الطول: \", strlen($clean), \"\\n\";",
+         "explain": "strlen عدد البايتات. الحروف العربية بتاخد أكتر من بايت، فاستخدم mb_strlen لو عايز عدد الحروف."
+        },
+        {
+         "line": "echo \"كبير: \", strtoupper($clean), \"\\n\";",
+         "explain": "strtoupper بتحول الحروف الإنجليزية لكبيرة. العربي مابيتأثرش."
+        },
+        {
+         "line": "echo \"الاستبدال: \", str_replace(\"PHP\", \"Laravel\", $clean), \"\\n\";",
+         "explain": "str_replace بترجع نص جديد بعد الاستبدال."
+        },
+        {
+         "line": "$words = explode(\" \", $clean);",
+         "explain": "explode بتقسم النص على المسافة وترجع مصفوفة كلمات."
+        },
+        {
+         "line": "echo \"الكلمات: \", count($words), \"\\n\";",
+         "explain": "count عدد العناصر."
+        },
+        {
+         "line": "echo \"الأول: \", $words[0], \"\\n\";",
+         "explain": "الفهرس بيبدأ من صفر."
+        },
+        {
+         "line": "echo \"مقطع: \", substr($clean, 0, 4), \"\\n\";",
+         "explain": "substr بتاخد جزء من النص. عدد الحروف هنا بالبايت، فالعربي بيتقص بطريقة غريبة."
+        },
+        {
+         "line": "echo \"موقع يحب: \", strpos($clean, \"يحب\"), \"\\n\";",
+         "explain": "strpos بترجع مكان أول ظهور، أو false لو مش موجود."
+        }
+       ],
        "expected_result": "الناتج:\n[يوسف يحب PHP]\nالطول: 19\nكبير: يوسف يحب PHP\nالاستبدال: يوسف يحب Laravel\nالكلمات: 3\nالأول: يوسف\nمقطع: يو\nموقع يحب: 9"
       },
       {
        "title": "تنسيق الأرقام",
        "language": "PHP",
        "code": "<?php\n$price = 149.567;\necho number_format($price, 2), \"\\n\";\necho round($price), \" | \", floor($price), \" | \", ceil($price), \"\\n\";\n\n$name = \"يوسف\";\n$score = 95;\n$line = sprintf(\"%s جاب %d من 100\", $name, $score);\necho $line, \"\\n\";\n\necho str_pad(\"42\", 5, \"0\", STR_PAD_LEFT), \"\\n\";\necho implode(\" - \", [\"أ\", \"ب\", \"ج\"]), \"\\n\";\necho str_repeat(\"=\", 10), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$price = 149.567;",
+         "explain": "رقم عشري."
+        },
+        {
+         "line": "echo number_format($price, 2), \"\\n\";",
+         "explain": "number_format بتنسق الرقم بخانتين عشريتين وبفواصل آلاف: 149.57."
+        },
+        {
+         "line": "echo round($price), \" | \", floor($price), \" | \", ceil($price), \"\\n\";",
+         "explain": "round تقريب عادي، floor لأقل عدد صحيح، ceil لأعلى عدد صحيح."
+        },
+        {
+         "line": "$name = \"يوسف\";",
+         "explain": "اسم."
+        },
+        {
+         "line": "$score = 95;",
+         "explain": "درجة."
+        },
+        {
+         "line": "$line = sprintf(\"%s جاب %d من 100\", $name, $score);",
+         "explain": "sprintf بتبني نص من قالب: %s للنص و %d للعدد الصحيح."
+        },
+        {
+         "line": "echo $line, \"\\n\";",
+         "explain": "بنطبع النص المبني."
+        },
+        {
+         "line": "echo str_pad(\"42\", 5, \"0\", STR_PAD_LEFT), \"\\n\";",
+         "explain": "str_pad بتكمل النص لطول 5 بإضافة أصفار على الشمال: 00042."
+        },
+        {
+         "line": "echo implode(\" - \", [\"أ\", \"ب\", \"ج\"]), \"\\n\";",
+         "explain": "implode بتربط عناصر المصفوفة بفاصل."
+        },
+        {
+         "line": "echo str_repeat(\"=\", 10), \"\\n\";",
+         "explain": "str_repeat بتكرر النص عشر مرات."
+        }
+       ],
        "expected_result": "الناتج:\n149.57\n150 | 149 | 150\nيوسف جاب 95 من 100\n00042\nأ - ب - ج\n=========="
       }
      ],
@@ -519,6 +783,11 @@
        "meaning": "معناها: اطبع (في PHP)."
       },
       {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
@@ -588,14 +857,128 @@
        "title": "مصفوفة مفهرسة",
        "language": "PHP",
        "code": "<?php\n$lessons = [\"المتغيرات\", \"الشروط\", \"الحلقات\", \"الدوال\"];\n\necho \"العدد: \", count($lessons), \"\\n\";\necho \"الأول: \", $lessons[0], \"\\n\";\necho \"الأخير: \", $lessons[count($lessons) - 1], \"\\n\";\n\n$lessons[] = \"المصفوفات\";\narray_push($lessons, \"الدوال المتقدمة\");\n\nforeach ($lessons as $i => $l) {\n    echo ($i + 1), \". $l\\n\";\n}\n\necho \"فيها الشروط؟ \", in_array(\"الشروط\", $lessons) ? \"أيوه\" : \"لأ\", \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$lessons = [\"المتغيرات\", \"الشروط\", \"الحلقات\", \"الدوال\"];",
+         "explain": "مصفوفة مفهرسة: الفهرس بيبدأ من صفر تلقائيًا."
+        },
+        {
+         "line": "echo \"العدد: \", count($lessons), \"\\n\";",
+         "explain": "count عدد العناصر."
+        },
+        {
+         "line": "echo \"الأول: \", $lessons[0], \"\\n\";",
+         "explain": "أول عنصر."
+        },
+        {
+         "line": "echo \"الأخير: \", $lessons[count($lessons) - 1], \"\\n\";",
+         "explain": "آخر فهرس = العدد - 1."
+        },
+        {
+         "line": "$lessons[] = \"المصفوفات\";",
+         "explain": "أقواس مربعة فاضية معناها (ضيف في الآخر)."
+        },
+        {
+         "line": "array_push($lessons, \"الدوال المتقدمة\");",
+         "explain": "array_push بتضيف عنصر أو أكتر في الآخر."
+        },
+        {
+         "line": "foreach ($lessons as $i => $l) {",
+         "explain": "foreach بتمر على العناصر. الشكل ده بيديك الفهرس في i والعنصر في l."
+        },
+        {
+         "line": "    echo ($i + 1), \". $l\\n\";",
+         "explain": "بنرقم من 1."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"فيها الشروط؟ \", in_array(\"الشروط\", $lessons) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "in_array بتفحص وجود قيمة في المصفوفة."
+        }
+       ],
        "expected_result": "الناتج:\nالعدد: 4\nالأول: المتغيرات\nالأخير: الدوال\n1. المتغيرات\n2. الشروط\n3. الحلقات\n4. الدوال\n5. المصفوفات\n6. الدوال المتقدمة\nفيها الشروط؟ أيوه"
       },
       {
        "title": "مصفوفة بمفاتيح",
        "language": "PHP",
        "code": "<?php\n$user = [\n    \"name\" => \"يوسف\",\n    \"age\" => 19,\n    \"skills\" => [\"PHP\", \"MySQL\"],\n];\n\necho \"الاسم: \", $user[\"name\"], \"\\n\";\necho \"العمر: \", $user[\"age\"], \"\\n\";\necho \"المهارات: \", implode(\", \", $user[\"skills\"]), \"\\n\";\n\n$user[\"city\"] = \"القاهرة\";\nforeach ($user as $key => $value) {\n    if (is_array($value)) {\n        $value = implode(\", \", $value);\n    }\n    echo \"$key = $value\\n\";\n}\n\necho \"المفاتيح: \", implode(\", \", array_keys($user)), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$user = [",
+         "explain": "مصفوفة بمفاتيح (زي القاموس)."
+        },
+        {
+         "line": "    \"name\" => \"يوسف\",",
+         "explain": "=> معناها (المفتاح ده قيمته كذا)."
+        },
+        {
+         "line": "    \"age\" => 19,",
+         "explain": "مفتاح تاني."
+        },
+        {
+         "line": "    \"skills\" => [\"PHP\", \"MySQL\"],",
+         "explain": "قيمة المفتاح دي مصفوفة جواها مصفوفة."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا المصفوفة."
+        },
+        {
+         "line": "echo \"الاسم: \", $user[\"name\"], \"\\n\";",
+         "explain": "بنقرا بالقيمة عن طريق المفتاح."
+        },
+        {
+         "line": "echo \"العمر: \", $user[\"age\"], \"\\n\";",
+         "explain": "قراءة تانية."
+        },
+        {
+         "line": "echo \"المهارات: \", implode(\", \", $user[\"skills\"]), \"\\n\";",
+         "explain": "بنربط المهارات بفاصلة للعرض."
+        },
+        {
+         "line": "$user[\"city\"] = \"القاهرة\";",
+         "explain": "بنضيف مفتاح جديد."
+        },
+        {
+         "line": "foreach ($user as $key => $value) {",
+         "explain": "بنلف على المفاتيح والقيم."
+        },
+        {
+         "line": "    if (is_array($value)) {",
+         "explain": "is_array بتفحص هل القيمة مصفوفة."
+        },
+        {
+         "line": "        $value = implode(\", \", $value);",
+         "explain": "لو مصفوفة بنحولها لنص قبل الطباعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    echo \"$key = $value\\n\";",
+         "explain": "بنطبع المفتاح والقيمة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"المفاتيح: \", implode(\", \", array_keys($user)), \"\\n\";",
+         "explain": "array_keys بترجع كل المفاتيح كمصفوفة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: يوسف\nالعمر: 19\nالمهارات: PHP, MySQL\nname = يوسف\nage = 19\nskills = PHP, MySQL\ncity = القاهرة\nالمفاتيح: name, age, skills, city"
       }
      ],
@@ -793,14 +1176,184 @@
        "title": "شروط",
        "language": "PHP",
        "code": "<?php\n$scores = [95, 82, 68, 45];\n\nforeach ($scores as $score) {\n    if ($score >= 90) {\n        $grade = \"ممتاز\";\n    } elseif ($score >= 75) {\n        $grade = \"جيد جدًا\";\n    } elseif ($score >= 50) {\n        $grade = \"ناجح\";\n    } else {\n        $grade = \"راسب\";\n    }\n    echo \"$score -> $grade\\n\";\n}\n\necho \"---\\n\";\necho 5 == \"5\" ? \"==\" : \"!=\", \"\\n\";\necho 5 === \"5\" ? \"===\" : \"!==\", \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$scores = [95, 82, 68, 45];",
+         "explain": "مصفوفة درجات."
+        },
+        {
+         "line": "foreach ($scores as $score) {",
+         "explain": "بنلف على الدرجات."
+        },
+        {
+         "line": "    if ($score >= 90) {",
+         "explain": "أول شرط."
+        },
+        {
+         "line": "        $grade = \"ممتاز\";",
+         "explain": "التقدير."
+        },
+        {
+         "line": "    } elseif ($score >= 75) {",
+         "explain": "elseif معناها (وإلا لو)، والشرط بيتفحص بس لو اللي قبله فشل."
+        },
+        {
+         "line": "        $grade = \"جيد جدًا\";",
+         "explain": "التقدير."
+        },
+        {
+         "line": "    } elseif ($score >= 50) {",
+         "explain": "شرط تالت."
+        },
+        {
+         "line": "        $grade = \"ناجح\";",
+         "explain": "التقدير."
+        },
+        {
+         "line": "    } else {",
+         "explain": "الحالة الأخيرة."
+        },
+        {
+         "line": "        $grade = \"راسب\";",
+         "explain": "التقدير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشروط."
+        },
+        {
+         "line": "    echo \"$score -> $grade\\n\";",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"---\\n\";",
+         "explain": "فاصل."
+        },
+        {
+         "line": "echo 5 == \"5\" ? \"==\" : \"!=\", \"\\n\";",
+         "explain": "== بتقارن القيمة بس بعد تحويل النوع، فالناتج ==."
+        },
+        {
+         "line": "echo 5 === \"5\" ? \"===\" : \"!==\", \"\\n\";",
+         "explain": "=== بتقارن القيمة والنوع مع بعض، فالناتج !==. القاعدة: استخدم === دايمًا."
+        }
+       ],
        "expected_result": "الناتج:\n95 -> ممتاز\n82 -> جيد جدًا\n68 -> ناجح\n45 -> راسب\n---\n==\n!=="
       },
       {
        "title": "match وحلقات",
        "language": "PHP",
        "code": "<?php\n$days = [1, 6, 9];\n\nforeach ($days as $d) {\n    $type = match (true) {\n        $d >= 1 && $d <= 5 => \"يوم دراسة\",\n        $d === 6 || $d === 7 => \"أجازة\",\n        default => \"مش يوم\",\n    };\n    echo \"$d: $type\\n\";\n}\n\nfor ($i = 1; $i <= 5; $i++) {\n    echo $i * 7, \" \";\n}\necho \"\\n\";\n\n$count = 3;\nwhile ($count > 0) {\n    echo \"باقي $count\\n\";\n    $count--;\n}\n\nfor ($i = 1; $i <= 10; $i++) {\n    if ($i % 2 !== 0) continue;\n    if ($i > 6) break;\n    echo $i, \" \";\n}\necho \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$days = [1, 6, 9];",
+         "explain": "أرقام أيام."
+        },
+        {
+         "line": "foreach ($days as $d) {",
+         "explain": "بنلف عليها."
+        },
+        {
+         "line": "    $type = match (true) {",
+         "explain": "match تعبير بيرجع قيمة. لما نمرر true، كل فرع فيه شرط كامل."
+        },
+        {
+         "line": "        $d >= 1 && $d <= 5 => \"يوم دراسة\",",
+         "explain": "&& معناها (و): الشرطين لازم يتحققوا."
+        },
+        {
+         "line": "        $d === 6 || $d === 7 => \"أجازة\",",
+         "explain": "|| معناها (أو): واحد منهم يكفي."
+        },
+        {
+         "line": "        default => \"مش يوم\",",
+         "explain": "default معناها (أي حالة تانية)."
+        },
+        {
+         "line": "    };",
+         "explain": "قفلنا match، والفاصلة المنقوطة لازمة لأن ده تعيين."
+        },
+        {
+         "line": "    echo \"$d: $type\\n\";",
+         "explain": "بنطبع التصنيف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "for ($i = 1; $i <= 5; $i++) {",
+         "explain": "حلقة for بتلات أجزاء: البداية، الشرط، والزيادة."
+        },
+        {
+         "line": "    echo $i * 7, \" \";",
+         "explain": "جدول ضرب 7."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"\\n\";",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "$count = 3;",
+         "explain": "عدّاد."
+        },
+        {
+         "line": "while ($count > 0) {",
+         "explain": "لف طول ما الشرط صح."
+        },
+        {
+         "line": "    echo \"باقي $count\\n\";",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "    $count--;",
+         "explain": "$count-- معناها (نقص واحد). من غيرها الحلقة مش هتخلص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "for ($i = 1; $i <= 10; $i++) {",
+         "explain": "حلقة تانية."
+        },
+        {
+         "line": "    if ($i % 2 !== 0) continue;",
+         "explain": "لو الرقم فردي بنقفز للدورة الجاية."
+        },
+        {
+         "line": "    if ($i > 6) break;",
+         "explain": "لو الرقم أكبر من 6 بنخرج خالص."
+        },
+        {
+         "line": "    echo $i, \" \";",
+         "explain": "بنطبع الأرقام الزوجية لحد 6."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"\\n\";",
+         "explain": "سطر جديد."
+        }
+       ],
        "expected_result": "الناتج:\n1: يوم دراسة\n6: أجازة\n9: مش يوم\n7 14 21 28 35 \nباقي 3\nباقي 2\nباقي 1\n2 4 6"
       }
      ],
@@ -1019,14 +1572,132 @@
        "title": "دوال أساسية",
        "language": "PHP",
        "code": "<?php\nfunction square(int $x): int {\n    return $x * $x;\n}\n\nfunction greet(string $name = \"زائر\"): string {\n    return \"أهلًا $name\";\n}\n\nfunction showInfo(string $name, int $age): void {\n    echo \"$name عنده $age سنة\\n\";\n}\n\necho square(5), \"\\n\";\necho greet(), \"\\n\";\necho greet(\"يوسف\"), \"\\n\";\nshowInfo(\"منى\", 22);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "function square(int $x): int {",
+         "explain": "function معناها (دالة). بنحدد نوع البارامتر int والنوع الراجع int."
+        },
+        {
+         "line": "    return $x * $x;",
+         "explain": "return بترجع الناتج."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function greet(string $name = \"زائر\"): string {",
+         "explain": "قيمة افتراضية للبارامتر. لو مبعتتهاش بتستخدمها."
+        },
+        {
+         "line": "    return \"أهلًا $name\";",
+         "explain": "بنرجع نص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function showInfo(string $name, int $age): void {",
+         "explain": "void معناها (الدالة مش بترجع قيمة)."
+        },
+        {
+         "line": "    echo \"$name عنده $age سنة\\n\";",
+         "explain": "بتطبع بس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "echo square(5), \"\\n\";",
+         "explain": "25."
+        },
+        {
+         "line": "echo greet(), \"\\n\";",
+         "explain": "أهلًا زائر."
+        },
+        {
+         "line": "echo greet(\"يوسف\"), \"\\n\";",
+         "explain": "بالاسم."
+        },
+        {
+         "line": "showInfo(\"منى\", 22);",
+         "explain": "بنستدعي دالة مش بترجع حاجة."
+        }
+       ],
        "expected_result": "الناتج:\n25\nأهلًا زائر\nأهلًا يوسف\nمنى عنده 22 سنة"
       },
       {
        "title": "دوال متقدمة",
        "language": "PHP",
        "code": "<?php\nfunction invoiceTotal(float $price, int $qty = 1, float $tax = 0.14): float {\n    return $price * $qty * (1 + $tax);\n}\n\necho invoiceTotal(100, 3), \"\\n\";\necho invoiceTotal(qty: 2, price: 50), \"\\n\";\necho invoiceTotal(100, 3, 0), \"\\n\";\n\n$double = fn($x) => $x * 2;\necho $double(21), \"\\n\";\n\nfunction average(int ...$nums): float {\n    if (count($nums) === 0) return 0.0;\n    return array_sum($nums) / count($nums);\n}\n\necho average(10, 20, 30), \"\\n\";\necho average(), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "function invoiceTotal(float $price, int $qty = 1, float $tax = 0.14): float {",
+         "explain": "دالة بثلاث بارامترات، اتنين بقيمة افتراضية."
+        },
+        {
+         "line": "    return $price * $qty * (1 + $tax);",
+         "explain": "الإجمالي بعد الضريبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "echo invoiceTotal(100, 3), \"\\n\";",
+         "explain": "بالترتيب، والضريبة بتاخد قيمتها الافتراضية."
+        },
+        {
+         "line": "echo invoiceTotal(qty: 2, price: 50), \"\\n\";",
+         "explain": "بارامترات مسمّاة: الترتيب مش مهم والقراءة أوضح."
+        },
+        {
+         "line": "echo invoiceTotal(100, 3, 0), \"\\n\";",
+         "explain": "بنلغي الضريبة بصفر."
+        },
+        {
+         "line": "$double = fn($x) => $x * 2;",
+         "explain": "fn معناها (دالة سهمية قصيرة). دي بتتخزن في متغير وبتستخدم كقيمة."
+        },
+        {
+         "line": "echo $double(21), \"\\n\";",
+         "explain": "42."
+        },
+        {
+         "line": "function average(int ...$nums): float {",
+         "explain": "... معناها (عدد غير محدد من القيم) وبتتجمع في مصفوفة اسمها nums."
+        },
+        {
+         "line": "    if (count($nums) === 0) return 0.0;",
+         "explain": "حماية من القسمة على صفر."
+        },
+        {
+         "line": "    return array_sum($nums) / count($nums);",
+         "explain": "array_sum بتجمع، والقسمة بترجع عشري."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "echo average(10, 20, 30), \"\\n\";",
+         "explain": "20."
+        },
+        {
+         "line": "echo average(), \"\\n\";",
+         "explain": "من غير قيم: 0."
+        }
+       ],
        "expected_result": "الناتج:\n342\n114\n300\n42\n20\n0"
       }
      ],
@@ -1290,14 +1961,124 @@
        "title": "فلترة وتحويل",
        "language": "PHP",
        "code": "<?php\n$nums = [5, 12, 7, 20, 3, 18];\n\necho \"الكل: \", implode(\", \", $nums), \"\\n\";\n$big = array_filter($nums, fn($n) => $n > 6);\necho \"أكبر من 6: \", implode(\", \", $big), \"\\n\";\n$even = array_filter($nums, fn($n) => $n % 2 === 0);\necho \"الزوجي: \", implode(\", \", array_values($even)), \"\\n\";\n\n$doubled = array_map(fn($n) => $n * 2, $nums);\necho \"الضعف: \", implode(\", \", $doubled), \"\\n\";\n\necho \"المجموع: \", array_sum($nums), \"\\n\";\necho \"المتوسط: \", array_sum($nums) / count($nums), \"\\n\";\necho \"المجموع بـreduce: \", array_reduce($nums, fn($c, $n) => $c + $n, 0), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$nums = [5, 12, 7, 20, 3, 18];",
+         "explain": "مصفوفة أرقام."
+        },
+        {
+         "line": "echo \"الكل: \", implode(\", \", $nums), \"\\n\";",
+         "explain": "implode بتربط العناصر بفاصلة للعرض."
+        },
+        {
+         "line": "$big = array_filter($nums, fn($n) => $n > 6);",
+         "explain": "array_filter بتمرر دالة فحص وترجع العناصر اللي بترجع true. fn دي دالة سهمية قصيرة."
+        },
+        {
+         "line": "echo \"أكبر من 6: \", implode(\", \", $big), \"\\n\";",
+         "explain": "بنطبع الناتج."
+        },
+        {
+         "line": "$even = array_filter($nums, fn($n) => $n % 2 === 0);",
+         "explain": "بنفلتر الزوجي، و === بتقارن القيمة والنوع."
+        },
+        {
+         "line": "echo \"الزوجي: \", implode(\", \", array_values($even)), \"\\n\";",
+         "explain": "array_filter بتحافظ على المفاتيح الأصلية، فـarray_values بترجع ترقيم متسلسل."
+        },
+        {
+         "line": "$doubled = array_map(fn($n) => $n * 2, $nums);",
+         "explain": "array_map بتحول كل عنصر وترجع مصفوفة جديدة بنفس الترتيب."
+        },
+        {
+         "line": "echo \"الضعف: \", implode(\", \", $doubled), \"\\n\";",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "echo \"المجموع: \", array_sum($nums), \"\\n\";",
+         "explain": "array_sum بتجمع الأرقام."
+        },
+        {
+         "line": "echo \"المتوسط: \", array_sum($nums) / count($nums), \"\\n\";",
+         "explain": "المجموع مقسوم على العدد."
+        },
+        {
+         "line": "echo \"المجموع بـreduce: \", array_reduce($nums, fn($c, $n) => $c + $n, 0), \"\\n\";",
+         "explain": "array_reduce بتدمج العناصر في قيمة واحدة. c الحصيلة و n العنصر، والصفر هي البداية."
+        }
+       ],
        "expected_result": "الناتج:\nالكل: 5, 12, 7, 20, 3, 18\nأكبر من 6: 12, 7, 20, 18\nالزوجي: 12, 20, 18\nالضعف: 10, 24, 14, 40, 6, 36\nالمجموع: 65\nالمتوسط: 10.833333333333\nالمجموع بـreduce: 65"
       },
       {
        "title": "ترتيب بجدول بيانات",
        "language": "PHP",
        "code": "<?php\n$students = [\n    [\"name\" => \"يوسف\", \"score\" => 88],\n    [\"name\" => \"علي\", \"score\" => 62],\n    [\"name\" => \"منى\", \"score\" => 95],\n];\n\necho \"الأسماء: \", implode(\", \", array_column($students, \"name\")), \"\\n\";\necho \"الدرجات: \", implode(\", \", array_column($students, \"score\")), \"\\n\";\necho \"المجموع: \", array_sum(array_column($students, \"score\")), \"\\n\";\n\nusort($students, fn($a, $b) => $b[\"score\"] <=> $a[\"score\"]);\nforeach ($students as $s) {\n    echo $s[\"name\"], \": \", $s[\"score\"], \"\\n\";\n}\n\n$names = array_column($students, \"name\", \"score\");\nprint_r($names);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$students = [",
+         "explain": "مصفوفة طلاب، وكل طالب مصفوفة بمفاتيح."
+        },
+        {
+         "line": "    [\"name\" => \"يوسف\", \"score\" => 88],",
+         "explain": "طالب أول."
+        },
+        {
+         "line": "    [\"name\" => \"علي\", \"score\" => 62],",
+         "explain": "طالب تاني."
+        },
+        {
+         "line": "    [\"name\" => \"منى\", \"score\" => 95],",
+         "explain": "طالب تالت."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا المصفوفة."
+        },
+        {
+         "line": "echo \"الأسماء: \", implode(\", \", array_column($students, \"name\")), \"\\n\";",
+         "explain": "array_column بتاخد عمود واحد من كل صف وترجعه مصفوفة."
+        },
+        {
+         "line": "echo \"الدرجات: \", implode(\", \", array_column($students, \"score\")), \"\\n\";",
+         "explain": "نفس الفكرة مع الدرجات."
+        },
+        {
+         "line": "echo \"المجموع: \", array_sum(array_column($students, \"score\")), \"\\n\";",
+         "explain": "بناخد الدرجات ونجمعها."
+        },
+        {
+         "line": "usort($students, fn($a, $b) => $b[\"score\"] <=> $a[\"score\"]);",
+         "explain": "usort بترتب بدالة مقارنة. <=> بتقارن بثلاث حالات (أصغر/يساوي/أكبر)، والترتيب هنا تنازلي."
+        },
+        {
+         "line": "foreach ($students as $s) {",
+         "explain": "بنلف على المرتب."
+        },
+        {
+         "line": "    echo $s[\"name\"], \": \", $s[\"score\"], \"\\n\";",
+         "explain": "بنطبع الاسم والدرجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$names = array_column($students, \"name\", \"score\");",
+         "explain": "البند التالت في array_column بيخلي الدرجة هي المفتاح والاسم هو القيمة."
+        },
+        {
+         "line": "print_r($names);",
+         "explain": "print_r بتطبع المصفوفة بشكل مفهوم للتطوير."
+        }
+       ],
        "expected_result": "الناتج:\nالأسماء: يوسف, علي, منى\nالدرجات: 88, 62, 95\nالمجموع: 245\nمنى: 95\nيوسف: 88\nعلي: 62\nArray\n(\n    [95] => منى\n    [88] => يوسف\n    [62] => علي\n)"
       }
      ],
@@ -1400,6 +2181,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
       }
      ]
     },
@@ -1447,14 +2233,156 @@
        "title": "جدول طلاب",
        "language": "PHP",
        "code": "<?php\n$classes = [\n    \"أ\" => [\n        [\"name\" => \"يوسف\", \"scores\" => [88, 92, 79]],\n        [\"name\" => \"علي\", \"scores\" => [62, 70, 58]],\n    ],\n    \"ب\" => [\n        [\"name\" => \"منى\", \"scores\" => [95, 98, 91]],\n    ],\n];\n\nforeach ($classes as $className => $students) {\n    echo \"مجموعة $className\\n\";\n    foreach ($students as $s) {\n        $avg = array_sum($s[\"scores\"]) / count($s[\"scores\"]);\n        echo \"  \", $s[\"name\"], \": \", number_format($avg, 1), \"\\n\";\n    }\n}\n\necho \"عدد الطلاب الكلي: \", count($classes[\"أ\"]) + count($classes[\"ب\"]), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$classes = [",
+         "explain": "مصفوفة فيها مجموعتين، وكل مجموعة فيها طلاب."
+        },
+        {
+         "line": "    \"أ\" => [",
+         "explain": "المجموعة أ."
+        },
+        {
+         "line": "        [\"name\" => \"يوسف\", \"scores\" => [88, 92, 79]],",
+         "explain": "طالب ودرجاته في مصفوفة جوه مصفوفة."
+        },
+        {
+         "line": "        [\"name\" => \"علي\", \"scores\" => [62, 70, 58]],",
+         "explain": "طالب تاني."
+        },
+        {
+         "line": "    ],",
+         "explain": "قفلنا المجموعة أ."
+        },
+        {
+         "line": "    \"ب\" => [",
+         "explain": "المجموعة ب."
+        },
+        {
+         "line": "        [\"name\" => \"منى\", \"scores\" => [95, 98, 91]],",
+         "explain": "طالبة واحدة."
+        },
+        {
+         "line": "    ],",
+         "explain": "قفلنا المجموعة ب."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا الكل."
+        },
+        {
+         "line": "foreach ($classes as $className => $students) {",
+         "explain": "بنلف على المجموعات: المفتاح اسم المجموعة والقيمة الطلاب."
+        },
+        {
+         "line": "    echo \"مجموعة $className\\n\";",
+         "explain": "بنطبع اسم المجموعة."
+        },
+        {
+         "line": "    foreach ($students as $s) {",
+         "explain": "حلقة داخلية على الطلاب."
+        },
+        {
+         "line": "        $avg = array_sum($s[\"scores\"]) / count($s[\"scores\"]);",
+         "explain": "المتوسط: مجموع الدرجات على عددها."
+        },
+        {
+         "line": "        echo \"  \", $s[\"name\"], \": \", number_format($avg, 1), \"\\n\";",
+         "explain": "المسافتين في الأول للعرض بس، و number_format بخانة عشرية واحدة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة الداخلية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة الخارجية."
+        },
+        {
+         "line": "echo \"عدد الطلاب الكلي: \", count($classes[\"أ\"]) + count($classes[\"ب\"]), \"\\n\";",
+         "explain": "count بترجع عدد عناصر كل مجموعة، وبنطرح مجموعهم."
+        }
+       ],
        "expected_result": "الناتج:\nمجموعة أ\n  يوسف: 86.3\n  علي: 63.3\nمجموعة ب\n  منى: 94.7\nعدد الطلاب الكلي: 3"
       },
       {
        "title": "تجميع وحساب",
        "language": "PHP",
        "code": "<?php\n$orders = [\n    [\"item\" => \"كتاب\", \"amount\" => 100, \"category\" => \"تعليم\"],\n    [\"item\" => \"كورس\", \"amount\" => 200, \"category\" => \"تعليم\"],\n    [\"item\" => \"نت\", \"amount\" => 400, \"category\" => \"فواتير\"],\n];\n\n$byCategory = [];\nforeach ($orders as $o) {\n    $cat = $o[\"category\"];\n    $byCategory[$cat] = ($byCategory[$cat] ?? 0) + $o[\"amount\"];\n}\n\nforeach ($byCategory as $cat => $total) {\n    echo \"$cat: $total\\n\";\n}\n\narsort($byCategory);\necho \"أعلى تصنيف: \", array_key_first($byCategory), \"\\n\";\necho \"الإجمالي: \", array_sum(array_column($orders, \"amount\")), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$orders = [",
+         "explain": "مصفوفة طلبات."
+        },
+        {
+         "line": "    [\"item\" => \"كتاب\", \"amount\" => 100, \"category\" => \"تعليم\"],",
+         "explain": "طلب أول."
+        },
+        {
+         "line": "    [\"item\" => \"كورس\", \"amount\" => 200, \"category\" => \"تعليم\"],",
+         "explain": "طلب تاني بنفس التصنيف."
+        },
+        {
+         "line": "    [\"item\" => \"نت\", \"amount\" => 400, \"category\" => \"فواتير\"],",
+         "explain": "طلب بتصنيف تاني."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا."
+        },
+        {
+         "line": "$byCategory = [];",
+         "explain": "مصفوفة فاضية للتجميع."
+        },
+        {
+         "line": "foreach ($orders as $o) {",
+         "explain": "بنلف على الطلبات."
+        },
+        {
+         "line": "    $cat = $o[\"category\"];",
+         "explain": "بناخد التصنيف."
+        },
+        {
+         "line": "    $byCategory[$cat] = ($byCategory[$cat] ?? 0) + $o[\"amount\"];",
+         "explain": "لو المفتاح مش موجود ?? بترجع صفر، وبعدين بنضيف المبلغ. دي طريقة التجميع المعتادة في PHP."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "foreach ($byCategory as $cat => $total) {",
+         "explain": "بنلف على الناتج."
+        },
+        {
+         "line": "    echo \"$cat: $total\\n\";",
+         "explain": "بنطبع كل تصنيف وإجماليه."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "arsort($byCategory);",
+         "explain": "arsort بترتب تنازلي حسب القيمة وتحافظ على المفاتيح."
+        },
+        {
+         "line": "echo \"أعلى تصنيف: \", array_key_first($byCategory), \"\\n\";",
+         "explain": "array_key_first بترجع أول مفتاح بعد الترتيب، يعني الأعلى."
+        },
+        {
+         "line": "echo \"الإجمالي: \", array_sum(array_column($orders, \"amount\")), \"\\n\";",
+         "explain": "مجموع كل المبالغ."
+        }
+       ],
        "expected_result": "الناتج:\nتعليم: 300\nفواتير: 400\nأعلى تصنيف: فواتير\nالإجمالي: 700"
       }
      ],
@@ -1608,14 +2536,144 @@
        "title": "تشفير وفك",
        "language": "PHP",
        "code": "<?php\n$data = [\n    \"name\" => \"يوسف\",\n    \"age\" => 19,\n    \"skills\" => [\"PHP\", \"MySQL\"],\n    \"active\" => true,\n];\n\n$json = json_encode($data);\necho $json, \"\\n\";\necho \"الطول: \", strlen($json), \"\\n\";\n\n$pretty = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);\necho $pretty, \"\\n\";\n\n$back = json_decode($json, true);\necho \"الاسم: \", $back[\"name\"], \"\\n\";\necho \"المهارات: \", implode(\", \", $back[\"skills\"]), \"\\n\";\necho \"عدد المهارات: \", count($back[\"skills\"]), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$data = [",
+         "explain": "مصفوفة بيانات."
+        },
+        {
+         "line": "    \"name\" => \"يوسف\",",
+         "explain": "نص."
+        },
+        {
+         "line": "    \"age\" => 19,",
+         "explain": "عدد."
+        },
+        {
+         "line": "    \"skills\" => [\"PHP\", \"MySQL\"],",
+         "explain": "مصفوفة جوه المصفوفة."
+        },
+        {
+         "line": "    \"active\" => true,",
+         "explain": "قيمة منطقية."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا."
+        },
+        {
+         "line": "$json = json_encode($data);",
+         "explain": "json_encode بتحول المصفوفة لنص JSON جاهز للتخزين أو الإرسال."
+        },
+        {
+         "line": "echo $json, \"\\n\";",
+         "explain": "بنطبع النص."
+        },
+        {
+         "line": "echo \"الطول: \", strlen($json), \"\\n\";",
+         "explain": "طول النص."
+        },
+        {
+         "line": "$pretty = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE);",
+         "explain": "JSON_PRETTY_PRINT بتنسق النص بسطور، و JSON_UNESCAPED_UNICODE بتخلي العربي يظهر زي ما هو بدل رموز."
+        },
+        {
+         "line": "echo $pretty, \"\\n\";",
+         "explain": "بنطبع الشكل المنسق."
+        },
+        {
+         "line": "$back = json_decode($json, true);",
+         "explain": "json_decode بترجع البيانات. البند true معناها (رجعها مصفوفة مش كائن)."
+        },
+        {
+         "line": "echo \"الاسم: \", $back[\"name\"], \"\\n\";",
+         "explain": "بنقرا القيمة."
+        },
+        {
+         "line": "echo \"المهارات: \", implode(\", \", $back[\"skills\"]), \"\\n\";",
+         "explain": "المصفوفة الداخلية رجعت مصفوفة."
+        },
+        {
+         "line": "echo \"عدد المهارات: \", count($back[\"skills\"]), \"\\n\";",
+         "explain": "عددها."
+        }
+       ],
        "expected_result": "الناتج:\n{\"name\":\"\\u064a\\u0648\\u0633\\u0641\",\"age\":19,\"skills\":[\"PHP\",\"MySQL\"],\"active\":true}\nالطول: 83\n{\n    \"name\": \"يوسف\",\n    \"age\": 19,\n    \"skills\": [\n        \"PHP\",\n        \"MySQL\"\n    ],\n    \"active\": true\n}\nالاسم: يوسف\nالمهارات: PHP, MySQL\nعدد المهارات: 2"
       },
       {
        "title": "API بسيط",
        "language": "PHP",
        "code": "<?php\n$rows = [\n    [\"id\" => 1, \"title\" => \"المتغيرات\", \"minutes\" => 25],\n    [\"id\" => 2, \"title\" => \"الدوال\", \"minutes\" => 30],\n];\n\n$response = [\n    \"ok\" => true,\n    \"count\" => count($rows),\n    \"total_minutes\" => array_sum(array_column($rows, \"minutes\")),\n    \"data\" => $rows,\n];\n\necho json_encode($response, JSON_UNESCAPED_UNICODE), \"\\n\";\n\n$bad = \"{invalid json\";\n$parsed = json_decode($bad, true);\necho \"نتيجة التحليل: \", var_export($parsed, true), \"\\n\";\necho \"الخطأ: \", json_last_error_msg(), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$rows = [",
+         "explain": "بيانات على شكل صفوف."
+        },
+        {
+         "line": "    [\"id\" => 1, \"title\" => \"المتغيرات\", \"minutes\" => 25],",
+         "explain": "درس أول."
+        },
+        {
+         "line": "    [\"id\" => 2, \"title\" => \"الدوال\", \"minutes\" => 30],",
+         "explain": "درس تاني."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا."
+        },
+        {
+         "line": "$response = [",
+         "explain": "بنبني رد API."
+        },
+        {
+         "line": "    \"ok\" => true,",
+         "explain": "حالة النجاح."
+        },
+        {
+         "line": "    \"count\" => count($rows),",
+         "explain": "عدد العناصر."
+        },
+        {
+         "line": "    \"total_minutes\" => array_sum(array_column($rows, \"minutes\")),",
+         "explain": "المجموع المحسوب."
+        },
+        {
+         "line": "    \"data\" => $rows,",
+         "explain": "البيانات نفسها."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا الرد."
+        },
+        {
+         "line": "echo json_encode($response, JSON_UNESCAPED_UNICODE), \"\\n\";",
+         "explain": "بنحول الرد لنص JSON فيه عربي مقروء."
+        },
+        {
+         "line": "$bad = \"{invalid json\";",
+         "explain": "نص مش JSON سليم."
+        },
+        {
+         "line": "$parsed = json_decode($bad, true);",
+         "explain": "بترجع null لأن التحليل فشل."
+        },
+        {
+         "line": "echo \"نتيجة التحليل: \", var_export($parsed, true), \"\\n\";",
+         "explain": "var_export بتطبع التمثيل البرمجي للقيمة، وهنا null."
+        },
+        {
+         "line": "echo \"الخطأ: \", json_last_error_msg(), \"\\n\";",
+         "explain": "json_last_error_msg بتقول سبب آخر خطأ في JSON."
+        }
+       ],
        "expected_result": "الناتج:\n{\"ok\":true,\"count\":2,\"total_minutes\":55,\"data\":[{\"id\":1,\"title\":\"المتغيرات\",\"minutes\":25},{\"id\":2,\"title\":\"الدوال\",\"minutes\":30}]}\nنتيجة التحليل: NULL\nالخطأ: Syntax error"
       }
      ],
@@ -1700,6 +2758,16 @@
        "meaning": "معناها: العدد، عدد العناصر."
       },
       {
+       "term": "echo",
+       "read": "إِيكُو",
+       "meaning": "معناها: اطبع (في PHP)."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
@@ -1764,14 +2832,104 @@
        "title": "تحقق واستخراج",
        "language": "PHP",
        "code": "<?php\n$emails = [\"a@b.com\", \"غلط\", \"user.name@site.co\", \"x@y\"];\nforeach ($emails as $e) {\n    $ok = preg_match(\"/^[\\w.+-]+@[\\w-]+\\.[\\w.]+$/\", $e);\n    echo $e, \": \", $ok ? \"صح\" : \"غلط\", \"\\n\";\n}\n\n$text = \"الطلب 12 فيه 3 منتجات بسعر 250\";\npreg_match_all(\"/\\d+/\", $text, $m);\necho \"الأرقام: \", implode(\", \", $m[0]), \"\\n\";\n\n$clean = preg_replace(\"/\\s+/u\", \" \", \"  يوسف   بيتعلم   PHP \");\necho \"[\", trim($clean), \"]\\n\";\n\nprint_r(preg_split(\"/[ ,]+/u\", \"أ,ب ج  د\"));",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$emails = [\"a@b.com\", \"غلط\", \"user.name@site.co\", \"x@y\"];",
+         "explain": "قيم للتجربة."
+        },
+        {
+         "line": "foreach ($emails as $e) {",
+         "explain": "بنلف عليها."
+        },
+        {
+         "line": "    $ok = preg_match(\"/^[\\w.+-]+@[\\w-]+\\.[\\w.]+$/\", $e);",
+         "explain": "preg_match بترجع 1 لو النمط اتطابق. الرموز بين الأقواس المربعة معناها (أي حرف من دول)، و + معناها (واحد أو أكتر)."
+        },
+        {
+         "line": "    echo $e, \": \", $ok ? \"صح\" : \"غلط\", \"\\n\";",
+         "explain": "بنطبع الحكم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$text = \"الطلب 12 فيه 3 منتجات بسعر 250\";",
+         "explain": "نص فيه أرقام."
+        },
+        {
+         "line": "preg_match_all(\"/\\d+/\", $text, $m);",
+         "explain": "preg_match_all بترجع كل المطابقات. \\d معناها (أي رقم) و + معناها (رقم أو أكتر). النتائج بتتخزن في m."
+        },
+        {
+         "line": "echo \"الأرقام: \", implode(\", \", $m[0]), \"\\n\";",
+         "explain": "m[0] فيه المطابقات كاملة."
+        },
+        {
+         "line": "$clean = preg_replace(\"/\\s+/u\", \" \", \"  يوسف   بيتعلم   PHP \");",
+         "explain": "preg_replace بتستبدل كل المسافات المتكررة بمسافة واحدة. حرف u معناه (تعامل مع النص كـUTF-8) وده مهم للعربي."
+        },
+        {
+         "line": "echo \"[\", trim($clean), \"]\\n\";",
+         "explain": "trim بتشيل المسافات من الطرفين، والقوسين للتوضيح."
+        },
+        {
+         "line": "print_r(preg_split(\"/[ ,]+/u\", \"أ,ب ج  د\"));",
+         "explain": "preg_split بتقسم النص عند أي فاصلة أو مسافة."
+        }
+       ],
        "expected_result": "الناتج:\na@b.com: صح\nغلط: غلط\nuser.name@site.co: صح\nx@y: غلط\nالأرقام: 12, 3, 250\n[يوسف بيتعلم PHP]\nArray\n(\n    [0] => أ\n    [1] => ب\n    [2] => ج\n    [3] => د\n)"
       },
       {
        "title": "استبدال وتنظيف",
        "language": "PHP",
        "code": "<?php\n$phone = \"+20 100 123 4567\";\n$digits = preg_replace(\"/\\D/\", \"\", $phone);\necho \"الأرقام: $digits\\n\";\n\n$text = \"كلمة سر كلمة\";\necho preg_replace(\"/كلمة/u\", \"***\", $text), \"\\n\";\n\n$html = \"<b>يوسف</b> <script>alert(1)</script>\";\necho strip_tags($html), \"\\n\";\n\necho htmlspecialchars(\"<b>نص</b>\", ENT_QUOTES, \"UTF-8\"), \"\\n\";\n\necho \"عدد الكلمات: \", str_word_count(\"hello world php\"), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$phone = \"+20 100 123 4567\";",
+         "explain": "رقم فيه مسافات وعلامة زائد."
+        },
+        {
+         "line": "$digits = preg_replace(\"/\\D/\", \"\", $phone);",
+         "explain": "\\D معناها (أي حاجة مش رقم)، فبنشيل كل حاجة غير الأرقام."
+        },
+        {
+         "line": "echo \"الأرقام: $digits\\n\";",
+         "explain": "الناتج 201001234567."
+        },
+        {
+         "line": "$text = \"كلمة سر كلمة\";",
+         "explain": "نص فيه كلمة متكررة."
+        },
+        {
+         "line": "echo preg_replace(\"/كلمة/u\", \"***\", $text), \"\\n\";",
+         "explain": "بنستبدل كل ظهور للكلمة. حرف u مهم عشان العربي."
+        },
+        {
+         "line": "$html = \"<b>يوسف</b> <script>alert(1)</script>\";",
+         "explain": "نص فيه وسوم HTML وكود خطير."
+        },
+        {
+         "line": "echo strip_tags($html), \"\\n\";",
+         "explain": "strip_tags بتشيل كل الوسوم، فبيفضل النص بس. ده أساسي قبل عرض أي مدخلات من المستخدم."
+        },
+        {
+         "line": "echo htmlspecialchars(\"<b>نص</b>\", ENT_QUOTES, \"UTF-8\"), \"\\n\";",
+         "explain": "htmlspecialchars بتحول الرموز الخاصة لنصوص آمنة، و ENT_QUOTES بتشمل علامات التنصيص المفردة."
+        },
+        {
+         "line": "echo \"عدد الكلمات: \", str_word_count(\"hello world php\"), \"\\n\";",
+         "explain": "str_word_count بتعد الكلمات الإنجليزية، ومابتشتغلش مع العربي."
+        }
+       ],
        "expected_result": "الناتج:\nالأرقام: 201001234567\n*** سر ***\nيوسف alert(1)\n&lt;b&gt;نص&lt;/b&gt;\nعدد الكلمات: 3"
       }
      ],
@@ -1915,14 +3073,124 @@
        "title": "تواريخ",
        "language": "PHP",
        "code": "<?php\ndate_default_timezone_set(\"Africa/Cairo\");\n\n$start = new DateTime(\"2026-12-05\");\n$exam = new DateTime(\"2026-12-20\");\n\necho \"البداية: \", $start->format(\"Y-m-d\"), \"\\n\";\necho \"الامتحان: \", $exam->format(\"Y-m-d l\"), \"\\n\";\n\n$diff = $start->diff($exam);\necho \"باقي \", $diff->days, \" يوم\\n\";\n\n$week = new DateInterval(\"P7D\");\n$start->add($week);\necho \"بعد أسبوع: \", $start->format(\"Y-m-d\"), \"\\n\";\n\necho \"اليوم: \", date(\"Y-m-d\"), \"\\n\";\necho \"بعد 3 أيام: \", date(\"Y-m-d\", strtotime(\"+3 days\")), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "date_default_timezone_set(\"Africa/Cairo\");",
+         "explain": "بنحدد المنطقة الزمنية عشان كل التواريخ تتحسب بتوقيت مصر."
+        },
+        {
+         "line": "$start = new DateTime(\"2026-12-05\");",
+         "explain": "DateTime كلاس جاهز للتواريخ. new معناها (اعمل كائن جديد)."
+        },
+        {
+         "line": "$exam = new DateTime(\"2026-12-20\");",
+         "explain": "تاريخ تاني."
+        },
+        {
+         "line": "echo \"البداية: \", $start->format(\"Y-m-d\"), \"\\n\";",
+         "explain": "format بتحول التاريخ لنص. Y السنة، m الشهر، d اليوم. السهم -> معناه (استدعاء دالة على الكائن)."
+        },
+        {
+         "line": "echo \"الامتحان: \", $exam->format(\"Y-m-d l\"), \"\\n\";",
+         "explain": "l بترجع اسم اليوم بالأسبوع بالإنجليزي."
+        },
+        {
+         "line": "$diff = $start->diff($exam);",
+         "explain": "diff بترجع الفرق كـDateInterval."
+        },
+        {
+         "line": "echo \"باقي \", $diff->days, \" يوم\\n\";",
+         "explain": "days عدد الأيام الكامل."
+        },
+        {
+         "line": "$week = new DateInterval(\"P7D\");",
+         "explain": "DateInterval بتمثل مدة: P7D معناها (7 أيام)."
+        },
+        {
+         "line": "$start->add($week);",
+         "explain": "add بتعدل الكائن نفسه للأمام."
+        },
+        {
+         "line": "echo \"بعد أسبوع: \", $start->format(\"Y-m-d\"), \"\\n\";",
+         "explain": "بنطبع التاريخ الجديد."
+        },
+        {
+         "line": "echo \"اليوم: \", date(\"Y-m-d\"), \"\\n\";",
+         "explain": "date بتاخد الوقت الحالي وتنسقه."
+        },
+        {
+         "line": "echo \"بعد 3 أيام: \", date(\"Y-m-d\", strtotime(\"+3 days\")), \"\\n\";",
+         "explain": "strtotime بتحول نص وصفي لتوقيت يونكس، و date بتنسقه."
+        }
+       ],
        "expected_result": "الناتج:\nالبداية: 2026-12-05\nالامتحان: 2026-12-20 Sunday\nباقي 15 يوم\nبعد أسبوع: 2026-12-12\nاليوم: 2026-12-05\nبعد 3 أيام: 2026-12-08"
       },
       {
        "title": "حسابات زمنية",
        "language": "PHP",
        "code": "<?php\n$created = new DateTime(\"2026-11-01 10:30:00\");\n$now = new DateTime(\"2026-12-05 09:00:00\");\n\n$age = $created->diff($now);\necho \"منذ \", $age->days, \" يوم و \", $age->h, \" ساعة\\n\";\n\n$minutes = 135;\n$h = intdiv($minutes, 60);\n$m = $minutes % 60;\necho \"$minutes دقيقة = {$h}س {$m}د\\n\";\n\n$ts = strtotime(\"2026-12-05 08:00:00\");\necho \"توقيت يونكس: $ts\\n\";\necho \"بصيغة مقروءة: \", date(\"D, d M Y H:i\", $ts), \"\\n\";\n\n$deadline = (new DateTime(\"2026-12-31\"))->diff(new DateTime(\"2026-12-05\"));\necho \"باقي على آخر السنة: \", $deadline->days, \" يوم\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$created = new DateTime(\"2026-11-01 10:30:00\");",
+         "explain": "تاريخ ووقت الإنشاء."
+        },
+        {
+         "line": "$now = new DateTime(\"2026-12-05 09:00:00\");",
+         "explain": "تاريخ ووقت لاحق."
+        },
+        {
+         "line": "$age = $created->diff($now);",
+         "explain": "الفرق بينهم."
+        },
+        {
+         "line": "echo \"منذ \", $age->days, \" يوم و \", $age->h, \" ساعة\\n\";",
+         "explain": "days عدد الأيام الكاملة، و h الساعات المتبقية بعد الأيام."
+        },
+        {
+         "line": "$minutes = 135;",
+         "explain": "عدد دقائق."
+        },
+        {
+         "line": "$h = intdiv($minutes, 60);",
+         "explain": "intdiv قسمة صحيحة: 2."
+        },
+        {
+         "line": "$m = $minutes % 60;",
+         "explain": "% باقي القسمة: 15."
+        },
+        {
+         "line": "echo \"$minutes دقيقة = {$h}س {$m}د\\n\";",
+         "explain": "الأقواس المعقوفة بتحوط المتغير جوه النص عشان يبان منفصل عن اللي بعده."
+        },
+        {
+         "line": "$ts = strtotime(\"2026-12-05 08:00:00\");",
+         "explain": "strtotime بترجع توقيت يونكس: عدد الثواني من 1970."
+        },
+        {
+         "line": "echo \"توقيت يونكس: $ts\\n\";",
+         "explain": "بنطبع الرقم."
+        },
+        {
+         "line": "echo \"بصيغة مقروءة: \", date(\"D, d M Y H:i\", $ts), \"\\n\";",
+         "explain": "بننسقه للقراءة: اسم اليوم، التاريخ، الشهر، السنة، الساعة والدقيقة."
+        },
+        {
+         "line": "$deadline = (new DateTime(\"2026-12-31\"))->diff(new DateTime(\"2026-12-05\"));",
+         "explain": "بنعمل كائن ونستدعي عليه مباشرة بالأقواس."
+        },
+        {
+         "line": "echo \"باقي على آخر السنة: \", $deadline->days, \" يوم\\n\";",
+         "explain": "عدد الأيام الباقية."
+        }
+       ],
        "expected_result": "الناتج:\nمنذ 33 يوم و 22 ساعة\n135 دقيقة = 2س 15د\nتوقيت يونكس: 1796457600\nبصيغة مقروءة: Sat, 05 Dec 2026 08:00\nباقي على آخر السنة: 26 يوم"
       }
      ],
@@ -2017,6 +3285,11 @@
        "meaning": "تاريخ ووقت (في C#)."
       },
       {
+       "term": "echo",
+       "read": "إِيكُو",
+       "meaning": "معناها: اطبع (في PHP)."
+      },
+      {
        "term": "new",
        "read": "نْيُو",
        "meaning": "معناها: جديد. بتنشئ كائن جديد من الكلاس."
@@ -2076,14 +3349,208 @@
        "title": "تحويل آمن",
        "language": "PHP",
        "code": "<?php\nfunction toIntOrNull(string $text): ?int {\n    try {\n        if (!is_numeric($text)) {\n            throw new InvalidArgumentException(\"مش رقم: $text\");\n        }\n        return (int)$text;\n    } catch (InvalidArgumentException $e) {\n        echo \"خطأ: \", $e->getMessage(), \"\\n\";\n        return null;\n    } finally {\n        echo \"خلصنا المحاولة\\n\";\n    }\n}\n\necho var_export(toIntOrNull(\"42\"), true), \"\\n\";\necho var_export(toIntOrNull(\"abc\"), true), \"\\n\";\n\n$sum = 0;\nforeach ([\"10\", \"x\", \"20\"] as $v) {\n    $sum += toIntOrNull($v) ?? 0;\n}\necho \"المجموع: $sum\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "function toIntOrNull(string $text): ?int {",
+         "explain": "الدالة بترجع عدد صحيح أو null. علامة ? قبل النوع معناها (ممكن null)."
+        },
+        {
+         "line": "    try {",
+         "explain": "بنحاول الكود اللي ممكن يفشل."
+        },
+        {
+         "line": "        if (!is_numeric($text)) {",
+         "explain": "is_numeric بتفحص هل النص رقم. علامة ! معناها النفي."
+        },
+        {
+         "line": "            throw new InvalidArgumentException(\"مش رقم: $text\");",
+         "explain": "throw معناها (ارمي استثناء). بنستخدم نوع استثناء واضح المعنى."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        return (int)$text;",
+         "explain": "(int) بتحول النص لعدد صحيح."
+        },
+        {
+         "line": "    } catch (InvalidArgumentException $e) {",
+         "explain": "بنمسك النوع ده بالتحديد في المتغير e."
+        },
+        {
+         "line": "        echo \"خطأ: \", $e->getMessage(), \"\\n\";",
+         "explain": "getMessage بترجع نص الخطأ."
+        },
+        {
+         "line": "        return null;",
+         "explain": "بنرجع null بدل ما البرنامج يقع."
+        },
+        {
+         "line": "    } finally {",
+         "explain": "finally بيتنفذ في كل الحالات."
+        },
+        {
+         "line": "        echo \"خلصنا المحاولة\\n\";",
+         "explain": "بنطبع إن المحاولة خلصت."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "echo var_export(toIntOrNull(\"42\"), true), \"\\n\";",
+         "explain": "var_export بتطبع القيمة بشكل برمجي واضح: 42."
+        },
+        {
+         "line": "echo var_export(toIntOrNull(\"abc\"), true), \"\\n\";",
+         "explain": "هنا null."
+        },
+        {
+         "line": "$sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "foreach ([\"10\", \"x\", \"20\"] as $v) {",
+         "explain": "بنلف على مدخلات مختلطة."
+        },
+        {
+         "line": "    $sum += toIntOrNull($v) ?? 0;",
+         "explain": "?? معناها (لو النتيجة null استخدم صفر). البرنامج بيكمل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"المجموع: $sum\\n\";",
+         "explain": "الناتج 30."
+        }
+       ],
        "expected_result": "الناتج:\nخلصنا المحاولة\n42\nخطأ: مش رقم: abc\nخلصنا المحاولة\nNULL\nخلصنا المحاولة\nخطأ: مش رقم: x\nخلصنا المحاولة\nخلصنا المحاولة\nالمجموع: 30"
       },
       {
        "title": "استثناء خاص",
        "language": "PHP",
        "code": "<?php\nclass InsufficientFunds extends Exception {}\n\nclass Account {\n    public function __construct(private float $balance) {}\n\n    public function withdraw(float $amount): void {\n        if ($amount <= 0) {\n            throw new InvalidArgumentException(\"المبلغ لازم يكون موجب\");\n        }\n        if ($amount > $this->balance) {\n            throw new InsufficientFunds(\"الرصيد مش كافي: {$this->balance}\");\n        }\n        $this->balance -= $amount;\n        echo \"تم السحب $amount، الباقي {$this->balance}\\n\";\n    }\n}\n\n$acc = new Account(500);\n$acc->withdraw(200);\ntry {\n    $acc->withdraw(1000);\n} catch (InsufficientFunds $e) {\n    echo \"فشل: \", $e->getMessage(), \"\\n\";\n}\ntry {\n    $acc->withdraw(-5);\n} catch (InvalidArgumentException $e) {\n    echo \"فشل: \", $e->getMessage(), \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class InsufficientFunds extends Exception {}",
+         "explain": "بنعمل نوع استثناء خاص بينا بوراثة Exception. ده بيخلي الأخطاء أوضح في القراءة."
+        },
+        {
+         "line": "class Account {",
+         "explain": "كلاس حساب."
+        },
+        {
+         "line": "    public function __construct(private float $balance) {}",
+         "explain": "constructor promotion: البارامتر بيتحول لخاصية private تلقائيًا."
+        },
+        {
+         "line": "    public function withdraw(float $amount): void {",
+         "explain": "دالة السحب."
+        },
+        {
+         "line": "        if ($amount <= 0) {",
+         "explain": "فحص المبلغ."
+        },
+        {
+         "line": "            throw new InvalidArgumentException(\"المبلغ لازم يكون موجب\");",
+         "explain": "مبلغ غير منطقي: استثناء."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        if ($amount > $this->balance) {",
+         "explain": "$this معناها (الكائن نفسه). بنقرا الرصيد."
+        },
+        {
+         "line": "            throw new InsufficientFunds(\"الرصيد مش كافي: {$this->balance}\");",
+         "explain": "استثناء خاص واضح المعنى."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        $this->balance -= $amount;",
+         "explain": "بنخصم."
+        },
+        {
+         "line": "        echo \"تم السحب $amount، الباقي {$this->balance}\\n\";",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$acc = new Account(500);",
+         "explain": "بنعمل حساب."
+        },
+        {
+         "line": "$acc->withdraw(200);",
+         "explain": "سحب ناجح."
+        },
+        {
+         "line": "try {",
+         "explain": "بنحاول عملية هتفشل."
+        },
+        {
+         "line": "    $acc->withdraw(1000);",
+         "explain": "أكبر من الرصيد."
+        },
+        {
+         "line": "} catch (InsufficientFunds $e) {",
+         "explain": "بنمسك النوع الخاص."
+        },
+        {
+         "line": "    echo \"فشل: \", $e->getMessage(), \"\\n\";",
+         "explain": "بنطبع السبب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "try {",
+         "explain": "محاولة تانية."
+        },
+        {
+         "line": "    $acc->withdraw(-5);",
+         "explain": "مبلغ سالب."
+        },
+        {
+         "line": "} catch (InvalidArgumentException $e) {",
+         "explain": "بنمسك نوع تاني."
+        },
+        {
+         "line": "    echo \"فشل: \", $e->getMessage(), \"\\n\";",
+         "explain": "بنطبع السبب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا catch."
+        }
+       ],
        "expected_result": "الناتج:\nWarning: Undefined variable $amount، in /box/script.php on line 15\nتم السحب  الباقي 300\nفشل: الرصيد مش كافي: 300\nفشل: المبلغ لازم يكون موجب"
       }
      ],
@@ -2343,14 +3810,200 @@
        "title": "أول كلاس",
        "language": "PHP",
        "code": "<?php\nclass Student {\n    public string $name;\n    public int $score;\n\n    public function __construct(string $name, int $score) {\n        $this->name = $name;\n        $this->score = $score;\n    }\n\n    public function grade(): string {\n        return match (true) {\n            $this->score >= 90 => \"ممتاز\",\n            $this->score >= 75 => \"جيد جدًا\",\n            $this->score >= 50 => \"ناجح\",\n            default => \"راسب\",\n        };\n    }\n\n    public function info(): string {\n        return \"{$this->name}: {$this->score} ({$this->grade()})\";\n    }\n}\n\n$s1 = new Student(\"يوسف\", 88);\n$s2 = new Student(\"علي\", 45);\necho $s1->info(), \"\\n\";\necho $s2->info(), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class Student {",
+         "explain": "تعريف كلاس."
+        },
+        {
+         "line": "    public string $name;",
+         "explain": "خاصية عامة: ممكن تتقرا وتتعدل من بره."
+        },
+        {
+         "line": "    public int $score;",
+         "explain": "خاصية تانية."
+        },
+        {
+         "line": "    public function __construct(string $name, int $score) {",
+         "explain": "__construct اسم ثابت للـconstructor في PHP: بيتنفذ أول ما نعمل كائن."
+        },
+        {
+         "line": "        $this->name = $name;",
+         "explain": "$this->name معناها (خاصية الكائن)، و $name البارامتر اللي جاي."
+        },
+        {
+         "line": "        $this->score = $score;",
+         "explain": "نفس الفكرة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الـconstructor."
+        },
+        {
+         "line": "    public function grade(): string {",
+         "explain": "دالة جوه الكلاس."
+        },
+        {
+         "line": "        return match (true) {",
+         "explain": "match تعبير بيرجع قيمة."
+        },
+        {
+         "line": "            $this->score >= 90 => \"ممتاز\",",
+         "explain": "أول حالة."
+        },
+        {
+         "line": "            $this->score >= 75 => \"جيد جدًا\",",
+         "explain": "التانية."
+        },
+        {
+         "line": "            $this->score >= 50 => \"ناجح\",",
+         "explain": "التالتة."
+        },
+        {
+         "line": "            default => \"راسب\",",
+         "explain": "الأخيرة."
+        },
+        {
+         "line": "        };",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function info(): string {",
+         "explain": "دالة بترجع نص."
+        },
+        {
+         "line": "        return \"{$this->name}: {$this->score} ({$this->grade()})\";",
+         "explain": "الأقواس المعقوفة ضرورية هنا عشان PHP تعرف تقرا الخاصية جوه النص."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$s1 = new Student(\"يوسف\", 88);",
+         "explain": "بنعمل كائن."
+        },
+        {
+         "line": "$s2 = new Student(\"علي\", 45);",
+         "explain": "كائن تاني مستقل."
+        },
+        {
+         "line": "echo $s1->info(), \"\\n\";",
+         "explain": "بنستدعي دالة على الكائن بالسهم."
+        },
+        {
+         "line": "echo $s2->info(), \"\\n\";",
+         "explain": "الكائن التاني."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف: 88 (جيد جدًا)\nعلي: 45 (راسب)"
       },
       {
        "title": "قائمة كائنات",
        "language": "PHP",
        "code": "<?php\nclass Product {\n    public function __construct(\n        public string $name,\n        public float $price,\n        public int $qty = 1\n    ) {}\n\n    public function total(): float {\n        return $this->price * $this->qty;\n    }\n}\n\n$cart = [\n    new Product(\"كيبورد\", 250, 2),\n    new Product(\"ماوس\", 120.5),\n    new Product(\"شاشة\", 1800),\n];\n\n$sum = 0;\nforeach ($cart as $p) {\n    echo $p->name, \" x\", $p->qty, \" = \", number_format($p->total(), 2), \"\\n\";\n    $sum += $p->total();\n}\necho \"الإجمالي: \", number_format($sum, 2), \" جنيه\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class Product {",
+         "explain": "كلاس منتج."
+        },
+        {
+         "line": "    public function __construct(",
+         "explain": "constructor بأسلوب promotion."
+        },
+        {
+         "line": "        public string $name,",
+         "explain": "البارامتر بيتحول لخاصية عامة تلقائيًا."
+        },
+        {
+         "line": "        public float $price,",
+         "explain": "السعر."
+        },
+        {
+         "line": "        public int $qty = 1",
+         "explain": "الكمية بقيمة افتراضية."
+        },
+        {
+         "line": "    ) {}",
+         "explain": "الجسم فاضي لأن التعيين حصل تلقائيًا."
+        },
+        {
+         "line": "    public function total(): float {",
+         "explain": "دالة الإجمالي."
+        },
+        {
+         "line": "        return $this->price * $this->qty;",
+         "explain": "السعر في الكمية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$cart = [",
+         "explain": "سلة فيها كائنات."
+        },
+        {
+         "line": "    new Product(\"كيبورد\", 250, 2),",
+         "explain": "منتج أول."
+        },
+        {
+         "line": "    new Product(\"ماوس\", 120.5),",
+         "explain": "منتج تاني، والكمية بتاخد 1."
+        },
+        {
+         "line": "    new Product(\"شاشة\", 1800),",
+         "explain": "منتج تالت."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا السلة."
+        },
+        {
+         "line": "$sum = 0;",
+         "explain": "الإجمالي."
+        },
+        {
+         "line": "foreach ($cart as $p) {",
+         "explain": "بنلف على المنتجات."
+        },
+        {
+         "line": "    echo $p->name, \" x\", $p->qty, \" = \", number_format($p->total(), 2), \"\\n\";",
+         "explain": "بنطبع الاسم والكمية والإجمالي بخانتين عشريتين."
+        },
+        {
+         "line": "    $sum += $p->total();",
+         "explain": "بنضيف للإجمالي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"الإجمالي: \", number_format($sum, 2), \" جنيه\\n\";",
+         "explain": "الإجمالي النهائي."
+        }
+       ],
        "expected_result": "الناتج:\nكيبورد x2 = 500.00\nماوس x1 = 120.50\nشاشة x1 = 1,800.00\nالإجمالي: 2,420.50 جنيه"
       }
      ],
@@ -2574,14 +4227,196 @@
        "title": "تغليف",
        "language": "PHP",
        "code": "<?php\nclass BankAccount {\n    private float $balance = 0;\n\n    public function __construct(\n        public readonly string $owner\n    ) {}\n\n    public function deposit(float $amount): void {\n        if ($amount <= 0) {\n            throw new InvalidArgumentException(\"المبلغ لازم موجب\");\n        }\n        $this->balance += $amount;\n    }\n\n    public function getBalance(): float {\n        return $this->balance;\n    }\n}\n\n$acc = new BankAccount(\"يوسف\");\n$acc->deposit(500);\n$acc->deposit(250);\necho $acc->owner, \" رصيده: \", $acc->getBalance(), \"\\n\";\ntry {\n    $acc->deposit(-10);\n} catch (InvalidArgumentException $e) {\n    echo \"مرفوض: \", $e->getMessage(), \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class BankAccount {",
+         "explain": "كلاس حساب بنكي."
+        },
+        {
+         "line": "    private float $balance = 0;",
+         "explain": "private معناها (مش بيتشال من بره الكلاس). ده اسمه تغليف."
+        },
+        {
+         "line": "    public function __construct(",
+         "explain": "constructor."
+        },
+        {
+         "line": "        public readonly string $owner",
+         "explain": "readonly معناها (تتعيّن مرة واحدة بس ومش تتعدل بعد كده)."
+        },
+        {
+         "line": "    ) {}",
+         "explain": "جسم فاضي."
+        },
+        {
+         "line": "    public function deposit(float $amount): void {",
+         "explain": "الإيداع."
+        },
+        {
+         "line": "        if ($amount <= 0) {",
+         "explain": "فحص المبلغ."
+        },
+        {
+         "line": "            throw new InvalidArgumentException(\"المبلغ لازم موجب\");",
+         "explain": "مبلغ غلط: استثناء."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        $this->balance += $amount;",
+         "explain": "بنزود الرصيد من جوه الكلاس، وده مسموح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function getBalance(): float {",
+         "explain": "دالة للقراءة بس."
+        },
+        {
+         "line": "        return $this->balance;",
+         "explain": "بترجع الرصيد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$acc = new BankAccount(\"يوسف\");",
+         "explain": "بنعمل حساب."
+        },
+        {
+         "line": "$acc->deposit(500);",
+         "explain": "إيداع."
+        },
+        {
+         "line": "$acc->deposit(250);",
+         "explain": "إيداع تاني: الرصيد 750."
+        },
+        {
+         "line": "echo $acc->owner, \" رصيده: \", $acc->getBalance(), \"\\n\";",
+         "explain": "بنقرا الاسم (readonly مسموح نقراه) والرصيد من الدالة."
+        },
+        {
+         "line": "try {",
+         "explain": "محاولة غلط."
+        },
+        {
+         "line": "    $acc->deposit(-10);",
+         "explain": "مبلغ سالب."
+        },
+        {
+         "line": "} catch (InvalidArgumentException $e) {",
+         "explain": "بنمسك الخطأ."
+        },
+        {
+         "line": "    echo \"مرفوض: \", $e->getMessage(), \"\\n\";",
+         "explain": "بنطبع الرسالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا catch."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف رصيده: 750\nمرفوض: المبلغ لازم موجب"
       },
       {
        "title": "getter وsetter",
        "language": "PHP",
        "code": "<?php\nclass Temperature {\n    public function __construct(private float $celsius = 0) {}\n\n    public function getCelsius(): float {\n        return $this->celsius;\n    }\n\n    public function setCelsius(float $value): void {\n        if ($value < -273.15) {\n            throw new InvalidArgumentException(\"أقل من الصفر المطلق\");\n        }\n        $this->celsius = $value;\n    }\n\n    public function fahrenheit(): float {\n        return $this->celsius * 9 / 5 + 32;\n    }\n}\n\n$t = new Temperature(30);\necho $t->getCelsius(), \"°م = \", $t->fahrenheit(), \"°ف\\n\";\n$t->setCelsius(5);\necho $t->getCelsius(), \"°م = \", $t->fahrenheit(), \"°ف\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class Temperature {",
+         "explain": "كلاس حرارة."
+        },
+        {
+         "line": "    public function __construct(private float $celsius = 0) {}",
+         "explain": "الخاصية private، والقيمة الافتراضية صفر."
+        },
+        {
+         "line": "    public function getCelsius(): float {",
+         "explain": "getter للقراءة."
+        },
+        {
+         "line": "        return $this->celsius;",
+         "explain": "بترجع القيمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function setCelsius(float $value): void {",
+         "explain": "setter للتعديل مع فحص."
+        },
+        {
+         "line": "        if ($value < -273.15) {",
+         "explain": "الصفر المطلق: أقل من كده مستحيل."
+        },
+        {
+         "line": "            throw new InvalidArgumentException(\"أقل من الصفر المطلق\");",
+         "explain": "بنرمي استثناء."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        $this->celsius = $value;",
+         "explain": "التعديل المسموح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function fahrenheit(): float {",
+         "explain": "دالة بتحسب بالفهرنهايت."
+        },
+        {
+         "line": "        return $this->celsius * 9 / 5 + 32;",
+         "explain": "معادلة التحويل."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$t = new Temperature(30);",
+         "explain": "بنعمل كائن بـ30."
+        },
+        {
+         "line": "echo $t->getCelsius(), \"°م = \", $t->fahrenheit(), \"°ف\\n\";",
+         "explain": "بنطبع المئوي والفهرنهايت."
+        },
+        {
+         "line": "$t->setCelsius(5);",
+         "explain": "بنغير القيمة."
+        },
+        {
+         "line": "echo $t->getCelsius(), \"°م = \", $t->fahrenheit(), \"°ف\\n\";",
+         "explain": "بنطبع القيم الجديدة."
+        }
+       ],
        "expected_result": "الناتج:\n30°م = 86°ف\n5°م = 41°ف"
       }
      ],
@@ -2671,6 +4506,11 @@
        "meaning": "معناها: امسك. بتستقبل الخطأ."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "echo",
        "read": "إِيكُو",
        "meaning": "معناها: اطبع (في PHP)."
@@ -2756,6 +4596,11 @@
        "meaning": "معناها: صح."
       },
       {
+       "term": "try",
+       "read": "تْرَاي",
+       "meaning": "معناها: جرّب. بنحط فيها الكود اللي ممكن يغلط."
+      },
+      {
        "term": "value",
        "read": "فَالْيُو",
        "meaning": "معناها: قيمة."
@@ -2815,14 +4660,232 @@
        "title": "وراثة بسيطة",
        "language": "PHP",
        "code": "<?php\nclass Animal {\n    public function __construct(protected string $name) {}\n\n    public function sound(): string {\n        return \"...\";\n    }\n\n    public function introduce(): string {\n        return \"{$this->name} بيقول \" . $this->sound();\n    }\n}\n\nclass Dog extends Animal {\n    public function sound(): string {\n        return \"هوهو\";\n    }\n}\n\nclass Cat extends Animal {\n    public function sound(): string {\n        return \"مياو\";\n    }\n}\n\nforeach ([new Dog(\"ريكس\"), new Cat(\"لوسي\")] as $pet) {\n    echo $pet->introduce(), \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class Animal {",
+         "explain": "الكلاس الأب."
+        },
+        {
+         "line": "    public function __construct(protected string $name) {}",
+         "explain": "protected معناها (متاح للكلاس نفسه وللأبناء، مش من بره)."
+        },
+        {
+         "line": "    public function sound(): string {",
+         "explain": "صوت افتراضي."
+        },
+        {
+         "line": "        return \"...\";",
+         "explain": "قيمة مبدئية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function introduce(): string {",
+         "explain": "دالة بتستخدم sound."
+        },
+        {
+         "line": "        return \"{$this->name} بيقول \" . $this->sound();",
+         "explain": "النقطة . معناها (ضم النصوص). لو الابن استبدل sound، النسخة بتاعته هي اللي تتنفذ."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Dog extends Animal {",
+         "explain": "extends معناها (بورث من)."
+        },
+        {
+         "line": "    public function sound(): string {",
+         "explain": "بنستبدل الدالة بنفس الاسم."
+        },
+        {
+         "line": "        return \"هوهو\";",
+         "explain": "صوت الكلب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Cat extends Animal {",
+         "explain": "ابن تاني."
+        },
+        {
+         "line": "    public function sound(): string {",
+         "explain": "استبدال."
+        },
+        {
+         "line": "        return \"مياو\";",
+         "explain": "صوت القطة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "foreach ([new Dog(\"ريكس\"), new Cat(\"لوسي\")] as $pet) {",
+         "explain": "قائمة فيها أبناء بنوع الأب. ده تعدد الأشكال."
+        },
+        {
+         "line": "    echo $pet->introduce(), \"\\n\";",
+         "explain": "كل واحد بينفذ صوته."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        }
+       ],
        "expected_result": "الناتج:\nريكس بيقول هوهو\nلوسي بيقول مياو"
       },
       {
        "title": "abstract وparent",
        "language": "PHP",
        "code": "<?php\nabstract class Shape {\n    public function __construct(protected string $name) {}\n\n    abstract public function area(): float;\n\n    public function describe(): string {\n        return \"{$this->name} بمساحة \" . number_format($this->area(), 2);\n    }\n}\n\nclass Circle extends Shape {\n    public function __construct(private float $r) {\n        parent::__construct(\"دايرة\");\n    }\n\n    public function area(): float {\n        return 3.14159 * $this->r ** 2;\n    }\n}\n\nclass Rect extends Shape {\n    public function __construct(private float $w, private float $h) {\n        parent::__construct(\"مستطيل\");\n    }\n\n    public function area(): float {\n        return $this->w * $this->h;\n    }\n}\n\n$shapes = [new Circle(2), new Rect(3, 4)];\n$total = 0;\nforeach ($shapes as $s) {\n    echo $s->describe(), \"\\n\";\n    $total += $s->area();\n}\necho \"المجموع: \", number_format($total, 2), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "abstract class Shape {",
+         "explain": "abstract معناها (مش بيتعمل منه كائن مباشرة)."
+        },
+        {
+         "line": "    public function __construct(protected string $name) {}",
+         "explain": "الاسم متاح للأبناء."
+        },
+        {
+         "line": "    abstract public function area(): float;",
+         "explain": "دالة مجردة بدون جسم: كل ابن لازم ينفذها."
+        },
+        {
+         "line": "    public function describe(): string {",
+         "explain": "دالة جاهزة بتستخدم area."
+        },
+        {
+         "line": "        return \"{$this->name} بمساحة \" . number_format($this->area(), 2);",
+         "explain": "أي شكل جديد بيشتغل معاها تلقائيًا."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Circle extends Shape {",
+         "explain": "دايرة."
+        },
+        {
+         "line": "    public function __construct(private float $r) {",
+         "explain": "نصف القطر خاص بها."
+        },
+        {
+         "line": "        parent::__construct(\"دايرة\");",
+         "explain": "parent::__construct معناها (نادي منشئ الأب) وبنسلمه الاسم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الـconstructor."
+        },
+        {
+         "line": "    public function area(): float {",
+         "explain": "تنفيذ area."
+        },
+        {
+         "line": "        return 3.14159 * $this->r ** 2;",
+         "explain": "** معناها (أس): نصف القطر تربيع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Rect extends Shape {",
+         "explain": "مستطيل."
+        },
+        {
+         "line": "    public function __construct(private float $w, private float $h) {",
+         "explain": "العرض والارتفاع."
+        },
+        {
+         "line": "        parent::__construct(\"مستطيل\");",
+         "explain": "بنادي منشئ الأب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الـconstructor."
+        },
+        {
+         "line": "    public function area(): float {",
+         "explain": "تنفيذ area."
+        },
+        {
+         "line": "        return $this->w * $this->h;",
+         "explain": "مساحة المستطيل."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$shapes = [new Circle(2), new Rect(3, 4)];",
+         "explain": "قائمة أشكال."
+        },
+        {
+         "line": "$total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "foreach ($shapes as $s) {",
+         "explain": "بنلف."
+        },
+        {
+         "line": "    echo $s->describe(), \"\\n\";",
+         "explain": "بنطبع الوصف."
+        },
+        {
+         "line": "    $total += $s->area();",
+         "explain": "بنجمع المساحات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"المجموع: \", number_format($total, 2), \"\\n\";",
+         "explain": "بنطبع المجموع."
+        }
+       ],
        "expected_result": "الناتج:\nدايرة بمساحة 12.57\nمستطيل بمساحة 12.00\nالمجموع: 24.57"
       }
      ],
@@ -3061,14 +5124,180 @@
        "title": "واجهة وتطبيق",
        "language": "PHP",
        "code": "<?php\ninterface Notifier {\n    public function send(string $msg): string;\n}\n\nclass EmailNotifier implements Notifier {\n    public function send(string $msg): string {\n        return \"إيميل: $msg\";\n    }\n}\n\nclass SmsNotifier implements Notifier {\n    public function send(string $msg): string {\n        return \"رسالة: $msg\";\n    }\n}\n\nfunction notifyAll(array $channels, string $msg): void {\n    foreach ($channels as $c) {\n        echo $c->send($msg), \"\\n\";\n    }\n}\n\nnotifyAll([new EmailNotifier(), new SmsNotifier()], \"الدرس الجديد متاح\");",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "interface Notifier {",
+         "explain": "interface معناها (عقد): بتحدد الدوال المطلوبة من غير تنفيذ."
+        },
+        {
+         "line": "    public function send(string $msg): string;",
+         "explain": "الدالة المطلوبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "class EmailNotifier implements Notifier {",
+         "explain": "implements معناها (هلتزم بالعقد ده)."
+        },
+        {
+         "line": "    public function send(string $msg): string {",
+         "explain": "لازم نفس التوقيع."
+        },
+        {
+         "line": "        return \"إيميل: $msg\";",
+         "explain": "طريقة الإرسال."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class SmsNotifier implements Notifier {",
+         "explain": "تنفيذ تاني لنفس العقد."
+        },
+        {
+         "line": "    public function send(string $msg): string {",
+         "explain": "نفس الدالة."
+        },
+        {
+         "line": "        return \"رسالة: $msg\";",
+         "explain": "طريقة مختلفة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "function notifyAll(array $channels, string $msg): void {",
+         "explain": "الدالة مش فارقة معاها نوع القناة، المهم إنها Notifier."
+        },
+        {
+         "line": "    foreach ($channels as $c) {",
+         "explain": "بنلف على القنوات."
+        },
+        {
+         "line": "        echo $c->send($msg), \"\\n\";",
+         "explain": "بنبعت لكل واحدة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "notifyAll([new EmailNotifier(), new SmsNotifier()], \"الدرس الجديد متاح\");",
+         "explain": "بنمرر التنفيذين مع بعض."
+        }
+       ],
        "expected_result": "الناتج:\nإيميل: الدرس الجديد متاح\nرسالة: الدرس الجديد متاح"
       },
       {
        "title": "واجهتين مع بعض",
        "language": "PHP",
        "code": "<?php\ninterface Jsonable {\n    public function toJson(): string;\n}\n\ninterface Printable {\n    public function printLine(): void;\n}\n\nclass Lesson implements Jsonable, Printable {\n    public function __construct(public string $title, public int $minutes) {}\n\n    public function toJson(): string {\n        return json_encode([\"title\" => $this->title, \"minutes\" => $this->minutes], JSON_UNESCAPED_UNICODE);\n    }\n\n    public function printLine(): void {\n        echo $this->title, \" (\", $this->minutes, \" د)\\n\";\n    }\n}\n\n$l = new Lesson(\"المتغيرات\", 25);\n$l->printLine();\necho $l->toJson(), \"\\n\";\n\n$list = [new Lesson(\"الدوال\", 30), new Lesson(\"المصفوفات\", 35)];\necho json_encode(array_map(fn($x) => json_decode($x->toJson(), true), $list), JSON_UNESCAPED_UNICODE), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "interface Jsonable {",
+         "explain": "عقد: أي كلاس بيلتزم بيه لازم يعرف يتحول لـJSON."
+        },
+        {
+         "line": "    public function toJson(): string;",
+         "explain": "الدالة المطلوبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا."
+        },
+        {
+         "line": "interface Printable {",
+         "explain": "عقد تاني للطباعة."
+        },
+        {
+         "line": "    public function printLine(): void;",
+         "explain": "الدالة المطلوبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا."
+        },
+        {
+         "line": "class Lesson implements Jsonable, Printable {",
+         "explain": "كلاس واحد بيلتزم بعقدين مع بعض."
+        },
+        {
+         "line": "    public function __construct(public string $title, public int $minutes) {}",
+         "explain": "constructor promotion."
+        },
+        {
+         "line": "    public function toJson(): string {",
+         "explain": "تنفيذ الأول."
+        },
+        {
+         "line": "        return json_encode([\"title\" => $this->title, \"minutes\" => $this->minutes], JSON_UNESCAPED_UNICODE);",
+         "explain": "بنبني مصفوفة ونحولها لنص JSON بعربي مقروء."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function printLine(): void {",
+         "explain": "تنفيذ التاني."
+        },
+        {
+         "line": "        echo $this->title, \" (\", $this->minutes, \" د)\\n\";",
+         "explain": "بنطبع سطر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$l = new Lesson(\"المتغيرات\", 25);",
+         "explain": "بنعمل درس."
+        },
+        {
+         "line": "$l->printLine();",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "echo $l->toJson(), \"\\n\";",
+         "explain": "بنطبع JSON."
+        },
+        {
+         "line": "$list = [new Lesson(\"الدوال\", 30), new Lesson(\"المصفوفات\", 35)];",
+         "explain": "قائمة دروس."
+        },
+        {
+         "line": "echo json_encode(array_map(fn($x) => json_decode($x->toJson(), true), $list), JSON_UNESCAPED_UNICODE), \"\\n\";",
+         "explain": "بنحول كل درس لـJSON وبعدين نرجعه مصفوفة عشان نجمعهم في JSON واحد للقائمة."
+        }
+       ],
        "expected_result": "الناتج:\nالمتغيرات (25 د)\n{\"title\":\"المتغيرات\",\"minutes\":25}\n[{\"title\":\"الدوال\",\"minutes\":30},{\"title\":\"المصفوفات\",\"minutes\":35}]"
       }
      ],
@@ -3317,14 +5546,200 @@
        "title": "trait",
        "language": "PHP",
        "code": "<?php\ntrait Timestamped {\n    public function now(): string {\n        return date(\"H:i\");\n    }\n}\n\ntrait Loggable {\n    public function log(string $msg): void {\n        echo \"[\", $this->now(), \"] $msg\\n\";\n    }\n}\n\nclass Order {\n    use Timestamped, Loggable;\n\n    public function __construct(public string $item) {}\n\n    public function place(): void {\n        $this->log(\"تم طلب {$this->item}\");\n    }\n}\n\ndate_default_timezone_set(\"Africa/Cairo\");\n$o = new Order(\"كتاب PHP\");\n$o->place();\n$o->log(\"جاهز للتوصيل\");",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "trait Timestamped {",
+         "explain": "trait معناها (قطعة كود جاهزة تتضاف لأي كلاس). مش كلاس تتورث منه."
+        },
+        {
+         "line": "    public function now(): string {",
+         "explain": "دالة بترجع الوقت الحالي."
+        },
+        {
+         "line": "        return date(\"H:i\");",
+         "explain": "H الساعة بنظام 24، i الدقايق."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الـtrait."
+        },
+        {
+         "line": "trait Loggable {",
+         "explain": "trait تاني."
+        },
+        {
+         "line": "    public function log(string $msg): void {",
+         "explain": "دالة تسجيل."
+        },
+        {
+         "line": "        echo \"[\", $this->now(), \"] $msg\\n\";",
+         "explain": "بنستخدم now اللي جاية من الـtrait التاني، وده بيشتغل لأن الكلاس بيستخدم الاتنين."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الـtrait."
+        },
+        {
+         "line": "class Order {",
+         "explain": "كلاس طلب."
+        },
+        {
+         "line": "    use Timestamped, Loggable;",
+         "explain": "use معناها (خد الدوال دي جوه الكلاس)."
+        },
+        {
+         "line": "    public function __construct(public string $item) {}",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "    public function place(): void {",
+         "explain": "دالة الطلب."
+        },
+        {
+         "line": "        $this->log(\"تم طلب {$this->item}\");",
+         "explain": "بنستخدم log الجاهزة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "date_default_timezone_set(\"Africa/Cairo\");",
+         "explain": "بنحدد التوقيت."
+        },
+        {
+         "line": "$o = new Order(\"كتاب PHP\");",
+         "explain": "بنعمل طلب."
+        },
+        {
+         "line": "$o->place();",
+         "explain": "بننفذ."
+        },
+        {
+         "line": "$o->log(\"جاهز للتوصيل\");",
+         "explain": "log متاحة على الكائن."
+        }
+       ],
        "expected_result": "الناتج:\n[03:41] تم طلب كتاب PHP\n[03:41] جاهز للتوصيل"
       },
       {
        "title": "static وثوابت",
        "language": "PHP",
        "code": "<?php\nclass Counter {\n    private static int $count = 0;\n    public const MAX = 5;\n\n    public function __construct() {\n        self::$count++;\n    }\n\n    public static function total(): int {\n        return self::$count;\n    }\n}\n\nnew Counter();\nnew Counter();\nnew Counter();\necho \"عدد الكائنات: \", Counter::total(), \"\\n\";\necho \"الحد الأقصى: \", Counter::MAX, \"\\n\";\n\nclass Config {\n    public static array $settings = [\"lang\" => \"ar\"];\n\n    public static function get(string $key): string {\n        return self::$settings[$key] ?? \"\";\n    }\n}\n\nConfig::$settings[\"theme\"] = \"dark\";\necho Config::get(\"theme\"), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "class Counter {",
+         "explain": "كلاس عدّاد."
+        },
+        {
+         "line": "    private static int $count = 0;",
+         "explain": "static معناها (بتاعة الكلاس نفسه مش كل كائن). private يعني مش من بره."
+        },
+        {
+         "line": "    public const MAX = 5;",
+         "explain": "const معناها ثابت على مستوى الكلاس."
+        },
+        {
+         "line": "    public function __construct() {",
+         "explain": "بيتنفذ مع كل كائن جديد."
+        },
+        {
+         "line": "        self::$count++;",
+         "explain": "self معناها (الكلاس نفسه). بنزود العدّاد المشترك."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الـconstructor."
+        },
+        {
+         "line": "    public static function total(): int {",
+         "explain": "دالة ثابتة بتتنادى باسم الكلاس."
+        },
+        {
+         "line": "        return self::$count;",
+         "explain": "بترجع العدّاد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "new Counter();",
+         "explain": "بنعمل كائن."
+        },
+        {
+         "line": "new Counter();",
+         "explain": "تاني."
+        },
+        {
+         "line": "new Counter();",
+         "explain": "تالت."
+        },
+        {
+         "line": "echo \"عدد الكائنات: \", Counter::total(), \"\\n\";",
+         "explain": ":: معناها (استدعاء حاجة على الكلاس نفسه) مش على كائن: الناتج 3."
+        },
+        {
+         "line": "echo \"الحد الأقصى: \", Counter::MAX, \"\\n\";",
+         "explain": "بنقرا الثابت."
+        },
+        {
+         "line": "class Config {",
+         "explain": "كلاس إعدادات."
+        },
+        {
+         "line": "    public static array $settings = [\"lang\" => \"ar\"];",
+         "explain": "مصفوفة ثابتة على مستوى الكلاس."
+        },
+        {
+         "line": "    public static function get(string $key): string {",
+         "explain": "دالة قراءة."
+        },
+        {
+         "line": "        return self::$settings[$key] ?? \"\";",
+         "explain": "لو المفتاح مش موجود بنرجع نص فاضي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "Config::$settings[\"theme\"] = \"dark\";",
+         "explain": "بنضيف إعداد من بره."
+        },
+        {
+         "line": "echo Config::get(\"theme\"), \"\\n\";",
+         "explain": "بنقراه بالدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الكائنات: 3\nالحد الأقصى: 5\ndark"
       }
      ],
@@ -3573,14 +5988,168 @@
        "title": "namespace",
        "language": "PHP",
        "code": "<?php\nnamespace App\\Models {\n    class User {\n        public function __construct(public string $name) {}\n        public function hello(): string { return \"مستخدم: {$this->name}\"; }\n    }\n}\n\nnamespace App\\Services {\n    use App\\Models\\User;\n\n    class Greeter {\n        public function greet(User $u): string {\n            return \"أهلاً \" . $u->name;\n        }\n    }\n}\n\nnamespace {\n    $u = new App\\Models\\User(\"يوسف\");\n    echo $u->hello(), \"\\n\";\n\n    $g = new App\\Services\\Greeter();\n    echo $g->greet($u), \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "namespace App\\Models {",
+         "explain": "namespace معناها (مساحة اسم): بتفصل الكلاسات في مجموعات عشان الأسماء ماتتعارضش."
+        },
+        {
+         "line": "    class User {",
+         "explain": "كلاس جوه المساحة دي."
+        },
+        {
+         "line": "        public function __construct(public string $name) {}",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        public function hello(): string { return \"مستخدم: {$this->name}\"; }",
+         "explain": "دالة بترجع نص."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المساحة."
+        },
+        {
+         "line": "namespace App\\Services {",
+         "explain": "مساحة تانية."
+        },
+        {
+         "line": "    use App\\Models\\User;",
+         "explain": "use معناها (بستورد الاسم ده) عشان نكتب User بدل الاسم الطويل."
+        },
+        {
+         "line": "    class Greeter {",
+         "explain": "كلاس ترحيب."
+        },
+        {
+         "line": "        public function greet(User $u): string {",
+         "explain": "بنستخدم الكلاس المستورد في نوع البارامتر."
+        },
+        {
+         "line": "            return \"أهلاً \" . $u->name;",
+         "explain": "بنقرا الخاصية العامة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المساحة."
+        },
+        {
+         "line": "namespace {",
+         "explain": "مساحة فاضية معناها (الكود العام) لما الملف فيه أكتر من مساحة."
+        },
+        {
+         "line": "    $u = new App\\Models\\User(\"يوسف\");",
+         "explain": "بنكتب الاسم الكامل للكلاس."
+        },
+        {
+         "line": "    echo $u->hello(), \"\\n\";",
+         "explain": "بنستدعي الدالة."
+        },
+        {
+         "line": "    $g = new App\\Services\\Greeter();",
+         "explain": "كلاس من المساحة التانية."
+        },
+        {
+         "line": "    echo $g->greet($u), \"\\n\";",
+         "explain": "بنمرر الكائن."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المساحة العامة."
+        }
+       ],
        "expected_result": "الناتج:\nمستخدم: يوسف\nأهلاً يوسف"
       },
       {
        "title": "autoload مبسط",
        "language": "PHP",
        "code": "<?php\nnamespace Shop {\n    class Cart {\n        private array $items = [];\n        public function add(string $i): void { $this->items[] = $i; }\n        public function count(): int { return count($this->items); }\n    }\n}\n\nnamespace {\n    spl_autoload_register(function (string $class) {\n        echo \"بنحاول نحمّل: $class\\n\";\n    });\n\n    $cart = new Shop\\Cart();\n    $cart->add(\"كتاب\");\n    $cart->add(\"قلم\");\n    echo \"عدد العناصر: \", $cart->count(), \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "namespace Shop {",
+         "explain": "مساحة اسم للمتجر."
+        },
+        {
+         "line": "    class Cart {",
+         "explain": "كلاس سلة."
+        },
+        {
+         "line": "        private array $items = [];",
+         "explain": "مصفوفة داخلية."
+        },
+        {
+         "line": "        public function add(string $i): void { $this->items[] = $i; }",
+         "explain": "دالة إضافة بسطر واحد."
+        },
+        {
+         "line": "        public function count(): int { return count($this->items); }",
+         "explain": "دالة العدد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المساحة."
+        },
+        {
+         "line": "namespace {",
+         "explain": "الكود العام."
+        },
+        {
+         "line": "    spl_autoload_register(function (string $class) {",
+         "explain": "spl_autoload_register بتحط دالة بتتنفذ تلقائيًا لما PHP تحتاج كلاس مش محمّل."
+        },
+        {
+         "line": "        echo \"بنحاول نحمّل: $class\\n\";",
+         "explain": "هنا بنطبع بس. في مشروع حقيقي بنحول الاسم لمسار ملف ونعمله require."
+        },
+        {
+         "line": "    });",
+         "explain": "قفلنا التسجيل."
+        },
+        {
+         "line": "    $cart = new Shop\\Cart();",
+         "explain": "بنعمل سلة، وده اللي بيفعّل الـautoload."
+        },
+        {
+         "line": "    $cart->add(\"كتاب\");",
+         "explain": "بنضيف عنصر."
+        },
+        {
+         "line": "    $cart->add(\"قلم\");",
+         "explain": "عنصر تاني."
+        },
+        {
+         "line": "    echo \"عدد العناصر: \", $cart->count(), \"\\n\";",
+         "explain": "بنطبع العدد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المساحة العامة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد العناصر: 2"
       }
      ],
@@ -3819,14 +6388,136 @@
        "title": "اتصال وجدول",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n\n$pdo->exec(\"CREATE TABLE lessons (id INTEGER PRIMARY KEY, title TEXT, minutes INTEGER)\");\n$pdo->exec(\"INSERT INTO lessons (title, minutes) VALUES (\\\"المتغيرات\\\", 25)\");\n$pdo->exec(\"INSERT INTO lessons (title, minutes) VALUES (\\\"الدوال\\\", 30)\");\n\n$rows = $pdo->query(\"SELECT * FROM lessons\")->fetchAll(PDO::FETCH_ASSOC);\necho \"عدد الدروس: \", count($rows), \"\\n\";\n\nforeach ($rows as $r) {\n    echo $r[\"id\"], \". \", $r[\"title\"], \" (\", $r[\"minutes\"], \" د)\\n\";\n}\n\n$total = $pdo->query(\"SELECT SUM(minutes) FROM lessons\")->fetchColumn();\necho \"إجمالي الدقائق: $total\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "PDO هو الكلاس القياسي للتعامل مع قواعد البيانات. sqlite::memory: معناها قاعدة بيانات مؤقتة في الذاكرة للتجربة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "بنخلي PDO ترمي استثناء عند أي خطأ بدل ما تفشل بصمت."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE lessons (id INTEGER PRIMARY KEY, title TEXT, minutes INTEGER)\");",
+         "explain": "exec لتنفيذ أمر مش بيرجع صفوف. CREATE TABLE بيعمل جدول بأعمدة محددة."
+        },
+        {
+         "line": "$pdo->exec(\"INSERT INTO lessons (title, minutes) VALUES (\\\"المتغيرات\\\", 25)\");",
+         "explain": "INSERT بيضيف صف. النصوص في SQL بين علامات تنصيص، والشرطة العكسية بتهربها جوه نص PHP."
+        },
+        {
+         "line": "$pdo->exec(\"INSERT INTO lessons (title, minutes) VALUES (\\\"الدوال\\\", 30)\");",
+         "explain": "صف تاني."
+        },
+        {
+         "line": "$rows = $pdo->query(\"SELECT * FROM lessons\")->fetchAll(PDO::FETCH_ASSOC);",
+         "explain": "query للقراءة. fetchAll بترجع كل الصفوف، و FETCH_ASSOC بتخلي كل صف مصفوفة مفاتيحها أسماء الأعمدة."
+        },
+        {
+         "line": "echo \"عدد الدروس: \", count($rows), \"\\n\";",
+         "explain": "عدد الصفوف."
+        },
+        {
+         "line": "foreach ($rows as $r) {",
+         "explain": "بنلف على الصفوف."
+        },
+        {
+         "line": "    echo $r[\"id\"], \". \", $r[\"title\"], \" (\", $r[\"minutes\"], \" د)\\n\";",
+         "explain": "بنطبع الأعمدة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$total = $pdo->query(\"SELECT SUM(minutes) FROM lessons\")->fetchColumn();",
+         "explain": "fetchColumn بترجع قيمة واحدة من أول صف."
+        },
+        {
+         "line": "echo \"إجمالي الدقائق: $total\\n\";",
+         "explain": "بنطبع المجموع."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الدروس: 2\n1. المتغيرات (25 د)\n2. الدوال (30 د)\nإجمالي الدقائق: 55"
       },
       {
        "title": "استعلامات مجهزة",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n$pdo->exec(\"CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER)\");\n\n$insert = $pdo->prepare(\"INSERT INTO students (name, score) VALUES (?, ?)\");\nforeach ([[\"يوسف\", 88], [\"علي\", 62], [\"منى\", 95]] as $s) {\n    $insert->execute($s);\n}\n\n$find = $pdo->prepare(\"SELECT * FROM students WHERE score >= ? ORDER BY score DESC\");\n$find->execute([75]);\nforeach ($find->fetchAll(PDO::FETCH_ASSOC) as $r) {\n    echo $r[\"name\"], \": \", $r[\"score\"], \"\\n\";\n}\n\n$avg = $pdo->query(\"SELECT AVG(score) FROM students\")->fetchColumn();\necho \"المتوسط: \", round($avg, 1), \"\\n\";\n\n$count = $pdo->query(\"SELECT COUNT(*) FROM students\")->fetchColumn();\necho \"العدد: $count\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "قاعدة مؤقتة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "أخطاء واضحة."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER)\");",
+         "explain": "بنعمل الجدول."
+        },
+        {
+         "line": "$insert = $pdo->prepare(\"INSERT INTO students (name, score) VALUES (?, ?)\");",
+         "explain": "prepare بتجهز الاستعلام مرة واحدة، وعلامات ? بتتحط مكان القيم. ده أأمن وأسرع من بناء النص."
+        },
+        {
+         "line": "foreach ([[\"يوسف\", 88], [\"علي\", 62], [\"منى\", 95]] as $s) {",
+         "explain": "بنلف على البيانات."
+        },
+        {
+         "line": "    $insert->execute($s);",
+         "explain": "execute بتنفذ مع القيم بالترتيب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$find = $pdo->prepare(\"SELECT * FROM students WHERE score >= ? ORDER BY score DESC\");",
+         "explain": "استعلام مجهز فيه شرط."
+        },
+        {
+         "line": "$find->execute([75]);",
+         "explain": "بنمرر القيمة 75."
+        },
+        {
+         "line": "foreach ($find->fetchAll(PDO::FETCH_ASSOC) as $r) {",
+         "explain": "بنلف على النتايج."
+        },
+        {
+         "line": "    echo $r[\"name\"], \": \", $r[\"score\"], \"\\n\";",
+         "explain": "بنطبع الناجحين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$avg = $pdo->query(\"SELECT AVG(score) FROM students\")->fetchColumn();",
+         "explain": "AVG بتحسب المتوسط في قاعدة البيانات."
+        },
+        {
+         "line": "echo \"المتوسط: \", round($avg, 1), \"\\n\";",
+         "explain": "بنطبع المتوسط بخانة عشرية."
+        },
+        {
+         "line": "$count = $pdo->query(\"SELECT COUNT(*) FROM students\")->fetchColumn();",
+         "explain": "COUNT(*) عدد الصفوف."
+        },
+        {
+         "line": "echo \"العدد: $count\\n\";",
+         "explain": "بنطبع العدد."
+        }
+       ],
        "expected_result": "الناتج:\nمنى: 95\nيوسف: 88\nالمتوسط: 81.7\nالعدد: 3"
       }
      ],
@@ -4025,14 +6716,168 @@
        "title": "حقن مقابل آمن",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n$pdo->exec(\"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, role TEXT)\");\n$pdo->exec(\"INSERT INTO users (name, role) VALUES (\\\"يوسف\\\", \\\"admin\\\"), (\\\"علي\\\", \\\"user\\\")\");\n\n$input = \"admin\\\" OR \\\"1\\\"=\\\"1\";\n\n$unsafe = \"SELECT * FROM users WHERE role = \\\"$input\\\"\";\necho \"الاستعلام الخطر: $unsafe\\n\";\n\n$safe = $pdo->prepare(\"SELECT * FROM users WHERE role = ?\");\n$safe->execute([$input]);\necho \"الصفوف بالاستعلام الآمن: \", count($safe->fetchAll()), \"\\n\";\n\n$ok = $pdo->prepare(\"SELECT * FROM users WHERE role = ?\");\n$ok->execute([\"admin\"]);\nforeach ($ok->fetchAll(PDO::FETCH_ASSOC) as $r) {\n    echo \"أدمن: \", $r[\"name\"], \"\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "قاعدة مؤقتة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "أخطاء واضحة."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, role TEXT)\");",
+         "explain": "جدول مستخدمين."
+        },
+        {
+         "line": "$pdo->exec(\"INSERT INTO users (name, role) VALUES (\\\"يوسف\\\", \\\"admin\\\"), (\\\"علي\\\", \\\"user\\\")\");",
+         "explain": "بنضيف صفين في أمر واحد."
+        },
+        {
+         "line": "$input = \"admin\\\" OR \\\"1\\\"=\\\"1\";",
+         "explain": "ده مدخل خبيث بيحاول يغيّر معنى الاستعلام."
+        },
+        {
+         "line": "$unsafe = \"SELECT * FROM users WHERE role = \\\"$input\\\"\";",
+         "explain": "لو حطينا المدخل جوه النص مباشرة، الاستعلام بيتحول لشرط دايمًا صح. ده اسمه حقن SQL."
+        },
+        {
+         "line": "echo \"الاستعلام الخطر: $unsafe\\n\";",
+         "explain": "بنطبع شكل الاستعلام الخطر للتوضيح."
+        },
+        {
+         "line": "$safe = $pdo->prepare(\"SELECT * FROM users WHERE role = ?\");",
+         "explain": "الطريقة الصح: استعلام مجهز."
+        },
+        {
+         "line": "$safe->execute([$input]);",
+         "explain": "المدخل بيتعامل كقيمة نص عادية، مش كود SQL."
+        },
+        {
+         "line": "echo \"الصفوف بالاستعلام الآمن: \", count($safe->fetchAll()), \"\\n\";",
+         "explain": "النتيجة صفر صفوف، لأن مفيش مستخدم اسمه الدور ده فعلاً."
+        },
+        {
+         "line": "$ok = $pdo->prepare(\"SELECT * FROM users WHERE role = ?\");",
+         "explain": "استعلام تاني صح."
+        },
+        {
+         "line": "$ok->execute([\"admin\"]);",
+         "explain": "بندور على الأدمن."
+        },
+        {
+         "line": "foreach ($ok->fetchAll(PDO::FETCH_ASSOC) as $r) {",
+         "explain": "بنلف على النتايج."
+        },
+        {
+         "line": "    echo \"أدمن: \", $r[\"name\"], \"\\n\";",
+         "explain": "بنطبع الاسم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        }
+       ],
        "expected_result": "الناتج:\nالاستعلام الخطر: SELECT * FROM users WHERE role = \"admin\" OR \"1\"=\"1\"\nالصفوف بالاستعلام الآمن: 0\nأدمن: يوسف"
       },
       {
        "title": "ربط بالاسم والتحقق",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n$pdo->exec(\"CREATE TABLE books (title TEXT, price REAL)\");\n\nfunction addBook(PDO $pdo, string $title, float $price): void {\n    if ($title === \"\" || $price < 0) {\n        throw new InvalidArgumentException(\"بيانات غلط\");\n    }\n    $st = $pdo->prepare(\"INSERT INTO books (title, price) VALUES (:title, :price)\");\n    $st->bindValue(\":title\", $title);\n    $st->bindValue(\":price\", $price);\n    $st->execute();\n}\n\naddBook($pdo, \"كتاب PHP\", 150);\naddBook($pdo, \"كتاب SQL\", 200);\ntry {\n    addBook($pdo, \"\", 100);\n} catch (InvalidArgumentException $e) {\n    echo \"مرفوض: \", $e->getMessage(), \"\\n\";\n}\n\necho \"عدد الكتب: \", $pdo->query(\"SELECT COUNT(*) FROM books\")->fetchColumn(), \"\\n\";\necho \"المجموع: \", $pdo->query(\"SELECT SUM(price) FROM books\")->fetchColumn(), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "قاعدة مؤقتة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "أخطاء واضحة."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE books (title TEXT, price REAL)\");",
+         "explain": "جدول كتب."
+        },
+        {
+         "line": "function addBook(PDO $pdo, string $title, float $price): void {",
+         "explain": "دالة لإضافة كتاب، ونوع البارامتر الأول PDO."
+        },
+        {
+         "line": "    if ($title === \"\" || $price < 0) {",
+         "explain": "فحص البيانات قبل الحفظ."
+        },
+        {
+         "line": "        throw new InvalidArgumentException(\"بيانات غلط\");",
+         "explain": "بيانات غلط: استثناء."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    $st = $pdo->prepare(\"INSERT INTO books (title, price) VALUES (:title, :price)\");",
+         "explain": "أسماء معنوية بدل علامات ?، وأوضح في القراءة."
+        },
+        {
+         "line": "    $st->bindValue(\":title\", $title);",
+         "explain": "bindValue بتربط قيمة باسمها."
+        },
+        {
+         "line": "    $st->bindValue(\":price\", $price);",
+         "explain": "ربط السعر."
+        },
+        {
+         "line": "    $st->execute();",
+         "explain": "بننفذ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "addBook($pdo, \"كتاب PHP\", 150);",
+         "explain": "كتاب أول."
+        },
+        {
+         "line": "addBook($pdo, \"كتاب SQL\", 200);",
+         "explain": "كتاب تاني."
+        },
+        {
+         "line": "try {",
+         "explain": "محاولة ببيانات غلط."
+        },
+        {
+         "line": "    addBook($pdo, \"\", 100);",
+         "explain": "العنوان فاضي."
+        },
+        {
+         "line": "} catch (InvalidArgumentException $e) {",
+         "explain": "بنمسك الخطأ."
+        },
+        {
+         "line": "    echo \"مرفوض: \", $e->getMessage(), \"\\n\";",
+         "explain": "بنطبع السبب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "echo \"عدد الكتب: \", $pdo->query(\"SELECT COUNT(*) FROM books\")->fetchColumn(), \"\\n\";",
+         "explain": "الكتابين بس اللي اتسجلوا."
+        },
+        {
+         "line": "echo \"المجموع: \", $pdo->query(\"SELECT SUM(price) FROM books\")->fetchColumn(), \"\\n\";",
+         "explain": "مجموع الأسعار."
+        }
+       ],
        "expected_result": "الناتج:\nمرفوض: بيانات غلط\nعدد الكتب: 2\nالمجموع: 350"
       }
      ],
@@ -4157,6 +7002,11 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
@@ -4215,6 +7065,11 @@
        "term": "true",
        "read": "تْرُو",
        "meaning": "معناها: صح."
+      },
+      {
+       "term": "try",
+       "read": "تْرَاي",
+       "meaning": "معناها: جرّب. بنحط فيها الكود اللي ممكن يغلط."
       },
       {
        "term": "void",
@@ -4280,14 +7135,156 @@
        "title": "تحقق من فورم",
        "language": "PHP",
        "code": "<?php\n$input = [\"name\" => \"  يوسف \", \"email\" => \"yousef@site.com\", \"age\" => \"19\"];\n$errors = [];\n\n$name = trim($input[\"name\"] ?? \"\");\n$email = trim($input[\"email\"] ?? \"\");\n$age = $input[\"age\"] ?? \"\";\n\nif ($name === \"\") {\n    $errors[] = \"الاسم مطلوب\";\n}\nif (!filter_var($email, FILTER_VALIDATE_EMAIL)) {\n    $errors[] = \"الإيميل مش صحيح\";\n}\nif (!ctype_digit((string)$age) || (int)$age < 10) {\n    $errors[] = \"العمر لازم رقم أكبر من 10\";\n}\n\nif ($errors) {\n    foreach ($errors as $e) echo \"- $e\\n\";\n} else {\n    echo \"تم التسجيل: $name ($email) عمره $age\\n\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$input = [\"name\" => \"  يوسف \", \"email\" => \"yousef@site.com\", \"age\" => \"19\"];",
+         "explain": "بنحاكي بيانات جاية من فورم. كلها نصوص."
+        },
+        {
+         "line": "$errors = [];",
+         "explain": "مصفوفة أخطاء فاضية."
+        },
+        {
+         "line": "$name = trim($input[\"name\"] ?? \"\");",
+         "explain": "trim بنشيل المسافات، و ?? بتحمي لو الحقل مش موجود."
+        },
+        {
+         "line": "$email = trim($input[\"email\"] ?? \"\");",
+         "explain": "نفس الفكرة."
+        },
+        {
+         "line": "$age = $input[\"age\"] ?? \"\";",
+         "explain": "العمر كنص لحد ما نتحقق منه."
+        },
+        {
+         "line": "if ($name === \"\") {",
+         "explain": "=== بتقارن القيمة والنوع."
+        },
+        {
+         "line": "    $errors[] = \"الاسم مطلوب\";",
+         "explain": "بنضيف خطأ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {",
+         "explain": "filter_var بفلتر جاهز للإيميل، وبترجع false لو غلط."
+        },
+        {
+         "line": "    $errors[] = \"الإيميل مش صحيح\";",
+         "explain": "خطأ تاني."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "if (!ctype_digit((string)$age) || (int)$age < 10) {",
+         "explain": "ctype_digit بتتأكد إن كل الحروف أرقام، و || معناها (أو)."
+        },
+        {
+         "line": "    $errors[] = \"العمر لازم رقم أكبر من 10\";",
+         "explain": "خطأ تالت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "if ($errors) {",
+         "explain": "المصفوفة غير الفاضية بتتحسب true."
+        },
+        {
+         "line": "    foreach ($errors as $e) echo \"- $e\\n\";",
+         "explain": "بنطبع كل خطأ."
+        },
+        {
+         "line": "} else {",
+         "explain": "لو مفيش أخطاء."
+        },
+        {
+         "line": "    echo \"تم التسجيل: $name ($email) عمره $age\\n\";",
+         "explain": "بنكمل التسجيل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشرط."
+        }
+       ],
        "expected_result": "الناتج:\nتم التسجيل: يوسف (yousef@site.com) عمره 19"
       },
       {
        "title": "تأمين العرض",
        "language": "PHP",
        "code": "<?php\n$comments = [\"نص عادي\", \"<script>alert(1)</script>\", \"5 > 3\"];\n\nforeach ($comments as $c) {\n    echo \"خطر: \", $c, \"\\n\";\n    echo \"آمن: \", htmlspecialchars($c, ENT_QUOTES, \"UTF-8\"), \"\\n\";\n    echo \"بدون وسوم: \", strip_tags($c), \"\\n\";\n    echo \"---\\n\";\n}\n\n$get = [\"id\" => \"42\", \"page\" => \"abc\"];\n$id = filter_var($get[\"id\"] ?? \"\", FILTER_VALIDATE_INT);\nvar_dump($id);\n$page = filter_var($get[\"page\"] ?? \"\", FILTER_VALIDATE_INT);\nvar_dump($page);\n\necho isset($get[\"id\"]) ? \"id موجود\\n\" : \"id مش موجود\\n\";\necho empty($get[\"missing\"]) ? \"missing فاضي\\n\" : \"\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$comments = [\"نص عادي\", \"<script>alert(1)</script>\", \"5 > 3\"];",
+         "explain": "تعليقات فيها نص عادي وكود خطير ورموز."
+        },
+        {
+         "line": "foreach ($comments as $c) {",
+         "explain": "بنلف عليها."
+        },
+        {
+         "line": "    echo \"خطر: \", $c, \"\\n\";",
+         "explain": "لو طبعناها زي ما هي، المتصفح هينفذ السكربت. ده اسمه XSS."
+        },
+        {
+         "line": "    echo \"آمن: \", htmlspecialchars($c, ENT_QUOTES, \"UTF-8\"), \"\\n\";",
+         "explain": "htmlspecialchars بتحول الرموز الخطيرة لنصوص، فبتظهر زي ما هي من غير تنفيذ."
+        },
+        {
+         "line": "    echo \"بدون وسوم: \", strip_tags($c), \"\\n\";",
+         "explain": "strip_tags بتشيل الوسوم كلها."
+        },
+        {
+         "line": "    echo \"---\\n\";",
+         "explain": "فاصل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$get = [\"id\" => \"42\", \"page\" => \"abc\"];",
+         "explain": "بنحاكي قيم جاية من الرابط."
+        },
+        {
+         "line": "$id = filter_var($get[\"id\"] ?? \"\", FILTER_VALIDATE_INT);",
+         "explain": "FILTER_VALIDATE_INT بترجع العدد لو النص رقم صحيح، أو false."
+        },
+        {
+         "line": "var_dump($id);",
+         "explain": "هنا int(42)."
+        },
+        {
+         "line": "$page = filter_var($get[\"page\"] ?? \"\", FILTER_VALIDATE_INT);",
+         "explain": "نص مش رقم."
+        },
+        {
+         "line": "var_dump($page);",
+         "explain": "هنا bool(false)."
+        },
+        {
+         "line": "echo isset($get[\"id\"]) ? \"id موجود\\n\" : \"id مش موجود\\n\";",
+         "explain": "isset بتفحص وجود المفتاح وقيمته مش null."
+        },
+        {
+         "line": "echo empty($get[\"missing\"]) ? \"missing فاضي\\n\" : \"\";",
+         "explain": "empty بترجع true لو المفتاح مش موجود أو قيمته فاضية."
+        }
+       ],
        "expected_result": "الناتج:\nخطر: نص عادي\nآمن: نص عادي\nبدون وسوم: نص عادي\n---\nخطر: <script>alert(1)</script>\nآمن: &lt;script&gt;alert(1)&lt;/script&gt;\nبدون وسوم: alert(1)\n---\nخطر: 5 > 3\nآمن: 5 &gt; 3\nبدون وسوم: 5 > 3\n---\nint(42)\nbool(false)\nid موجود\nmissing فاضي"
       }
      ],
@@ -4372,6 +7369,11 @@
        "meaning": "معناها: باسم/كـ. بتدّي اسم مختصر."
       },
       {
+       "term": "bool",
+       "read": "بُول",
+       "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
        "term": "echo",
        "read": "إِيكُو",
        "meaning": "معناها: اطبع (في PHP)."
@@ -4392,6 +7394,11 @@
        "meaning": "معناها: هات/اقرأ قيمة."
       },
       {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
        "term": "input",
        "read": "إِنْبُوت",
        "meaning": "معناها: إدخال، خانة يكتب فيها المستخدم."
@@ -4402,6 +7409,11 @@
        "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
       },
       {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
        "term": "string",
        "read": "سْتْرِينْج",
        "meaning": "معناها: نص."
@@ -4410,6 +7422,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
       }
      ]
     },
@@ -4465,14 +7482,168 @@
        "title": "ملفات",
        "language": "PHP",
        "code": "<?php\n$path = sys_get_temp_dir() . \"/ta3alam_test.txt\";\n\nfile_put_contents($path, \"السطر الأول\\nالسطر الثاني\\n\");\necho \"موجود؟ \", file_exists($path) ? \"أيوه\" : \"لأ\", \"\\n\";\necho \"الحجم: \", filesize($path), \" بايت\\n\";\n\n$content = file_get_contents($path);\necho \"المحتوى:\\n\", $content;\n\nfile_put_contents($path, \"سطر مضاف\\n\", FILE_APPEND);\necho \"بعد الإضافة: \", filesize($path), \" بايت\\n\";\n\n$lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);\necho \"عدد الأسطر: \", count($lines), \"\\n\";\n\nunlink($path);\necho \"بعد الحذف موجود؟ \", file_exists($path) ? \"أيوه\" : \"لأ\", \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$path = sys_get_temp_dir() . \"/ta3alam_test.txt\";",
+         "explain": "sys_get_temp_dir بترجع مجلد الملفات المؤقتة، والنقطة . بتضم النصوص."
+        },
+        {
+         "line": "file_put_contents($path, \"السطر الأول\\nالسطر الثاني\\n\");",
+         "explain": "file_put_contents بتكتب الملف كله مرة واحدة، وبتعمله لو مش موجود."
+        },
+        {
+         "line": "echo \"موجود؟ \", file_exists($path) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "file_exists بتفحص وجود الملف."
+        },
+        {
+         "line": "echo \"الحجم: \", filesize($path), \" بايت\\n\";",
+         "explain": "filesize بترجع الحجم بالبايت."
+        },
+        {
+         "line": "$content = file_get_contents($path);",
+         "explain": "file_get_contents بتقرا الملف كله في نص واحد."
+        },
+        {
+         "line": "echo \"المحتوى:\\n\", $content;",
+         "explain": "بنطبع المحتوى."
+        },
+        {
+         "line": "file_put_contents($path, \"سطر مضاف\\n\", FILE_APPEND);",
+         "explain": "FILE_APPEND معناها (ضيف في الآخر) بدل ما تمسح الملف."
+        },
+        {
+         "line": "echo \"بعد الإضافة: \", filesize($path), \" بايت\\n\";",
+         "explain": "الحجم زاد."
+        },
+        {
+         "line": "$lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);",
+         "explain": "file بتقرا الملف لمصفوفة سطور. الخيارين بيشيلوا علامة نهاية السطر والسطور الفاضية."
+        },
+        {
+         "line": "echo \"عدد الأسطر: \", count($lines), \"\\n\";",
+         "explain": "عدد السطور."
+        },
+        {
+         "line": "unlink($path);",
+         "explain": "unlink بتحذف الملف."
+        },
+        {
+         "line": "echo \"بعد الحذف موجود؟ \", file_exists($path) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "بنطبع النتيجة."
+        }
+       ],
        "expected_result": "الناتج:\nموجود؟ أيوه\nالحجم: 46 بايت\nالمحتوى:\nالسطر الأول\nالسطر الثاني\nبعد الإضافة: 46 بايت\nعدد الأسطر: 3\nبعد الحذف موجود؟ لأ"
       },
       {
        "title": "سجل بسيط",
        "language": "PHP",
        "code": "<?php\nfunction logLine(string $msg): void {\n    $path = sys_get_temp_dir() . \"/app.log\";\n    $line = date(\"H:i:s\") . \" | \" . $msg . PHP_EOL;\n    file_put_contents($path, $line, FILE_APPEND);\n}\n\nfunction readLog(): array {\n    $path = sys_get_temp_dir() . \"/app.log\";\n    if (!file_exists($path)) return [];\n    return file($path, FILE_IGNORE_NEW_LINES);\n}\n\nlogLine(\"المستخدم دخل\");\nlogLine(\"فتح الدرس الأول\");\nlogLine(\"خلص الكويز\");\n\nforeach (readLog() as $l) {\n    echo $l, \"\\n\";\n}\necho \"عدد السطور: \", count(readLog()), \"\\n\";\n\n$csv = sys_get_temp_dir() . \"/report.csv\";\n$rows = [[\"name\", \"score\"], [\"يوسف\", 88], [\"منى\", 95]];\n$h = fopen($csv, \"w\");\nforeach ($rows as $r) fputcsv($h, $r);\nfclose($h);\necho \"CSV:\\n\", file_get_contents($csv);\nunlink($csv);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "function logLine(string $msg): void {",
+         "explain": "دالة بتضيف سطر للسجل."
+        },
+        {
+         "line": "    $path = sys_get_temp_dir() . \"/app.log\";",
+         "explain": "مسار ملف السجل."
+        },
+        {
+         "line": "    $line = date(\"H:i:s\") . \" | \" . $msg . PHP_EOL;",
+         "explain": "بنبني السطر: الوقت ثم الرسالة ثم نهاية سطر متوافقة مع النظام."
+        },
+        {
+         "line": "    file_put_contents($path, $line, FILE_APPEND);",
+         "explain": "بنضيفه في آخر الملف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function readLog(): array {",
+         "explain": "دالة بتقرا السجل."
+        },
+        {
+         "line": "    $path = sys_get_temp_dir() . \"/app.log\";",
+         "explain": "نفس المسار."
+        },
+        {
+         "line": "    if (!file_exists($path)) return [];",
+         "explain": "لو الملف مش موجود بنرجع مصفوفة فاضية بدل خطأ."
+        },
+        {
+         "line": "    return file($path, FILE_IGNORE_NEW_LINES);",
+         "explain": "بنرجع السطور كمصفوفة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "logLine(\"المستخدم دخل\");",
+         "explain": "أول سطر."
+        },
+        {
+         "line": "logLine(\"فتح الدرس الأول\");",
+         "explain": "سطر تاني."
+        },
+        {
+         "line": "logLine(\"خلص الكويز\");",
+         "explain": "سطر تالت."
+        },
+        {
+         "line": "foreach (readLog() as $l) {",
+         "explain": "بنلف على السجل."
+        },
+        {
+         "line": "    echo $l, \"\\n\";",
+         "explain": "بنطبع كل سطر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "echo \"عدد السطور: \", count(readLog()), \"\\n\";",
+         "explain": "عدد السطور."
+        },
+        {
+         "line": "$csv = sys_get_temp_dir() . \"/report.csv\";",
+         "explain": "مسار ملف CSV."
+        },
+        {
+         "line": "$rows = [[\"name\", \"score\"], [\"يوسف\", 88], [\"منى\", 95]];",
+         "explain": "صفوف البيانات، وأول صف عناوين الأعمدة."
+        },
+        {
+         "line": "$h = fopen($csv, \"w\");",
+         "explain": "fopen بتفتح الملف للكتابة، و w معناها (اكتب من الأول)."
+        },
+        {
+         "line": "foreach ($rows as $r) fputcsv($h, $r);",
+         "explain": "fputcsv بتكتب الصف بصيغة CSV سليمة."
+        },
+        {
+         "line": "fclose($h);",
+         "explain": "لازم نقفل الملف."
+        },
+        {
+         "line": "echo \"CSV:\\n\", file_get_contents($csv);",
+         "explain": "بنقرا الملف ونطبعه."
+        },
+        {
+         "line": "unlink($csv);",
+         "explain": "بنحذف الملف المؤقت."
+        }
+       ],
        "expected_result": "الناتج:\n01:42:43 | المستخدم دخل\n01:42:43 | فتح الدرس الأول\n01:42:43 | خلص الكويز\nعدد السطور: 3\nCSV:\nname,score\nيوسف,88\nمنى,95"
       }
      ],
@@ -4572,6 +7743,11 @@
        "meaning": "معناها: اطبع (في PHP)."
       },
       {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
@@ -4655,14 +7831,104 @@
        "title": "كلمات السر",
        "language": "PHP",
        "code": "<?php\n$password = \"mySecret123\";\n$hash = password_hash($password, PASSWORD_DEFAULT);\n\necho \"الهاش: \", substr($hash, 0, 20), \"...\\n\";\necho \"طوله: \", strlen($hash), \"\\n\";\necho \"الباسورد الصح؟ \", password_verify(\"mySecret123\", $hash) ? \"أيوه\" : \"لأ\", \"\\n\";\necho \"الباسورد الغلط؟ \", password_verify(\"wrong\", $hash) ? \"أيوه\" : \"لأ\", \"\\n\";\n\n$hash2 = password_hash($password, PASSWORD_DEFAULT);\necho \"هاشين مختلفين لنفس الباسورد؟ \", $hash !== $hash2 ? \"أيوه (بسبب salt)\" : \"لأ\", \"\\n\";\n\necho \"sha256: \", substr(hash(\"sha256\", \"abc\"), 0, 16), \"...\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$password = \"mySecret123\";",
+         "explain": "كلمة السر الأصلية."
+        },
+        {
+         "line": "$hash = password_hash($password, PASSWORD_DEFAULT);",
+         "explain": "password_hash بتعمل بصمة مشفرة. PASSWORD_DEFAULT بتختار أقوى خوارزمية متاحة في نسختك."
+        },
+        {
+         "line": "echo \"الهاش: \", substr($hash, 0, 20), \"...\\n\";",
+         "explain": "بنعرض أول 20 حرف بس، لأن الهاش طويل."
+        },
+        {
+         "line": "echo \"طوله: \", strlen($hash), \"\\n\";",
+         "explain": "طول الهاش."
+        },
+        {
+         "line": "echo \"الباسورد الصح؟ \", password_verify(\"mySecret123\", $hash) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "password_verify بتقارن كلمة السر بالهاش من غير ما تفك التشفير: النتيجة أيوه."
+        },
+        {
+         "line": "echo \"الباسورد الغلط؟ \", password_verify(\"wrong\", $hash) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "كلمة غلط: لأ."
+        },
+        {
+         "line": "$hash2 = password_hash($password, PASSWORD_DEFAULT);",
+         "explain": "بنعمل هاش تاني لنفس كلمة السر."
+        },
+        {
+         "line": "echo \"هاشين مختلفين لنفس الباسورد؟ \", $hash !== $hash2 ? \"أيوه (بسبب salt)\" : \"لأ\", \"\\n\";",
+         "explain": "الملح (salt) عشوائي، فكل هاش مختلف، والاتنين بيتحققوا بنجاح. ده بيحمي من جداول التشفير الجاهزة."
+        },
+        {
+         "line": "echo \"sha256: \", substr(hash(\"sha256\", \"abc\"), 0, 16), \"...\\n\";",
+         "explain": "sha256 تشفير سريع عام، ومش مناسب لكلمات السر لأنه سريع جدًا في التخمين."
+        }
+       ],
        "expected_result": "الناتج:\nالهاش: $2y$10$aJOauTD6TuUHE...\nطوله: 60\nالباسورد الصح؟ أيوه\nالباسورد الغلط؟ لأ\nهاشين مختلفين لنفس الباسورد؟ أيوه (بسبب salt)\nsha256: ba7816bf8f01cfea..."
       },
       {
        "title": "توكنات وحماية",
        "language": "PHP",
        "code": "<?php\n$token = bin2hex(random_bytes(16));\necho \"توكن CSRF: $token\\n\";\necho \"طوله: \", strlen($token), \" حرف\\n\";\n\n$inputToken = $token;\necho \"التوكن مطابق؟ \", hash_equals($token, $inputToken) ? \"أيوه\" : \"لأ\", \"\\n\";\necho \"توكن غلط؟ \", hash_equals($token, \"abc\") ? \"أيوه\" : \"لأ\", \"\\n\";\n\n$name = \"<script>alert(1)</script> يوسف\";\necho \"آمن: \", htmlspecialchars($name, ENT_QUOTES, \"UTF-8\"), \"\\n\";\n\n$url = \"https://site.com/page.php?id=5&x=1\";\necho \"آمن في الرابط: \", urlencode(\"نص عربي & رمز\"), \"\\n\";\n\necho \"مقارنة آمنة ضد timing: \", hash_equals(\"secret\", \"secret\") ? \"صح\" : \"غلط\", \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$token = bin2hex(random_bytes(16));",
+         "explain": "random_bytes بتجيب بايتات عشوائية آمنة، و bin2hex بتحولها لنص سداسي عشري."
+        },
+        {
+         "line": "echo \"توكن CSRF: $token\\n\";",
+         "explain": "التوكن ده بيتحط في الفورم عشان نتأكد إن الطلب جاي من موقعنا."
+        },
+        {
+         "line": "echo \"طوله: \", strlen($token), \" حرف\\n\";",
+         "explain": "طول التوكن."
+        },
+        {
+         "line": "$inputToken = $token;",
+         "explain": "بنحاكي توكن راجع من الفورم."
+        },
+        {
+         "line": "echo \"التوكن مطابق؟ \", hash_equals($token, $inputToken) ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "hash_equals بتقارن نصين في وقت ثابت مهما اختلفوا، فبتمنع هجوم قياس الوقت."
+        },
+        {
+         "line": "echo \"توكن غلط؟ \", hash_equals($token, \"abc\") ? \"أيوه\" : \"لأ\", \"\\n\";",
+         "explain": "توكن غلط: لأ."
+        },
+        {
+         "line": "$name = \"<script>alert(1)</script> يوسف\";",
+         "explain": "مدخل فيه كود."
+        },
+        {
+         "line": "echo \"آمن: \", htmlspecialchars($name, ENT_QUOTES, \"UTF-8\"), \"\\n\";",
+         "explain": "بنحوله لنص آمن قبل العرض."
+        },
+        {
+         "line": "$url = \"https://site.com/page.php?id=5&x=1\";",
+         "explain": "رابط للتجربة."
+        },
+        {
+         "line": "echo \"آمن في الرابط: \", urlencode(\"نص عربي & رمز\"), \"\\n\";",
+         "explain": "urlencode بتحول الرموز الخاصة لصيغة آمنة داخل الروابط."
+        },
+        {
+         "line": "echo \"مقارنة آمنة ضد timing: \", hash_equals(\"secret\", \"secret\") ? \"صح\" : \"غلط\", \"\\n\";",
+         "explain": "نفس فكرة المقارنة الثابتة الزمن."
+        }
+       ],
        "expected_result": "الناتج:\nتوكن CSRF: 9411a99c1ed8235fbc6c8b53fb57299b\nطوله: 32 حرف\nالتوكن مطابق؟ أيوه\nتوكن غلط؟ لأ\nآمن: &lt;script&gt;alert(1)&lt;/script&gt; يوسف\nآمن في الرابط: %D9%86%D8%B5+%D8%B9%D8%B1%D8%A8%D9%8A+%26+%D8%B1%D9%85%D8%B2\nمقارنة آمنة ضد timing: صح"
       }
      ],
@@ -4752,6 +8018,11 @@
        "meaning": "قيمة صح أو غلط بس (true/false)."
       },
       {
+       "term": "echo",
+       "read": "إِيكُو",
+       "meaning": "معناها: اطبع (في PHP)."
+      },
+      {
        "term": "pass",
        "read": "بَاس",
        "meaning": "معناها: عدّي. أمر فاضي مش بيعمل حاجة (في بايثون)."
@@ -4825,14 +8096,252 @@
        "title": "مستودع وخدمة",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n$pdo->exec(\"CREATE TABLE lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, minutes INTEGER NOT NULL)\");\n\nclass LessonRepository {\n    public function __construct(private PDO $pdo) {}\n\n    public function add(string $title, int $minutes): int {\n        $st = $this->pdo->prepare(\"INSERT INTO lessons (title, minutes) VALUES (?, ?)\");\n        $st->execute([$title, $minutes]);\n        return (int)$this->pdo->lastInsertId();\n    }\n\n    public function all(): array {\n        return $this->pdo->query(\"SELECT * FROM lessons ORDER BY id\")->fetchAll(PDO::FETCH_ASSOC);\n    }\n\n    public function stats(): array {\n        return $this->pdo->query(\"SELECT COUNT(*) AS n, SUM(minutes) AS total FROM lessons\")->fetch(PDO::FETCH_ASSOC);\n    }\n}\n\nclass LessonService {\n    public function __construct(private LessonRepository $repo) {}\n\n    public function create(string $title, $minutes): array {\n        $title = trim($title);\n        if ($title === \"\") return [\"ok\" => false, \"error\" => \"العنوان مطلوب\"];\n        if (!is_numeric($minutes) || (int)$minutes <= 0) return [\"ok\" => false, \"error\" => \"الدقائق غلط\"];\n        $id = $this->repo->add($title, (int)$minutes);\n        return [\"ok\" => true, \"id\" => $id];\n    }\n}\n\n$service = new LessonService(new LessonRepository($pdo));\n$results = [\n    $service->create(\"المتغيرات\", \"25\"),\n    $service->create(\"الدوال\", 30),\n    $service->create(\"\", 10),\n    $service->create(\"غلط\", -5),\n];\nforeach ($results as $r) {\n    echo json_encode($r, JSON_UNESCAPED_UNICODE), \"\\n\";\n}\n$stats = (new LessonRepository($pdo))->stats();\necho \"عدد الدروس: \", $stats[\"n\"], \" | إجمالي الدقائق: \", $stats[\"total\"], \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "قاعدة مؤقتة للتجربة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "أخطاء واضحة."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE lessons (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, minutes INTEGER NOT NULL)\");",
+         "explain": "AUTOINCREMENT معناها (الرقم يزيد لوحده). NOT NULL معناها (ممنوع يكون فاضي)."
+        },
+        {
+         "line": "class LessonRepository {",
+         "explain": "طبقة التخزين: هي الوحيدة اللي بتكلم قاعدة البيانات."
+        },
+        {
+         "line": "    public function __construct(private PDO $pdo) {}",
+         "explain": "بنمرر الاتصال للكلاس."
+        },
+        {
+         "line": "    public function add(string $title, int $minutes): int {",
+         "explain": "دالة إضافة بترجع رقم الصف الجديد."
+        },
+        {
+         "line": "        $st = $this->pdo->prepare(\"INSERT INTO lessons (title, minutes) VALUES (?, ?)\");",
+         "explain": "استعلام مجهز آمن."
+        },
+        {
+         "line": "        $st->execute([$title, $minutes]);",
+         "explain": "بننفذ بالقيم."
+        },
+        {
+         "line": "        return (int)$this->pdo->lastInsertId();",
+         "explain": "lastInsertId بترجع رقم آخر صف اتضاف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function all(): array {",
+         "explain": "قراءة كل الدروس."
+        },
+        {
+         "line": "        return $this->pdo->query(\"SELECT * FROM lessons ORDER BY id\")->fetchAll(PDO::FETCH_ASSOC);",
+         "explain": "مرتبة بالرقم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public function stats(): array {",
+         "explain": "إحصائيات في استعلام واحد."
+        },
+        {
+         "line": "        return $this->pdo->query(\"SELECT COUNT(*) AS n, SUM(minutes) AS total FROM lessons\")->fetch(PDO::FETCH_ASSOC);",
+         "explain": "AS بتسمي العمود في النتيجة، و fetch بترجع صف واحد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class LessonService {",
+         "explain": "طبقة المنطق: بتتحقق قبل الحفظ."
+        },
+        {
+         "line": "    public function __construct(private LessonRepository $repo) {}",
+         "explain": "بنمرر المستودع."
+        },
+        {
+         "line": "    public function create(string $title, $minutes): array {",
+         "explain": "بترجع مصفوفة نتيجة بدل ما ترمي استثناء."
+        },
+        {
+         "line": "        $title = trim($title);",
+         "explain": "بنشيل المسافات."
+        },
+        {
+         "line": "        if ($title === \"\") return [\"ok\" => false, \"error\" => \"العنوان مطلوب\"];",
+         "explain": "رفض سريع برسالة واضحة."
+        },
+        {
+         "line": "        if (!is_numeric($minutes) || (int)$minutes <= 0) return [\"ok\" => false, \"error\" => \"الدقائق غلط\"];",
+         "explain": "فحص الدقائق."
+        },
+        {
+         "line": "        $id = $this->repo->add($title, (int)$minutes);",
+         "explain": "الحفظ بعد التحقق."
+        },
+        {
+         "line": "        return [\"ok\" => true, \"id\" => $id];",
+         "explain": "بنرجع النجاح ورقم الصف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "$service = new LessonService(new LessonRepository($pdo));",
+         "explain": "بنوصل الطبقات ببعض."
+        },
+        {
+         "line": "$results = [",
+         "explain": "بنختبر أربع حالات."
+        },
+        {
+         "line": "    $service->create(\"المتغيرات\", \"25\"),",
+         "explain": "نص رقم: بينجح."
+        },
+        {
+         "line": "    $service->create(\"الدوال\", 30),",
+         "explain": "عدد: بينجح."
+        },
+        {
+         "line": "    $service->create(\"\", 10),",
+         "explain": "عنوان فاضي: يفشل."
+        },
+        {
+         "line": "    $service->create(\"غلط\", -5),",
+         "explain": "دقائق سالبة: يفشل."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا الحالات."
+        },
+        {
+         "line": "foreach ($results as $r) {",
+         "explain": "بنلف على النتايج."
+        },
+        {
+         "line": "    echo json_encode($r, JSON_UNESCAPED_UNICODE), \"\\n\";",
+         "explain": "بنطبع كل نتيجة كـJSON."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "$stats = (new LessonRepository($pdo))->stats();",
+         "explain": "بنقرا الإحصائيات."
+        },
+        {
+         "line": "echo \"عدد الدروس: \", $stats[\"n\"], \" | إجمالي الدقائق: \", $stats[\"total\"], \"\\n\";",
+         "explain": "الدرسنج بس اللي اتسجلوا فعلاً."
+        }
+       ],
        "expected_result": "الناتج:\n{\"ok\":true,\"id\":1}\n{\"ok\":true,\"id\":2}\n{\"ok\":false,\"error\":\"العنوان مطلوب\"}\n{\"ok\":false,\"error\":\"الدقائق غلط\"}\nعدد الدروس: 2 | إجمالي الدقائق: 55"
       },
       {
        "title": "API وJSON",
        "language": "PHP",
        "code": "<?php\n$pdo = new PDO(\"sqlite::memory:\");\n$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);\n$pdo->exec(\"CREATE TABLE students (name TEXT, score INTEGER)\");\n$st = $pdo->prepare(\"INSERT INTO students (name, score) VALUES (?, ?)\");\nforeach ([[\"يوسف\", 88], [\"علي\", 62], [\"منى\", 95]] as $s) $st->execute($s);\n\nfunction apiResponse(PDO $pdo): string {\n    $rows = $pdo->query(\"SELECT * FROM students ORDER BY score DESC\")->fetchAll(PDO::FETCH_ASSOC);\n    $scores = array_column($rows, \"score\");\n    $payload = [\n        \"ok\" => true,\n        \"count\" => count($rows),\n        \"average\" => round(array_sum($scores) / max(count($scores), 1), 1),\n        \"top\" => $rows[0] ?? null,\n        \"data\" => $rows,\n];\n    return json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);\n}\n\necho apiResponse($pdo), \"\\n\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "<?php",
+         "explain": "بداية الملف."
+        },
+        {
+         "line": "$pdo = new PDO(\"sqlite::memory:\");",
+         "explain": "قاعدة مؤقتة."
+        },
+        {
+         "line": "$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);",
+         "explain": "أخطاء واضحة."
+        },
+        {
+         "line": "$pdo->exec(\"CREATE TABLE students (name TEXT, score INTEGER)\");",
+         "explain": "جدول طلاب."
+        },
+        {
+         "line": "$st = $pdo->prepare(\"INSERT INTO students (name, score) VALUES (?, ?)\");",
+         "explain": "استعلام إضافة مجهز."
+        },
+        {
+         "line": "foreach ([[\"يوسف\", 88], [\"علي\", 62], [\"منى\", 95]] as $s) $st->execute($s);",
+         "explain": "بنضيف التلاتة في حلقة بسطر واحد."
+        },
+        {
+         "line": "function apiResponse(PDO $pdo): string {",
+         "explain": "دالة بتبني رد API كامل."
+        },
+        {
+         "line": "    $rows = $pdo->query(\"SELECT * FROM students ORDER BY score DESC\")->fetchAll(PDO::FETCH_ASSOC);",
+         "explain": "بنقرا الطلاب مرتبين بالأعلى درجة."
+        },
+        {
+         "line": "    $scores = array_column($rows, \"score\");",
+         "explain": "بناخد الدرجات كمصفوفة."
+        },
+        {
+         "line": "    $payload = [",
+         "explain": "بنبني جسم الرد."
+        },
+        {
+         "line": "        \"ok\" => true,",
+         "explain": "نجاح."
+        },
+        {
+         "line": "        \"count\" => count($rows),",
+         "explain": "العدد."
+        },
+        {
+         "line": "        \"average\" => round(array_sum($scores) / max(count($scores), 1), 1),",
+         "explain": "المتوسط، و max مع 1 بتمنع القسمة على صفر لو القائمة فاضية."
+        },
+        {
+         "line": "        \"top\" => $rows[0] ?? null,",
+         "explain": "أعلى طالب، أو null لو مفيش بيانات."
+        },
+        {
+         "line": "        \"data\" => $rows,",
+         "explain": "كل البيانات."
+        },
+        {
+         "line": "];",
+         "explain": "قفلنا الرد."
+        },
+        {
+         "line": "    return json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT);",
+         "explain": "بنحوله لنص JSON بعربي مقروء ومنسق."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "echo apiResponse($pdo), \"\\n\";",
+         "explain": "بنطبع الرد."
+        }
+       ],
        "expected_result": "الناتج:\n{\n    \"ok\": true,\n    \"count\": 3,\n    \"average\": 81.7,\n    \"top\": {\n        \"name\": \"منى\",\n        \"score\": 95\n    },\n    \"data\": [\n        {\n            \"name\": \"منى\",\n            \"score\": 95\n        },\n        {\n            \"name\": \"يوسف\",\n            \"score\": 88\n        },\n        {\n            \"name\": \"علي\",\n            \"score\": 62\n        }\n    ]\n}"
       }
      ],
@@ -4930,6 +8439,11 @@
        "term": "bool",
        "read": "بُول",
        "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "count",
