@@ -57,14 +57,68 @@
        "title": "أول برنامج",
        "language": "Rust",
        "code": "fn main() {\n    println!(\"أهلاً بـRust\");\n    println!(\"الدرس الأول جاهز\");\n    let year = 2026;\n    println!(\"السنة: {}\", year);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "fn معناها (دالة)، و main هي نقطة البداية اللي Rust بتدور عليها. القوس { معناه بداية جسم الدالة."
+        },
+        {
+         "line": "    println!(\"أهلاً بـRust\");",
+         "explain": "println! معناها (اطبع سطر): علامة التعجب معناها إن دي macro (تُقرأ: ماكرو) مش دالة عادية. بتنزل سطر جديد تلقائيًا."
+        },
+        {
+         "line": "    println!(\"الدرس الأول جاهز\");",
+         "explain": "سطر تاني بنفس الطريقة."
+        },
+        {
+         "line": "    let year = 2026;",
+         "explain": "let معناها (عرّف متغير). النوع اتحدد لوحده من القيمة (i32 هنا، وهو الرقم الصحيح الافتراضي)."
+        },
+        {
+         "line": "    println!(\"السنة: {}\", year);",
+         "explain": "الأقواس {} معناها (حط القيمة هنا)، والقيم بتتكتب بعد النص بالترتيب. ده أسلوب Rust في التنسيق."
+        },
+        {
+         "line": "}",
+         "explain": "القوس ده بيقفل الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأهلاً بـRust\nالدرس الأول جاهز\nالسنة: 2026"
       },
       {
        "title": "طباعة منسقة",
        "language": "Rust",
        "code": "fn main() {\n    let name = \"يوسف\";\n    let lessons = 24;\n    println!(\"الطالب {} عنده {} درس\", name, lessons);\n    println!(\"{0} بدأ بـ{1} وبيكمل {1}\", name, \"Rust\");\n    println!(\"سطر جديد\\nوسطر تاني\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let name = \"يوسف\";",
+         "explain": "متغير نصي. النصوص في Rust من نوع &str."
+        },
+        {
+         "line": "    let lessons = 24;",
+         "explain": "متغير رقمي."
+        },
+        {
+         "line": "    println!(\"الطالب {} عنده {} درس\", name, lessons);",
+         "explain": "كل {} بياخد قيمة بالترتيب: الأول للاسم والتاني للعدد."
+        },
+        {
+         "line": "    println!(\"{0} بدأ بـ{1} وبيكمل {1}\", name, \"Rust\");",
+         "explain": "الأرقام جوه الأقواس معناها (استخدم القيمة رقم كذا): {0} للاسم، و{1} للنص Rust. لاحظ إن {1} اتكررت مرتين فطلعت مرتين."
+        },
+        {
+         "line": "    println!(\"سطر جديد\\nوسطر تاني\");",
+         "explain": "\\n معناها سطر جديد جوه النص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالطالب يوسف عنده 24 درس\nيوسف بدأ بـRust وبيكمل Rust\nسطر جديد\nوسطر تاني"
       }
      ],
@@ -258,14 +312,100 @@
        "title": "متغيرات وأنواع",
        "language": "Rust",
        "code": "fn main() {\n    let x = 5;\n    let mut y = 10;\n    y += 5;\n\n    let price: f64 = 19.99;\n    let ok: bool = true;\n    let letter: char = 'ع';\n    let big: i64 = 9_000_000_000;\n\n    println!(\"x = {}, y = {}, price = {}\", x, y, price);\n    println!(\"ok = {}, letter = {}, big = {}\", ok, letter, big);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let x = 5;",
+         "explain": "متغير غير قابل للتغيير: أي محاولة لتغيير x بعد كده هتكون خطأ في الترجمة. ده أمان Rust الأساسي."
+        },
+        {
+         "line": "    let mut y = 10;",
+         "explain": "mut اختصار mutable (تُقرأ: ميوتابل) معناها (قابل للتغيير). لازم تكتبها صريحة عشان تقدر تعدل المتغير."
+        },
+        {
+         "line": "    y += 5;",
+         "explain": "+= معناها (زود على الموجود): y بقت 15. مسموح لأن y عليها mut."
+        },
+        {
+         "line": "    let price: f64 = 19.99;",
+         "explain": "النقطتين بعد الاسم معناها (نوعه كذا): f64 رقم عشري بدقة 64 بت."
+        },
+        {
+         "line": "    let ok: bool = true;",
+         "explain": "bool معناها منطقي: true أو false."
+        },
+        {
+         "line": "    let letter: char = 'ع';",
+         "explain": "char معناها حرف واحد، وبيتكتب بين علامتي تنصيص مفردة ' '، وبيشيل أي حرف يونيكود بما فيه العربي."
+        },
+        {
+         "line": "    let big: i64 = 9_000_000_000;",
+         "explain": "i64 رقم صحيح 64 بت (بيقبل أرقام أكبر من i32). الشرطة السفلية _ بين الأرقام للقراءة بس ومش بتأثر على القيمة."
+        },
+        {
+         "line": "    println!(\"x = {}, y = {}, price = {}\", x, y, price);",
+         "explain": "بنطبع التلاتة. القيم لازم تكون بنفس ترتيب الأقواس."
+        },
+        {
+         "line": "    println!(\"ok = {}, letter = {}, big = {}\", ok, letter, big);",
+         "explain": "بنطبع المنطقي والحرف والرقم الكبير."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nx = 5, y = 15, price = 19.99\nok = true, letter = ع, big = 9000000000"
       },
       {
        "title": "الظل والثوابت",
        "language": "Rust",
        "code": "const MAX_LESSONS: i32 = 24;\n\nfn main() {\n    let score = \"88\";\n    println!(\"نص: {}\", score);\n\n    let score: i32 = score.parse().unwrap();\n    println!(\"رقم: {}\", score + 2);\n\n    let score = score * 2;\n    println!(\"بعد الظل: {}\", score);\n    println!(\"أقصى عدد دروس: {}\", MAX_LESSONS);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "const MAX_LESSONS: i32 = 24;",
+         "explain": "const معناها (ثابت) على مستوى الملف: لازم تحدد نوعه صريح، ومينفعش يتغير أبدًا. العُرف إن اسمه بحروف كبيرة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let score = \"88\";",
+         "explain": "متغير نصي، وده مش رقم: \"88\" نص مش 88."
+        },
+        {
+         "line": "    println!(\"نص: {}\", score);",
+         "explain": "بنطبع النص."
+        },
+        {
+         "line": "    let score: i32 = score.parse().unwrap();",
+         "explain": "parse بتحول النص لرقم، والنوع محدد من i32. unwrap معناها (لو فشل التحويل اعمل انهيار) — مناسبة للتجارب، وفي الكود الحقيقي تستخدم match أو expect."
+        },
+        {
+         "line": "    println!(\"رقم: {}\", score + 2);",
+         "explain": "دلوقتي score رقم، فالجمع شغال: 90."
+        },
+        {
+         "line": "    let score = score * 2;",
+         "explain": "لاحظ إننا استخدمنا let تاني بنفس الاسم. ده اسمه shadowing (الظل): متغير جديد بيغطي القديم، والقديم لسه موجود في الذاكرة بس مش متاح بالاسم."
+        },
+        {
+         "line": "    println!(\"بعد الظل: {}\", score);",
+         "explain": "الناتج 180. الفايدة إنك تقدر تغير النوع أو القيمة من غير ما تخترع أسماء جديدة."
+        },
+        {
+         "line": "    println!(\"أقصى عدد دروس: {}\", MAX_LESSONS);",
+         "explain": "بنقرا الثابت: 24."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنص: 88\nرقم: 90\nبعد الظل: 176\nأقصى عدد دروس: 24"
       }
      ],
@@ -365,6 +505,11 @@
        "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
       },
       {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
        "term": "final",
        "read": "فَايْنَال",
        "meaning": "معناها: نهائي، ما يتغيرش (في جافا)."
@@ -393,6 +538,11 @@
        "term": "main",
        "read": "مِين",
        "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "match",
+       "read": "مَاتْش",
+       "meaning": "معناها: طابق. اختيار من حالات (في Rust)."
       },
       {
        "term": "mut",
@@ -474,14 +624,168 @@
        "title": "دوال وقرارات",
        "language": "Rust",
        "code": "fn grade(score: i32) -> char {\n    if score >= 90 {\n        'أ'\n    } else if score >= 75 {\n        'ب'\n    } else if score >= 50 {\n        'ج'\n    } else {\n        'د'\n    }\n}\n\nfn main() {\n    for score in [95, 80, 60, 30] {\n        println!(\"الدرجة {} → التقدير {}\", score, grade(score));\n    }\n\n    let mut total = 0;\n    for i in 1..=5 {\n        total += i;\n    }\n    println!(\"مجموع 1..5 = {}\", total);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn grade(score: i32) -> char {",
+         "explain": "دالة بتاخد درجة i32 وبترجع حرف char. السهم -> معناه (بترجع النوع ده)."
+        },
+        {
+         "line": "    if score >= 90 {",
+         "explain": "شرط. في Rust الشرط لازم يكون bool صريح، مفيش تحويل تلقائي زي لغات تانية."
+        },
+        {
+         "line": "        'أ'",
+         "explain": "القيمة دي هي ناتج الدالة. لاحظ مفيش return ولا فاصلة منقوطة: آخر تعبير في الدالة أو البلوك هو القيمة الراجعة."
+        },
+        {
+         "line": "    } else if score >= 75 {",
+         "explain": "شرط تاني."
+        },
+        {
+         "line": "        'ب'",
+         "explain": "ناتج الحالة التانية."
+        },
+        {
+         "line": "    } else if score >= 50 {",
+         "explain": "شرط تالت."
+        },
+        {
+         "line": "        'ج'",
+         "explain": "ناتجه."
+        },
+        {
+         "line": "    } else {",
+         "explain": "الحالة الأخيرة."
+        },
+        {
+         "line": "        'د'",
+         "explain": "ناتجها."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا سلسلة الشروط. كل المسارات بترجع char، وده شرط المترجم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for score in [95, 80, 60, 30] {",
+         "explain": "for على مصفوفة قيم جاهزة: بتمر على كل قيمة بالترتيب."
+        },
+        {
+         "line": "        println!(\"الدرجة {} → التقدير {}\", score, grade(score));",
+         "explain": "بنطبع الدرجة والتقدير. السهم → مجرد حرف في النص للتوضيح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let mut total = 0;",
+         "explain": "مجموع قابل للتغيير (mut) عشان نزوده في الحلقة."
+        },
+        {
+         "line": "    for i in 1..=5 {",
+         "explain": "1..=5 معناها (من 1 لـ5 شامل 5). لو كتبت 1..5 كانت هتوقف عند 4 لأن النهاية مش شاملة."
+        },
+        {
+         "line": "        total += i;",
+         "explain": "بنضيف كل رقم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"مجموع 1..5 = {}\", total);",
+         "explain": "الناتج 15."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالدرجة 95 → التقدير أ\nالدرجة 80 → التقدير ب\nالدرجة 60 → التقدير ج\nالدرجة 30 → التقدير د\nمجموع 1..5 = 15"
       },
       {
        "title": "loop وmatch",
        "language": "Rust",
        "code": "fn main() {\n    let mut count = 0;\n    let found = loop {\n        count += 1;\n        if count * count > 50 {\n            break count;\n        }\n    };\n    println!(\"أول عدد مربعه أكبر من 50 هو {}\", found);\n\n    let day = 5;\n    match day {\n        1 => println!(\"السبت\"),\n        2 => println!(\"الأحد\"),\n        3 => println!(\"الاثنين\"),\n        other => println!(\"يوم رقم {}\", other),\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut count = 0;",
+         "explain": "عدّاد قابل للتغيير."
+        },
+        {
+         "line": "    let found = loop {",
+         "explain": "loop معناها (لف للأبد) — حلقة من غير شرط. الناتج اللي بترجعه بالـbreak هو اللي بيتخزن في found، ودي ميزة في Rust: الحلقة نفسها بترجع قيمة."
+        },
+        {
+         "line": "        count += 1;",
+         "explain": "بنزود العدّاد كل دورة."
+        },
+        {
+         "line": "        if count * count > 50 {",
+         "explain": "لو مربع العدد أكبر من 50."
+        },
+        {
+         "line": "            break count;",
+         "explain": "break مع كلمة value معناها (اخرج من الحلقة ورجّع القيمة دي)."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    };",
+         "explain": "قفلنا الحلقة، والفاصلة المنقوطة في الآخر لأن let محتاجة جملة كاملة."
+        },
+        {
+         "line": "    println!(\"أول عدد مربعه أكبر من 50 هو {}\", found);",
+         "explain": "الناتج 8، لأن 8×8=64 و7×7=49."
+        },
+        {
+         "line": "    let day = 5;",
+         "explain": "رقم اليوم."
+        },
+        {
+         "line": "    match day {",
+         "explain": "match معناها (طابق): زي switch بس أقوى، لأن المترجم بيتأكد إن كل الحالات مغطاة."
+        },
+        {
+         "line": "        1 => println!(\"السبت\"),",
+         "explain": "الحالة 1: => معناها (اعمل ده)."
+        },
+        {
+         "line": "        2 => println!(\"الأحد\"),",
+         "explain": "الحالة 2."
+        },
+        {
+         "line": "        3 => println!(\"الاثنين\"),",
+         "explain": "الحالة 3."
+        },
+        {
+         "line": "        other => println!(\"يوم رقم {}\", other),",
+         "explain": "other هو اسم بديل بياخد أي قيمة تانية (زي default بس بيربط القيمة في متغير تقدر تستخدمه)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأول عدد مربعه أكبر من 50 هو 8\nيوم رقم 5"
       }
      ],
@@ -561,6 +865,11 @@
      },
      "glossary": [
       {
+       "term": "bool",
+       "read": "بُول",
+       "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
        "term": "break",
        "read": "بْرِيك",
        "meaning": "معناها: اكسر/اخرج. بتخرج من الحلقة."
@@ -574,6 +883,11 @@
        "term": "count",
        "read": "كَاوْنْت",
        "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "default",
+       "read": "دِيفُولْت",
+       "meaning": "معناها: الافتراضي، بيتنفذ لو مفيش حالة مطابقة."
       },
       {
        "term": "else",
@@ -636,9 +950,19 @@
        "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
       },
       {
+       "term": "switch",
+       "read": "سْوِيتْش",
+       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+      },
+      {
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
       },
       {
        "term": "while",
@@ -694,14 +1018,112 @@
        "title": "النقل والنسخ",
        "language": "Rust",
        "code": "fn main() {\n    let a = 5;\n    let b = a;\n    println!(\"a = {} وb = {}\", a, b);\n\n    let s1 = String::from(\"Rust\");\n    let s2 = s1.clone();\n    println!(\"s1 = {} وs2 = {}\", s1, s2);\n\n    let s3 = String::from(\"مؤقت\");\n    println!(\"s3 = {}\", s3);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let a = 5;",
+         "explain": "رقم بسيط."
+        },
+        {
+         "line": "    let b = a;",
+         "explain": "الأرقام البسيطة بتتنسخ: b بتاخد نسخة مستقلة، وa لسه شغال. النوع ده بيعمل Copy تلقائيًا."
+        },
+        {
+         "line": "    println!(\"a = {} وb = {}\", a, b);",
+         "explain": "الاثنين شغالين، ومفيش مشكلة."
+        },
+        {
+         "line": "    let s1 = String::from(\"Rust\");",
+         "explain": "String::from بتنشئ نص مملوك على الـheap (ذاكرة حرة). النصوص دي ملهاش Copy، ودي بداية مفهوم الملكية."
+        },
+        {
+         "line": "    let s2 = s1.clone();",
+         "explain": "clone معناها (انسخ نسخة كاملة): بيعمل نسخة مستقلة على الـheap. من غير clone كانت القيمة هتتنقل وs1 هيبقى غير صالح."
+        },
+        {
+         "line": "    println!(\"s1 = {} وs2 = {}\", s1, s2);",
+         "explain": "الاثنين شغالين لأن clone عمل نسخة."
+        },
+        {
+         "line": "    let s3 = String::from(\"مؤقت\");",
+         "explain": "نص تالت."
+        },
+        {
+         "line": "    println!(\"s3 = {}\", s3);",
+         "explain": "شغال، لأن s3 لسه مالك النص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة. هنا s3 بيتحرر تلقائيًا في آخر الدالة، ومفيش free يدوي ولا تسريب ذاكرة."
+        }
+       ],
        "expected_result": "الناتج:\na = 5 وb = 5\ns1 = Rust وs2 = Rust\ns3 = مؤقت"
       },
       {
        "title": "الملكية مع الدوال",
        "language": "Rust",
        "code": "fn take(s: String) {\n    println!(\"استلمت: {}\", s);\n}\n\nfn borrow(s: &String) {\n    println!(\"استعرت: {} وطولها {}\", s, s.len());\n}\n\nfn main() {\n    let owned = String::from(\"ملكية\");\n    borrow(&owned);\n    println!(\"لسه معايا: {}\", owned);\n\n    let moved = String::from(\"منقول\");\n    take(moved);\n    println!(\"خلصنا الاستدعاءات\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn take(s: String) {",
+         "explain": "دالة بتاخد String بالملكية (بالقيمة). لما تناديها، النص بيتنقل للدالة."
+        },
+        {
+         "line": "    println!(\"استلمت: {}\", s);",
+         "explain": "الدالة بتستخدم النص، وفي آخرها بتحرره."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn borrow(s: &String) {",
+         "explain": "&String معناها (مرجع/استعارة): الدالة بتقرا النص من غير ما تملكه، فالمالك الأصلي بيفضل شغال."
+        },
+        {
+         "line": "    println!(\"استعرت: {} وطولها {}\", s, s.len());",
+         "explain": "len بترجع عدد البايتات. العربي بياخد بايتين للحرف، فده مش عدد الحروف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let owned = String::from(\"ملكية\");",
+         "explain": "نص مملوك."
+        },
+        {
+         "line": "    borrow(&owned);",
+         "explain": "& معناها (هات مرجع): بنستعير مش بننقل."
+        },
+        {
+         "line": "    println!(\"لسه معايا: {}\", owned);",
+         "explain": "شغال، لأن الاستعارة مأخدتش الملكية."
+        },
+        {
+         "line": "    let moved = String::from(\"منقول\");",
+         "explain": "نص تاني."
+        },
+        {
+         "line": "    take(moved);",
+         "explain": "هنا بننقل الملكية للدالة."
+        },
+        {
+         "line": "    println!(\"خلصنا الاستدعاءات\");",
+         "explain": "لو حاولت تطبع moved بعد كده، المترجم هيرفض: القيمة اتنقلت. الحماية دي بتمنع أخطاء الذاكرة من غير garbage collector."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nاستعرت: ملكية وطولها 10\nلسه معايا: ملكية\nاستلمت: منقول\nخلصنا الاستدعاءات"
       }
      ],
@@ -889,14 +1311,132 @@
        "title": "مراجع للتعديل",
        "language": "Rust",
        "code": "fn add_lesson(list: &mut Vec<String>, name: &str) {\n    list.push(String::from(name));\n}\n\nfn count(list: &Vec<String>) -> usize {\n    list.len()\n}\n\nfn main() {\n    let mut lessons = vec![String::from(\"المتغيرات\")];\n\n    add_lesson(&mut lessons, \"الدوال\");\n    add_lesson(&mut lessons, \"الملكية\");\n\n    println!(\"عدد الدروس: {}\", count(&lessons));\n    for l in &lessons {\n        println!(\"- {}\", l);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn add_lesson(list: &mut Vec<String>, name: &str) {",
+         "explain": "&mut Vec<String> معناها (استعارة قابلة للتعديل لڤيكتور نصوص): بنعدل القائمة الأصلية من غير ما نملكها. &str معناها (نص مقترض)."
+        },
+        {
+         "line": "    list.push(String::from(name));",
+         "explain": "push بتضيف عنصر في آخر الڤيكتور. بنحول name لـString مملوك عشان الڤيكتور يملك عناصره."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn count(list: &Vec<String>) -> usize {",
+         "explain": "دالة للعد: بتاخد استعارة للقراءة بس (&) وبترجع usize (نوع الأطوال في Rust، مش ممكن يكون سالب)."
+        },
+        {
+         "line": "    list.len()",
+         "explain": "عدد العناصر، وهو ناتج الدالة (مفيش return ولا فاصلة منقوطة)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut lessons = vec![String::from(\"المتغيرات\")];",
+         "explain": "vec! ماكرو لإنشاء ڤيكتور (قائمة). لازم mut عشان نضيف عليه."
+        },
+        {
+         "line": "    add_lesson(&mut lessons, \"الدوال\");",
+         "explain": "بنستعير القائمة للتعديل. &mut مطلوبة صريحة."
+        },
+        {
+         "line": "    add_lesson(&mut lessons, \"الملكية\");",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    println!(\"عدد الدروس: {}\", count(&lessons));",
+         "explain": "استعارة للقراءة: 3."
+        },
+        {
+         "line": "    for l in &lessons {",
+         "explain": "بنلف على القائمة باستعارة، فالقائمة مش بتتحرك."
+        },
+        {
+         "line": "        println!(\"- {}\", l);",
+         "explain": "بنطبع كل درس."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الدروس: 3\n- المتغيرات\n- الدوال\n- الملكية"
       },
       {
        "title": "قواعد الاستعارة",
        "language": "Rust",
        "code": "fn main() {\n    let mut total = 0;\n\n    {\n        let r = &mut total;\n        *r += 10;\n        *r += 5;\n        println!(\"داخل النطاق: {}\", r);\n    }\n\n    println!(\"بعد النطاق: {}\", total);\n\n    let text = String::from(\"Rust\");\n    let a = &text;\n    let b = &text;\n    println!(\"قراءتين: {} و{}\", a, b);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut total = 0;",
+         "explain": "متغير قابل للتعديل."
+        },
+        {
+         "line": "    {",
+         "explain": "قوس لوحده بيعمل نطاق (scope) جديد، وده مهم في Rust لأن الاستعارات بتحترم النطاق."
+        },
+        {
+         "line": "        let r = &mut total;",
+         "explain": "استعارة قابلة للتعديل لـtotal."
+        },
+        {
+         "line": "        *r += 10;",
+         "explain": "النجمة * معناها (القيمة اللي في المرجع): بنزود 10 على total الحقيقي."
+        },
+        {
+         "line": "        *r += 5;",
+         "explain": "بنزود 5 كمان."
+        },
+        {
+         "line": "        println!(\"داخل النطاق: {}\", r);",
+         "explain": "بنطبع القيمة من خلال المرجع: 15."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا النطاق: هنا الاستعارة r بتخلص، فيبقى total متاح تاني للاستخدام المباشر."
+        },
+        {
+         "line": "    println!(\"بعد النطاق: {}\", total);",
+         "explain": "الناتج 15."
+        },
+        {
+         "line": "    let text = String::from(\"Rust\");",
+         "explain": "نص مملوك."
+        },
+        {
+         "line": "    let a = &text;",
+         "explain": "استعارة للقراءة."
+        },
+        {
+         "line": "    let b = &text;",
+         "explain": "استعارة تانية للقراءة في نفس الوقت. ده مسموح: أي عدد من القراءات، بس استعارة تعديل واحدة بس ومن غير قراءات معاها."
+        },
+        {
+         "line": "    println!(\"قراءتين: {} و{}\", a, b);",
+         "explain": "الاثنين شغالين. القاعدة دي هي اللي بتمنع أخطاء البيانات في وقت التشغيل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nداخل النطاق: 15\nبعد النطاق: 15\nقراءتين: Rust وRust"
       }
      ],
@@ -1036,6 +1576,11 @@
        "meaning": "معناها: ادفع/ضيف في آخر المصفوفة."
       },
       {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
@@ -1090,14 +1635,128 @@
        "title": "معالجة نص",
        "language": "Rust",
        "code": "fn main() {\n    let mut name = String::from(\"  يوسف  \");\n    println!(\"قبل: [{}]\", name);\n\n    let clean = name.trim().to_string();\n    println!(\"بعد: [{}] طول {}\", clean, clean.chars().count());\n\n    name.push_str(\" إسلام\");\n    name.push('!');\n    println!(\"الاسم الكامل: {}\", name.trim());\n\n    let line = \"Go,Dart,Rust\";\n    let parts: Vec<&str> = line.split(',').collect();\n    println!(\"عدد اللغات: {}\", parts.len());\n    for p in parts {\n        println!(\"- {}\", p);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut name = String::from(\"  يوسف  \");",
+         "explain": "نص فيه مسافات، وقابل للتعديل عشان هنضيف عليه بعدين."
+        },
+        {
+         "line": "    println!(\"قبل: [{}]\", name);",
+         "explain": "الأقواس المربعة في النص للتوضيح بس، عشان تشوف المسافات."
+        },
+        {
+         "line": "    println!(\"بعد: [{}] طول {}\", clean, clean.chars().count());",
+         "explain": "بنطبع النص المنظف وعدد حروفه الحقيقي. chars().count() بتعد الحروف مش البايتات، فالعربي يتحسب صح."
+        },
+        {
+         "line": "    let clean = name.trim().to_string();",
+         "explain": "trim بترجع نص مقترض من غير مسافات، و to_string بتحوله لنص مملوك مستقل."
+        },
+        {
+         "line": "    name.push_str(\" إسلام\");",
+         "explain": "push_str بتضيف نص في آخر String."
+        },
+        {
+         "line": "    name.push('!');",
+         "explain": "push بتضيف حرف واحد بين علامات مفردة."
+        },
+        {
+         "line": "    println!(\"الاسم الكامل: {}\", name.trim());",
+         "explain": "بنطبع الاسم الكامل بعد شيل المسافات: يوسف إسلام!."
+        },
+        {
+         "line": "    let line = \"Go,Dart,Rust\";",
+         "explain": "نص فيه قيم مفصولة بفاصلة."
+        },
+        {
+         "line": "    let parts: Vec<&str> = line.split(',').collect();",
+         "explain": "split بتقسم على الفاصلة، و collect بتحول النتيجة لڤيكتور. النوع مكتوب صريح عشان collect تعرف تجمع إيه."
+        },
+        {
+         "line": "    println!(\"عدد اللغات: {}\", parts.len());",
+         "explain": "العدد 3."
+        },
+        {
+         "line": "    for p in parts {",
+         "explain": "بنلف على الأجزاء. هنا الڤيكتور بيتحرك في الحلقة."
+        },
+        {
+         "line": "        println!(\"- {}\", p);",
+         "explain": "بنطبع كل لغة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقبل: [  يوسف  ]\nبعد: [يوسف] طول 4\nالاسم الكامل: يوسف   إسلام!\nعدد اللغات: 3\n- Go\n- Dart\n- Rust"
       },
       {
        "title": "تنسيق وأرقام",
        "language": "Rust",
        "code": "fn main() {\n    let price = 149.5;\n    let qty = 3;\n    let total = price * qty as f64;\n\n    println!(\"الإجمالي: {:.2} جنيه\", total);\n    println!(\"{:<10}|{:>8}\", \"الصنف\", \"السعر\");\n    println!(\"{:<10}|{:>8.2}\", \"كتاب\", price);\n\n    let text = String::from(\"Rust 2026\");\n    let num: i32 = text.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap();\n    println!(\"الرقم المستخرج: {}\", num);\n    println!(\"فيه Rust؟ {}\", text.contains(\"Rust\"));\n    println!(\"بعد الاستبدال: {}\", text.replace(\"2026\", \"2027\"));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let price = 149.5;",
+         "explain": "سعر عشري (f64 تلقائيًا)."
+        },
+        {
+         "line": "    let qty = 3;",
+         "explain": "كمية صحيحة (i32)."
+        },
+        {
+         "line": "    let total = price * qty as f64;",
+         "explain": "as f64 معناها (حوّل النوع): لازم تحويل صريح، لأن Rust مش بتخلط الأنواع في العمليات الحسابية."
+        },
+        {
+         "line": "    println!(\"الإجمالي: {:.2} جنيه\", total);",
+         "explain": "{:.2} معناها (اعرض بمنزلتين عشريتين): 448.50."
+        },
+        {
+         "line": "    println!(\"{:<10}|{:>8}\", \"الصنف\", \"السعر\");",
+         "explain": "{:<10} معناها (حاذي لليسار في 10 خانات)، و{:>8} (حاذي لليمين في 8 خانات). ده اللي بيعمل جدول نصي مرتب."
+        },
+        {
+         "line": "    println!(\"{:<10}|{:>8.2}\", \"كتاب\", price);",
+         "explain": "نفس التنسيق مع منزلتين عشريتين للسعر."
+        },
+        {
+         "line": "    let text = String::from(\"Rust 2026\");",
+         "explain": "نص فيه حروف وأرقام."
+        },
+        {
+         "line": "    let num: i32 = text.chars().filter(|c| c.is_ascii_digit()).collect::<String>().parse().unwrap();",
+         "explain": "سلسلة: حوّل النص لحروف، صفّي الأرقام بس (is_ascii_digit)، اجمعهم في String، حوّلهم لرقم، وفك النتيجة بـunwrap. الناتج 2026."
+        },
+        {
+         "line": "    println!(\"الرقم المستخرج: {}\", num);",
+         "explain": "بنطبع الرقم."
+        },
+        {
+         "line": "    println!(\"فيه Rust؟ {}\", text.contains(\"Rust\"));",
+         "explain": "contains بترجع true/false: true."
+        },
+        {
+         "line": "    println!(\"بعد الاستبدال: {}\", text.replace(\"2026\", \"2027\"));",
+         "explain": "replace بترجع نص جديد، والأصل مش بيتغير. الناتج: Rust 2027."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالإجمالي: 448.50 جنيه\nالصنف     |   السعر\nكتاب      |  149.50\nالرقم المستخرج: 2026\nفيه Rust؟ true\nبعد الاستبدال: Rust 2027"
       }
      ],
@@ -1190,6 +1849,11 @@
        "term": "count",
        "read": "كَاوْنْت",
        "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
       },
       {
        "term": "fn",
@@ -1312,14 +1976,200 @@
        "title": "تعريف واستخدام",
        "language": "Rust",
        "code": "#[derive(Debug)]\nstruct Student {\n    name: String,\n    score: i32,\n    passed: bool,\n}\n\nimpl Student {\n    fn new(name: &str, score: i32) -> Student {\n        Student {\n            name: String::from(name),\n            score,\n            passed: score >= 50,\n        }\n    }\n\n    fn summary(&self) -> String {\n        format!(\"{} حصل على {} → {}\", self.name, self.score, if self.passed { \"ناجح\" } else { \"راسب\" })\n    }\n\n    fn add_bonus(&mut self, bonus: i32) {\n        self.score += bonus;\n        self.passed = self.score >= 50;\n    }\n}\n\nfn main() {\n    let mut s = Student::new(\"يوسف\", 45);\n    println!(\"{}\", s.summary());\n\n    s.add_bonus(10);\n    println!(\"{}\", s.summary());\n    println!(\"تصحيح: {:?}\", s);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "سطر بيبدأ بـ# اسمه attribute (سمة): بيقول للمترجم يولّد كود جاهز. Debug بيسمح بطباعة الـstruct بـ{:?}، وده ضروري للتشخيص."
+        },
+        {
+         "line": "struct Student {",
+         "explain": "struct معناها (تركيب): نوع بيجمع حقول."
+        },
+        {
+         "line": "    name: String,",
+         "explain": "حقل الاسم، والنقطتين معناها (نوعه كذا)."
+        },
+        {
+         "line": "    score: i32,",
+         "explain": "الدرجة رقم صحيح 32 بت."
+        },
+        {
+         "line": "    passed: bool,",
+         "explain": "هل ناجح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "impl Student {",
+         "explain": "impl معناها (نفّذ): هنا بنكتب الدوال المرتبطة بالنوع Student."
+        },
+        {
+         "line": "    fn new(name: &str, score: i32) -> Student {",
+         "explain": "دالة إنشاء (constructor بالعُرف اسمها new). بتاخد نص مقترض ودرجة، وبترجع Student."
+        },
+        {
+         "line": "        Student {",
+         "explain": "بنبني كائن من النوع."
+        },
+        {
+         "line": "            name: String::from(name),",
+         "explain": "بنحول النص المقترض لـString مملوك، لأن الـstruct لازم يملك بياناته."
+        },
+        {
+         "line": "            score,",
+         "explain": "اختصار: لما اسم الحقل يبقى نفس اسم المتغير، تكتبه لوحده."
+        },
+        {
+         "line": "            passed: score >= 50,",
+         "explain": "حقل محسوب من الدرجة وقت الإنشاء."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الكائن، وهو ناتج الدالة (مفيش return)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا new."
+        },
+        {
+         "line": "    fn summary(&self) -> String {",
+         "explain": "&self معناها (استعارة للكائن نفسه): الدالة بتقرا الحقول من غير ما تاخد الملكية، فالكائن يفضل صالح بعدها."
+        },
+        {
+         "line": "        format!(\"{} حصل على {} → {}\", self.name, self.score, if self.passed { \"ناجح\" } else { \"راسب\" })",
+         "explain": "format! بتبني نص جديد. if هنا تعبير بيرجع قيمة، وده مسموح في Rust."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا summary."
+        },
+        {
+         "line": "    fn add_bonus(&mut self, bonus: i32) {",
+         "explain": "&mut self معناها (استعارة قابلة للتعديل): الدالة دي بتغيّر الكائن."
+        },
+        {
+         "line": "        self.score += bonus;",
+         "explain": "بنزود الدرجة."
+        },
+        {
+         "line": "        self.passed = self.score >= 50;",
+         "explain": "بنعيد حساب النجاح بعد الزيادة، ودي نقطة مهمة: الحقل المحسوب لازم يتحدث بعد أي تغيير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا add_bonus."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut s = Student::new(\"يوسف\", 45);",
+         "explain": "بننشئ طالب بـ45. mut لأننا هنعدله."
+        },
+        {
+         "line": "    println!(\"{}\", s.summary());",
+         "explain": "بنطبع الملخص: يوسف حصل على 45 → راسب."
+        },
+        {
+         "line": "    s.add_bonus(10);",
+         "explain": "بنضيف 10 درجات: 55."
+        },
+        {
+         "line": "    println!(\"{}\", s.summary());",
+         "explain": "الملخص بقى ناجح، لأن passed اتحدث جوه add_bonus."
+        },
+        {
+         "line": "    println!(\"تصحيح: {:?}\", s);",
+         "explain": "{:?} هي الطباعة التشخيصية اللي بقت متاحة بسبب derive(Debug)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف حصل على 45 → راسب\nيوسف حصل على 55 → ناجح\nتصحيح: Student { name: \"يوسف\", score: 55, passed: true }"
       },
       {
        "title": "struct update",
        "language": "Rust",
        "code": "struct Course {\n    title: String,\n    lessons: u32,\n    level: String,\n}\n\nfn main() {\n    let base = Course {\n        title: String::from(\"Rust\"),\n        lessons: 24,\n        level: String::from(\"مبتدئ\"),\n    };\n\n    let advanced = Course {\n        level: String::from(\"متقدم\"),\n        ..base\n    };\n\n    println!(\"{} - {} درس - {}\", advanced.title, advanced.lessons, advanced.level);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "struct Course {",
+         "explain": "نوع الكورس."
+        },
+        {
+         "line": "    title: String,",
+         "explain": "العنوان."
+        },
+        {
+         "line": "    lessons: u32,",
+         "explain": "عدد الدروس: u32 رقم صحيح بدون إشارة (مش ممكن يكون سالب)، وده مناسب للعدادات."
+        },
+        {
+         "line": "    level: String,",
+         "explain": "المستوى."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let base = Course {",
+         "explain": "الكورس الأساسي."
+        },
+        {
+         "line": "        title: String::from(\"Rust\"),",
+         "explain": "العنوان."
+        },
+        {
+         "line": "        lessons: 24,",
+         "explain": "عدد الدروس."
+        },
+        {
+         "line": "        level: String::from(\"مبتدئ\"),",
+         "explain": "المستوى."
+        },
+        {
+         "line": "    };",
+         "explain": "قفلنا الكائن."
+        },
+        {
+         "line": "    let advanced = Course {",
+         "explain": "كورس جديد."
+        },
+        {
+         "line": "        level: String::from(\"متقدم\"),",
+         "explain": "بنغير المستوى بس."
+        },
+        {
+         "line": "        ..base",
+         "explain": "..base معناها (خد باقي الحقول من base). ده اسمه struct update syntax."
+        },
+        {
+         "line": "    };",
+         "explain": "قفلنا الكائن. ملاحظة مهمة: الحقول النصية بتتنقل من base، فمينفعش تستخدم base بعد كده."
+        },
+        {
+         "line": "    println!(\"{} - {} درس - {}\", advanced.title, advanced.lessons, advanced.level);",
+         "explain": "الناتج: Rust - 24 درس - متقدم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nRust - 24 درس - متقدم"
       }
      ],
@@ -1464,6 +2314,11 @@
        "meaning": "print + ln، يعني اطبع وبعدها انزل سطر جديد."
       },
       {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
        "term": "self",
        "read": "سِلْف",
        "meaning": "معناها: نفسه. بتشير للكائن الحالي (في بايثون)."
@@ -1547,14 +2402,204 @@
        "title": "enum مع بيانات",
        "language": "Rust",
        "code": "#[derive(Debug)]\nenum Result2 {\n    Passed(i32),\n    Failed { reason: String },\n    Absent,\n}\n\nfn describe(r: &Result2) -> String {\n    match r {\n        Result2::Passed(score) => format!(\"ناجح بـ{}\", score),\n        Result2::Failed { reason } => format!(\"راسب: {}\", reason),\n        Result2::Absent => String::from(\"غايب\"),\n    }\n}\n\nfn main() {\n    let list = vec![\n        Result2::Passed(88),\n        Result2::Failed { reason: String::from(\"مجاش\") },\n        Result2::Absent,\n    ];\n\n    for r in &list {\n        println!(\"{}\", describe(r));\n    }\n\n    if let Result2::Passed(score) = &list[0] {\n        println!(\"أول طالب نجح بـ{}\", score);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "بنولّد كود الطباعة التشخيصية."
+        },
+        {
+         "line": "enum Result2 {",
+         "explain": "enum معناها (تعداد): نوع قيمته واحدة من أشكال محددة. الاسم Result2 لأن Result اسم محجوز في المكتبة القياسية."
+        },
+        {
+         "line": "    Passed(i32),",
+         "explain": "شكل بيشيل بيانات: درجة. الشكل ده اسمه variant (بديل)."
+        },
+        {
+         "line": "    Failed { reason: String },",
+         "explain": "شكل تاني بحقل مسمّى: سبب الرسوب."
+        },
+        {
+         "line": "    Absent,",
+         "explain": "شكل من غير بيانات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التعداد."
+        },
+        {
+         "line": "fn describe(r: &Result2) -> String {",
+         "explain": "دالة بترجع وصف: بتاخد استعارة عشان متستهلكش القيمة."
+        },
+        {
+         "line": "    match r {",
+         "explain": "match لازم تغطي كل الأشكال، والمترجم بيتأكد من ده."
+        },
+        {
+         "line": "        Result2::Passed(score) => format!(\"ناجح بـ{}\", score),",
+         "explain": "بنفك البيانات جوه الشكل ونستخدمها."
+        },
+        {
+         "line": "        Result2::Failed { reason } => format!(\"راسب: {}\", reason),",
+         "explain": "بنفك الحقل المسمّى."
+        },
+        {
+         "line": "        Result2::Absent => String::from(\"غايب\"),",
+         "explain": "الشكل الأخير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let list = vec![",
+         "explain": "بنبني ڤيكتور من الحالات."
+        },
+        {
+         "line": "        Result2::Passed(88),",
+         "explain": "حالة نجاح بدرجة."
+        },
+        {
+         "line": "        Result2::Failed { reason: String::from(\"مجاش\") },",
+         "explain": "حالة رسوب بسبب."
+        },
+        {
+         "line": "        Result2::Absent,",
+         "explain": "حالة غياب."
+        },
+        {
+         "line": "    ];",
+         "explain": "قفلنا الڤيكتور."
+        },
+        {
+         "line": "    for r in &list {",
+         "explain": "بنلف باستعارة."
+        },
+        {
+         "line": "        println!(\"{}\", describe(r));",
+         "explain": "بنطبع وصف كل حالة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    if let Result2::Passed(score) = &list[0] {",
+         "explain": "if let معناها (لو الشكل ده): طريقة مختصرة لفحص شكل واحد بس من غير match كامل."
+        },
+        {
+         "line": "        println!(\"أول طالب نجح بـ{}\", score);",
+         "explain": "بيتنفذ لأن أول عنصر ناجح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nناجح بـ88\nراسب: مجاش\nغايب\nأول طالب نجح بـ88"
       },
       {
        "title": "match بقيم",
        "language": "Rust",
        "code": "#[derive(Debug, Clone, Copy)]\nenum Level { Beginner, Intermediate, Advanced }\n\nfn hours(l: Level) -> u32 {\n    match l {\n        Level::Beginner => 10,\n        Level::Intermediate => 25,\n        Level::Advanced => 40,\n    }\n}\n\nfn main() {\n    for l in [Level::Beginner, Level::Intermediate, Level::Advanced] {\n        println!(\"{:?} يحتاج {} ساعة\", l, hours(l));\n    }\n\n    let nums = vec![1, 2, 3, 4, 5, 6];\n    for n in nums {\n        match n % 2 {\n            0 => println!(\"{} زوجي\", n),\n            _ => println!(\"{} فردي\", n),\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug, Clone, Copy)]",
+         "explain": "Clone بيسمح بالنسخ الصريح، و Copy بيخلي النسخ تلقائي (مناسب للتعدادات البسيطة)."
+        },
+        {
+         "line": "enum Level { Beginner, Intermediate, Advanced }",
+         "explain": "تعداد بمستويات في سطر واحد."
+        },
+        {
+         "line": "fn hours(l: Level) -> u32 {",
+         "explain": "دالة بترجع عدد الساعات المطلوبة."
+        },
+        {
+         "line": "    match l {",
+         "explain": "match على المستوى."
+        },
+        {
+         "line": "        Level::Beginner => 10,",
+         "explain": "مبتدئ: 10 ساعات."
+        },
+        {
+         "line": "        Level::Intermediate => 25,",
+         "explain": "متوسط: 25."
+        },
+        {
+         "line": "        Level::Advanced => 40,",
+         "explain": "متقدم: 40."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا match. مفيش حالة default لأن التلاتة مغطيين كل الاحتمالات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for l in [Level::Beginner, Level::Intermediate, Level::Advanced] {",
+         "explain": "بنلف على مصفوفة المستويات."
+        },
+        {
+         "line": "        println!(\"{:?} يحتاج {} ساعة\", l, hours(l));",
+         "explain": "{:?} بتطبع اسم الـvariant."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let nums = vec![1, 2, 3, 4, 5, 6];",
+         "explain": "أرقام للاختبار."
+        },
+        {
+         "line": "    for n in nums {",
+         "explain": "بنلف على الأرقام."
+        },
+        {
+         "line": "        match n % 2 {",
+         "explain": "% معناها باقي القسمة."
+        },
+        {
+         "line": "            0 => println!(\"{} زوجي\", n),",
+         "explain": "باقي صفر يبقى زوجي."
+        },
+        {
+         "line": "            _ => println!(\"{} فردي\", n),",
+         "explain": "_ معناها (أي قيمة تانية): البديل الشامل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nBeginner يحتاج 10 ساعة\nIntermediate يحتاج 25 ساعة\nAdvanced يحتاج 40 ساعة\n1 فردي\n2 زوجي\n3 فردي\n4 زوجي\n5 فردي\n6 زوجي"
       }
      ],
@@ -1642,6 +2687,11 @@
        "term": "enum",
        "read": "إِينَم",
        "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "fn",
+       "read": "إِف إن",
+       "meaning": "اختصار function، معناها: دالة (في Rust)."
       },
       {
        "term": "for",
@@ -1753,14 +2803,152 @@
        "title": "أساسيات Option",
        "language": "Rust",
        "code": "fn find_student(name: &str, list: &Vec<&str>) -> Option<usize> {\n    for (i, n) in list.iter().enumerate() {\n        if *n == name {\n            return Some(i);\n        }\n    }\n    None\n}\n\nfn main() {\n    let students = vec![\"يوسف\", \"منى\", \"علي\"];\n\n    match find_student(\"منى\", &students) {\n        Some(i) => println!(\"منى في المكان {}\", i),\n        None => println!(\"مش موجود\"),\n    }\n\n    let missing = find_student(\"سارة\", &students);\n    println!(\"نتيجة سارة: {:?}\", missing);\n    println!(\"ترتيب افتراضي: {}\", missing.unwrap_or(999));\n    println!(\"فيه قيمة؟ {}\", missing.is_some());\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn find_student(name: &str, list: &Vec<&str>) -> Option<usize> {",
+         "explain": "Option<usize> معناها (ممكن قيمة وممكن مفيش): بديل آمن لـnull. Rust مفيهاش null خالص."
+        },
+        {
+         "line": "    for (i, n) in list.iter().enumerate() {",
+         "explain": "enumerate بترجع الفهرس والقيمة مع بعض، و iter بتمر باستعارة."
+        },
+        {
+         "line": "        if *n == name {",
+         "explain": "*n معناها (القيمة اللي في المرجع)، والمقارنة بين نصين."
+        },
+        {
+         "line": "            return Some(i);",
+         "explain": "Some معناها (فيه قيمة): بنرجع الفهرس."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    None",
+         "explain": "None معناها (مفيش قيمة). السطر ده ناتج الدالة لو ملقيناش حد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let students = vec![\"يوسف\", \"منى\", \"علي\"];",
+         "explain": "قائمة الطلاب."
+        },
+        {
+         "line": "    match find_student(\"منى\", &students) {",
+         "explain": "match على النتيجة."
+        },
+        {
+         "line": "        Some(i) => println!(\"منى في المكان {}\", i),",
+         "explain": "لو موجودة بنطبع مكانها: 1."
+        },
+        {
+         "line": "        None => println!(\"مش موجود\"),",
+         "explain": "لو مش موجودة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    let missing = find_student(\"سارة\", &students);",
+         "explain": "بحث عن اسم مش موجود."
+        },
+        {
+         "line": "    println!(\"نتيجة سارة: {:?}\", missing);",
+         "explain": "النتيجة None."
+        },
+        {
+         "line": "    println!(\"ترتيب افتراضي: {}\", missing.unwrap_or(999));",
+         "explain": "unwrap_or معناها (هات القيمة أو استخدم البديل ده): 999. أأمن بكتير من unwrap اللي بيعمل انهيار."
+        },
+        {
+         "line": "    println!(\"فيه قيمة؟ {}\", missing.is_some());",
+         "explain": "is_some بترجع false. وفي المقابل is_none."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمنى في المكان 1\nنتيجة سارة: None\nترتيب افتراضي: 999\nفيه قيمة؟ false"
       },
       {
        "title": "map وand_then",
        "language": "Rust",
        "code": "fn parse_score(text: &str) -> Option<i32> {\n    text.trim().parse::<i32>().ok()\n}\n\nfn main() {\n    let values = vec![\"88\", \"abc\", \" 95 \", \"\"];\n\n    for v in values {\n        let result = parse_score(v).map(|n| n + 5);\n        println!(\"{:?} → {:?}\", v, result);\n    }\n\n    let first = parse_score(\"88\").and_then(|n| if n > 50 { Some(\"ناجح\") } else { None });\n    println!(\"التقييم: {:?}\", first);\n\n    let text = String::from(\"Rust\");\n    let upper = Some(text).map(|s| s.to_uppercase());\n    println!(\"كبير: {:?}\", upper);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn parse_score(text: &str) -> Option<i32> {",
+         "explain": "دالة تحويل آمنة: بترجع Option بدل ما تعمل انهيار."
+        },
+        {
+         "line": "    text.trim().parse::<i32>().ok()",
+         "explain": "trim بيشيل المسافات، parse::<i32> بتحاول التحويل، و ok() بتحول النتيجة لـOption (نجاح أو فشل) من غير panic."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let values = vec![\"88\", \"abc\", \" 95 \", \"\"];",
+         "explain": "حالات مختلفة: رقم سليم، نص، رقم بمسافات، ونص فاضي."
+        },
+        {
+         "line": "    for v in values {",
+         "explain": "بنمر على الحالات."
+        },
+        {
+         "line": "        let result = parse_score(v).map(|n| n + 5);",
+         "explain": "map على Option معناها (لو فيه قيمة عدّلها): لو فشل التحويل بيفضل None من غير أخطاء. |n| n + 5 دالة مجهولة (closure)."
+        },
+        {
+         "line": "        println!(\"{:?} → {:?}\", v, result);",
+         "explain": "بنشوف النتيجة: Some(93)، None، Some(100)، None."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let first = parse_score(\"88\").and_then(|n| if n > 50 { Some(\"ناجح\") } else { None });",
+         "explain": "and_then معناها (لو فيه قيمة نفّذ عملية بترجع Option تاني): بيربط خطوات آمنة من غير تداخل. النتيجة Some(\"ناجح\")."
+        },
+        {
+         "line": "    println!(\"التقييم: {:?}\", first);",
+         "explain": "بنطبع التقييم."
+        },
+        {
+         "line": "    let text = String::from(\"Rust\");",
+         "explain": "نص."
+        },
+        {
+         "line": "    let upper = Some(text).map(|s| s.to_uppercase());",
+         "explain": "بنحط النص جوه Option ونحوّله لحروف كبيرة بـmap: Some(\"RUST\")."
+        },
+        {
+         "line": "    println!(\"كبير: {:?}\", upper);",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n\"88\" → Some(93)\n\"abc\" → None\n\" 95 \" → Some(100)\n\"\" → None\nالتقييم: Some(\"ناجح\")\nكبير: Some(\"RUST\")"
       }
      ],
@@ -1984,14 +3172,168 @@
        "title": "Result أساسي",
        "language": "Rust",
        "code": "fn divide(a: i32, b: i32) -> Result<i32, String> {\n    if b == 0 {\n        return Err(String::from(\"مينفعش القسمة على صفر\"));\n    }\n    Ok(a / b)\n}\n\nfn main() {\n    for (a, b) in [(10, 2), (7, 0), (9, 3)] {\n        match divide(a, b) {\n            Ok(v) => println!(\"{} / {} = {}\", a, b, v),\n            Err(e) => println!(\"خطأ في {} / {}: {}\", a, b, e),\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn divide(a: i32, b: i32) -> Result<i32, String> {",
+         "explain": "Result<i32, String> معناها (النتيجة إما رقم صحيح أو رسالة خطأ). Result هو أسلوب Rust في التعامل مع الأخطاء بدل الاستثناءات."
+        },
+        {
+         "line": "    if b == 0 {",
+         "explain": "حماية من القسمة على صفر."
+        },
+        {
+         "line": "        return Err(String::from(\"مينفعش القسمة على صفر\"));",
+         "explain": "Err معناها (فشل): بنرجع رسالة الخطأ."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحماية."
+        },
+        {
+         "line": "    Ok(a / b)",
+         "explain": "Ok معناها (نجاح): بنرجع الناتج. السطر ده ناتج الدالة لو مفيش خطأ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for (a, b) in [(10, 2), (7, 0), (9, 3)] {",
+         "explain": "بنلف على أزواج أرقام: حالة ناجحة، وحالة قسمة على صفر، وحالة ناجحة تانية."
+        },
+        {
+         "line": "        match divide(a, b) {",
+         "explain": "match على النتيجة. المترجم بيجبرك تتعامل مع الحالتين."
+        },
+        {
+         "line": "            Ok(v) => println!(\"{} / {} = {}\", a, b, v),",
+         "explain": "حالة النجاح: بنطبع الناتج."
+        },
+        {
+         "line": "            Err(e) => println!(\"خطأ في {} / {}: {}\", a, b, e),",
+         "explain": "حالة الفشل: بنطبع الرسالة. البرنامج مش بيتوقف."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n10 / 2 = 5\nخطأ في 7 / 0: مينفعش القسمة على صفر\n9 / 3 = 3"
       },
       {
        "title": "عامل ? ونوع خطأ خاص",
        "language": "Rust",
        "code": "#[derive(Debug)]\nenum AppError {\n    Empty,\n    NotNumber(String),\n}\n\nfn parse_all(items: &Vec<&str>) -> Result<Vec<i32>, AppError> {\n    let mut out = Vec::new();\n    for item in items {\n        if item.trim().is_empty() {\n            return Err(AppError::Empty);\n        }\n        let n = item.trim().parse::<i32>().map_err(|_| AppError::NotNumber(item.to_string()))?;\n        out.push(n);\n    }\n    Ok(out)\n}\n\nfn main() {\n    let good = vec![\"1\", \"2\", \"3\"];\n    let bad = vec![\"1\", \"x\", \"3\"];\n    let empty = vec![\"1\", \" \"];\n\n    println!(\"{:?}\", parse_all(&good));\n    println!(\"{:?}\", parse_all(&bad));\n    println!(\"{:?}\", parse_all(&empty));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "بنولّد الطباعة التشخيصية عشان نشوف الأخطاء بـ{:?}."
+        },
+        {
+         "line": "enum AppError {",
+         "explain": "نوع خطأ خاص بالتطبيق: أسماء واضحة بدل نصوص عامة."
+        },
+        {
+         "line": "    Empty,",
+         "explain": "خطأ نص فاضي."
+        },
+        {
+         "line": "    NotNumber(String),",
+         "explain": "خطأ بيشيل النص اللي فشل تحويله، وده بيخلي رسالة الخطأ مفيدة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التعداد."
+        },
+        {
+         "line": "fn parse_all(items: &Vec<&str>) -> Result<Vec<i32>, AppError> {",
+         "explain": "بترجع إما ڤيكتور أرقام أو خطأ واحد بيوقف العملية كلها."
+        },
+        {
+         "line": "    let mut out = Vec::new();",
+         "explain": "ڤيكتور فاضي للنتايج."
+        },
+        {
+         "line": "    for item in items {",
+         "explain": "بنمر على العناصر."
+        },
+        {
+         "line": "        if item.trim().is_empty() {",
+         "explain": "لو العنصر فاضي أو مسافات بس."
+        },
+        {
+         "line": "            return Err(AppError::Empty);",
+         "explain": "بنرجع خطأ فورًا."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الفحص."
+        },
+        {
+         "line": "        let n = item.trim().parse::<i32>().map_err(|_| AppError::NotNumber(item.to_string()))?;",
+         "explain": "parse بترجع Result، و map_err بتحول خطأ المكتبة لخطأ تطبيقنا. علامة ? معناها (لو فيه خطأ ارجعه فورًا من الدالة)، وإلا خد القيمة. من غيرها كان لازم match في كل خطوة."
+        },
+        {
+         "line": "        out.push(n);",
+         "explain": "بنضيف الرقم الصحيح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    Ok(out)",
+         "explain": "كل حاجة نجحت: بنرجع الڤيكتور."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let good = vec![\"1\", \"2\", \"3\"];",
+         "explain": "كلها أرقام."
+        },
+        {
+         "line": "    let bad = vec![\"1\", \"x\", \"3\"];",
+         "explain": "فيها نص مش رقم."
+        },
+        {
+         "line": "    let empty = vec![\"1\", \" \"];",
+         "explain": "فيها عنصر فاضي."
+        },
+        {
+         "line": "    println!(\"{:?}\", parse_all(&good));",
+         "explain": "الناتج Ok([1, 2, 3])."
+        },
+        {
+         "line": "    println!(\"{:?}\", parse_all(&bad));",
+         "explain": "الناتج Err(NotNumber(\"x\"))."
+        },
+        {
+         "line": "    println!(\"{:?}\", parse_all(&empty));",
+         "explain": "الناتج Err(Empty). لاحظ إن الرسالة بتقول المشكلة بالظبط."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nOk([1, 2, 3])\nErr(NotNumber(\"x\"))\nErr(Empty)"
       }
      ],
@@ -2205,14 +3547,132 @@
        "title": "عمليات Vec",
        "language": "Rust",
        "code": "fn main() {\n    let mut scores: Vec<i32> = vec![70, 88, 95];\n    scores.push(60);\n    scores.push(45);\n\n    println!(\"العدد: {} والأول: {}\", scores.len(), scores[0]);\n    println!(\"آخر واحد بأمان: {:?}\", scores.last());\n\n    scores.sort();\n    println!(\"مرتب: {:?}\", scores);\n\n    scores.retain(|s| *s >= 50);\n    println!(\"بعد حذف الراسبين: {:?}\", scores);\n\n    if let Some(second) = scores.get(1) {\n        println!(\"التاني: {}\", second);\n    }\n    println!(\"موجود 95؟ {}\", scores.contains(&95));\n    println!(\"المتوسط: {:.1}\", scores.iter().sum::<i32>() as f64 / scores.len() as f64);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut scores: Vec<i32> = vec![70, 88, 95];",
+         "explain": "ڤيكتور درجات، قابل للتعديل."
+        },
+        {
+         "line": "    scores.push(60);",
+         "explain": "push بتضيف في الآخر."
+        },
+        {
+         "line": "    scores.push(45);",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    println!(\"العدد: {} والأول: {}\", scores.len(), scores[0]);",
+         "explain": "len العدد 5، و [0] أول عنصر. الوصول بالفهرس المباشر بيعمل انهيار لو الفهرس غلط."
+        },
+        {
+         "line": "    println!(\"آخر واحد بأمان: {:?}\", scores.last());",
+         "explain": "last بترجع Option: Some(45) أو None لو فاضي. الشكل ده أأمن من scores[len-1]."
+        },
+        {
+         "line": "    scores.sort();",
+         "explain": "sort بترتب تصاعديًا في مكانها."
+        },
+        {
+         "line": "    println!(\"مرتب: {:?}\", scores);",
+         "explain": "الناتج [45, 60, 70, 88, 95]."
+        },
+        {
+         "line": "    scores.retain(|s| *s >= 50);",
+         "explain": "retain معناها (احتفظ باللي يحقق الشرط): بتحذف الباقي. حذفت 45."
+        },
+        {
+         "line": "    println!(\"بعد حذف الراسبين: {:?}\", scores);",
+         "explain": "بقى [60, 70, 88, 95]."
+        },
+        {
+         "line": "    if let Some(second) = scores.get(1) {",
+         "explain": "get بترجع Option بدل ما تعمل انهيار لو الفهرس غلط."
+        },
+        {
+         "line": "        println!(\"التاني: {}\", second);",
+         "explain": "بنطبع العنصر التاني: 70."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    println!(\"موجود 95؟ {}\", scores.contains(&95));",
+         "explain": "contains بتدور على قيمة، وبتاخد مرجع (&) للمقارنة. النتيجة true."
+        },
+        {
+         "line": "    println!(\"المتوسط: {:.1}\", scores.iter().sum::<i32>() as f64 / scores.len() as f64);",
+         "explain": "iter بتمر باستعارة، sum بتجمع، و as f64 بتحول للعشري قبل القسمة عشان الكسر ميتوهش."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالعدد: 5 والأول: 70\nآخر واحد بأمان: Some(45)\nمرتب: [45, 60, 70, 88, 95]\nبعد حذف الراسبين: [60, 70, 88, 95]\nالتاني: 70\nموجود 95؟ true\nالمتوسط: 78.2"
       },
       {
        "title": "map وfilter",
        "language": "Rust",
        "code": "fn main() {\n    let nums = vec![1, 2, 3, 4, 5, 6, 7, 8];\n\n    let squares: Vec<i32> = nums.iter().map(|n| n * n).collect();\n    println!(\"المربعات: {:?}\", squares);\n\n    let evens: Vec<i32> = nums.iter().filter(|n| *n % 2 == 0).cloned().collect();\n    println!(\"الأرقام الزوجية: {:?}\", evens);\n\n    let names = vec![String::from(\"يوسف\"), String::from(\"منى\")];\n    let lengths: Vec<usize> = names.iter().map(|n| n.chars().count()).collect();\n    println!(\"أطوال الأسماء: {:?}\", lengths);\n\n    let mut sorted = nums.clone();\n    sorted.sort_by(|a, b| b.cmp(a));\n    println!(\"تنازلي: {:?}\", sorted);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let nums = vec![1, 2, 3, 4, 5, 6, 7, 8];",
+         "explain": "أرقام من 1 لـ8."
+        },
+        {
+         "line": "    let squares: Vec<i32> = nums.iter().map(|n| n * n).collect();",
+         "explain": "map بتحول كل عنصر لمربعه، و collect بتجمع النتيجة في ڤيكتور. النوع مكتوب صريح عشان collect تعرف تجمع إيه."
+        },
+        {
+         "line": "    println!(\"المربعات: {:?}\", squares);",
+         "explain": "الناتج [1, 4, 9, 16, 25, 36, 49, 64]."
+        },
+        {
+         "line": "    let evens: Vec<i32> = nums.iter().filter(|n| *n % 2 == 0).cloned().collect();",
+         "explain": "filter بتخلي الزوجي بس. cloned بتنسخ القيم من المراجع لإن الڤيكتور الجديد لازم يملك قيمه."
+        },
+        {
+         "line": "    println!(\"الأرقام الزوجية: {:?}\", evens);",
+         "explain": "الناتج [2, 4, 6, 8]."
+        },
+        {
+         "line": "    let names = vec![String::from(\"يوسف\"), String::from(\"منى\")];",
+         "explain": "أسماء عربية."
+        },
+        {
+         "line": "    let lengths: Vec<usize> = names.iter().map(|n| n.chars().count()).collect();",
+         "explain": "chars().count() بتعد الحروف مش البايتات، وده الصح مع العربي."
+        },
+        {
+         "line": "    println!(\"أطوال الأسماء: {:?}\", lengths);",
+         "explain": "الناتج [4, 3]."
+        },
+        {
+         "line": "    let mut sorted = nums.clone();",
+         "explain": "بناخد نسخة عشان نحافظ على الأصل."
+        },
+        {
+         "line": "    sorted.sort_by(|a, b| b.cmp(a));",
+         "explain": "sort_by بترتب بمعيار مخصص: b.cmp(a) بيعكس الترتيب فيبقى تنازلي."
+        },
+        {
+         "line": "    println!(\"تنازلي: {:?}\", sorted);",
+         "explain": "الناتج [8, 7, 6, 5, 4, 3, 2, 1]."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمربعات: [1, 4, 9, 16, 25, 36, 49, 64]\nالأرقام الزوجية: [2, 4, 6, 8]\nأطوال الأسماء: [4, 3]\nتنازلي: [8, 7, 6, 5, 4, 3, 2, 1]"
       }
      ],
@@ -2456,14 +3916,132 @@
        "title": "خريطة درجات",
        "language": "Rust",
        "code": "use std::collections::HashMap;\n\nfn main() {\n    let mut scores: HashMap<String, i32> = HashMap::new();\n    scores.insert(String::from(\"يوسف\"), 88);\n    scores.insert(String::from(\"منى\"), 95);\n    scores.insert(String::from(\"علي\"), 61);\n\n    println!(\"عدد الطلاب: {}\", scores.len());\n    println!(\"درجة منى: {:?}\", scores.get(\"منى\"));\n    println!(\"درجة سارة: {:?}\", scores.get(\"سارة\"));\n\n    for (name, score) in &scores {\n        println!(\"{} → {}\", name, score);\n    }\n\n    scores.remove(\"علي\");\n    println!(\"بعد الحذف: {}\", scores.len());\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::collections::HashMap;",
+         "explain": "use معناها (استورد من المسار ده): HashMap مش في المكتبة الافتراضية، فلازم استيراد صريح."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut scores: HashMap<String, i32> = HashMap::new();",
+         "explain": "خريطة مفتاحها نص وقيمتها رقم. HashMap بتخزن بالهاش، فالوصول سريع جدًا."
+        },
+        {
+         "line": "    scores.insert(String::from(\"يوسف\"), 88);",
+         "explain": "insert بتحط قيمة، ولو المفتاح موجود بتستبدل القديمة."
+        },
+        {
+         "line": "    scores.insert(String::from(\"منى\"), 95);",
+         "explain": "طالبة تانية."
+        },
+        {
+         "line": "    scores.insert(String::from(\"علي\"), 61);",
+         "explain": "طالب تالت."
+        },
+        {
+         "line": "    println!(\"عدد الطلاب: {}\", scores.len());",
+         "explain": "العدد 3."
+        },
+        {
+         "line": "    println!(\"درجة منى: {:?}\", scores.get(\"منى\"));",
+         "explain": "get بترجع Option<&i32>: Some(95). الشكل ده أأمن من الوصول المباشر."
+        },
+        {
+         "line": "    println!(\"درجة سارة: {:?}\", scores.get(\"سارة\"));",
+         "explain": "مفتاح مش موجود بيرجع None، مش خطأ ولا انهيار."
+        },
+        {
+         "line": "    for (name, score) in &scores {",
+         "explain": "بنلف على الخريطة باستعارة. الترتيب عشوائي."
+        },
+        {
+         "line": "        println!(\"{} → {}\", name, score);",
+         "explain": "بنطبع كل زوج."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    scores.remove(\"علي\");",
+         "explain": "remove بتحذف المفتاح، وبترجع Option بالقيمة المحذوفة."
+        },
+        {
+         "line": "    println!(\"بعد الحذف: {}\", scores.len());",
+         "explain": "العدد بقى 2."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الطلاب: 3\nدرجة منى: Some(95)\nدرجة سارة: None\nمنى → 95\nعلي → 61\nيوسف → 88\nبعد الحذف: 2"
       },
       {
        "title": "عد الكلمات",
        "language": "Rust",
        "code": "use std::collections::HashMap;\n\nfn main() {\n    let text = \"rust is fast and rust is safe\";\n    let mut counts: HashMap<&str, i32> = HashMap::new();\n\n    for word in text.split_whitespace() {\n        let c = counts.entry(word).or_insert(0);\n        *c += 1;\n    }\n\n    let mut pairs: Vec<(&str, i32)> = counts.into_iter().collect();\n    pairs.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));\n\n    for (word, n) in pairs {\n        println!(\"{}: {}\", word, n);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::collections::HashMap;",
+         "explain": "استيراد الخريطة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let text = \"rust is fast and rust is safe\";",
+         "explain": "نص فيه كلمات متكررة."
+        },
+        {
+         "line": "    let mut counts: HashMap<&str, i32> = HashMap::new();",
+         "explain": "خريطة مفتاحها نص مقترض من النص الأصلي (كفء في الذاكرة) وقيمتها عدد."
+        },
+        {
+         "line": "    for word in text.split_whitespace() {",
+         "explain": "split_whitespace بتقسم على أي مسافات."
+        },
+        {
+         "line": "        let c = counts.entry(word).or_insert(0);",
+         "explain": "entry معناها (ادخل على المفتاح ده): لو مش موجود ينشئه بالقيمة 0، ولو موجود يرجع القيمة. بترجع مرجع قابل للتعديل."
+        },
+        {
+         "line": "        *c += 1;",
+         "explain": "بنزود العدد من خلال المرجع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let mut pairs: Vec<(&str, i32)> = counts.into_iter().collect();",
+         "explain": "into_iter بتستهلك الخريطة وتحولها لأزواج، و collect بتجمعها في ڤيكتور عشان نقدر نرتبها."
+        },
+        {
+         "line": "    pairs.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));",
+         "explain": "ترتيب: العدد تنازليًا (b.1.cmp(&a.1))، ولو العددين متساويين نرتب أبجديًا بـthen. وده ترتيب ثابت ومفهوم."
+        },
+        {
+         "line": "    for (word, n) in pairs {",
+         "explain": "بنلف على الأزواج المرتبة."
+        },
+        {
+         "line": "        println!(\"{}: {}\", word, n);",
+         "explain": "بنطبع كل كلمة وعددها: rust 2، وand 1، وfast 1، وis 2، وsafe 1 (بترتيب العدد ثم الأبجدي)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nis: 2\nrust: 2\nand: 1\nfast: 1\nsafe: 1"
       }
      ],
@@ -2713,14 +4291,220 @@
        "title": "trait وطبيقين",
        "language": "Rust",
        "code": "trait Shape {\n    fn area(&self) -> f64;\n    fn name(&self) -> String;\n    fn describe(&self) -> String {\n        format!(\"{} مساحتها {:.2}\", self.name(), self.area())\n    }\n}\n\nstruct Circle { r: f64 }\nstruct Rect { w: f64, h: f64 }\n\nimpl Shape for Circle {\n    fn area(&self) -> f64 { 3.14159 * self.r * self.r }\n    fn name(&self) -> String { String::from(\"دائرة\") }\n}\n\nimpl Shape for Rect {\n    fn area(&self) -> f64 { self.w * self.h }\n    fn name(&self) -> String { String::from(\"مستطيل\") }\n}\n\nfn total_area(shapes: &Vec<Box<dyn Shape>>) -> f64 {\n    shapes.iter().map(|s| s.area()).sum()\n}\n\nfn main() {\n    let shapes: Vec<Box<dyn Shape>> = vec![\n        Box::new(Circle { r: 2.0 }),\n        Box::new(Rect { w: 3.0, h: 4.0 }),\n    ];\n    for s in &shapes {\n        println!(\"{}\", s.describe());\n    }\n    println!(\"المساحة الكلية: {:.2}\", total_area(&shapes));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "trait Shape {",
+         "explain": "trait (تُقرأ: تريت) معناها (صفة/واجهة): عقد بيوصف سلوك لازم أي نوع يطبقه. زي interface في لغات تانية."
+        },
+        {
+         "line": "    fn area(&self) -> f64;",
+         "explain": "دالة مطلوبة من غير جسم (لاحظ الفاصلة المنقوطة): كل نوع لازم ينفذها بنفسه."
+        },
+        {
+         "line": "    fn name(&self) -> String;",
+         "explain": "دالة مطلوبة تانية."
+        },
+        {
+         "line": "    fn describe(&self) -> String {",
+         "explain": "دالة لها جسم جاهز (تنفيذ افتراضي): بتستخدم الدوال التانية، فأي نوع بياخدها مجانًا."
+        },
+        {
+         "line": "        format!(\"{} مساحتها {:.2}\", self.name(), self.area())",
+         "explain": "بنبني وصف من الاسم والمساحة بمنزلتين عشريتين."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة الافتراضية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الـtrait."
+        },
+        {
+         "line": "struct Circle { r: f64 }",
+         "explain": "نوع الدائرة في سطر واحد."
+        },
+        {
+         "line": "struct Rect { w: f64, h: f64 }",
+         "explain": "نوع المستطيل."
+        },
+        {
+         "line": "impl Shape for Circle {",
+         "explain": "impl Shape for Circle معناها (نفّذ صفة Shape للدائرة). من هنا الدائرة بقت Shape."
+        },
+        {
+         "line": "    fn area(&self) -> f64 { 3.14159 * self.r * self.r }",
+         "explain": "تنفيذ المساحة: ط × نق²."
+        },
+        {
+         "line": "    fn name(&self) -> String { String::from(\"دائرة\") }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "impl Shape for Rect {",
+         "explain": "تنفيذ الصفة للمستطيل."
+        },
+        {
+         "line": "    fn area(&self) -> f64 { self.w * self.h }",
+         "explain": "مساحة المستطيل."
+        },
+        {
+         "line": "    fn name(&self) -> String { String::from(\"مستطيل\") }",
+         "explain": "اسمه."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "fn total_area(shapes: &Vec<Box<dyn Shape>>) -> f64 {",
+         "explain": "Box<dyn Shape> معناها (صندوق بيشيل أي نوع بينفذ Shape). din اختصار dynamic (ديناميكي): النوع بيتحدد وقت التشغيل، وده اللي بيسمح بشريحة فيها أنواع مختلفة."
+        },
+        {
+         "line": "    shapes.iter().map(|s| s.area()).sum()",
+         "explain": "بنحسب مساحة كل شكل ونجمع. sum بترجع الناتج وهو ناتج الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let shapes: Vec<Box<dyn Shape>> = vec![",
+         "explain": "شريحة بتشيل أنواع مختلفة تحت نفس الصفة."
+        },
+        {
+         "line": "        Box::new(Circle { r: 2.0 }),",
+         "explain": "Box::new بتحط الدائرة على الـheap وتاخد مؤشر ليها."
+        },
+        {
+         "line": "        Box::new(Rect { w: 3.0, h: 4.0 }),",
+         "explain": "والمستطيل كمان."
+        },
+        {
+         "line": "    ];",
+         "explain": "قفلنا الشريحة."
+        },
+        {
+         "line": "    for s in &shapes {",
+         "explain": "بنلف باستعارة."
+        },
+        {
+         "line": "        println!(\"{}\", s.describe());",
+         "explain": "بنستدعي الدالة الافتراضية اللي بتنادي name و area حسب النوع الحقيقي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"المساحة الكلية: {:.2}\", total_area(&shapes));",
+         "explain": "الناتج 24.57 (12.57 + 12)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nدائرة مساحتها 12.57\nمستطيل مساحتها 12.00\nالمساحة الكلية: 24.57"
       },
       {
        "title": "trait bound",
        "language": "Rust",
        "code": "trait Summary {\n    fn short(&self) -> String;\n}\n\nstruct Lesson { title: String, minutes: u32 }\n\nimpl Summary for Lesson {\n    fn short(&self) -> String {\n        format!(\"{} ({} دقيقة)\", self.title, self.minutes)\n    }\n}\n\nfn print_all<T: Summary>(items: &Vec<T>) {\n    for i in items {\n        println!(\"- {}\", i.short());\n    }\n}\n\nfn main() {\n    let list = vec![\n        Lesson { title: String::from(\"الملكية\"), minutes: 25 },\n        Lesson { title: String::from(\"Traits\"), minutes: 30 },\n    ];\n    print_all(&list);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "trait Summary {",
+         "explain": "صفة بسيطة: أي نوع بيعرف يلخص نفسه."
+        },
+        {
+         "line": "    fn short(&self) -> String;",
+         "explain": "الدالة المطلوبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الصفة."
+        },
+        {
+         "line": "struct Lesson { title: String, minutes: u32 }",
+         "explain": "نوع الدرس في سطر واحد."
+        },
+        {
+         "line": "impl Summary for Lesson {",
+         "explain": "بننفذ الصفة للدرس."
+        },
+        {
+         "line": "    fn short(&self) -> String {",
+         "explain": "التنفيذ."
+        },
+        {
+         "line": "        format!(\"{} ({} دقيقة)\", self.title, self.minutes)",
+         "explain": "بنرجع نص مختصر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "fn print_all<T: Summary>(items: &Vec<T>) {",
+         "explain": "T: Summary معناها (أي نوع T بشرط ينفذ Summary). ده اسمه trait bound، والمترجم بيتأكد منه وقت الترجمة فمفيش تكلفة وقت التشغيل."
+        },
+        {
+         "line": "    for i in items {",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        println!(\"- {}\", i.short());",
+         "explain": "بنستخدم الدالة من الصفة، وهي شغالة مع أي نوع بينفذها."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let list = vec![",
+         "explain": "بنبني ڤيكتور دروس."
+        },
+        {
+         "line": "        Lesson { title: String::from(\"الملكية\"), minutes: 25 },",
+         "explain": "درس أول."
+        },
+        {
+         "line": "        Lesson { title: String::from(\"Traits\"), minutes: 30 },",
+         "explain": "درس تاني."
+        },
+        {
+         "line": "    ];",
+         "explain": "قفلنا الڤيكتور."
+        },
+        {
+         "line": "    print_all(&list);",
+         "explain": "الدالة اشتغلت من غير ما نكتب نسخة لكل نوع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n- الملكية (25 دقيقة)\n- Traits (30 دقيقة)"
       }
      ],
@@ -2830,6 +4614,11 @@
        "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
       },
       {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
        "term": "let",
        "read": "لِت",
        "meaning": "معناها: اعمل متغير جديد (في جافاسكريبت)."
@@ -2863,6 +4652,11 @@
        "term": "self",
        "read": "سِلْف",
        "meaning": "معناها: نفسه. بتشير للكائن الحالي (في بايثون)."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
       },
       {
        "term": "title",
@@ -2918,14 +4712,184 @@
        "title": "دالة عامة",
        "language": "Rust",
        "code": "fn largest<T: PartialOrd + Copy>(list: &[T]) -> T {\n    let mut max = list[0];\n    for &item in list {\n        if item > max {\n            max = item;\n        }\n    }\n    max\n}\n\nfn main() {\n    let numbers = vec![34, 87, 12, 99, 45];\n    let chars = vec!['أ', 'ج', 'ب'];\n\n    println!(\"أكبر رقم: {}\", largest(&numbers));\n    println!(\"أكبر حرف: {}\", largest(&chars));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn largest<T: PartialOrd + Copy>(list: &[T]) -> T {",
+         "explain": "دالة عامة (generic): T أي نوع بشرط يكون قابل للمقارنة (PartialOrd) وقابل للنسخ (Copy). من غير الشرطين المقارنة والنسخ مش هيشتغلوا."
+        },
+        {
+         "line": "    let mut max = list[0];",
+         "explain": "بنبدأ بأول عنصر."
+        },
+        {
+         "line": "    for &item in list {",
+         "explain": "بنلف على العناصر، و &item بيفك النسخة من المرجع."
+        },
+        {
+         "line": "        if item > max {",
+         "explain": "لو العنصر أكبر من الأكبر المسجل."
+        },
+        {
+         "line": "            max = item;",
+         "explain": "بنحدّث الأكبر."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    max",
+         "explain": "ناتج الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let numbers = vec![34, 87, 12, 99, 45];",
+         "explain": "أرقام."
+        },
+        {
+         "line": "    let chars = vec!['أ', 'ج', 'ب'];",
+         "explain": "حروف عربية."
+        },
+        {
+         "line": "    println!(\"أكبر رقم: {}\", largest(&numbers));",
+         "explain": "الناتج 99."
+        },
+        {
+         "line": "    println!(\"أكبر حرف: {}\", largest(&chars));",
+         "explain": "المقارنة بين الحروف بتستخدم ترتيب اليونيكود، فالناتج ج (لأن ترتيبها أعلى). نفس الدالة اشتغلت مع نوعين مختلفين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأكبر رقم: 99\nأكبر حرف: ج"
       },
       {
        "title": "struct عام",
        "language": "Rust",
        "code": "#[derive(Debug)]\nstruct Pair<T> {\n    first: T,\n    second: T,\n}\n\nimpl<T: std::fmt::Display + PartialOrd> Pair<T> {\n    fn new(a: T, b: T) -> Pair<T> {\n        Pair { first: a, second: b }\n    }\n\n    fn bigger(&self) -> &T {\n        if self.first > self.second { &self.first } else { &self.second }\n    }\n\n    fn show(&self) {\n        println!(\"الأول: {} والتاني: {}\", self.first, self.second);\n    }\n}\n\nfn sum_all<T>(items: Vec<T>) -> usize where T: std::fmt::Display {\n    items.len()\n}\n\nfn main() {\n    let p = Pair::new(10, 25);\n    p.show();\n    println!(\"الأكبر: {}\", p.bigger());\n    let s = Pair::new(String::from(\"أ\"), String::from(\"ب\"));\n    println!(\"{:?}\", s);\n    println!(\"عدد العناصر: {}\", sum_all(vec![1, 2, 3]));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "بنولّد الطباعة التشخيصية."
+        },
+        {
+         "line": "struct Pair<T> {",
+         "explain": "تركيب عام: بيشيل أي نوع T."
+        },
+        {
+         "line": "    first: T,",
+         "explain": "القيمة الأولى."
+        },
+        {
+         "line": "    second: T,",
+         "explain": "القيمة التانية من نفس النوع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "impl<T: std::fmt::Display + PartialOrd> Pair<T> {",
+         "explain": "بننفذ الدوال لأي T قابل للطباعة (Display) وللمقارنة (PartialOrd)، لأن الدوال جواها محتاجة القدرتين دول."
+        },
+        {
+         "line": "    fn new(a: T, b: T) -> Pair<T> {",
+         "explain": "دالة إنشاء."
+        },
+        {
+         "line": "        Pair { first: a, second: b }",
+         "explain": "بنرجع الكائن."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا new."
+        },
+        {
+         "line": "    fn bigger(&self) -> &T {",
+         "explain": "بترجع استعارة للأكبر عشان منستهلكش القيمة."
+        },
+        {
+         "line": "        if self.first > self.second { &self.first } else { &self.second }",
+         "explain": "if تعبير بيرجع قيمة، فبنرجع مرجع للأكبر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا bigger."
+        },
+        {
+         "line": "    fn show(&self) {",
+         "explain": "دالة طباعة."
+        },
+        {
+         "line": "        println!(\"الأول: {} والتاني: {}\", self.first, self.second);",
+         "explain": "بنطبع القيمتين. {} محتاجة Display، وده سبب الشرط في impl."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا show."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "fn sum_all<T>(items: Vec<T>) -> usize where T: std::fmt::Display {",
+         "explain": "where معناها (بشرط إن): طريقة بديلة لكتابة القيود لما تبقى كتيرة، وأوضح في القراءة."
+        },
+        {
+         "line": "    items.len()",
+         "explain": "بترجع عدد العناصر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let p = Pair::new(10, 25);",
+         "explain": "زوج أرقام."
+        },
+        {
+         "line": "    p.show();",
+         "explain": "بنطبعهم."
+        },
+        {
+         "line": "    println!(\"الأكبر: {}\", p.bigger());",
+         "explain": "الناتج 25."
+        },
+        {
+         "line": "    let s = Pair::new(String::from(\"أ\"), String::from(\"ب\"));",
+         "explain": "زوج نصوص، ونفس الكلاس اشتغل من غير تعديل."
+        },
+        {
+         "line": "    println!(\"{:?}\", s);",
+         "explain": "بنطبع الزوج بالشكل التشخيصي."
+        },
+        {
+         "line": "    println!(\"عدد العناصر: {}\", sum_all(vec![1, 2, 3]));",
+         "explain": "الناتج 3."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالأول: 10 والتاني: 25\nالأكبر: 25\nPair { first: \"أ\", second: \"ب\" }\nعدد العناصر: 3"
       }
      ],
@@ -3158,14 +5122,132 @@
        "title": "دالة بمرجع",
        "language": "Rust",
        "code": "fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {\n    if a.chars().count() >= b.chars().count() { a } else { b }\n}\n\nfn main() {\n    let s1 = String::from(\"برمجة\");\n    let s2 = String::from(\"رست\");\n\n    let result = longest(&s1, &s2);\n    println!(\"الأطول: {} ({} حرف)\", result, result.chars().count());\n\n    {\n        let temp = String::from(\"مؤقت\");\n        println!(\"مقارنة داخل النطاق: {}\", longest(&s2, &temp));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {",
+         "explain": "lifetime (تُقرأ: لايف تايم) معناها عمر المرجع. <'a> بيقول: المرجع الراجع صالح طول ما المدخلين صالحين. من غير التوضيح ده المترجم هيرفض لأن مش عارف المرجع الراجع مرتبط بمين."
+        },
+        {
+         "line": "    if a.chars().count() >= b.chars().count() { a } else { b }",
+         "explain": "بنقارن عدد الحروف (مش البايتات، وده الصح مع العربي) ونرجع الأطول."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let s1 = String::from(\"برمجة\");",
+         "explain": "نص أول."
+        },
+        {
+         "line": "    let s2 = String::from(\"رست\");",
+         "explain": "نص تاني."
+        },
+        {
+         "line": "    let result = longest(&s1, &s2);",
+         "explain": "بنستدعي الدالة بمرجعين. النتيجة صالحة طول ما s1 و s2 موجودين."
+        },
+        {
+         "line": "    println!(\"الأطول: {} ({} حرف)\", result, result.chars().count());",
+         "explain": "بنطبع الأطول وعدد حروفه."
+        },
+        {
+         "line": "    {",
+         "explain": "نطاق جديد."
+        },
+        {
+         "line": "        let temp = String::from(\"مؤقت\");",
+         "explain": "نص داخل النطاق."
+        },
+        {
+         "line": "        println!(\"مقارنة داخل النطاق: {}\", longest(&s2, &temp));",
+         "explain": "مقارنة بين نص دائم ونص مؤقت. مسموح لأن النتيجة بتستخدم جوه النطاق بس."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا النطاق: temp بيتحرر، وأي مرجع ليه كان هيبقى غير صالح، والمترجم بيمنع ده."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالأطول: برمجة (5 حرف)\nمقارنة داخل النطاق: مؤقت"
       },
       {
        "title": "lifetime في struct",
        "language": "Rust",
        "code": "#[derive(Debug)]\nstruct Note<'a> {\n    text: &'a str,\n    tag: &'static str,\n}\n\nimpl<'a> Note<'a> {\n    fn show(&self) -> String {\n        format!(\"[{}] {}\", self.tag, self.text)\n    }\n}\n\nfn main() {\n    let body = String::from(\"الملكية أهم فكرة في Rust\");\n    let note = Note { text: &body, tag: \"ملاحظة\" };\n    println!(\"{}\", note.show());\n    println!(\"{:?}\", note);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "الطباعة التشخيصية."
+        },
+        {
+         "line": "struct Note<'a> {",
+         "explain": "تركيب بيشيل مرجع، فلازم يعلن عمر المرجع 'a."
+        },
+        {
+         "line": "    text: &'a str,",
+         "explain": "نص مقترض عمره 'a: التركيب مش بيملك النص، بيشاور عليه بس."
+        },
+        {
+         "line": "    tag: &'static str,",
+         "explain": "'static معناها (عمر البرنامج كله): مناسب للنصوص الثابتة المكتوبة في الكود."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "impl<'a> Note<'a> {",
+         "explain": "بنعلن نفس العمر في التنفيذ عشان نستخدم النوع صح."
+        },
+        {
+         "line": "    fn show(&self) -> String {",
+         "explain": "دالة بترجع نص مملوك، فمفيش مشكلة عمر هنا."
+        },
+        {
+         "line": "        format!(\"[{}] {}\", self.tag, self.text)",
+         "explain": "بنبني النص بالشكل [ملاحظة] النص."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let body = String::from(\"الملكية أهم فكرة في Rust\");",
+         "explain": "النص الأصلي المالك."
+        },
+        {
+         "line": "    let note = Note { text: &body, tag: \"ملاحظة\" };",
+         "explain": "بنستعير body. لازم body يفضل موجود طول ما note موجود، والمترجم بيتأكد من ده."
+        },
+        {
+         "line": "    println!(\"{}\", note.show());",
+         "explain": "بنطبع الملاحظة."
+        },
+        {
+         "line": "    println!(\"{:?}\", note);",
+         "explain": "بنطبع شكلها التشخيصي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n[ملاحظة] الملكية أهم فكرة في Rust\nNote { text: \"الملكية أهم فكرة في Rust\", tag: \"ملاحظة\" }"
       }
      ],
@@ -3369,14 +5451,128 @@
        "title": "سلسلة عمليات",
        "language": "Rust",
        "code": "fn main() {\n    let scores = vec![45, 92, 38, 77, 61, 100, 55];\n\n    let passed: Vec<i32> = scores.iter()\n        .filter(|s| **s >= 50)\n        .map(|s| *s + 5)\n        .collect();\n\n    println!(\"الناجحون: {:?}\", passed);\n    println!(\"العدد: {}\", passed.len());\n    println!(\"المجموع: {}\", passed.iter().sum::<i32>());\n    println!(\"الأعلى: {:?}\", scores.iter().max());\n    println!(\"فيه حد جاب 100؟ {}\", scores.iter().any(|s| *s == 100));\n    println!(\"كله ناجح؟ {}\", scores.iter().all(|s| *s >= 50));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let scores = vec![45, 92, 38, 77, 61, 100, 55];",
+         "explain": "درجات متنوعة: ناجح وراسب."
+        },
+        {
+         "line": "    let passed: Vec<i32> = scores.iter()",
+         "explain": "بنبدأ من iter (مرور باستعارة)، والنوع النهائي ڤيكتور أرقام."
+        },
+        {
+         "line": "        .filter(|s| **s >= 50)",
+         "explain": "filter بتحتفظ باللي يحقق الشرط. نجمتين لأن s مرجع لمرجع (الـiter بيرجع مراجع)."
+        },
+        {
+         "line": "        .map(|s| *s + 5)",
+         "explain": "map بتعدّل كل عنصر: بنضيف 5 درجات."
+        },
+        {
+         "line": "        .collect();",
+         "explain": "collect بتجمع النتيجة في الڤيكتور. السلسلة كلها بتتنفذ بكفاءة واحدة (lazy: مفيش شغل لحد ما collect تشتغل)."
+        },
+        {
+         "line": "    println!(\"الناجحون: {:?}\", passed);",
+         "explain": "الناتج [97, 82, 66, 105, 60] بترتيب الأصل."
+        },
+        {
+         "line": "    println!(\"العدد: {}\", passed.len());",
+         "explain": "العدد 5."
+        },
+        {
+         "line": "    println!(\"المجموع: {}\", passed.iter().sum::<i32>());",
+         "explain": "sum بتجمع، والنوع مكتوب صريح عشان تعرف تجمع إيه."
+        },
+        {
+         "line": "    println!(\"الأعلى: {:?}\", scores.iter().max());",
+         "explain": "max بترجع Option: Some(100)."
+        },
+        {
+         "line": "    println!(\"فيه حد جاب 100؟ {}\", scores.iter().any(|s| *s == 100));",
+         "explain": "any معناها (هل فيه عنصر واحد يحقق الشرط): true."
+        },
+        {
+         "line": "    println!(\"كله ناجح؟ {}\", scores.iter().all(|s| *s >= 50));",
+         "explain": "all معناها (هل كل العناصر تحقق الشرط): false، لأن فيه 45 و38."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالناجحون: [97, 82, 66, 105, 60]\nالعدد: 5\nالمجموع: 410\nالأعلى: Some(100)\nفيه حد جاب 100؟ true\nكله ناجح؟ false"
       },
       {
        "title": "fold وenumerate وzip",
        "language": "Rust",
        "code": "fn main() {\n    let prices = vec![250.0, 80.0, 1800.0];\n    let qty = vec![1, 2, 1];\n\n    let total = prices.iter().zip(qty.iter()).fold(0.0, |acc, (p, q)| acc + p * (*q as f64));\n    println!(\"الإجمالي: {:.2}\", total);\n\n    let names = vec![\"يوسف\", \"منى\", \"علي\"];\n    for (i, name) in names.iter().enumerate() {\n        println!(\"{}. {}\", i + 1, name);\n    }\n\n    let words = vec![\"rust\", \"is\", \"fun\"];\n    let sentence = words.iter().map(|w| w.to_uppercase()).collect::<Vec<String>>().join(\" \");\n    println!(\"{}\", sentence);\n\n    let first_big = prices.iter().find(|p| **p > 500.0);\n    println!(\"أول سعر كبير: {:?}\", first_big);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let prices = vec![250.0, 80.0, 1800.0];",
+         "explain": "أسعار."
+        },
+        {
+         "line": "    let qty = vec![1, 2, 1];",
+         "explain": "كميات بنفس الطول."
+        },
+        {
+         "line": "    let total = prices.iter().zip(qty.iter()).fold(0.0, |acc, (p, q)| acc + p * (*q as f64));",
+         "explain": "zip بتمشي على القائمتين مع بعض زوج زوج. fold معناها (اختزل): بتبدأ بـ0.0 وبتضيف سعر × كمية كل مرة. الناتج 2210.00."
+        },
+        {
+         "line": "    println!(\"الإجمالي: {:.2}\", total);",
+         "explain": "بنطبع الإجمالي بمنزلتين."
+        },
+        {
+         "line": "    let names = vec![\"يوسف\", \"منى\", \"علي\"];",
+         "explain": "أسماء."
+        },
+        {
+         "line": "    for (i, name) in names.iter().enumerate() {",
+         "explain": "enumerate بترجع الفهرس والقيمة: فهرس من صفر."
+        },
+        {
+         "line": "        println!(\"{}. {}\", i + 1, name);",
+         "explain": "بنطبع ترقيم يبدأ من 1 (i + 1) زي أي قائمة للمستخدم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let words = vec![\"rust\", \"is\", \"fun\"];",
+         "explain": "كلمات."
+        },
+        {
+         "line": "    let sentence = words.iter().map(|w| w.to_uppercase()).collect::<Vec<String>>().join(\" \");",
+         "explain": "بنحوّل كل كلمة لحروف كبيرة، بنجمعها في ڤيكتور، وبعدين join بتربطهم بمسافة في جملة واحدة."
+        },
+        {
+         "line": "    println!(\"{}\", sentence);",
+         "explain": "الناتج: RUST IS FUN."
+        },
+        {
+         "line": "    let first_big = prices.iter().find(|p| **p > 500.0);",
+         "explain": "find بترجع أول عنصر يحقق الشرط كـOption: Some(1800.0)."
+        },
+        {
+         "line": "    println!(\"أول سعر كبير: {:?}\", first_big);",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالإجمالي: 2210.00\n1. يوسف\n2. منى\n3. علي\nRUST IS FUN\nأول سعر كبير: Some(1800.0)"
       }
      ],
@@ -3580,14 +5776,128 @@
        "title": "closure أساسي",
        "language": "Rust",
        "code": "fn main() {\n    let double = |x: i32| x * 2;\n    let add = |a: i32, b: i32| a + b;\n\n    println!(\"مضاعف 21: {}\", double(21));\n    println!(\"جمع: {}\", add(5, 7));\n\n    let nums = vec![1, 2, 3, 4];\n    let doubled: Vec<i32> = nums.iter().map(|n| n * 2).collect();\n    println!(\"{:?}\", doubled);\n\n    let mut counter = 0;\n    let mut bump = || counter += 1;\n    bump();\n    bump();\n    bump();\n    println!(\"العداد: {}\", counter);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let double = |x: i32| x * 2;",
+         "explain": "|x: i32| x * 2 دي closure (تُقرأ: كلوجر): دالة مجهولة بين خطين رأسيين. أقدر أخزنها في متغير."
+        },
+        {
+         "line": "    let add = |a: i32, b: i32| a + b;",
+         "explain": "closure ببارامترين."
+        },
+        {
+         "line": "    println!(\"مضاعف 21: {}\", double(21));",
+         "explain": "بنستدعيها زي أي دالة: 42."
+        },
+        {
+         "line": "    println!(\"جمع: {}\", add(5, 7));",
+         "explain": "الناتج 12."
+        },
+        {
+         "line": "    let nums = vec![1, 2, 3, 4];",
+         "explain": "أرقام."
+        },
+        {
+         "line": "    let doubled: Vec<i32> = nums.iter().map(|n| n * 2).collect();",
+         "explain": "بنستخدم closure جوه map: بنضاعف كل رقم."
+        },
+        {
+         "line": "    println!(\"{:?}\", doubled);",
+         "explain": "الناتج [2, 4, 6, 8]."
+        },
+        {
+         "line": "    let mut counter = 0;",
+         "explain": "متغير في النطاق الخارجي."
+        },
+        {
+         "line": "    let mut bump = || counter += 1;",
+         "explain": "closure من غير بارامترات بتعدّل متغير من الخارج. لازم تكون mut لأنها بتغيّر حالة."
+        },
+        {
+         "line": "    bump();",
+         "explain": "النداء الأول: counter بقى 1."
+        },
+        {
+         "line": "    bump();",
+         "explain": "التاني: 2."
+        },
+        {
+         "line": "    bump();",
+         "explain": "التالت: 3."
+        },
+        {
+         "line": "    println!(\"العداد: {}\", counter);",
+         "explain": "بنطبع 3. ده اللي بيخلي الـclosures أقوى من الدوال العادية: بتشوف محيطها."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمضاعف 21: 42\nجمع: 12\n[2, 4, 6, 8]\nالعداد: 3"
       },
       {
        "title": "تخزين closure وmove",
        "language": "Rust",
        "code": "fn make_multiplier(factor: i32) -> Box<dyn Fn(i32) -> i32> {\n    Box::new(move |x| x * factor)\n}\n\nfn main() {\n    let triple = make_multiplier(3);\n    let ten = make_multiplier(10);\n\n    println!(\"3 × 7 = {}\", triple(7));\n    println!(\"10 × 7 = {}\", ten(7));\n\n    let threshold = 50;\n    let scores = vec![30, 88, 45, 92];\n    let high: Vec<i32> = scores.into_iter().filter(|s| *s > threshold).collect();\n    println!(\"فوق {}: {:?}\", threshold, high);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn make_multiplier(factor: i32) -> Box<dyn Fn(i32) -> i32> {",
+         "explain": "دالة بترجع closure. Box<dyn Fn(i32) -> i32> معناها (صندوق فيه دالة بتاخد رقم وبترجع رقم)."
+        },
+        {
+         "line": "    Box::new(move |x| x * factor)",
+         "explain": "move معناها (انقل factor جوه الـclosure): كده الـclosure بتملك القيمة وتعيش بعد ما الدالة تخلص. من غير move المترجم هيرفض لأن factor هيتحرر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let triple = make_multiplier(3);",
+         "explain": "بنبني دالة بتضرب في 3."
+        },
+        {
+         "line": "    let ten = make_multiplier(10);",
+         "explain": "ودالة بتضرب في 10، كل واحدة محتفظة بقيمتها."
+        },
+        {
+         "line": "    println!(\"3 × 7 = {}\", triple(7));",
+         "explain": "الناتج 21."
+        },
+        {
+         "line": "    println!(\"10 × 7 = {}\", ten(7));",
+         "explain": "الناتج 70."
+        },
+        {
+         "line": "    let threshold = 50;",
+         "explain": "حد أدنى."
+        },
+        {
+         "line": "    let scores = vec![30, 88, 45, 92];",
+         "explain": "درجات."
+        },
+        {
+         "line": "    let high: Vec<i32> = scores.into_iter().filter(|s| *s > threshold).collect();",
+         "explain": "into_iter بتستهلك الڤيكتور، والـclosure بياخد threshold من المحيط. الناتج [88, 92]."
+        },
+        {
+         "line": "    println!(\"فوق {}: {:?}\", threshold, high);",
+         "explain": "بنطبع النتيجة والحد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n3 × 7 = 21\n10 × 7 = 70\nفوق 50: [88, 92]"
       }
      ],
@@ -3781,14 +6091,176 @@
        "title": "modules في ملف واحد",
        "language": "Rust",
        "code": "mod math {\n    pub fn add(a: i32, b: i32) -> i32 { a + b }\n    pub fn mul(a: i32, b: i32) -> i32 { a * b }\n\n    pub mod advanced {\n        pub fn square(n: i32) -> i32 { n * n }\n    }\n}\n\nuse math::advanced::square;\nuse math::{add, mul};\n\nfn main() {\n    println!(\"جمع: {}\", add(3, 4));\n    println!(\"ضرب: {}\", mul(3, 4));\n    println!(\"مربع: {}\", square(5));\n    println!(\"من المسار الكامل: {}\", math::add(10, 20));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "mod math {",
+         "explain": "mod معناها (وحدة/موديول): بتجمع كود في مساحة اسم مستقلة، وده أساس تنظيم أي مشروع."
+        },
+        {
+         "line": "    pub fn add(a: i32, b: i32) -> i32 { a + b }",
+         "explain": "pub معناها (عام): من غيرها الدالة خاصة بالموديول ومش متاحة من بره."
+        },
+        {
+         "line": "    pub fn mul(a: i32, b: i32) -> i32 { a * b }",
+         "explain": "دالة ضرب عامة."
+        },
+        {
+         "line": "    pub mod advanced {",
+         "explain": "موديول جوه موديول: تنظيم متداخل."
+        },
+        {
+         "line": "        pub fn square(n: i32) -> i32 { n * n }",
+         "explain": "دالة عامة جوه الموديول الداخلي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الموديول الداخلي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا math."
+        },
+        {
+         "line": "use math::advanced::square;",
+         "explain": "use معناها (استورد الاسم): بعد كده تقدر تكتب square بدل المسار الطويل."
+        },
+        {
+         "line": "use math::{add, mul};",
+         "explain": "استيراد أكتر من اسم من نفس الموديول بأقواس معقوفة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    println!(\"جمع: {}\", add(3, 4));",
+         "explain": "بنستخدم الاسم المستورد: 7."
+        },
+        {
+         "line": "    println!(\"ضرب: {}\", mul(3, 4));",
+         "explain": "12."
+        },
+        {
+         "line": "    println!(\"مربع: {}\", square(5));",
+         "explain": "25."
+        },
+        {
+         "line": "    println!(\"من المسار الكامل: {}\", math::add(10, 20));",
+         "explain": "الطريقة الكاملة بمساحة الاسم، ومفيدة لما يحصل تشابه أسماء."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nجمع: 7\nضرب: 12\nمربع: 25\nمن المسار الكامل: 30"
       },
       {
        "title": "تنظيم بالملفات (شرح وتنفيذ)",
        "language": "Rust",
        "code": "mod students {\n    #[derive(Debug)]\n    pub struct Student {\n        pub name: String,\n        pub score: i32,\n    }\n\n    impl Student {\n        pub fn new(name: &str, score: i32) -> Student {\n            Student { name: String::from(name), score }\n        }\n    }\n\n    pub fn average(list: &Vec<Student>) -> f64 {\n        if list.is_empty() { return 0.0; }\n        list.iter().map(|s| s.score).sum::<i32>() as f64 / list.len() as f64\n    }\n}\n\nuse students::{average, Student};\n\nfn main() {\n    let list = vec![Student::new(\"يوسف\", 88), Student::new(\"منى\", 95)];\n    for s in &list {\n        println!(\"{:?}\", s);\n    }\n    println!(\"المتوسط: {:.1}\", average(&list));\n    println!(\"عدد الطلاب: {}\", list.len());\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "mod students {",
+         "explain": "موديول للطلاب: بيشيل النوع والدوال الخاصة بيهم."
+        },
+        {
+         "line": "    #[derive(Debug)]",
+         "explain": "بنولّد الطباعة التشخيصية للنوع."
+        },
+        {
+         "line": "    pub struct Student {",
+         "explain": "التركيب عام (pub) عشان يتستخدم من بره الموديول."
+        },
+        {
+         "line": "        pub name: String,",
+         "explain": "الحقل عام كمان، وإلا مكنش ينفع تقراه من بره."
+        },
+        {
+         "line": "        pub score: i32,",
+         "explain": "الدرجة عامة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "    impl Student {",
+         "explain": "دوال النوع."
+        },
+        {
+         "line": "        pub fn new(name: &str, score: i32) -> Student {",
+         "explain": "دالة إنشاء عامة."
+        },
+        {
+         "line": "            Student { name: String::from(name), score }",
+         "explain": "بنبني الكائن، و score مكتوبة لوحدها لأن اسم الحقل زي المتغير."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا new."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "    pub fn average(list: &Vec<Student>) -> f64 {",
+         "explain": "دالة حساب المتوسط: منطق الأعمال جوه الموديول."
+        },
+        {
+         "line": "        if list.is_empty() { return 0.0; }",
+         "explain": "حماية من القسمة على صفر لو القائمة فاضية."
+        },
+        {
+         "line": "        list.iter().map(|s| s.score).sum::<i32>() as f64 / list.len() as f64",
+         "explain": "بناخد الدرجات، نجمعها، نحولها لعشري، ونقسم على العدد. التحويل قبل القسمة ضروري."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الموديول."
+        },
+        {
+         "line": "use students::{average, Student};",
+         "explain": "بنستورد النوع والدالة من الموديول."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let list = vec![Student::new(\"يوسف\", 88), Student::new(\"منى\", 95)];",
+         "explain": "بنبني قائمة طلاب بالدالة العامة."
+        },
+        {
+         "line": "    for s in &list {",
+         "explain": "بنلف باستعارة."
+        },
+        {
+         "line": "        println!(\"{:?}\", s);",
+         "explain": "بنطبع كل طالب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"المتوسط: {:.1}\", average(&list));",
+         "explain": "الناتج 91.5."
+        },
+        {
+         "line": "    println!(\"عدد الطلاب: {}\", list.len());",
+         "explain": "العدد 2."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nStudent { name: \"يوسف\", score: 88 }\nStudent { name: \"منى\", score: 95 }\nالمتوسط: 91.5\nعدد الطلاب: 2"
       }
      ],
@@ -4052,14 +6524,224 @@
        "title": "خطأ موحد",
        "language": "Rust",
        "code": "use std::error::Error;\nuse std::fmt;\n\n#[derive(Debug)]\nenum AppError {\n    Empty(&'static str),\n    BadNumber(String),\n}\n\nimpl fmt::Display for AppError {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        match self {\n            AppError::Empty(field) => write!(f, \"الحقل {} فاضي\", field),\n            AppError::BadNumber(v) => write!(f, \"قيمة مش رقم: {}\", v),\n        }\n    }\n}\n\nimpl Error for AppError {}\n\nfn parse_line(line: &str) -> Result<(&str, i32), AppError> {\n    let mut parts = line.split(',');\n    let name = parts.next().ok_or(AppError::Empty(\"الاسم\"))?;\n    let score_text = parts.next().ok_or(AppError::Empty(\"الدرجة\"))?;\n    let score = score_text.trim().parse::<i32>().map_err(|_| AppError::BadNumber(score_text.to_string()))?;\n    Ok((name, score))\n}\n\nfn main() {\n    for line in [\"يوسف,88\", \",50\", \"منى,abc\"] {\n        match parse_line(line) {\n            Ok((n, s)) => println!(\"نجح: {} → {}\", n, s),\n            Err(e) => eprintln!(\"خطأ: {}\", e),\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::error::Error;",
+         "explain": "استيراد صفة Error القياسية: أي نوع بينفذها يبقى خطأ حقيقي يفهمه النظام."
+        },
+        {
+         "line": "use std::fmt;",
+         "explain": "مكتبة التنسيق: فيها Display و Formatter."
+        },
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "الطباعة التشخيصية."
+        },
+        {
+         "line": "enum AppError {",
+         "explain": "نوع خطأ موحد للتطبيق كله."
+        },
+        {
+         "line": "    Empty(&'static str),",
+         "explain": "شكل بيشيل اسم الحقل اللي فاضي (نص ثابت عمره عمر البرنامج)."
+        },
+        {
+         "line": "    BadNumber(String),",
+         "explain": "شكل بيشيل القيمة اللي فشل تحويلها."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التعداد."
+        },
+        {
+         "line": "impl fmt::Display for AppError {",
+         "explain": "تنفيذ Display: بيخلي الخطأ يتحول لنص مفهوم للمستخدم، وده مطلوب لصفة Error."
+        },
+        {
+         "line": "    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {",
+         "explain": "الدالة المطلوبة: بتاخد الكائن ومكان الكتابة، وبترجع نتيجة تنسيق."
+        },
+        {
+         "line": "        match self {",
+         "explain": "بنفحص شكل الخطأ."
+        },
+        {
+         "line": "            AppError::Empty(field) => write!(f, \"الحقل {} فاضي\", field),",
+         "explain": "write! بتكتب في مكان التنسيق. رسالة واضحة بتقول أي حقل ناقص."
+        },
+        {
+         "line": "            AppError::BadNumber(v) => write!(f, \"قيمة مش رقم: {}\", v),",
+         "explain": "رسالة للقيمة الغلط."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "impl Error for AppError {}",
+         "explain": "تنفيذ فاضي: بمجرد التنفيذ ده الخطأ بقى من نوع أخطاء قياسي، فممكن يتحط في Box<dyn Error> ويتستخدم مع ?."
+        },
+        {
+         "line": "fn parse_line(line: &str) -> Result<(&str, i32), AppError> {",
+         "explain": "بترجع اسم ودرجة أو خطأ تطبيقنا."
+        },
+        {
+         "line": "    let mut parts = line.split(',');",
+         "explain": "split بترجع مكرّر (iterator) على الأجزاء، لازم يكون mut عشان next تغيّره."
+        },
+        {
+         "line": "    let name = parts.next().ok_or(AppError::Empty(\"الاسم\"))?;",
+         "explain": "next بترجع Option. ok_or بتحول None لخطأ محدد، و ? ترجعه فورًا لو فشل."
+        },
+        {
+         "line": "    let score_text = parts.next().ok_or(AppError::Empty(\"الدرجة\"))?;",
+         "explain": "نفس الفكرة للجزء التاني."
+        },
+        {
+         "line": "    let score = score_text.trim().parse::<i32>().map_err(|_| AppError::BadNumber(score_text.to_string()))?;",
+         "explain": "بنحول الرقم، ولو فشل بنحوّل الخطأ لخطأ تطبيقنا مع القيمة الغلط. ? بترجعه."
+        },
+        {
+         "line": "    Ok((name, score))",
+         "explain": "نجاح: بنرجع زوج من الاسم والدرجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for line in [\"يوسف,88\", \",50\", \"منى,abc\"] {",
+         "explain": "تلات حالات: سليم، اسم فاضي، ودرجة مش رقم."
+        },
+        {
+         "line": "        match parse_line(line) {",
+         "explain": "match على النتيجة."
+        },
+        {
+         "line": "            Ok((n, s)) => println!(\"نجح: {} → {}\", n, s),",
+         "explain": "بنفك الزوج في حالة النجاح."
+        },
+        {
+         "line": "            Err(e) => eprintln!(\"خطأ: {}\", e),",
+         "explain": "eprintln بتطبع على مخرج الأخطاء، وده الصح للأخطاء بدل stdout. {} بيستخدم Display اللي كتبناه."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنجح: يوسف → 88\nنجح:  → 50"
       },
       {
        "title": "سلسلة أخطاء بـ?",
        "language": "Rust",
        "code": "use std::error::Error;\nuse std::num::ParseIntError;\n\nfn double(text: &str) -> Result<i32, Box<dyn Error>> {\n    let n: i32 = text.trim().parse()?;\n    if n < 0 {\n        return Err(String::from(\"الرقم سالب\").into());\n    }\n    Ok(n * 2)\n}\n\nfn safe_parse(text: &str) -> Result<i32, ParseIntError> {\n    text.trim().parse::<i32>()\n}\n\nfn main() {\n    for v in [\"21\", \"-4\", \"abc\"] {\n        match double(v) {\n            Ok(x) => println!(\"{} → {}\", v, x),\n            Err(e) => println!(\"{} → خطأ: {}\", v, e),\n        }\n    }\n    println!(\"نتيجة مباشرة: {:?}\", safe_parse(\"7\"));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::error::Error;",
+         "explain": "صفة الخطأ القياسية."
+        },
+        {
+         "line": "use std::num::ParseIntError;",
+         "explain": "نوع خطأ التحويل لرقم، عشان نستخدمه صريح."
+        },
+        {
+         "line": "fn double(text: &str) -> Result<i32, Box<dyn Error>> {",
+         "explain": "Box<dyn Error> معناها (أي نوع خطأ) في صندوق: بيسمح للدالة ترجع أنواع أخطاء مختلفة بنفس النوع الراجع."
+        },
+        {
+         "line": "    let n: i32 = text.trim().parse()?;",
+         "explain": "علامة ? لوحدها بتحول خطأ التحويل لـBox تلقائيًا وترجعه."
+        },
+        {
+         "line": "    if n < 0 {",
+         "explain": "حماية من السالب."
+        },
+        {
+         "line": "        return Err(String::from(\"الرقم سالب\").into());",
+         "explain": "into بتحول النص لـBox<dyn Error>، وده اللي بيخلي الرسالة تبقى خطأ."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحماية."
+        },
+        {
+         "line": "    Ok(n * 2)",
+         "explain": "نجاح: الضعف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn safe_parse(text: &str) -> Result<i32, ParseIntError> {",
+         "explain": "نسخة بترجع نوع الخطأ المحدد بدل العام، وده أدق لما تكون عارف المصدر."
+        },
+        {
+         "line": "    text.trim().parse::<i32>()",
+         "explain": "ناتج الدالة مباشرة: Ok أو Err."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for v in [\"21\", \"-4\", \"abc\"] {",
+         "explain": "تلات حالات."
+        },
+        {
+         "line": "        match double(v) {",
+         "explain": "match على النتيجة."
+        },
+        {
+         "line": "            Ok(x) => println!(\"{} → {}\", v, x),",
+         "explain": "حالة النجاح: 42."
+        },
+        {
+         "line": "            Err(e) => println!(\"{} → خطأ: {}\", v, e),",
+         "explain": "حالة الخطأ: الرسالة تظهر بالشكل اللي حددناه."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"نتيجة مباشرة: {:?}\", safe_parse(\"7\"));",
+         "explain": "بنطبع الشكل التشخيصي: Ok(7)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n21 → 42\n-4 → خطأ: الرقم سالب\nabc → خطأ: invalid digit found in string\nنتيجة مباشرة: Ok(7)"
       }
      ],
@@ -4172,6 +6854,11 @@
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "impl",
+       "read": "إِمْبِل",
+       "meaning": "اختصار implementation، معناها: تنفيذ (في Rust)."
       },
       {
        "term": "in",
@@ -4303,14 +6990,184 @@
        "title": "كتابة وقراءة",
        "language": "Rust",
        "code": "use std::fs;\nuse std::io;\n\nfn main() -> io::Result<()> {\n    let path = \"/tmp/ta3alam_rust.txt\";\n    fs::write(path, \"يوسف,88\\nمنى,95\\nعلي,61\\n\")?;\n\n    let meta = fs::metadata(path)?;\n    println!(\"الحجم: {} بايت\", meta.len());\n\n    let content = fs::read_to_string(path)?;\n    let mut total = 0;\n    let mut count = 0;\n    for line in content.lines() {\n        let parts: Vec<&str> = line.split(',').collect();\n        if parts.len() == 2 {\n            if let Ok(score) = parts[1].parse::<i32>() {\n                println!(\"{} → {}\", parts[0], score);\n                total += score;\n                count += 1;\n            }\n        }\n    }\n    if count > 0 {\n        println!(\"المتوسط: {:.1}\", total as f64 / count as f64);\n    }\n\n    fs::remove_file(path)?;\n    println!(\"تم الحذف\");\n    Ok(())\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::fs;",
+         "explain": "مكتبة نظام الملفات."
+        },
+        {
+         "line": "use std::io;",
+         "explain": "مكتبة الإدخال/الإخراج: فيها نوع io::Result."
+        },
+        {
+         "line": "fn main() -> io::Result<()> {",
+         "explain": "main بتقدر ترجع Result: لو رجعت Err البرنامج بيطبع الخطأ ويخرج بكود فشل. () معناها (مفيش قيمة) في حالة النجاح."
+        },
+        {
+         "line": "    let path = \"/tmp/ta3alam_rust.txt\";",
+         "explain": "مسار الملف المؤقت."
+        },
+        {
+         "line": "    fs::write(path, \"يوسف,88\\nمنى,95\\nعلي,61\\n\")?;",
+         "explain": "write بتحفظ النص كامل. ? بترجع أي خطأ فورًا. \\n بيفصل السطور."
+        },
+        {
+         "line": "    let meta = fs::metadata(path)?;",
+         "explain": "metadata بتجيب معلومات الملف من غير قراءة محتواه."
+        },
+        {
+         "line": "    println!(\"الحجم: {} بايت\", meta.len());",
+         "explain": "len بترجع الحجم بالبايت. العربي بياخد بايتين للحرف."
+        },
+        {
+         "line": "    let content = fs::read_to_string(path)?;",
+         "explain": "read_to_string بتقرا الملف كله كنص UTF-8 صالح."
+        },
+        {
+         "line": "    let mut total = 0;",
+         "explain": "مجموع الدرجات."
+        },
+        {
+         "line": "    let mut count = 0;",
+         "explain": "عدد الطلاب."
+        },
+        {
+         "line": "    for line in content.lines() {",
+         "explain": "lines بتمر على السطور من غير محرف النهاية."
+        },
+        {
+         "line": "        let parts: Vec<&str> = line.split(',').collect();",
+         "explain": "بنقسم السطر على الفاصلة ونجمع في ڤيكتور."
+        },
+        {
+         "line": "        if parts.len() == 2 {",
+         "explain": "لازم جزئين بالظبط، وإلا السطر غلط."
+        },
+        {
+         "line": "            if let Ok(score) = parts[1].parse::<i32>() {",
+         "explain": "if let معناها (لو التحويل نجح): بنكمل، ولو فشل بنتخطى السطر من غير انهيار."
+        },
+        {
+         "line": "                println!(\"{} → {}\", parts[0], score);",
+         "explain": "بنطبع الاسم والدرجة."
+        },
+        {
+         "line": "                total += score;",
+         "explain": "بنضيف للمجموع."
+        },
+        {
+         "line": "                count += 1;",
+         "explain": "بنزود العدد."
+        },
+        {
+         "line": "            }",
+         "explain": "قفلنا if let."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا شرط الجزئين."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    if count > 0 {",
+         "explain": "حماية من القسمة على صفر."
+        },
+        {
+         "line": "        println!(\"المتوسط: {:.1}\", total as f64 / count as f64);",
+         "explain": "بنحول لعشري قبل القسمة: 81.3."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحماية."
+        },
+        {
+         "line": "    fs::remove_file(path)?;",
+         "explain": "بنحذف الملف المؤقت."
+        },
+        {
+         "line": "    println!(\"تم الحذف\");",
+         "explain": "بنطبع تأكيد."
+        },
+        {
+         "line": "    Ok(())",
+         "explain": "نجاح الدالة: Result بالقيمة الفاضية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالحجم: 32 بايت\nيوسف → 88\nمنى → 95\nعلي → 61\nالمتوسط: 81.3\nتم الحذف"
       },
       {
        "title": "إضافة في الآخر",
        "language": "Rust",
        "code": "use std::fs::{self, OpenOptions};\nuse std::io::{self, Write};\n\nfn main() -> io::Result<()> {\n    let path = \"/tmp/ta3alam_log.txt\";\n    fs::write(path, \"بداية السجل\\n\")?;\n\n    for i in 1..=3 {\n        let mut f = OpenOptions::new().append(true).open(path)?;\n        writeln!(f, \"محاولة رقم {}\", i)?;\n    }\n\n    let content = fs::read_to_string(path)?;\n    println!(\"{}\", content);\n    println!(\"عدد الأسطر: {}\", content.lines().count());\n\n    fs::remove_file(path)?;\n    Ok(())\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::fs::{self, OpenOptions};",
+         "explain": "استيراد الاثنين: الموديول نفسه (self) ونوع OpenOptions."
+        },
+        {
+         "line": "use std::io::{self, Write};",
+         "explain": "io والصفة Write، لأن writeln! محتاجة Write في النطاق."
+        },
+        {
+         "line": "fn main() -> io::Result<()> {",
+         "explain": "main بترجع نتيجة."
+        },
+        {
+         "line": "    let path = \"/tmp/ta3alam_log.txt\";",
+         "explain": "مسار ملف السجل."
+        },
+        {
+         "line": "    fs::write(path, \"بداية السجل\\n\")?;",
+         "explain": "بنبدأ الملف بسطر أول."
+        },
+        {
+         "line": "    for i in 1..=3 {",
+         "explain": "تلات محاولات."
+        },
+        {
+         "line": "        let mut f = OpenOptions::new().append(true).open(path)?;",
+         "explain": "OpenOptions بتفتح الملف بوضع محدد: append(true) معناها (أضف في الآخر من غير ما تمسح اللي موجود)."
+        },
+        {
+         "line": "        writeln!(f, \"محاولة رقم {}\", i)?;",
+         "explain": "writeln! بتكتب سطر كامل في الملف. ? بترجع أي خطأ كتابة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    let content = fs::read_to_string(path)?;",
+         "explain": "بنقرا الملف بعد الإضافات."
+        },
+        {
+         "line": "    println!(\"{}\", content);",
+         "explain": "بنطبع المحتوى كله."
+        },
+        {
+         "line": "    println!(\"عدد الأسطر: {}\", content.lines().count());",
+         "explain": "بنعد الأسطر: 4."
+        },
+        {
+         "line": "    fs::remove_file(path)?;",
+         "explain": "بنحذف الملف."
+        },
+        {
+         "line": "    Ok(())",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nبداية السجل\nمحاولة رقم 1\nمحاولة رقم 2\nمحاولة رقم 3\n\nعدد الأسطر: 4"
       }
      ],
@@ -4408,6 +7265,11 @@
        "term": "count",
        "read": "كَاوْنْت",
        "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "fn",
+       "read": "إِف إن",
+       "meaning": "اختصار function، معناها: دالة (في Rust)."
       },
       {
        "term": "for",
@@ -4528,14 +7390,268 @@
        "title": "اختبارات بـassert",
        "language": "Rust",
        "code": "fn add(a: i32, b: i32) -> i32 { a + b }\nfn max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }\n\nfn check(name: &str, condition: bool) -> bool {\n    if condition {\n        println!(\"نجح: {}\", name);\n        true\n    } else {\n        println!(\"فشل: {}\", name);\n        false\n    }\n}\n\nfn main() {\n    let mut passed = 0;\n    let mut total = 0;\n\n    let cases = [\n        (\"جمع موجب\", add(2, 3), 5),\n        (\"جمع سالب\", add(-2, -3), -5),\n        (\"جمع صفر\", add(0, 0), 0),\n    ];\n    for (name, got, want) in cases {\n        total += 1;\n        if check(name, got == want) { passed += 1; }\n    }\n\n    total += 1;\n    if check(\"max الأول أكبر\", max(9, 3) == 9) { passed += 1; }\n    total += 1;\n    if check(\"max متساويان\", max(5, 5) == 5) { passed += 1; }\n\n    println!(\"النتيجة: {} من {}\", passed, total);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn add(a: i32, b: i32) -> i32 { a + b }",
+         "explain": "دالة بسيطة بنختبرها."
+        },
+        {
+         "line": "fn max(a: i32, b: i32) -> i32 { if a > b { a } else { b } }",
+         "explain": "دالة تانية: بترجع الأكبر. if تعبير بيرجع قيمة."
+        },
+        {
+         "line": "fn check(name: &str, condition: bool) -> bool {",
+         "explain": "دالة فحص: بتاخد اسم الحالة والشرط."
+        },
+        {
+         "line": "    if condition {",
+         "explain": "لو الشرط صح."
+        },
+        {
+         "line": "        println!(\"نجح: {}\", name);",
+         "explain": "بنطبع نجاح."
+        },
+        {
+         "line": "        true",
+         "explain": "ونرجع true."
+        },
+        {
+         "line": "    } else {",
+         "explain": "لو فشل."
+        },
+        {
+         "line": "        println!(\"فشل: {}\", name);",
+         "explain": "بنطبع فشل باسم الحالة."
+        },
+        {
+         "line": "        false",
+         "explain": "ونرجع false."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرطين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let mut passed = 0;",
+         "explain": "عدد الناجح."
+        },
+        {
+         "line": "    let mut total = 0;",
+         "explain": "العدد الكلي."
+        },
+        {
+         "line": "    let cases = [",
+         "explain": "مصفوفة حالات: اسم، ناتج فعلي، ومتوقع."
+        },
+        {
+         "line": "        (\"جمع موجب\", add(2, 3), 5),",
+         "explain": "حالة أرقام موجبة."
+        },
+        {
+         "line": "        (\"جمع سالب\", add(-2, -3), -5),",
+         "explain": "حالة أرقام سالبة."
+        },
+        {
+         "line": "        (\"جمع صفر\", add(0, 0), 0),",
+         "explain": "حالة الصفر (حالة حدّية مهمة)."
+        },
+        {
+         "line": "    ];",
+         "explain": "قفلنا المصفوفة."
+        },
+        {
+         "line": "    for (name, got, want) in cases {",
+         "explain": "بنفك التلاتة في الحلقة."
+        },
+        {
+         "line": "        total += 1;",
+         "explain": "بنزود العدد الكلي."
+        },
+        {
+         "line": "        if check(name, got == want) { passed += 1; }",
+         "explain": "بنفحص التطابق وبنزود الناجح لو صح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    total += 1;",
+         "explain": "بنحسب حالة إضافية."
+        },
+        {
+         "line": "    if check(\"max الأول أكبر\", max(9, 3) == 9) { passed += 1; }",
+         "explain": "اختبار max لما الأول أكبر."
+        },
+        {
+         "line": "    total += 1;",
+         "explain": "حالة أخيرة."
+        },
+        {
+         "line": "    if check(\"max متساويان\", max(5, 5) == 5) { passed += 1; }",
+         "explain": "اختبار الحالة الحدّية للتعادل، ودي أكتر حالة بتكشف الأخطاء."
+        },
+        {
+         "line": "    println!(\"النتيجة: {} من {}\", passed, total);",
+         "explain": "الملخص: 5 من 5."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنجح: جمع موجب\nنجح: جمع سالب\nنجح: جمع صفر\nنجح: max الأول أكبر\nنجح: max متساويان\nالنتيجة: 5 من 5"
       },
       {
        "title": "شكل cargo test",
        "language": "Rust",
        "code": "// في مشروع cargo الملفات دي بتتكتب زي كده:\n// src/lib.rs\n// pub fn add(a: i32, b: i32) -> i32 { a + b }\n//\n// #[cfg(test)]\n// mod tests {\n//     use super::*;\n//\n//     #[test]\n//     fn add_positive() {\n//         assert_eq!(add(2, 3), 5);\n//     }\n//\n//     #[test]\n//     fn add_negative() {\n//         assert_eq!(add(-2, -3), -5);\n//     }\n//\n//     #[test]\n//     #[should_panic]\n//     fn panics_on_overflow() {\n//         let _ = add(i32::MAX, 1);\n//     }\n// }\n\nfn assert_true(name: &str, v: bool) {\n    assert!(v, \"{}\", name);\n    println!(\"نجح: {}\", name);\n}\n\nfn main() {\n    assert_true(\"المقارنة صحيحة\", 5 > 3);\n    assert_true(\"الطول صحيح\", \"Rust\".len() == 4);\n    assert_true(\"الجمع صحيح\", 2 + 2 == 4);\n    println!(\"كل الاختبارات عدّت\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "// في مشروع cargo الملفات دي بتتكتب زي كده:",
+         "explain": "الجزء ده شرح لشكل الاختبار في مشروع Cargo حقيقي، ومكتوب كتعليقات عشان الملف يفضل قابل للتشغيل."
+        },
+        {
+         "line": "// src/lib.rs",
+         "explain": "الاختبارات بتتكتب في ملف المكتبة نفسه أو في مجلد tests."
+        },
+        {
+         "line": "// pub fn add(a: i32, b: i32) -> i32 { a + b }",
+         "explain": "الدالة اللي بنختبرها، ومكتوبة pub عشان الاختبارات تشوفها."
+        },
+        {
+         "line": "//",
+         "explain": "سطر فاضي للتوضيح."
+        },
+        {
+         "line": "// #[cfg(test)]",
+         "explain": "cfg(test) معناها (الكود ده بيتضمن في وضع الاختبار بس)، فمش بيتبني مع التطبيق النهائي."
+        },
+        {
+         "line": "// mod tests {",
+         "explain": "موديول اختبارات."
+        },
+        {
+         "line": "//     use super::*;",
+         "explain": "super معناها (الموديول الأب): بنستورد الدوال اللي بنختبرها."
+        },
+        {
+         "line": "//",
+         "explain": "سطر فاضي."
+        },
+        {
+         "line": "//     #[test]",
+         "explain": "#[test] معناها (الدالة دي اختبار): cargo test بيلاقيها ويشغلها لوحدها."
+        },
+        {
+         "line": "//     fn add_positive() {",
+         "explain": "اسم الاختبار بيوصف اللي بيتأكد منه."
+        },
+        {
+         "line": "//         assert_eq!(add(2, 3), 5);",
+         "explain": "assert_eq! بتقارن الناتج بالمتوقع، ولو مختلف الاختبار بيفشل ويقول الفرق."
+        },
+        {
+         "line": "//     }",
+         "explain": "قفلنا الاختبار."
+        },
+        {
+         "line": "//",
+         "explain": "سطر فاضي."
+        },
+        {
+         "line": "//     #[test]",
+         "explain": "اختبار تاني."
+        },
+        {
+         "line": "//     fn add_negative() {",
+         "explain": "حالة الأرقام السالبة."
+        },
+        {
+         "line": "//         assert_eq!(add(-2, -3), -5);",
+         "explain": "نفس المقارنة."
+        },
+        {
+         "line": "//     }",
+         "explain": "قفلنا الاختبار."
+        },
+        {
+         "line": "//",
+         "explain": "سطر فاضي."
+        },
+        {
+         "line": "//     #[test]",
+         "explain": "اختبار تالت."
+        },
+        {
+         "line": "//     #[should_panic]",
+         "explain": "should_panic معناها (المتوقع إن الاختبار ده يعمل panic): بيختبر حالة الفشل نفسها."
+        },
+        {
+         "line": "//     fn panics_on_overflow() {",
+         "explain": "اسم بيوضح الحالة."
+        },
+        {
+         "line": "//         let _ = add(i32::MAX, 1);",
+         "explain": "i32::MAX أكبر رقم ممكن، وجمعه على 1 بيعمل overflow في وضع debug."
+        },
+        {
+         "line": "//     }",
+         "explain": "قفلنا الاختبار."
+        },
+        {
+         "line": "// }",
+         "explain": "قفلنا الموديول."
+        },
+        {
+         "line": "fn assert_true(name: &str, v: bool) {",
+         "explain": "بديل مبسّط لـassert! عشان نشغّل الاختبارات هنا من غير cargo."
+        },
+        {
+         "line": "    assert!(v, \"{}\", name);",
+         "explain": "assert! لو الشرط false بتعمل panic برسالة فيها اسم الحالة."
+        },
+        {
+         "line": "    println!(\"نجح: {}\", name);",
+         "explain": "لو عدّى بنطبع نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    assert_true(\"المقارنة صحيحة\", 5 > 3);",
+         "explain": "اختبار مقارنة بسيطة."
+        },
+        {
+         "line": "    assert_true(\"الطول صحيح\", \"Rust\".len() == 4);",
+         "explain": "طول النص الإنجليزي 4 بايت."
+        },
+        {
+         "line": "    assert_true(\"الجمع صحيح\", 2 + 2 == 4);",
+         "explain": "اختبار جمع."
+        },
+        {
+         "line": "    println!(\"كل الاختبارات عدّت\");",
+         "explain": "لو وصلنا هنا يبقى كل الـasserts عدّت من غير panic."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنجح: المقارنة صحيحة\nنجح: الطول صحيح\nنجح: الجمع صحيح\nكل الاختبارات عدّت"
       }
      ],
@@ -4764,14 +7880,212 @@
        "title": "Box وRc",
        "language": "Rust",
        "code": "use std::rc::Rc;\nuse std::cell::RefCell;\n\n#[derive(Debug)]\nenum Tree {\n    Leaf(i32),\n    Node(Box<Tree>, Box<Tree>),\n}\n\nfn sum(t: &Tree) -> i32 {\n    match t {\n        Tree::Leaf(v) => *v,\n        Tree::Node(l, r) => sum(l) + sum(r),\n    }\n}\n\nfn main() {\n    let tree = Tree::Node(\n        Box::new(Tree::Leaf(1)),\n        Box::new(Tree::Node(Box::new(Tree::Leaf(2)), Box::new(Tree::Leaf(3)))),\n    );\n    println!(\"مجموع الشجرة: {}\", sum(&tree));\n\n    let shared = Rc::new(String::from(\"درس مشترك\"));\n    let a = Rc::clone(&shared);\n    let b = Rc::clone(&shared);\n    println!(\"{} / {} / {}\", shared, a, b);\n    println!(\"عدد المالكين: {}\", Rc::strong_count(&shared));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::rc::Rc;",
+         "explain": "Rc اختصار reference counted (تُقرأ: ريفرنس كاونتِد): مؤشر ذكي بيسمح بأكتر من مالك للبيانات."
+        },
+        {
+         "line": "use std::cell::RefCell;",
+         "explain": "RefCell بيسمح بتعديل البيانات من خلال استعارة غير قابلة للتعديل (فحص وقت التشغيل بدل وقت الترجمة)."
+        },
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "الطباعة التشخيصية."
+        },
+        {
+         "line": "enum Tree {",
+         "explain": "شجرة: تعداد بيرجع لنفسه، وده نوع تكراري."
+        },
+        {
+         "line": "    Leaf(i32),",
+         "explain": "ورقة فيها رقم."
+        },
+        {
+         "line": "    Node(Box<Tree>, Box<Tree>),",
+         "explain": "عقدة فيها فرعين. Box لازم لأن الحجم لازم يكون معروف وقت الترجمة، والشجرة من غير Box حجمها لا نهائي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التعداد."
+        },
+        {
+         "line": "fn sum(t: &Tree) -> i32 {",
+         "explain": "دالة تجمع كل الأوراق."
+        },
+        {
+         "line": "    match t {",
+         "explain": "match على شكل العقدة."
+        },
+        {
+         "line": "        Tree::Leaf(v) => *v,",
+         "explain": "لو ورقة نرجع رقمها."
+        },
+        {
+         "line": "        Tree::Node(l, r) => sum(l) + sum(r),",
+         "explain": "لو عقدة بنجمع مجموع الفرعين — ودي دالة تكرر نفسها (recursion)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let tree = Tree::Node(",
+         "explain": "بنبني شجرة: عقدة رئيسية."
+        },
+        {
+         "line": "        Box::new(Tree::Leaf(1)),",
+         "explain": "الفرع الشمال: ورقة قيمتها 1."
+        },
+        {
+         "line": "        Box::new(Tree::Node(Box::new(Tree::Leaf(2)), Box::new(Tree::Leaf(3)))),",
+         "explain": "الفرع اليمين: عقدة جواها ورقتين 2 و3."
+        },
+        {
+         "line": "    );",
+         "explain": "قفلنا الشجرة."
+        },
+        {
+         "line": "    println!(\"مجموع الشجرة: {}\", sum(&tree));",
+         "explain": "الناتج 6."
+        },
+        {
+         "line": "    let shared = Rc::new(String::from(\"درس مشترك\"));",
+         "explain": "Rc بيغلف النص: دلوقتي ممكن أكتر من متغير يملكوه."
+        },
+        {
+         "line": "    let a = Rc::clone(&shared);",
+         "explain": "Rc::clone مش بينسخ النص، هو بيزود العدّاد بس. رخيص جدًا."
+        },
+        {
+         "line": "    let b = Rc::clone(&shared);",
+         "explain": "مالك تالت."
+        },
+        {
+         "line": "    println!(\"{} / {} / {}\", shared, a, b);",
+         "explain": "التلاتة بيشاوروا على نفس النص."
+        },
+        {
+         "line": "    println!(\"عدد المالكين: {}\", Rc::strong_count(&shared));",
+         "explain": "العدّاد 3، ولما كل واحد يخرج من النطاق العدّاد بيقل، ولما يوصل صفر البيانات بتتحرر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمجموع الشجرة: 6\nدرس مشترك / درس مشترك / درس مشترك\nعدد المالكين: 3"
       },
       {
        "title": "RefCell للتعديل",
        "language": "Rust",
        "code": "use std::cell::RefCell;\nuse std::rc::Rc;\n\n#[derive(Debug)]\nstruct Counter {\n    value: RefCell<i32>,\n}\n\nimpl Counter {\n    fn new() -> Counter { Counter { value: RefCell::new(0) } }\n    fn add(&self, n: i32) {\n        *self.value.borrow_mut() += n;\n    }\n    fn get(&self) -> i32 {\n        *self.value.borrow()\n    }\n}\n\nfn main() {\n    let c = Rc::new(Counter::new());\n    let c2 = Rc::clone(&c);\n\n    c.add(5);\n    c2.add(10);\n\n    println!(\"القيمة: {}\", c.get());\n    println!(\"نفس القيمة من النسخة التانية: {}\", c2.get());\n    println!(\"عدد المالكين: {}\", Rc::strong_count(&c));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::cell::RefCell;",
+         "explain": "RefCell للتعديل الداخلي."
+        },
+        {
+         "line": "use std::rc::Rc;",
+         "explain": "Rc للملكية المشتركة."
+        },
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "الطباعة التشخيصية."
+        },
+        {
+         "line": "struct Counter {",
+         "explain": "عدّاد بيتشارك بين أكتر من مكان."
+        },
+        {
+         "line": "    value: RefCell<i32>,",
+         "explain": "القيمة جوه RefCell: بتتقري وتتعدل من خلال استعارة غير قابلة للتعديل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "impl Counter {",
+         "explain": "دوال العدّاد."
+        },
+        {
+         "line": "    fn new() -> Counter { Counter { value: RefCell::new(0) } }",
+         "explain": "بنبدأ من صفر."
+        },
+        {
+         "line": "    fn add(&self, n: i32) {",
+         "explain": "دالة الزيادة بتاخد &self (استعارة عادية) ومع كده بتعدّل."
+        },
+        {
+         "line": "        *self.value.borrow_mut() += n;",
+         "explain": "borrow_mut بترجع استعارة قابلة للتعديل جوه RefCell، والنجمة بتوصل للقيمة. لو فيه استعارتين متعارضتين في نفس اللحظة البرنامج بيعمل panic — وده سعر الأمان ده."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا add."
+        },
+        {
+         "line": "    fn get(&self) -> i32 {",
+         "explain": "دالة القراءة."
+        },
+        {
+         "line": "        *self.value.borrow()",
+         "explain": "borrow بترجع استعارة للقراءة، والنجمة بتجيب القيمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا get."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let c = Rc::new(Counter::new());",
+         "explain": "عدّاد واحد مملوك بـRc."
+        },
+        {
+         "line": "    let c2 = Rc::clone(&c);",
+         "explain": "نسخة تانية بتشاور على نفس العدّاد."
+        },
+        {
+         "line": "    c.add(5);",
+         "explain": "بنزود من المالك الأول."
+        },
+        {
+         "line": "    c2.add(10);",
+         "explain": "بنزود من التاني."
+        },
+        {
+         "line": "    println!(\"القيمة: {}\", c.get());",
+         "explain": "القيمة 15، لأن الاتنين بيعدلوا في نفس البيانات."
+        },
+        {
+         "line": "    println!(\"نفس القيمة من النسخة التانية: {}\", c2.get());",
+         "explain": "نفس الرقم 15. ده نمط Rc<RefCell<T>> المشهور للملكية المشتركة القابلة للتعديل."
+        },
+        {
+         "line": "    println!(\"عدد المالكين: {}\", Rc::strong_count(&c));",
+         "explain": "العدّاد 2."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالقيمة: 15\nنفس القيمة من النسخة التانية: 15\nعدد المالكين: 2"
       }
      ],
@@ -4881,6 +8195,11 @@
        "meaning": "معناها: هات/اقرأ قيمة."
       },
       {
+       "term": "impl",
+       "read": "إِمْبِل",
+       "meaning": "اختصار implementation، معناها: تنفيذ (في Rust)."
+      },
+      {
        "term": "let",
        "read": "لِت",
        "meaning": "معناها: اعمل متغير جديد (في جافاسكريبت)."
@@ -4914,6 +8233,11 @@
        "term": "std",
        "read": "إِس تِي دِي",
        "meaning": "اختصار standard، معناها: المكتبة القياسية (في C++)."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
       },
       {
        "term": "title",
@@ -4974,14 +8298,204 @@
        "title": "CSV وجمع",
        "language": "Rust",
        "code": "fn main() {\n    let csv = \"الاسم,الدرجة\\nيوسف,88\\nمنى,95\\nعلي,61\";\n    let mut lines = csv.lines();\n\n    if let Some(header) = lines.next() {\n        println!(\"الأعمدة: {:?}\", header.split(',').collect::<Vec<&str>>());\n    }\n\n    let mut total = 0;\n    let mut count = 0;\n    let mut best = (\"\", 0);\n    for line in lines {\n        let parts: Vec<&str> = line.split(',').collect();\n        if parts.len() != 2 { continue; }\n        if let Ok(score) = parts[1].trim().parse::<i32>() {\n            total += score;\n            count += 1;\n            if score > best.1 { best = (parts[0], score); }\n            println!(\"{} → {}\", parts[0], score);\n        }\n    }\n    println!(\"المتوسط: {:.1}\", total as f64 / count as f64);\n    println!(\"الأعلى: {} بـ{}\", best.0, best.1);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let csv = \"الاسم,الدرجة\\nيوسف,88\\nمنى,95\\nعلي,61\";",
+         "explain": "نص CSV: أول سطر عناوين، وبعده بيانات. \\n بيفصل السطور."
+        },
+        {
+         "line": "    let mut lines = csv.lines();",
+         "explain": "lines بترجع مكرّر على السطور، و mut عشان next تغيّره."
+        },
+        {
+         "line": "    if let Some(header) = lines.next() {",
+         "explain": "بناخد السطر الأول (العناوين) بـOption."
+        },
+        {
+         "line": "        println!(\"الأعمدة: {:?}\", header.split(',').collect::<Vec<&str>>());",
+         "explain": "بنقسم العناوين ونطبعها كقائمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا العناوين."
+        },
+        {
+         "line": "    let mut total = 0;",
+         "explain": "مجموع الدرجات."
+        },
+        {
+         "line": "    let mut count = 0;",
+         "explain": "عدد الطلاب."
+        },
+        {
+         "line": "    let mut best = (\"\", 0);",
+         "explain": "أفضل طالب: زوج من الاسم والدرجة."
+        },
+        {
+         "line": "    for line in lines {",
+         "explain": "بنلف على باقي السطور (بعد ما أخدنا العناوين)."
+        },
+        {
+         "line": "        let parts: Vec<&str> = line.split(',').collect();",
+         "explain": "بنقسم السطر على الفاصلة."
+        },
+        {
+         "line": "        if parts.len() != 2 { continue; }",
+         "explain": "السطر لازم يكون فيه جزئين، وإلا بنتخطاه."
+        },
+        {
+         "line": "        if let Ok(score) = parts[1].trim().parse::<i32>() {",
+         "explain": "لو الدرجة رقم صحيح: بنكمل، ولو لأ بنتخطى السطر من غير انهيار."
+        },
+        {
+         "line": "            total += score;",
+         "explain": "بنضيف للمجموع."
+        },
+        {
+         "line": "            count += 1;",
+         "explain": "بنزود العدد."
+        },
+        {
+         "line": "            if score > best.1 { best = (parts[0], score); }",
+         "explain": "لو الدرجة أعلى من أفضل درجة مسجلة، بنحدّث أفضل طالب."
+        },
+        {
+         "line": "            println!(\"{} → {}\", parts[0], score);",
+         "explain": "بنطبع كل طالب ودرجته."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا if let."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"المتوسط: {:.1}\", total as f64 / count as f64);",
+         "explain": "المتوسط بمنزلة واحدة: 81.3."
+        },
+        {
+         "line": "    println!(\"الأعلى: {} بـ{}\", best.0, best.1);",
+         "explain": "أفضل طالب: منى بـ95."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالأعمدة: [\"الاسم\", \"الدرجة\"]\nيوسف → 88\nمنى → 95\nعلي → 61\nالمتوسط: 81.3\nالأعلى: منى بـ95"
       },
       {
        "title": "تفكيك JSON يدويًا",
        "language": "Rust",
        "code": "fn field(json: &str, key: &str) -> Option<String> {\n    let pattern = format!(\"\\\"{}\\\"\", key);\n    let start = json.find(&pattern)? + pattern.len();\n    let rest = &json[start..];\n    let colon = rest.find(':')?;\n    let after = rest[colon + 1..].trim_start();\n\n    if after.starts_with('\"') {\n        let body = &after[1..];\n        let end = body.find('\"')?;\n        Some(body[..end].to_string())\n    } else {\n        let end = after.find(|c| c == ',' || c == '}').unwrap_or(after.len());\n        Some(after[..end].trim().to_string())\n    }\n}\n\nfn main() {\n    let json = r#\"{\"name\": \"يوسف\", \"score\": 88, \"active\": true}\"#;\n\n    let name = field(json, \"name\").unwrap_or_default();\n    let score: i32 = field(json, \"score\").and_then(|v| v.parse().ok()).unwrap_or(0);\n    let active = field(json, \"active\").unwrap_or_default();\n\n    println!(\"الاسم: {}\", name);\n    println!(\"الدرجة: {}\", score);\n    println!(\"نشط: {}\", active);\n    println!(\"الدرجة بعد الترقية: {}\", score + 5);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "fn field(json: &str, key: &str) -> Option<String> {",
+         "explain": "دالة بتستخرج قيمة مفتاح من نص JSON يدويًا، وبترجع Option لأن المفتاح ممكن ميكونش موجود."
+        },
+        {
+         "line": "    let pattern = format!(\"\\\"{}\\\"\", key);",
+         "explain": "بنبني النمط اللي بندور عليه: اسم المفتاح بين علامتي تنصيص."
+        },
+        {
+         "line": "    let start = json.find(&pattern)? + pattern.len();",
+         "explain": "find بترجع مكان النمط، و ? بترجع None لو مش موجود. بعدين بننط للنص اللي بعد المفتاح."
+        },
+        {
+         "line": "    let rest = &json[start..];",
+         "explain": "بناخد الجزء الباقي من النص (شريحة)."
+        },
+        {
+         "line": "    let colon = rest.find(':')?;",
+         "explain": "بندور على النقطتين اللي بعد المفتاح."
+        },
+        {
+         "line": "    let after = rest[colon + 1..].trim_start();",
+         "explain": "بناخد اللي بعد النقطتين ونشيل المسافات من الأول."
+        },
+        {
+         "line": "    if after.starts_with('\"') {",
+         "explain": "لو القيمة نص (بتبدأ بعلامة تنصيص)."
+        },
+        {
+         "line": "        let body = &after[1..];",
+         "explain": "بنشيل علامة التنصيص الأولى."
+        },
+        {
+         "line": "        let end = body.find('\"')?;",
+         "explain": "بندور على علامة التنصيص اللي بتقفل النص."
+        },
+        {
+         "line": "        Some(body[..end].to_string())",
+         "explain": "بنرجع النص بينهم كـString مملوك."
+        },
+        {
+         "line": "    } else {",
+         "explain": "لو القيمة رقم أو منطقي (من غير تنصيص)."
+        },
+        {
+         "line": "        let end = after.find(|c| c == ',' || c == '}').unwrap_or(after.len());",
+         "explain": "بنلاقي نهاية القيمة: فاصلة أو قوس القفل. لو ملقيناهاش نستخدم طول النص كله كبديل."
+        },
+        {
+         "line": "        Some(after[..end].trim().to_string())",
+         "explain": "بنرجع القيمة من غير مسافات."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرطين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    let json = r#\"{\"name\": \"يوسف\", \"score\": 88, \"active\": true}\"#;",
+         "explain": "r#\"...\"# نص خام: بيسمح بعلامات تنصيص جوه النص من غير هروب."
+        },
+        {
+         "line": "    let name = field(json, \"name\").unwrap_or_default();",
+         "explain": "unwrap_or_default بترجع نص فاضي لو المفتاح مش موجود."
+        },
+        {
+         "line": "    let score: i32 = field(json, \"score\").and_then(|v| v.parse().ok()).unwrap_or(0);",
+         "explain": "سلسلة آمنة: استخرج النص، حوّله لرقم، ولو أي خطوة فشلت استخدم 0."
+        },
+        {
+         "line": "    let active = field(json, \"active\").unwrap_or_default();",
+         "explain": "بنستخرج القيمة المنطقية كنص."
+        },
+        {
+         "line": "    println!(\"الاسم: {}\", name);",
+         "explain": "بنطبع الاسم."
+        },
+        {
+         "line": "    println!(\"الدرجة: {}\", score);",
+         "explain": "بنطبع الدرجة 88."
+        },
+        {
+         "line": "    println!(\"نشط: {}\", active);",
+         "explain": "بنطبع true."
+        },
+        {
+         "line": "    println!(\"الدرجة بعد الترقية: {}\", score + 5);",
+         "explain": "الرقم بقى رقم حقيقي فنقدر نحسب عليه: 93. ملاحظة: في المشاريع الحقيقية استخدم مكتبة serde بدل التفكيك اليدوي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: يوسف\nالدرجة: 88\nنشط: true\nالدرجة بعد الترقية: 93"
       }
      ],
@@ -5215,7 +8729,452 @@
        "title": "النظام الكامل",
        "language": "Rust",
        "code": "use std::collections::HashMap;\nuse std::fmt;\n\n#[derive(Debug)]\nenum AcademyError {\n    Exists(String),\n    NotFound(String),\n    Invalid(String),\n}\n\nimpl fmt::Display for AcademyError {\n    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {\n        match self {\n            AcademyError::Exists(v) => write!(f, \"{} موجود بالفعل\", v),\n            AcademyError::NotFound(v) => write!(f, \"{} غير موجود\", v),\n            AcademyError::Invalid(v) => write!(f, \"بيانات غير صحيحة: {}\", v),\n        }\n    }\n}\n\n#[derive(Debug, Clone)]\nstruct Course { title: String, lessons: u32 }\n\n#[derive(Debug, Clone)]\nstruct Student { name: String, course: String, completed: u32 }\n\ntrait Report {\n    fn line(&self) -> String;\n}\n\nimpl Report for Course {\n    fn line(&self) -> String {\n        format!(\"{:<10} {} درس\", self.title, self.lessons)\n    }\n}\n\nstruct Academy {\n    courses: HashMap<String, Course>,\n    students: HashMap<String, Student>,\n}\n\nimpl Academy {\n    fn new() -> Academy {\n        Academy { courses: HashMap::new(), students: HashMap::new() }\n    }\n\n    fn add_course(&mut self, title: &str, lessons: u32) -> Result<(), AcademyError> {\n        if title.trim().is_empty() || lessons == 0 {\n            return Err(AcademyError::Invalid(title.to_string()));\n        }\n        if self.courses.contains_key(title) {\n            return Err(AcademyError::Exists(title.to_string()));\n        }\n        self.courses.insert(title.to_string(), Course { title: title.to_string(), lessons });\n        Ok(())\n    }\n\n    fn enroll(&mut self, name: &str, course: &str) -> Result<(), AcademyError> {\n        if !self.courses.contains_key(course) {\n            return Err(AcademyError::NotFound(course.to_string()));\n        }\n        if self.students.contains_key(name) {\n            return Err(AcademyError::Exists(name.to_string()));\n        }\n        self.students.insert(name.to_string(), Student { name: name.to_string(), course: course.to_string(), completed: 0 });\n        Ok(())\n    }\n\n    fn complete(&mut self, name: &str) -> Result<u32, AcademyError> {\n        let s = self.students.get_mut(name).ok_or_else(|| AcademyError::NotFound(name.to_string()))?;\n        let total = self.courses.get(&s.course).map(|c| c.lessons).unwrap_or(0);\n        if s.completed >= total {\n            return Err(AcademyError::Invalid(String::from(\"الكورس خلص\")));\n        }\n        s.completed += 1;\n        Ok(s.completed)\n    }\n\n    fn course_report(&self) -> Vec<String> {\n        let mut rows: Vec<String> = Vec::new();\n        let mut courses: Vec<&Course> = self.courses.values().collect();\n        courses.sort_by(|a, b| a.title.cmp(&b.title));\n        for c in courses {\n            let mut total = 0;\n            let mut done = 0;\n            for s in self.students.values().filter(|s| s.course == c.title) {\n                total += 1;\n                done += s.completed;\n            }\n            let pct = if total == 0 { 0 } else { done * 100 / (total * c.lessons) };\n            rows.push(format!(\"{} | طلاب: {} | تقدم: {}%\", c.line(), total, pct));\n        }\n        rows\n    }\n\n    fn top_students(&self, limit: usize) -> Vec<String> {\n        let mut list: Vec<&Student> = self.students.values().collect();\n        list.sort_by(|a, b| b.completed.cmp(&a.completed).then(a.name.cmp(&b.name)));\n        list.into_iter().take(limit).map(|s| format!(\"{} ({}) → {} درس\", s.name, s.course, s.completed)).collect()\n    }\n}\n\nfn main() {\n    let mut ac = Academy::new();\n\n    println!(\"كورس Go: {:?}\", ac.add_course(\"Go\", 4));\n    println!(\"كورس Dart: {:?}\", ac.add_course(\"Dart\", 2));\n    println!(\"كورس مكرر: {:?}\", ac.add_course(\"Go\", 4).is_err());\n    println!(\"كورس بدون دروس: {:?}\", ac.add_course(\"فاضي\", 0).is_err());\n\n    println!(\"اشتراك يوسف: {:?}\", ac.enroll(\"يوسف\", \"Go\"));\n    println!(\"اشتراك منى: {:?}\", ac.enroll(\"منى\", \"Go\"));\n    println!(\"اشتراك علي: {:?}\", ac.enroll(\"علي\", \"Dart\"));\n    println!(\"كورس مش موجود: {:?}\", ac.enroll(\"سارة\", \"Rust\").is_err());\n\n    for _ in 0..3 { let _ = ac.complete(\"يوسف\"); }\n    for _ in 0..2 { let _ = ac.complete(\"منى\"); }\n    let _ = ac.complete(\"علي\");\n    println!(\"إكمال زيادة: {:?}\", ac.complete(\"علي\").is_err());\n\n    println!(\"\\n— تقرير الكورسات —\");\n    for row in ac.course_report() {\n        println!(\"{}\", row);\n    }\n\n    println!(\"\\n— أعلى الطلاب —\");\n    for row in ac.top_students(3) {\n        println!(\"{}\", row);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "use std::collections::HashMap;",
+         "explain": "بنستورد الخريطة للتخزين بالمفتاح."
+        },
+        {
+         "line": "use std::fmt;",
+         "explain": "بنستورد أدوات التنسيق عشان ننفذ Display للأخطاء."
+        },
+        {
+         "line": "#[derive(Debug)]",
+         "explain": "الطباعة التشخيصية للتعداد."
+        },
+        {
+         "line": "enum AcademyError {",
+         "explain": "نوع خطأ واحد للأكاديمية كلها: بيمنع رسائل عشوائية وبيخلي التعامل موحد."
+        },
+        {
+         "line": "    Exists(String),",
+         "explain": "موجود بالفعل (بيشيل اسم العنصر)."
+        },
+        {
+         "line": "    NotFound(String),",
+         "explain": "غير موجود."
+        },
+        {
+         "line": "    Invalid(String),",
+         "explain": "بيانات غير صحيحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التعداد."
+        },
+        {
+         "line": "impl fmt::Display for AcademyError {",
+         "explain": "بننفذ العرض النصي للأخطاء، وده اللي بيتطبع للمستخدم."
+        },
+        {
+         "line": "    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {",
+         "explain": "الدالة المطلوبة من الصفة."
+        },
+        {
+         "line": "        match self {",
+         "explain": "بنفحص نوع الخطأ."
+        },
+        {
+         "line": "            AcademyError::Exists(v) => write!(f, \"{} موجود بالفعل\", v),",
+         "explain": "رسالة عربية واضحة للتكرار."
+        },
+        {
+         "line": "            AcademyError::NotFound(v) => write!(f, \"{} غير موجود\", v),",
+         "explain": "رسالة لعدم الوجود."
+        },
+        {
+         "line": "            AcademyError::Invalid(v) => write!(f, \"بيانات غير صحيحة: {}\", v),",
+         "explain": "رسالة للبيانات الغلط."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا match."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "#[derive(Debug, Clone)]",
+         "explain": "Clone عشان نقدر ننسخ الكورس في التقارير."
+        },
+        {
+         "line": "struct Course { title: String, lessons: u32 }",
+         "explain": "الكورس: عنوان وعدد دروس."
+        },
+        {
+         "line": "#[derive(Debug, Clone)]",
+         "explain": "نفس الخصائص للطالب."
+        },
+        {
+         "line": "struct Student { name: String, course: String, completed: u32 }",
+         "explain": "الطالب: اسمه، الكورس اللي فيه، وعدد الدروس اللي خلصها."
+        },
+        {
+         "line": "trait Report {",
+         "explain": "صفة Report: أي نوع بيعرف يعمل سطر تقرير."
+        },
+        {
+         "line": "    fn line(&self) -> String;",
+         "explain": "الدالة المطلوبة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الصفة."
+        },
+        {
+         "line": "impl Report for Course {",
+         "explain": "بننفذ الصفة للكورس."
+        },
+        {
+         "line": "    fn line(&self) -> String {",
+         "explain": "التنفيذ."
+        },
+        {
+         "line": "        format!(\"{:<10} {} درس\", self.title, self.lessons)",
+         "explain": "{:<10} معناها (حاذي لليسار في 10 خانات) عشان الأعمدة تتساوى في التقرير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التنفيذ."
+        },
+        {
+         "line": "struct Academy {",
+         "explain": "الأكاديمية: بتجمع الكورسات والطلاب."
+        },
+        {
+         "line": "    courses: HashMap<String, Course>,",
+         "explain": "كورسات بالمفتاح (العنوان)."
+        },
+        {
+         "line": "    students: HashMap<String, Student>,",
+         "explain": "طلاب بالمفتاح (الاسم)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التركيب."
+        },
+        {
+         "line": "impl Academy {",
+         "explain": "دوال الأكاديمية: كل قواعد العمل هنا."
+        },
+        {
+         "line": "    fn new() -> Academy {",
+         "explain": "دالة الإنشاء."
+        },
+        {
+         "line": "        Academy { courses: HashMap::new(), students: HashMap::new() }",
+         "explain": "بنبدأ بخرايط فاضية جاهزة للكتابة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا new."
+        },
+        {
+         "line": "    fn add_course(&mut self, title: &str, lessons: u32) -> Result<(), AcademyError> {",
+         "explain": "&mut self لأن الإضافة بتغيّر الحالة، و Result لأن العملية ممكن تفشل."
+        },
+        {
+         "line": "        if title.trim().is_empty() || lessons == 0 {",
+         "explain": "تحقق: العنوان مش فاضي وعدد الدروس أكبر من صفر."
+        },
+        {
+         "line": "            return Err(AcademyError::Invalid(title.to_string()));",
+         "explain": "بنرجع خطأ واضح."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا التحقق."
+        },
+        {
+         "line": "        if self.courses.contains_key(title) {",
+         "explain": "contains_key بترجع bool لو المفتاح موجود."
+        },
+        {
+         "line": "            return Err(AcademyError::Exists(title.to_string()));",
+         "explain": "منع التكرار."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الفحص."
+        },
+        {
+         "line": "        self.courses.insert(title.to_string(), Course { title: title.to_string(), lessons });",
+         "explain": "بنحفظ الكورس، و lessons مكتوبة لوحدها لأن اسم الحقل زي المتغير."
+        },
+        {
+         "line": "        Ok(())",
+         "explain": "نجاح من غير قيمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا add_course."
+        },
+        {
+         "line": "    fn enroll(&mut self, name: &str, course: &str) -> Result<(), AcademyError> {",
+         "explain": "تسجيل طالب في كورس."
+        },
+        {
+         "line": "        if !self.courses.contains_key(course) {",
+         "explain": "الكورس لازم يكون موجود الأول."
+        },
+        {
+         "line": "            return Err(AcademyError::NotFound(course.to_string()));",
+         "explain": "لو مش موجود بنرجع خطأ."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الفحص."
+        },
+        {
+         "line": "        if self.students.contains_key(name) {",
+         "explain": "مينفعش نفس الطالب يتسجل مرتين."
+        },
+        {
+         "line": "            return Err(AcademyError::Exists(name.to_string()));",
+         "explain": "خطأ تكرار."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الفحص."
+        },
+        {
+         "line": "        self.students.insert(name.to_string(), Student { name: name.to_string(), course: course.to_string(), completed: 0 });",
+         "explain": "بنحفظ الطالب بعدّاد صفر."
+        },
+        {
+         "line": "        Ok(())",
+         "explain": "نجاح."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا enroll."
+        },
+        {
+         "line": "    fn complete(&mut self, name: &str) -> Result<u32, AcademyError> {",
+         "explain": "تسجيل إكمال درس، وبترجع العدد الجديد."
+        },
+        {
+         "line": "        let s = self.students.get_mut(name).ok_or_else(|| AcademyError::NotFound(name.to_string()))?;",
+         "explain": "get_mut بترجع استعارة قابلة للتعديل. ok_or_else بتحول None لخطأ (والـclosure بتبني الخطأ عند الحاجة بس)، و ? بترجعه."
+        },
+        {
+         "line": "        let total = self.courses.get(&s.course).map(|c| c.lessons).unwrap_or(0);",
+         "explain": "بنجيب عدد دروس الكورس، ولو مش موجود (حالة مش مفروض تحصل) نستخدم صفر."
+        },
+        {
+         "line": "        if s.completed >= total {",
+         "explain": "لو خلص الكورس."
+        },
+        {
+         "line": "            return Err(AcademyError::Invalid(String::from(\"الكورس خلص\")));",
+         "explain": "بنرفض الزيادة، فالنسبة مستحيل تعدي 100%."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الفحص."
+        },
+        {
+         "line": "        s.completed += 1;",
+         "explain": "بنزود الدرس."
+        },
+        {
+         "line": "        Ok(s.completed)",
+         "explain": "بنرجع العدد الجديد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا complete."
+        },
+        {
+         "line": "    fn course_report(&self) -> Vec<String> {",
+         "explain": "تقرير نصي لكل كورس."
+        },
+        {
+         "line": "        let mut rows: Vec<String> = Vec::new();",
+         "explain": "سطور التقرير."
+        },
+        {
+         "line": "        let mut courses: Vec<&Course> = self.courses.values().collect();",
+         "explain": "بناخد الكورسات كڤيكتور عشان نقدر نرتبها (الخريطة نفسها مش بترتب)."
+        },
+        {
+         "line": "        courses.sort_by(|a, b| a.title.cmp(&b.title));",
+         "explain": "ترتيب أبجدي بالعنوان، فالتقرير يطلع ثابت كل مرة."
+        },
+        {
+         "line": "        for c in courses {",
+         "explain": "بنلف على الكورسات المرتبة."
+        },
+        {
+         "line": "            let mut total = 0;",
+         "explain": "عدد الطلاب في الكورس."
+        },
+        {
+         "line": "            let mut done = 0;",
+         "explain": "مجموع الدروس المكتملة."
+        },
+        {
+         "line": "            for s in self.students.values().filter(|s| s.course == c.title) {",
+         "explain": "بنفلتر الطلاب اللي في الكورس ده بس."
+        },
+        {
+         "line": "                total += 1;",
+         "explain": "بنعد الطالب."
+        },
+        {
+         "line": "                done += s.completed;",
+         "explain": "بنضيف دروسه."
+        },
+        {
+         "line": "            }",
+         "explain": "قفلنا الحلقة الداخلية."
+        },
+        {
+         "line": "            let pct = if total == 0 { 0 } else { done * 100 / (total * c.lessons) };",
+         "explain": "النسبة بحماية من القسمة على صفر. if تعبير بيرجع قيمة."
+        },
+        {
+         "line": "            rows.push(format!(\"{} | طلاب: {} | تقدم: {}%\", c.line(), total, pct));",
+         "explain": "بنستخدم الدالة من الصفة Report، وده اللي بيخلي التقرير موحد."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        rows",
+         "explain": "بنرجع السطور."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا course_report."
+        },
+        {
+         "line": "    fn top_students(&self, limit: usize) -> Vec<String> {",
+         "explain": "أعلى الطلاب بعدد الدروس المكتملة."
+        },
+        {
+         "line": "        let mut list: Vec<&Student> = self.students.values().collect();",
+         "explain": "بناخد الطلاب في ڤيكتور قابل للترتيب."
+        },
+        {
+         "line": "        list.sort_by(|a, b| b.completed.cmp(&a.completed).then(a.name.cmp(&b.name)));",
+         "explain": "ترتيب: الأكثر إكمالًا الأول، ولو تعادلوا أبجدي بالاسم. الترتيب الثانوي بيمنع ترتيب عشوائي."
+        },
+        {
+         "line": "        list.into_iter().take(limit).map(|s| format!(\"{} ({}) → {} درس\", s.name, s.course, s.completed)).collect()",
+         "explain": "بناخد أول limit عنصر ونحولهم لسطور نصية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا top_students."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا impl."
+        },
+        {
+         "line": "fn main() {",
+         "explain": "نقطة البداية: سيناريو كامل بيختبر القواعد."
+        },
+        {
+         "line": "    let mut ac = Academy::new();",
+         "explain": "بنبني الأكاديمية."
+        },
+        {
+         "line": "    println!(\"كورس Go: {:?}\", ac.add_course(\"Go\", 4));",
+         "explain": "إضافة ناجحة: Ok(())."
+        },
+        {
+         "line": "    println!(\"كورس Dart: {:?}\", ac.add_course(\"Dart\", 2));",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    println!(\"كورس مكرر: {:?}\", ac.add_course(\"Go\", 4).is_err());",
+         "explain": "is_err بترجع true لأن التكرار مرفوض."
+        },
+        {
+         "line": "    println!(\"كورس بدون دروس: {:?}\", ac.add_course(\"فاضي\", 0).is_err());",
+         "explain": "true، لأن عدد الدروس صفر."
+        },
+        {
+         "line": "    println!(\"اشتراك يوسف: {:?}\", ac.enroll(\"يوسف\", \"Go\"));",
+         "explain": "تسجيل ناجح."
+        },
+        {
+         "line": "    println!(\"اشتراك منى: {:?}\", ac.enroll(\"منى\", \"Go\"));",
+         "explain": "تسجيل ناجح تاني."
+        },
+        {
+         "line": "    println!(\"اشتراك علي: {:?}\", ac.enroll(\"علي\", \"Dart\"));",
+         "explain": "في كورس تاني."
+        },
+        {
+         "line": "    println!(\"كورس مش موجود: {:?}\", ac.enroll(\"سارة\", \"Rust\").is_err());",
+         "explain": "true، لأن Rust مش موجود."
+        },
+        {
+         "line": "    for _ in 0..3 { let _ = ac.complete(\"يوسف\"); }",
+         "explain": "يوسف يخلص 3 من 4. let _ معناها (متجاهل النتيجة) عشان المترجم ميشتكيش."
+        },
+        {
+         "line": "    for _ in 0..2 { let _ = ac.complete(\"منى\"); }",
+         "explain": "منى تخلص 2 من 4."
+        },
+        {
+         "line": "    let _ = ac.complete(\"علي\");",
+         "explain": "علي يخلص 1 من 2."
+        },
+        {
+         "line": "    println!(\"إكمال زيادة: {:?}\", ac.complete(\"علي\").is_err());",
+         "explain": "محاولة إكمال تاني: true، لأن الكورس خلص."
+        },
+        {
+         "line": "    println!(\"\\n— تقرير الكورسات —\");",
+         "explain": "بنطبع عنوان التقرير بعد سطر جديد."
+        },
+        {
+         "line": "    for row in ac.course_report() {",
+         "explain": "بنلف على سطور التقرير."
+        },
+        {
+         "line": "        println!(\"{}\", row);",
+         "explain": "بنطبع كل سطر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    println!(\"\\n— أعلى الطلاب —\");",
+         "explain": "عنوان القسم التاني."
+        },
+        {
+         "line": "    for row in ac.top_students(3) {",
+         "explain": "بنلف على أعلى 3 طلاب."
+        },
+        {
+         "line": "        println!(\"{}\", row);",
+         "explain": "بنطبع كل طالب ونتيجته."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nكورس Go: Ok(())\nكورس Dart: Ok(())\nكورس مكرر: true\nكورس بدون دروس: true\nاشتراك يوسف: Ok(())\nاشتراك منى: Ok(())\nاشتراك علي: Ok(())\nكورس مش موجود: true\nإكمال زيادة: false\n\n— تقرير الكورسات —\nDart       2 درس | طلاب: 1 | تقدم: 100%\nGo         4 درس | طلاب: 2 | تقدم: 62%\n\n— أعلى الطلاب —\nيوسف (Go) → 3 درس\nعلي (Dart) → 2 درس\nمنى (Go) → 2 درس"
       }
      ],
@@ -5305,6 +9264,11 @@
        "meaning": "معناها: مصفوفة، مجموعة قيم ورا بعض."
       },
       {
+       "term": "bool",
+       "read": "بُول",
+       "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
        "term": "else",
        "read": "إِلْس",
        "meaning": "معناها: غير كده. بتتنفذ لو شرط if كان غلط."
@@ -5348,6 +9312,11 @@
        "term": "if",
        "read": "إِف",
        "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "impl",
+       "read": "إِمْبِل",
+       "meaning": "اختصار implementation، معناها: تنفيذ (في Rust)."
       },
       {
        "term": "in",
@@ -5418,6 +9387,11 @@
        "term": "std",
        "read": "إِس تِي دِي",
        "meaning": "اختصار standard، معناها: المكتبة القياسية (في C++)."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
       },
       {
        "term": "title",
@@ -5656,6 +9630,11 @@
    "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
   },
   {
+   "term": "interface",
+   "read": "إِنْتَرْفِيس",
+   "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+  },
+  {
    "term": "is",
    "read": "إِز",
    "meaning": "معناها: هو نفسه. بتقارن الهوية مش القيمة."
@@ -5839,6 +9818,11 @@
    "term": "super",
    "read": "سُوبَر",
    "meaning": "معناها: الأب، بتشير للكلاس الأب."
+  },
+  {
+   "term": "switch",
+   "read": "سْوِيتْش",
+   "meaning": "معناها: بدّل/اختر. اختيار من حالات."
   },
   {
    "term": "this",
