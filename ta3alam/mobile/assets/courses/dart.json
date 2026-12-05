@@ -54,14 +54,72 @@
        "title": "أول برنامج",
        "language": "Dart",
        "code": "void main() {\n  print('أهلًا بيك في Dart');\n  print('ده أول برنامج ليك');\n  print(2 + 3);\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "void معناها (الدالة مش بترجع قيمة). main هي نقطة البداية اللي Dart بتدور عليها وتبدأ منها. القوس { بداية جسم الدالة."
+        },
+        {
+         "line": "  print('أهلًا بيك في Dart');",
+         "explain": "print معناها (اطبع) وبتنزل سطر جديد تلقائيًا. النصوص في Dart بين علامات تنصيص مفردة."
+        },
+        {
+         "line": "  print('ده أول برنامج ليك');",
+         "explain": "سطر تاني بنفس الطريقة."
+        },
+        {
+         "line": "  print(2 + 3);",
+         "explain": "print بتطبع نتيجة العملية الحسابية كمان: 5. مش لازم النص يكون بين علامات تنصيص لو كان رقم."
+        },
+        {
+         "line": "}",
+         "explain": "القوس ده بيقفل الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nأهلًا بيك في Dart\nده أول برنامج ليك\n5"
       },
       {
        "title": "طباعة وحساب",
        "language": "Dart",
        "code": "void main() {\n  var a = 12;\n  var b = 8;\n  print('المجموع: ${a + b}');\n  print('الفرق: ${a - b}');\n  print('الضرب: ${a * b}');\n  print('القسمة: ${a / b}');\n  print('Dart هي لغة Flutter');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var a = 12;",
+         "explain": "var معناها (عرّف متغير) والنوع بيتحدد تلقائيًا من القيمة (هنا int)."
+        },
+        {
+         "line": "  var b = 8;",
+         "explain": "متغير تاني."
+        },
+        {
+         "line": "  print('المجموع: ${a + b}');",
+         "explain": "${ } معناها (حط قيمة التعبير ده جوه النص). الناتج: المجموع: 20."
+        },
+        {
+         "line": "  print('الفرق: ${a - b}');",
+         "explain": "الطرح: 4."
+        },
+        {
+         "line": "  print('الضرب: ${a * b}');",
+         "explain": "الضرب: 96."
+        },
+        {
+         "line": "  print('القسمة: ${a / b}');",
+         "explain": "علامة / بتعمل قسمة عشرية، فالنتيجة 1.5 مش 1. لو عايز قسمة صحيحة استخدم ~/."
+        },
+        {
+         "line": "  print('Dart هي لغة Flutter');",
+         "explain": "ملاحظة مهمة: Dart هي اللغة اللي بتتكتب بيها تطبيقات Flutter، وده سبب أهمية الكورس ده."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 20\nالفرق: 4\nالضرب: 96\nالقسمة: 1.5\nDart هي لغة Flutter"
       }
      ],
@@ -156,6 +214,11 @@
        "meaning": "معناها: اطبع (في PHP)."
       },
       {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
        "term": "log",
        "read": "لُوج",
        "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
@@ -231,14 +294,104 @@
        "title": "الأنواع",
        "language": "Dart",
        "code": "void main() {\n  int age = 19;\n  double price = 149.75;\n  num any = 5;\n  String name = 'يوسف';\n  bool passed = true;\n\n  print('الاسم: $name العمر: $age');\n  print('السعر: $price');\n  print('num يقبل رقم صحيح: $any');\n  print('نجح؟ $passed');\n  print('نوع السعر: ${price.runtimeType}');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  int age = 19;",
+         "explain": "int معناها رقم صحيح. النوع مكتوب صريح."
+        },
+        {
+         "line": "  double price = 149.75;",
+         "explain": "double معناها رقم عشري."
+        },
+        {
+         "line": "  num any = 5;",
+         "explain": "num نوع بيقبل الصحيح والعشري (أب الأنواع الرقمية)."
+        },
+        {
+         "line": "  String name = 'يوسف';",
+         "explain": "String معناها نص، وبتبدأ بحرف كبير زي كل الأنواع في Dart."
+        },
+        {
+         "line": "  bool passed = true;",
+         "explain": "bool معناها منطقي: true أو false."
+        },
+        {
+         "line": "  print('الاسم: $name العمر: $age');",
+         "explain": "$name معناها (حط قيمة المتغير ده) من غير أقواس، ودي الطريقة المختصرة للمتغير البسيط."
+        },
+        {
+         "line": "  print('السعر: $price');",
+         "explain": "بنطبع السعر."
+        },
+        {
+         "line": "  print('num يقبل رقم صحيح: $any');",
+         "explain": "بنوضح إن num شايل رقم صحيح."
+        },
+        {
+         "line": "  print('نجح؟ $passed');",
+         "explain": "بنطبع القيمة المنطقية."
+        },
+        {
+         "line": "  print('نوع السعر: ${price.runtimeType}');",
+         "explain": "runtimeType بترجع النوع الحقيقي وقت التشغيل: double. أداة ممتازة لما تلخبط في الأنواع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: يوسف العمر: 19\nالسعر: 149.75\nnum يقبل رقم صحيح: 5\nنجح؟ true\nنوع السعر: double"
       },
       {
        "title": "final وconst والقسمة",
        "language": "Dart",
        "code": "void main() {\n  final int a = 7;\n  const int b = 2;\n  print('قسمة عادية: ${a / b}');\n  print('قسمة صحيحة: ${a ~/ b}');\n  print('الباقي: ${a % b}');\n\n  var text = '42';\n  print('نص محول لرقم + 1: ${int.parse(text) + 1}');\n  print('رقم محول لنص: ${(a + b).toString()}');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  final int a = 7;",
+         "explain": "final معناها (بتتحدد مرة واحدة وقت التشغيل ومش بتتغير بعد كده)."
+        },
+        {
+         "line": "  const int b = 2;",
+         "explain": "const أقوى: القيمة لازم تكون معروفة وقت الترجمة (ثابت حقيقي)."
+        },
+        {
+         "line": "  print('قسمة عادية: ${a / b}');",
+         "explain": "القسمة بـ/ بترجع double دايمًا: 3.5."
+        },
+        {
+         "line": "  print('قسمة صحيحة: ${a ~/ b}');",
+         "explain": "~/ معناها (قسمة صحيحة): بترمي الكسر، فالناتج 3."
+        },
+        {
+         "line": "  print('الباقي: ${a % b}');",
+         "explain": "% معناها باقي القسمة: 1."
+        },
+        {
+         "line": "  var text = '42';",
+         "explain": "نص فيه أرقام، ومش رقم."
+        },
+        {
+         "line": "  print('نص محول لرقم + 1: ${int.parse(text) + 1}');",
+         "explain": "int.parse بتحول النص لرقم صحيح، وبعدها الجمع يشتغل: 43."
+        },
+        {
+         "line": "  print('رقم محول لنص: ${(a + b).toString()}');",
+         "explain": "toString بتحول الرقم لنص: 9. لازم تحويل صريح في Dart."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقسمة عادية: 3.5\nقسمة صحيحة: 3\nالباقي: 1\nنص محول لرقم + 1: 43\nرقم محول لنص: 9"
       }
      ],
@@ -338,6 +491,11 @@
        "meaning": "عدد عشري بدقة أكبر."
       },
       {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
        "term": "final",
        "read": "فَايْنَال",
        "meaning": "معناها: نهائي، ما يتغيرش (في جافا)."
@@ -433,14 +591,108 @@
        "title": "نصوص",
        "language": "Dart",
        "code": "void main() {\n  String name = '  Yosef Eslam  ';\n  print('الطول: ${name.length}');\n  print('بعد trim: [${name.trim()}]');\n  print('حروف كبيرة: ${name.trim().toUpperCase()}');\n  print('أول 4 حروف: ${name.trim().substring(0, 4)}');\n  print('فيها Eslam؟ ${name.contains('Eslam')}');\n  print('بدل المسافة بشرطة: ${name.trim().replaceAll(' ', '-')}');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  String name = '  Yosef Eslam  ';",
+         "explain": "نص فيه مسافات زيادة."
+        },
+        {
+         "line": "  print('الطول: ${name.length}');",
+         "explain": "length بترجع عدد الوحدات في النص (بما فيها المسافات): 14."
+        },
+        {
+         "line": "  print('بعد trim: [${name.trim()}]');",
+         "explain": "trim بتشيل المسافات من الطرفين. الأقواس المربعة للتوضيح بس."
+        },
+        {
+         "line": "  print('حروف كبيرة: ${name.trim().toUpperCase()}');",
+         "explain": "toUpperCase بتحول الحروف الكبيرة. سلسلة الدوال بتشتغل من الشمال لليمين."
+        },
+        {
+         "line": "  print('أول 4 حروف: ${name.trim().substring(0, 4)}');",
+         "explain": "substring(0, 4) بترجع من الفهرس 0 لحد قبل 4 (النهاية مش داخلة): Yose."
+        },
+        {
+         "line": "  print('فيها Eslam؟ ${name.contains('Eslam')}');",
+         "explain": "contains بترجع true/false وتسأل هل النص فيه الجزء ده. علامات التنصيص المفردة جوه النص مقبولة هنا لأن Dart بتقراها بالترتيب."
+        },
+        {
+         "line": "  print('بدل المسافة بشرطة: ${name.trim().replaceAll(' ', '-')}');",
+         "explain": "replaceAll بتستبدل كل المسافات بشرطة: Yosef-Eslam."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالطول: 15\nبعد trim: [Yosef Eslam]\nحروف كبيرة: YOSEF ESLAM\nأول 4 حروف: Yose\nفيها Eslam؟ true\nبدل المسافة بشرطة: Yosef-Eslam"
       },
       {
        "title": "تقسيم وبناء",
        "language": "Dart",
        "code": "void main() {\n  String data = 'Java,Python,Dart';\n  List<String> parts = data.split(',');\n  print('عدد الأجزاء: ${parts.length}');\n  for (var p in parts) {\n    print('- $p (${p.length} حرف)');\n  }\n  print('مجموعة بفاصل: ${parts.join(' | ')}');\n\n  double price = 149.5;\n  print('السعر: ${price.toStringAsFixed(2)} جنيه');\n  print('متعدد الأسطر:');\n  print('''السطر الأول\nالسطر الثاني''');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  String data = 'Java,Python,Dart';",
+         "explain": "نص فيه قيم مفصولة بفاصلة."
+        },
+        {
+         "line": "  List<String> parts = data.split(',');",
+         "explain": "List<String> معناها قائمة نصوص. split بتقسم النص وبترجع قائمة."
+        },
+        {
+         "line": "  print('عدد الأجزاء: ${parts.length}');",
+         "explain": "العدد 3."
+        },
+        {
+         "line": "  for (var p in parts) {",
+         "explain": "for in معناها (لف على كل عنصر في القائمة)."
+        },
+        {
+         "line": "    print('- $p (${p.length} حرف)');",
+         "explain": "بنطبع العنصر وطوله."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print('مجموعة بفاصل: ${parts.join(' | ')}');",
+         "explain": "join بتربط العناصر بفاصل: Java | Python | Dart."
+        },
+        {
+         "line": "  double price = 149.5;",
+         "explain": "سعر عشري."
+        },
+        {
+         "line": "  print('السعر: ${price.toStringAsFixed(2)} جنيه');",
+         "explain": "toStringAsFixed(2) بتخلي الرقم بمنزلتين عشريتين بالظبط: 149.50."
+        },
+        {
+         "line": "  print('متعدد الأسطر:');",
+         "explain": "عنوان للجزء الجاي."
+        },
+        {
+         "line": "  print('''السطر الأول",
+         "explain": "علامات التنصيص المفردة ثلاث مرات معناها نص متعدد الأسطر: بتحافظ على السطور زي ما هي."
+        },
+        {
+         "line": "السطر الثاني''');",
+         "explain": "السطر التاني من النص، والتلات علامات في الآخر بتقفله."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الأجزاء: 3\n- Java (4 حرف)\n- Python (6 حرف)\n- Dart (4 حرف)\nمجموعة بفاصل: Java | Python | Dart\nالسعر: 149.50 جنيه\nمتعدد الأسطر:\nالسطر الأول\nالسطر الثاني"
       }
      ],
@@ -528,6 +780,11 @@
        "term": "double",
        "read": "دَبَل",
        "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
       },
       {
        "term": "for",
@@ -640,14 +897,180 @@
        "title": "شروط",
        "language": "Dart",
        "code": "void main() {\n  int score = 82;\n  String grade;\n\n  if (score >= 90) {\n    grade = 'امتياز';\n  } else if (score >= 80) {\n    grade = 'جيد جدًا';\n  } else if (score >= 50) {\n    grade = 'مقبول';\n  } else {\n    grade = 'راسب';\n  }\n\n  print('الدرجة $score التقدير $grade');\n  print(score >= 50 ? 'ناجح' : 'راسب');\n\n  String? name;\n  print('الاسم: ${name ?? 'زائر'}');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  int score = 82;",
+         "explain": "الدرجة اللي هنقيّمها."
+        },
+        {
+         "line": "  String grade;",
+         "explain": "متغير نصي للتقدير. في Dart المتغير غير النهائي بيبدأ بـnull، وده مسموح بس لازم تكون واعي."
+        },
+        {
+         "line": "  if (score >= 90) {",
+         "explain": "if معناها (لو). >= معناها (أكبر من أو يساوي)."
+        },
+        {
+         "line": "    grade = 'امتياز';",
+         "explain": "بنحط التقدير."
+        },
+        {
+         "line": "  } else if (score >= 80) {",
+         "explain": "else if معناها (وإلا لو): بتتفحص بس لو اللي قبلها فشل."
+        },
+        {
+         "line": "    grade = 'جيد جدًا';",
+         "explain": "التقدير التاني."
+        },
+        {
+         "line": "  } else if (score >= 50) {",
+         "explain": "الشرط التالت."
+        },
+        {
+         "line": "    grade = 'مقبول';",
+         "explain": "التقدير التالت."
+        },
+        {
+         "line": "  } else {",
+         "explain": "else معناها (وإلا): الحالة الأخيرة."
+        },
+        {
+         "line": "    grade = 'راسب';",
+         "explain": "التقدير الأخير."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا سلسلة الشروط."
+        },
+        {
+         "line": "  print('الدرجة $score التقدير $grade');",
+         "explain": "بنطبع النتيجة: الدرجة 82 التقدير جيد جدًا."
+        },
+        {
+         "line": "  print(score >= 50 ? 'ناجح' : 'راسب');",
+         "explain": "الصيغة المختصرة: شرط ? قيمة_لو_صح : قيمة_لو_غلط. الناتج ناجح."
+        },
+        {
+         "line": "  String? name;",
+         "explain": "علامة ? بعد النوع معناها (ممكن يكون null). لازم تكتبها صريحة في Dart عشان الأمان من الأخطاء."
+        },
+        {
+         "line": "  print('الاسم: ${name ?? 'زائر'}');",
+         "explain": "?? معناها (لو القيمة null استخدم اللي بعدها): الناتج زائر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالدرجة 82 التقدير جيد جدًا\nناجح\nالاسم: زائر"
       },
       {
        "title": "switch",
        "language": "Dart",
        "code": "void main() {\n  int day = 3;\n  switch (day) {\n    case 1:\n      print('السبت');\n      break;\n    case 2:\n      print('الأحد');\n      break;\n    case 3:\n      print('الاتنين');\n      break;\n    default:\n      print('يوم غير معروف');\n  }\n\n  String op = 'جمع';\n  switch (op) {\n    case 'جمع':\n      print(8 + 3);\n      break;\n    default:\n      print('عملية غير معروفة');\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  int day = 3;",
+         "explain": "رقم اليوم."
+        },
+        {
+         "line": "  switch (day) {",
+         "explain": "switch معناها (اختَر حسب القيمة)."
+        },
+        {
+         "line": "    case 1:",
+         "explain": "الحالة الأولى."
+        },
+        {
+         "line": "      print('السبت');",
+         "explain": "بنطبع اسم اليوم."
+        },
+        {
+         "line": "      break;",
+         "explain": "break ضرورية في Dart: من غيرها التنفيذ بيكمل للحالة اللي بعدها (fall-through) وده غالبًا مش المطلوب."
+        },
+        {
+         "line": "    case 2:",
+         "explain": "الحالة التانية."
+        },
+        {
+         "line": "      print('الأحد');",
+         "explain": "الاسم."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج من switch."
+        },
+        {
+         "line": "    case 3:",
+         "explain": "الحالة التالتة."
+        },
+        {
+         "line": "      print('الاتنين');",
+         "explain": "الاسم."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج."
+        },
+        {
+         "line": "    default:",
+         "explain": "default معناها (أي قيمة تانية)."
+        },
+        {
+         "line": "      print('يوم غير معروف');",
+         "explain": "رسالة للحالات غير المعروفة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "  String op = 'جمع';",
+         "explain": "نص بيحدد العملية."
+        },
+        {
+         "line": "  switch (op) {",
+         "explain": "switch على نص، وده مسموح في Dart."
+        },
+        {
+         "line": "    case 'جمع':",
+         "explain": "لو العملية جمع."
+        },
+        {
+         "line": "      print(8 + 3);",
+         "explain": "بنطبع الناتج 11."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج."
+        },
+        {
+         "line": "    default:",
+         "explain": "أي عملية تانية."
+        },
+        {
+         "line": "      print('عملية غير معروفة');",
+         "explain": "رسالة واضحة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch التاني."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاتنين\n11"
       }
      ],
@@ -852,14 +1275,160 @@
        "title": "حلقات",
        "language": "Dart",
        "code": "void main() {\n  for (var i = 1; i <= 5; i++) {\n    print(i);\n  }\n\n  var sum = 0;\n  var n = 1;\n  while (n <= 10) {\n    sum += n;\n    n++;\n  }\n  print('مجموع 1..10 = $sum');\n\n  var langs = ['Dart', 'Flutter', 'Java'];\n  for (var l in langs) {\n    print('- $l');\n  }\n\n  for (var i = 1; i <= 10; i++) {\n    if (i % 2 == 0) continue;\n    if (i > 7) break;\n    print('فردي: $i');\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  for (var i = 1; i <= 5; i++) {",
+         "explain": "حلقة for بتلات أجزاء: البداية i = 1، الشرط i <= 5، والزيادة i++ (زود واحد)."
+        },
+        {
+         "line": "    print(i);",
+         "explain": "بنطبع الرقم في كل دورة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  var sum = 0;",
+         "explain": "مجموع بيبدأ صفر."
+        },
+        {
+         "line": "  var n = 1;",
+         "explain": "عدّاد بيبدأ واحد."
+        },
+        {
+         "line": "  while (n <= 10) {",
+         "explain": "while معناها (لف طول ما الشرط صح)."
+        },
+        {
+         "line": "    sum += n;",
+         "explain": "بنضيف العدد للمجموع."
+        },
+        {
+         "line": "    n++;",
+         "explain": "بنزود العدّاد. من غير السطر ده الحلقة مش هتخلص."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print('مجموع 1..10 = $sum');",
+         "explain": "الناتج 55."
+        },
+        {
+         "line": "  var langs = ['Dart', 'Flutter', 'Java'];",
+         "explain": "قائمة نصوص."
+        },
+        {
+         "line": "  for (var l in langs) {",
+         "explain": "for in بتمر على عناصر القائمة بالترتيب."
+        },
+        {
+         "line": "    print('- $l');",
+         "explain": "بنطبع كل عنصر."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  for (var i = 1; i <= 10; i++) {",
+         "explain": "حلقة من 1 لـ10."
+        },
+        {
+         "line": "    if (i % 2 == 0) continue;",
+         "explain": "% باقي القسمة. لو الرقم زوجي بنقفز للدورة الجاية بـcontinue."
+        },
+        {
+         "line": "    if (i > 7) break;",
+         "explain": "لو الرقم أكبر من 7 بنخرج من الحلقة خالص بـbreak."
+        },
+        {
+         "line": "    print('فردي: $i');",
+         "explain": "بنطبع الأرقام الفردية لحد 7: 1، 3، 5، 7."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1\n2\n3\n4\n5\nمجموع 1..10 = 55\n- Dart\n- Flutter\n- Java\nفردي: 1\nفردي: 3\nفردي: 5\nفردي: 7"
       },
       {
        "title": "جدول ضرب",
        "language": "Dart",
        "code": "void main() {\n  for (var i = 1; i <= 3; i++) {\n    var line = '';\n    for (var j = 1; j <= 3; j++) {\n      line += '${i * j} ';\n    }\n    print(line);\n  }\n\n  var count = 0;\n  do {\n    count++;\n  } while (count < 3);\n  print('do-while لف $count مرات');\n\n  ['a', 'b'].forEach((x) => print('عنصر: $x'));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  for (var i = 1; i <= 3; i++) {",
+         "explain": "الحلقة الخارجية للصفوف."
+        },
+        {
+         "line": "    var line = '';",
+         "explain": "سطر فاضي بيتجمع فيه أرقام الصف."
+        },
+        {
+         "line": "    for (var j = 1; j <= 3; j++) {",
+         "explain": "حلقة داخلية للأعمدة."
+        },
+        {
+         "line": "      line += '${i * j} ';",
+         "explain": "بنضيف حاصل الضرب ومسافة. += معناها (ضيف على الموجود)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة الداخلية."
+        },
+        {
+         "line": "    print(line);",
+         "explain": "بنطبع الصف كامل بعد ما يتجمع."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة الخارجية."
+        },
+        {
+         "line": "  var count = 0;",
+         "explain": "عدّاد."
+        },
+        {
+         "line": "  do {",
+         "explain": "do معناها (نفّذ الأول): جسم الحلقة بيتنفذ مرة على الأقل قبل فحص الشرط."
+        },
+        {
+         "line": "    count++;",
+         "explain": "بنزود."
+        },
+        {
+         "line": "  } while (count < 3);",
+         "explain": "الشرط بيتفحص بعد التنفيذ، فلما count يوصل 3 بنوقف."
+        },
+        {
+         "line": "  print('do-while لف $count مرات');",
+         "explain": "الناتج 3."
+        },
+        {
+         "line": "  ['a', 'b'].forEach((x) => print('عنصر: $x'));",
+         "explain": "forEach بتمر على العناصر بدالة. (x) => print(...) دالة سهمية مختصرة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n1 2 3 \n2 4 6 \n3 6 9 \ndo-while لف 3 مرات\nعنصر: a\nعنصر: b"
       }
      ],
@@ -1064,14 +1633,144 @@
        "title": "دوال",
        "language": "Dart",
        "code": "void main() {\n  print(add(2, 3));\n  print(multiply(4, 5));\n  greet('يوسف');\n  greet();\n  printArea(width: 4, height: 5);\n}\n\nint add(int a, int b) => a + b;\n\nint multiply(int a, int b) {\n  return a * b;\n}\n\nvoid greet([String name = 'زائر']) {\n  print('أهلًا $name');\n}\n\nvoid printArea({required int width, required int height}) {\n  print('المساحة: ${width * height}');\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  print(add(2, 3));",
+         "explain": "بنستدعي دالة معرّفة تحت في نفس الملف. في Dart الترتيب مش مهم."
+        },
+        {
+         "line": "  print(multiply(4, 5));",
+         "explain": "دالة تانية: 20."
+        },
+        {
+         "line": "  greet('يوسف');",
+         "explain": "بنبعت اسم."
+        },
+        {
+         "line": "  greet();",
+         "explain": "من غير اسم، فبيستخدم القيمة الافتراضية."
+        },
+        {
+         "line": "  printArea(width: 4, height: 5);",
+         "explain": "بنبعت القيم بأسمائها، فالترتيب مش مهم وده أوضح للقراءة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "int add(int a, int b) => a + b;",
+         "explain": "دالة سهمية => معناها (رجّع التعبير ده). الشكل ده للدوال القصيرة."
+        },
+        {
+         "line": "int multiply(int a, int b) {",
+         "explain": "دالة بالشكل الكامل."
+        },
+        {
+         "line": "  return a * b;",
+         "explain": "return بترجع الناتج."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "void greet([String name = 'زائر']) {",
+         "explain": "الأقواس المربعة معناها (بارامتر اختياري) والقيمة الافتراضية بعد =."
+        },
+        {
+         "line": "  print('أهلًا $name');",
+         "explain": "بنطبع الترحيب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "void printArea({required int width, required int height}) {",
+         "explain": "الأقواس المعقوفة معناها (بارامترات مسمّاة)، و required معناها (لازم تتبعت)."
+        },
+        {
+         "line": "  print('المساحة: ${width * height}');",
+         "explain": "بنطبع المساحة: 20."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n5\n20\nأهلًا يوسف\nأهلًا زائر\nالمساحة: 20"
       },
       {
        "title": "دوال كمعاملات",
        "language": "Dart",
        "code": "void main() {\n  var nums = [1, 2, 3, 4];\n  print('المجموع: ${sum(nums)}');\n  print('الزوجي: ${nums.where(isEven).toList()}');\n  print('الضعف: ${nums.map(double_it).toList()}');\n}\n\nint sum(List<int> items) {\n  var total = 0;\n  for (var x in items) {\n    total += x;\n  }\n  return total;\n}\n\nbool isEven(int x) => x % 2 == 0;\n\nint double_it(int x) => x * 2;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var nums = [1, 2, 3, 4];",
+         "explain": "قائمة أرقام."
+        },
+        {
+         "line": "  print('المجموع: ${sum(nums)}');",
+         "explain": "بنستدعي دالة بتاخد القائمة كلها: 10."
+        },
+        {
+         "line": "  print('الزوجي: ${nums.where(isEven).toList()}');",
+         "explain": "where بتمرر دالة فحص وترجع العناصر اللي بترجع true، و toList بتحول الناتج لقائمة."
+        },
+        {
+         "line": "  print('الضعف: ${nums.map(double_it).toList()}');",
+         "explain": "map بتحول كل عنصر بدالة: [2, 4, 6, 8]."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "int sum(List<int> items) {",
+         "explain": "دالة باخد قائمة أرقام."
+        },
+        {
+         "line": "  var total = 0;",
+         "explain": "المجموع بيبدأ صفر."
+        },
+        {
+         "line": "  for (var x in items) {",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "    total += x;",
+         "explain": "بنضيف كل عنصر."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  return total;",
+         "explain": "بنرجع المجموع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "bool isEven(int x) => x % 2 == 0;",
+         "explain": "دالة سهمية بترجع true لو الرقم زوجي."
+        },
+        {
+         "line": "int double_it(int x) => x * 2;",
+         "explain": "دالة سهمية بترجع ضعف الرقم. الدوال كقيم دي أساس أسلوب Flutter في بناء الواجهات."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 10\nالزوجي: [2, 4]\nالضعف: [2, 4, 6, 8]"
       }
      ],
@@ -1156,6 +1855,11 @@
        "meaning": "معناها: ضيف."
       },
       {
+       "term": "bool",
+       "read": "بُول",
+       "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
        "term": "double",
        "read": "دَبَل",
        "meaning": "عدد عشري بدقة أكبر."
@@ -1219,6 +1923,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
       },
       {
        "term": "var",
@@ -1287,14 +1996,120 @@
        "title": "قائمة مهام",
        "language": "Dart",
        "code": "void main() {\n  List<String> tasks = [];\n  tasks.add(\"مراجعة\");\n  tasks.add(\"تمارين\");\n  tasks.add(\"مشروع\");\n\n  print(\"العدد: ${tasks.length}\");\n  print(\"الأول: ${tasks[0]}\");\n  tasks[1] = \"تمارين Dart\";\n  tasks.remove(\"مراجعة\");\n\n  for (var t in tasks) {\n    print(\"- $t\");\n  }\n  print(\"فيها مشروع؟ ${tasks.contains(\"مشروع\")}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  List<String> tasks = [];",
+         "explain": "List معناها قائمة. <String> بتحدد إنها نصوص بس. [] معناها فاضية."
+        },
+        {
+         "line": "  tasks.add(\"مراجعة\");",
+         "explain": "add بتضيف في الآخر."
+        },
+        {
+         "line": "  tasks.add(\"تمارين\");",
+         "explain": "عنصر تاني."
+        },
+        {
+         "line": "  tasks.add(\"مشروع\");",
+         "explain": "عنصر تالت."
+        },
+        {
+         "line": "  print(\"العدد: ${tasks.length}\");",
+         "explain": "length عدد العناصر: 3."
+        },
+        {
+         "line": "  print(\"الأول: ${tasks[0]}\");",
+         "explain": "الفهرس بيبدأ من صفر، فـ[0] أول عنصر."
+        },
+        {
+         "line": "  tasks[1] = \"تمارين Dart\";",
+         "explain": "بنغيّر العنصر اللي في الفهرس 1."
+        },
+        {
+         "line": "  tasks.remove(\"مراجعة\");",
+         "explain": "remove بتحذف بالقيمة وبترجع true لو لقتها."
+        },
+        {
+         "line": "  for (var t in tasks) {",
+         "explain": "بنلف على اللي فاضل."
+        },
+        {
+         "line": "    print(\"- $t\");",
+         "explain": "بنطبع كل عنصر."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(\"فيها مشروع؟ ${tasks.contains(\"مشروع\")}\");",
+         "explain": "contains بترجع true/false. علامات التنصيص الداخلية مقبولة هنا لأنها جزء من التعبير جوه ${}."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالعدد: 3\nالأول: مراجعة\n- تمارين Dart\n- مشروع\nفيها مشروع؟ true"
       },
       {
        "title": "أرقام وفلترة",
        "language": "Dart",
        "code": "void main() {\n  List<int> nums = [40, 10, 25, 7];\n  nums.sort();\n  print(\"مرتبة: $nums\");\n\n  var total = nums.reduce((a, b) => a + b);\n  print(\"المجموع: $total\");\n  print(\"المتوسط: ${(total / nums.length).toStringAsFixed(2)}\");\n\n  var big = nums.where((n) => n > 20).toList();\n  print(\"أكبر من 20: $big\");\n  print(\"الضعف: ${nums.map((n) => n * 2).toList()}\");\n  print(\"أكبر رقم: ${nums.reduce((a, b) => a > b ? a : b)}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  List<int> nums = [40, 10, 25, 7];",
+         "explain": "قائمة أرقام."
+        },
+        {
+         "line": "  nums.sort();",
+         "explain": "sort بترتب تصاعدي في مكانها."
+        },
+        {
+         "line": "  print(\"مرتبة: $nums\");",
+         "explain": "بنطبع القائمة بعد الترتيب."
+        },
+        {
+         "line": "  var total = nums.reduce((a, b) => a + b);",
+         "explain": "reduce بتلف على العناصر وتدمجها في قيمة واحدة بدالة بتاخد (الحصيلة، العنصر)."
+        },
+        {
+         "line": "  print(\"المجموع: $total\");",
+         "explain": "الناتج 82."
+        },
+        {
+         "line": "  print(\"المتوسط: ${(total / nums.length).toStringAsFixed(2)}\");",
+         "explain": "القسمة في Dart بترجع double، فبنقسم وبنحول لمنزلتين عشريتين."
+        },
+        {
+         "line": "  var big = nums.where((n) => n > 20).toList();",
+         "explain": "where بتفلتر بشرط و toList بتحول الناتج لقائمة."
+        },
+        {
+         "line": "  print(\"أكبر من 20: $big\");",
+         "explain": "الناتج [25, 40]."
+        },
+        {
+         "line": "  print(\"الضعف: ${nums.map((n) => n * 2).toList()}\");",
+         "explain": "map بتحول كل عنصر."
+        },
+        {
+         "line": "  print(\"أكبر رقم: ${nums.reduce((a, b) => a > b ? a : b)}\");",
+         "explain": "بنستخدم reduce بمقارنة عشان نطلع أكبر رقم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمرتبة: [7, 10, 25, 40]\nالمجموع: 82\nالمتوسط: 20.50\nأكبر من 20: [25, 40]\nالضعف: [14, 20, 50, 80]\nأكبر رقم: 40"
       }
      ],
@@ -1392,6 +2207,16 @@
        "term": "count",
        "read": "كَاوْنْت",
        "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
       },
       {
        "term": "for",
@@ -1524,14 +2349,132 @@
        "title": "Map",
        "language": "Dart",
        "code": "void main() {\n  Map<String, int> ages = {};\n  ages[\"يوسف\"] = 19;\n  ages[\"علي\"] = 21;\n  ages[\"منى\"] = 18;\n\n  print(\"عدد الأشخاص: ${ages.length}\");\n  print(\"عمر يوسف: ${ages[\"يوسف\"]}\");\n  print(\"فيها سارة؟ ${ages.containsKey(\"سارة\")}\");\n\n  ages.forEach((name, age) {\n    print(\"$name عنده $age سنة\");\n  });\n\n  ages.remove(\"علي\");\n  print(\"بعد الحذف: ${ages.keys.toList()}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  Map<String, int> ages = {};",
+         "explain": "Map معناها قاموس: مفتاح ← قيمة. هنا المفتاح نص والقيمة عدد صحيح."
+        },
+        {
+         "line": "  ages[\"يوسف\"] = 19;",
+         "explain": "بنضيف زوج جديد بمفتاح."
+        },
+        {
+         "line": "  ages[\"علي\"] = 21;",
+         "explain": "زوج تاني."
+        },
+        {
+         "line": "  ages[\"منى\"] = 18;",
+         "explain": "زوج تالت."
+        },
+        {
+         "line": "  print(\"عدد الأشخاص: ${ages.length}\");",
+         "explain": "3 مفاتيح."
+        },
+        {
+         "line": "  print(\"عمر يوسف: ${ages[\"يوسف\"]}\");",
+         "explain": "بنقرا بالقيمة عن طريق المفتاح."
+        },
+        {
+         "line": "  print(\"فيها سارة؟ ${ages.containsKey(\"سارة\")}\");",
+         "explain": "containsKey بتسأل هل المفتاح موجود، وبترجع false هنا."
+        },
+        {
+         "line": "  ages.forEach((name, age) {",
+         "explain": "forEach بتمر على كل زوج: المفتاح في name والقيمة في age."
+        },
+        {
+         "line": "    print(\"$name عنده $age سنة\");",
+         "explain": "بنطبع كل زوج."
+        },
+        {
+         "line": "  });",
+         "explain": "قفلنا forEach."
+        },
+        {
+         "line": "  ages.remove(\"علي\");",
+         "explain": "بنحذف بالمفتاح."
+        },
+        {
+         "line": "  print(\"بعد الحذف: ${ages.keys.toList()}\");",
+         "explain": "keys بترجع كل المفاتيح، و toList بتحولها لقائمة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعدد الأشخاص: 3\nعمر يوسف: 19\nفيها سارة؟ false\nيوسف عنده 19 سنة\nعلي عنده 21 سنة\nمنى عنده 18 سنة\nبعد الحذف: [يوسف, منى]"
       },
       {
        "title": "عدّاد كلمات وSet",
        "language": "Dart",
        "code": "void main() {\n  var text = \"dart flutter dart go flutter dart\";\n  Map<String, int> counts = {};\n\n  for (var w in text.split(\" \")) {\n    counts[w] = (counts[w] ?? 0) + 1;\n  }\n  print(\"العدّاد: $counts\");\n\n  var top = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);\n  print(\"أكتر كلمة: ${top.key} (${top.value} مرات)\");\n\n  Set<String> tags = {};\n  print(tags.add(\"dart\"));\n  print(tags.add(\"dart\"));\n  tags.add(\"flutter\");\n  print(\"Set: $tags الحجم: ${tags.length}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var text = \"dart flutter dart go flutter dart\";",
+         "explain": "جملة للتجربة."
+        },
+        {
+         "line": "  Map<String, int> counts = {};",
+         "explain": "قاموس بيعد كل كلمة."
+        },
+        {
+         "line": "  for (var w in text.split(\" \")) {",
+         "explain": "split بتقسم النص بمسافة وترجع قائمة كلمات."
+        },
+        {
+         "line": "    counts[w] = (counts[w] ?? 0) + 1;",
+         "explain": "لو الكلمة مش موجودة counts[w] بترجع null، و ?? بتحولها صفر، وبعدين نزود واحد."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(\"العدّاد: $counts\");",
+         "explain": "بنشوف النتيجة."
+        },
+        {
+         "line": "  var top = counts.entries.reduce((a, b) => a.value >= b.value ? a : b);",
+         "explain": "entries بترجع كل زوج ككائن فيه key و value، و reduce بتختار الأكبر."
+        },
+        {
+         "line": "  print(\"أكتر كلمة: ${top.key} (${top.value} مرات)\");",
+         "explain": "بنطبع الكلمة الأكثر وعددها."
+        },
+        {
+         "line": "  Set<String> tags = {};",
+         "explain": "Set معناها مجموعة: بتشيل التكرار تلقائيًا."
+        },
+        {
+         "line": "  print(tags.add(\"dart\"));",
+         "explain": "add في Set بترجع true لأنها اتضافت."
+        },
+        {
+         "line": "  print(tags.add(\"dart\"));",
+         "explain": "المرة دي بترجع false لأنها موجودة أصلًا."
+        },
+        {
+         "line": "  tags.add(\"flutter\");",
+         "explain": "عنصر جديد."
+        },
+        {
+         "line": "  print(\"Set: $tags الحجم: ${tags.length}\");",
+         "explain": "الحجم 2 بس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالعدّاد: {dart: 3, flutter: 2, go: 1}\nأكتر كلمة: dart (3 مرات)\ntrue\nfalse\nSet: {dart, flutter} الحجم: 2"
       }
      ],
@@ -1676,6 +2619,11 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
        "term": "value",
        "read": "فَالْيُو",
        "meaning": "معناها: قيمة."
@@ -1736,14 +2684,128 @@
        "title": "دوال كقيم",
        "language": "Dart",
        "code": "void main() {\n  var doubleIt = (int x) => x * 2;\n  print(doubleIt(5));\n\n  Function add10 = makeAdder(10);\n  print(add10(7));\n\n  var nums = [3, 1, 4, 2];\n  nums.sort((a, b) => b - a);\n  print(\"تنازلي: $nums\");\n\n  var names = [\"يوسف\", \"علي\", \"منى\"];\n  names.forEach((n) => print(\"مرحبًا $n\"));\n}\n\nFunction makeAdder(int n) {\n  return (int x) => x + n;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var doubleIt = (int x) => x * 2;",
+         "explain": "الدالة نفسها بتتخزن في متغير. النوع بيستنتج لوحده."
+        },
+        {
+         "line": "  print(doubleIt(5));",
+         "explain": "بنستدعي المتغير كأنه دالة: 10."
+        },
+        {
+         "line": "  Function add10 = makeAdder(10);",
+         "explain": "makeAdder بترجع دالة. Function نوع عام لأي دالة."
+        },
+        {
+         "line": "  print(add10(7));",
+         "explain": "الدالة الراجعة فاكرة n = 10، فالناتج 17. الفكرة دي اسمها closure."
+        },
+        {
+         "line": "  var nums = [3, 1, 4, 2];",
+         "explain": "قائمة أرقام."
+        },
+        {
+         "line": "  nums.sort((a, b) => b - a);",
+         "explain": "لو مررنا دالة مقارنة، sort بترتب حسبها. b - a معناها تنازلي."
+        },
+        {
+         "line": "  print(\"تنازلي: $nums\");",
+         "explain": "الناتج [4, 3, 2, 1]."
+        },
+        {
+         "line": "  var names = [\"يوسف\", \"علي\", \"منى\"];",
+         "explain": "قائمة أسماء."
+        },
+        {
+         "line": "  names.forEach((n) => print(\"مرحبًا $n\"));",
+         "explain": "دالة سهمية بجملة واحدة جوه forEach."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "Function makeAdder(int n) {",
+         "explain": "دالة بترجع دالة تانية."
+        },
+        {
+         "line": "  return (int x) => x + n;",
+         "explain": "الدالة الراجعة بتستخدم n من الدالة الأم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n10\n17\nتنازلي: [4, 3, 2, 1]\nمرحبًا يوسف\nمرحبًا علي\nمرحبًا منى"
       },
       {
        "title": "فلترة وترتيب كائنات",
        "language": "Dart",
        "code": "void main() {\n  var students = [\n    {\"name\": \"يوسف\", \"score\": 88},\n    {\"name\": \"علي\", \"score\": 62},\n    {\"name\": \"منى\", \"score\": 95}\n  ];\n\n  var passed = students.where((s) => (s[\"score\"] as int) > 70).toList();\n  passed.sort((a, b) => (b[\"score\"] as int) - (a[\"score\"] as int));\n\n  for (var s in passed) {\n    print(\"${s[\"name\"]}: ${s[\"score\"]}\");\n  }\n  var total = students.map((s) => s[\"score\"] as int).reduce((a, b) => a + b);\n  print(\"المتوسط: ${(total / students.length).toStringAsFixed(2)}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var students = [",
+         "explain": "قائمة طلاب."
+        },
+        {
+         "line": "    {\"name\": \"يوسف\", \"score\": 88},",
+         "explain": "كل طالب Map بمفتاحين. لاحظ إن القيم أنواع مختلفة فالمتغير var بيسهلها."
+        },
+        {
+         "line": "    {\"name\": \"علي\", \"score\": 62},",
+         "explain": "طالب تاني."
+        },
+        {
+         "line": "    {\"name\": \"منى\", \"score\": 95}",
+         "explain": "طالب تالت من غير فاصلة أخيرة."
+        },
+        {
+         "line": "  ];",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "  var passed = students.where((s) => (s[\"score\"] as int) > 70).toList();",
+         "explain": "as int معناها (اعتبرها عدد صحيح) لأن نوع القيمة في Map غير محدد. where بتفلتر الناجحين."
+        },
+        {
+         "line": "  passed.sort((a, b) => (b[\"score\"] as int) - (a[\"score\"] as int));",
+         "explain": "بنرتب الناجحين من الأعلى للأقل."
+        },
+        {
+         "line": "  for (var s in passed) {",
+         "explain": "بنلف على الناجحين."
+        },
+        {
+         "line": "    print(\"${s[\"name\"]}: ${s[\"score\"]}\");",
+         "explain": "بنطبع الاسم والدرجة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  var total = students.map((s) => s[\"score\"] as int).reduce((a, b) => a + b);",
+         "explain": "بنحوّل كل طالب لدرجته، وبعدين نجمع."
+        },
+        {
+         "line": "  print(\"المتوسط: ${(total / students.length).toStringAsFixed(2)}\");",
+         "explain": "بنطبع المتوسط بمنزلتين عشريتين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمنى: 95\nيوسف: 88\nالمتوسط: 81.67"
       }
      ],
@@ -1928,14 +2990,104 @@
        "title": "null safety",
        "language": "Dart",
        "code": "void main() {\n  String? name;\n  print(\"الاسم: ${name ?? \"زائر\"}\");\n  print(\"الطول: ${name?.length ?? 0}\");\n\n  name = \"يوسف\";\n  print(\"الطول بعد التعيين: ${name.length}\");\n\n  String? empty;\n  print(\"هل فاضي؟ ${empty == null}\");\n  print(\"استخدام ! بحرص: ${name!.toUpperCase()}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  String? name;",
+         "explain": "علامة ? معناها (ممكن يكون null). المتغير هنا فعلاً null."
+        },
+        {
+         "line": "  print(\"الاسم: ${name ?? \"زائر\"}\");",
+         "explain": "?? معناها (لو القيمة null استخدم اللي بعدها)، فالناتج زائر."
+        },
+        {
+         "line": "  print(\"الطول: ${name?.length ?? 0}\");",
+         "explain": "?. معناها (نفّذ العملية بس لو القيمة مش null). لو null بترجع null و ?? بتحولها صفر."
+        },
+        {
+         "line": "  name = \"يوسف\";",
+         "explain": "دلوقتي القيمة موجودة."
+        },
+        {
+         "line": "  print(\"الطول بعد التعيين: ${name.length}\");",
+         "explain": "هنا نقدر نستخدم .length عادي. Dart الذكي بيعرف إن القيمة مش null بعد التعيين."
+        },
+        {
+         "line": "  String? empty;",
+         "explain": "متغير تاني بـnull."
+        },
+        {
+         "line": "  print(\"هل فاضي؟ ${empty == null}\");",
+         "explain": "المقارنة بـnull بترجع true."
+        },
+        {
+         "line": "  print(\"استخدام ! بحرص: ${name!.toUpperCase()}\");",
+         "explain": "علامة ! معناها (أنا متأكد إنها مش null). لو كانت null هيحصل خطأ وقت التشغيل، فاستخدمها بس وانت متأكد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: زائر\nالطول: 0\nالطول بعد التعيين: 4\nهل فاضي؟ true\nاستخدام ! بحرص: يوسف"
       },
       {
        "title": "late والقيم المحسوبة",
        "language": "Dart",
        "code": "void main() {\n  late final int total;\n  var nums = [1, 2, 3];\n  total = nums.reduce((a, b) => a + b);\n  print(\"المجموع: $total\");\n\n  String? text;\n  if (text != null) {\n    print(text.length);\n  } else {\n    print(\"النص مش موجود\");\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  late final int total;",
+         "explain": "late معناها (هعيّن القيمة بعدين)، و final معناها (مرة واحدة بس)."
+        },
+        {
+         "line": "  var nums = [1, 2, 3];",
+         "explain": "قائمة أرقام."
+        },
+        {
+         "line": "  total = nums.reduce((a, b) => a + b);",
+         "explain": "بنحسب المجموع وبعدين نعيّن. لو استخدمنا total قبل السطر ده هيحصل خطأ."
+        },
+        {
+         "line": "  print(\"المجموع: $total\");",
+         "explain": "الناتج 6."
+        },
+        {
+         "line": "  String? text;",
+         "explain": "نص ممكن يكون null."
+        },
+        {
+         "line": "  if (text != null) {",
+         "explain": "بنفحص قبل الاستخدام. Dart بيفهم جوه البلوك إن text مش null."
+        },
+        {
+         "line": "    print(text.length);",
+         "explain": "آمن هنا."
+        },
+        {
+         "line": "  } else {",
+         "explain": "لو null."
+        },
+        {
+         "line": "    print(\"النص مش موجود\");",
+         "explain": "رسالة بدل الخطأ."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 6\nالنص مش موجود"
       }
      ],
@@ -2120,14 +3272,160 @@
        "title": "enum",
        "language": "Dart",
        "code": "enum Priority { low, medium, high }\n\nvoid main() {\n  var p = Priority.high;\n\n  switch (p) {\n    case Priority.high:\n      print(\"عالي - ابدأ بيه\");\n      break;\n    case Priority.medium:\n      print(\"متوسط\");\n      break;\n    case Priority.low:\n      print(\"منخفض\");\n      break;\n  }\n\n  print(\"الاسم: ${p.name} الرقم: ${p.index}\");\n  for (var v in Priority.values) {\n    print(\"- ${v.name} = ${v.index}\");\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "enum Priority { low, medium, high }",
+         "explain": "enum معناها (قيم ثابتة محدودة). هنا ثلاث أولويات بس، ومفيش قيمة رابعة ممكنة."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var p = Priority.high;",
+         "explain": "بنختار قيمة من القيم المسموحة."
+        },
+        {
+         "line": "  switch (p) {",
+         "explain": "بنفحص حسب القيمة."
+        },
+        {
+         "line": "    case Priority.high:",
+         "explain": "الحالة العالية."
+        },
+        {
+         "line": "      print(\"عالي - ابدأ بيه\");",
+         "explain": "رسالة."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج من switch."
+        },
+        {
+         "line": "    case Priority.medium:",
+         "explain": "الحالة المتوسطة."
+        },
+        {
+         "line": "      print(\"متوسط\");",
+         "explain": "رسالة."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج."
+        },
+        {
+         "line": "    case Priority.low:",
+         "explain": "الحالة المنخفضة."
+        },
+        {
+         "line": "      print(\"منخفض\");",
+         "explain": "رسالة."
+        },
+        {
+         "line": "      break;",
+         "explain": "خروج."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "  print(\"الاسم: ${p.name} الرقم: ${p.index}\");",
+         "explain": "name اسم القيمة، و index ترتيبها بدءًا من صفر: high اسمها high ورقمها 2."
+        },
+        {
+         "line": "  for (var v in Priority.values) {",
+         "explain": "values قائمة بكل القيم."
+        },
+        {
+         "line": "    print(\"- ${v.name} = ${v.index}\");",
+         "explain": "بنطبع كل قيمة ورقمها."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nعالي - ابدأ بيه\nالاسم: high الرقم: 2\n- low = 0\n- medium = 1\n- high = 2"
       },
       {
        "title": "enum في قائمة",
        "language": "Dart",
        "code": "enum Status { newOrder, shipped, delivered }\n\nvoid main() {\n  var orders = [Status.newOrder, Status.delivered, Status.shipped];\n  for (var s in orders) {\n    print(\"${s.name}: ${label(s)}\");\n  }\n}\n\nString label(Status s) {\n  switch (s) {\n    case Status.newOrder:\n      return \"طلب جديد\";\n    case Status.shipped:\n      return \"اتشحن\";\n    case Status.delivered:\n      return \"اتسلم\";\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "enum Status { newOrder, shipped, delivered }",
+         "explain": "حالات الطلب. الأسماء بالإنجليزي لأنها أسماء أكواد، والشرح عربي."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var orders = [Status.newOrder, Status.delivered, Status.shipped];",
+         "explain": "قائمة فيها ثلاث حالات."
+        },
+        {
+         "line": "  for (var s in orders) {",
+         "explain": "بنلف على الحالات."
+        },
+        {
+         "line": "    print(\"${s.name}: ${label(s)}\");",
+         "explain": "بنطبع الاسم الإنجليزي ومعاه الترجمة العربية من الدالة label."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "String label(Status s) {",
+         "explain": "دالة بترجع نص عربي حسب الحالة."
+        },
+        {
+         "line": "  switch (s) {",
+         "explain": "بنفحص الحالة."
+        },
+        {
+         "line": "    case Status.newOrder:",
+         "explain": "طلب جديد."
+        },
+        {
+         "line": "      return \"طلب جديد\";",
+         "explain": "بنرجع النص."
+        },
+        {
+         "line": "    case Status.shipped:",
+         "explain": "اتشحن."
+        },
+        {
+         "line": "      return \"اتشحن\";",
+         "explain": "النص."
+        },
+        {
+         "line": "    case Status.delivered:",
+         "explain": "اتسلم."
+        },
+        {
+         "line": "      return \"اتسلم\";",
+         "explain": "النص."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا switch. لو الأسماء دي غطت كل القيم، Dart بيعتبر إن الدالة راجعة في كل الحالات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nnewOrder: طلب جديد\ndelivered: اتسلم\nshipped: اتشحن"
       }
      ],
@@ -2332,14 +3630,104 @@
        "title": "تواريخ",
        "language": "Dart",
        "code": "void main() {\n  var start = DateTime(2026, 12, 5);\n  var exam = DateTime(2026, 12, 20);\n\n  print(\"البداية: $start\");\n  print(\"الامتحان: $exam\");\n\n  var diff = exam.difference(start);\n  print(\"باقي ${diff.inDays} يوم\");\n  print(\"بعد أسبوع: ${start.add(Duration(days: 7))}\");\n  print(\"السنة: ${exam.year} الشهر: ${exam.month} اليوم: ${exam.day}\");\n  print(\"بصيغة ISO: ${exam.toIso8601String()}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var start = DateTime(2026, 12, 5);",
+         "explain": "DateTime بتمثل تاريخ ووقت: السنة، الشهر، اليوم."
+        },
+        {
+         "line": "  var exam = DateTime(2026, 12, 20);",
+         "explain": "تاريخ تاني."
+        },
+        {
+         "line": "  print(\"البداية: $start\");",
+         "explain": "بنطبع التاريخ."
+        },
+        {
+         "line": "  print(\"الامتحان: $exam\");",
+         "explain": "التاريخ التاني."
+        },
+        {
+         "line": "  var diff = exam.difference(start);",
+         "explain": "difference بترجع المدة بين التاريخين كـDuration."
+        },
+        {
+         "line": "  print(\"باقي ${diff.inDays} يوم\");",
+         "explain": "inDays بتحول المدة لأيام: 15."
+        },
+        {
+         "line": "  print(\"بعد أسبوع: ${start.add(Duration(days: 7))}\");",
+         "explain": "add بترجع تاريخ جديد بعد مدة. DateTime ثابتة، فبنستخدم الناتج."
+        },
+        {
+         "line": "  print(\"السنة: ${exam.year} الشهر: ${exam.month} اليوم: ${exam.day}\");",
+         "explain": "خصائص جاهزة للقراءة."
+        },
+        {
+         "line": "  print(\"بصيغة ISO: ${exam.toIso8601String()}\");",
+         "explain": "صيغة قياسية عالمية سهلة للتخزين والمقارنة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالبداية: 2026-12-05 00:00:00.000\nالامتحان: 2026-12-20 00:00:00.000\nباقي 15 يوم\nبعد أسبوع: 2026-12-12 00:00:00.000\nالسنة: 2026 الشهر: 12 اليوم: 20\nبصيغة ISO: 2026-12-20T00:00:00.000"
       },
       {
        "title": "أرقام",
        "language": "Dart",
        "code": "void main() {\n  var price = 149.567;\n  print(\"خانتين: ${price.toStringAsFixed(2)}\");\n  print(\"تقريب: ${price.round()}\");\n  print(\"تحت: ${price.floor()} وفوق: ${price.ceil()}\");\n  print(\"مطلق: ${(-7).abs()}\");\n  print(\"محدود 0..100: ${250.clamp(0, 100)}\");\n  print(\"جذر 2: ${1.4142 * 1.4142}\");\n\n  var d = Duration(hours: 2, minutes: 30);\n  print(\"المدة بالدقائق: ${d.inMinutes}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var price = 149.567;",
+         "explain": "رقم عشري."
+        },
+        {
+         "line": "  print(\"خانتين: ${price.toStringAsFixed(2)}\");",
+         "explain": "بنثبته على منزلتين: 149.57."
+        },
+        {
+         "line": "  print(\"تقريب: ${price.round()}\");",
+         "explain": "round بتقرّب لأقرب عدد صحيح: 150."
+        },
+        {
+         "line": "  print(\"تحت: ${price.floor()} وفوق: ${price.ceil()}\");",
+         "explain": "floor لأقل عدد صحيح و ceil لأعلى عدد صحيح."
+        },
+        {
+         "line": "  print(\"مطلق: ${(-7).abs()}\");",
+         "explain": "abs بترجع القيمة المطلقة من غير إشارة: 7. الأقواس حول -7 ضرورية."
+        },
+        {
+         "line": "  print(\"محدود 0..100: ${250.clamp(0, 100)}\");",
+         "explain": "clamp بتحبس الرقم بين حدين: 100."
+        },
+        {
+         "line": "  print(\"جذر 2: ${1.4142 * 1.4142}\");",
+         "explain": "بنحسب تقريب مربع جذر 2. Dart مش فيها دالة جذر في المكتبة الأساسية."
+        },
+        {
+         "line": "  var d = Duration(hours: 2, minutes: 30);",
+         "explain": "Duration بتمثل مدة."
+        },
+        {
+         "line": "  print(\"المدة بالدقائق: ${d.inMinutes}\");",
+         "explain": "بنحولها لدقائق: 150."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nخانتين: 149.57\nتقريب: 150\nتحت: 149 وفوق: 150\nمطلق: 7\nمحدود 0..100: 100\nجذر 2: 1.9999616399999998\nالمدة بالدقائق: 150"
       }
      ],
@@ -2524,14 +3912,184 @@
        "title": "أول كلاس",
        "language": "Dart",
        "code": "class Student {\n  String name;\n  int score;\n\n  Student(this.name, this.score);\n\n  String grade() {\n    if (score >= 90) return \"ممتاز\";\n    if (score >= 75) return \"جيد جدًا\";\n    if (score >= 50) return \"ناجح\";\n    return \"راسب\";\n  }\n\n  void printInfo() {\n    print(\"$name: $score -> ${grade()}\");\n  }\n}\n\nvoid main() {\n  var s1 = Student(\"يوسف\", 88);\n  var s2 = Student(\"علي\", 45);\n  s1.printInfo();\n  s2.printInfo();\n  print(\"فرق الدرجات: ${s1.score - s2.score}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Student {",
+         "explain": "class معناها (قالب) بنوصف فيه شكل الكائن وبياناته وسلوكه."
+        },
+        {
+         "line": "  String name;",
+         "explain": "خاصية نصية: اسم الطالب."
+        },
+        {
+         "line": "  int score;",
+         "explain": "خاصية عددية: الدرجة."
+        },
+        {
+         "line": "  Student(this.name, this.score);",
+         "explain": "المنشئ (constructor): بيشتغل أول ما نعمل كائن، و this.name معناها (خد القيمة وحدّث الخاصية اللي بنفس الاسم)."
+        },
+        {
+         "line": "  String grade() {",
+         "explain": "دالة جوه الكلاس بترجع التقدير."
+        },
+        {
+         "line": "    if (score >= 90) return \"ممتاز\";",
+         "explain": "أول شرط: ممتاز."
+        },
+        {
+         "line": "    if (score >= 75) return \"جيد جدًا\";",
+         "explain": "الشرط التاني."
+        },
+        {
+         "line": "    if (score >= 50) return \"ناجح\";",
+         "explain": "الشرط التالت."
+        },
+        {
+         "line": "    return \"راسب\";",
+         "explain": "لو مفيش شرط اتحقق."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  void printInfo() {",
+         "explain": "دالة بتطبع المعلومات."
+        },
+        {
+         "line": "    print(\"$name: $score -> ${grade()}\");",
+         "explain": "بنستخدم الخصائص مباشرة جوه الكلاس، وبنستدعي grade()."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var s1 = Student(\"يوسف\", 88);",
+         "explain": "بنعمل كائن من الكلاس بالقيم دي. الكلمة Student هنا بتستدعي المنشئ."
+        },
+        {
+         "line": "  var s2 = Student(\"علي\", 45);",
+         "explain": "كائن تاني مستقل تمامًا."
+        },
+        {
+         "line": "  s1.printInfo();",
+         "explain": "بنستدعي دالة الكائن بنقطة."
+        },
+        {
+         "line": "  s2.printInfo();",
+         "explain": "دالة الكائن التاني."
+        },
+        {
+         "line": "  print(\"فرق الدرجات: ${s1.score - s2.score}\");",
+         "explain": "بنقرا خاصية من كل كائن ونطرح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف: 88 -> جيد جدًا\nعلي: 45 -> راسب\nفرق الدرجات: 43"
       },
       {
        "title": "قائمة كائنات",
        "language": "Dart",
        "code": "class Product {\n  String name;\n  double price;\n  int qty;\n\n  Product(this.name, this.price, this.qty);\n\n  double get total => price * qty;\n\n  @override\n  String toString() => \"$name x$qty = ${total.toStringAsFixed(2)}\";\n}\n\nvoid main() {\n  var cart = [\n    Product(\"كيبورد\", 250.0, 2),\n    Product(\"ماوس\", 120.5, 1),\n    Product(\"شاشة\", 1800.0, 1),\n  ];\n\n  for (var p in cart) {\n    print(p);\n  }\n  var sum = cart.map((p) => p.total).reduce((a, b) => a + b);\n  print(\"الإجمالي: ${sum.toStringAsFixed(2)} جنيه\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Product {",
+         "explain": "كلاس منتج."
+        },
+        {
+         "line": "  String name;",
+         "explain": "اسم المنتج."
+        },
+        {
+         "line": "  double price;",
+         "explain": "السعر، نوعه عشري."
+        },
+        {
+         "line": "  int qty;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "  Product(this.name, this.price, this.qty);",
+         "explain": "منشئ بثلاث قيم."
+        },
+        {
+         "line": "  double get total => price * qty;",
+         "explain": "get معناها (خاصية محسوبة): بتتحسب كل مرة تُقرأ، وبنستخدمها كأنها خاصية مش دالة."
+        },
+        {
+         "line": "  @override",
+         "explain": "التعليمة دي معناها (بستبدل دالة موجودة في الكلاس الأب Object)."
+        },
+        {
+         "line": "  String toString() => \"$name x$qty = ${total.toStringAsFixed(2)}\";",
+         "explain": "toString بتحدد شكل الكائن لما يتحول لنص، وده اللي print بيستخدمه."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var cart = [",
+         "explain": "قائمة سلة."
+        },
+        {
+         "line": "    Product(\"كيبورد\", 250.0, 2),",
+         "explain": "منتج أول."
+        },
+        {
+         "line": "    Product(\"ماوس\", 120.5, 1),",
+         "explain": "منتج تاني."
+        },
+        {
+         "line": "    Product(\"شاشة\", 1800.0, 1),",
+         "explain": "منتج تالت."
+        },
+        {
+         "line": "  ];",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "  for (var p in cart) {",
+         "explain": "بنلف على المنتجات."
+        },
+        {
+         "line": "    print(p);",
+         "explain": "print بتنادي toString تلقائيًا، فبتظهر السطر المنسق."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  var sum = cart.map((p) => p.total).reduce((a, b) => a + b);",
+         "explain": "بنحوّل كل منتج لإجماليه وبعدين نجمع."
+        },
+        {
+         "line": "  print(\"الإجمالي: ${sum.toStringAsFixed(2)} جنيه\");",
+         "explain": "بنطبع الإجمالي بمنزلتين عشريتين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nكيبورد x2 = 500.00\nماوس x1 = 120.50\nشاشة x1 = 1800.00\nالإجمالي: 2420.50 جنيه"
       }
      ],
@@ -2736,14 +4294,188 @@
        "title": "منشئ مسمى",
        "language": "Dart",
        "code": "class Point {\n  final double x;\n  final double y;\n\n  Point(this.x, this.y);\n  Point.zero() : x = 0, y = 0;\n  Point.fromList(List<double> p)\n      : x = p[0],\n        y = p[1];\n\n  double distanceTo(Point other) {\n    var dx = x - other.x;\n    var dy = y - other.y;\n    return (dx * dx + dy * dy) > 0 ? dx.abs() + dy.abs() : 0;\n  }\n\n  @override\n  String toString() => \"($x, $y)\";\n}\n\nvoid main() {\n  var a = Point(3, 4);\n  var b = Point.zero();\n  var c = Point.fromList([10, 20]);\n  print(\"a=$a b=$b c=$c\");\n  print(\"مسافة تقريبية: ${a.distanceTo(b)}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Point {",
+         "explain": "كلاس نقطة."
+        },
+        {
+         "line": "  final double x;",
+         "explain": "final معناها (القيمة تتعيّن مرة واحدة بس ومش تتغير بعد كده)."
+        },
+        {
+         "line": "  final double y;",
+         "explain": "الإحداثي التاني."
+        },
+        {
+         "line": "  Point(this.x, this.y);",
+         "explain": "المنشئ الأساسي."
+        },
+        {
+         "line": "  Point.zero() : x = 0, y = 0;",
+         "explain": "منشئ مسمّى: اسمه zero، والنقطتين : معناها (هعيّن القيم قبل جسم المنشئ)."
+        },
+        {
+         "line": "  Point.fromList(List<double> p)",
+         "explain": "منشئ مسمّى تاني بياخد قائمة."
+        },
+        {
+         "line": "      : x = p[0],",
+         "explain": "بناخد أول عنصر. السطر ده امتداد للمنشئ اللي فوقه."
+        },
+        {
+         "line": "        y = p[1];",
+         "explain": "بناخد العنصر التاني."
+        },
+        {
+         "line": "  double distanceTo(Point other) {",
+         "explain": "دالة بتاخد نقطة تانية."
+        },
+        {
+         "line": "    var dx = x - other.x;",
+         "explain": "الفرق في الإحداثي الأفقي."
+        },
+        {
+         "line": "    var dy = y - other.y;",
+         "explain": "الفرق في الإحداثي الرأسي."
+        },
+        {
+         "line": "    return (dx * dx + dy * dy) > 0 ? dx.abs() + dy.abs() : 0;",
+         "explain": "حساب تقريبي للمسافة (مجموع الفروق المطلقة) لتجنب دالة الجذر غير المتوفرة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() => \"($x, $y)\";",
+         "explain": "شكل النقطة كنص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var a = Point(3, 4);",
+         "explain": "بالمنشئ الأساسي."
+        },
+        {
+         "line": "  var b = Point.zero();",
+         "explain": "بالمنشئ المسمّى."
+        },
+        {
+         "line": "  var c = Point.fromList([10, 20]);",
+         "explain": "من قائمة."
+        },
+        {
+         "line": "  print(\"a=$a b=$b c=$c\");",
+         "explain": "بنطبع التلاتة."
+        },
+        {
+         "line": "  print(\"مسافة تقريبية: ${a.distanceTo(b)}\");",
+         "explain": "بنستدعي الدالة على a."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\na=(3.0, 4.0) b=(0.0, 0.0) c=(10.0, 20.0)\nمسافة تقريبية: 7.0"
       },
       {
        "title": "factory وrequired",
        "language": "Dart",
        "code": "class User {\n  final String name;\n  final int age;\n\n  const User({required this.name, required this.age});\n\n  factory User.guest() => const User(name: \"زائر\", age: 0);\n\n  factory User.fromMap(Map<String, dynamic> m) =>\n      User(name: m[\"name\"] as String, age: (m[\"age\"] as num).toInt());\n\n  bool get isGuest => age == 0;\n\n  @override\n  String toString() => isGuest ? \"زائر\" : \"$name ($age سنة)\";\n}\n\nvoid main() {\n  var u1 = User(name: \"يوسف\", age: 19);\n  var u2 = User.guest();\n  var u3 = User.fromMap({\"name\": \"منى\", \"age\": 22});\n  print(u1);\n  print(u2);\n  print(u3);\n  print(\"عندنا ${[u1, u2, u3].where((u) => !u.isGuest).length} مستخدم حقيقي\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class User {",
+         "explain": "كلاس مستخدم."
+        },
+        {
+         "line": "  final String name;",
+         "explain": "الاسم ثابت بعد الإنشاء."
+        },
+        {
+         "line": "  final int age;",
+         "explain": "العمر."
+        },
+        {
+         "line": "  const User({required this.name, required this.age});",
+         "explain": "const معناها (منشئ ثابت وقت الترجمة) وممكن معاه قيم مسمّاة إجبارية."
+        },
+        {
+         "line": "  factory User.guest() => const User(name: \"زائر\", age: 0);",
+         "explain": "factory معناها (دالة بترجع كائن، ومش لازم تعمل كائن جديد بالضرورة). هنا بترجع كائن ثابت."
+        },
+        {
+         "line": "  factory User.fromMap(Map<String, dynamic> m) =>",
+         "explain": "factory تانية بتبني المستخدم من Map. dynamic معناها (أي نوع)."
+        },
+        {
+         "line": "      User(name: m[\"name\"] as String, age: (m[\"age\"] as num).toInt());",
+         "explain": "بنحوّل القيم للنوع الصح قبل الاستخدام."
+        },
+        {
+         "line": "  bool get isGuest => age == 0;",
+         "explain": "خاصية محسوبة بتقول هل ده زائر."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() => isGuest ? \"زائر\" : \"$name ($age سنة)\";",
+         "explain": "الشكل بيتغير حسب الحالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var u1 = User(name: \"يوسف\", age: 19);",
+         "explain": "بالمنشئ الأساسي بالقيم المسمّاة."
+        },
+        {
+         "line": "  var u2 = User.guest();",
+         "explain": "بالـfactory."
+        },
+        {
+         "line": "  var u3 = User.fromMap({\"name\": \"منى\", \"age\": 22});",
+         "explain": "من Map."
+        },
+        {
+         "line": "  print(u1);",
+         "explain": "بنطبع كل واحد."
+        },
+        {
+         "line": "  print(u2);",
+         "explain": "التاني."
+        },
+        {
+         "line": "  print(u3);",
+         "explain": "التالت."
+        },
+        {
+         "line": "  print(\"عندنا ${[u1, u2, u3].where((u) => !u.isGuest).length} مستخدم حقيقي\");",
+         "explain": "بنفلتر غير الزوار ونعدهم: 2."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف (19 سنة)\nزائر\nمنى (22 سنة)\nعندنا 2 مستخدم حقيقي"
       }
      ],
@@ -2958,14 +4690,224 @@
        "title": "وراثة بسيطة",
        "language": "Dart",
        "code": "class Animal {\n  final String name;\n  Animal(this.name);\n\n  String sound() => \"...\";\n\n  void speak() => print(\"$name بيقول ${sound()}\");\n}\n\nclass Dog extends Animal {\n  Dog(super.name);\n\n  @override\n  String sound() => \"هوهو\";\n}\n\nclass Cat extends Animal {\n  Cat(super.name);\n\n  @override\n  String sound() => \"مياو\";\n}\n\nvoid main() {\n  var animals = [Dog(\"ريكس\"), Cat(\"لوسي\"), Animal(\"مجهول\")];\n  for (var a in animals) {\n    a.speak();\n  }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Animal {",
+         "explain": "الكلاس الأب."
+        },
+        {
+         "line": "  final String name;",
+         "explain": "اسم الحيوان."
+        },
+        {
+         "line": "  Animal(this.name);",
+         "explain": "منشئ الأب."
+        },
+        {
+         "line": "  String sound() => \"...\";",
+         "explain": "صوت افتراضي. الأبناء هيستبدلوه."
+        },
+        {
+         "line": "  void speak() => print(\"$name بيقول ${sound()}\");",
+         "explain": "دالة بتستخدم sound()، ولو الابن استبدلها بتتنفذ نسخة الابن."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الأب."
+        },
+        {
+         "line": "class Dog extends Animal {",
+         "explain": "extends معناها (بورث من). الكلاس ده بياخد كل خصائص وأساليب الأب."
+        },
+        {
+         "line": "  Dog(super.name);",
+         "explain": "super معناها (مرر القيمة لمنشئ الأب)."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل sound."
+        },
+        {
+         "line": "  String sound() => \"هوهو\";",
+         "explain": "صوت الكلب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Cat extends Animal {",
+         "explain": "ابن تاني."
+        },
+        {
+         "line": "  Cat(super.name);",
+         "explain": "بنمرر الاسم للأب."
+        },
+        {
+         "line": "  @override",
+         "explain": "استبدال."
+        },
+        {
+         "line": "  String sound() => \"مياو\";",
+         "explain": "صوت القطة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var animals = [Dog(\"ريكس\"), Cat(\"لوسي\"), Animal(\"مجهول\")];",
+         "explain": "قائمة نوعها Animal وفيها أبناء. ده اسمه تعدد الأشكال."
+        },
+        {
+         "line": "  for (var a in animals) {",
+         "explain": "بنلف عليها كلها."
+        },
+        {
+         "line": "    a.speak();",
+         "explain": "كل واحد بينفذ sound بتاعته."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nريكس بيقول هوهو\nلوسي بيقول مياو\nمجهول بيقول ..."
       },
       {
        "title": "abstract واشكال",
        "language": "Dart",
        "code": "abstract class Shape {\n  double area();\n  String get name;\n\n  @override\n  String toString() => \"$name بمساحة ${area().toStringAsFixed(2)}\";\n}\n\nclass Circle extends Shape {\n  final double r;\n  Circle(this.r);\n\n  @override\n  double area() => 3.14159 * r * r;\n\n  @override\n  String get name => \"دايرة\";\n}\n\nclass Rect extends Shape {\n  final double w, h;\n  Rect(this.w, this.h);\n\n  @override\n  double area() => w * h;\n\n  @override\n  String get name => \"مستطيل\";\n}\n\nvoid main() {\n  List<Shape> shapes = [Circle(2), Rect(3, 4)];\n  for (var s in shapes) {\n    print(s);\n  }\n  var total = shapes.map((s) => s.area()).reduce((a, b) => a + b);\n  print(\"مجموع المساحات: ${total.toStringAsFixed(2)}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "abstract class Shape {",
+         "explain": "abstract معناها (كلاس مش بيتعمل منه كائن مباشرة)، بيحدد العقد اللي الأبناء لازم ينفذوه."
+        },
+        {
+         "line": "  double area();",
+         "explain": "دالة مجردة: مفيش جسم، وكل ابن لازم ينفذها."
+        },
+        {
+         "line": "  String get name;",
+         "explain": "خاصية مجردة كمان."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() => \"$name بمساحة ${area().toStringAsFixed(2)}\";",
+         "explain": "شكل موحد بيستخدم الدالة المجردة، فأي شكل جديد بيشتغل تلقائيًا."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس المجرد."
+        },
+        {
+         "line": "class Circle extends Shape {",
+         "explain": "دايرة بترث من Shape."
+        },
+        {
+         "line": "  final double r;",
+         "explain": "نصف القطر."
+        },
+        {
+         "line": "  Circle(this.r);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  @override",
+         "explain": "لازم ننفذ area."
+        },
+        {
+         "line": "  double area() => 3.14159 * r * r;",
+         "explain": "مساحة الدايرة."
+        },
+        {
+         "line": "  @override",
+         "explain": "لازم ننفذ name."
+        },
+        {
+         "line": "  String get name => \"دايرة\";",
+         "explain": "الاسم العربي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدايرة."
+        },
+        {
+         "line": "class Rect extends Shape {",
+         "explain": "مستطيل."
+        },
+        {
+         "line": "  final double w, h;",
+         "explain": "العرض والارتفاع في سطر واحد."
+        },
+        {
+         "line": "  Rect(this.w, this.h);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  @override",
+         "explain": "تنفيذ area."
+        },
+        {
+         "line": "  double area() => w * h;",
+         "explain": "مساحة المستطيل."
+        },
+        {
+         "line": "  @override",
+         "explain": "تنفيذ name."
+        },
+        {
+         "line": "  String get name => \"مستطيل\";",
+         "explain": "الاسم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المستطيل."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  List<Shape> shapes = [Circle(2), Rect(3, 4)];",
+         "explain": "قائمة نوعها الشكل المجرد."
+        },
+        {
+         "line": "  for (var s in shapes) {",
+         "explain": "بنلف."
+        },
+        {
+         "line": "    print(s);",
+         "explain": "بيستخدم toString الموحدة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  var total = shapes.map((s) => s.area()).reduce((a, b) => a + b);",
+         "explain": "بنستدعي area على كل شكل."
+        },
+        {
+         "line": "  print(\"مجموع المساحات: ${total.toStringAsFixed(2)}\");",
+         "explain": "بنطبع المجموع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nدايرة بمساحة 12.57\nمستطيل بمساحة 12.00\nمجموع المساحات: 24.57"
       }
      ],
@@ -3205,14 +5147,172 @@
        "title": "mixin",
        "language": "Dart",
        "code": "mixin Timestamped {\n  String stamp() {\n    var now = DateTime(2026, 12, 5, 10, 30);\n    return \"${now.hour}:${now.minute.toString().padLeft(2, \"0\")}\";\n  }\n}\n\nmixin Loggable on Timestamped {\n  void log(String msg) => print(\"[${stamp()}] $msg\");\n}\n\nclass Order with Timestamped, Loggable {\n  final String item;\n  Order(this.item);\n\n  void place() => log(\"تم طلب $item\");\n}\n\nvoid main() {\n  var o = Order(\"كتاب Dart\");\n  o.place();\n  o.log(\"جاهز للتوصيل\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "mixin Timestamped {",
+         "explain": "mixin معناها (قطعة كود جاهزة تتضاف لأي كلاس). مش كلاس تتورث منه."
+        },
+        {
+         "line": "  String stamp() {",
+         "explain": "دالة بترجع الوقت كنص."
+        },
+        {
+         "line": "    var now = DateTime(2026, 12, 5, 10, 30);",
+         "explain": "تاريخ ثابت للمثال (السنة، الشهر، اليوم، الساعة، الدقيقة)."
+        },
+        {
+         "line": "    return \"${now.hour}:${now.minute.toString().padLeft(2, \"0\")}\";",
+         "explain": "padLeft(2, \"0\") بتضيف صفر على الشمال لو الرقم أقل من خانتين."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الـmixin."
+        },
+        {
+         "line": "mixin Loggable on Timestamped {",
+         "explain": "on Timestamped معناها (الـmixin ده ينفع بس على كلاس عنده Timestamped)."
+        },
+        {
+         "line": "  void log(String msg) => print(\"[${stamp()}] $msg\");",
+         "explain": "بنستخدم stamp جوه الـmixin، وده مسموح بسبب on."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الـmixin التاني."
+        },
+        {
+         "line": "class Order with Timestamped, Loggable {",
+         "explain": "with معناها (خد كل حاجة من الـmixins دي)."
+        },
+        {
+         "line": "  final String item;",
+         "explain": "اسم الصنف المطلوب."
+        },
+        {
+         "line": "  Order(this.item);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  void place() => log(\"تم طلب $item\");",
+         "explain": "بنستخدم log اللي جاية من الـmixin."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var o = Order(\"كتاب Dart\");",
+         "explain": "بنعمل طلب."
+        },
+        {
+         "line": "  o.place();",
+         "explain": "بننفذ الطلب."
+        },
+        {
+         "line": "  o.log(\"جاهز للتوصيل\");",
+         "explain": "log متاحة على الكائن."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n[10:30] تم طلب كتاب Dart\n[10:30] جاهز للتوصيل"
       },
       {
        "title": "implements",
        "language": "Dart",
        "code": "abstract class Repository {\n  Future<String> load();\n  void save(String data);\n}\n\nclass MemoryRepository implements Repository {\n  String _data = \"فاضي\";\n\n  @override\n  Future<String> load() async => _data;\n\n  @override\n  void save(String data) {\n    _data = data;\n    print(\"تم الحفظ: $data\");\n  }\n}\n\nFuture<void> main() async {\n  var repo = MemoryRepository();\n  print(\"قبل: ${await repo.load()}\");\n  repo.save(\"درس جديد\");\n  print(\"بعد: ${await repo.load()}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "abstract class Repository {",
+         "explain": "واجهة (interface) في شكل كلاس مجرد: بتحدد الدوال المطلوبة بس."
+        },
+        {
+         "line": "  Future<String> load();",
+         "explain": "Future معناها (قيمة هتجي في المستقبل). تحميل البيانات غالبًا بياخد وقت."
+        },
+        {
+         "line": "  void save(String data);",
+         "explain": "حفظ بيانات."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "class MemoryRepository implements Repository {",
+         "explain": "implements معناها (هلتزم بالواجهة دي وهنفذ كل دوالها)."
+        },
+        {
+         "line": "  String _data = \"فاضي\";",
+         "explain": "الشرطة السفلية في الأول معناها (خاص بالكلاس ده، مش بيتشال من بره)."
+        },
+        {
+         "line": "  @override",
+         "explain": "بننفذ load."
+        },
+        {
+         "line": "  Future<String> load() async => _data;",
+         "explain": "async معناها (الدالة دي بترجع Future)، فبنرجع القيمة و Dart بتغلفها."
+        },
+        {
+         "line": "  @override",
+         "explain": "بننفذ save."
+        },
+        {
+         "line": "  void save(String data) {",
+         "explain": "دالة الحفظ."
+        },
+        {
+         "line": "    _data = data;",
+         "explain": "بنحدّث القيمة."
+        },
+        {
+         "line": "    print(\"تم الحفظ: $data\");",
+         "explain": "بنطبع تأكيد."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main بقت async عشان نقدر نستخدم await جواها."
+        },
+        {
+         "line": "  var repo = MemoryRepository();",
+         "explain": "بنعمل نسخة."
+        },
+        {
+         "line": "  print(\"قبل: ${await repo.load()}\");",
+         "explain": "await معناها (استنى النتيجة وبعدين كمل)."
+        },
+        {
+         "line": "  repo.save(\"درس جديد\");",
+         "explain": "بنحفظ."
+        },
+        {
+         "line": "  print(\"بعد: ${await repo.load()}\");",
+         "explain": "بنقرا تاني. الناتج درس جديد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقبل: فاضي\nتم الحفظ: درس جديد\nبعد: درس جديد"
       }
      ],
@@ -3452,14 +5552,180 @@
        "title": "getter وsetter",
        "language": "Dart",
        "code": "class BankAccount {\n  final String owner;\n  double _balance;\n  static int accountsCount = 0;\n\n  BankAccount(this.owner, this._balance) {\n    accountsCount++;\n  }\n\n  double get balance => _balance;\n\n  set balance(double v) {\n    if (v < 0) {\n      print(\"مينفعش رصيد سالب\");\n      return;\n    }\n    _balance = v;\n  }\n\n  void deposit(double v) => balance = balance + v;\n}\n\nvoid main() {\n  var a = BankAccount(\"يوسف\", 500);\n  var b = BankAccount(\"منى\", 300);\n  a.deposit(250);\n  a.balance = -50;\n  print(\"${a.owner}: ${a.balance}\");\n  print(\"${b.owner}: ${b.balance}\");\n  print(\"عدد الحسابات: ${BankAccount.accountsCount}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class BankAccount {",
+         "explain": "كلاس حساب بنكي."
+        },
+        {
+         "line": "  final String owner;",
+         "explain": "صاحب الحساب، مايتغيرش."
+        },
+        {
+         "line": "  double _balance;",
+         "explain": "الرصيد. الشرطة السفلية معناها خاص بالكلاس."
+        },
+        {
+         "line": "  static int accountsCount = 0;",
+         "explain": "static معناها (بتاعة الكلاس نفسه، مش كل كائن لوحده)."
+        },
+        {
+         "line": "  BankAccount(this.owner, this._balance) {",
+         "explain": "منشئ بجسم."
+        },
+        {
+         "line": "    accountsCount++;",
+         "explain": "كل ما نعمل حساب بنزود العدّاد."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "  double get balance => _balance;",
+         "explain": "getter: بنقرا الرصيد كأنه خاصية، ومفيش تعديل مباشر."
+        },
+        {
+         "line": "  set balance(double v) {",
+         "explain": "setter: بيتنفذ لما نكتب a.balance = قيمة."
+        },
+        {
+         "line": "    if (v < 0) {",
+         "explain": "فحص: الرصيد مينفعش يكون سالب."
+        },
+        {
+         "line": "      print(\"مينفعش رصيد سالب\");",
+         "explain": "رسالة للمستخدم."
+        },
+        {
+         "line": "      return;",
+         "explain": "بنخرج من الـsetter من غير تعديل."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    _balance = v;",
+         "explain": "التعديل المسموح."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الـsetter."
+        },
+        {
+         "line": "  void deposit(double v) => balance = balance + v;",
+         "explain": "الإيداع بيستخدم الـsetter، فبيستفيد من الفحص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var a = BankAccount(\"يوسف\", 500);",
+         "explain": "حساب أول."
+        },
+        {
+         "line": "  var b = BankAccount(\"منى\", 300);",
+         "explain": "حساب تاني."
+        },
+        {
+         "line": "  a.deposit(250);",
+         "explain": "الرصيد بقى 750."
+        },
+        {
+         "line": "  a.balance = -50;",
+         "explain": "محاولة غلط: هتترفض برسالة."
+        },
+        {
+         "line": "  print(\"${a.owner}: ${a.balance}\");",
+         "explain": "بنطبع الرصيد الصح."
+        },
+        {
+         "line": "  print(\"${b.owner}: ${b.balance}\");",
+         "explain": "الحساب التاني مستقل: 300."
+        },
+        {
+         "line": "  print(\"عدد الحسابات: ${BankAccount.accountsCount}\");",
+         "explain": "بنقرا المتغير الثابت من اسم الكلاس: 2."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nمينفعش رصيد سالب\nيوسف: 750.0\nمنى: 300.0\nعدد الحسابات: 2"
       },
       {
        "title": "static وconst",
        "language": "Dart",
        "code": "class Units {\n  static const int minutesPerHour = 60;\n  static const double taxRate = 0.14;\n\n  static double withTax(double price) => price * (1 + taxRate);\n\n  static String formatMinutes(int total) {\n    var h = total ~/ minutesPerHour;\n    var m = total % minutesPerHour;\n    return \"${h}س ${m}د\";\n  }\n}\n\nvoid main() {\n  print(Units.formatMinutes(135));\n  print(\"سعر بعد الضريبة: ${Units.withTax(100).toStringAsFixed(2)}\");\n  print(\"ثابت: ${Units.minutesPerHour}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Units {",
+         "explain": "كلاس فيه أدوات ثابتة، مش محتاج كائن."
+        },
+        {
+         "line": "  static const int minutesPerHour = 60;",
+         "explain": "static const معناها (ثابت على مستوى الكلاس ومايتغيرش)."
+        },
+        {
+         "line": "  static const double taxRate = 0.14;",
+         "explain": "نسبة ضريبة ثابتة."
+        },
+        {
+         "line": "  static double withTax(double price) => price * (1 + taxRate);",
+         "explain": "دالة ثابتة بتحسب السعر بعد الضريبة."
+        },
+        {
+         "line": "  static String formatMinutes(int total) {",
+         "explain": "دالة ثابتة لتنسيق الدقائق."
+        },
+        {
+         "line": "    var h = total ~/ minutesPerHour;",
+         "explain": "~/ معناها (قسمة صحيحة بدون كسر): 2."
+        },
+        {
+         "line": "    var m = total % minutesPerHour;",
+         "explain": "% باقي القسمة: 15."
+        },
+        {
+         "line": "    return \"${h}س ${m}د\";",
+         "explain": "الناتج 2س 15د."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  print(Units.formatMinutes(135));",
+         "explain": "بنستدعي الدالة باسم الكلاس مباشرة."
+        },
+        {
+         "line": "  print(\"سعر بعد الضريبة: ${Units.withTax(100).toStringAsFixed(2)}\");",
+         "explain": "100 + 14% = 114.00."
+        },
+        {
+         "line": "  print(\"ثابت: ${Units.minutesPerHour}\");",
+         "explain": "بنقرا الثابت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n2س 15د\nسعر بعد الضريبة: 114.00\nثابت: 60"
       }
      ],
@@ -3679,14 +5945,152 @@
        "title": "صندوق عام",
        "language": "Dart",
        "code": "class Box<T> {\n  T value;\n  Box(this.value);\n\n  @override\n  String toString() => \"Box($value)\";\n}\n\nclass Pair<A, B> {\n  final A first;\n  final B second;\n  Pair(this.first, this.second);\n\n  @override\n  String toString() => \"($first, $second)\";\n}\n\nvoid main() {\n  print(Box<int>(5));\n  print(Box<String>(\"يوسف\"));\n  print(Pair<String, int>(\"العمر\", 19));\n\n  var nums = <int>[3, 1, 2];\n  nums.sort();\n  print(\"أرقام مرتبة: $nums\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Box<T> {",
+         "explain": "T حرف يعبر عن نوع غير محدد. ده اسمه generic: نفس الكود يشتغل مع أي نوع بأمان."
+        },
+        {
+         "line": "  T value;",
+         "explain": "القيمة نوعها T."
+        },
+        {
+         "line": "  Box(this.value);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() => \"Box($value)\";",
+         "explain": "الشكل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Pair<A, B> {",
+         "explain": "نوعين مختلفين في نفس الكلاس."
+        },
+        {
+         "line": "  final A first;",
+         "explain": "القيمة الأولى."
+        },
+        {
+         "line": "  final B second;",
+         "explain": "القيمة التانية."
+        },
+        {
+         "line": "  Pair(this.first, this.second);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  @override",
+         "explain": "استبدال."
+        },
+        {
+         "line": "  String toString() => \"($first, $second)\";",
+         "explain": "الشكل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  print(Box<int>(5));",
+         "explain": "بنحدد النوع int صريح."
+        },
+        {
+         "line": "  print(Box<String>(\"يوسف\"));",
+         "explain": "نفس الكلاس بنوع نص."
+        },
+        {
+         "line": "  print(Pair<String, int>(\"العمر\", 19));",
+         "explain": "زوج بنوعين مختلفين."
+        },
+        {
+         "line": "  var nums = <int>[3, 1, 2];",
+         "explain": "قائمة بنوع محدد. <int> قبل القائمة معناها (العناصر كلها أعداد صحيحة)."
+        },
+        {
+         "line": "  nums.sort();",
+         "explain": "ترتيب."
+        },
+        {
+         "line": "  print(\"أرقام مرتبة: $nums\");",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nBox(5)\nBox(يوسف)\n(العمر, 19)\nأرقام مرتبة: [1, 2, 3]"
       },
       {
        "title": "extensions",
        "language": "Dart",
        "code": "extension TextTools on String {\n  String get cleaned => trim().replaceAll(RegExp(r\"\\s+\"), \" \");\n\n  bool get isEmail => contains(\"@\") && contains(\".\");\n\n  String get short => length <= 10 ? this : \"${substring(0, 10)}...\";\n\n  int get words => cleaned.isEmpty ? 0 : cleaned.split(\" \").length;\n}\n\nvoid main() {\n  var s = \"   يوسف    يحب   Dart  \";\n  print(\"نظيف: ${s.cleaned}\");\n  print(\"كلمات: ${s.words}\");\n  print(\"إيميل؟ ${\"a@b.com\".isEmail}\");\n  print(\"مختصر: ${\"هذا نص طويل جدًا للعرض\".short}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "extension TextTools on String {",
+         "explain": "extension معناها (نضيف دوال لنوع موجود من غير ما نعدله). هنا بنضيف للسلسلة النصية."
+        },
+        {
+         "line": "  String get cleaned => trim().replaceAll(RegExp(r\"\\s+\"), \" \");",
+         "explain": "RegExp(r\"\\s+\") نمط بيمثل أي مسافة متكررة، فبنستبدلها بمسافة واحدة. حرف r معناه (نص خام) عشان الشرطة العكسية تفضل زي ما هي."
+        },
+        {
+         "line": "  bool get isEmail => contains(\"@\") && contains(\".\");",
+         "explain": "فحص بسيط: فيها @ ونقطة."
+        },
+        {
+         "line": "  String get short => length <= 10 ? this : \"${substring(0, 10)}...\";",
+         "explain": "this معناها (النص نفسه). لو طويل بناخد أول 10 حروف ونضيف نقاط."
+        },
+        {
+         "line": "  int get words => cleaned.isEmpty ? 0 : cleaned.split(\" \").length;",
+         "explain": "isEmpty بتسأل هل النص فاضي. بنقسم على المسافات ونعد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الامتداد."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var s = \"   يوسف    يحب   Dart  \";",
+         "explain": "نص فيه مسافات زيادة."
+        },
+        {
+         "line": "  print(\"نظيف: ${s.cleaned}\");",
+         "explain": "بنستخدم الخاصية الجديدة كأنها جزء من String."
+        },
+        {
+         "line": "  print(\"كلمات: ${s.words}\");",
+         "explain": "عدد الكلمات."
+        },
+        {
+         "line": "  print(\"إيميل؟ ${\"a@b.com\".isEmail}\");",
+         "explain": "بنستخدم الخاصية على نص حرفي مباشرة."
+        },
+        {
+         "line": "  print(\"مختصر: ${\"هذا نص طويل جدًا للعرض\".short}\");",
+         "explain": "بناخد أول 10 حروف ونضيف نقاط."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nنظيف: يوسف يحب Dart\nكلمات: 3\nإيميل؟ true\nمختصر: هذا نص طوي..."
       }
      ],
@@ -3937,14 +6341,112 @@
        "title": "مؤقت وawait",
        "language": "Dart",
        "code": "Future<String> fetchUser(int id) async {\n  await Future.delayed(Duration(milliseconds: 100));\n  return \"مستخدم رقم $id\";\n}\n\nFuture<void> main() async {\n  print(\"قبل الطلب\");\n  var name = await fetchUser(7);\n  print(\"بعد الطلب: $name\");\n\n  var tasks = [fetchUser(1), fetchUser(2), fetchUser(3)];\n  var all = await Future.wait(tasks);\n  print(\"كله مع بعض: $all\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "Future<String> fetchUser(int id) async {",
+         "explain": "Future<String> معناها (هيرجع نص بعدين). async معناها (الدالة دي بتشتغل بشكل غير متزامن)."
+        },
+        {
+         "line": "  await Future.delayed(Duration(milliseconds: 100));",
+         "explain": "Future.delayed بتمثل انتظار. await معناها (استنى المدة دي وبعدين كمل) من غير ما البرنامج يتجمد."
+        },
+        {
+         "line": "  return \"مستخدم رقم $id\";",
+         "explain": "بعد الانتظار بنرجع النتيجة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main لازم تكون async عشان نستخدم await جواها."
+        },
+        {
+         "line": "  print(\"قبل الطلب\");",
+         "explain": "بيتنفذ فورًا."
+        },
+        {
+         "line": "  var name = await fetchUser(7);",
+         "explain": "بنستنى النتيجة وبعدين نكمل."
+        },
+        {
+         "line": "  print(\"بعد الطلب: $name\");",
+         "explain": "بيتنفذ بعد ما الطلب يخلص."
+        },
+        {
+         "line": "  var tasks = [fetchUser(1), fetchUser(2), fetchUser(3)];",
+         "explain": "بنبدأ التلات طلبات مع بعض، وكل واحد بيرجع Future."
+        },
+        {
+         "line": "  var all = await Future.wait(tasks);",
+         "explain": "Future.wait بتستنى كل الـFutures وترجع قائمة نتايج. أسرع من إننا نستنى كل واحد لوحده."
+        },
+        {
+         "line": "  print(\"كله مع بعض: $all\");",
+         "explain": "بنطبع القائمة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقبل الطلب\nبعد الطلب: مستخدم رقم 7\nكله مع بعض: [مستخدم رقم 1, مستخدم رقم 2, مستخدم رقم 3]"
       },
       {
        "title": "ترتيب التنفيذ",
        "language": "Dart",
        "code": "Future<int> step(String name, int ms) async {\n  print(\"بدأ $name\");\n  await Future.delayed(Duration(milliseconds: ms));\n  print(\"خلص $name\");\n  return ms;\n}\n\nFuture<void> main() async {\n  var a = step(\"أ\", 60);\n  var b = step(\"ب\", 20);\n  var total = await a + await b;\n  print(\"مجموع المدد: $total\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "Future<int> step(String name, int ms) async {",
+         "explain": "دالة بتاخد اسم ومدة وترجع عدد."
+        },
+        {
+         "line": "  print(\"بدأ $name\");",
+         "explain": "بنطبع البداية فورًا."
+        },
+        {
+         "line": "  await Future.delayed(Duration(milliseconds: ms));",
+         "explain": "بنستنى المدة."
+        },
+        {
+         "line": "  print(\"خلص $name\");",
+         "explain": "بنطبع بعد الانتظار."
+        },
+        {
+         "line": "  return ms;",
+         "explain": "بنرجع المدة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main غير متزامنة."
+        },
+        {
+         "line": "  var a = step(\"أ\", 60);",
+         "explain": "بنبدأ الأول من غير await، فالتنفيذ بيكمل على طول."
+        },
+        {
+         "line": "  var b = step(\"ب\", 20);",
+         "explain": "بنبدأ التاني كمان. الاتنين شغالين مع بعض."
+        },
+        {
+         "line": "  var total = await a + await b;",
+         "explain": "بنستنى النتيجتين ونجمع."
+        },
+        {
+         "line": "  print(\"مجموع المدد: $total\");",
+         "explain": "الناتج 80."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nبدأ أ\nبدأ ب\nخلص ب\nخلص أ\nمجموع المدد: 80"
       }
      ],
@@ -4133,14 +6635,164 @@
        "title": "try/catch",
        "language": "Dart",
        "code": "int parseAge(String text) {\n  try {\n    var age = int.parse(text);\n    if (age < 0) throw FormatException(\"عمر سالب\");\n    return age;\n  } on FormatException catch (e) {\n    print(\"قيمة غلط: ${e.message}\");\n    return -1;\n  } finally {\n    print(\"خلصنا المحاولة\");\n  }\n}\n\nvoid main() {\n  print(parseAge(\"19\"));\n  print(parseAge(\"abc\"));\n  print(parseAge(\"-5\"));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "int parseAge(String text) {",
+         "explain": "دالة بتحول نص لعدد."
+        },
+        {
+         "line": "  try {",
+         "explain": "try معناها (جرّب الكود ده)."
+        },
+        {
+         "line": "    var age = int.parse(text);",
+         "explain": "int.parse بتحول النص لعدد، ولو النص مش رقم بترمي خطأ."
+        },
+        {
+         "line": "    if (age < 0) throw FormatException(\"عمر سالب\");",
+         "explain": "throw معناها (ارمي خطأ) بنفسنا لو القيمة غلط منطقيًا."
+        },
+        {
+         "line": "    return age;",
+         "explain": "لو كله تمام بنرجع القيمة."
+        },
+        {
+         "line": "  } on FormatException catch (e) {",
+         "explain": "on بتحدد نوع الخطأ اللي بنمسكه، و catch (e) بتحط الخطأ في متغير عشان نقرا منه."
+        },
+        {
+         "line": "    print(\"قيمة غلط: ${e.message}\");",
+         "explain": "message رسالة الخطأ."
+        },
+        {
+         "line": "    return -1;",
+         "explain": "قيمة بديلة بدل ما البرنامج يقف."
+        },
+        {
+         "line": "  } finally {",
+         "explain": "finally بيتنفذ في كل الحالات، نجح أو فشل."
+        },
+        {
+         "line": "    print(\"خلصنا المحاولة\");",
+         "explain": "تنظيف أو تسجيل."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا finally."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  print(parseAge(\"19\"));",
+         "explain": "حالة صحيحة: 19."
+        },
+        {
+         "line": "  print(parseAge(\"abc\"));",
+         "explain": "حالة غلط: بنرجع -1."
+        },
+        {
+         "line": "  print(parseAge(\"-5\"));",
+         "explain": "سالب: بنرمي الخطأ ونمسكه ونرجع -1."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nخلصنا المحاولة\n19\nقيمة غلط: Invalid radix-10 number\nخلصنا المحاولة\n-1\nقيمة غلط: عمر سالب\nخلصنا المحاولة\n-1"
       },
       {
        "title": "قسمة آمنة",
        "language": "Dart",
        "code": "class Calculator {\n  static double divide(double a, double b) {\n    if (b == 0) {\n      throw Exception(\"مينفعش القسمة على صفر\");\n    }\n    return a / b;\n  }\n}\n\nvoid main() {\n  var cases = <List<double>>[[10, 2], [5, 0], [9, 3]];\n  for (var c in cases) {\n    try {\n      var r = Calculator.divide(c[0], c[1]);\n      print(\"${c[0]} / ${c[1]} = $r\");\n    } catch (e) {\n      print(\"خطأ: $e\");\n    }\n  }\n  print(\"البرنامج كمل عادي\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Calculator {",
+         "explain": "كلاس حاسبة."
+        },
+        {
+         "line": "  static double divide(double a, double b) {",
+         "explain": "دالة ثابتة للقسمة."
+        },
+        {
+         "line": "    if (b == 0) {",
+         "explain": "فحص قبل القسمة."
+        },
+        {
+         "line": "      throw Exception(\"مينفعش القسمة على صفر\");",
+         "explain": "Exception نوع عام للأخطاء. لو ممسكناهوش البرنامج هيقف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "    return a / b;",
+         "explain": "القسمة العادية."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var cases = <List<double>>[[10, 2], [5, 0], [9, 3]];",
+         "explain": "قائمة من قوائم أرقام: كل عنصر زوج (بسط، مقام)."
+        },
+        {
+         "line": "  for (var c in cases) {",
+         "explain": "بنلف على الحالات."
+        },
+        {
+         "line": "    try {",
+         "explain": "بنحاول."
+        },
+        {
+         "line": "      var r = Calculator.divide(c[0], c[1]);",
+         "explain": "بننادي الدالة."
+        },
+        {
+         "line": "      print(\"${c[0]} / ${c[1]} = $r\");",
+         "explain": "لو نجح بنطبع الناتج."
+        },
+        {
+         "line": "    } catch (e) {",
+         "explain": "catch من غير on بتمسك أي نوع خطأ."
+        },
+        {
+         "line": "      print(\"خطأ: $e\");",
+         "explain": "بنطبع الخطأ بدل ما البرنامج يقف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(\"البرنامج كمل عادي\");",
+         "explain": "بنثبت إن الخطأ في حالة واحدة مابقاش يوقف باقي البرنامج."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n10.0 / 2.0 = 5.0\nخطأ: Exception: مينفعش القسمة على صفر\n9.0 / 3.0 = 3.0\nالبرنامج كمل عادي"
       }
      ],
@@ -4308,6 +6960,11 @@
        "term": "var",
        "read": "فَار",
        "meaning": "اختصار variable، معناها: متغير."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
       }
      ]
     },
@@ -4359,14 +7016,180 @@
        "title": "تشفير وفك",
        "language": "Dart",
        "code": "import \"dart:convert\";\n\nvoid main() {\n  var data = {\n    \"name\": \"يوسف\",\n    \"age\": 19,\n    \"skills\": [\"Dart\", \"Flutter\"],\n    \"active\": true,\n  };\n\n  var text = jsonEncode(data);\n  print(\"النص: $text\");\n  print(\"طوله: ${text.length}\");\n\n  var back = jsonDecode(text) as Map<String, dynamic>;\n  print(\"الاسم: ${back[\"name\"]}\");\n  print(\"المهارات: ${back[\"skills\"]}\");\n  print(\"عدد المهارات: ${(back[\"skills\"] as List).length}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "import \"dart:convert\";",
+         "explain": "بنستورد مكتبة التحويل عشان jsonEncode و jsonDecode."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var data = {",
+         "explain": "Map فيه بيانات."
+        },
+        {
+         "line": "    \"name\": \"يوسف\",",
+         "explain": "نص."
+        },
+        {
+         "line": "    \"age\": 19,",
+         "explain": "عدد."
+        },
+        {
+         "line": "    \"skills\": [\"Dart\", \"Flutter\"],",
+         "explain": "قائمة جوه الـMap."
+        },
+        {
+         "line": "    \"active\": true,",
+         "explain": "قيمة منطقية."
+        },
+        {
+         "line": "  };",
+         "explain": "قفلنا الـMap."
+        },
+        {
+         "line": "  var text = jsonEncode(data);",
+         "explain": "jsonEncode بتحول البيانات لنص JSON ممكن نخزنه أو نبعته."
+        },
+        {
+         "line": "  print(\"النص: $text\");",
+         "explain": "بنشوف الشكل."
+        },
+        {
+         "line": "  print(\"طوله: ${text.length}\");",
+         "explain": "طول النص."
+        },
+        {
+         "line": "  var back = jsonDecode(text) as Map<String, dynamic>;",
+         "explain": "jsonDecode بترجع الكائن، و as بتحوله للنوع المطلوب."
+        },
+        {
+         "line": "  print(\"الاسم: ${back[\"name\"]}\");",
+         "explain": "بنقرا القيمة."
+        },
+        {
+         "line": "  print(\"المهارات: ${back[\"skills\"]}\");",
+         "explain": "القائمة رجعت زي ما هي."
+        },
+        {
+         "line": "  print(\"عدد المهارات: ${(back[\"skills\"] as List).length}\");",
+         "explain": "بعد فك التشفير القيم بتبقى dynamic، فبنحولها لـList عشان نقدر نستخدم length."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالنص: {\"name\":\"يوسف\",\"age\":19,\"skills\":[\"Dart\",\"Flutter\"],\"active\":true}\nطوله: 66\nالاسم: يوسف\nالمهارات: [Dart, Flutter]\nعدد المهارات: 2"
       },
       {
        "title": "كلاس من JSON",
        "language": "Dart",
        "code": "import \"dart:convert\";\n\nclass Lesson {\n  final String title;\n  final int minutes;\n\n  Lesson(this.title, this.minutes);\n\n  factory Lesson.fromJson(Map<String, dynamic> m) =>\n      Lesson(m[\"title\"] as String, (m[\"minutes\"] as num).toInt());\n\n  Map<String, dynamic> toJson() => {\"title\": title, \"minutes\": minutes};\n\n  @override\n  String toString() => \"$title ($minutes د)\";\n}\n\nvoid main() {\n  var raw = \"\"\"[\n    {\"title\": \"المتغيرات\", \"minutes\": 25},\n    {\"title\": \"الدوال\", \"minutes\": 30}\n  ]\"\"\";\n\n  var list = (jsonDecode(raw) as List)\n      .map((e) => Lesson.fromJson(e as Map<String, dynamic>))\n      .toList();\n\n  for (var l in list) {\n    print(l);\n  }\n  print(\"إجمالي الدقائق: ${list.map((l) => l.minutes).reduce((a, b) => a + b)}\");\n  print(\"رجوع لـJSON: ${jsonEncode(list.map((l) => l.toJson()).toList())}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "import \"dart:convert\";",
+         "explain": "بنستورد مكتبة JSON."
+        },
+        {
+         "line": "class Lesson {",
+         "explain": "كلاس درس."
+        },
+        {
+         "line": "  final String title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "  final int minutes;",
+         "explain": "المدة بالدقايق."
+        },
+        {
+         "line": "  Lesson(this.title, this.minutes);",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "  factory Lesson.fromJson(Map<String, dynamic> m) =>",
+         "explain": "factory بتبني الدرس من Map جاية من JSON."
+        },
+        {
+         "line": "      Lesson(m[\"title\"] as String, (m[\"minutes\"] as num).toInt());",
+         "explain": "بنحوّل القيم للنوع الصح، و num بتقبل int أو double."
+        },
+        {
+         "line": "  Map<String, dynamic> toJson() => {\"title\": title, \"minutes\": minutes};",
+         "explain": "الدالة العكسية: من الكائن لـMap."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() => \"$title ($minutes د)\";",
+         "explain": "الشكل اللي هيظهر في print."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var raw = \"\"\"[",
+         "explain": "نص JSON متعدد الأسطر. تلات علامات تنصيص معناها نص طويل بيحافظ على السطور."
+        },
+        {
+         "line": "    {\"title\": \"المتغيرات\", \"minutes\": 25},",
+         "explain": "درس أول."
+        },
+        {
+         "line": "    {\"title\": \"الدوال\", \"minutes\": 30}",
+         "explain": "درس تاني."
+        },
+        {
+         "line": "  ]\"\"\";",
+         "explain": "قفلنا النص، وبعدين ; عشان نهاية التعيين."
+        },
+        {
+         "line": "  var list = (jsonDecode(raw) as List)",
+         "explain": "بنفك النص لقائمة."
+        },
+        {
+         "line": "      .map((e) => Lesson.fromJson(e as Map<String, dynamic>))",
+         "explain": "بنحوّل كل عنصر لكائن Lesson."
+        },
+        {
+         "line": "      .toList();",
+         "explain": "بنحول الناتج لقائمة."
+        },
+        {
+         "line": "  for (var l in list) {",
+         "explain": "بنلف على الدروس."
+        },
+        {
+         "line": "    print(l);",
+         "explain": "بيستخدم toString."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(\"إجمالي الدقائق: ${list.map((l) => l.minutes).reduce((a, b) => a + b)}\");",
+         "explain": "بناخد الدقايق ونجمعها: 55."
+        },
+        {
+         "line": "  print(\"رجوع لـJSON: ${jsonEncode(list.map((l) => l.toJson()).toList())}\");",
+         "explain": "بنحول الكائنات لـMaps وبعدين لـJSON. ده اللي بيحصل لما نحفظ التقدم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمتغيرات (25 د)\nالدوال (30 د)\nإجمالي الدقائق: 55\nرجوع لـJSON: [{\"title\":\"المتغيرات\",\"minutes\":25},{\"title\":\"الدوال\",\"minutes\":30}]"
       }
      ],
@@ -4449,6 +7272,11 @@
        "term": "as",
        "read": "آز",
        "meaning": "معناها: باسم/كـ. بتدّي اسم مختصر."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "double",
@@ -4591,14 +7419,140 @@
        "title": "ستريم بسيط",
        "language": "Dart",
        "code": "Stream<int> countDown(int from) async* {\n  for (var i = from; i > 0; i--) {\n    await Future.delayed(Duration(milliseconds: 10));\n    yield i;\n  }\n}\n\nFuture<void> main() async {\n  await for (var n in countDown(3)) {\n    print(\"العداد: $n\");\n  }\n  print(\"خلص\");\n\n  var total = await countDown(5).reduce((a, b) => a + b);\n  print(\"مجموع العد التنازلي: $total\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "Stream<int> countDown(int from) async* {",
+         "explain": "Stream معناها (سلسلة قيم بتيجي واحدة ورا التانية). async* معناها (الدالة دي بتطلع قيم بـyield)."
+        },
+        {
+         "line": "  for (var i = from; i > 0; i--) {",
+         "explain": "بنعد تنازلي من الرقم اللي جاي."
+        },
+        {
+         "line": "    await Future.delayed(Duration(milliseconds: 10));",
+         "explain": "بنستنى شوية بين كل قيمة."
+        },
+        {
+         "line": "    yield i;",
+         "explain": "yield معناها (طلّع القيمة دي للمستمع) وكمّل."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main غير متزامنة."
+        },
+        {
+         "line": "  await for (var n in countDown(3)) {",
+         "explain": "await for معناها (لف على القيم دي كل ما توصل)."
+        },
+        {
+         "line": "    print(\"العداد: $n\");",
+         "explain": "بنطبع كل قيمة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(\"خلص\");",
+         "explain": "بتتنفذ بعد ما الستريم يخلص."
+        },
+        {
+         "line": "  var total = await countDown(5).reduce((a, b) => a + b);",
+         "explain": "reduce على ستريم بترجع Future بالمجموع."
+        },
+        {
+         "line": "  print(\"مجموع العد التنازلي: $total\");",
+         "explain": "5+4+3+2+1 = 15."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالعداد: 3\nالعداد: 2\nالعداد: 1\nخلص\nمجموع العد التنازلي: 15"
       },
       {
        "title": "listen وتجميع",
        "language": "Dart",
        "code": "Future<void> main() async {\n  var values = Stream.fromIterable([10, 20, 30, 40]);\n  var doubled = values.map((v) => v * 2);\n\n  await for (var v in doubled) {\n    print(\"قيمة: $v\");\n  }\n\n  var seen = <String>[];\n  Stream.fromIterable([\"أ\", \"ب\", \"ج\"]).listen(\n    (v) {\n      seen.add(v);\n      print(\"حرف: $v\");\n    },\n    onDone: () => print(\"الستريم خلص\"),\n  );\n  await Future.delayed(Duration(milliseconds: 50));\n  print(\"الحروف اللي وصلت: $seen\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main غير متزامنة."
+        },
+        {
+         "line": "  var values = Stream.fromIterable([10, 20, 30, 40]);",
+         "explain": "بنعمل ستريم من قائمة موجودة."
+        },
+        {
+         "line": "  var doubled = values.map((v) => v * 2);",
+         "explain": "map على ستريم بترجع ستريم جديد، مش بتشتغل إلا لما حد يسمع."
+        },
+        {
+         "line": "  await for (var v in doubled) {",
+         "explain": "بنلف على القيم المضاعفة."
+        },
+        {
+         "line": "    print(\"قيمة: $v\");",
+         "explain": "بنطبعها."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  var seen = <String>[];",
+         "explain": "قائمة فاضية بنجمع فيها."
+        },
+        {
+         "line": "  Stream.fromIterable([\"أ\", \"ب\", \"ج\"]).listen(",
+         "explain": "listen معناها (اسمّع على الستريم). بترجع فورًا وبتكمل شغل في الخلفية."
+        },
+        {
+         "line": "    (v) {",
+         "explain": "الدالة اللي بتتنفذ مع كل قيمة."
+        },
+        {
+         "line": "      seen.add(v);",
+         "explain": "بنضيف للحروف."
+        },
+        {
+         "line": "      print(\"حرف: $v\");",
+         "explain": "بنطبع الحرف."
+        },
+        {
+         "line": "    },",
+         "explain": "قفلنا دالة الاستقبال."
+        },
+        {
+         "line": "    onDone: () => print(\"الستريم خلص\"),",
+         "explain": "onDone بتتنفذ لما الستريم يخلص."
+        },
+        {
+         "line": "  );",
+         "explain": "قفلنا listen."
+        },
+        {
+         "line": "  await Future.delayed(Duration(milliseconds: 50));",
+         "explain": "بنستنى شوية عشان الستريم يخلص قبل ما نطبع. من غير الانتظار ده القائمة ممكن تكون فاضية."
+        },
+        {
+         "line": "  print(\"الحروف اللي وصلت: $seen\");",
+         "explain": "بنطبع الحروف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nقيمة: 20\nقيمة: 40\nقيمة: 60\nقيمة: 80\nحرف: أ\nحرف: ب\nحرف: ج\nالستريم خلص\nالحروف اللي وصلت: [أ, ب, ج]"
       }
      ],
@@ -4817,14 +7771,280 @@
        "title": "عداد زي Flutter",
        "language": "Dart",
        "code": "class CounterState {\n  int count = 0;\n  final List<String> log = [];\n\n  void increment() => setState(() {\n        count++;\n        log.add(\"زيادة: $count\");\n      });\n\n  void reset() => setState(() {\n        count = 0;\n        log.add(\"تصفير\");\n      });\n\n  void setState(void Function() change) {\n    change();\n    build();\n  }\n\n  void build() {\n    print(\"── الواجهة ──\");\n    print(\"العداد: $count\");\n    print(\"زر: ${count == 0 ? \"ابدأ\" : \"زوّد\"}\");\n  }\n}\n\nvoid main() {\n  var s = CounterState();\n  s.build();\n  s.increment();\n  s.increment();\n  s.reset();\n  print(\"السجل: ${s.log}\");\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class CounterState {",
+         "explain": "كلاس بيمثل حالة الواجهة. ده نفس أسلوب Flutter بالظبط."
+        },
+        {
+         "line": "  int count = 0;",
+         "explain": "القيمة اللي الواجهة بتعرضها."
+        },
+        {
+         "line": "  final List<String> log = [];",
+         "explain": "سجل التغييرات."
+        },
+        {
+         "line": "  void increment() => setState(() {",
+         "explain": "بنغيّر الحالة جوه setState. الدالة (() { ... }) دي دالة مجهولة بتتنفذ فورًا."
+        },
+        {
+         "line": "        count++;",
+         "explain": "بنزود العداد."
+        },
+        {
+         "line": "        log.add(\"زيادة: $count\");",
+         "explain": "بنسجل."
+        },
+        {
+         "line": "      });",
+         "explain": "قفلنا setState."
+        },
+        {
+         "line": "  void reset() => setState(() {",
+         "explain": "إعادة تعيين برضه جوه setState."
+        },
+        {
+         "line": "        count = 0;",
+         "explain": "بنصفّر."
+        },
+        {
+         "line": "        log.add(\"تصفير\");",
+         "explain": "بنسجل."
+        },
+        {
+         "line": "      });",
+         "explain": "قفلنا setState."
+        },
+        {
+         "line": "  void setState(void Function() change) {",
+         "explain": "setState بتاخد دالة. void Function() معناها (دالة بتاخد لاشيء وبترجع لاشيء)."
+        },
+        {
+         "line": "    change();",
+         "explain": "بننفذ التغيير."
+        },
+        {
+         "line": "    build();",
+         "explain": "وبعدين بنعيد بناء الواجهة. القاعدة دي هي جوهر Flutter."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  void build() {",
+         "explain": "بناء الواجهة: في Flutter دي بترجع Widgets، وهنا بنطبع بدلها."
+        },
+        {
+         "line": "    print(\"── الواجهة ──\");",
+         "explain": "عنوان."
+        },
+        {
+         "line": "    print(\"العداد: $count\");",
+         "explain": "القيمة الحالية."
+        },
+        {
+         "line": "    print(\"زر: ${count == 0 ? \"ابدأ\" : \"زوّد\"}\");",
+         "explain": "نص الزر بيتغير حسب الحالة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا build."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var s = CounterState();",
+         "explain": "بنعمل الحالة."
+        },
+        {
+         "line": "  s.build();",
+         "explain": "أول رسم للواجهة."
+        },
+        {
+         "line": "  s.increment();",
+         "explain": "زيادة: بيعيد الرسم."
+        },
+        {
+         "line": "  s.increment();",
+         "explain": "زيادة تانية."
+        },
+        {
+         "line": "  s.reset();",
+         "explain": "تصفير."
+        },
+        {
+         "line": "  print(\"السجل: ${s.log}\");",
+         "explain": "بنشوف السجل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n── الواجهة ──\nالعداد: 0\nزر: ابدأ\n── الواجهة ──\nالعداد: 1\nزر: زوّد\n── الواجهة ──\nالعداد: 2\nزر: زوّد\n── الواجهة ──\nالعداد: 0\nزر: ابدأ\nالسجل: [زيادة: 1, زيادة: 2, تصفير]"
       },
       {
        "title": "قائمة مهام بواجهة",
        "language": "Dart",
        "code": "class Task {\n  final String title;\n  bool done;\n  Task(this.title, {this.done = false});\n}\n\nclass TaskPage {\n  final List<Task> tasks = [];\n  String filter = \"الكل\";\n\n  void add(String title) {\n    tasks.add(Task(title));\n    build();\n  }\n\n  void toggle(int i) {\n    tasks[i].done = !tasks[i].done;\n    build();\n  }\n\n  List<Task> get visible {\n    if (filter == \"متبقي\") return tasks.where((t) => !t.done).toList();\n    if (filter == \"خلصان\") return tasks.where((t) => t.done).toList();\n    return tasks;\n  }\n\n  void build() {\n    print(\"── المهام ($filter) ──\");\n    for (var t in visible) {\n      print(\"${t.done ? \"[x]\" : \"[ ]\"} ${t.title}\");\n    }\n    print(\"متبقي: ${tasks.where((t) => !t.done).length} من ${tasks.length}\");\n  }\n}\n\nvoid main() {\n  var page = TaskPage();\n  page.add(\"مراجعة Dart\");\n  page.add(\"تمرين Flutter\");\n  page.toggle(0);\n  page.filter = \"متبقي\";\n  page.build();\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "class Task {",
+         "explain": "موديل المهمة."
+        },
+        {
+         "line": "  final String title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "  bool done;",
+         "explain": "معلومة متغيرة: خلصت ولا لأ."
+        },
+        {
+         "line": "  Task(this.title, {this.done = false});",
+         "explain": "قيمة افتراضية false. القوس المعقوف معناها (بارامتر مسمّى اختياري)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الموديل."
+        },
+        {
+         "line": "class TaskPage {",
+         "explain": "كلاس بيمثل شاشة."
+        },
+        {
+         "line": "  final List<Task> tasks = [];",
+         "explain": "قائمة المهام."
+        },
+        {
+         "line": "  String filter = \"الكل\";",
+         "explain": "الفلتر الحالي."
+        },
+        {
+         "line": "  void add(String title) {",
+         "explain": "إضافة مهمة."
+        },
+        {
+         "line": "    tasks.add(Task(title));",
+         "explain": "بنضيف."
+        },
+        {
+         "line": "    build();",
+         "explain": "بنعيد رسم الشاشة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  void toggle(int i) {",
+         "explain": "تبديل حالة المهمة بفهرسها."
+        },
+        {
+         "line": "    tasks[i].done = !tasks[i].done;",
+         "explain": "! معناها النفي: لو صح تبقى غلط والعكس."
+        },
+        {
+         "line": "    build();",
+         "explain": "رسم تاني."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  List<Task> get visible {",
+         "explain": "خاصية محسوبة بترجع المهام المعروضة."
+        },
+        {
+         "line": "    if (filter == \"متبقي\") return tasks.where((t) => !t.done).toList();",
+         "explain": "غير المكتملة بس."
+        },
+        {
+         "line": "    if (filter == \"خلصان\") return tasks.where((t) => t.done).toList();",
+         "explain": "المكتملة بس."
+        },
+        {
+         "line": "    return tasks;",
+         "explain": "غير كده الكل."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الخاصية."
+        },
+        {
+         "line": "  void build() {",
+         "explain": "رسم الشاشة."
+        },
+        {
+         "line": "    print(\"── المهام ($filter) ──\");",
+         "explain": "عنوان فيه الفلتر الحالي."
+        },
+        {
+         "line": "    for (var t in visible) {",
+         "explain": "بنلف على المعروض بس."
+        },
+        {
+         "line": "      print(\"${t.done ? \"[x]\" : \"[ ]\"} ${t.title}\");",
+         "explain": "علامة صح أو مربع فاضي جنب العنوان."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    print(\"متبقي: ${tasks.where((t) => !t.done).length} من ${tasks.length}\");",
+         "explain": "بنحسب المتبقي من الإجمالي."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا build."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  var page = TaskPage();",
+         "explain": "بنعمل الشاشة."
+        },
+        {
+         "line": "  page.add(\"مراجعة Dart\");",
+         "explain": "مهمة أولى."
+        },
+        {
+         "line": "  page.add(\"تمرين Flutter\");",
+         "explain": "مهمة تانية."
+        },
+        {
+         "line": "  page.toggle(0);",
+         "explain": "بنعلّم الأولى كمنتهية."
+        },
+        {
+         "line": "  page.filter = \"متبقي\";",
+         "explain": "بنغير الفلتر."
+        },
+        {
+         "line": "  page.build();",
+         "explain": "بنرسم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\n── المهام (الكل) ──\n[ ] مراجعة Dart\nمتبقي: 1 من 1\n── المهام (الكل) ──\n[ ] مراجعة Dart\n[ ] تمرين Flutter\nمتبقي: 2 من 2\n── المهام (الكل) ──\n[x] مراجعة Dart\n[ ] تمرين Flutter\nمتبقي: 1 من 2\n── المهام (متبقي) ──\n[ ] تمرين Flutter\nمتبقي: 1 من 2"
       }
      ],
@@ -5058,14 +8278,440 @@
        "title": "موديلات وJSON",
        "language": "Dart",
        "code": "import \"dart:convert\";\n\nabstract class Entry {\n  final String title;\n  final double amount;\n  final DateTime date;\n\n  Entry(this.title, this.amount, this.date);\n\n  String get kind;\n  Map<String, dynamic> toJson();\n\n  @override\n  String toString() =>\n      \"$kind: $title (${amount.toStringAsFixed(2)}) ${date.toIso8601String().substring(0, 10)}\";\n}\n\nclass Expense extends Entry {\n  final String category;\n\n  Expense(String title, double amount, DateTime date, this.category)\n      : super(title, amount, date);\n\n  @override\n  String get kind => \"مصروف\";\n\n  @override\n  Map<String, dynamic> toJson() => {\n        \"type\": \"expense\",\n        \"title\": title,\n        \"amount\": amount,\n        \"date\": date.toIso8601String(),\n        \"category\": category,\n      };\n}\n\nclass Income extends Entry {\n  Income(String title, double amount, DateTime date) : super(title, amount, date);\n\n  @override\n  String get kind => \"دخل\";\n\n  @override\n  Map<String, dynamic> toJson() => {\n        \"type\": \"income\",\n        \"title\": title,\n        \"amount\": amount,\n        \"date\": date.toIso8601String(),\n      };\n}\n\nvoid main() {\n  List<Entry> entries = [\n    Income(\"راتب\", 5000, DateTime(2026, 12, 1)),\n    Expense(\"كتب\", 350.5, DateTime(2026, 12, 2), \"تعليم\"),\n    Expense(\"نت\", 400, DateTime(2026, 12, 3), \"فواتير\"),\n  ];\n  for (var e in entries) {\n    print(e);\n  }\n  print(jsonEncode(entries.map((e) => e.toJson()).toList()));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "import \"dart:convert\";",
+         "explain": "مكتبة JSON."
+        },
+        {
+         "line": "abstract class Entry {",
+         "explain": "كلاس أساس مجرد لأي حركة مالية."
+        },
+        {
+         "line": "  final String title;",
+         "explain": "الوصف."
+        },
+        {
+         "line": "  final double amount;",
+         "explain": "المبلغ."
+        },
+        {
+         "line": "  final DateTime date;",
+         "explain": "التاريخ."
+        },
+        {
+         "line": "  Entry(this.title, this.amount, this.date);",
+         "explain": "منشئ الأب."
+        },
+        {
+         "line": "  String get kind;",
+         "explain": "كل ابن لازم يحدد نوع الحركة."
+        },
+        {
+         "line": "  Map<String, dynamic> toJson();",
+         "explain": "كل ابن لازم ينفذ التحويل لـJSON."
+        },
+        {
+         "line": "  @override",
+         "explain": "بنستبدل toString."
+        },
+        {
+         "line": "  String toString() =>",
+         "explain": "بداية السطر الطويل."
+        },
+        {
+         "line": "      \"$kind: $title (${amount.toStringAsFixed(2)}) ${date.toIso8601String().substring(0, 10)}\";",
+         "explain": "بنطبع النوع والوصف والمبلغ وأول 10 حروف من التاريخ (تاريخ بس من غير وقت)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الأب."
+        },
+        {
+         "line": "class Expense extends Entry {",
+         "explain": "مصروف."
+        },
+        {
+         "line": "  final String category;",
+         "explain": "التصنيف."
+        },
+        {
+         "line": "  Expense(String title, double amount, DateTime date, this.category)",
+         "explain": "منشئ المصروف."
+        },
+        {
+         "line": "      : super(title, amount, date);",
+         "explain": "super معناها (نادي منشئ الأب بالقيم دي)."
+        },
+        {
+         "line": "  @override",
+         "explain": "ننفذ kind."
+        },
+        {
+         "line": "  String get kind => \"مصروف\";",
+         "explain": "النوع."
+        },
+        {
+         "line": "  @override",
+         "explain": "ننفذ toJson."
+        },
+        {
+         "line": "  Map<String, dynamic> toJson() => {",
+         "explain": "بنرجع Map."
+        },
+        {
+         "line": "        \"type\": \"expense\",",
+         "explain": "نوع ثابت يساعدنا وقت القراءة نعرف نوع الكائن."
+        },
+        {
+         "line": "        \"title\": title,",
+         "explain": "الوصف."
+        },
+        {
+         "line": "        \"amount\": amount,",
+         "explain": "المبلغ."
+        },
+        {
+         "line": "        \"date\": date.toIso8601String(),",
+         "explain": "التاريخ كنص عشان JSON مفيهاش نوع تاريخ."
+        },
+        {
+         "line": "        \"category\": category,",
+         "explain": "التصنيف، وده خاص بالمصروف بس."
+        },
+        {
+         "line": "      };",
+         "explain": "قفلنا الـMap."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Income extends Entry {",
+         "explain": "دخل."
+        },
+        {
+         "line": "  Income(String title, double amount, DateTime date) : super(title, amount, date);",
+         "explain": "منشئ قصير بينادي الأب."
+        },
+        {
+         "line": "  @override",
+         "explain": "kind."
+        },
+        {
+         "line": "  String get kind => \"دخل\";",
+         "explain": "النوع."
+        },
+        {
+         "line": "  @override",
+         "explain": "toJson."
+        },
+        {
+         "line": "  Map<String, dynamic> toJson() => {",
+         "explain": "بنرجع Map."
+        },
+        {
+         "line": "        \"type\": \"income\",",
+         "explain": "النوع."
+        },
+        {
+         "line": "        \"title\": title,",
+         "explain": "الوصف."
+        },
+        {
+         "line": "        \"amount\": amount,",
+         "explain": "المبلغ."
+        },
+        {
+         "line": "        \"date\": date.toIso8601String(),",
+         "explain": "التاريخ."
+        },
+        {
+         "line": "      };",
+         "explain": "قفلنا الـMap."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "void main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "  List<Entry> entries = [",
+         "explain": "قائمة نوعها الأب."
+        },
+        {
+         "line": "    Income(\"راتب\", 5000, DateTime(2026, 12, 1)),",
+         "explain": "دخل."
+        },
+        {
+         "line": "    Expense(\"كتب\", 350.5, DateTime(2026, 12, 2), \"تعليم\"),",
+         "explain": "مصروف بتصنيف."
+        },
+        {
+         "line": "    Expense(\"نت\", 400, DateTime(2026, 12, 3), \"فواتير\"),",
+         "explain": "مصروف تاني."
+        },
+        {
+         "line": "  ];",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "  for (var e in entries) {",
+         "explain": "بنلف على الحركات."
+        },
+        {
+         "line": "    print(e);",
+         "explain": "كل واحد بيطبع بشكل مختلف حسب نوعه."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "  print(jsonEncode(entries.map((e) => e.toJson()).toList()));",
+         "explain": "بنحول كل الحركات لـJSON في سطر واحد. ده اللي هيتخزن أو يتبعت للخادم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nدخل: راتب (5000.00) 2026-12-01\nمصروف: كتب (350.50) 2026-12-02\nمصروف: نت (400.00) 2026-12-03\n[{\"type\":\"income\",\"title\":\"راتب\",\"amount\":5000.0,\"date\":\"2026-12-01T00:00:00.000\"},{\"type\":\"expense\",\"title\":\"كتب\",\"amount\":350.5,\"date\":\"2026-12-02T00:00:00.000\",\"category\":\"تعليم\"},{\"type\":\"expense\",\"title\":\"نت\",\"amount\":400.0,\"date\":\"2026-12-03T00:00:00.000\",\"category\":\"فواتير\"}]"
       },
       {
        "title": "مستودع وخدمة وتقرير",
        "language": "Dart",
        "code": "import \"dart:convert\";\n\nclass Task {\n  final String title;\n  bool done;\n  final int priority;\n\n  Task(this.title, this.priority, {this.done = false});\n\n  factory Task.fromJson(Map<String, dynamic> m) => Task(\n        m[\"title\"] as String,\n        (m[\"priority\"] as num).toInt(),\n        done: m[\"done\"] as bool? ?? false,\n      );\n\n  Map<String, dynamic> toJson() =>\n      {\"title\": title, \"priority\": priority, \"done\": done};\n}\n\nclass Repository<T> {\n  final List<T> _items = [];\n  void add(T item) => _items.add(item);\n  List<T> get all => List.unmodifiable(_items);\n  int get count => _items.length;\n}\n\nclass TaskService {\n  final Repository<Task> repo = Repository<Task>();\n\n  Future<void> load(String jsonText) async {\n    await Future.delayed(Duration(milliseconds: 30));\n    try {\n      var list = jsonDecode(jsonText) as List;\n      for (var e in list) {\n        repo.add(Task.fromJson(e as Map<String, dynamic>));\n      }\n    } catch (e) {\n      print(\"بيانات غلط: $e\");\n    }\n  }\n\n  List<Task> get byPriority {\n    var list = repo.all.toList();\n    list.sort((a, b) => b.priority - a.priority);\n    return list;\n  }\n\n  String report() {\n    var done = repo.all.where((t) => t.done).length;\n    var lines = byPriority.map((t) =>\n        \"${t.done ? \"[x]\" : \"[ ]\"} ${t.title} (أولوية ${t.priority})\");\n    return \"المهام: ${repo.count} | خلص: $done\\n${lines.join(\"\\n\")}\";\n  }\n}\n\nFuture<void> main() async {\n  var service = TaskService();\n  await service.load(\"\"\"[\n    {\"title\": \"مراجعة Dart\", \"priority\": 2, \"done\": true},\n    {\"title\": \"مشروع Flutter\", \"priority\": 5, \"done\": false},\n    {\"title\": \"تمارين\", \"priority\": 3, \"done\": false}\n  ]\"\"\");\n  print(service.report());\n  print(\"أعلى أولوية: ${service.byPriority.first.title}\");\n  print(jsonEncode(service.repo.all.map((t) => t.toJson()).toList()));\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "import \"dart:convert\";",
+         "explain": "مكتبة JSON."
+        },
+        {
+         "line": "class Task {",
+         "explain": "موديل المهمة."
+        },
+        {
+         "line": "  final String title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "  bool done;",
+         "explain": "الحالة."
+        },
+        {
+         "line": "  final int priority;",
+         "explain": "الأولوية: رقم أكبر معناها أهم."
+        },
+        {
+         "line": "  Task(this.title, this.priority, {this.done = false});",
+         "explain": "المنشئ بقيمة افتراضية."
+        },
+        {
+         "line": "  factory Task.fromJson(Map<String, dynamic> m) => Task(",
+         "explain": "بنبني المهمة من JSON."
+        },
+        {
+         "line": "        m[\"title\"] as String,",
+         "explain": "العنوان."
+        },
+        {
+         "line": "        (m[\"priority\"] as num).toInt(),",
+         "explain": "الأولوية بتحويل آمن."
+        },
+        {
+         "line": "        done: m[\"done\"] as bool? ?? false,",
+         "explain": "لو الحقل مش موجود أو null بنستخدم false."
+        },
+        {
+         "line": "      );",
+         "explain": "قفلنا الاستدعاء."
+        },
+        {
+         "line": "  Map<String, dynamic> toJson() =>",
+         "explain": "للاتجاه العكسي."
+        },
+        {
+         "line": "      {\"title\": title, \"priority\": priority, \"done\": done};",
+         "explain": "ثلاث حقول."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الموديل."
+        },
+        {
+         "line": "class Repository<T> {",
+         "explain": "مستودع عام لأي نوع: طبقة تخزين منفصلة عن الواجهة."
+        },
+        {
+         "line": "  final List<T> _items = [];",
+         "explain": "التخزين الداخلي مخفي."
+        },
+        {
+         "line": "  void add(T item) => _items.add(item);",
+         "explain": "إضافة."
+        },
+        {
+         "line": "  List<T> get all => List.unmodifiable(_items);",
+         "explain": "List.unmodifiable بترجع نسخة ممنوع تتعدل، فمحدش يقدر يغير البيانات من بره."
+        },
+        {
+         "line": "  int get count => _items.length;",
+         "explain": "العدد."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المستودع."
+        },
+        {
+         "line": "class TaskService {",
+         "explain": "خدمة فيها منطق العمل."
+        },
+        {
+         "line": "  final Repository<Task> repo = Repository<Task>();",
+         "explain": "بنستخدم المستودع بنوع Task."
+        },
+        {
+         "line": "  Future<void> load(String jsonText) async {",
+         "explain": "تحميل غير متزامن."
+        },
+        {
+         "line": "    await Future.delayed(Duration(milliseconds: 30));",
+         "explain": "بنحاكي انتظار الشبكة."
+        },
+        {
+         "line": "    try {",
+         "explain": "بنحاول نقرا البيانات."
+        },
+        {
+         "line": "      var list = jsonDecode(jsonText) as List;",
+         "explain": "بنفك النص لقائمة."
+        },
+        {
+         "line": "      for (var e in list) {",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        repo.add(Task.fromJson(e as Map<String, dynamic>));",
+         "explain": "بنبني مهمة ونضيفها."
+        },
+        {
+         "line": "      }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    } catch (e) {",
+         "explain": "لو البيانات غلط."
+        },
+        {
+         "line": "      print(\"بيانات غلط: $e\");",
+         "explain": "بنبلغ بدل ما نقع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "  List<Task> get byPriority {",
+         "explain": "خاصية بترجع مرتبة حسب الأولوية."
+        },
+        {
+         "line": "    var list = repo.all.toList();",
+         "explain": "بناخد نسخة قابلة للتعديل."
+        },
+        {
+         "line": "    list.sort((a, b) => b.priority - a.priority);",
+         "explain": "ترتيب تنازلي بالأولوية."
+        },
+        {
+         "line": "    return list;",
+         "explain": "بنرجع القائمة."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الخاصية."
+        },
+        {
+         "line": "  String report() {",
+         "explain": "تقرير نصي."
+        },
+        {
+         "line": "    var done = repo.all.where((t) => t.done).length;",
+         "explain": "عدد المنجز."
+        },
+        {
+         "line": "    var lines = byPriority.map((t) =>",
+         "explain": "بنبني سطر لكل مهمة."
+        },
+        {
+         "line": "        \"${t.done ? \"[x]\" : \"[ ]\"} ${t.title} (أولوية ${t.priority})\");",
+         "explain": "علامة الحالة والعنوان والأولوية."
+        },
+        {
+         "line": "    return \"المهام: ${repo.count} | خلص: $done\\n${lines.join(\"\\n\")}\";",
+         "explain": "بنضيف سطر جديد بين المهام، و join بتربطهم بسطر جديد."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الخدمة."
+        },
+        {
+         "line": "Future<void> main() async {",
+         "explain": "main غير متزامنة."
+        },
+        {
+         "line": "  var service = TaskService();",
+         "explain": "بنعمل الخدمة."
+        },
+        {
+         "line": "  await service.load(\"\"\"[",
+         "explain": "بنحمّل بيانات JSON من نص متعدد الأسطر."
+        },
+        {
+         "line": "    {\"title\": \"مراجعة Dart\", \"priority\": 2, \"done\": true},",
+         "explain": "مهمة منجزة."
+        },
+        {
+         "line": "    {\"title\": \"مشروع Flutter\", \"priority\": 5, \"done\": false},",
+         "explain": "أهم مهمة."
+        },
+        {
+         "line": "    {\"title\": \"تمارين\", \"priority\": 3, \"done\": false}",
+         "explain": "مهمة متوسطة."
+        },
+        {
+         "line": "  ]\"\"\");",
+         "explain": "قفلنا النص واستدعاء التحميل."
+        },
+        {
+         "line": "  print(service.report());",
+         "explain": "بنطبع التقرير."
+        },
+        {
+         "line": "  print(\"أعلى أولوية: ${service.byPriority.first.title}\");",
+         "explain": "first أول عنصر بعد الترتيب: مشروع Flutter."
+        },
+        {
+         "line": "  print(jsonEncode(service.repo.all.map((t) => t.toJson()).toList()));",
+         "explain": "بنرجع نحول البيانات لـJSON للحفظ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
        "expected_result": "الناتج:\nالمهام: 3 | خلص: 1\n[ ] مشروع Flutter (أولوية 5)\n[ ] تمارين (أولوية 3)\n[x] مراجعة Dart (أولوية 2)\nأعلى أولوية: مشروع Flutter\n[{\"title\":\"مراجعة Dart\",\"priority\":2,\"done\":true},{\"title\":\"مشروع Flutter\",\"priority\":5,\"done\":false},{\"title\":\"تمارين\",\"priority\":3,\"done\":false}]"
       }
      ],
@@ -5148,6 +8794,11 @@
       "deliverables": []
      },
      "glossary": [
+      {
+       "term": "abstract",
+       "read": "أَبْسْتْرَاكْت",
+       "meaning": "معناها: مجرد، مينفعش تعمل منه كائن مباشرة."
+      },
       {
        "term": "add",
        "read": "آد",
@@ -5267,6 +8918,11 @@
        "term": "map",
        "read": "مَاب",
        "meaning": "معناها: خريطة/قاموس، بتربط مفتاح بقيمة."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
       },
       {
        "term": "out",
