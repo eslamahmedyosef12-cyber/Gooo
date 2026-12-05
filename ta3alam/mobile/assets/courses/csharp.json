@@ -4389,15 +4389,15 @@
        "explanation": "DivideByZero."
       },
       {
-       "question": "Parse على نص غلط؟",
+       "question": "catch فاضي بيعمل إيه؟",
        "choices": [
-        "OverflowException",
-        "بتتجاهل",
-        "FormatException",
-        "بترجع صفر"
+        "بيخفي الخطأ",
+        "بيصلحه",
+        "بيوقف البرنامج",
+        "بيطبعه"
        ],
-       "answer_index": 2,
-       "explanation": "FormatException."
+       "answer_index": 0,
+       "explanation": "بيخفي الخطأ وده غلط."
       },
       {
        "question": "throw بتعمل؟",

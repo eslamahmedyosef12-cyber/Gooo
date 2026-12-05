@@ -32,7 +32,7 @@ L['cs_l20']=mk('try وcatch وfinally',
  'اكتب دالة تقسم رقمين وترمي استثناء برسالة واضحة لو المقام صفر، واستقبله.',
  'using System;\n\nclass Program {\n    static void Main() {\n        // اكتب هنا\n    }\n}',
  'using System;\n\nclass Program {\n    static double Divide(int a, int b) {\n        if (b == 0) throw new DivideByZeroException("مينفعش تقسم على صفر");\n        return (double)a / b;\n    }\n\n    static void Main() {\n        try {\n            Console.WriteLine(Divide(10, 2).ToString("F2"));\n            Console.WriteLine(Divide(5, 0));\n        }\n        catch (DivideByZeroException e) {\n            Console.WriteLine("خطأ: " + e.Message);\n        }\n    }\n}',
- [q('finally بتتنفذ؟',['في كل الحالات','عند الخطأ بس','عند النجاح بس','مش بتتنفذ'],0,'دايمًا.'),q('قسمة على صفر؟',['DivideByZeroException','FormatException','NullReferenceException','IOException'],0,'DivideByZero.'),q('Parse على نص غلط؟',['FormatException','OverflowException','بترجع صفر','بتتجاهل'],0,'FormatException.'),q('throw بتعمل؟',['ترمي استثناء','تستقبله','تطبعه','تحذفه'],0,'ترمي.')],
+ [q('finally بتتنفذ؟',['في كل الحالات','عند الخطأ بس','عند النجاح بس','مش بتتنفذ'],0,'دايمًا.'),q('قسمة على صفر؟',['DivideByZeroException','FormatException','NullReferenceException','IOException'],0,'DivideByZero.'),q('catch فاضي بيعمل إيه؟',['بيخفي الخطأ','بيصلحه','بيطبعه','بيوقف البرنامج'],0,'بيخفي الخطأ وده غلط.'),q('throw بتعمل؟',['ترمي استثناء','تستقبله','تطبعه','تحذفه'],0,'ترمي.')],
  ['try/catch بتمنع وقوف البرنامج.','finally للتنظيف.','catch فاضي عادة سيئة.'],
  'اكتب برنامج يقرأ مصفوفة ويطبع عنصر بفهرس، ويتعامل مع فهرس غلط.',
  ['تستخدم try/catch/finally.','تختار النوع الصح.','تطبع رسالة مفهومة.'],25)
