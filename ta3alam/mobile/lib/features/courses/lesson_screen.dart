@@ -76,7 +76,7 @@ class LessonScreen extends StatelessWidget {
               final code = example['code']?.toString() ?? '';
               final walk = _list(example['walkthrough']);
               return _section(example['title']?.toString() ?? 'مثال عملي', [
-                ...walk.map((line) => _bullet('$line')),
+                ...walk.where((w) => w is! Map).map((line) => _bullet('$line')),
                 const SizedBox(height: 8),
                 Container(
                   width: double.infinity,
@@ -95,6 +95,31 @@ class LessonScreen extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 8),
                     child: Text('الناتج المتوقع: ${example['expected_result']}'),
                   ),
+                if (walk.where((w) => w is Map).isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Text('شرح سطر بسطر',
+                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                  ...walk.where((w) => w is Map).map((w) {
+                    final m = Map<String, dynamic>.from(w as Map);
+                    return Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0B1220),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: SelectableText('${m['line'] ?? ''}',
+                              textDirection: TextDirection.ltr,
+                              style: const TextStyle(fontFamily: 'monospace', fontSize: 12.5)),
+                        ),
+                        const SizedBox(height: 4),
+                        Text('${m['explain'] ?? ''}'),
+                      ]),
+                    );
+                  }),
+                ],
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, children: [
                   OutlinedButton.icon(

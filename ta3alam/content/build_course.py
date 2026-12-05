@@ -86,13 +86,15 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
     for lid in ids:
         if only is not None and lid not in only: continue
         c=L[lid]; exs=[]
-        for t,code in c['examples']:
+        for _ex in c['examples']:
+            t,code=_ex[0],_ex[1]
+            _walk=_ex[2] if len(_ex)>2 else []
             if lang in('html','css'):
                 rc,out=check_markup(lang,code); exp=c.get('shows',{}).get(t,'تظهر النتيجة في المعاينة داخل المحرر.')
             else:
                 rc,out=(0,'') if norun else run(lang,code); exp="الناتج:\n"+out
             if rc!=0: print('EXAMPLE FAILED',lid,t,out[:300]);bad+=1
-            exs.append({"title":t,"language":META['name'],"code":code,"walkthrough":[],"expected_result":exp})
+            exs.append({"title":t,"language":META['name'],"code":code,"walkthrough":[{"line":_a,"explain":_b} for _a,_b in _walk],"expected_result":exp})
         if lang not in('html','css') and c.get('solution') and not norun:
             rc,out=run(lang,c['solution'])
             if rc!=0: print('SOLUTION FAILED',lid,out[:300]);bad+=1
