@@ -24,8 +24,8 @@
     {
       "slug": "csharp",
       "name": "C#",
-      "purpose": "تطبيقات .NET وتطوير الألعاب",
-      "modules": 6,
+      "purpose": "من الأساسيات للكائنات وLINQ لحد مشروع احترافي",
+      "modules": 4,
       "lessons": 24,
       "json": "csharp.json",
       "coursebook": "csharp.md"
