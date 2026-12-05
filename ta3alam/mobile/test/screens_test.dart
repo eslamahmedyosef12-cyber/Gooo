@@ -50,8 +50,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     LocalAccounts.activeKey = 'user.a@example.com';
     await t.pumpWidget(host(const ProgressScreen()));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 400)));
     await t.pump();
-    await t.pump(const Duration(seconds: 1));
+    await t.pump(const Duration(milliseconds: 400));
     expect(find.textContaining('هدف الأسبوع'), findsOneWidget);
     expect(find.text('سجل الإنجاز'), findsOneWidget);
     expect(t.takeException(), isNull);
@@ -61,8 +62,9 @@ void main() {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     LocalAccounts.activeKey = 'user.a@example.com';
     await t.pumpWidget(host(const CourseDetailScreen(slug: 'css')));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
     await t.pump();
-    await t.pump(const Duration(seconds: 2));
+    await t.pump(const Duration(milliseconds: 600));
     expect(t.takeException(), isNull);
     final failedToLoad = find.textContaining('تعذر فتح المنهج').evaluate().isNotEmpty;
     if (!failedToLoad) {
