@@ -1,12 +1,17 @@
 import subprocess, re, sys, time, xml.etree.ElementTree as ET
-def sh(*a): return subprocess.run(['adb','shell',*a],capture_output=True,text=True).stdout
+def sh(*a):
+    try:
+        return subprocess.run(['adb','shell',*a],capture_output=True,text=True,timeout=60).stdout
+    except subprocess.TimeoutExpired:
+        print('adb timeout:', a, flush=True)
+        return ''
 def shot(name):
     time.sleep(2)
-    open(f'shots/{name}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True).stdout)
+    open(f'shots/{name}.png','wb').write(subprocess.run(['adb','exec-out','screencap','-p'],capture_output=True,timeout=60).stdout)
     print('shot',name)
 def nodes():
     sh('uiautomator','dump','/sdcard/u.xml')
-    x=subprocess.run(['adb','exec-out','cat','/sdcard/u.xml'],capture_output=True,text=True).stdout
+    x=subprocess.run(['adb','exec-out','cat','/sdcard/u.xml'],capture_output=True,text=True,timeout=60).stdout
     try: return list(ET.fromstring(x).iter('node'))
     except Exception: return []
 def center(n):
