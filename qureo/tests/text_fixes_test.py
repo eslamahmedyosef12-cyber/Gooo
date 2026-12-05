@@ -198,6 +198,34 @@ def test_glued_punct_and_quiz_hints():
             assert not re.search(r"\s[.,!?؟،]", h), (n, qi, h)
 
 
+def test_no_unbalanced_quotes():
+    """نص الطالب لازم يكون فيه تنصيص متوازن (عدا سطور الكود)."""
+    skip = {"lines", "code", "answer", "solution", "given"}
+    bad = []
+
+    def walk(o, path):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in skip:
+                    continue
+                if isinstance(v, str):
+                    if v.count('"') % 2:
+                        bad.append((path + "/" + k, v))
+                elif isinstance(v, (dict, list)):
+                    walk(v, path + "/" + k)
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                if isinstance(v, str):
+                    if v.count('"') % 2:
+                        bad.append((path + f"[{i}]", v))
+                elif isinstance(v, (dict, list)):
+                    walk(v, path + f"[{i}]")
+
+    for n in range(1, content.levels_count() + 1):
+        walk(content.level(n), f"L{n}")
+    assert not bad, bad[:3]
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -208,4 +236,5 @@ if __name__ == "__main__":
     test_no_glued_words()
     test_no_glued_scripts()
     test_glued_punct_and_quiz_hints()
+    test_no_unbalanced_quotes()
     print("✅ تصحيحات النص شغالة")

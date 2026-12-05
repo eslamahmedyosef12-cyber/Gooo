@@ -50,6 +50,12 @@ def level(n: int) -> dict:
             fixed_say = tf.get("say", {}).get(f"{key}:{idx}")
             if fixed_say and b.get("t") == "say":
                 b["text"] = fixed_say
+            fixed_ask = tf.get("ask", {}).get(f"{key}:{idx}")
+            if fixed_ask and b.get("t") == "ask":
+                b["q"] = fixed_ask
+            fixed_prompt = tf.get("ex", {}).get(f"{key}:{idx}")
+            if fixed_prompt and b.get("t") == "ex":
+                b["prompt"] = list(fixed_prompt)
     extra = extra_exercises()
     if extra:
         for lesson in data.get("lessons", []):
