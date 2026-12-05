@@ -94,6 +94,27 @@ class Progress {
   /// The day a course was finished, so its certificate always shows the same date.
   static String certKey(String slug) => 'ta3_cert_${LocalAccounts.ns}_$slug';
   static String _examKey(String slug) => 'ta3_exams_${LocalAccounts.ns}_$slug';
+  static String _mistakeKey(String slug) => 'ta3_mistakes_${LocalAccounts.ns}_$slug';
+
+  /// Questions the learner answered wrong, so they can revise exactly those.
+  static Future<Set<String>> mistakes(String slug) async =>
+      ((await SharedPreferences.getInstance()).getStringList(_mistakeKey(slug)) ?? <String>[]).toSet();
+
+  static Future<void> addMistakes(String slug, Iterable<String> keys) async {
+    final p = await SharedPreferences.getInstance();
+    final all = (p.getStringList(_mistakeKey(slug)) ?? <String>[]).toList();
+    for (final k in keys) {
+      if (!all.contains(k)) all.add(k);
+    }
+    if (all.length > 200) all.removeRange(0, all.length - 200);
+    await p.setStringList(_mistakeKey(slug), all);
+  }
+
+  static Future<void> clearMistake(String slug, String key) async {
+    final p = await SharedPreferences.getInstance();
+    final all = (p.getStringList(_mistakeKey(slug)) ?? <String>[]).toList()..remove(key);
+    await p.setStringList(_mistakeKey(slug), all);
+  }
 
   /// Every exam attempt for one course, newest first.
   static Future<List<ExamResult>> examResults(String slug) async {

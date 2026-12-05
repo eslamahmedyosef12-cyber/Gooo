@@ -3,6 +3,7 @@ import 'course_repository.dart';
 import 'lesson_screen.dart';
 import '../certificates/certificate_screen.dart';
 import '../exams/course_exam_screen.dart';
+import '../exams/mistakes_screen.dart';
 import '../../core/progress.dart';
 import '../../core/local_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -451,6 +452,7 @@ class _CourseExtrasState extends State<_CourseExtras> {
   bool loaded = false;
   DateTime? certDate;
   String learner = '';
+  int mistakes = 0;
 
   @override
   void initState() {
@@ -463,6 +465,7 @@ class _CourseExtrasState extends State<_CourseExtras> {
     final d = widget.lessonIds.where((id) => p.getBool(Progress.doneKey(id)) ?? false).length;
     final complete = widget.lessonIds.isNotEmpty && d == widget.lessonIds.length;
     final date = await Progress.certificateDateFor(widget.slug, complete: complete);
+    final wrong = (await Progress.mistakes(widget.slug)).length;
     String name = '';
     try {
       name = await LocalAccounts.instance.displayName();
@@ -472,6 +475,7 @@ class _CourseExtrasState extends State<_CourseExtras> {
       done = d;
       certDate = date;
       learner = name;
+      mistakes = wrong;
       loaded = true;
     });
   }
@@ -503,6 +507,18 @@ class _CourseExtrasState extends State<_CourseExtras> {
                 label: const Text('امتحان المسار الشامل'),
               ),
             ),
+            if (mistakes > 0)
+              SizedBox(
+                width: double.infinity,
+                child: TextButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => MistakesScreen(slug: widget.slug)),
+                  ),
+                  icon: const Icon(Icons.error_outline),
+                  label: Text('راجع أخطاءك ($mistakes سؤال)'),
+                ),
+              ),
             const SizedBox(height: 8),
             if (complete)
               SizedBox(

@@ -94,6 +94,12 @@ class _CourseExamScreenState extends State<CourseExamScreen> {
   Future<void> _submit() async {
     final s = score;
     await Progress.saveExamResult(widget.slug, s, questions.length);
+    // keep the questions answered wrong so revision can target them
+    final wrong = <String>[];
+    for (final e in questions.asMap().entries) {
+      if (answers[e.key] != e.value.answer) wrong.add('${e.value.lessonId}::${e.value.question.hashCode}');
+    }
+    await Progress.addMistakes(widget.slug, wrong);
     if (!mounted) return;
     setState(() {
       submitted = true;

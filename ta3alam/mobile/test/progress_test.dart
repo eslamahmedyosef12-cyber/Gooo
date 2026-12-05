@@ -156,4 +156,20 @@ void main() {
     expect(await Progress.examResults('css'), isEmpty,
         reason: 'another account does not inherit exam results');
   });
+
+  test('wrong exam answers are kept per account and can be cleared', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await Progress.addMistakes('css', ['css_l1::11', 'css_l2::22']);
+    await Progress.addMistakes('css', ['css_l1::11', 'css_l3::33']);
+    var m = await Progress.mistakes('css');
+    expect(m.length, 3, reason: 'the same question is not stored twice');
+    await Progress.clearMistake('css', 'css_l1::11');
+    m = await Progress.mistakes('css');
+    expect(m.contains('css_l1::11'), false);
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    expect(await Progress.mistakes('css'), isEmpty,
+        reason: 'mistakes belong to the account that made them');
+  });
 }
