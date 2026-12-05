@@ -60,7 +60,10 @@ def _run_raw(lang,code):
         r=subprocess.run([sys.executable,'-c',code],capture_output=True,text=True,timeout=20);return r.returncode,(r.stdout+r.stderr).strip()
     if lang=='javascript' and os.path.exists('/usr/bin/node'):
         with tempfile.NamedTemporaryFile('w',suffix='.js',delete=False) as f: f.write(code)
-        r=subprocess.run(['node',f.name],capture_output=True,text=True,timeout=20);return r.returncode,(r.stdout+r.stderr).strip()
+        _cmd=['node']
+        _shim=os.path.join(here,'_jsdom_shim.js')
+        if ('document' in code or 'window' in code) and os.path.exists(_shim): _cmd+=['--require',_shim]
+        r=subprocess.run(_cmd+[f.name],capture_output=True,text=True,timeout=30);return r.returncode,(r.stdout+r.stderr).strip()
     if lang in J0: return judge0(lang,code)
     raise SystemExit('no runner for '+lang)
 class P(HTMLParser):
