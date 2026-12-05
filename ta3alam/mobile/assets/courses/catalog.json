@@ -133,8 +133,8 @@
       "slug": "typescript",
       "name": "TypeScript",
       "purpose": "JavaScript بأنواع بيانات: كود أأمن وأسهل في الصيانة",
-      "modules": 3,
-      "lessons": 8,
+      "modules": 7,
+      "lessons": 16,
       "json": "typescript.json",
       "coursebook": "typescript.md"
     }

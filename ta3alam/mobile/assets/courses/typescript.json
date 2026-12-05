@@ -1573,7 +1573,7 @@
   },
   {
    "id": "typescript_m3",
-   "title": "الاحتراف والمشروع",
+   "title": "الاحتراف",
    "lessons": [
     {
      "id": "typescript_l7",
@@ -2542,6 +2542,2189 @@
      ]
     }
    ]
+  },
+  {
+   "id": "typescript_m4",
+   "title": "Generics والاتحادات",
+   "lessons": [
+    {
+     "id": "typescript_l9",
+     "title": "الأنواع العامة (Generics)",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب دوال عامة.",
+      "تفهم الاستنتاج.",
+      "تستخدم القيود."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "محتاج دالة بتشتغل مع أرقام ونصوص وكائنات في نفس الوقت، من غير ما تكتب نسخة لكل نوع؟ Generics هي الحل.",
+      "core_concept": "النوع العام هو باراميتر للنوع: function firstOf<T>(items: T[]): T. الحرف T اسم مؤقت، ولما تستدعي الدالة TypeScript تحدد قيمته من المدخل. كده الكود يبقى مرة واحدة والنوع يبقى دقيق. وتقدر تحدد قيد بـ extends زي T extends { id: number }.",
+      "step_by_step": [
+       "اكتب الدالة مرة واحدة مع <T>.",
+       "اترك TypeScript تحدد T من الاستدعاء.",
+       "لو محتاج شرط، استخدم extends."
+      ],
+      "key_terms": [
+       {
+        "term": "Generic",
+        "meaning": "نوع كباراميتر."
+       },
+       {
+        "term": "T",
+        "meaning": "اسم تقليدي للنوع العام."
+       },
+       {
+        "term": "extends (في generic)",
+        "meaning": "قيد على النوع."
+       },
+       {
+        "term": "Box<T>",
+        "meaning": "interface عامة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "دوال وأنواع عامة",
+       "language": "TypeScript",
+       "code": "function firstOf<T>(items: T[]): T | undefined {\n  return items.length ? items[0] : undefined;\n}\nfunction pair<A, B>(a: A, b: B): [A, B] {\n  return [a, b];\n}\ninterface Box<T> {\n  value: T;\n}\nconst nums = firstOf([10, 20, 30]);\nconst names = firstOf(['سارة', 'كريم']);\nconst b: Box<string> = { value: 'نص' };\nconsole.log(nums, names, pair(1, 'x').join('-'), b.value);",
+       "walkthrough": [
+        {
+         "line": "function firstOf<T>(items: T[]): T | undefined {",
+         "explain": "دالة عامة: T نوع مؤقت بيتحدد وقت الاستدعاء. بتاخد مصفوفة من أي نوع، وبترجع عنصر من نفس النوع أو undefined لو فاضية."
+        },
+        {
+         "line": "  return items.length ? items[0] : undefined;",
+         "explain": "لو المصفوفة فيها عناصر ارجع الأول، غير كده ارجع undefined — فمفيش وصول لعنصر مش موجود."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function pair<A, B>(a: A, b: B): [A, B] {",
+         "explain": "دالة عامة بنوعين: A للنوع الأول وB للتاني، وبترجع زوج مرتب [A, B] بنفس الترتيب."
+        },
+        {
+         "line": "  return [a, b];",
+         "explain": "بترجع الزوج من غير أي تحويل — النوع محفوظ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "interface Box<T> {",
+         "explain": "واجهة عامة: صندوق بيشيل أي نوع."
+        },
+        {
+         "line": "  value: T;",
+         "explain": "القيمة جواه من النوع T اللي يتحدد وقت الاستخدام."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "const nums = firstOf([10, 20, 30]);",
+         "explain": "أول استدعاء: TypeScript فهمت إن T = number، فـnums من نوع number | undefined."
+        },
+        {
+         "line": "const names = firstOf(['سارة', 'كريم']);",
+         "explain": "تاني استدعاء: T = string، فـnames نص أو undefined — نفس الكود من غير نسخة تانية."
+        },
+        {
+         "line": "const b: Box<string> = { value: 'نص' };",
+         "explain": "بنحدد T = string صراحة، فالكائن لازم يكون فيه value نص."
+        },
+        {
+         "line": "console.log(nums, names, pair(1, 'x').join('-'), b.value);",
+         "explain": "الطباعة: الرقم والنص، وبعدين الزوج ملزوق بشرطة (join)، وبعدين قيمة الصندوق. كله بأنواعه الصح."
+        }
+       ],
+       "expected_result": "الناتج:\n10 سارة 1-x نص"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام any بدل generic",
+       "fix": "بتضيع النوع كله. اكتب <T>."
+      },
+      {
+       "mistake": "نسيان نوع الإرجاع",
+       "fix": "T | undefined مهم لو المصفوفة ممكن تبقى فاضية."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة lastOf<T>(items: T[]): T | undefined ترجع آخر عنصر، وجربها على أرقام ونصوص."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب دالة lastOf<T>(items: T[]): T | undefined ترجع آخر عنصر، وجربها على أرقام ونصوص.\n\nكود البداية:\n",
+      "solution": "function lastOf<T>(items: T[]): T | undefined {\n  return items.length ? items[items.length - 1] : undefined;\n}\nconsole.log(lastOf([1, 2, 3]), lastOf(['أ', 'ب']));",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "T في <T> معناها؟",
+       "choices": [
+        "نوع عام",
+        "دالة",
+        "ثابت",
+        "متغير رقمي"
+       ],
+       "answer_index": 0,
+       "explanation": "نوع عام."
+      },
+      {
+       "question": "TypeScript بتحدد T إمتى؟",
+       "choices": [
+        "وقت النشر",
+        "مش بتتحدد",
+        "بس باليد",
+        "وقت الاستدعاء"
+       ],
+       "answer_index": 3,
+       "explanation": "من المدخل."
+      },
+      {
+       "question": "قيد على النوع بـ؟",
+       "choices": [
+        "with",
+        "where",
+        "implements",
+        "extends"
+       ],
+       "answer_index": 3,
+       "explanation": "extends."
+      },
+      {
+       "question": "فايدة Generics؟",
+       "choices": [
+        "كود أطول",
+        "تجاهل الأنواع",
+        "سرعة التشغيل",
+        "كود مرة واحدة بأنواع دقيقة"
+       ],
+       "answer_index": 3,
+       "explanation": "مرة واحدة وآمن."
+      }
+     ],
+     "summary": [
+      "Generics = نوع كباراميتر.",
+      "TypeScript تستنتج T.",
+      "extends للقيد."
+     ],
+     "homework": {
+      "task": "اكتب دالة mapValues<T, R>(items: T[], fn: (t: T) => R): R[] وجربها.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "extends",
+       "read": "إِكْسْتِنْدز",
+       "meaning": "معناها: يمتد/يورث من كلاس تاني."
+      },
+      {
+       "term": "fn",
+       "read": "إِف إن",
+       "meaning": "اختصار function، معناها: دالة (في Rust)."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "implements",
+       "read": "إِمْبْلِمِنْتس",
+       "meaning": "معناها: يطبق واجهة."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
+       "term": "length",
+       "read": "لِينْث",
+       "meaning": "معناها: الطول، عدد الحروف أو العناصر."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
+      },
+      {
+       "term": "with",
+       "read": "وِذ",
+       "meaning": "معناها: مع. بتفتح حاجة وتقفلها لوحدها (في بايثون)."
+      }
+     ]
+    },
+    {
+     "id": "typescript_l10",
+     "title": "Union وintersection وnarrowing",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب union وintersection.",
+      "تستخدم narrowing.",
+      "تبني discriminated union."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "أحيانًا القيمة ممكن تكون نص أو رقم، أو شكل من شكلين. TypeScript بتوصف ده بـ union، وبتضيّق النوع (narrowing) بالفحص.",
+      "core_concept": "Union بـ | يعني واحد من الأنواع، intersection بـ & يعني الاتنين مع بعض. narrowing معناها إن TypeScript تفهم النوع الأدق جوه if: typeof للأنواع البسيطة، و in للخصائص، و === على خاصية مميزة (discriminated union) وهي أنضف طريقة.",
+      "step_by_step": [
+       "وصّف القيم المحتملة بـ union.",
+       "افحص النوع جوه الدالة.",
+       "استخدم خاصية مميزة لو الأشكال كائنات."
+      ],
+      "key_terms": [
+       {
+        "term": "Union |",
+        "meaning": "واحد من الأنواع."
+       },
+       {
+        "term": "Intersection &",
+        "meaning": "الاتنين مع بعض."
+       },
+       {
+        "term": "narrowing",
+        "meaning": "تضييق النوع بالفحص."
+       },
+       {
+        "term": "discriminated union",
+        "meaning": "تمييز بخاصية ثابتة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "Union وتمييز بالفحص",
+       "language": "TypeScript",
+       "code": "type Shape = { kind: 'circle'; r: number } | { kind: 'square'; side: number };\nfunction area(s: Shape): number {\n  if (s.kind === 'circle') return Math.PI * s.r * s.r;\n  return s.side * s.side;\n}\nfunction describe(v: string | number): string {\n  if (typeof v === 'string') return 'نص: ' + v;\n  return 'رقم: ' + v;\n}\nconsole.log(area({ kind: 'circle', r: 2 }).toFixed(2));\nconsole.log(area({ kind: 'square', side: 3 }));\nconsole.log(describe('أهلاً'));\nconsole.log(describe(42));",
+       "walkthrough": [
+        {
+         "line": "type Shape = { kind: 'circle'; r: number } | { kind: 'square'; side: number };",
+         "explain": "نوع Shape اتحاد بين شكلين، وكل واحد فيه خاصية kind ثابتة تميّزه — دي الـdiscriminated union."
+        },
+        {
+         "line": "function area(s: Shape): number {",
+         "explain": "دالة بتحسب المساحة وبتاخد Shape، وترجع number."
+        },
+        {
+         "line": "  if (s.kind === 'circle') return Math.PI * s.r * s.r;",
+         "explain": "لو النوع دايرة، اقدر أوصل لـr بأمان لأن TypeScript ضيّقت النوع من kind، والحساب π × نصف القطر تربيع."
+        },
+        {
+         "line": "  return s.side * s.side;",
+         "explain": "غير كده هو مربع، فالضلع × الضلع. لاحظ إننا وصلنا لـside من غير فحص زيادة لأن الحالة الأولى اتشالت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function describe(v: string | number): string {",
+         "explain": "دالة بتاخد نص أو رقم وترجع وصف نصي."
+        },
+        {
+         "line": "  if (typeof v === 'string') return 'نص: ' + v;",
+         "explain": "لو typeof رجّع string، هنا v نص بكل دوال النص المتاحة."
+        },
+        {
+         "line": "  return 'رقم: ' + v;",
+         "explain": "غير كده هو رقم، فنقدر نجمعه مع نص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "console.log(area({ kind: 'circle', r: 2 }).toFixed(2));",
+         "explain": "مساحة دايرة نصف قطرها 2، مقربة لخانتين عشريتين."
+        },
+        {
+         "line": "console.log(area({ kind: 'square', side: 3 }));",
+         "explain": "مساحة مربع ضلعه 3 = 9."
+        },
+        {
+         "line": "console.log(describe('أهلاً'));",
+         "explain": "وصف نص."
+        },
+        {
+         "line": "console.log(describe(42));",
+         "explain": "وصف رقم. الأربع سطور دي بتوريك إن النوع الواحد بيعالج الحالات كلها."
+        }
+       ],
+       "expected_result": "الناتج:\n12.57\n9\nنص: أهلاً\nرقم: 42"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام any بدل union",
+       "fix": "بيخليك تفقد الحماية."
+      },
+      {
+       "mistake": "نسيان الحالة الأخيرة",
+       "fix": "لو ضفت نوع جديد، الكود لازم يتعامل معاه."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة format(v: string | number | boolean): string ترجع وصف مناسب لكل نوع."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب دالة format(v: string | number | boolean): string ترجع وصف مناسب لكل نوع.\n\nكود البداية:\n",
+      "solution": "function format(v: string | number | boolean): string {\n  if (typeof v === 'string') return 'نص: ' + v;\n  if (typeof v === 'number') return 'رقم: ' + v;\n  return v ? 'صح' : 'غلط';\n}\nconsole.log(format('س'), format(7), format(true));",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "| معناها؟",
+       "choices": [
+        "واحد من الأنواع",
+        "الاتنين مع بعض",
+        "نوع عام",
+        "خطأ"
+       ],
+       "answer_index": 0,
+       "explanation": "union."
+      },
+      {
+       "question": "& معناها؟",
+       "choices": [
+        "واحد من الأنواع",
+        "نفي",
+        "اختياري",
+        "الاتنين مع بعض"
+       ],
+       "answer_index": 3,
+       "explanation": "intersection."
+      },
+      {
+       "question": "narrowing إزاي؟",
+       "choices": [
+        "مش ممكن",
+        "بـ any",
+        "typeof و === و in",
+        "بـ let"
+       ],
+       "answer_index": 2,
+       "explanation": "بالفحص."
+      },
+      {
+       "question": "discriminated union بتتميز بـ؟",
+       "choices": [
+        "الطول",
+        "خاصية ثابتة زي kind",
+        "الترتيب",
+        "اللون"
+       ],
+       "answer_index": 1,
+       "explanation": "kind."
+      }
+     ],
+     "summary": [
+      "| للنوع المحتمل و& للتركيب.",
+      "الفحص يضيّق النوع.",
+      "خاصية مميزة تنضف الكود."
+     ],
+     "homework": {
+      "task": "اعمل union لثلاث حالات طلب (pending, success, error) واكتب دالة تطبع رسالة لكل حالة.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "in",
+       "read": "إِن",
+       "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
+      },
+      {
+       "term": "let",
+       "read": "لِت",
+       "meaning": "معناها: اعمل متغير جديد (في جافاسكريبت)."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "Math",
+       "read": "مَاث",
+       "meaning": "كلاس فيه عمليات رياضية."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      },
+      {
+       "term": "typeof",
+       "read": "تَايْب أُوف",
+       "meaning": "معناها: نوع إيه، بترجع نوع القيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "typescript_m5",
+   "title": "أنواع مساعدة وحرفية",
+   "lessons": [
+    {
+     "id": "typescript_l11",
+     "title": "أنواع مساعدة جاهزة: Partial وPick وOmit وRecord",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم الأنواع المساعدة.",
+      "تكتب تحديث جزئي آمن.",
+      "تفهم keyof."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "مش محتاج تعيد كتابة شكل الكائن كل مرة عايز نسخة ناقصة أو مختصرة. TypeScript فيها أنواع مساعدة بتشتغل من نوع موجود.",
+      "core_concept": "Partial<T> بيخلي كل الخصائص اختيارية (مثالي للتعديل الجزئي)، Readonly<T> للقراءة فقط، Pick<T, keys> يختار خصائص، Omit<T, keys> يشيل خصائص، Record<K, V> يعمل خريطة، و keyof T يجيب أسماء الخصائص كنوع. دي أساس أي كود حقيقي فيه تحديث بيانات.",
+      "step_by_step": [
+       "وصّف الكائن الكامل بـ interface.",
+       "اعمل منه الأنواع المساعدة.",
+       "استخدم Partial في دالة التحديث."
+      ],
+      "key_terms": [
+       {
+        "term": "Partial<T>",
+        "meaning": "كل الخصائص اختيارية."
+       },
+       {
+        "term": "Pick<T, K>",
+        "meaning": "اختيار خصائص."
+       },
+       {
+        "term": "Omit<T, K>",
+        "meaning": "حذف خصائص."
+       },
+       {
+        "term": "Record<K, V>",
+        "meaning": "خريطة مفتاح لقيمة."
+       },
+       {
+        "term": "keyof",
+        "meaning": "أسماء الخصائص كنوع."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "أنواع مساعدة في العمل",
+       "language": "TypeScript",
+       "code": "interface User {\n  id: number;\n  name: string;\n  email: string;\n  age: number;\n}\ntype UserPatch = Partial<User>;\ntype UserCard = Pick<User, 'id' | 'name'>;\ntype UserNoEmail = Omit<User, 'email'>;\ntype ById = Record<number, User>;\nfunction update(u: User, patch: UserPatch): User {\n  return { ...u, ...patch };\n}\nconst u: User = { id: 1, name: 'سارة', email: 's@x.com', age: 20 };\nconst card: UserCard = { id: 1, name: 'سارة' };\nconst map: ById = { [u.id]: u };\nconsole.log(update(u, { age: 21 }).age, card.name, Object.keys(map).length);",
+       "walkthrough": [
+        {
+         "line": "interface User {",
+         "explain": "بنبدأ بالشكل الكامل للمستخدم — ده المصدر اللي كل الأنواع التانية هتتولد منه."
+        },
+        {
+         "line": "  id: number;",
+         "explain": "المعرف رقم."
+        },
+        {
+         "line": "  name: string;",
+         "explain": "الاسم نص."
+        },
+        {
+         "line": "  email: string;",
+         "explain": "الإيميل نص."
+        },
+        {
+         "line": "  age: number;",
+         "explain": "العمر رقم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "type UserPatch = Partial<User>;",
+         "explain": "نسخة كل خصائصها اختيارية: مناسبة للتعديل الجزئي، ممكن تبعت العمر بس."
+        },
+        {
+         "line": "type UserCard = Pick<User, 'id' | 'name'>;",
+         "explain": "نسخة فيها المعرف والاسم فقط — للعرض المختصر في القوائم."
+        },
+        {
+         "line": "type UserNoEmail = Omit<User, 'email'>;",
+         "explain": "نسخة من غير الإيميل — للعرض العام اللي ماينفعش فيه بيانات تواصل."
+        },
+        {
+         "line": "type ById = Record<number, User>;",
+         "explain": "خريطة من رقم لأي مستخدم — للبحث السريع بالمعرف."
+        },
+        {
+         "line": "function update(u: User, patch: UserPatch): User {",
+         "explain": "دالة التحديث: بتاخد المستخدم الأصلي والتعديل الجزئي وترجع مستخدم كامل."
+        },
+        {
+         "line": "  return { ...u, ...patch };",
+         "explain": "بنعمل كائن جديد: خصائص الأصل أولًا، وبعدها التعديل يغطي اللي اتغير. الأصل مش بيتلمس."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const u: User = { id: 1, name: 'سارة', email: 's@x.com', age: 20 };",
+         "explain": "مستخدم كامل بكل الحقول."
+        },
+        {
+         "line": "const card: UserCard = { id: 1, name: 'سارة' };",
+         "explain": "كائن من النوع المختصر — فيه حقلين بس، وده مسموح ومقصود."
+        },
+        {
+         "line": "const map: ById = { [u.id]: u };",
+         "explain": "الخريطة: المفتاح هو معرف المستخدم والقيمة المستخدم نفسه."
+        },
+        {
+         "line": "console.log(update(u, { age: 21 }).age, card.name, Object.keys(map).length);",
+         "explain": "الطباعة: العمر بعد التحديث (21)، واسم الكارت، وعدد المفاتيح في الخريطة (1)."
+        }
+       ],
+       "expected_result": "الناتج:\n21 سارة 1"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "تعديل الكائن الأصلي",
+       "fix": "اعمل نسخة بـ ... بدل ما تغيّر الأصل."
+      },
+      {
+       "mistake": "استخدام Partial في مكان محتاج قيمة مؤكدة",
+       "fix": "Partial للتحديث فقط، وللقراءة استخدم النوع الكامل."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "من interface Product (name, price, stock) اعمل نوع ProductPatch بـ Partial ونوع ProductCard فيه name وprice فقط، واكتب دالة تحديث."
+      ],
+      "starter_code": "",
+      "starter_exercise": "من interface Product (name, price, stock) اعمل نوع ProductPatch بـ Partial ونوع ProductCard فيه name وprice فقط، واكتب دالة تحديث.\n\nكود البداية:\n",
+      "solution": "interface Product {\n  name: string;\n  price: number;\n  stock: number;\n}\ntype ProductPatch = Partial<Product>;\ntype ProductCard = Pick<Product, 'name' | 'price'>;\nfunction patch(p: Product, c: ProductPatch): Product {\n  return { ...p, ...c };\n}\nconst p: Product = { name: 'قلم', price: 5, stock: 10 };\nconsole.log(patch(p, { price: 7 }).price);",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "Partial بتخلي الخصائص؟",
+       "choices": [
+        "للقراءة",
+        "اختيارية",
+        "إلزامية",
+        "محذوفة"
+       ],
+       "answer_index": 1,
+       "explanation": "اختيارية."
+      },
+      {
+       "question": "Omit بتعمل إيه؟",
+       "choices": [
+        "تضيف خصائص",
+        "تخليها اختيارية",
+        "تنسخ الكائن",
+        "تشيل خصائص"
+       ],
+       "answer_index": 3,
+       "explanation": "حذف خصائص."
+      },
+      {
+       "question": "Record<K,V>؟",
+       "choices": [
+        "دالة",
+        "خريطة مفتاح لقيمة",
+        "مصفوفة",
+        "كائن ثابت"
+       ],
+       "answer_index": 1,
+       "explanation": "خريطة."
+      },
+      {
+       "question": "keyof بترجع؟",
+       "choices": [
+        "الدوال",
+        "القيم",
+        "أسماء الخصائص كنوع",
+        "العدد"
+       ],
+       "answer_index": 2,
+       "explanation": "الأسماء."
+      }
+     ],
+     "summary": [
+      "الأنواع المساعدة توفر كتابة.",
+      "Partial للتحديث الجزئي.",
+      "Pick وOmit لنسخ مختصرة."
+     ],
+     "homework": {
+      "task": "اعمل من نوع Order نسخة OrderSummary فيها 3 خصائص بس، ودالة تحديث بـ Partial.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
+       "term": "length",
+       "read": "لِينْث",
+       "meaning": "معناها: الطول، عدد الحروف أو العناصر."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "map",
+       "read": "مَاب",
+       "meaning": "معناها: خريطة/قاموس، بتربط مفتاح بقيمة."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      }
+     ]
+    },
+    {
+     "id": "typescript_l12",
+     "title": "القيم الحرفية و as const وenum",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب literal types.",
+      "تستخدم as const.",
+      "تستخدم enum."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "محتاج تحدد قيم مسموحة بالظبط زي admin أو student، أو حالات الطلب؟ القيم الحرفية (literal types) هي الأداة.",
+      "core_concept": "النوع الحرفي هو قيمة محددة كنوع: type Role = 'admin' | 'student'. as const بيخلي المصفوفة أو الكائن قيم ثابتة فتقدر تشتق منها نوع بـ (typeof arr)[number]. enum بيعمل مجموعة قيم مسمّاة، والأفضل enum نصي لأنه أوضح في الطباعة والتصحيح.",
+      "step_by_step": [
+       "حدد القيم المسموحة كنوع حرفي.",
+       "استخدم as const للمصفوفات الثابتة.",
+       "استخدم enum للحالات المسمّاة."
+      ],
+      "key_terms": [
+       {
+        "term": "literal type",
+        "meaning": "قيمة محددة كنوع."
+       },
+       {
+        "term": "as const",
+        "meaning": "قيم ثابتة غير قابلة للتغيير."
+       },
+       {
+        "term": "enum",
+        "meaning": "مجموعة قيم مسمّاة."
+       },
+       {
+        "term": "string enum",
+        "meaning": "enum بقيم نصية."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "حرفي و as const وenum",
+       "language": "TypeScript",
+       "code": "type Role = 'admin' | 'student';\nfunction canEdit(role: Role): boolean {\n  return role === 'admin';\n}\nconst ROLES = ['admin', 'student'] as const;\ntype RoleFromArray = (typeof ROLES)[number];\nenum Status { Pending = 'pending', Done = 'done' }\nfunction label(s: Status): string {\n  return s === Status.Done ? 'خلص' : 'لسه';\n}\nconst r: RoleFromArray = 'student';\nconsole.log(canEdit(r), ROLES.join('/'), label(Status.Done));",
+       "walkthrough": [
+        {
+         "line": "type Role = 'admin' | 'student';",
+         "explain": "نوع من قيمتين مسموحتين بس — أي قيمة تانية تبقى غلطة وقت الكتابة."
+        },
+        {
+         "line": "function canEdit(role: Role): boolean {",
+         "explain": "دالة بتاخد دور وترجع boolean."
+        },
+        {
+         "line": "  return role === 'admin';",
+         "explain": "بس الأدمن هو اللي يعدّل. لأن الدور محصور، مفيش قيم غريبة تدخل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const ROLES = ['admin', 'student'] as const;",
+         "explain": "مصفوفة الحالات، و as const بيخليها قيم ثابتة مش نص عام."
+        },
+        {
+         "line": "type RoleFromArray = (typeof ROLES)[number];",
+         "explain": "اشتققنا نوع من المصفوفة نفسها: نوع أي عنصر جواها — مصدر واحد للحقيقة."
+        },
+        {
+         "line": "enum Status { Pending = 'pending', Done = 'done' }",
+         "explain": "enum نصي: القيمة النصية بتظهر في السجلات، فالتصحيح أسهل من الأرقام."
+        },
+        {
+         "line": "function label(s: Status): string {",
+         "explain": "دالة بتاخد حالة من الـenum."
+        },
+        {
+         "line": "  return s === Status.Done ? 'خلص' : 'لسه';",
+         "explain": "لو الحالة Done نرجع خلص، غير كده لسه."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "const r: RoleFromArray = 'student';",
+         "explain": "المتغير من النوع المشتق، فالقيمة student مسموحة بالتحديد."
+        },
+        {
+         "line": "console.log(canEdit(r), ROLES.join('/'), label(Status.Done));",
+         "explain": "الطباعة: هل يقدر يعدّل؟ (false)، والحالات ملزوقة بشرطة، ووصف الحالة Done (خلص)."
+        }
+       ],
+       "expected_result": "الناتج:\nfalse admin/student خلص"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام enum رقمي",
+       "fix": "قيمه مش واضحة في السجلات. استخدم enum نصي."
+      },
+      {
+       "mistake": "نسيان as const",
+       "fix": "المصفوفة تبقى string[] والنوع يبقى عام."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل نوع Status بقيمتين open وclosed، ومصفوفة الحالات بـ as const، واشتق النوع منها، وجرب دالة تطبع وصف."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل نوع Status بقيمتين open وclosed، ومصفوفة الحالات بـ as const، واشتق النوع منها، وجرب دالة تطبع وصف.\n\nكود البداية:\n",
+      "solution": "type Status = 'open' | 'closed';\nconst STATUSES = ['open', 'closed'] as const;\ntype StatusFromArray = (typeof STATUSES)[number];\nfunction isOpen(s: StatusFromArray): boolean {\n  return s === 'open';\n}\nconsole.log(isOpen('open'), STATUSES.length);",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "literal type معناه؟",
+       "choices": [
+        "دالة",
+        "نوع عام",
+        "قيمة محددة كنوع",
+        "نوع مجهول"
+       ],
+       "answer_index": 2,
+       "explanation": "قيمة محددة."
+      },
+      {
+       "question": "as const بتعمل؟",
+       "choices": [
+        "قيم ثابتة تُشتق منها أنواع",
+        "تحذف المصفوفة",
+        "تسرّع الكود",
+        "تغيّر النوع لany"
+       ],
+       "answer_index": 0,
+       "explanation": "ثبات."
+      },
+      {
+       "question": "(typeof arr)[number] بترجع؟",
+       "choices": [
+        "أول عنصر",
+        "طول المصفوفة",
+        "الدالة",
+        "نوع عناصر المصفوفة"
+       ],
+       "answer_index": 3,
+       "explanation": "نوع العناصر."
+      },
+      {
+       "question": "أفضل enum؟",
+       "choices": [
+        "نصي",
+        "بدون قيم",
+        "رقمي",
+        "متعدد"
+       ],
+       "answer_index": 0,
+       "explanation": "نصي."
+      }
+     ],
+     "summary": [
+      "القيم الحرفية تحدد المسموح.",
+      "as const تصنع مصدر نوع.",
+      "enum نصي أوضح."
+     ],
+     "homework": {
+      "task": "اعمل نوع للصلاحيات (3 صلاحيات) واستخدمه في دالة تتحقق.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "as",
+       "read": "آز",
+       "meaning": "معناها: باسم/كـ. بتدّي اسم مختصر."
+      },
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "enum",
+       "read": "إِينَم",
+       "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "label",
+       "read": "لِيبِل",
+       "meaning": "معناها: عنوان صغير لخانة الإدخال."
+      },
+      {
+       "term": "length",
+       "read": "لِينْث",
+       "meaning": "معناها: الطول، عدد الحروف أو العناصر."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      },
+      {
+       "term": "typeof",
+       "read": "تَايْب أُوف",
+       "meaning": "معناها: نوع إيه، بترجع نوع القيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "typescript_m6",
+   "title": "غير المتزامن والكلاسات",
+   "lessons": [
+    {
+     "id": "typescript_l13",
+     "title": "الدوال غير المتزامنة: الكول باك والأنواع",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب كول باك بأنواع.",
+      "تعالج الأخطاء.",
+      "تفهم Promise مقارنةً بالكول باك."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "البيانات بتيجي من الشبكة بعد وقت، والكود لازم يستناها. TypeScript بتخليك تحدد شكل الكول باك ونوع البيانات ونوع الخطأ.",
+      "core_concept": "الكول باك دالة بتتنفذ بعد ما العملية تخلص، وشكلها المعتاد (err, data). بنعرّف نوعها مرة واحدة: type Callback<T> = (err: Error | null, data: T | null) => void، فكل استدعاء يبقى واضح. في الكود الحديث نفس الفكرة بتتكتب async/await وبترجع Promise<T>، وawait بيفتح القيمة — والمبدأ واحد: نوع النتيجة ونوع الخطأ معروفين قبل التنفيذ.",
+      "step_by_step": [
+       "عرّف نوع الكول باك.",
+       "اكتب الدالة بحيث تنادي الكول باك بالخطأ أو بالبيانات.",
+       "في الاستدعاء افحص err الأول ثم data."
+      ],
+      "key_terms": [
+       {
+        "term": "Callback",
+        "meaning": "دالة تتنفذ بعد الانتهاء."
+       },
+       {
+        "term": "err-first",
+        "meaning": "الخطأ أول باراميتر."
+       },
+       {
+        "term": "Callback<T>",
+        "meaning": "كول باك عام بنوع."
+       },
+       {
+        "term": "Promise<T>",
+        "meaning": "الشكل الحديث للنتيجة."
+       },
+       {
+        "term": "null",
+        "meaning": "لا يوجد خطأ/لا توجد بيانات"
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "كول باك بأنواع",
+       "language": "TypeScript",
+       "code": "type User = { id: number; name: string };\ntype Callback<T> = (err: Error | null, data: T | null) => void;\nfunction fetchUser(id: number, cb: Callback<User>): void {\n  if (id <= 0) { cb(new Error('معرف غير صحيح'), null); return; }\n  cb(null, { id, name: 'سارة' });\n}\nfetchUser(1, (err, data) => {\n  if (err) { console.log(err.message); return; }\n  if (data) console.log(data.name);\n});\nfetchUser(0, (err, data) => {\n  console.log(err ? err.message : 'تمام');\n});",
+       "walkthrough": [
+        {
+         "line": "type User = { id: number; name: string };",
+         "explain": "شكل المستخدم اللي هيرجع من العملية."
+        },
+        {
+         "line": "type Callback<T> = (err: Error | null, data: T | null) => void;",
+         "explain": "نوع الكول باك مرة واحدة: بياخد خطأ (أو null) وبيانات (أو null). النوع عام بـT فبيتغير حسب البيانات."
+        },
+        {
+         "line": "function fetchUser(id: number, cb: Callback<User>): void {",
+         "explain": "الدالة بتاخد المعرف والكول باك، وبترجع void لأن النتيجة بتوصل بالكول باك مش بـreturn."
+        },
+        {
+         "line": "  if (id <= 0) { cb(new Error('معرف غير صحيح'), null); return; }",
+         "explain": "لو المعرف غير منطقي، بننادي الكول باك بخطأ وبيانات null، وبنخرج فورًا بـreturn — مش بنكمل بحالة غلط."
+        },
+        {
+         "line": "  cb(null, { id, name: 'سارة' });",
+         "explain": "لو كل حاجة تمام، بننادي الكول باك بـnull في الخطأ والبيانات الحقيقية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "fetchUser(1, (err, data) => {",
+         "explain": "استدعاء ناجح: الكول باك بياخد err وdata، وأنواعهم واضحة من Callback<User>."
+        },
+        {
+         "line": "  if (err) { console.log(err.message); return; }",
+         "explain": "لو فيه خطأ: نطبع رسالته ونخرج قبل أي استخدام للبيانات."
+        },
+        {
+         "line": "  if (data) console.log(data.name);",
+         "explain": "لو البيانات موجودة نطبع الاسم — الفحص ده بيخلي الوصول آمن."
+        },
+        {
+         "line": "});",
+         "explain": "قفلنا الاستدعاء الأول."
+        },
+        {
+         "line": "fetchUser(0, (err, data) => {",
+         "explain": "استدعاء بمعرف غير صحيح عشان نشوف مسار الخطأ."
+        },
+        {
+         "line": "  console.log(err ? err.message : 'تمام');",
+         "explain": "سطر واحد بيفحص: فيه خطأ؟ اطبع رسالته، غير كده اطبع تمام. نفس المنطق بشكل مختصر."
+        },
+        {
+         "line": "});",
+         "explain": "قفلنا الاستدعاء التاني."
+        }
+       ],
+       "expected_result": "الناتج:\nسارة\nمعرف غير صحيح"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان فحص err",
+       "fix": "لو الخطأ حصل والكود كمل، هتقرا بيانات مش موجودة."
+      },
+      {
+       "mistake": "استخدام any للبيانات",
+       "fix": "بتضيع الأنواع. حدد Callback<User>."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة loadCount(cb: Callback<number>) ترجع 3، واستدعها واطبع القيمة مع فحص الخطأ."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب دالة loadCount(cb: Callback<number>) ترجع 3، واستدعها واطبع القيمة مع فحص الخطأ.\n\nكود البداية:\n",
+      "solution": "type Callback<T> = (err: Error | null, data: T | null) => void;\nfunction loadCount(cb: Callback<number>): void {\n  cb(null, 3);\n}\nloadCount((err, data) => {\n  if (err) { console.log('خطأ', err.message); return; }\n  console.log('العدد', data);\n});",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "شكل الكول باك المعتاد؟",
+       "choices": [
+        "(data)",
+        "(a, b)",
+        "(void)",
+        "(err, data)"
+       ],
+       "answer_index": 3,
+       "explanation": "err أولًا."
+      },
+      {
+       "question": "Callback<T> معناها؟",
+       "choices": [
+        "دالة فارغة",
+        "كلاس",
+        "نوع مجهول",
+        "كول باك عام بنوع"
+       ],
+       "answer_index": 3,
+       "explanation": "عام."
+      },
+      {
+       "question": "بنفحص إيه الأول؟",
+       "choices": [
+        "الخطأ",
+        "البيانات",
+        "الحجم",
+        "اللون"
+       ],
+       "answer_index": 0,
+       "explanation": "err."
+      },
+      {
+       "question": "الشكل الحديث للنتيجة؟",
+       "choices": [
+        "enum",
+        "Callback",
+        "void",
+        "Promise<T>"
+       ],
+       "answer_index": 3,
+       "explanation": "Promise<T>."
+      }
+     ],
+     "summary": [
+      "الكول باك له نوع واضح.",
+      "افحص err قبل data.",
+      "Promise<T> هي نفس الفكرة حديثًا."
+     ],
+     "homework": {
+      "task": "اعمل دالة تبحث عن مستخدم بالمعرف بكول باك، وترجع خطأ لو مش موجود.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "async",
+       "read": "إِيسِينْك",
+       "meaning": "معناها: غير متزامن، شغل بيحصل في الخلفية."
+      },
+      {
+       "term": "await",
+       "read": "أَوِيت",
+       "meaning": "معناها: استنى لحد ما الشغل يخلص."
+      },
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "enum",
+       "read": "إِينَم",
+       "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "new",
+       "read": "نْيُو",
+       "meaning": "معناها: جديد. بتنشئ كائن جديد من الكلاس."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "typescript_l14",
+     "title": "حرّاس الأنواع (Type Guards) وunknown",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم unknown.",
+      "تكتب حرّاس أنواع.",
+      "تتحقق من البيانات الخارجية."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "البيانات اللي جاية من الشبكة أو من JSON مش مضمونة. unknown بيجبرك تتحقق، وحرّاس الأنواع بيخلوا التحقق قابل لإعادة الاستخدام.",
+      "core_concept": "unknown أأمن من any: لازم تتحقق قبل أي استخدام. حارس النوع دالة إرجاعها v is T بتقول لـTypeScript إن القيمة بقت من النوع ده بعد الفحص. الأنماط: typeof للأنواع البسيطة، in لوجود خاصية، instanceof للكائنات، وفحص null قبل أي وصول.",
+      "step_by_step": [
+       "خلّي مدخل البيانات الخارجية unknown.",
+       "اكتب حارس نوع.",
+       "استخدم الحارس قبل القراءة."
+      ],
+      "key_terms": [
+       {
+        "term": "unknown",
+        "meaning": "نوع مجهول لازم تتحقق منه."
+       },
+       {
+        "term": "type guard",
+        "meaning": "دالة v is T."
+       },
+       {
+        "term": "in",
+        "meaning": "فحص وجود خاصية."
+       },
+       {
+        "term": "instanceof",
+        "meaning": "فحص الكلاس."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "حرّاس الأنواع",
+       "language": "TypeScript",
+       "code": "interface Cat { meow: true; name: string }\ninterface Dog { bark: true; name: string }\ntype Pet = Cat | Dog;\nfunction isCat(p: Pet): p is Cat {\n  return 'meow' in p;\n}\nfunction speak(p: Pet): string {\n  return isCat(p) ? `${p.name} بيقول مياو` : `${p.name} بيقول هاو`;\n}\nfunction isPet(v: unknown): v is Pet {\n  return typeof v === 'object' && v !== null && ('meow' in v || 'bark' in v);\n}\nconst raw: unknown = { meow: true, name: 'مشمش' };\nif (isPet(raw)) console.log(speak(raw));",
+       "walkthrough": [
+        {
+         "line": "interface Cat { meow: true; name: string }",
+         "explain": "شكل القطة: خاصية meow ثابتة true واسم — الخاصية الثابتة هي العلامة اللي نميّز بيها."
+        },
+        {
+         "line": "interface Dog { bark: true; name: string }",
+         "explain": "شكل الكلب: bark ثابتة true واسم."
+        },
+        {
+         "line": "type Pet = Cat | Dog;",
+         "explain": "الحيوان الأليف واحد من الاتنين."
+        },
+        {
+         "line": "function isCat(p: Pet): p is Cat {",
+         "explain": "حارس نوع: بياخد حيوان ويرجع v is Cat، فبعد الاستدعاء TypeScript تعرف إنه قطة."
+        },
+        {
+         "line": "  return 'meow' in p;",
+         "explain": "الفحص الحقيقي: هل الخاصية meow موجودة؟ ده أسلوب in."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحارس."
+        },
+        {
+         "line": "function speak(p: Pet): string {",
+         "explain": "دالة الكلام بتاخد حيوان."
+        },
+        {
+         "line": "  return isCat(p) ? `${p.name} بيقول مياو` : `${p.name} بيقول هاو`;",
+         "explain": "لو قطة نطبع صوتها، وإلا صوت الكلب — والوصول لـname آمن في الحالتين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "function isPet(v: unknown): v is Pet {",
+         "explain": "حارس بيانات خارجية: بياخد unknown وبيتحقق إنه حيوان فعلًا."
+        },
+        {
+         "line": "  return typeof v === 'object' && v !== null && ('meow' in v || 'bark' in v);",
+         "explain": "الشرط: لازم يكون كائن (typeof object)، ومش null (لأن typeof null بيرجع object)، وفيه meow أو bark."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الحارس."
+        },
+        {
+         "line": "const raw: unknown = { meow: true, name: 'مشمش' };",
+         "explain": "بيانات جاية من برة نوعها unknown — ممنوع نستخدمها قبل الفحص."
+        },
+        {
+         "line": "if (isPet(raw)) console.log(speak(raw));",
+         "explain": "بعد ما الحارس يرجع true، النوع بقى Pet ونقدر ننادي speak بأمان."
+        }
+       ],
+       "expected_result": "الناتج:\nمشمش بيقول مياو"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام any للبيانات الخارجية",
+       "fix": "بتلغي فايدة TypeScript. استخدم unknown."
+      },
+      {
+       "mistake": "نسيان فحص null",
+       "fix": "typeof null بيرجع object، فلازم تفحص null لوحدها."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب حارس isNumberList(v: unknown): v is number[] يتحقق إن كل العناصر أرقام، وجربه."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب حارس isNumberList(v: unknown): v is number[] يتحقق إن كل العناصر أرقام، وجربه.\n\nكود البداية:\n",
+      "solution": "function isNumberList(v: unknown): v is number[] {\n  return Array.isArray(v) && v.every((x) => typeof x === 'number');\n}\nconst data: unknown = [1, 2, 3];\nif (isNumberList(data)) console.log(data.reduce((a, b) => a + b, 0));",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "unknown معناه؟",
+       "choices": [
+        "لازم تتحقق قبل الاستخدام",
+        "أي حاجة بدون فحص",
+        "نص",
+        "نوع مجهول للأبد"
+       ],
+       "answer_index": 0,
+       "explanation": "تحقق إلزامي."
+      },
+      {
+       "question": "حارس نوع إرجاعه؟",
+       "choices": [
+        "boolean فقط",
+        "T",
+        "v is T",
+        "void"
+       ],
+       "answer_index": 2,
+       "explanation": "v is T."
+      },
+      {
+       "question": "فحص وجود خاصية؟",
+       "choices": [
+        "of",
+        "in",
+        "with",
+        "has"
+       ],
+       "answer_index": 1,
+       "explanation": "in."
+      },
+      {
+       "question": "typeof null بيرجع؟",
+       "choices": [
+        "object",
+        "null",
+        "undefined",
+        "number"
+       ],
+       "answer_index": 0,
+       "explanation": "object."
+      }
+     ],
+     "summary": [
+      "unknown أأمن من any.",
+      "الحارس يوثّق الفحص.",
+      "افحص null دائمًا."
+     ],
+     "homework": {
+      "task": "اعمل حارس isUser(v: unknown): v is {id: number; name: string} واستخدمه على بيانات JSON.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "function",
+       "read": "فَنْكْشِن",
+       "meaning": "معناها: دالة، مجموعة أوامر ليها اسم."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "in",
+       "read": "إِن",
+       "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
+       "term": "is",
+       "read": "إِز",
+       "meaning": "معناها: هو نفسه. بتقارن الهوية مش القيمة."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "of",
+       "read": "أُوف",
+       "meaning": "معناها: من/بتاع. بتلف على القيم (في جافاسكريبت)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      },
+      {
+       "term": "typeof",
+       "read": "تَايْب أُوف",
+       "meaning": "معناها: نوع إيه، بترجع نوع القيمة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      },
+      {
+       "term": "with",
+       "read": "وِذ",
+       "meaning": "معناها: مع. بتفتح حاجة وتقفلها لوحدها (في بايثون)."
+      }
+     ]
+    },
+    {
+     "id": "typescript_l15",
+     "title": "الكلاسات والواجهات (implements وabstract)",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب كلاسات بأنواع.",
+      "تستخدم private وreadonly.",
+      "تطبق interfaces."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "لو عندك كائنات ليها سلوك وداخلية مخفية، الكلاسات بتنظمها. TypeScript بتضيف أنواع للخصائص والصلاحيات.",
+      "core_concept": "class بتعرّف خصائص ودوال. public (الافتراضي) للكل، private للكلاس نفسه، protected للكلاس وورثته، readonly ما يتغيرش بعد الإنشاء. abstract class مايتعملش منها كائن مباشرة وبتفرض على الوارث تنفيذ دوال معينة. implements معناها الكلاس ملتزم بشكل interface.",
+      "step_by_step": [
+       "عرّف interface للشكل.",
+       "اعمل class وطبّق الواجهة.",
+       "استخدم abstract للقوالب المشتركة."
+      ],
+      "key_terms": [
+       {
+        "term": "private",
+        "meaning": "داخل الكلاس فقط."
+       },
+       {
+        "term": "protected",
+        "meaning": "الكلاس وورثته."
+       },
+       {
+        "term": "readonly",
+        "meaning": "بعد الإنشاء ثابت."
+       },
+       {
+        "term": "abstract",
+        "meaning": "قالب لازم يتورث."
+       },
+       {
+        "term": "implements",
+        "meaning": "التزام بـinterface."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "كلاس مجرّد ووراثة",
+       "language": "TypeScript",
+       "code": "abstract class Shape {\n  constructor(public readonly name: string) {}\n  abstract area(): number;\n  describe(): string {\n    return `${this.name}: ${this.area().toFixed(2)}`;\n  }\n}\nclass Circle extends Shape {\n  constructor(private r: number) { super('دايرة'); }\n  area(): number { return Math.PI * this.r * this.r; }\n}\ninterface Named { name: string }\nclass Tag implements Named {\n  constructor(public name: string) {}\n}\nconst shapes: Shape[] = [new Circle(2)];\nconsole.log(shapes.map((s) => s.describe()).join(' | '));\nconsole.log(new Tag('عربي').name);",
+       "walkthrough": [
+        {
+         "line": "abstract class Shape {",
+         "explain": "كلاس مجرّد: قالب مايتعملش منه كائن مباشرة، وبيفرض على الوارث تنفيذ area."
+        },
+        {
+         "line": "  constructor(public readonly name: string) {}",
+         "explain": "المُنشئ بياخد الاسم ويخليه readonly — يتقرأ من برة لكن مايتغيرش بعد الإنشاء."
+        },
+        {
+         "line": "  abstract area(): number;",
+         "explain": "دالة مجرّدة من غير جسم: كل شكل لازم يحسب مساحته بطريقته."
+        },
+        {
+         "line": "  describe(): string {",
+         "explain": "دالة مشتركة موجودة هنا مرة واحدة لكل الأشكال."
+        },
+        {
+         "line": "    return `${this.name}: ${this.area().toFixed(2)}`;",
+         "explain": "بتستخدم area اللي الوارث نفّذها، وبتقرّب لخانتين عشريتين — ده مثال على إن الأب بيبني على دوال الابن."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا describe."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس المجرّد."
+        },
+        {
+         "line": "class Circle extends Shape {",
+         "explain": "الدايرة وارثة الشكل، فبتاخد describe جاهزة."
+        },
+        {
+         "line": "  constructor(private r: number) { super('دايرة'); }",
+         "explain": "المُنشئ بياخد نصف القطر private (مش للخارج)، وبيبعت الاسم للأب بـsuper قبل أي حاجة."
+        },
+        {
+         "line": "  area(): number { return Math.PI * this.r * this.r; }",
+         "explain": "تنفيذ area بقانون مساحة الدايرة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس الدايرة."
+        },
+        {
+         "line": "interface Named { name: string }",
+         "explain": "واجهة بسيطة: أي حاجة ليها اسم."
+        },
+        {
+         "line": "class Tag implements Named {",
+         "explain": "كلاس ملتزم بالواجهة بـimplements — لو نسي name، TypeScript ترفض."
+        },
+        {
+         "line": "  constructor(public name: string) {}",
+         "explain": "خاصية عامة من المُنشئ مباشرة (اختصار TypeScript)."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "const shapes: Shape[] = [new Circle(2)];",
+         "explain": "مصفوفة من نوع الشكل المجرّد — تقبل أي وارث، وده تعدد الأشكال."
+        },
+        {
+         "line": "console.log(shapes.map((s) => s.describe()).join(' | '));",
+         "explain": "بنلف على الأشكال ونطبع وصف كل واحد، والوصف جاي من دالة الأب مع حساب الابن."
+        },
+        {
+         "line": "console.log(new Tag('عربي').name);",
+         "explain": "كلاس مستقل بيستخدم الواجهة، وبنطبع اسمه."
+        }
+       ],
+       "expected_result": "الناتج:\nدايرة: 12.57\nعربي"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "تعديل خاصية readonly",
+       "fix": "غير مسموح بعد الإنشاء."
+      },
+      {
+       "mistake": "نسيان super في الوارث",
+       "fix": "لازم تنادي مُنشئ الأب الأول."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل interface Payable فيه amount(): number، وكلاس Invoice يطبقه بمبلغ 100، واطبع المبلغ."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل interface Payable فيه amount(): number، وكلاس Invoice يطبقه بمبلغ 100، واطبع المبلغ.\n\nكود البداية:\n",
+      "solution": "interface Payable {\n  amount(): number;\n}\nclass Invoice implements Payable {\n  constructor(private total: number) {}\n  amount(): number { return this.total; }\n}\nconsole.log(new Invoice(100).amount());",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "private متاح فين؟",
+       "choices": [
+        "الملف",
+        "كل مكان",
+        "داخل الكلاس",
+        "الورثة"
+       ],
+       "answer_index": 2,
+       "explanation": "داخل الكلاس."
+      },
+      {
+       "question": "abstract class؟",
+       "choices": [
+        "enum",
+        "interface",
+        "قالب مايتعملش كائن منه",
+        "كلاس عادي"
+       ],
+       "answer_index": 2,
+       "explanation": "قالب."
+      },
+      {
+       "question": "implements معناها؟",
+       "choices": [
+        "التزام بواجهة",
+        "توسيع",
+        "وراثة كلاس",
+        "نوع عام"
+       ],
+       "answer_index": 0,
+       "explanation": "التزام."
+      },
+      {
+       "question": "readonly بعد الإنشاء؟",
+       "choices": [
+        "متغير",
+        "مخفي",
+        "ثابت",
+        "محمي"
+       ],
+       "answer_index": 2,
+       "explanation": "ثابت."
+      }
+     ],
+     "summary": [
+      "الصلاحيات تنظم الوصول.",
+      "abstract للقوالب.",
+      "implements للالتزام بالواجهة."
+     ],
+     "homework": {
+      "task": "اعمل abstract class Employee فيه name و abstract salary()، وكلاسين وارثين، واطبع رواتبهم.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "abstract",
+       "read": "أَبْسْتْرَاكْت",
+       "meaning": "معناها: مجرد، مينفعش تعمل منه كائن مباشرة."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "enum",
+       "read": "إِينَم",
+       "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "extends",
+       "read": "إِكْسْتِنْدز",
+       "meaning": "معناها: يمتد/يورث من كلاس تاني."
+      },
+      {
+       "term": "implements",
+       "read": "إِمْبْلِمِنْتس",
+       "meaning": "معناها: يطبق واجهة."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "map",
+       "read": "مَاب",
+       "meaning": "معناها: خريطة/قاموس، بتربط مفتاح بقيمة."
+      },
+      {
+       "term": "Math",
+       "read": "مَاث",
+       "meaning": "كلاس فيه عمليات رياضية."
+      },
+      {
+       "term": "new",
+       "read": "نْيُو",
+       "meaning": "معناها: جديد. بتنشئ كائن جديد من الكلاس."
+      },
+      {
+       "term": "private",
+       "read": "بْرَايْفِت",
+       "meaning": "معناها: خاص. مفيش وصول من بره الكلاس."
+      },
+      {
+       "term": "public",
+       "read": "بَبْلِك",
+       "meaning": "معناها: عام. أي حد يقدر يوصل."
+      },
+      {
+       "term": "readonly",
+       "read": "رِيد أُونْلِي",
+       "meaning": "معناها: للقراءة بس، ما يتعدلش."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "super",
+       "read": "سُوبَر",
+       "meaning": "معناها: الأب، بتشير للكلاس الأب."
+      },
+      {
+       "term": "this",
+       "read": "ذِس",
+       "meaning": "معناها: ده. بتشير للكائن الحالي."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "typescript_m7",
+   "title": "المشروع النهائي",
+   "lessons": [
+    {
+     "id": "typescript_l16",
+     "title": "مشروع نهائي: طبقة بيانات مكتوبة بأنواع (Typed Repository)",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تبني طبقة بيانات كاملة.",
+      "تستخدم الأنواع في مشروع حقيقي.",
+      "تتعامل مع الأخطاء."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "ده المشروع اللي بيقفل الكورس: مستودع بيانات (repository) بيدير مهام، بأنواع كاملة، ورسائل خطأ واضحة، وإحصاءات — نفس الشكل اللي هتشتغل بيه في أي تطبيق حقيقي.",
+      "core_concept": "المستودع بيخفي التفاصيل (المصفوفة وترقيم المعرفات) وبيقدّم عمليات واضحة: إضافة، إكمال، إحصاءات. الأنواع بتمنع تمرير بيانات غلط، وthrow بيعمل خطأ مفهوم لو العملية مش منطقية. وده نفس الأساس اللي تستخدمه لو استبدلت المصفوفة بقاعدة بيانات بعدين.",
+      "step_by_step": [
+       "عرّف interface للبيانات.",
+       "اكتب الكلاس بعمليات واضحة.",
+       "ارفع خطأ مفهوم لو الشرط اتحل.",
+       "احسب الإحصاءات من البيانات نفسها."
+      ],
+      "key_terms": [
+       {
+        "term": "repository",
+        "meaning": "طبقة بتدير البيانات"
+       },
+       {
+        "term": "invariant",
+        "meaning": "شرط لازم يتحقق دايمًا"
+       },
+       {
+        "term": "throw",
+        "meaning": "رفع خطأ"
+       },
+       {
+        "term": "stats",
+        "meaning": "إحصاءات محسوبة"
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "مستودع مهام كامل",
+       "language": "TypeScript",
+       "code": "interface Task { id: number; title: string; done: boolean }\nclass TaskRepo {\n  private items: Task[] = [];\n  private nextId = 1;\n  add(title: string): Task {\n    const t: Task = { id: this.nextId++, title, done: false };\n    this.items.push(t);\n    return t;\n  }\n  complete(id: number): Task {\n    let found: Task | undefined;\n    for (let i = 0; i < this.items.length; i++) {\n      if (this.items[i].id === id) found = this.items[i];\n    }\n    if (!found) throw new Error('مفيش مهمة بالرقم ' + id);\n    found.done = true;\n    return found;\n  }\n  stats(): { total: number; done: number } {\n    const done = this.items.filter((t) => t.done).length;\n    return { total: this.items.length, done };\n  }\n}\nconst repo = new TaskRepo();\nrepo.add('مذاكرة TypeScript');\nconst t2 = repo.add('حل التمارين');\nrepo.complete(t2.id);\nconst s = repo.stats();\nconsole.log(s.total, s.done, repo.complete(1).title);",
+       "walkthrough": [
+        {
+         "line": "interface Task { id: number; title: string; done: boolean }",
+         "explain": "شكل المهمة: معرف واسم وحالة إنجاز. ده العقد اللي كل الكلاس بيلتزم بيه."
+        },
+        {
+         "line": "class TaskRepo {",
+         "explain": "المستودع: الكلاس اللي هيدير المهام كلها."
+        },
+        {
+         "line": "  private items: Task[] = [];",
+         "explain": "المخزن الداخلي private: محدش من برة يقدر يعدّل المصفوفة مباشرة — البيانات محمية."
+        },
+        {
+         "line": "  private nextId = 1;",
+         "explain": "عداد المعرفات، بيبدأ من 1 ويزيد لوحده. كده مفيش معرفات مكررة."
+        },
+        {
+         "line": "  add(title: string): Task {",
+         "explain": "دالة الإضافة: بتاخد عنوان وترجع المهمة الجديدة كاملة."
+        },
+        {
+         "line": "    const t: Task = { id: this.nextId++, title, done: false };",
+         "explain": "بنبني المهمة: المعرف من العداد (وبعده يزيد)، والعنوان زي ما جالك، والحالة false في الأول."
+        },
+        {
+         "line": "    this.items.push(t);",
+         "explain": "بنضيفها للمخزن الداخلي."
+        },
+        {
+         "line": "    return t;",
+         "explain": "بنرجع المهمة عشان اللي نادى يقدر يستخدم المعرف."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا add."
+        },
+        {
+         "line": "  complete(id: number): Task {",
+         "explain": "دالة الإكمال: بتاخد المعرف وترجع المهمة المكتملة."
+        },
+        {
+         "line": "    let found: Task | undefined;",
+         "explain": "متغير للنتيجة، نوعه Task أو undefined — بيمثّل إن المهمة ممكن متكونش موجودة."
+        },
+        {
+         "line": "    for (let i = 0; i < this.items.length; i++) {",
+         "explain": "لف على كل المهام بالترتيب (حلقة عادية بدل find عشان تشتغل في كل بيئات التشغيل)."
+        },
+        {
+         "line": "      if (this.items[i].id === id) found = this.items[i];",
+         "explain": "لو المعرف طابق، احفظ المهمة. بعد الحلقة found إما مهمة أو undefined."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    if (!found) throw new Error('مفيش مهمة بالرقم ' + id);",
+         "explain": "لو مش موجودة، نرفع خطأ مفهوم فيه الرقم — أفضل من إننا نكمل ببيانات غلط."
+        },
+        {
+         "line": "    found.done = true;",
+         "explain": "لو موجودة، نحولها لمكتملة."
+        },
+        {
+         "line": "    return found;",
+         "explain": "ونرجعها."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا complete."
+        },
+        {
+         "line": "  stats(): { total: number; done: number } {",
+         "explain": "الإحصاءات: بترجع كائن فيه الإجمالي وعدد المكتمل — النوع مكتوب صراحة."
+        },
+        {
+         "line": "    const done = this.items.filter((t) => t.done).length;",
+         "explain": "بنحسب المكتمل بفلترة المهام اللي done بتاعها true."
+        },
+        {
+         "line": "    return { total: this.items.length, done };",
+         "explain": "والناتج: الطول الكلي والعدد المكتمل."
+        },
+        {
+         "line": "  }",
+         "explain": "قفلنا stats."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "const repo = new TaskRepo();",
+         "explain": "بنعمل نسخة واحدة من المستودع ونستخدمها في كل السطور الجاية."
+        },
+        {
+         "line": "repo.add('مذاكرة TypeScript');",
+         "explain": "بنضيف مهمة أولى — معرفها 1 تلقائيًا."
+        },
+        {
+         "line": "const t2 = repo.add('حل التمارين');",
+         "explain": "بنضيف تانية وبنحفظها في متغير عشان نستخدم معرفها (2)."
+        },
+        {
+         "line": "repo.complete(t2.id);",
+         "explain": "بنكمل التانية بالمعرف بتاعها."
+        },
+        {
+         "line": "const s = repo.stats();",
+         "explain": "بنقرا الإحصاءات: الإجمالي 2 والمكتمل 2."
+        },
+        {
+         "line": "console.log(s.total, s.done, repo.complete(1).title);",
+         "explain": "الطباعة: الإجمالي، المكتمل، وعنوان المهمة رقم 1 — وده بيوريك إن الوصول بالمعرف شغال."
+        }
+       ],
+       "expected_result": "الناتج:\n2 1 مذاكرة TypeScript"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "الوصول للمصفوفة من برة",
+       "fix": "خليها private، والتعامل يبقى من خلال الدوال."
+      },
+      {
+       "mistake": "نسيان حالة الخطأ",
+       "fix": "لازم تعرف إيه يحصل لو المعرف مش موجود."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "ضيف للمستودع دالة remove(id: number): boolean ترجع true لو اتحذفت، وجربها."
+      ],
+      "starter_code": "",
+      "starter_exercise": "ضيف للمستودع دالة remove(id: number): boolean ترجع true لو اتحذفت، وجربها.\n\nكود البداية:\n",
+      "solution": "interface Task { id: number; title: string; done: boolean }\nclass TaskRepo {\n  private items: Task[] = [];\n  private nextId = 1;\n  add(title: string): Task {\n    const t: Task = { id: this.nextId++, title, done: false };\n    this.items.push(t);\n    return t;\n  }\n  complete(id: number): Task {\n    let found: Task | undefined;\n    for (let i = 0; i < this.items.length; i++) {\n      if (this.items[i].id === id) found = this.items[i];\n    }\n    if (!found) throw new Error('مفيش مهمة بالرقم ' + id);\n    found.done = true;\n    return found;\n  }\n  remove(id: number): boolean {\n    const before = this.items.length;\n    this.items = this.items.filter((t) => t.id !== id);\n    return this.items.length < before;\n  }\n  stats(): { total: number; done: number } {\n    const done = this.items.filter((t) => t.done).length;\n    return { total: this.items.length, done };\n  }\n}\nconst repo = new TaskRepo();\nconst a = repo.add('مذاكرة');\nconst b = repo.add('تمارين');\nrepo.complete(a.id);\nconsole.log(repo.remove(b.id), repo.stats().done);",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "فايدة private؟",
+       "choices": [
+        "تمنع تعديل البيانات من برة",
+        "تسرّع الكود",
+        "تخفي الأنواع",
+        "تقلل الملفات"
+       ],
+       "answer_index": 0,
+       "explanation": "حماية البيانات."
+      },
+      {
+       "question": "throw بيعمل إيه؟",
+       "choices": [
+        "يوقف الملف",
+        "يطبع",
+        "يرجع null",
+        "يرفع خطأ يتوقف عنده التنفيذ"
+       ],
+       "answer_index": 3,
+       "explanation": "خطأ."
+      },
+      {
+       "question": "find بترجع؟",
+       "choices": [
+        "رقم",
+        "boolean",
+        "مصفوفة",
+        "العنصر أو undefined"
+       ],
+       "answer_index": 3,
+       "explanation": "عنصر أو undefined."
+      },
+      {
+       "question": "stats بتتحسب إزاي؟",
+       "choices": [
+        "من البيانات نفسها",
+        "من متغير ثابت",
+        "من المستخدم",
+        "من الشبكة"
+       ],
+       "answer_index": 0,
+       "explanation": "من البيانات."
+      }
+     ],
+     "summary": [
+      "المستودع يخفي التفاصيل.",
+      "الأنواع تمنع الأخطاء.",
+      "الأخطاء الواضحة جزء من التصميم."
+     ],
+     "homework": {
+      "task": "كمّل المشروع: ضيف بحث بالكلمة (search) وترتيب حسب العنوان، واكتب اختبارات بسيطة تطبع النتائج.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "add",
+       "read": "آد",
+       "meaning": "معناها: ضيف."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
+       "term": "console",
+       "read": "كُونْسُول",
+       "meaning": "الشاشة/الطرفية اللي بنشوف فيها الرسائل."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "interface",
+       "read": "إِنْتَرْفِيس",
+       "meaning": "معناها: واجهة، عقد الدوال اللي لازم تتطبق."
+      },
+      {
+       "term": "length",
+       "read": "لِينْث",
+       "meaning": "معناها: الطول، عدد الحروف أو العناصر."
+      },
+      {
+       "term": "let",
+       "read": "لِت",
+       "meaning": "معناها: اعمل متغير جديد (في جافاسكريبت)."
+      },
+      {
+       "term": "log",
+       "read": "لُوج",
+       "meaning": "يسجل. console.log معناها: سجّل الرسالة في الشاشة."
+      },
+      {
+       "term": "new",
+       "read": "نْيُو",
+       "meaning": "معناها: جديد. بتنشئ كائن جديد من الكلاس."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "private",
+       "read": "بْرَايْفِت",
+       "meaning": "معناها: خاص. مفيش وصول من بره الكلاس."
+      },
+      {
+       "term": "push",
+       "read": "بُوش",
+       "meaning": "معناها: ادفع/ضيف في آخر المصفوفة."
+      },
+      {
+       "term": "remove",
+       "read": "رِمُوف",
+       "meaning": "معناها: احذف."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "this",
+       "read": "ذِس",
+       "meaning": "معناها: ده. بتشير للكائن الحالي."
+      },
+      {
+       "term": "throw",
+       "read": "ثْرُو",
+       "meaning": "معناها: ارمي. بترمي خطأ."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      }
+     ]
+    }
+   ]
   }
  ],
  "intro_article": {
@@ -2581,6 +4764,11 @@
  "sources_checked": "2026-12-05",
  "glossary": [
   {
+   "term": "abstract",
+   "read": "أَبْسْتْرَاكْت",
+   "meaning": "معناها: مجرد، مينفعش تعمل منه كائن مباشرة."
+  },
+  {
    "term": "add",
    "read": "آد",
    "meaning": "معناها: ضيف."
@@ -2594,6 +4782,16 @@
    "term": "as",
    "read": "آز",
    "meaning": "معناها: باسم/كـ. بتدّي اسم مختصر."
+  },
+  {
+   "term": "async",
+   "read": "إِيسِينْك",
+   "meaning": "معناها: غير متزامن، شغل بيحصل في الخلفية."
+  },
+  {
+   "term": "await",
+   "read": "أَوِيت",
+   "meaning": "معناها: استنى لحد ما الشغل يخلص."
   },
   {
    "term": "break",
@@ -2654,6 +4852,11 @@
    "term": "fn",
    "read": "إِف إن",
    "meaning": "اختصار function، معناها: دالة (في Rust)."
+  },
+  {
+   "term": "for",
+   "read": "فُور",
+   "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
   },
   {
    "term": "from",
@@ -2751,6 +4954,11 @@
    "meaning": "معناها: مفيش قيمة."
   },
   {
+   "term": "of",
+   "read": "أُوف",
+   "meaning": "معناها: من/بتاع. بتلف على القيم (في جافاسكريبت)."
+  },
+  {
    "term": "out",
    "read": "آوْت",
    "meaning": "معناها: بره. بترجع قيمة زيادة من الدالة (في C#)."
@@ -2806,6 +5014,11 @@
    "meaning": "معناها: نص."
   },
   {
+   "term": "super",
+   "read": "سُوبَر",
+   "meaning": "معناها: الأب، بتشير للكلاس الأب."
+  },
+  {
    "term": "switch",
    "read": "سْوِيتْش",
    "meaning": "معناها: بدّل/اختر. اختيار من حالات."
@@ -2859,6 +5072,11 @@
    "term": "width",
    "read": "وِيدْث",
    "meaning": "العرض."
+  },
+  {
+   "term": "with",
+   "read": "وِذ",
+   "meaning": "معناها: مع. بتفتح حاجة وتقفلها لوحدها (في بايثون)."
   }
  ],
  "glossary_note": "كل كلمة إنجليزية في الدروس مشروحة هنا: النطق بالعربي، والمعنى بالعامية. اضغط على الدرس تشوف كلماته لوحده."
