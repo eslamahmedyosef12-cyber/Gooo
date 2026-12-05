@@ -4243,14 +4243,14 @@
        "explanation": "التزام."
       },
       {
-       "question": "readonly؟",
+       "question": "readonly بعد الإنشاء؟",
        "choices": [
         "متغير",
         "مخفي",
-        "محمي",
-        "ثابت بعد الإنشاء"
+        "ثابت",
+        "محمي"
        ],
-       "answer_index": 3,
+       "answer_index": 2,
        "explanation": "ثابت."
       }
      ],
