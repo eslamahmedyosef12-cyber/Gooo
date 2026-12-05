@@ -1835,9 +1835,9 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         ok = oi == qd["answer"]
         if ok:
             run["ok"] += 1
-        if run["kind"] in ("quick", "review"):
-            # إجابات المراجعة/السريع بتتسجل في تقدم الطالب عشان الأخطاء تتصحح
-            db.record_answer(u.id, lv, i, ok, qd["q"])
+        # كل إجابة بتتسجل، حتى في الاختبار الشامل: عشان «🎯 راجع أخطائي»
+        # وتقدّم كل مستوى يشوفوا اللي غلط فيه مش بس الاختبار السريع.
+        db.record_answer(u.id, lv, i, ok, qd["q"])
         if not ok:
             run.setdefault("wrong", []).append([lv, i])
         body = run_text(run)

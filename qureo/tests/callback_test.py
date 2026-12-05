@@ -241,8 +241,8 @@ async def run():
     # مراجعة الأخطاء: الأسئلة الغلط ترجع في المراجعة وتتصحح
     db.record_answer(777, 1, 0, 0, "سؤال تجريبي 1")
     db.record_answer(777, 1, 1, 0, "سؤال تجريبي 2")
-    wrong_before = db.wrong_answers(777)
-    if (1, 0) not in wrong_before:
+    wrong_before = set(db.wrong_answers(777, 50))
+    if not wrong_before:
         FAILS.append("الأخطاء مش بتتسجل في wrong_answers")
     SEEN.clear()
     await bot.callback(FakeUpdate("review"), ctx)
@@ -250,6 +250,9 @@ async def run():
     if not run or run["kind"] != "review" or not run["items"]:
         FAILS.append("مراجعة الأخطاء ما بدأتش")
     else:
+        reviewed = [tuple(x) for x in run["items"]]
+        if not set(reviewed) <= wrong_before:
+            FAILS.append("المراجعة فيها أسئلة مش من قائمة الأخطاء")
         for step in range(len(run["items"]) + 2):
             cur = bot.load_run(777)
             if not cur or cur["pos"] >= len(cur["items"]):
@@ -264,8 +267,11 @@ async def run():
         await bot.callback(FakeUpdate("qzend"), ctx)
         if "مراجعة أخطائك" not in SEEN[-1][1]:
             FAILS.append("نتيجة مراجعة الأخطاء ناقصة")
-        if db.wrong_answers(777):
-            FAILS.append("الأخطاء ما اتصححتش بعد المراجعة")
+        left = set(db.wrong_answers(777, 50))
+        if left & set(reviewed):
+            FAILS.append("الأسئلة اللي اتراجعت ما اتصححتش")
+        if len(left) >= len(wrong_before):
+            FAILS.append("عدد الأخطاء ما قلش بعد المراجعة")
 
     # زر «الدرس المرتبط»: لازم يفضل جوه نفس المستوى
     for lv in range(1, 18):
