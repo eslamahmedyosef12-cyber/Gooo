@@ -1,7 +1,7 @@
 name: taalam
 description: Arabic-first programming learning platform.
 publish_to: "none"
-version: 0.7.5+12
+version: 0.7.6+13
 environment:
   sdk: ">=3.3.0 <4.0.0"
 dependencies:

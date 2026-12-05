@@ -96,8 +96,8 @@
     {
       "slug": "php",
       "name": "PHP",
-      "purpose": "تطوير الويب من جهة الخادم",
-      "modules": 6,
+      "purpose": "لغة الويب اللي بتشغل أغلب المواقع: من الأساسيات للكائنات وقواعد البيانات لحد مشروع احترافي",
+      "modules": 4,
       "lessons": 24,
       "json": "php.json",
       "coursebook": "php.md"
