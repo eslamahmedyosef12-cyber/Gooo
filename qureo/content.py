@@ -85,7 +85,7 @@ def level(n: int) -> dict:
                     b["q"] = textfix.clean(b["q"])
                 if b.get("options"):
                     b["options"] = textfix.clean_list(b["options"])
-            elif b.get("t") == "say":
+            elif b.get("t") in ("say", "poll"):
                 if b.get("text"):
                     b["text"] = textfix.clean_text(b["text"])
             elif b.get("t") == "media":

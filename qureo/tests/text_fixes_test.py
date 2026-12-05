@@ -103,6 +103,25 @@ def test_no_glued_words():
     assert not bad, f"كلمات ملزوقة: {bad[:5]}"
 
 
+BAD_PAIRS = [
+    (re.compile(r"[\u0600-\u06FF]\.\s+[A-Za-z]"), "نقطة قبل كلمة إنجليزية"),
+    (re.compile(r"[A-Za-z][\u0621-\u064A]"), "إنجليزي ملزوق بعربي"),
+    (re.compile(r"[\u0621-\u064A][A-Za-z]"), "عربي ملزوق بإنجليزي"),
+    (re.compile(r"[\u0621-\u064A]\d"), "عربي ملزوق برقم"),
+]
+
+
+def test_no_glued_scripts():
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            for pat, label in BAD_PAIRS:
+                m = pat.search(s)
+                if m:
+                    bad.append((n, where, label, s[max(0, m.start() - 30):m.end() + 20]))
+    assert not bad, f"نص ملزوق: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -111,4 +130,5 @@ if __name__ == "__main__":
     test_no_scrambled_options_left()
     test_given_code_not_reversed()
     test_no_glued_words()
+    test_no_glued_scripts()
     print("✅ تصحيحات النص شغالة")
