@@ -263,7 +263,8 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                     initiallyExpanded: true,
                     title: Text('الوحدة ${entry.key + 1}: ${module['title'] ?? 'وحدة تعليمية'}'),
                     subtitle: Text('${lessons.length} دروس'),
-                    children: lessons.map((rawLesson) {
+                    children: [
+                      ...lessons.map((rawLesson) {
                       final lesson = rawLesson is Map
                           ? Map<String, dynamic>.from(rawLesson) : <String, dynamic>{};
                       return ListTile(
@@ -278,8 +279,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                           ),
                         )),
                       );
-                    }).toList()
-                      ..addAll(_moduleExtras(module)),
+                      }).toList(),
+                      ..._moduleExtras(module),
+                    ],
                   ),
                 );
               }),
