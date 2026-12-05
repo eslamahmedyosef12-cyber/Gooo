@@ -98,6 +98,8 @@ for _ in range(8): up()
 
 # ---- open a lesson
 tap_scroll('ما البرمجة',15); shot('12_lesson_top'); dump('12_lesson_top')
+scroll_to('شرح سطر بسطر',30); shot('12w_walkthrough'); dump('12w_walkthrough')
+for _ in range(2): up()
 for k in range(1,6):
     down(); shot(f'13_lesson_scroll{k}')
 tap_scroll('علّم الدرس',30); shot('13z_completed')
