@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths: ['ta3alam/**', '.github/workflows/ta3alam.yml']
+    paths-ignore: ['ta3alam/ci/**']
 permissions:
   contents: write
 jobs:
