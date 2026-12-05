@@ -42,6 +42,22 @@ def tap_up(sub,tries=15):
             print('tap+up',sub,len(m)); tap_node(m[0]); return True
         up()
     print('tap+up MISS',sub); return False
+def tap_any(sub,tries=26):
+    m=find(sub)
+    if m:
+        print('tap+any',sub,len(m)); tap_node(m[0]); return True
+    for i in range(tries):
+        (down() if i < tries//2 else up())
+        m=find(sub)
+        if m:
+            print('tap+any',sub,len(m)); tap_node(m[0]); return True
+    print('tap+any MISS',sub); return False
+def allow_notifications(tries=6):
+    for _ in range(tries):
+        if tap_text('Allow') or tap_text('السماح'):
+            return True
+        time.sleep(1.5)
+    return False
 def tap_radio(n=0):
     rs=[x for x in nodes() if x.get('class')=='android.widget.RadioButton']
     if len(rs)>n: tap_node(rs[n]);return True
@@ -93,14 +109,21 @@ tap_up('جرّب المثال',25); time.sleep(6); shot('15_editor_loaded'); dum
 if not tap_text('تشغيل'): tap_text('Run')
 time.sleep(12); shot('16_editor_after_run'); dump('16_editor_after_run')
 
+# ---- practice step: the learner writes what they just learned
+back_until('اختبر فهمك')
+tap_any('افتح المحرر واكتب',22); time.sleep(7); shot('17_practice_editor'); dump('17_practice_editor')
+tap_text('شوف الناتج المتوقع'); time.sleep(2); shot('17b_practice_expected'); dump('17b_practice_expected')
+back_until('اختبر فهمك')
+
 # ---- progress tab, About, notification test
 back_until('تقدمي')
 tap_text('تقدمي'); time.sleep(2); shot('20_progress'); dump('20_progress')
+scroll_to('جرّب إشعار الآن',10); tap_text('جرّب إشعار الآن'); time.sleep(3)
+print('perm granted:', allow_notifications())
+time.sleep(5); shot('21_notif_after_test'); dump('21_notif')
+open('shots/notifs_after.txt','w').write(sh('dumpsys','notification','--noredact')[:5000])
+back_until('تقدمي')
 tap_text('عن التطبيق'); time.sleep(2); shot('26_about'); dump('26_about')
-sh('input','keyevent','4'); time.sleep(1.5)
-scroll_to('جرّب إشعار الآن',5); tap_text('جرّب إشعار الآن'); time.sleep(2)
-tap_text('السماح') or tap_text('Allow') or tap_text('While using the app')
-time.sleep(3); shot('21_notif_after_test'); dump('21_notif')
 
 # ---- Bug Hunt
 sh('input','keyevent','4'); time.sleep(1)
@@ -120,10 +143,10 @@ tap_scroll('بيئة التطوير',15); time.sleep(2); shot('28_cpp_lesson'); 
 back_until('المناهج')
 tap_text('المناهج'); time.sleep(1.5)
 tap_scroll('JavaScript',10); time.sleep(2); shot('32_js_modules')
-tap_scroll('أول برنامج',15); time.sleep(2)
-tap_up('جرّب المثال',25); time.sleep(6)
+tap_any('أول برنامج',18); time.sleep(3); shot('32b_js_lesson'); dump('32b_js_lesson')
+tap_any('جرّب المثال في المحرر',22); time.sleep(7); shot('33_js_editor_loaded'); dump('33_js_editor_loaded')
 if not tap_text('تشغيل'): tap_text('Run')
-time.sleep(12); shot('33_js_editor_run'); dump('33_js_editor_run')
+time.sleep(15); shot('33_js_editor_run'); dump('33_js_editor_run')
 
 # ---- in-app update: check GitHub, download the published APK, open the Android installer
 sh('appops','set','com.taalam.taalam','REQUEST_INSTALL_PACKAGES','allow')
@@ -140,7 +163,8 @@ for i in range(50):
 shot('30_install_dialog'); dump('30_install_dialog')
 if opened:
     tap_text('تثبيت') or tap_text('Install')
-time.sleep(25); shot('31_after_install'); dump('31_after_install')
+time.sleep(30); shot('31_after_install'); dump('31_after_install')
+open('shots/installed_version.txt','w').write(sh('dumpsys','package','com.taalam.taalam').split('versionName')[1][:60] if 'versionName' in sh('dumpsys','package','com.taalam.taalam') else 'no package info')
 
 sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])

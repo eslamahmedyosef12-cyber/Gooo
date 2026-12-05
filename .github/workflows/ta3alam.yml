@@ -36,5 +36,6 @@ jobs:
         run: |
           V=$(grep '^version:' pubspec.yaml | sed 's/version: *//;s/+.*//')
           cp build/app/outputs/flutter-apk/app-release.apk "$RUNNER_TEMP/TA3ALAM-$V.apk"
+          python3 ta3alam/ci/make_version_json.py "$V" "$GITHUB_REPOSITORY" "$GITHUB_SHA" > "$RUNNER_TEMP/version.json"
           gh release delete "ta3alam-v$V" --cleanup-tag -y --repo "$GITHUB_REPOSITORY" || true
-          gh release create "ta3alam-v$V" "$RUNNER_TEMP/TA3ALAM-$V.apk" --repo "$GITHUB_REPOSITORY" --title "TA3ALAM v$V" --notes "Build from commit $GITHUB_SHA"
+          gh release create "ta3alam-v$V" "$RUNNER_TEMP/TA3ALAM-$V.apk" "$RUNNER_TEMP/version.json" --repo "$GITHUB_REPOSITORY" --title "TA3ALAM v$V" --notes "Build from commit $GITHUB_SHA"

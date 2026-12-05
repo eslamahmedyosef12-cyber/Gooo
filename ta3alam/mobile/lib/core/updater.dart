@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
 /// Version of this build. Must match pubspec.yaml (checked by test/data_test.dart).
-const String appVersion = '0.7.2';
+const String appVersion = '0.7.3';
 
 /// Repository that publishes the TA3ALAM releases.
 const String updateRepo = 'eslamahmedyosef12-cyber/Gooo';
@@ -36,15 +36,60 @@ class Updater {
     });
   }
 
+  /// version.json that every release carries. `releases/latest/download/<asset>`
+  /// redirects to the newest release, so this needs no API call, no token and
+  /// no rate limit (the REST API allows only 60 requests per hour per IP).
+  static const String _versionAssetUrl =
+      'https://github.com/$updateRepo/releases/latest/download/version.json';
+
+  static const Map<String, String> _headers = {
+    'Accept': 'application/vnd.github+json',
+    'User-Agent': 'TA3ALAM-Android',
+  };
+
   /// Newest published ta3alam release that has an APK asset.
+  ///
+  /// Tries the release's own version.json first, then the GitHub API.
   static Future<ReleaseInfo?> latest() async {
-    final res = await http.get(
-      Uri.parse('https://api.github.com/repos/$updateRepo/releases?per_page=20'),
-      headers: const {
-        'Accept': 'application/vnd.github+json',
-        'User-Agent': 'TA3ALAM-Android',
-      },
-    );
+    Object? assetError;
+    try {
+      final res = await http
+          .get(Uri.parse(_versionAssetUrl), headers: _headers)
+          .timeout(const Duration(seconds: 25));
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body) as Map<String, dynamic>;
+        final version = (data['version'] ?? '').toString().trim();
+        final apk = (data['apk_url'] ?? '').toString().trim();
+        if (version.isNotEmpty && apk.isNotEmpty) {
+          return ReleaseInfo(
+            version: version,
+            apkUrl: apk,
+            notes: (data['notes'] ?? '').toString(),
+            publishedAt: (data['published_at'] ?? '').toString(),
+          );
+        }
+        assetError = Exception('ملف version.json من غير نسخة أو رابط');
+      } else {
+        assetError = Exception('جيت هاب رجع ${res.statusCode}');
+      }
+    } catch (e) {
+      assetError = e;
+    }
+
+    final http.Response res;
+    try {
+      res = await http
+          .get(
+            Uri.parse('https://api.github.com/repos/$updateRepo/releases?per_page=20'),
+            headers: _headers,
+          )
+          .timeout(const Duration(seconds: 25));
+    } catch (e) {
+      throw Exception('مش قادر أوصل لجيت هاب ($e). $assetError');
+    }
+    if (res.statusCode == 403 || res.statusCode == 429) {
+      throw Exception('جيت هاب وقف الطلبات مؤقتًا (${res.statusCode}). جرب بعد شوية.');
+    }
     if (res.statusCode != 200) {
       throw Exception('جيت هاب رجع ${res.statusCode}');
     }
