@@ -5,6 +5,7 @@ import '../about/about_screen.dart';
 import '../../core/notifications.dart';
 import '../../core/local_accounts.dart';
 import '../certificates/certificate_screen.dart';
+import '../exams/course_exam_screen.dart';
 
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
@@ -189,6 +190,10 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     ],
                   ),
                   const SizedBox(height: 18),
+                  const Text('امتحانات المسارات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  _ExamList(courses: s.courses),
+                  const SizedBox(height: 18),
                   const Text('سجل الإنجاز', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   if (s.history.isEmpty)
@@ -347,4 +352,60 @@ class _CertButtonState extends State<_CertButton> {
         icon: const Icon(Icons.workspace_premium, size: 18),
         label: const Text('شهادتك'),
       );
+}
+
+
+/// Exam results for the signed-in account, one line per course that has any.
+class _ExamList extends StatefulWidget {
+  const _ExamList({required this.courses});
+  final List<CourseProgress> courses;
+  @override
+  State<_ExamList> createState() => _ExamListState();
+}
+
+class _ExamListState extends State<_ExamList> {
+  final Map<String, ExamResult> latest = {};
+  bool loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    for (final c in widget.courses) {
+      final results = await Progress.examResults(c.slug);
+      if (results.isNotEmpty) latest[c.slug] = results.first;
+    }
+    if (!mounted) return;
+    setState(() => loaded = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!loaded) return const SizedBox.shrink();
+    if (latest.isEmpty) {
+      return const Text('لسه ماعملتش امتحان. جوه أي مسار فيه زر «امتحان المسار الشامل».',
+          style: TextStyle(color: Colors.white60, fontSize: 13));
+    }
+    return Column(children: [
+      for (final entry in latest.entries)
+        Card(
+          child: ListTile(
+            leading: Icon(entry.value.passed ? Icons.verified : Icons.quiz_outlined,
+                color: entry.value.passed ? Colors.greenAccent : null),
+            title: Text('${CourseRepository.name(entry.key)}: ${entry.value.score} من ${entry.value.total}'),
+            subtitle: Text('${entry.value.passed ? 'ناجح' : 'محتاج 80%'} · ${arabicDate(entry.value.at)}'),
+            trailing: TextButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => CourseExamScreen(slug: entry.key)),
+              ),
+              child: const Text('امتحان تاني'),
+            ),
+          ),
+        ),
+    ]);
+  }
 }

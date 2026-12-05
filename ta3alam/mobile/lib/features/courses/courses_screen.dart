@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
 import '../certificates/certificate_screen.dart';
+import '../exams/course_exam_screen.dart';
 import '../../core/progress.dart';
 import '../../core/local_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -491,6 +492,18 @@ class _CourseExtrasState extends State<_CourseExtras> {
             const SizedBox(height: 8),
             LinearProgressIndicator(value: total == 0 ? 0 : done / total),
             const SizedBox(height: 12),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => CourseExamScreen(slug: widget.slug)),
+                ),
+                icon: const Icon(Icons.quiz_outlined),
+                label: const Text('امتحان المسار الشامل'),
+              ),
+            ),
+            const SizedBox(height: 8),
             if (complete)
               SizedBox(
                 width: double.infinity,

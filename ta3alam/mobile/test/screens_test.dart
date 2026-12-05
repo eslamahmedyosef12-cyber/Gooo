@@ -6,6 +6,7 @@ import 'package:taalam/core/local_accounts.dart';
 import 'package:taalam/core/settings.dart';
 import 'package:taalam/features/certificates/certificate_screen.dart';
 import 'package:taalam/features/courses/courses_screen.dart';
+import 'package:taalam/features/exams/course_exam_screen.dart';
 import 'package:taalam/features/progress/progress_screen.dart';
 import 'package:taalam/features/settings/settings_screen.dart';
 
@@ -70,6 +71,17 @@ void main() {
     expect(t.takeException(), isNull);
     // Building and painting is what this test guarantees: course content comes
     // from bundled assets that are not loaded inside flutter test.
+  });
+
+  testWidgets('course exam page builds and asks for a real exam', (t) async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await t.pumpWidget(host(const CourseExamScreen(slug: 'css')));
+    await t.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 600));
+    expect(t.takeException(), isNull);
+    expect(find.textContaining('امتحان'), findsWidgets);
   });
 
   test('the editor asset really ships the find and replace controls', () async {

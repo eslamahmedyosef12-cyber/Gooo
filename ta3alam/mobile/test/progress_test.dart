@@ -139,4 +139,21 @@ void main() {
     expect(await Progress.certificateDateFor('python', complete: false), isNull,
         reason: 'another account does not inherit the certificate');
   });
+
+  test('exam results are saved per account and keep the pass mark', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await Progress.saveExamResult('css', 17, 20);
+    await Progress.saveExamResult('css', 9, 20);
+
+    final a = await Progress.examResults('css');
+    expect(a.length, 2);
+    expect(a.first.score, 9, reason: 'newest attempt comes first');
+    expect(a.first.passed, false, reason: '9 of 20 is under 80%');
+    expect(a.last.passed, true, reason: '17 of 20 is over 80%');
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    expect(await Progress.examResults('css'), isEmpty,
+        reason: 'another account does not inherit exam results');
+  });
 }

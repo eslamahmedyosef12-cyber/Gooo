@@ -12,6 +12,15 @@ class CourseProgress {
   double get fraction => total == 0 ? 0 : done / total;
 }
 
+/// One finished exam attempt: score, how many questions, and when.
+class ExamResult {
+  const ExamResult(this.score, this.total, this.at);
+  final int score;
+  final int total;
+  final DateTime at;
+  bool get passed => total > 0 && score * 100 >= 80 * total;
+}
+
 /// One finished lesson with the day it was finished, for the history list.
 class DoneEntry {
   const DoneEntry(this.lessonId, this.title, this.at);
@@ -84,6 +93,34 @@ class Progress {
 
   /// The day a course was finished, so its certificate always shows the same date.
   static String certKey(String slug) => 'ta3_cert_${LocalAccounts.ns}_$slug';
+  static String _examKey(String slug) => 'ta3_exams_${LocalAccounts.ns}_$slug';
+
+  /// Every exam attempt for one course, newest first.
+  static Future<List<ExamResult>> examResults(String slug) async {
+    final p = await SharedPreferences.getInstance();
+    final raw = p.getStringList(_examKey(slug)) ?? <String>[];
+    final out = <ExamResult>[];
+    for (final line in raw) {
+      final parts = line.split('|');
+      if (parts.length != 3) continue;
+      final score = int.tryParse(parts[0]);
+      final total = int.tryParse(parts[1]);
+      final at = DateTime.tryParse(parts[2]);
+      if (score == null || total == null || at == null) continue;
+      out.add(ExamResult(score, total, at));
+    }
+    out.sort((a, b) => b.at.compareTo(a.at));
+    return out;
+  }
+
+  /// Saves one exam attempt for the signed-in account, keeping the last 30.
+  static Future<void> saveExamResult(String slug, int score, int total) async {
+    final p = await SharedPreferences.getInstance();
+    final raw = (p.getStringList(_examKey(slug)) ?? <String>[]).toList();
+    raw.add('$score|$total|${DateTime.now().toIso8601String()}');
+    if (raw.length > 30) raw.removeRange(0, raw.length - 30);
+    await p.setStringList(_examKey(slug), raw);
+  }
 
   /// Marks a lesson done or undone in one place: the flag, the date, the day
   /// count and the streak stay in step. Lesson screens must use this.
