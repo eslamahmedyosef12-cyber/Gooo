@@ -256,5 +256,51 @@ sh('cmd','notification','list')
 open('shots/notifs.txt','w').write(sh('dumpsys','notification','--noredact')[:6000])
 open('shots/alarms.txt','w').write(sh('dumpsys','alarm')[:3000])
 
+# ---- v1.0.0: settings, module projects, weekly goal, editor search
+wake_screen(); time.sleep(1)
+back_until('الرئيسية', 6); tap_text('الرئيسية'); time.sleep(1.5)
+if tap_text('الإعدادات'):
+    time.sleep(2); shot('60_settings'); dump('60_settings')
+    tap_text('أكبر'); time.sleep(2); shot('61_settings_bigger'); dump('61_settings_bigger')
+    tap_text('سماوي'); time.sleep(2); shot('62_settings_accent')
+    back_until('الرئيسية', 6); time.sleep(1.5); shot('63_home_after_settings')
 
+tap_text('المناهج'); time.sleep(2)
+tap_any('Python', 20); time.sleep(3)
+scroll_to('مشروع تطبيقي', 30); shot('64_module_project'); dump('64_module_project')
+tap_any('مشاريع التخرج', 30); shot('65_capstone'); dump('65_capstone')
 
+back_until('الرئيسية', 8); tap_text('تقدمي'); time.sleep(2.5)
+shot('66_progress_weekly'); dump('66_progress_weekly')
+up(); up(); time.sleep(1); shot('67_progress_history'); dump('67_progress_history')
+
+tap_text('المحرر'); time.sleep(4)
+if tap_text('بحث/استبدال'):
+    time.sleep(1.5); shot('68_editor_search'); dump('68_editor_search')
+
+# ---- certificate: finish the whole CSS course, then open its certificate
+back_until('الرئيسية', 6); tap_text('المناهج'); time.sleep(2)
+tap_any('CSS', 20); time.sleep(3)
+try:
+    import json as _json
+    _c = _json.load(open('ta3alam/mobile/assets/courses/css.json'))
+    _titles = [l['title'] for m in _c['modules'] for l in m['lessons']]
+except Exception as _e:
+    _titles = []; print('no css course json', _e)
+print('css lessons', len(_titles))
+for _i, _t in enumerate(_titles):
+    up(); up(); up()
+    if not tap_any(_t, 30):
+        print('lesson miss', _i, _t); continue
+    time.sleep(2)
+    if not (tap_any('علّم الدرس كمكتمل', 26) or tap_any('الدرس مكتمل', 12)):
+        print('complete miss', _i, _t)
+    time.sleep(0.8)
+    sh('input','keyevent','4'); time.sleep(1.2)
+up(); up(); up()
+tap_any('حدّث العدّاد', 20); time.sleep(2)
+shot('69_course_done'); dump('69_course_done')
+if tap_any('استلم شهادة المسار', 25):
+    time.sleep(2.5); shot('70_certificate'); dump('70_certificate')
+else:
+    print('certificate button not found')
