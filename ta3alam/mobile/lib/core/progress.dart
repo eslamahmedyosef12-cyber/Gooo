@@ -45,6 +45,11 @@ class StatsSnapshot {
 class Progress {
   Progress._();
   static String get _donePrefix => 'taalam_done_${LocalAccounts.ns}_';
+
+  /// Per-account storage key for one lesson. Every reader and writer of
+  /// lesson completion must use this, or progress silently belongs to the
+  /// device instead of the account.
+  static String doneKey(String lessonId) => '$_donePrefix$lessonId';
   static String get _daysKey => 'ta3_active_days_${LocalAccounts.ns}';
   static const _goalKey = 'ta3_daily_goal';
   static String get _bugKey => 'ta3_bug_solved_${LocalAccounts.ns}';

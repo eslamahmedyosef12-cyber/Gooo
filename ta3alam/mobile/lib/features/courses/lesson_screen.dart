@@ -374,7 +374,7 @@ class _LessonCompletionState extends State<_LessonCompletion> {
   bool completed = false;
   bool loaded = false;
 
-  String get storageKey => 'taalam_done_${widget.lessonId}';
+  String get storageKey => Progress.doneKey(widget.lessonId);
 
   @override
   void initState() {
