@@ -69,7 +69,7 @@
     {
       "slug": "java",
       "name": "Java",
-      "purpose": "تطبيقات وبرمجيات متعددة المنصات",
+      "purpose": "من الأساسيات للكائنات والـCollections لحد مشروع احترافي",
       "modules": 6,
       "lessons": 24,
       "json": "java.json",

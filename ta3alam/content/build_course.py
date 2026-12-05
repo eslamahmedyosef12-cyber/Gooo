@@ -98,7 +98,7 @@ for mi,(mt,ids) in enumerate(META['modules'],1):
             if rc!=0: print('SOLUTION FAILED',lid,out[:300]);bad+=1
         lessons.append({"id":lid,"title":c['title'],"content_status":"reviewed_examples_run","estimated_minutes":c['minutes'],
           "objectives":c['objectives'],"prerequisites":[],
-          "explanation":{"simple_intro":c['intro'],"core_concept":c['concept'],"step_by_step":c['steps'],"key_terms":[{"term":a,"meaning":b} for a,b in c['terms']]},
+          "explanation":{"simple_intro":c['intro'],"core_concept":c['concept'],"step_by_step":c['steps'],"key_terms":[{"term":t[0],"meaning":t[1]} for t in c['terms']]},
           "worked_examples":exs,"common_mistakes":[{"mistake":a,"fix":b} for a,b in c['mistakes']],
           "practice":{"tasks":[c['task']],"starter_code":c['starter'],"starter_exercise":c['task']+"\n\nكود البداية:\n"+c['starter'],"solution":c['solution'],"solution_policy":"حاول الأول، وبعدين قارن بالحل."},
           "quiz":[shuffled(lid,q,ch,a,e) for q,ch,a,e in c['quiz']],"summary":c['summary'],"homework":{"task":c['homework'],"deliverables":[]}})
