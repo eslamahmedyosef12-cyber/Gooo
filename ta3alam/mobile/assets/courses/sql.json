@@ -58,14 +58,48 @@
        "title": "جدول وأول قراءة",
        "language": "SQL",
        "code": "CREATE TABLE students (name TEXT, score INTEGER);\nINSERT INTO students VALUES (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95);\n\nSELECT * FROM students;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER);",
+         "explain": "CREATE TABLE بتبني جدول. بين الأقواس أسماء الأعمدة وأنواعها: TEXT للنصوص و INTEGER للأعداد الصحيحة."
+        },
+        {
+         "line": "INSERT INTO students VALUES (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95);",
+         "explain": "INSERT INTO بيضيف صفوف. كل قوس فيه صف واحد، والقيم بترتيب الأعمدة."
+        },
+        {
+         "line": "SELECT * FROM students;",
+         "explain": "SELECT للقراءة. * معناها (كل الأعمدة)، و FROM بتحدد الجدول. النتيجة تلات صفوف."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف|88\nعلي|62\nمنى|95"
       },
       {
        "title": "اختيار أعمدة",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE books (title TEXT, price REAL, pages INTEGER);\nINSERT INTO books VALUES (\"تعلم SQL\", 150.5, 320), (\"قواعد البيانات\", 200, 450);\n\nSELECT title, price FROM books;\n\nSELECT title AS \"اسم الكتاب\", price AS \"السعر\" FROM books;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "أمر في أداة sqlite3 مش SQL نفسه: بيخلي النتيجة تظهر بأسماء الأعمدة فوقها."
+        },
+        {
+         "line": "CREATE TABLE books (title TEXT, price REAL, pages INTEGER);",
+         "explain": "REAL نوع للأرقام العشرية، INTEGER للأعداد الصحيحة."
+        },
+        {
+         "line": "INSERT INTO books VALUES (\"تعلم SQL\", 150.5, 320), (\"قواعد البيانات\", 200, 450);",
+         "explain": "بنضيف كتابين في أمر واحد."
+        },
+        {
+         "line": "SELECT title, price FROM books;",
+         "explain": "بنختار عمودين بس بدل كل الأعمدة. الاختيار الأنسب أسرع وأوضح."
+        },
+        {
+         "line": "SELECT title AS \"اسم الكتاب\", price AS \"السعر\" FROM books;",
+         "explain": "AS بتغير اسم العمود في النتيجة بس، والبيانات زي ما هي."
+        }
+       ],
        "expected_result": "الناتج:\ntitle|price\nتعلم SQL|150.5\nقواعد البيانات|200.0\nاسم الكتاب|السعر\nتعلم SQL|150.5\nقواعد البيانات|200.0"
       }
      ],
@@ -155,6 +189,11 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "SELECT",
        "read": "سِلِكْت",
        "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
@@ -223,14 +262,108 @@
        "title": "شروط بسيطة",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER, city TEXT);\nINSERT INTO students VALUES\n  (\"يوسف\", 88, \"القاهرة\"),\n  (\"علي\", 62, \"الجيزة\"),\n  (\"منى\", 95, \"القاهرة\"),\n  (\"سارة\", 74, \"الإسكندرية\");\n\nSELECT * FROM students WHERE score > 80;\n\nSELECT name, score FROM students WHERE city = \"القاهرة\" AND score >= 80;\n\nSELECT name FROM students WHERE city = \"القاهرة\" OR score > 90;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "أمر أداة sqlite3 لإظهار أسماء الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER, city TEXT);",
+         "explain": "جدول فيه تلات أعمدة."
+        },
+        {
+         "line": "INSERT INTO students VALUES",
+         "explain": "بداية إدخال صفوف متعددة."
+        },
+        {
+         "line": "  (\"يوسف\", 88, \"القاهرة\"),",
+         "explain": "صف أول."
+        },
+        {
+         "line": "  (\"علي\", 62, \"الجيزة\"),",
+         "explain": "صف تاني."
+        },
+        {
+         "line": "  (\"منى\", 95, \"القاهرة\"),",
+         "explain": "صف تالت."
+        },
+        {
+         "line": "  (\"سارة\", 74, \"الإسكندرية\");",
+         "explain": "صف رابع، والفاصلة المنقوطة بتنتهي الأمر."
+        },
+        {
+         "line": "SELECT * FROM students WHERE score > 80;",
+         "explain": "WHERE بتفلتر الصفوف. النتيجة يوسف ومنى."
+        },
+        {
+         "line": "SELECT name, score FROM students WHERE city = \"القاهرة\" AND score >= 80;",
+         "explain": "AND معناها (الشرطين لازم يتحققوا). النتيجة يوسف ومنى."
+        },
+        {
+         "line": "SELECT name FROM students WHERE city = \"القاهرة\" OR score > 90;",
+         "explain": "OR معناها (واحد منهم يكفي): القاهريين أو أي حد فوق 90."
+        }
+       ],
        "expected_result": "الناتج:\nname|score|city\nيوسف|88|القاهرة\nمنى|95|القاهرة\nname|score\nيوسف|88\nمنى|95\nname\nيوسف\nمنى"
       },
       {
        "title": "BETWEEN وIN وLIKE",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, price REAL, category TEXT);\nINSERT INTO products VALUES\n  (\"كيبورد\", 250, \"إلكترونيات\"),\n  (\"ماوس\", 80, \"إلكترونيات\"),\n  (\"كتاب SQL\", 150, \"كتب\"),\n  (\"شاشة\", 1800, \"إلكترونيات\"),\n  (\"قلم\", 10, \"أدوات\");\n\nSELECT name, price FROM products WHERE price BETWEEN 100 AND 300;\n\nSELECT name FROM products WHERE category IN (\"كتب\", \"أدوات\");\n\nSELECT name FROM products WHERE name LIKE \"%SQL%\";\n\nSELECT name FROM products WHERE name LIKE \"%ة\";\n\nSELECT name, price FROM products WHERE NOT category = \"إلكترونيات\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار أسماء الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, price REAL, category TEXT);",
+         "explain": "جدول منتجات."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", 250, \"إلكترونيات\"),",
+         "explain": "منتج أول."
+        },
+        {
+         "line": "  (\"ماوس\", 80, \"إلكترونيات\"),",
+         "explain": "منتج تاني."
+        },
+        {
+         "line": "  (\"كتاب SQL\", 150, \"كتب\"),",
+         "explain": "منتج تالت."
+        },
+        {
+         "line": "  (\"شاشة\", 1800, \"إلكترونيات\"),",
+         "explain": "منتج رابع."
+        },
+        {
+         "line": "  (\"قلم\", 10, \"أدوات\");",
+         "explain": "منتج خامس."
+        },
+        {
+         "line": "SELECT name, price FROM products WHERE price BETWEEN 100 AND 300;",
+         "explain": "BETWEEN معناها (بين القيمتين شامل الطرفين)."
+        },
+        {
+         "line": "SELECT name FROM products WHERE category IN (\"كتب\", \"أدوات\");",
+         "explain": "IN معناها (القيمة من ضمن القائمة دي)."
+        },
+        {
+         "line": "SELECT name FROM products WHERE name LIKE \"%SQL%\";",
+         "explain": "LIKE للمطابقة الجزئية. % معناها (أي حروف)، فبيدور على أي اسم فيه SQL."
+        },
+        {
+         "line": "SELECT name FROM products WHERE name LIKE \"%ة\";",
+         "explain": "بيدور على أي اسم آخره حرف التاء المربوطة."
+        },
+        {
+         "line": "SELECT name, price FROM products WHERE NOT category = \"إلكترونيات\";",
+         "explain": "NOT بتعكس الشرط: كل حاجة مش إلكترونيات."
+        }
+       ],
        "expected_result": "الناتج:\nname|price\nكيبورد|250.0\nكتاب SQL|150.0\nname\nكتاب SQL\nقلم\nname\nكتاب SQL\nname\nشاشة\nname|price\nكتاب SQL|150.0\nقلم|10.0"
       }
      ],
@@ -320,6 +453,16 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
+      },
+      {
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
@@ -379,14 +522,72 @@
        "title": "ترتيب",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER);\nINSERT INTO students VALUES\n  (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 74);\n\nSELECT name, score FROM students ORDER BY score DESC;\n\nSELECT name, score FROM students ORDER BY score ASC;\n\nSELECT name FROM students ORDER BY name;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار أسماء الأعمدة في أداة sqlite3."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER);",
+         "explain": "جدول بسيط."
+        },
+        {
+         "line": "INSERT INTO students VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 74);",
+         "explain": "أربع صفوف في سطر واحد."
+        },
+        {
+         "line": "SELECT name, score FROM students ORDER BY score DESC;",
+         "explain": "ORDER BY بترتب. DESC معناها من الأكبر للأصغر."
+        },
+        {
+         "line": "SELECT name, score FROM students ORDER BY score ASC;",
+         "explain": "ASC معناها من الأصغر للأكبر (وهي الافتراضية)."
+        },
+        {
+         "line": "SELECT name FROM students ORDER BY name;",
+         "explain": "ترتيب أبجدي حسب الاسم."
+        }
+       ],
        "expected_result": "الناتج:\nname|score\nمنى|95\nيوسف|88\nسارة|74\nعلي|62\nname|score\nعلي|62\nسارة|74\nيوسف|88\nمنى|95\nname\nسارة\nعلي\nمنى\nيوسف"
       },
       {
        "title": "حد وتخطي",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, price REAL);\nINSERT INTO products VALUES\n  (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800), (\"قلم\", 10), (\"شنطة\", 300);\n\nSELECT name, price FROM products ORDER BY price DESC LIMIT 3;\n\nSELECT name, price FROM products ORDER BY price DESC LIMIT 2 OFFSET 2;\n\nSELECT name, price FROM products ORDER BY price ASC LIMIT 1;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, price REAL);",
+         "explain": "جدول منتجات."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800), (\"قلم\", 10), (\"شنطة\", 300);",
+         "explain": "خمس منتجات."
+        },
+        {
+         "line": "SELECT name, price FROM products ORDER BY price DESC LIMIT 3;",
+         "explain": "LIMIT 3 معناها (أول 3 نتايج بس): أغلى تلات منتجات."
+        },
+        {
+         "line": "SELECT name, price FROM products ORDER BY price DESC LIMIT 2 OFFSET 2;",
+         "explain": "OFFSET 2 معناها (اتخطى أول صفين) وبعدين هات 2. دي طريقة الترقيم بين الصفحات."
+        },
+        {
+         "line": "SELECT name, price FROM products ORDER BY price ASC LIMIT 1;",
+         "explain": "أرخص منتج واحد."
+        }
+       ],
        "expected_result": "الناتج:\nname|price\nشاشة|1800.0\nشنطة|300.0\nكيبورد|250.0\nname|price\nكيبورد|250.0\nماوس|80.0\nname|price\nقلم|10.0"
       }
      ],
@@ -481,6 +682,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
@@ -489,6 +695,11 @@
        "term": "ORDER",
        "read": "أُورْدَر",
        "meaning": "معناها: رتب النتائج."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -545,14 +756,80 @@
        "title": "قيم فريدة وحساب",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, price REAL, qty INTEGER, category TEXT);\nINSERT INTO products VALUES\n  (\"كيبورد\", 250, 2, \"إلكترونيات\"),\n  (\"ماوس\", 80, 1, \"إلكترونيات\"),\n  (\"كتاب\", 150, 3, \"كتب\");\n\nSELECT DISTINCT category FROM products;\n\nSELECT name, price, qty, price * qty AS total FROM products;\n\nSELECT name, ROUND(price * 1.14, 2) AS \"بعد الضريبة\" FROM products;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, price REAL, qty INTEGER, category TEXT);",
+         "explain": "جدول بأربع أعمدة."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", 250, 2, \"إلكترونيات\"),",
+         "explain": "منتج أول."
+        },
+        {
+         "line": "  (\"ماوس\", 80, 1, \"إلكترونيات\"),",
+         "explain": "منتج تاني بنفس التصنيف."
+        },
+        {
+         "line": "  (\"كتاب\", 150, 3, \"كتب\");",
+         "explain": "منتج تالت بتصنيف مختلف."
+        },
+        {
+         "line": "SELECT DISTINCT category FROM products;",
+         "explain": "DISTINCT بتشيل التكرار: هتطلع إلكترونيات وكتب بس."
+        },
+        {
+         "line": "SELECT name, price, qty, price * qty AS total FROM products;",
+         "explain": "بنعمل عمود محسوب بالضرب، و AS بتسميه total."
+        },
+        {
+         "line": "SELECT name, ROUND(price * 1.14, 2) AS \"بعد الضريبة\" FROM products;",
+         "explain": "ROUND بتقرب لعدد خانات محدد. 1.14 معناها زيادة 14% ضريبة."
+        }
+       ],
        "expected_result": "الناتج:\ncategory\nإلكترونيات\nكتب\nname|price|qty|total\nكيبورد|250.0|2|500.0\nماوس|80.0|1|80.0\nكتاب|150.0|3|450.0\nname|بعد الضريبة\nكيبورد|285.0\nماوس|91.2\nكتاب|171.0"
       },
       {
        "title": "نصوص ودوال",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (name TEXT, city TEXT);\nINSERT INTO users VALUES\n  (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\");\n\nSELECT UPPER(name) AS upper_name, LENGTH(name) AS len FROM users;\n\nSELECT name || \" - \" || city AS \"الاسم والمكان\" FROM users;\n\nSELECT name, ROUND(88.567, 1) AS rounded, ABS(-42) AS absolute FROM users;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (name TEXT, city TEXT);",
+         "explain": "جدول مستخدمين."
+        },
+        {
+         "line": "INSERT INTO users VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\");",
+         "explain": "صفين."
+        },
+        {
+         "line": "SELECT UPPER(name) AS upper_name, LENGTH(name) AS len FROM users;",
+         "explain": "UPPER بتحول الحروف الإنجليزية لكبيرة، و LENGTH بترجع عدد الحروف (أو البايتات للعربي)."
+        },
+        {
+         "line": "SELECT name || \" - \" || city AS \"الاسم والمكان\" FROM users;",
+         "explain": "|| معناها (ضم النصوص): بندمج الاسم والمكان في عمود واحد."
+        },
+        {
+         "line": "SELECT name, ROUND(88.567, 1) AS rounded, ABS(-42) AS absolute FROM users;",
+         "explain": "ROUND لتقريب رقم، و ABS للقيمة المطلقة (بدون إشارة)."
+        }
+       ],
        "expected_result": "الناتج:\nupper_name|len\nيوسف|4\nمنى|3\nالاسم والمكان\nيوسف - القاهرة\nمنى - الجيزة\nname|rounded|absolute\nيوسف|88.6|42\nمنى|88.6|42"
       }
      ],
@@ -647,6 +924,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "len",
        "read": "لِن",
        "meaning": "اختصار length، معناها: الطول (في بايثون)."
@@ -711,14 +993,92 @@
        "title": "فحص NULL",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (name TEXT, email TEXT);\nINSERT INTO users VALUES\n  (\"يوسف\", \"a@b.com\"),\n  (\"علي\", NULL),\n  (\"منى\", NULL);\n\nSELECT name FROM users WHERE email IS NULL;\n\nSELECT name FROM users WHERE email IS NOT NULL;\n\nSELECT name FROM users WHERE email = NULL;\n\nSELECT COUNT(*) AS total, COUNT(email) AS with_email FROM users;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (name TEXT, email TEXT);",
+         "explain": "جدول فيه عمود ممكن يكون فاضي."
+        },
+        {
+         "line": "INSERT INTO users VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", \"a@b.com\"),",
+         "explain": "صف بقيمة."
+        },
+        {
+         "line": "  (\"علي\", NULL),",
+         "explain": "NULL معناها (مفيش قيمة) ودي مش نص فاضي ولا صفر."
+        },
+        {
+         "line": "  (\"منى\", NULL);",
+         "explain": "صف تاني بـNULL."
+        },
+        {
+         "line": "SELECT name FROM users WHERE email IS NULL;",
+         "explain": "بنفحص NULL بـ IS NULL مش بعلامة =، لأن NULL مش بتتساوى مع أي حاجة."
+        },
+        {
+         "line": "SELECT name FROM users WHERE email IS NOT NULL;",
+         "explain": "اللي عنده إيميل."
+        },
+        {
+         "line": "SELECT name FROM users WHERE email = NULL;",
+         "explain": "الطريقة دي غلط وما بترجعش أي صف. لازم IS NULL."
+        },
+        {
+         "line": "SELECT COUNT(*) AS total, COUNT(email) AS with_email FROM users;",
+         "explain": "COUNT(*) بتعد كل الصفوف، و COUNT(email) بتعد القيم الموجودة بس، فبتتخطى NULL."
+        }
+       ],
        "expected_result": "الناتج:\nname\nعلي\nمنى\nname\nيوسف\ntotal|with_email\n3|1"
       },
       {
        "title": "COALESCE",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, price REAL, discount REAL);\nINSERT INTO products VALUES\n  (\"كيبورد\", 250, 20),\n  (\"ماوس\", 80, NULL),\n  (\"شاشة\", 1800, 100);\n\nSELECT name, COALESCE(discount, 0) AS discount FROM products;\n\nSELECT name, price - COALESCE(discount, 0) AS net FROM products;\n\nSELECT name, IFNULL(discount, \"بدون خصم\") AS d FROM products;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, price REAL, discount REAL);",
+         "explain": "جدول فيه عمود خصم ممكن يكون NULL."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", 250, 20),",
+         "explain": "منتج بخصم."
+        },
+        {
+         "line": "  (\"ماوس\", 80, NULL),",
+         "explain": "منتج من غير خصم."
+        },
+        {
+         "line": "  (\"شاشة\", 1800, 100);",
+         "explain": "منتج بخصم كبير."
+        },
+        {
+         "line": "SELECT name, COALESCE(discount, 0) AS discount FROM products;",
+         "explain": "COALESCE بترجع أول قيمة مش NULL: يعني لو الخصم NULL بنستخدم صفر."
+        },
+        {
+         "line": "SELECT name, price - COALESCE(discount, 0) AS net FROM products;",
+         "explain": "بنحسب السعر بعد الخصم بأمان."
+        },
+        {
+         "line": "SELECT name, IFNULL(discount, \"بدون خصم\") AS d FROM products;",
+         "explain": "IFNULL زي COALESCE بس لقيمتين، وبتقبل نص بديل كمان."
+        }
+       ],
        "expected_result": "الناتج:\nname|discount\nكيبورد|20.0\nماوس|0\nشاشة|100.0\nname|net\nكيبورد|230.0\nماوس|80.0\nشاشة|1700.0\nname|d\nكيبورد|20.0\nماوس|بدون خصم\nشاشة|100.0"
       }
      ],
@@ -813,9 +1173,19 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -877,14 +1247,84 @@
        "title": "إضافة وتعديل",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER);\nINSERT INTO students (name, score) VALUES (\"يوسف\", 88);\nINSERT INTO students (name, score) VALUES (\"علي\", 62), (\"منى\", 95);\n\nSELECT * FROM students;\n\nUPDATE students SET score = 90 WHERE name = \"يوسف\";\n\nSELECT * FROM students WHERE name = \"يوسف\";\n\nUPDATE students SET score = score + 5;\n\nSELECT name, score FROM students;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT, score INTEGER);",
+         "explain": "PRIMARY KEY معناها (المفتاح الأساسي): رقم فريد لكل صف وبيتولد تلقائيًا."
+        },
+        {
+         "line": "INSERT INTO students (name, score) VALUES (\"يوسف\", 88);",
+         "explain": "بنحدد الأعمدة، فالمفتاح بيتولد لوحده."
+        },
+        {
+         "line": "INSERT INTO students (name, score) VALUES (\"علي\", 62), (\"منى\", 95);",
+         "explain": "صفين في أمر واحد."
+        },
+        {
+         "line": "SELECT * FROM students;",
+         "explain": "بنشوف الجدول."
+        },
+        {
+         "line": "UPDATE students SET score = 90 WHERE name = \"يوسف\";",
+         "explain": "UPDATE بيعدل. SET بتحدد القيمة الجديدة، و WHERE بتحدد الصف. من غير WHERE كل الصفوف هتتعدل."
+        },
+        {
+         "line": "SELECT * FROM students WHERE name = \"يوسف\";",
+         "explain": "بنشوف التعديل."
+        },
+        {
+         "line": "UPDATE students SET score = score + 5;",
+         "explain": "بنزود 5 لكل الصفوف، لأن مفيش WHERE."
+        },
+        {
+         "line": "SELECT name, score FROM students;",
+         "explain": "بنشوف النتيجة."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|score\n1|يوسف|88\n2|علي|62\n3|منى|95\nid|name|score\n1|يوسف|90\nname|score\nيوسف|95\nعلي|67\nمنى|100"
       },
       {
        "title": "حذف",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE logs (id INTEGER PRIMARY KEY, msg TEXT);\nINSERT INTO logs (msg) VALUES (\"دخل\"), (\"فتح درس\"), (\"خطأ\"), (\"خرج\");\n\nSELECT * FROM logs;\n\nDELETE FROM logs WHERE msg = \"خطأ\";\n\nSELECT COUNT(*) AS remaining FROM logs;\n\nDELETE FROM logs WHERE id = 1;\n\nSELECT * FROM logs;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE logs (id INTEGER PRIMARY KEY, msg TEXT);",
+         "explain": "جدول سجل."
+        },
+        {
+         "line": "INSERT INTO logs (msg) VALUES (\"دخل\"), (\"فتح درس\"), (\"خطأ\"), (\"خرج\");",
+         "explain": "أربع صفوف."
+        },
+        {
+         "line": "SELECT * FROM logs;",
+         "explain": "بنشوفهم."
+        },
+        {
+         "line": "DELETE FROM logs WHERE msg = \"خطأ\";",
+         "explain": "DELETE بيحذف الصفوف اللي تحقق الشرط بس. من غير WHERE هيمسح الجدول كله."
+        },
+        {
+         "line": "SELECT COUNT(*) AS remaining FROM logs;",
+         "explain": "فاضل تلاتة."
+        },
+        {
+         "line": "DELETE FROM logs WHERE id = 1;",
+         "explain": "حذف برقم الصف."
+        },
+        {
+         "line": "SELECT * FROM logs;",
+         "explain": "فاضل صفين."
+        }
+       ],
        "expected_result": "الناتج:\nid|msg\n1|دخل\n2|فتح درس\n3|خطأ\n4|خرج\nremaining\n3\nid|msg\n2|فتح درس\n4|خرج"
       }
      ],
@@ -1064,14 +1504,68 @@
        "title": "إحصاءات",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER);\nINSERT INTO students VALUES\n  (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 74);\n\nSELECT COUNT(*) AS عدد, SUM(score) AS مجموع, AVG(score) AS متوسط FROM students;\n\nSELECT ROUND(AVG(score), 1) AS متوسط_مقرب, MIN(score) AS أقل, MAX(score) AS أعلى FROM students;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER);",
+         "explain": "جدول بسيط."
+        },
+        {
+         "line": "INSERT INTO students VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 74);",
+         "explain": "أربع صفوف."
+        },
+        {
+         "line": "SELECT COUNT(*) AS عدد, SUM(score) AS مجموع, AVG(score) AS متوسط FROM students;",
+         "explain": "دوال تجميعية: COUNT بتعد الصفوف، SUM بتجمع، AVG بتحسب المتوسط. كلها بترجع صف واحد."
+        },
+        {
+         "line": "SELECT ROUND(AVG(score), 1) AS متوسط_مقرب, MIN(score) AS أقل, MAX(score) AS أعلى FROM students;",
+         "explain": "MIN و MAX للأقل والأعلى، و ROUND لتقريب المتوسط."
+        }
+       ],
        "expected_result": "الناتج:\nعدد|مجموع|متوسط\n4|319|79.75\nمتوسط_مقرب|أقل|أعلى\n79.8|62|95"
       },
       {
        "title": "COUNT بالتفصيل",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, amount REAL);\nINSERT INTO orders (customer, amount) VALUES\n  (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400), (\"علي\", NULL);\n\nSELECT COUNT(*) AS صفوف, COUNT(amount) AS مبالغ, COUNT(DISTINCT customer) AS عملاء FROM orders;\n\nSELECT SUM(amount) AS إجمالي, ROUND(AVG(amount), 2) AS متوسط FROM orders;\n\nSELECT GROUP_CONCAT(customer) AS العملاء FROM orders;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders (customer, amount) VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400), (\"علي\", NULL);",
+         "explain": "أربع طلبات، وآخر واحد مبلغه NULL."
+        },
+        {
+         "line": "SELECT COUNT(*) AS صفوف, COUNT(amount) AS مبالغ, COUNT(DISTINCT customer) AS عملاء FROM orders;",
+         "explain": "COUNT(*) بيعد كل الصفوف، COUNT(amount) بيتخطى NULL، و COUNT(DISTINCT) بيعد القيم المختلفة بس."
+        },
+        {
+         "line": "SELECT SUM(amount) AS إجمالي, ROUND(AVG(amount), 2) AS متوسط FROM orders;",
+         "explain": "AVG بتتجاهل NULL كمان، فالمتوسط على 3 مبالغ مش 4."
+        },
+        {
+         "line": "SELECT GROUP_CONCAT(customer) AS العملاء FROM orders;",
+         "explain": "GROUP_CONCAT بتجمع القيم في نص واحد مفصول بفواصل."
+        }
+       ],
        "expected_result": "الناتج:\nصفوف|مبالغ|عملاء\n4|3|3\nإجمالي|متوسط\n750.0|250.0\nالعملاء\nيوسف,يوسف,منى,علي"
       }
      ],
@@ -1161,9 +1655,19 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -1216,14 +1720,92 @@
        "title": "تجميع بالتصنيف",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, category TEXT, price REAL);\nINSERT INTO products VALUES\n  (\"كيبورد\", \"إلكترونيات\", 250),\n  (\"ماوس\", \"إلكترونيات\", 80),\n  (\"كتاب SQL\", \"كتب\", 150),\n  (\"كتاب PHP\", \"كتب\", 200),\n  (\"قلم\", \"أدوات\", 10);\n\nSELECT category, COUNT(*) AS عدد, SUM(price) AS مجموع FROM products GROUP BY category;\n\nSELECT category, ROUND(AVG(price), 2) AS متوسط FROM products GROUP BY category ORDER BY متوسط DESC;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, category TEXT, price REAL);",
+         "explain": "جدول منتجات بتصنيف."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", \"إلكترونيات\", 250),",
+         "explain": "منتج أول."
+        },
+        {
+         "line": "  (\"ماوس\", \"إلكترونيات\", 80),",
+         "explain": "منتج تاني بنفس التصنيف."
+        },
+        {
+         "line": "  (\"كتاب SQL\", \"كتب\", 150),",
+         "explain": "كتاب."
+        },
+        {
+         "line": "  (\"كتاب PHP\", \"كتب\", 200),",
+         "explain": "كتاب تاني."
+        },
+        {
+         "line": "  (\"قلم\", \"أدوات\", 10);",
+         "explain": "أداة."
+        },
+        {
+         "line": "SELECT category, COUNT(*) AS عدد, SUM(price) AS مجموع FROM products GROUP BY category;",
+         "explain": "GROUP BY بتجمع الصفوف في مجموعات حسب التصنيف، والدوال بتتحسب لكل مجموعة لوحدها."
+        },
+        {
+         "line": "SELECT category, ROUND(AVG(price), 2) AS متوسط FROM products GROUP BY category ORDER BY متوسط DESC;",
+         "explain": "بنرتب النتيجة بالمتوسط، وتقدر ترتب باسم العمود البديل."
+        }
+       ],
        "expected_result": "الناتج:\ncategory|عدد|مجموع\nأدوات|1|10.0\nإلكترونيات|2|330.0\nكتب|2|350.0\ncategory|متوسط\nكتب|175.0\nإلكترونيات|165.0\nأدوات|10.0"
       },
       {
        "title": "تجميع بمستويين",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE sales (city TEXT, category TEXT, amount REAL);\nINSERT INTO sales VALUES\n  (\"القاهرة\", \"كتب\", 500),\n  (\"القاهرة\", \"إلكترونيات\", 1500),\n  (\"الجيزة\", \"كتب\", 300),\n  (\"الجيزة\", \"إلكترونيات\", 900);\n\nSELECT city, SUM(amount) AS إجمالي FROM sales GROUP BY city;\n\nSELECT city, category, SUM(amount) AS إجمالي FROM sales GROUP BY city, category ORDER BY city, إجمالي DESC;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE sales (city TEXT, category TEXT, amount REAL);",
+         "explain": "جدول مبيعات."
+        },
+        {
+         "line": "INSERT INTO sales VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"القاهرة\", \"كتب\", 500),",
+         "explain": "صف."
+        },
+        {
+         "line": "  (\"القاهرة\", \"إلكترونيات\", 1500),",
+         "explain": "صف."
+        },
+        {
+         "line": "  (\"الجيزة\", \"كتب\", 300),",
+         "explain": "صف."
+        },
+        {
+         "line": "  (\"الجيزة\", \"إلكترونيات\", 900);",
+         "explain": "صف."
+        },
+        {
+         "line": "SELECT city, SUM(amount) AS إجمالي FROM sales GROUP BY city;",
+         "explain": "تجميع بمستوى واحد: إجمالي كل مدينة."
+        },
+        {
+         "line": "SELECT city, category, SUM(amount) AS إجمالي FROM sales GROUP BY city, category ORDER BY city, إجمالي DESC;",
+         "explain": "تجميع بمستويين: مدينة وتصنيف جواها."
+        }
+       ],
        "expected_result": "الناتج:\ncity|إجمالي\nالجيزة|1200.0\nالقاهرة|2000.0\ncity|category|إجمالي\nالجيزة|إلكترونيات|900.0\nالجيزة|كتب|300.0\nالقاهرة|إلكترونيات|1500.0\nالقاهرة|كتب|500.0"
       }
      ],
@@ -1318,6 +1900,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "ORDER",
        "read": "أُورْدَر",
        "meaning": "معناها: رتب النتائج."
@@ -1383,14 +1970,92 @@
        "title": "HAVING",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, category TEXT, price REAL);\nINSERT INTO products VALUES\n  (\"كيبورد\", \"إلكترونيات\", 250),\n  (\"ماوس\", \"إلكترونيات\", 80),\n  (\"كتاب SQL\", \"كتب\", 150),\n  (\"كتاب PHP\", \"كتب\", 200),\n  (\"قلم\", \"أدوات\", 10);\n\nSELECT category, SUM(price) AS مجموع FROM products GROUP BY category HAVING SUM(price) > 200;\n\nSELECT category, COUNT(*) AS عدد FROM products GROUP BY category HAVING COUNT(*) >= 2;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, category TEXT, price REAL);",
+         "explain": "جدول منتجات."
+        },
+        {
+         "line": "INSERT INTO products VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"كيبورد\", \"إلكترونيات\", 250),",
+         "explain": "منتج."
+        },
+        {
+         "line": "  (\"ماوس\", \"إلكترونيات\", 80),",
+         "explain": "منتج."
+        },
+        {
+         "line": "  (\"كتاب SQL\", \"كتب\", 150),",
+         "explain": "كتاب."
+        },
+        {
+         "line": "  (\"كتاب PHP\", \"كتب\", 200),",
+         "explain": "كتاب."
+        },
+        {
+         "line": "  (\"قلم\", \"أدوات\", 10);",
+         "explain": "أداة."
+        },
+        {
+         "line": "SELECT category, SUM(price) AS مجموع FROM products GROUP BY category HAVING SUM(price) > 200;",
+         "explain": "HAVING بتفلتر بعد التجميع. WHERE بتفلتر الصفوف قبل التجميع، و HAVING بتفلتر المجموعات بعده."
+        },
+        {
+         "line": "SELECT category, COUNT(*) AS عدد FROM products GROUP BY category HAVING COUNT(*) >= 2;",
+         "explain": "التصنيفات اللي فيها منتجين أو أكتر."
+        }
+       ],
        "expected_result": "الناتج:\ncategory|مجموع\nإلكترونيات|330.0\nكتب|350.0\ncategory|عدد\nإلكترونيات|2\nكتب|2"
       },
       {
        "title": "WHERE مع HAVING",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (customer TEXT, amount REAL, status TEXT);\nINSERT INTO orders VALUES\n  (\"يوسف\", 250, \"مدفوع\"),\n  (\"يوسف\", 100, \"ملغي\"),\n  (\"منى\", 400, \"مدفوع\"),\n  (\"علي\", 150, \"مدفوع\");\n\nSELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = \"مدفوع\" GROUP BY customer;\n\nSELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = \"مدفوع\" GROUP BY customer HAVING SUM(amount) > 200;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (customer TEXT, amount REAL, status TEXT);",
+         "explain": "جدول طلبات بحالة."
+        },
+        {
+         "line": "INSERT INTO orders VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", 250, \"مدفوع\"),",
+         "explain": "طلب مدفوع."
+        },
+        {
+         "line": "  (\"يوسف\", 100, \"ملغي\"),",
+         "explain": "طلب ملغي."
+        },
+        {
+         "line": "  (\"منى\", 400, \"مدفوع\"),",
+         "explain": "طلب مدفوع."
+        },
+        {
+         "line": "  (\"علي\", 150, \"مدفوع\");",
+         "explain": "طلب مدفوع."
+        },
+        {
+         "line": "SELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = \"مدفوع\" GROUP BY customer;",
+         "explain": "WHERE بتشيل الملغي قبل التجميع، فالمجاميع على المدفوع بس."
+        },
+        {
+         "line": "SELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = \"مدفوع\" GROUP BY customer HAVING SUM(amount) > 200;",
+         "explain": "بعد التجميع بنستخدم HAVING عشان نختار العملاء اللي إجماليهم أكبر من 200."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|إجمالي\nعلي|150.0\nمنى|400.0\nيوسف|250.0\ncustomer|إجمالي\nمنى|400.0\nيوسف|250.0"
       }
      ],
@@ -1485,6 +2150,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "SELECT",
        "read": "سِلِكْت",
        "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
@@ -1549,14 +2219,92 @@
        "title": "ربط جدولين",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE scores (student_id INTEGER, subject TEXT, score INTEGER);\nINSERT INTO students VALUES (1, \"يوسف\"), (2, \"علي\"), (3, \"منى\");\nINSERT INTO scores VALUES (1, \"SQL\", 88), (1, \"PHP\", 92), (2, \"SQL\", 62);\n\nSELECT s.name, sc.subject, sc.score FROM students s JOIN scores sc ON s.id = sc.student_id;\n\nSELECT s.name, ROUND(AVG(sc.score), 1) AS متوسط FROM students s JOIN scores sc ON s.id = sc.student_id GROUP BY s.name;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول الطلاب."
+        },
+        {
+         "line": "CREATE TABLE scores (student_id INTEGER, subject TEXT, score INTEGER);",
+         "explain": "جدول الدرجات، وفيه عمود بيربط بالطالب."
+        },
+        {
+         "line": "INSERT INTO students VALUES (1, \"يوسف\"), (2, \"علي\"), (3, \"منى\");",
+         "explain": "تلات طلاب."
+        },
+        {
+         "line": "INSERT INTO scores VALUES (1, \"SQL\", 88), (1, \"PHP\", 92), (2, \"SQL\", 62);",
+         "explain": "درجات، ومنى ملهاش درجات."
+        },
+        {
+         "line": "SELECT s.name, sc.subject, sc.score FROM students s JOIN scores sc ON s.id = sc.student_id;",
+         "explain": "JOIN بيربط الجدولين. s و sc أسماء مختصرة للجداول، و ON بتحدد شرط الربط. منى مش هتظهر لأن ملهاش درجات."
+        },
+        {
+         "line": "SELECT s.name, ROUND(AVG(sc.score), 1) AS متوسط FROM students s JOIN scores sc ON s.id = sc.student_id GROUP BY s.name;",
+         "explain": "بنربط ونجمع في نفس الاستعلام: متوسط كل طالب."
+        }
+       ],
        "expected_result": "الناتج:\nname|subject|score\nيوسف|SQL|88\nيوسف|PHP|92\nعلي|SQL|62\nname|متوسط\nعلي|62.0\nيوسف|90.0"
       },
       {
        "title": "ربط أكتر من جدولين",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE scores (student_id INTEGER, subject_id INTEGER, score INTEGER);\nCREATE TABLE subjects (id INTEGER PRIMARY KEY, title TEXT);\nINSERT INTO students VALUES (1, \"يوسف\"), (2, \"منى\");\nINSERT INTO subjects VALUES (10, \"SQL\"), (11, \"PHP\");\nINSERT INTO scores VALUES (1, 10, 88), (1, 11, 92), (2, 10, 95);\n\nSELECT st.name, su.title, sc.score\nFROM scores sc\nJOIN students st ON st.id = sc.student_id\nJOIN subjects su ON su.id = sc.subject_id\nORDER BY st.name, su.title;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول الطلاب."
+        },
+        {
+         "line": "CREATE TABLE scores (student_id INTEGER, subject_id INTEGER, score INTEGER);",
+         "explain": "جدول درجات بيربط بالطالب والمادة بأرقام."
+        },
+        {
+         "line": "CREATE TABLE subjects (id INTEGER PRIMARY KEY, title TEXT);",
+         "explain": "جدول المواد."
+        },
+        {
+         "line": "INSERT INTO students VALUES (1, \"يوسف\"), (2, \"منى\");",
+         "explain": "طالبين."
+        },
+        {
+         "line": "INSERT INTO subjects VALUES (10, \"SQL\"), (11, \"PHP\");",
+         "explain": "مادتين."
+        },
+        {
+         "line": "INSERT INTO scores VALUES (1, 10, 88), (1, 11, 92), (2, 10, 95);",
+         "explain": "تلات درجات."
+        },
+        {
+         "line": "SELECT st.name, su.title, sc.score",
+         "explain": "بداية استعلام بيربط تلات جداول."
+        },
+        {
+         "line": "FROM scores sc",
+         "explain": "بنبدأ من جدول الدرجات لأنه في النص."
+        },
+        {
+         "line": "JOIN students st ON st.id = sc.student_id",
+         "explain": "ربط أول بالطلاب."
+        },
+        {
+         "line": "JOIN subjects su ON su.id = sc.subject_id",
+         "explain": "ربط تاني بالمواد."
+        },
+        {
+         "line": "ORDER BY st.name, su.title;",
+         "explain": "بنرتب بالاسم ثم المادة."
+        }
+       ],
        "expected_result": "الناتج:\nname|title|score\nمنى|SQL|95\nيوسف|PHP|92\nيوسف|SQL|88"
       }
      ],
@@ -1651,6 +2399,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
@@ -1726,14 +2479,72 @@
        "title": "LEFT JOIN",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);\nINSERT INTO customers VALUES (1, \"يوسف\"), (2, \"منى\"), (3, \"علي\");\nINSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);\n\nSELECT c.name, o.amount FROM customers c LEFT JOIN orders o ON c.id = o.customer_id;\n\nSELECT c.name, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول عملاء."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);",
+         "explain": "جدول طلبات، و customer_id بيربط بالعميل."
+        },
+        {
+         "line": "INSERT INTO customers VALUES (1, \"يوسف\"), (2, \"منى\"), (3, \"علي\");",
+         "explain": "تلات عملاء."
+        },
+        {
+         "line": "INSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);",
+         "explain": "طلبين بس، فعلي معندوش طلبات."
+        },
+        {
+         "line": "SELECT c.name, o.amount FROM customers c LEFT JOIN orders o ON c.id = o.customer_id;",
+         "explain": "LEFT JOIN بيرجع كل صفوف الجدول الشمال (العملاء) حتى لو مفيش طلبات، وبيحط NULL في مكان الطلب."
+        },
+        {
+         "line": "SELECT c.name, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id;",
+         "explain": "JOIN العادي بيرجع الصفوف اللي ليها طلب بس، فعلي بيختفي. ده الفرق الأساسي."
+        }
+       ],
        "expected_result": "الناتج:\nname|amount\nيوسف|250.0\nمنى|400.0\nعلي|\nname|amount\nيوسف|250.0\nمنى|400.0"
       },
       {
        "title": "مين معندوش طلبات",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);\nINSERT INTO customers VALUES (1, \"يوسف\"), (2, \"منى\"), (3, \"علي\");\nINSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);\n\nSELECT c.name FROM customers c LEFT JOIN orders o ON c.id = o.customer_id WHERE o.id IS NULL;\n\nSELECT c.name, COUNT(o.id) AS عدد_الطلبات FROM customers c LEFT JOIN orders o ON c.id = o.customer_id GROUP BY c.name;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول عملاء."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO customers VALUES (1, \"يوسف\"), (2, \"منى\"), (3, \"علي\");",
+         "explain": "تلات عملاء."
+        },
+        {
+         "line": "INSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);",
+         "explain": "طلبين."
+        },
+        {
+         "line": "SELECT c.name FROM customers c LEFT JOIN orders o ON c.id = o.customer_id WHERE o.id IS NULL;",
+         "explain": "الشرط ده بيختار الصفوف اللي مفيش لها طلب: النتيجة علي بس."
+        },
+        {
+         "line": "SELECT c.name, COUNT(o.id) AS عدد_الطلبات FROM customers c LEFT JOIN orders o ON c.id = o.customer_id GROUP BY c.name;",
+         "explain": "COUNT(o.id) بتعد الطلبات وبتدي صفر لعلي، لأن COUNT بتتجاهل NULL. لو استخدمت COUNT(*) كان هيدي 1 غلط."
+        }
+       ],
        "expected_result": "الناتج:\nname\nعلي\nname|عدد_الطلبات\nعلي|0\nمنى|1\nيوسف|1"
       }
      ],
@@ -1828,6 +2639,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
@@ -1902,14 +2718,68 @@
        "title": "UNION",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER);\nCREATE TABLE teachers (name TEXT);\nINSERT INTO students VALUES (\"يوسف\", 88), (\"منى\", 95);\nINSERT INTO teachers VALUES (\"أحمد\"), (\"يوسف\");\n\nSELECT name FROM students UNION SELECT name FROM teachers;\n\nSELECT name FROM students UNION ALL SELECT name FROM teachers;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER);",
+         "explain": "جدول طلاب."
+        },
+        {
+         "line": "CREATE TABLE teachers (name TEXT);",
+         "explain": "جدول مدرسين."
+        },
+        {
+         "line": "INSERT INTO students VALUES (\"يوسف\", 88), (\"منى\", 95);",
+         "explain": "طالبين."
+        },
+        {
+         "line": "INSERT INTO teachers VALUES (\"أحمد\"), (\"يوسف\");",
+         "explain": "مدرسين، ويوسف موجود في الاتنين."
+        },
+        {
+         "line": "SELECT name FROM students UNION SELECT name FROM teachers;",
+         "explain": "UNION بيجمع نتايج استعلامين ويشيل التكرار، فيوسف هيظهر مرة واحدة."
+        },
+        {
+         "line": "SELECT name FROM students UNION ALL SELECT name FROM teachers;",
+         "explain": "UNION ALL بيحتفظ بالتكرار، فيوسف هيظهر مرتين."
+        }
+       ],
        "expected_result": "الناتج:\nname\nأحمد\nمنى\nيوسف\nname\nيوسف\nمنى\nأحمد\nيوسف"
       },
       {
        "title": "استعلامات فرعية",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (name TEXT, price REAL);\nINSERT INTO products VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800), (\"قلم\", 10);\n\nSELECT name, price FROM products WHERE price > (SELECT AVG(price) FROM products);\n\nSELECT name FROM products WHERE price = (SELECT MAX(price) FROM products);\n\nSELECT name, price FROM (SELECT name, price FROM products ORDER BY price DESC LIMIT 2);",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (name TEXT, price REAL);",
+         "explain": "جدول منتجات."
+        },
+        {
+         "line": "INSERT INTO products VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800), (\"قلم\", 10);",
+         "explain": "أربع منتجات."
+        },
+        {
+         "line": "SELECT name, price FROM products WHERE price > (SELECT AVG(price) FROM products);",
+         "explain": "الاستعلام اللي جوه الأقواس بيتنفذ الأول ويرجع المتوسط، وبعدين بنقارن بيه. ده اسمه استعلام فرعي."
+        },
+        {
+         "line": "SELECT name FROM products WHERE price = (SELECT MAX(price) FROM products);",
+         "explain": "أغلى منتج عن طريق استعلام فرعي بيرجع أعلى سعر."
+        },
+        {
+         "line": "SELECT name, price FROM (SELECT name, price FROM products ORDER BY price DESC LIMIT 2);",
+         "explain": "استعلام فرعي في مكان الجدول: أغلى منتجين."
+        }
+       ],
        "expected_result": "الناتج:\nname|price\nشاشة|1800.0\nname\nشاشة\nname|price\nشاشة|1800.0\nكيبورد|250.0"
       }
      ],
@@ -1999,6 +2869,11 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
@@ -2083,14 +2958,100 @@
        "title": "إنشاء جدول",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE IF NOT EXISTS students (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL,\n    score INTEGER DEFAULT 0,\n    city TEXT\n);\n\nINSERT INTO students (name, score, city) VALUES (\"يوسف\", 88, \"القاهرة\");\n\nSELECT * FROM students;\n\n.schema students",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE IF NOT EXISTS students (",
+         "explain": "IF NOT EXISTS معناها (اعمل الجدول بس لو مش موجود)، فالأمر مابيفشلش لو اتنفذ مرتين."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح الأساسي."
+        },
+        {
+         "line": "    name TEXT NOT NULL,",
+         "explain": "NOT NULL معناها (ممنوع يكون فاضي)."
+        },
+        {
+         "line": "    score INTEGER DEFAULT 0,",
+         "explain": "DEFAULT 0 معناها (لو مبعتتش قيمة استخدم صفر)."
+        },
+        {
+         "line": "    city TEXT",
+         "explain": "عمود ممكن يكون فاضي."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا تعريف الجدول."
+        },
+        {
+         "line": "INSERT INTO students (name, score, city) VALUES (\"يوسف\", 88, \"القاهرة\");",
+         "explain": "بنحدد الأعمدة، فالمفتاح بيتولد لوحده."
+        },
+        {
+         "line": "SELECT * FROM students;",
+         "explain": "بنشوف البيانات."
+        },
+        {
+         "line": ".schema students",
+         "explain": "أمر أداة sqlite3 بيعرض تعريف الجدول اللي اتعمل فعلاً."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|score|city\n1|يوسف|88|القاهرة\nCREATE TABLE students (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL,\n    score INTEGER DEFAULT 0,\n    city TEXT\n);"
       },
       {
        "title": "أنواع ومحاولة إدخال غلط",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE products (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL,\n    price REAL NOT NULL,\n    created_at TEXT DEFAULT CURRENT_TIMESTAMP\n);\n\nINSERT INTO products (name, price) VALUES (\"كيبورد\", 250);\nINSERT INTO products (name, price) VALUES (\"ماوس\", 80.5);\n\nSELECT * FROM products;\n\nSELECT name, typeof(price) AS نوع_السعر FROM products;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE products (",
+         "explain": "تعريف جدول منتجات."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح."
+        },
+        {
+         "line": "    name TEXT NOT NULL,",
+         "explain": "الاسم إجباري."
+        },
+        {
+         "line": "    price REAL NOT NULL,",
+         "explain": "السعر إجباري ورقم عشري."
+        },
+        {
+         "line": "    created_at TEXT DEFAULT CURRENT_TIMESTAMP",
+         "explain": "CURRENT_TIMESTAMP بتتحط تلقائيًا وقت الإدخال."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "INSERT INTO products (name, price) VALUES (\"كيبورد\", 250);",
+         "explain": "بنضيف من غير التاريخ، فهو بيتحط لوحده."
+        },
+        {
+         "line": "INSERT INTO products (name, price) VALUES (\"ماوس\", 80.5);",
+         "explain": "منتج بسعر عشري."
+        },
+        {
+         "line": "SELECT * FROM products;",
+         "explain": "بنشوف البيانات."
+        },
+        {
+         "line": "SELECT name, typeof(price) AS نوع_السعر FROM products;",
+         "explain": "typeof بتقول نوع القيمة المخزنة فعلاً. SQLite مرنة في الأنواع، وده الفرق بينها وبين قواعد البيانات الصارمة."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|price|created_at\n1|كيبورد|250.0|2026-12-05 01:46:34\n2|ماوس|80.5|2026-12-05 01:46:34\nname|نوع_السعر\nكيبورد|real\nماوس|real"
       }
      ],
@@ -2185,9 +3146,19 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -2249,14 +3220,140 @@
        "title": "مفاتيح",
        "language": "SQL",
        "code": ".headers on\nPRAGMA foreign_keys = ON;\n\nCREATE TABLE customers (\n    id INTEGER PRIMARY KEY,\n    name TEXT NOT NULL\n);\n\nCREATE TABLE orders (\n    id INTEGER PRIMARY KEY,\n    customer_id INTEGER NOT NULL,\n    amount REAL NOT NULL,\n    FOREIGN KEY (customer_id) REFERENCES customers(id)\n);\n\nINSERT INTO customers (name) VALUES (\"يوسف\");\nINSERT INTO orders (customer_id, amount) VALUES (1, 250);\n\nSELECT * FROM orders;\n\nPRAGMA foreign_key_check;\n\nSELECT o.id, o.customer_id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "PRAGMA foreign_keys = ON;",
+         "explain": "PRAGMA بتشغل خصائص في SQLite. تشغيل المفاتيح الأجنبية لازم يتعمل في كل اتصال، وإلا مش هيتم فرض القيد."
+        },
+        {
+         "line": "CREATE TABLE customers (",
+         "explain": "جدول العملاء."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح الأساسي."
+        },
+        {
+         "line": "    name TEXT NOT NULL",
+         "explain": "الاسم إجباري."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "CREATE TABLE orders (",
+         "explain": "جدول الطلبات."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح."
+        },
+        {
+         "line": "    customer_id INTEGER NOT NULL,",
+         "explain": "رقم العميل إجباري."
+        },
+        {
+         "line": "    amount REAL NOT NULL,",
+         "explain": "المبلغ إجباري."
+        },
+        {
+         "line": "    FOREIGN KEY (customer_id) REFERENCES customers(id)",
+         "explain": "FOREIGN KEY معناها (القيمة دي لازم تكون موجودة في جدول العملاء). ده بيمنع طلب لعميل مش موجود."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "INSERT INTO customers (name) VALUES (\"يوسف\");",
+         "explain": "عميل واحد برقم 1."
+        },
+        {
+         "line": "INSERT INTO orders (customer_id, amount) VALUES (1, 250);",
+         "explain": "طلب للعميل ده."
+        },
+        {
+         "line": "SELECT * FROM orders;",
+         "explain": "بنشوف الطلبات."
+        },
+        {
+         "line": "PRAGMA foreign_key_check;",
+         "explain": "بيفحص هل فيه صفوف بتخالف القيد. النتيجة فاضية معناها كله سليم."
+        },
+        {
+         "line": "SELECT o.id, o.customer_id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL;",
+         "explain": "طريقة يدوية لاكتشاف الطلبات اليتيمة."
+        }
+       ],
        "expected_result": "الناتج:\nid|customer_id|amount\n1|1|250.0"
       },
       {
        "title": "حذف متسلسل",
        "language": "SQL",
        "code": ".headers on\nPRAGMA foreign_keys = ON;\n\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE orders (\n    id INTEGER PRIMARY KEY,\n    customer_id INTEGER,\n    amount REAL,\n    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE\n);\n\nINSERT INTO customers (name) VALUES (\"يوسف\"), (\"منى\");\nINSERT INTO orders (customer_id, amount) VALUES (1, 250), (1, 100), (2, 400);\n\nSELECT COUNT(*) AS قبل_الحذف FROM orders;\nDELETE FROM customers WHERE id = 1;\nSELECT COUNT(*) AS بعد_الحذف FROM orders;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "PRAGMA foreign_keys = ON;",
+         "explain": "تشغيل القيود."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول عملاء."
+        },
+        {
+         "line": "CREATE TABLE orders (",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح."
+        },
+        {
+         "line": "    customer_id INTEGER,",
+         "explain": "رقم العميل."
+        },
+        {
+         "line": "    amount REAL,",
+         "explain": "المبلغ."
+        },
+        {
+         "line": "    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE",
+         "explain": "ON DELETE CASCADE معناها (لو العميل اتحذف، احذف طلباته معاه تلقائيًا)."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "INSERT INTO customers (name) VALUES (\"يوسف\"), (\"منى\");",
+         "explain": "عميلين."
+        },
+        {
+         "line": "INSERT INTO orders (customer_id, amount) VALUES (1, 250), (1, 100), (2, 400);",
+         "explain": "طلبين للأول وطلب للتانية."
+        },
+        {
+         "line": "SELECT COUNT(*) AS قبل_الحذف FROM orders;",
+         "explain": "العدد 3."
+        },
+        {
+         "line": "DELETE FROM customers WHERE id = 1;",
+         "explain": "حذف العميل الأول."
+        },
+        {
+         "line": "SELECT COUNT(*) AS بعد_الحذف FROM orders;",
+         "explain": "بقى 1 بس، لأن طلباته اتحذفت معاه."
+        }
+       ],
        "expected_result": "الناتج:\nقبل_الحذف\n3\nبعد_الحذف\n1"
       }
      ],
@@ -2336,6 +3433,11 @@
      },
      "glossary": [
       {
+       "term": "CREATE",
+       "read": "كْرِيت",
+       "meaning": "معناها: أنشئ جدول أو قاعدة."
+      },
+      {
        "term": "DELETE",
        "read": "دِلِيت",
        "meaning": "معناها: احذف بيانات."
@@ -2346,6 +3448,11 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
@@ -2354,6 +3461,11 @@
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -2415,14 +3527,116 @@
        "title": "قيود",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (\n    id INTEGER PRIMARY KEY,\n    email TEXT NOT NULL UNIQUE,\n    age INTEGER CHECK (age >= 13),\n    active INTEGER DEFAULT 1\n);\n\nINSERT INTO users (email, age) VALUES (\"a@b.com\", 19);\nINSERT INTO users (email, age) VALUES (\"c@d.com\", 20);\n\nSELECT * FROM users;\n\nINSERT OR IGNORE INTO users (email, age) VALUES (\"a@b.com\", 25);\nSELECT changes() AS مكرر_اتضاف;\nINSERT OR IGNORE INTO users (email, age) VALUES (\"e@f.com\", 10);\nSELECT changes() AS عمر_غلط_اتضاف;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (",
+         "explain": "تعريف جدول مستخدمين بقيود."
+        },
+        {
+         "line": "    id INTEGER PRIMARY KEY,",
+         "explain": "المفتاح الأساسي."
+        },
+        {
+         "line": "    email TEXT NOT NULL UNIQUE,",
+         "explain": "UNIQUE معناها (ممنوع التكرار): مفيش مستخدمين بنفس الإيميل."
+        },
+        {
+         "line": "    age INTEGER CHECK (age >= 13),",
+         "explain": "CHECK معناها (شرط لازم يتحقق قبل الحفظ): العمر 13 أو أكتر."
+        },
+        {
+         "line": "    active INTEGER DEFAULT 1",
+         "explain": "قيمة افتراضية."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "INSERT INTO users (email, age) VALUES (\"a@b.com\", 19);",
+         "explain": "إدخال سليم."
+        },
+        {
+         "line": "INSERT INTO users (email, age) VALUES (\"c@d.com\", 20);",
+         "explain": "إدخال سليم تاني."
+        },
+        {
+         "line": "SELECT * FROM users;",
+         "explain": "بنشوف البيانات، والقيمة الافتراضية اتطبقت."
+        },
+        {
+         "line": "INSERT OR IGNORE INTO users (email, age) VALUES (\"a@b.com\", 25);",
+         "explain": "إيميل مكرر: OR IGNORE معناها (لو خالف قيد، اتجاهل الأمر من غير خطأ)."
+        },
+        {
+         "line": "SELECT changes() AS مكرر_اتضاف;",
+         "explain": "changes() بتقول كام صف اتأثر بآخر أمر: صفر معناها مفيش حاجة اتضافت."
+        },
+        {
+         "line": "INSERT OR IGNORE INTO users (email, age) VALUES (\"e@f.com\", 10);",
+         "explain": "عمر أقل من 13: مخالف لـCHECK."
+        },
+        {
+         "line": "SELECT changes() AS عمر_غلط_اتضاف;",
+         "explain": "صفر كمان، فالقيد شغال."
+        }
+       ],
        "expected_result": "الناتج:\nid|email|age|active\n1|a@b.com|19|1\n2|c@d.com|20|1\nمكرر_اتضاف\n0\nعمر_غلط_اتضاف\n0"
       },
       {
        "title": "تركيبة فريدة",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE enrollments (\n    student_id INTEGER,\n    course_id INTEGER,\n    UNIQUE (student_id, course_id)\n);\n\nINSERT INTO enrollments VALUES (1, 10);\nINSERT INTO enrollments VALUES (1, 11);\nSELECT * FROM enrollments;\n\nINSERT OR IGNORE INTO enrollments VALUES (1, 10);\nSELECT changes() AS مكرر_اتضاف;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE enrollments (",
+         "explain": "جدول تسجيل في كورسات."
+        },
+        {
+         "line": "    student_id INTEGER,",
+         "explain": "رقم الطالب."
+        },
+        {
+         "line": "    course_id INTEGER,",
+         "explain": "رقم الكورس."
+        },
+        {
+         "line": "    UNIQUE (student_id, course_id)",
+         "explain": "قيد فريد على الاتنين مع بعض: الطالب مايتسجلش في نفس الكورس مرتين، لكن ممكن يتسجل في كورسات تانية."
+        },
+        {
+         "line": ");",
+         "explain": "قفلنا الجدول."
+        },
+        {
+         "line": "INSERT INTO enrollments VALUES (1, 10);",
+         "explain": "تسجيل أول."
+        },
+        {
+         "line": "INSERT INTO enrollments VALUES (1, 11);",
+         "explain": "نفس الطالب في كورس تاني: مسموح."
+        },
+        {
+         "line": "SELECT * FROM enrollments;",
+         "explain": "بنشوف الصفين."
+        },
+        {
+         "line": "INSERT OR IGNORE INTO enrollments VALUES (1, 10);",
+         "explain": "نفس التركيبة تاني: هتتجاهل."
+        },
+        {
+         "line": "SELECT changes() AS مكرر_اتضاف;",
+         "explain": "صفر: التكرار مرفوض."
+        }
+       ],
        "expected_result": "الناتج:\nstudent_id|course_id\n1|10\n1|11\nمكرر_اتضاف\n0"
       }
      ],
@@ -2502,14 +3716,29 @@
      },
      "glossary": [
       {
+       "term": "CREATE",
+       "read": "كْرِيت",
+       "meaning": "معناها: أنشئ جدول أو قاعدة."
+      },
+      {
        "term": "FROM",
        "read": "فْرُوم",
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "NULL",
        "read": "نَل",
        "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -2566,14 +3795,72 @@
        "title": "فهرس",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, city TEXT);\nINSERT INTO users (email, city) VALUES (\"a@b.com\", \"القاهرة\"), (\"c@d.com\", \"الجيزة\");\n\nCREATE INDEX idx_users_city ON users(city);\n\nSELECT name FROM sqlite_master WHERE type = \"index\";\n\nEXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, city TEXT);",
+         "explain": "جدول مستخدمين."
+        },
+        {
+         "line": "INSERT INTO users (email, city) VALUES (\"a@b.com\", \"القاهرة\"), (\"c@d.com\", \"الجيزة\");",
+         "explain": "صفين."
+        },
+        {
+         "line": "CREATE INDEX idx_users_city ON users(city);",
+         "explain": "INDEX معناها فهرس: هيكل إضافي بيخلي البحث بالعمود ده أسرع بكتير على الجداول الكبيرة."
+        },
+        {
+         "line": "SELECT name FROM sqlite_master WHERE type = \"index\";",
+         "explain": "sqlite_master جدول فيه تعريفات كل الجداول والفهارس والعروض."
+        },
+        {
+         "line": "EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";",
+         "explain": "EXPLAIN QUERY PLAN بيقولك الخطة اللي SQLite هتنفذ بيها الاستعلام، وهل هيستخدم الفهرس ولا هيمشي على كل الصفوف."
+        }
+       ],
        "expected_result": "الناتج:\nname\nidx_users_city\nQUERY PLAN\n`--SEARCH TABLE users USING INDEX idx_users_city (city=?)"
       },
       {
        "title": "فهرس فريد",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT);\n\nCREATE UNIQUE INDEX idx_username ON accounts(username);\n\nINSERT INTO accounts (username) VALUES (\"yousef\");\nSELECT * FROM accounts;\n\nINSERT OR IGNORE INTO accounts (username) VALUES (\"yousef\");\nSELECT changes() AS مكرر_اتضاف;\n\nSELECT COUNT(*) AS عدد FROM accounts;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT);",
+         "explain": "جدول حسابات."
+        },
+        {
+         "line": "CREATE UNIQUE INDEX idx_username ON accounts(username);",
+         "explain": "فهرس فريد: بيمنع تكرار اسم المستخدم وبيسرّع البحث بيه."
+        },
+        {
+         "line": "INSERT INTO accounts (username) VALUES (\"yousef\");",
+         "explain": "إدخال أول."
+        },
+        {
+         "line": "SELECT * FROM accounts;",
+         "explain": "بنشوفه."
+        },
+        {
+         "line": "INSERT OR IGNORE INTO accounts (username) VALUES (\"yousef\");",
+         "explain": "اسم مكرر: بيتجاهل."
+        },
+        {
+         "line": "SELECT changes() AS مكرر_اتضاف;",
+         "explain": "صفر."
+        },
+        {
+         "line": "SELECT COUNT(*) AS عدد FROM accounts;",
+         "explain": "حساب واحد بس."
+        }
+       ],
        "expected_result": "الناتج:\nid|username\n1|yousef\nمكرر_اتضاف\n0\nعدد\n1"
       }
      ],
@@ -2762,14 +4049,80 @@
        "title": "عرض بسيط",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER, city TEXT);\nINSERT INTO students VALUES (\"يوسف\", 88, \"القاهرة\"), (\"علي\", 62, \"الجيزة\"), (\"منى\", 95, \"القاهرة\");\n\nCREATE VIEW passed AS SELECT name, score, city FROM students WHERE score >= 75;\n\nSELECT * FROM passed;\n\nSELECT COUNT(*) AS عدد_الناجحين FROM passed;\n\nSELECT city, COUNT(*) AS عدد FROM passed GROUP BY city;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER, city TEXT);",
+         "explain": "جدول طلاب."
+        },
+        {
+         "line": "INSERT INTO students VALUES (\"يوسف\", 88, \"القاهرة\"), (\"علي\", 62, \"الجيزة\"), (\"منى\", 95, \"القاهرة\");",
+         "explain": "تلات طلاب."
+        },
+        {
+         "line": "CREATE VIEW passed AS SELECT name, score, city FROM students WHERE score >= 75;",
+         "explain": "VIEW معناها عرض محفوظ: استعلام متخزن باسم، بتستخدمه كأنه جدول. مابيخزنش بيانات، بيخزن الاستعلام."
+        },
+        {
+         "line": "SELECT * FROM passed;",
+         "explain": "بنقرا من العرض: الناجحين بس."
+        },
+        {
+         "line": "SELECT COUNT(*) AS عدد_الناجحين FROM passed;",
+         "explain": "بنعد من العرض."
+        },
+        {
+         "line": "SELECT city, COUNT(*) AS عدد FROM passed GROUP BY city;",
+         "explain": "بنعمل تجميع على العرض زي أي جدول."
+        }
+       ],
        "expected_result": "الناتج:\nname|score|city\nيوسف|88|القاهرة\nمنى|95|القاهرة\nعدد_الناجحين\n2\ncity|عدد\nالقاهرة|2"
       },
       {
        "title": "عرض تقرير",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (customer TEXT, amount REAL);\nINSERT INTO orders VALUES (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400);\n\nCREATE VIEW customer_totals AS\nSELECT customer, COUNT(*) AS orders_count, SUM(amount) AS total\nFROM orders GROUP BY customer;\n\nSELECT * FROM customer_totals ORDER BY total DESC;\n\nSELECT customer FROM customer_totals WHERE total > 200;\n\nSELECT name FROM sqlite_master WHERE type = \"view\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (customer TEXT, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders VALUES (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400);",
+         "explain": "تلات طلبات."
+        },
+        {
+         "line": "CREATE VIEW customer_totals AS",
+         "explain": "عرض تقرير."
+        },
+        {
+         "line": "SELECT customer, COUNT(*) AS orders_count, SUM(amount) AS total",
+         "explain": "بنختار العميل وعدد طلباته وإجماليها."
+        },
+        {
+         "line": "FROM orders GROUP BY customer;",
+         "explain": "بنستخدم GROUP BY جوه العرض، فالتجميع محفوظ في تعريف العرض."
+        },
+        {
+         "line": "SELECT * FROM customer_totals ORDER BY total DESC;",
+         "explain": "بنقرا التقرير مرتب."
+        },
+        {
+         "line": "SELECT customer FROM customer_totals WHERE total > 200;",
+         "explain": "بنفلتر على عمود محسوب جوه العرض."
+        },
+        {
+         "line": "SELECT name FROM sqlite_master WHERE type = \"view\";",
+         "explain": "بنشوف أسماء العروض الموجودة."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|orders_count|total\nمنى|1|400.0\nيوسف|2|350.0\ncustomer\nمنى\nيوسف\nname\ncustomer_totals"
       }
      ],
@@ -2869,6 +4222,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "ORDER",
        "read": "أُورْدَر",
        "meaning": "معناها: رتب النتائج."
@@ -2943,14 +4301,84 @@
        "title": "إضافة عمود",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);\nINSERT INTO users (name) VALUES (\"يوسف\");\n\nALTER TABLE users ADD COLUMN email TEXT;\n\nUPDATE users SET email = \"a@b.com\" WHERE id = 1;\n\nSELECT * FROM users;\n\n.schema users",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول بسيط."
+        },
+        {
+         "line": "INSERT INTO users (name) VALUES (\"يوسف\");",
+         "explain": "صف واحد."
+        },
+        {
+         "line": "ALTER TABLE users ADD COLUMN email TEXT;",
+         "explain": "ALTER TABLE ADD COLUMN بتضيف عمود جديد لجدول موجود، والصفوف القديمة بتاخد NULL."
+        },
+        {
+         "line": "UPDATE users SET email = \"a@b.com\" WHERE id = 1;",
+         "explain": "بنملا القيمة للصف القديم."
+        },
+        {
+         "line": "SELECT * FROM users;",
+         "explain": "بنشوف النتيجة."
+        },
+        {
+         "line": ".schema users",
+         "explain": "بنشوف تعريف الجدول بعد التعديل."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|email\n1|يوسف|a@b.com\nCREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT, email TEXT);"
       },
       {
        "title": "تغيير الاسم والحذف",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT, old_col TEXT);\nINSERT INTO items (title, old_col) VALUES (\"كتاب\", \"x\");\n\nALTER TABLE items RENAME COLUMN title TO name;\n\nSELECT * FROM items;\n\nCREATE TABLE items_new (id INTEGER PRIMARY KEY, name TEXT);\nINSERT INTO items_new (id, name) SELECT id, name FROM items;\nDROP TABLE items;\nALTER TABLE items_new RENAME TO products;\n\nSELECT * FROM products;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT, old_col TEXT);",
+         "explain": "جدول فيه عمود باسم قديم."
+        },
+        {
+         "line": "INSERT INTO items (title, old_col) VALUES (\"كتاب\", \"x\");",
+         "explain": "صف للتجربة."
+        },
+        {
+         "line": "ALTER TABLE items RENAME COLUMN title TO name;",
+         "explain": "RENAME COLUMN بتغير اسم العمود من غير ما تفقد بياناته."
+        },
+        {
+         "line": "SELECT * FROM items;",
+         "explain": "الاسم الجديد ظاهر."
+        },
+        {
+         "line": "CREATE TABLE items_new (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "بنعمل جدول جديد بالشكل المطلوب."
+        },
+        {
+         "line": "INSERT INTO items_new (id, name) SELECT id, name FROM items;",
+         "explain": "بننسخ البيانات من القديم للجديد بأمر واحد: INSERT مع SELECT."
+        },
+        {
+         "line": "DROP TABLE items;",
+         "explain": "DROP TABLE بتحذف الجدول القديم بالكامل."
+        },
+        {
+         "line": "ALTER TABLE items_new RENAME TO products;",
+         "explain": "RENAME TO بتغير اسم الجدول نفسه. دي الطريقة المعتادة في SQLite لما تحتاج تغير نوع عمود."
+        },
+        {
+         "line": "SELECT * FROM products;",
+         "explain": "بنقرا من الجدول الجديد."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|old_col\n1|كتاب|x\nid|name\n1|كتاب"
       }
      ],
@@ -3030,6 +4458,11 @@
      },
      "glossary": [
       {
+       "term": "CREATE",
+       "read": "كْرِيت",
+       "meaning": "معناها: أنشئ جدول أو قاعدة."
+      },
+      {
        "term": "DELETE",
        "read": "دِلِيت",
        "meaning": "معناها: احذف بيانات."
@@ -3038,6 +4471,11 @@
        "term": "FROM",
        "read": "فْرُوم",
        "meaning": "معناها: من. بتحدد الجدول."
+      },
+      {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
       },
       {
        "term": "new",
@@ -3125,14 +4563,116 @@
        "title": "تحويل آمن",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT, balance REAL);\nINSERT INTO accounts (name, balance) VALUES (\"يوسف\", 1000), (\"منى\", 500);\n\nBEGIN;\nUPDATE accounts SET balance = balance - 200 WHERE id = 1;\nUPDATE accounts SET balance = balance + 200 WHERE id = 2;\nCOMMIT;\n\nSELECT * FROM accounts;\n\nBEGIN;\nUPDATE accounts SET balance = balance - 5000 WHERE id = 1;\nROLLBACK;\n\nSELECT * FROM accounts;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT, balance REAL);",
+         "explain": "جدول حسابات برصيد."
+        },
+        {
+         "line": "INSERT INTO accounts (name, balance) VALUES (\"يوسف\", 1000), (\"منى\", 500);",
+         "explain": "حسابين."
+        },
+        {
+         "line": "BEGIN;",
+         "explain": "BEGIN بتبدأ معاملة: كل الأوامر اللي بعدها بتتحسب كوحدة واحدة."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance - 200 WHERE id = 1;",
+         "explain": "بنخصم من الأول."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance + 200 WHERE id = 2;",
+         "explain": "بنضيف للتاني. لو حصل خطأ بينهم، الاتنين بيتلغوا."
+        },
+        {
+         "line": "COMMIT;",
+         "explain": "COMMIT بتثبت كل التغييرات نهائيًا."
+        },
+        {
+         "line": "SELECT * FROM accounts;",
+         "explain": "التحويل تم: 800 و 700."
+        },
+        {
+         "line": "BEGIN;",
+         "explain": "معاملة تانية للتجربة."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance - 5000 WHERE id = 1;",
+         "explain": "مبلغ أكبر من الرصيد."
+        },
+        {
+         "line": "ROLLBACK;",
+         "explain": "ROLLBACK بتلغي كل اللي في المعاملة وترجع للحالة السابقة."
+        },
+        {
+         "line": "SELECT * FROM accounts;",
+         "explain": "الأرصدة زي ما كانت قبل المحاولة."
+        }
+       ],
        "expected_result": "الناتج:\nid|name|balance\n1|يوسف|800.0\n2|منى|700.0\nid|name|balance\n1|يوسف|800.0\n2|منى|700.0"
       },
       {
        "title": "معاملة بشرط",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT, balance REAL);\nINSERT INTO accounts (name, balance) VALUES (\"يوسف\", 1000), (\"منى\", 500);\n\nBEGIN;\nUPDATE accounts SET balance = balance - 2000 WHERE id = 1 AND balance >= 2000;\nSELECT changes() AS صفوف_اتعدلت;\nROLLBACK;\n\nSELECT name, balance FROM accounts;\n\nBEGIN;\nUPDATE accounts SET balance = balance - 300 WHERE id = 1 AND balance >= 300;\nUPDATE accounts SET balance = balance + 300 WHERE id = 2;\nCOMMIT;\n\nSELECT name, balance FROM accounts;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE accounts (id INTEGER PRIMARY KEY, name TEXT, balance REAL);",
+         "explain": "جدول حسابات."
+        },
+        {
+         "line": "INSERT INTO accounts (name, balance) VALUES (\"يوسف\", 1000), (\"منى\", 500);",
+         "explain": "حسابين."
+        },
+        {
+         "line": "BEGIN;",
+         "explain": "بداية المعاملة."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance - 2000 WHERE id = 1 AND balance >= 2000;",
+         "explain": "الشرط في WHERE بيمنع الخصم لو الرصيد مش كافي: مفيش صف هيتعدل."
+        },
+        {
+         "line": "SELECT changes() AS صفوف_اتعدلت;",
+         "explain": "changes() بتقول كام صف اتأثر: صفر معناها العملية ماتنفذتش. دي طريقة نعرف بيها إن العملية فشلت."
+        },
+        {
+         "line": "ROLLBACK;",
+         "explain": "بنلغي المعاملة عشان نرجع للحالة الأصلية."
+        },
+        {
+         "line": "SELECT name, balance FROM accounts;",
+         "explain": "الأرصدة الأصلية."
+        },
+        {
+         "line": "BEGIN;",
+         "explain": "معاملة جديدة."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance - 300 WHERE id = 1 AND balance >= 300;",
+         "explain": "خصم آمن بشرط."
+        },
+        {
+         "line": "UPDATE accounts SET balance = balance + 300 WHERE id = 2;",
+         "explain": "إضافة للطرف التاني."
+        },
+        {
+         "line": "COMMIT;",
+         "explain": "بنثبت."
+        },
+        {
+         "line": "SELECT name, balance FROM accounts;",
+         "explain": "التحويل نجح: 700 و 800."
+        }
+       ],
        "expected_result": "الناتج:\nصفوف_اتعدلت\n0\nname|balance\nيوسف|1000.0\nمنى|500.0\nname|balance\nيوسف|700.0\nمنى|800.0"
       }
      ],
@@ -3222,9 +4762,24 @@
        "meaning": "معناها: من. بتحدد الجدول."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
+      },
+      {
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "UPDATE",
+       "read": "أَبْدِيت",
+       "meaning": "معناها: حدّث بيانات موجودة."
       },
       {
        "term": "WHERE",
@@ -3281,14 +4836,64 @@
        "title": "ترقيم وترتيب",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE students (name TEXT, score INTEGER);\nINSERT INTO students VALUES (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 88);\n\nSELECT name, score, ROW_NUMBER() OVER (ORDER BY score DESC) AS رقم FROM students;\n\nSELECT name, score, RANK() OVER (ORDER BY score DESC) AS رتبة, DENSE_RANK() OVER (ORDER BY score DESC) AS رتبة_متلاصقة FROM students;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE students (name TEXT, score INTEGER);",
+         "explain": "جدول طلاب."
+        },
+        {
+         "line": "INSERT INTO students VALUES (\"يوسف\", 88), (\"علي\", 62), (\"منى\", 95), (\"سارة\", 88);",
+         "explain": "أربع طلاب، وفيه درجتين متساويين."
+        },
+        {
+         "line": "SELECT name, score, ROW_NUMBER() OVER (ORDER BY score DESC) AS رقم FROM students;",
+         "explain": "ROW_NUMBER بترقم الصفوف بالتسلسل من غير تكرار، و OVER بتحدد الترتيب. الدرجتين المتساويتين بياخدوا أرقام مختلفة."
+        },
+        {
+         "line": "SELECT name, score, RANK() OVER (ORDER BY score DESC) AS رتبة, DENSE_RANK() OVER (ORDER BY score DESC) AS رتبة_متلاصقة FROM students;",
+         "explain": "RANK بتدي نفس الرقم للمتساويين وتقفز الرقم اللي بعده، و DENSE_RANK بتدي نفس الرقم من غير قفز."
+        }
+       ],
        "expected_result": "الناتج:\nname|score|رقم\nمنى|95|1\nيوسف|88|2\nسارة|88|3\nعلي|62|4\nname|score|رتبة|رتبة_متلاصقة\nمنى|95|1|1\nيوسف|88|2|2\nسارة|88|2|2\nعلي|62|4|3"
       },
       {
        "title": "مجموع لكل مجموعة",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (customer TEXT, amount REAL, day TEXT);\nINSERT INTO orders VALUES\n  (\"يوسف\", 250, \"السبت\"), (\"يوسف\", 100, \"الأحد\"), (\"منى\", 400, \"السبت\");\n\nSELECT customer, day, amount, SUM(amount) OVER (PARTITION BY customer) AS مجموع_العميل FROM orders;\n\nSELECT customer, day, amount, LAG(amount) OVER (PARTITION BY customer ORDER BY day) AS المبلغ_السابق FROM orders;\n\nSELECT customer, amount, ROUND(100.0 * amount / SUM(amount) OVER (), 1) AS نسبة_من_الإجمالي FROM orders;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (customer TEXT, amount REAL, day TEXT);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", 250, \"السبت\"), (\"يوسف\", 100, \"الأحد\"), (\"منى\", 400, \"السبت\");",
+         "explain": "تلات طلبات."
+        },
+        {
+         "line": "SELECT customer, day, amount, SUM(amount) OVER (PARTITION BY customer) AS مجموع_العميل FROM orders;",
+         "explain": "PARTITION BY بتقسم الصفوف لمجموعات، والجمع بيتحسب لكل مجموعة، مع إن كل صف بيفضل ظاهر."
+        },
+        {
+         "line": "SELECT customer, day, amount, LAG(amount) OVER (PARTITION BY customer ORDER BY day) AS المبلغ_السابق FROM orders;",
+         "explain": "LAG بترجع قيمة الصف السابق في نفس المجموعة، ومفيدة جدًا في المقارنات الزمنية."
+        },
+        {
+         "line": "SELECT customer, amount, ROUND(100.0 * amount / SUM(amount) OVER (), 1) AS نسبة_من_الإجمالي FROM orders;",
+         "explain": "OVER () من غير تقسيم معناها على كل الصفوف: بنحسب نسبة كل طلب من الإجمالي."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|day|amount|مجموع_العميل\nمنى|السبت|400.0|400.0\nيوسف|السبت|250.0|350.0\nيوسف|الأحد|100.0|350.0\ncustomer|day|amount|المبلغ_السابق\nمنى|السبت|400.0|\nيوسف|الأحد|100.0|\nيوسف|السبت|250.0|100.0\ncustomer|amount|نسبة_من_الإجمالي\nيوسف|250.0|33.3\nيوسف|100.0|13.3\nمنى|400.0|53.3"
       }
      ],
@@ -3383,6 +4988,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
@@ -3391,6 +5001,11 @@
        "term": "ORDER",
        "read": "أُورْدَر",
        "meaning": "معناها: رتب النتائج."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -3447,14 +5062,100 @@
        "title": "CTE بسيط",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (customer TEXT, amount REAL);\nINSERT INTO orders VALUES (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400), (\"علي\", 150);\n\nWITH totals AS (\n    SELECT customer, SUM(amount) AS total\n    FROM orders\n    GROUP BY customer\n)\nSELECT * FROM totals WHERE total > 200 ORDER BY total DESC;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (customer TEXT, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders VALUES (\"يوسف\", 250), (\"يوسف\", 100), (\"منى\", 400), (\"علي\", 150);",
+         "explain": "أربع طلبات."
+        },
+        {
+         "line": "WITH totals AS (",
+         "explain": "WITH بتبدأ CTE: استعلام مؤقت باسم، بنستخدمه كأنه جدول. ده بيخلي الاستعلامات المعقدة مقروءة."
+        },
+        {
+         "line": "    SELECT customer, SUM(amount) AS total",
+         "explain": "بنحسب إجمالي كل عميل."
+        },
+        {
+         "line": "    FROM orders",
+         "explain": "من جدول الطلبات."
+        },
+        {
+         "line": "    GROUP BY customer",
+         "explain": "بتجميع العميل."
+        },
+        {
+         "line": ")",
+         "explain": "قفلنا الـCTE."
+        },
+        {
+         "line": "SELECT * FROM totals WHERE total > 200 ORDER BY total DESC;",
+         "explain": "بنستخدم النتيجة ونفلتر عليها."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|total\nمنى|400.0\nيوسف|350.0"
       },
       {
        "title": "CTE متعدد وتكراري",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (customer TEXT, amount REAL);\nINSERT INTO orders VALUES (\"يوسف\", 250), (\"منى\", 400);\n\nWITH totals AS (SELECT customer, SUM(amount) AS total FROM orders GROUP BY customer),\nranked AS (SELECT customer, total, RANK() OVER (ORDER BY total DESC) AS r FROM totals)\nSELECT * FROM ranked;\n\nWITH RECURSIVE nums(n) AS (\n    SELECT 1\n    UNION ALL\n    SELECT n + 1 FROM nums WHERE n < 5\n)\nSELECT n FROM nums;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (customer TEXT, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders VALUES (\"يوسف\", 250), (\"منى\", 400);",
+         "explain": "طلبين."
+        },
+        {
+         "line": "WITH totals AS (SELECT customer, SUM(amount) AS total FROM orders GROUP BY customer),",
+         "explain": "أول CTE، والفاصلة معناها إن فيه تاني."
+        },
+        {
+         "line": "ranked AS (SELECT customer, total, RANK() OVER (ORDER BY total DESC) AS r FROM totals)",
+         "explain": "CTE تاني بيستخدم الأول، وفيه دالة نافذة للترتيب."
+        },
+        {
+         "line": "SELECT * FROM ranked;",
+         "explain": "بنقرا النتيجة النهائية."
+        },
+        {
+         "line": "WITH RECURSIVE nums(n) AS (",
+         "explain": "RECURSIVE معناها (الـCTE بيستخدم نفسه): مفيدة لتوليد سلاسل."
+        },
+        {
+         "line": "    SELECT 1",
+         "explain": "الحالة الابتدائية."
+        },
+        {
+         "line": "    UNION ALL",
+         "explain": "بنضم النتايج الجديدة للقديمة."
+        },
+        {
+         "line": "    SELECT n + 1 FROM nums WHERE n < 5",
+         "explain": "بنزود واحد طول ما الرقم أقل من 5."
+        },
+        {
+         "line": ")",
+         "explain": "قفلنا الـCTE."
+        },
+        {
+         "line": "SELECT n FROM nums;",
+         "explain": "النتيجة 1 لـ5."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|total|r\nمنى|400.0|1\nيوسف|250.0|2\nn\n1\n2\n3\n4\n5"
       }
      ],
@@ -3549,6 +5250,11 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "ORDER",
        "read": "أُورْدَر",
        "meaning": "معناها: رتب النتائج."
@@ -3618,14 +5324,84 @@
        "title": "بيانات مكررة",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE bad_orders (customer TEXT, customer_city TEXT, item TEXT, amount REAL);\nINSERT INTO bad_orders VALUES\n  (\"يوسف\", \"القاهرة\", \"كتاب\", 100),\n  (\"يوسف\", \"القاهرة\", \"قلم\", 20),\n  (\"منى\", \"الجيزة\", \"كتاب\", 100);\n\nSELECT customer, COUNT(*) AS طلبات, COUNT(DISTINCT customer_city) AS مدن_مختلفة FROM bad_orders GROUP BY customer;\n\nSELECT COUNT(*) AS صفوف, COUNT(DISTINCT customer) AS عملاء FROM bad_orders;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE bad_orders (customer TEXT, customer_city TEXT, item TEXT, amount REAL);",
+         "explain": "جدول فيه تكرار: اسم العميل ومدينته متكررين في كل طلب. ده تكرار بيانات."
+        },
+        {
+         "line": "INSERT INTO bad_orders VALUES",
+         "explain": "بداية الصفوف."
+        },
+        {
+         "line": "  (\"يوسف\", \"القاهرة\", \"كتاب\", 100),",
+         "explain": "طلب أول."
+        },
+        {
+         "line": "  (\"يوسف\", \"القاهرة\", \"قلم\", 20),",
+         "explain": "اسم ومدينة مكررين."
+        },
+        {
+         "line": "  (\"منى\", \"الجيزة\", \"كتاب\", 100);",
+         "explain": "عميلة تانية."
+        },
+        {
+         "line": "SELECT customer, COUNT(*) AS طلبات, COUNT(DISTINCT customer_city) AS مدن_مختلفة FROM bad_orders GROUP BY customer;",
+         "explain": "مدن_مختلفة = 1 معناها مفيش تعارض، لكن التكرار نفسه ممكن يسبب تعارض لو اتعدل في صف واحد بس."
+        },
+        {
+         "line": "SELECT COUNT(*) AS صفوف, COUNT(DISTINCT customer) AS عملاء FROM bad_orders;",
+         "explain": "عدد الصفوف أكبر من عدد العملاء، وده مؤشر على التكرار."
+        }
+       ],
        "expected_result": "الناتج:\ncustomer|طلبات|مدن_مختلفة\nمنى|1|1\nيوسف|2|1\nصفوف|عملاء\n3|2"
       },
       {
        "title": "تصميم مطبع",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, item TEXT, amount REAL);\nINSERT INTO customers (name, city) VALUES (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\");\nINSERT INTO orders (customer_id, item, amount) VALUES (1, \"كتاب\", 100), (1, \"قلم\", 20), (2, \"كتاب\", 100);\n\nSELECT c.name, c.city, COUNT(o.id) AS طلبات, SUM(o.amount) AS إجمالي\nFROM customers c JOIN orders o ON o.customer_id = c.id\nGROUP BY c.id;\n\nSELECT COUNT(*) AS صفوف_العملاء FROM customers;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT, city TEXT);",
+         "explain": "جدول عملاء: بيانات كل عميل في مكان واحد."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, item TEXT, amount REAL);",
+         "explain": "جدول طلبات بيربط بالعميل برقم، فمفيش تكرار للاسم والمدينة."
+        },
+        {
+         "line": "INSERT INTO customers (name, city) VALUES (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\");",
+         "explain": "عميلين."
+        },
+        {
+         "line": "INSERT INTO orders (customer_id, item, amount) VALUES (1, \"كتاب\", 100), (1, \"قلم\", 20), (2, \"كتاب\", 100);",
+         "explain": "تلات طلبات بأرقام العملاء."
+        },
+        {
+         "line": "SELECT c.name, c.city, COUNT(o.id) AS طلبات, SUM(o.amount) AS إجمالي",
+         "explain": "بنرجع نفس المعلومات اللي كانت في الجدول القديم."
+        },
+        {
+         "line": "FROM customers c JOIN orders o ON o.customer_id = c.id",
+         "explain": "الربط بيرجع البيانات من غير تكرار."
+        },
+        {
+         "line": "GROUP BY c.id;",
+         "explain": "تجميع بالمعرّف، وده الأدق لأن الاسم ممكن يتكرر."
+        },
+        {
+         "line": "SELECT COUNT(*) AS صفوف_العملاء FROM customers;",
+         "explain": "عدد العملاء الحقيقي، مش عدد الطلبات."
+        }
+       ],
        "expected_result": "الناتج:\nname|city|طلبات|إجمالي\nيوسف|القاهرة|2|120.0\nمنى|الجيزة|1|100.0\nصفوف_العملاء\n2"
       }
      ],
@@ -3725,9 +5501,19 @@
        "meaning": "معناها: جمّع."
       },
       {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
+      },
+      {
        "term": "JOIN",
        "read": "جُويْن",
        "meaning": "معناها: اربط جدولين."
+      },
+      {
+       "term": "SELECT",
+       "read": "سِلِكْت",
+       "meaning": "معناها: اختر. أمر قراءة بيانات من قاعدة البيانات."
       },
       {
        "term": "title",
@@ -3784,14 +5570,64 @@
        "title": "قبل وبعد الفهرس",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, city TEXT);\nINSERT INTO users (email, city) VALUES (\"a@b.com\", \"القاهرة\"), (\"c@d.com\", \"الجيزة\"), (\"e@f.com\", \"القاهرة\");\n\nEXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";\n\nCREATE INDEX idx_city ON users(city);\n\nEXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, city TEXT);",
+         "explain": "جدول مستخدمين."
+        },
+        {
+         "line": "INSERT INTO users (email, city) VALUES (\"a@b.com\", \"القاهرة\"), (\"c@d.com\", \"الجيزة\"), (\"e@f.com\", \"القاهرة\");",
+         "explain": "تلات صفوف."
+        },
+        {
+         "line": "EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";",
+         "explain": "قبل الفهرس: الخطة هتقول SCAN، يعني SQLite هتقرا كل الصفوف. ده مقبول في جدول صغير وبطيء جدًا في جدول كبير."
+        },
+        {
+         "line": "CREATE INDEX idx_city ON users(city);",
+         "explain": "بنعمل فهرس على العمود اللي بنبحث بيه كتير."
+        },
+        {
+         "line": "EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = \"القاهرة\";",
+         "explain": "بعد الفهرس: الخطة بتتغير لاستخدام الفهرس (SEARCH)، فالبحث بيبقى أسرع بكتير."
+        }
+       ],
        "expected_result": "الناتج:\nQUERY PLAN\n`--SCAN TABLE users\nQUERY PLAN\n`--SEARCH TABLE users USING INDEX idx_city (city=?)"
       },
       {
        "title": "أعمدة محددة وتجميع",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, amount REAL);\nINSERT INTO orders (customer, amount) VALUES (\"يوسف\", 250), (\"منى\", 400);\n\nCREATE INDEX idx_customer ON orders(customer);\n\nEXPLAIN QUERY PLAN SELECT customer, SUM(amount) FROM orders GROUP BY customer;\n\nSELECT customer, SUM(amount) AS total FROM orders GROUP BY customer ORDER BY total DESC LIMIT 1;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, amount REAL);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "INSERT INTO orders (customer, amount) VALUES (\"يوسف\", 250), (\"منى\", 400);",
+         "explain": "طلبين."
+        },
+        {
+         "line": "CREATE INDEX idx_customer ON orders(customer);",
+         "explain": "فهرس على العميل، مفيد لأننا بنجمع بيه."
+        },
+        {
+         "line": "EXPLAIN QUERY PLAN SELECT customer, SUM(amount) FROM orders GROUP BY customer;",
+         "explain": "بنشوف هل التجميع بيستخدم الفهرس ولا لأ."
+        },
+        {
+         "line": "SELECT customer, SUM(amount) AS total FROM orders GROUP BY customer ORDER BY total DESC LIMIT 1;",
+         "explain": "أعلى عميل بإجمالي، والـLIMIT 1 بيوفر شغل بعد الترتيب."
+        }
+       ],
        "expected_result": "الناتج:\nQUERY PLAN\n`--SCAN TABLE orders USING INDEX idx_customer\ncustomer|total\nمنى|400.0"
       }
      ],
@@ -3871,6 +5707,11 @@
      },
      "glossary": [
       {
+       "term": "CREATE",
+       "read": "كْرِيت",
+       "meaning": "معناها: أنشئ جدول أو قاعدة."
+      },
+      {
        "term": "FROM",
        "read": "فْرُوم",
        "meaning": "معناها: من. بتحدد الجدول."
@@ -3884,6 +5725,11 @@
        "term": "index",
        "read": "إِنْدِكْس",
        "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+      },
+      {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
       },
       {
        "term": "JOIN",
@@ -3964,14 +5810,144 @@
        "title": "هيكل وبيانات",
        "language": "SQL",
        "code": ".headers on\nPRAGMA foreign_keys = ON;\n\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);\nCREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price REAL CHECK (price > 0));\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, created_at TEXT, FOREIGN KEY (customer_id) REFERENCES customers(id));\nCREATE TABLE order_items (order_id INTEGER, product_id INTEGER, qty INTEGER, FOREIGN KEY (order_id) REFERENCES orders(id), FOREIGN KEY (product_id) REFERENCES products(id));\n\nINSERT INTO customers (name, city) VALUES (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\"), (\"علي\", \"القاهرة\");\nINSERT INTO products (name, price) VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800);\nINSERT INTO orders (customer_id, created_at) VALUES (1, \"2026-12-01\"), (1, \"2026-12-03\"), (2, \"2026-12-02\");\nINSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 3, 1), (3, 2, 3);\n\nCREATE INDEX idx_items_order ON order_items(order_id);\n\nSELECT COUNT(*) AS عملاء FROM customers;\nSELECT COUNT(*) AS طلبات FROM orders;\nSELECT COUNT(*) AS بنود FROM order_items;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "PRAGMA foreign_keys = ON;",
+         "explain": "تشغيل فرض المفاتيح الأجنبية."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT NOT NULL, city TEXT);",
+         "explain": "جدول العملاء."
+        },
+        {
+         "line": "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT NOT NULL, price REAL CHECK (price > 0));",
+         "explain": "جدول منتجات، والسعر لازم يكون موجب."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER NOT NULL, created_at TEXT, FOREIGN KEY (customer_id) REFERENCES customers(id));",
+         "explain": "جدول الطلبات، وكل طلب لازم يكون لعميل موجود."
+        },
+        {
+         "line": "CREATE TABLE order_items (order_id INTEGER, product_id INTEGER, qty INTEGER, FOREIGN KEY (order_id) REFERENCES orders(id), FOREIGN KEY (product_id) REFERENCES products(id));",
+         "explain": "جدول بنود الطلب: بيربط الطلب بالمنتج، وفيه عمودين مفاتيح أجنبية."
+        },
+        {
+         "line": "INSERT INTO customers (name, city) VALUES (\"يوسف\", \"القاهرة\"), (\"منى\", \"الجيزة\"), (\"علي\", \"القاهرة\");",
+         "explain": "تلات عملاء."
+        },
+        {
+         "line": "INSERT INTO products (name, price) VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800);",
+         "explain": "تلات منتجات."
+        },
+        {
+         "line": "INSERT INTO orders (customer_id, created_at) VALUES (1, \"2026-12-01\"), (1, \"2026-12-03\"), (2, \"2026-12-02\");",
+         "explain": "تلات طلبات: اتنين ليوسف وواحد لمنى."
+        },
+        {
+         "line": "INSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 3, 1), (3, 2, 3);",
+         "explain": "بنود: كميات المنتجات في كل طلب."
+        },
+        {
+         "line": "CREATE INDEX idx_items_order ON order_items(order_id);",
+         "explain": "فهرس على رقم الطلب، لأن كل التقارير هتربط بيه."
+        },
+        {
+         "line": "SELECT COUNT(*) AS عملاء FROM customers;",
+         "explain": "عدد العملاء."
+        },
+        {
+         "line": "SELECT COUNT(*) AS طلبات FROM orders;",
+         "explain": "عدد الطلبات."
+        },
+        {
+         "line": "SELECT COUNT(*) AS بنود FROM order_items;",
+         "explain": "عدد البنود."
+        }
+       ],
        "expected_result": "الناتج:\nعملاء\n3\nطلبات\n3\nبنود\n4"
       },
       {
        "title": "تقارير",
        "language": "SQL",
        "code": ".headers on\nCREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\nCREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL);\nCREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);\nCREATE TABLE order_items (order_id INTEGER, product_id INTEGER, qty INTEGER);\nINSERT INTO customers (name) VALUES (\"يوسف\"), (\"منى\");\nINSERT INTO products (name, price) VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800);\nINSERT INTO orders (customer_id) VALUES (1), (1), (2);\nINSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 3, 1), (3, 2, 3);\n\nSELECT c.name, SUM(oi.qty * p.price) AS إجمالي\nFROM customers c\nJOIN orders o ON o.customer_id = c.id\nJOIN order_items oi ON oi.order_id = o.id\nJOIN products p ON p.id = oi.product_id\nGROUP BY c.id ORDER BY إجمالي DESC;\n\nSELECT p.name, SUM(oi.qty) AS كمية FROM products p JOIN order_items oi ON oi.product_id = p.id GROUP BY p.id ORDER BY كمية DESC;\n\nSELECT ROUND(AVG(total), 2) AS متوسط_الطلب FROM (SELECT o.id, SUM(oi.qty * p.price) AS total FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id GROUP BY o.id);\n\nSELECT c.name, RANK() OVER (ORDER BY SUM(oi.qty * p.price) DESC) AS رتبة FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id GROUP BY c.id;",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": ".headers on",
+         "explain": "إظهار الأعمدة."
+        },
+        {
+         "line": "CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);",
+         "explain": "جدول عملاء."
+        },
+        {
+         "line": "CREATE TABLE products (id INTEGER PRIMARY KEY, name TEXT, price REAL);",
+         "explain": "جدول منتجات."
+        },
+        {
+         "line": "CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER);",
+         "explain": "جدول طلبات."
+        },
+        {
+         "line": "CREATE TABLE order_items (order_id INTEGER, product_id INTEGER, qty INTEGER);",
+         "explain": "جدول بنود."
+        },
+        {
+         "line": "INSERT INTO customers (name) VALUES (\"يوسف\"), (\"منى\");",
+         "explain": "عميلين."
+        },
+        {
+         "line": "INSERT INTO products (name, price) VALUES (\"كيبورد\", 250), (\"ماوس\", 80), (\"شاشة\", 1800);",
+         "explain": "منتجات."
+        },
+        {
+         "line": "INSERT INTO orders (customer_id) VALUES (1), (1), (2);",
+         "explain": "تلات طلبات."
+        },
+        {
+         "line": "INSERT INTO order_items VALUES (1, 1, 2), (1, 2, 1), (2, 3, 1), (3, 2, 3);",
+         "explain": "بنود الطلبات."
+        },
+        {
+         "line": "SELECT c.name, SUM(oi.qty * p.price) AS إجمالي",
+         "explain": "تقرير إجمالي كل عميل: بنضرب الكمية في السعر."
+        },
+        {
+         "line": "FROM customers c",
+         "explain": "من العملاء."
+        },
+        {
+         "line": "JOIN orders o ON o.customer_id = c.id",
+         "explain": "ربط بالطلبات."
+        },
+        {
+         "line": "JOIN order_items oi ON oi.order_id = o.id",
+         "explain": "ربط بالبنود."
+        },
+        {
+         "line": "JOIN products p ON p.id = oi.product_id",
+         "explain": "ربط بالمنتجات عشان نجيب السعر."
+        },
+        {
+         "line": "GROUP BY c.id ORDER BY إجمالي DESC;",
+         "explain": "تجميع بالعميل وترتيب من الأعلى."
+        },
+        {
+         "line": "SELECT p.name, SUM(oi.qty) AS كمية FROM products p JOIN order_items oi ON oi.product_id = p.id GROUP BY p.id ORDER BY كمية DESC;",
+         "explain": "تقرير الكميات المباعة لكل منتج."
+        },
+        {
+         "line": "SELECT ROUND(AVG(total), 2) AS متوسط_الطلب FROM (SELECT o.id, SUM(oi.qty * p.price) AS total FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id GROUP BY o.id);",
+         "explain": "متوسط قيمة الطلب: استعلام فرعي بيحسب إجمالي كل طلب، والاستعلام الكبير بياخد المتوسط."
+        },
+        {
+         "line": "SELECT c.name, RANK() OVER (ORDER BY SUM(oi.qty * p.price) DESC) AS رتبة FROM customers c JOIN orders o ON o.customer_id = c.id JOIN order_items oi ON oi.order_id = o.id JOIN products p ON p.id = oi.product_id GROUP BY c.id;",
+         "explain": "ترتيب العملاء بإجمالي مشترياتهم باستخدام دالة نافذة."
+        }
+       ],
        "expected_result": "الناتج:\nname|إجمالي\nيوسف|2380.0\nمنى|240.0\nname|كمية\nماوس|4\nكيبورد|2\nشاشة|1\nمتوسط_الطلب\n873.33\nname|رتبة\nيوسف|1\nمنى|2"
       }
      ],
@@ -4051,6 +6027,11 @@
      },
      "glossary": [
       {
+       "term": "CREATE",
+       "read": "كْرِيت",
+       "meaning": "معناها: أنشئ جدول أو قاعدة."
+      },
+      {
        "term": "FROM",
        "read": "فْرُوم",
        "meaning": "معناها: من. بتحدد الجدول."
@@ -4059,6 +6040,11 @@
        "term": "GROUP",
        "read": "جْرُوب",
        "meaning": "معناها: جمّع."
+      },
+      {
+       "term": "INSERT",
+       "read": "إِنْسِيرْت",
+       "meaning": "معناها: أدخل بيانات جديدة."
       },
       {
        "term": "JOIN",
