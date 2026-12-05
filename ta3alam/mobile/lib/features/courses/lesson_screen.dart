@@ -392,10 +392,9 @@ class _LessonCompletionState extends State<_LessonCompletion> {
   }
 
   Future<void> _toggle() async {
-    final prefs = await SharedPreferences.getInstance();
     final next = !completed;
-    await prefs.setBool(storageKey, next);
-    if (next) { await Progress.recordActivity(); } else { await Progress.recordUndo(); }
+    // one call keeps the flag, the completion date and the streak together
+    await Progress.setDone(widget.lessonId, next);
     Cloud.instance.pushLocal();
     if (!mounted) return;
     setState(() => completed = next);

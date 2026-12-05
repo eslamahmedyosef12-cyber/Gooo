@@ -93,4 +93,50 @@ void main() {
     final a = await Progress.load();
     expect(a.todayCount, 2, reason: 'the account that has the lessons keeps the count');
   });
+
+  test('finishing a lesson records its date, the week count and the history', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.a@example.com';
+    await Progress.setDone('python_l1', true);
+
+    var a = await Progress.load();
+    expect(a.history.length, 1, reason: 'the finished lesson is in the history');
+    expect(a.history.first.lessonId, 'python_l1');
+    expect(a.history.first.at.difference(DateTime.now()).inMinutes.abs() < 2, true,
+        reason: 'the history keeps the real completion time');
+    expect(a.weekCount, 1, reason: 'one lesson this week');
+    expect(a.weeklyGoal, 5);
+
+    await Progress.setWeeklyGoal(7);
+    a = await Progress.load();
+    expect(a.weeklyGoal, 7);
+
+    await Progress.setDone('python_l1', false);
+    a = await Progress.load();
+    expect(a.history, isEmpty, reason: 'un-marking removes the entry, not just the flag');
+    expect(a.weekCount, 0);
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    final b = await Progress.load();
+    expect(b.history, isEmpty, reason: 'history is per account');
+    expect(b.weeklyGoal, 5, reason: 'the weekly goal is per account too');
+  });
+
+  test('the certificate date is stored once and only for a finished course', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.a@example.com';
+
+    expect(await Progress.certificateDateFor('python', complete: false), isNull,
+        reason: 'an unfinished course must not get a certificate date');
+
+    final first = await Progress.certificateDateFor('python', complete: true);
+    expect(first, isNotNull);
+    final again = await Progress.certificateDateFor('python', complete: true);
+    expect(again!.toIso8601String(), first!.toIso8601String(),
+        reason: 'the certificate keeps the day it was issued');
+
+    LocalAccounts.activeKey = 'user.b@example.com';
+    expect(await Progress.certificateDateFor('python', complete: false), isNull,
+        reason: 'another account does not inherit the certificate');
+  });
 }

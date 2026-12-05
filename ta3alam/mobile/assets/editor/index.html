@@ -34,6 +34,10 @@ button.run{background:var(--accent);color:#fff;border:0;font-weight:700;padding-
 #explain b{color:var(--accent)}
 #preview{display:none;flex:1;border:0;background:#fff;width:100%}
 #hintbox{display:none;margin:8px;padding:12px;border-radius:12px;background:rgba(255,200,60,.14);border:1px solid #e0b030;line-height:1.8}
+#findbar{display:none;padding:8px 10px;background:#111a2c;border-bottom:1px solid var(--line);gap:6px;flex-wrap:wrap}
+#findbar input{flex:1;min-width:110px;padding:7px 9px;border-radius:8px;border:1px solid var(--line);background:#0b1220;color:var(--fg);font-family:inherit}
+#findbar button{padding:7px 10px;border-radius:8px;border:1px solid var(--line);background:#16203a;color:var(--fg);font-family:inherit}
+#findInfo{font-size:12px;color:var(--muted);align-self:center}
 </style></head><body>
 <div class="top">
  <select id="language"></select>
@@ -45,6 +49,15 @@ button.run{background:var(--accent);color:#fff;border:0;font-weight:700;padding-
  <button id="fontMinus">A−</button><button id="fontPlus">A+</button>
  <button id="themeBtn">🌓 الثيم</button>
  <button id="formatBtn">⇥ ترتيب المسافات</button>
+ <button id="findBtn">🔍 بحث/استبدال</button>
+</div>
+<div id="findbar">
+ <input id="findText" placeholder="دوّر على إيه؟">
+ <input id="findRep" placeholder="استبدله بإيه؟">
+ <button id="findNext">التالي</button>
+ <button id="replaceOne">استبدل</button>
+ <button id="replaceAll">استبدل الكل</button>
+ <span id="findInfo"></span>
 </div>
 <div id="wrap"><pre id="gutter"></pre><pre id="hl"></pre><textarea id="ta" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></div>
 <div id="sugg"><span class="hint">الاقتراحات تظهر وإنت بتكتب</span></div>
@@ -295,6 +308,40 @@ $('run').onclick=()=>{
   show('تشغيل '+LANGS[l],'جاري إرسال الكود إلى مشغل اللغة عبر الإنترنت…',false);
   send({type:'run',language:l,code});
 };
+
+/* ---------- search & replace ---------- */
+const findBar=$('findbar'),findText=$('findText'),findRep=$('findRep'),findInfo=$('findInfo');
+$('findBtn').onclick=()=>{
+  const open=findBar.style.display==='block';
+  findBar.style.display=open?'none':'block';
+  if(!open){findInfo.textContent='';findText.focus();}
+};
+function findNext(){
+  const q=findText.value;if(!q){findInfo.textContent='اكتب كلمة الأول';return;}
+  const from=ta.selectionEnd||0;
+  let i=ta.value.indexOf(q,from);
+  if(i<0)i=ta.value.indexOf(q,0);
+  if(i<0){findInfo.textContent='مش موجود';return;}
+  ta.focus();ta.setSelectionRange(i,i+q.length);updatePos();
+  findInfo.textContent='لقيتها';
+}
+function replaceOne(){
+  const q=findText.value,r=findRep.value;if(!q){findInfo.textContent='اكتب كلمة الأول';return;}
+  const s0=ta.selectionStart,e0=ta.selectionEnd;
+  if(ta.value.slice(s0,e0)===q){ta.setRangeText(r,s0,e0,'end');onEdit();findInfo.textContent='اتبدلت';}
+  findNext();
+}
+function replaceAll(){
+  const q=findText.value,r=findRep.value;if(!q){findInfo.textContent='اكتب كلمة الأول';return;}
+  const n=ta.value.split(q).length-1;
+  if(!n){findInfo.textContent='مش موجود';return;}
+  ta.value=ta.value.split(q).join(r);onEdit();
+  findInfo.textContent='اتبدلت '+n+' مرة';
+}
+$('findNext').onclick=findNext;
+$('replaceOne').onclick=replaceOne;
+$('replaceAll').onclick=replaceAll;
+findText.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();findNext();}});
 
 /* ---------- explain code (rule-based, offline, honest) ---------- */
 const RULES=[

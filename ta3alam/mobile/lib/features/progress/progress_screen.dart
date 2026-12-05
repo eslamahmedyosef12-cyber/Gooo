@@ -3,6 +3,8 @@ import '../../core/progress.dart';
 import '../courses/course_repository.dart';
 import '../about/about_screen.dart';
 import '../../core/notifications.dart';
+import '../../core/local_accounts.dart';
+import '../certificates/certificate_screen.dart';
 
 class ProgressScreen extends StatefulWidget {
   const ProgressScreen({super.key});
@@ -44,6 +46,29 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  Future<void> _pickWeeklyGoal(int current) async {
+    final v = await showDialog<int>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: SimpleDialog(
+          title: const Text('هدفك الأسبوعي (دروس في الأسبوع)'),
+          children: [
+            for (final n in [3, 5, 7, 10])
+              SimpleDialogOption(
+                onPressed: () => Navigator.pop(ctx, n),
+                child: Text(n == current ? '$n  ✓' : '$n'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (v != null) {
+      await Progress.setWeeklyGoal(v);
+      _reload();
+    }
+  }
+
   @override
   Widget build(BuildContext context) => Directionality(
         textDirection: TextDirection.rtl,
@@ -69,6 +94,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
               if (!snap.hasData) return const Center(child: CircularProgressIndicator());
               final s = snap.data!;
               final goalDone = s.todayCount >= s.dailyGoal;
+              final weekDone = s.weekCount >= s.weeklyGoal;
               return RefreshIndicator(
                 onRefresh: () async => _reload(),
                 child: ListView(padding: const EdgeInsets.all(16), children: [
@@ -89,6 +115,19 @@ class _ProgressScreenState extends State<ProgressScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
+                  Card(
+                    child: ListTile(
+                      leading: Icon(weekDone ? Icons.event_available : Icons.calendar_view_week,
+                          color: weekDone ? Colors.green : null),
+                      title: Text('هدف الأسبوع: ${s.weekCount} / ${s.weeklyGoal} درس'),
+                      subtitle: LinearProgressIndicator(
+                          value: (s.weekCount / s.weeklyGoal).clamp(0.0, 1.0)),
+                      trailing: TextButton(
+                          onPressed: () => _pickWeeklyGoal(s.weeklyGoal),
+                          child: const Text('غيّر')),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
                   const _ReminderCard(),
                   const SizedBox(height: 18),
                   const Text('تقدمك في المسارات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -104,6 +143,15 @@ class _ProgressScreenState extends State<ProgressScreen> {
                             Text('${CourseRepository.name(c.slug)}  ·  ${c.done}/${c.total}'),
                             const SizedBox(height: 4),
                             LinearProgressIndicator(value: c.fraction),
+                            if (c.total > 0 && c.done == c.total)
+                              Align(
+                                alignment: AlignmentDirectional.centerStart,
+                                child: _CertButton(
+                                  slug: c.slug,
+                                  title: CourseRepository.name(c.slug),
+                                  lessons: c.total,
+                                ),
+                              ),
                           ]),
                         ),
                       ]),
@@ -140,6 +188,21 @@ class _ProgressScreenState extends State<ProgressScreen> {
                         ),
                     ],
                   ),
+                  const SizedBox(height: 18),
+                  const Text('سجل الإنجاز', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  if (s.history.isEmpty)
+                    const Text('لسه مفيش دروس مكتملة. أول درس تخلصه هيظهر هنا بتاريخه.',
+                        style: TextStyle(color: Colors.white60, fontSize: 13))
+                  else
+                    for (final h in s.history.take(20))
+                      ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(Icons.check_circle, size: 18, color: Colors.greenAccent),
+                        title: Text(h.title, style: const TextStyle(fontSize: 13)),
+                        subtitle: Text(arabicDate(h.at), style: const TextStyle(fontSize: 11)),
+                      ),
                   const SizedBox(height: 10),
                   Text('أيام النشاط الكلية: ${s.activeDays}', style: const TextStyle(color: Colors.white60)),
                 ]),
@@ -228,5 +291,60 @@ class _ReminderCardState extends State<_ReminderCard> {
             ),
           ]),
         ]),
+      );
+}
+
+
+/// Opens the course certificate. It only appears for a finished course, and the
+/// date comes from the day it was finished.
+class _CertButton extends StatefulWidget {
+  const _CertButton({required this.slug, required this.title, required this.lessons});
+  final String slug;
+  final String title;
+  final int lessons;
+  @override
+  State<_CertButton> createState() => _CertButtonState();
+}
+
+class _CertButtonState extends State<_CertButton> {
+  DateTime? date;
+  String learner = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final d = await Progress.certificateDateFor(widget.slug, complete: true);
+    String name = '';
+    try {
+      name = await LocalAccounts.instance.displayName();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      date = d;
+      learner = name;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+        onPressed: date == null
+            ? null
+            : () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => CertificateScreen(
+                      learner: learner,
+                      courseTitle: widget.title,
+                      lessons: widget.lessons,
+                      date: date!,
+                    ),
+                  ),
+                ),
+        icon: const Icon(Icons.workspace_premium, size: 18),
+        label: const Text('شهادتك'),
       );
 }

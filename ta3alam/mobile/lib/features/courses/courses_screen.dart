@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
+import '../certificates/certificate_screen.dart';
+import '../../core/progress.dart';
+import '../../core/local_accounts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'offline_card.dart';
 import 'glossary_card.dart';
 import 'sources_card.dart';
@@ -274,14 +278,251 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                           ),
                         )),
                       );
-                    }).toList(),
+                    }).toList()
+                      ..addAll(_moduleExtras(module)),
                   ),
                 );
               }),
+              if (data['capstone_projects'] is List && (data['capstone_projects'] as List).isNotEmpty)
+                _CapstoneSection(projects: data['capstone_projects'] as List),
+              _CourseExtras(
+                slug: widget.slug,
+                title: data['title']?.toString() ?? CourseRepository.name(widget.slug),
+                lessonIds: [
+                  for (final m in modules)
+                    if (m is Map && m['lessons'] is List)
+                      for (final l in m['lessons'] as List)
+                        if (l is Map) l['id']?.toString() ?? '',
+                ].where((id) => id.isNotEmpty).toList(),
+              ),
             ],
           );
         },
       ),
     ),
   );
+}
+
+
+const Map<String, String> _rubricNames = {
+  'correctness': 'الصحة',
+  'clarity': 'الوضوح',
+  'testing': 'الاختبار',
+  'organization': 'التنظيم',
+};
+
+/// The module project and its review checkpoint come from the course content;
+/// they used to be invisible in the app.
+List<Widget> _moduleExtras(Map<String, dynamic> module) {
+  final out = <Widget>[];
+  final project = module['module_project'] is Map
+      ? Map<String, dynamic>.from(module['module_project'] as Map)
+      : <String, dynamic>{};
+  final check = module['review_checkpoint'] is Map
+      ? Map<String, dynamic>.from(module['review_checkpoint'] as Map)
+      : <String, dynamic>{};
+  if (project.isNotEmpty) {
+    final reqs = project['requirements'] is List ? project['requirements'] as List : const [];
+    final rubric = project['rubric'] is Map
+        ? Map<String, dynamic>.from(project['rubric'] as Map)
+        : <String, dynamic>{};
+    out.add(Padding(
+      padding: const EdgeInsets.fromLTRB(14, 4, 14, 12),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF16203A),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.white12),
+        ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.build_circle_outlined, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(project['title']?.toString() ?? 'مشروع الوحدة',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+            ),
+          ]),
+          if ((project['brief'] ?? '').toString().isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(project['brief'].toString(), style: const TextStyle(height: 1.6)),
+          ],
+          if (reqs.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            const Text('المطلوب في المشروع:',
+                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+            ...reqs.map((r) => Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text('• $r', style: const TextStyle(height: 1.5)),
+                )),
+          ],
+          if (rubric.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              'التقييم: ${rubric.entries.map((e) => '${_rubricNames[e.key] ?? e.key} ${e.value}').join(' · ')}',
+              style: const TextStyle(fontSize: 12, color: Colors.white70),
+            ),
+          ],
+        ]),
+      ),
+    ));
+  }
+  if (check.isNotEmpty) {
+    final q = check['questions'] ?? 5;
+    final pass = check['pass_mark_percent'] ?? 80;
+    final retry = check['retry_allowed'] == true ? ' · تقدر تعيدها' : '';
+    out.add(Padding(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      child: Row(children: [
+        const Icon(Icons.fact_check_outlined, size: 18, color: Colors.white70),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text('نقطة مراجعة: $q أسئلة · النجاح من $pass%$retry',
+              style: const TextStyle(fontSize: 12, color: Colors.white70)),
+        ),
+      ]),
+    ));
+  }
+  return out;
+}
+
+class _CapstoneSection extends StatelessWidget {
+  const _CapstoneSection({required this.projects});
+  final List projects;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('مشاريع التخرج', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          for (final raw in projects)
+            if (raw is Map)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      const Icon(Icons.workspace_premium, size: 20, color: Color(0xFFF0C040)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(raw['title']?.toString() ?? 'مشروع تخرج',
+                            style: const TextStyle(fontWeight: FontWeight.bold)),
+                      ),
+                      if ((raw['level'] ?? '').toString().isNotEmpty)
+                        Chip(label: Text(raw['level'].toString(), style: const TextStyle(fontSize: 11))),
+                    ]),
+                    if ((raw['brief'] ?? '').toString().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(raw['brief'].toString(), style: const TextStyle(height: 1.6)),
+                    ],
+                    if (raw['features'] is List) ...[
+                      const SizedBox(height: 8),
+                      ...(raw['features'] as List).map((f) => Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text('• $f', style: const TextStyle(height: 1.5)),
+                          )),
+                    ],
+                  ]),
+                ),
+              ),
+        ]),
+      );
+}
+
+/// Shows how much of the course is done and unlocks the certificate when the
+/// whole course is finished.
+class _CourseExtras extends StatefulWidget {
+  const _CourseExtras({required this.slug, required this.title, required this.lessonIds});
+  final String slug;
+  final String title;
+  final List<String> lessonIds;
+
+  @override
+  State<_CourseExtras> createState() => _CourseExtrasState();
+}
+
+class _CourseExtrasState extends State<_CourseExtras> {
+  int done = 0;
+  bool loaded = false;
+  DateTime? certDate;
+  String learner = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    final d = widget.lessonIds.where((id) => p.getBool(Progress.doneKey(id)) ?? false).length;
+    final complete = widget.lessonIds.isNotEmpty && d == widget.lessonIds.length;
+    final date = await Progress.certificateDateFor(widget.slug, complete: complete);
+    String name = '';
+    try {
+      name = await LocalAccounts.instance.displayName();
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      done = d;
+      certDate = date;
+      learner = name;
+      loaded = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!loaded) return const SizedBox.shrink();
+    final total = widget.lessonIds.length;
+    final complete = total > 0 && done == total;
+    return Padding(
+      padding: const EdgeInsets.only(top: 18),
+      child: Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text('أنهيت $done من $total درسًا في المسار ده',
+                style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 8),
+            LinearProgressIndicator(value: total == 0 ? 0 : done / total),
+            const SizedBox(height: 12),
+            if (complete)
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => CertificateScreen(
+                        learner: learner,
+                        courseTitle: widget.title,
+                        lessons: total,
+                        date: certDate ?? DateTime.now(),
+                      ),
+                    ),
+                  ),
+                  icon: const Icon(Icons.workspace_premium),
+                  label: const Text('استلم شهادة المسار'),
+                ),
+              )
+            else
+              Text('لما تخلص الـ$total درسًا كلهم، شهادة المسار بتتفتح هنا.',
+                  style: const TextStyle(fontSize: 12, color: Colors.white60)),
+            const SizedBox(height: 8),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: _load,
+                icon: const Icon(Icons.refresh, size: 18),
+                label: const Text('حدّث العدّاد'),
+              ),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
 }

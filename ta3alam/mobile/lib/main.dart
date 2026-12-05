@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app.dart';
+import 'core/settings.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await AppSettings.instance.load();
   runApp(const TaalamApp());
 }
 
@@ -11,8 +13,10 @@ class TaalamApp extends StatelessWidget {
   const TaalamApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    const seed = Color(0xFF756BFF);
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: AppSettings.instance,
+    builder: (context, _) {
+    final seed = AppSettings.instance.accentColor;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'تعلّم',
@@ -42,6 +46,13 @@ class TaalamApp extends StatelessWidget {
         ),
       ),
       home: const AuthGate(),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(
+          textScaler: TextScaler.linear(AppSettings.instance.fontScale),
+        ),
+        child: child ?? const SizedBox.shrink(),
+      ),
     );
-  }
+    },
+  );
 }

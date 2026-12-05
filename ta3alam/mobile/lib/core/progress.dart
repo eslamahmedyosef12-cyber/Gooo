@@ -12,6 +12,14 @@ class CourseProgress {
   double get fraction => total == 0 ? 0 : done / total;
 }
 
+/// One finished lesson with the day it was finished, for the history list.
+class DoneEntry {
+  const DoneEntry(this.lessonId, this.title, this.at);
+  final String lessonId;
+  final String title;
+  final DateTime at;
+}
+
 class Badge {
   const Badge(this.id, this.emoji, this.title, this.how, this.earned);
   final String id;
@@ -28,6 +36,9 @@ class StatsSnapshot {
     required this.bestStreak,
     required this.todayCount,
     required this.dailyGoal,
+    required this.weekCount,
+    required this.weeklyGoal,
+    required this.history,
     required this.courses,
     required this.badges,
     required this.activeDays,
@@ -37,6 +48,9 @@ class StatsSnapshot {
   final int bestStreak;
   final int todayCount;
   final int dailyGoal;
+  final int weekCount;
+  final int weeklyGoal;
+  final List<DoneEntry> history;
   final List<CourseProgress> courses;
   final List<Badge> badges;
   final int activeDays;
@@ -61,6 +75,56 @@ class Progress {
   /// account on the same phone inherited the first account's number.
   static String _legacyCountKey(String day) => 'ta3_count_$day';
   static String get _bugKey => 'ta3_bug_solved_${LocalAccounts.ns}';
+  static String get _weeklyGoalKey => 'ta3_weekly_goal_${LocalAccounts.ns}';
+  static String get _doneAtPrefix => 'ta3_done_at_${LocalAccounts.ns}_';
+
+  /// The day a lesson was finished, so the history and the weekly goal can be
+  /// computed from real dates instead of a counter.
+  static String doneAtKey(String lessonId) => '$_doneAtPrefix$lessonId';
+
+  /// The day a course was finished, so its certificate always shows the same date.
+  static String certKey(String slug) => 'ta3_cert_${LocalAccounts.ns}_$slug';
+
+  /// Marks a lesson done or undone in one place: the flag, the date, the day
+  /// count and the streak stay in step. Lesson screens must use this.
+  static Future<void> setDone(String lessonId, bool done) async {
+    final p = await SharedPreferences.getInstance();
+    await p.setBool(doneKey(lessonId), done);
+    if (done) {
+      await p.setString(doneAtKey(lessonId), DateTime.now().toIso8601String());
+      await recordActivity();
+    } else {
+      await p.remove(doneAtKey(lessonId));
+      await recordUndo();
+    }
+  }
+
+  static Future<int> weeklyGoal() async =>
+      (await SharedPreferences.getInstance()).getInt(_weeklyGoalKey) ?? 5;
+
+  static Future<void> setWeeklyGoal(int n) async =>
+      (await SharedPreferences.getInstance()).setInt(_weeklyGoalKey, n);
+
+  /// Saturday is the first day of the week here.
+  static DateTime weekStart(DateTime now) {
+    final d = DateTime(now.year, now.month, now.day);
+    return d.subtract(Duration(days: (d.weekday + 1) % 7));
+  }
+
+  /// The day the course certificate was issued, stored once. Returns null when
+  /// the course is not finished yet, so a certificate can never be shown early.
+  static Future<DateTime?> certificateDateFor(String slug, {required bool complete}) async {
+    final p = await SharedPreferences.getInstance();
+    final existing = p.getString(certKey(slug));
+    if (existing != null) {
+      final d = DateTime.tryParse(existing);
+      if (d != null) return d;
+    }
+    if (!complete) return null;
+    final now = DateTime.now();
+    await p.setString(certKey(slug), now.toIso8601String());
+    return now;
+  }
 
   static String dayKey(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -162,12 +226,18 @@ class Progress {
         .where((k) => k.startsWith(_donePrefix) && (p.getBool(k) ?? false))
         .map((k) => k.substring(_donePrefix.length))
         .toSet();
+    final doneAt = <String, DateTime>{};
+    for (final k in p.getKeys().where((k) => k.startsWith(_doneAtPrefix))) {
+      final d = DateTime.tryParse(p.getString(k) ?? '');
+      if (d != null) doneAt[k.substring(_doneAtPrefix.length)] = d;
+    }
     final days = (p.getStringList(_daysKey) ?? <String>[]).toSet();
     final now = DateTime.now();
     // streak stays alive if you studied yesterday and haven't yet today
     var streak = _streakFrom(days, now);
     if (streak == 0) streak = _streakFrom(days, now.subtract(const Duration(days: 1)));
     final today = dayKey(now);
+    final titles = <String, String>{};
     final courses = <CourseProgress>[];
     var fullCourses = 0;
     var anyModuleDone = false;
@@ -182,6 +252,7 @@ class Progress {
           for (final l in (m['lessons'] as List)) {
             total++;
             mTotal++;
+            titles[l['id'].toString()] = l['title']?.toString() ?? l['id'].toString();
             if (doneIds.contains(l['id'].toString())) {
               done++;
               mDone++;
@@ -194,6 +265,10 @@ class Progress {
       } catch (_) {}
     }
     final bugs = (p.getStringList(_bugKey) ?? <String>[]).length;
+    final weekFrom = weekStart(now);
+    final weekCount = doneAt.values.where((d) => !d.isBefore(weekFrom)).length;
+    final history = doneAt.entries.toList()
+      ..sort((a, b) => b.value.compareTo(a.value));
     final best = bestStreak(days);
     final badges = <Badge>[
       Badge('first', '🌱', 'أول خطوة', 'أكمل درسك الأول', doneIds.isNotEmpty),
@@ -212,6 +287,11 @@ class Progress {
       bestStreak: best,
       todayCount: await _dayCount(p, today, hasOwnWork: doneIds.isNotEmpty),
       dailyGoal: await dailyGoal(),
+      weekCount: weekCount,
+      weeklyGoal: p.getInt(_weeklyGoalKey) ?? 5,
+      history: history
+          .map((e) => DoneEntry(e.key, titles[e.key] ?? e.key, e.value))
+          .toList(),
       courses: courses,
       badges: badges,
       activeDays: days.length,

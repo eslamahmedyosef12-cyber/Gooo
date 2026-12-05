@@ -8,6 +8,14 @@ class AboutScreen extends StatefulWidget {
   const AboutScreen({super.key});
 
   static const changelog = <String, List<String>>{
+    '1.0.0': [
+      'شهادة إتمام لكل مسار تخلّصه، بتاريخ الإنجاز، وتقدر تنسخ نصها.',
+      'مشاريع الوحدات ونقاط المراجعة ومشاريع التخرج بقت ظاهرة جوه كل مسار (كانت في المحتوى ومش بتظهر).',
+      'هدف أسبوعي وسجل إنجاز بالتواريخ لكل حساب لوحده.',
+      'إعدادات: حجم خط لكل التطبيق و4 ألوان.',
+      'المحرر: بحث واستبدال جوه الكود.',
+      'الهدف اليومي والعدّاد بقوا لكل حساب (كانا للجهاز).',
+    ],
     '0.7.2': [
       'الاختبار بيتصحح في أي وقت: السؤال اللي ماجاوبتش عليه بيتحسب غلط وبيتكتب "لم تجب"، ومفيش مدح من غير إجابة.',
       'كل وحدات المنهج بتفتح مفتوحة من البداية ومكتوب عدد دروسها، فمفيش دروس مخفية.',
@@ -211,6 +219,23 @@ class _AboutScreenState extends State<AboutScreen> {
               for (final line in e.value) Padding(padding: const EdgeInsets.only(top: 4), child: Text('• $line')),
             ],
             const SizedBox(height: 18),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('اللي لسه ناقص (بصراحة)', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text(
+                    '• المحرر بيحفظ كود كل لغة، مش مشروع بعدة ملفات وتبويبات.\n'
+                    '• المساعد بيشتغل بقواعد محلية بدون إنترنت (يشرح الكود والأخطاء بالعربي)، مش نموذج ذكاء اصطناعي؛ النموذج الحقيقي محتاج مفتاح API مدفوع.\n'
+                    '• التلميحات المتدرجة موجودة في صيد الأخطاء؛ الدروس محتاجة تلميحات في المحتوى نفسه.\n'
+                    '• لون التطبيق داكن بـ4 ألوان، مفيش وضع فاتح كامل.',
+                    style: TextStyle(height: 1.7, fontSize: 12.5),
+                  ),
+                ]),
+              ),
+            ),
+            const SizedBox(height: 8),
             const Text(
               'ملاحظة صريحة: تشغيل لغات غير HTML/CSS/JavaScript يتم عبر خدمة Judge0 المجانية على الإنترنت، وبيتم إرسال الكود لها.',
               style: TextStyle(color: Colors.white60, fontSize: 12),
