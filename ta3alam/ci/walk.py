@@ -170,8 +170,11 @@ for i in range(50):
         print('install dialog after', i*3, 's'); opened=True; break
 shot('30_install_dialog'); dump('30_install_dialog')
 if opened:
-    tap_text('تثبيت') or tap_text('Install')
+    tap_text('تثبيت') or tap_text('Install') or tap_text('Update')
 time.sleep(30); shot('31_after_install'); dump('31_after_install')
+for _pkg in ('com.android.packageinstaller','com.google.android.packageinstaller','com.android.intentresolver'):
+    sh('am','force-stop',_pkg)
+time.sleep(2)
 open('shots/installed_version.txt','w').write(sh('dumpsys','package','com.taalam.taalam').split('versionName')[1][:60] if 'versionName' in sh('dumpsys','package','com.taalam.taalam') else 'no package info')
 
 sh('cmd','notification','list')
@@ -188,6 +191,9 @@ def wake_screen():
 
 def fresh(wait=10):
     wake_screen()
+    for _pkg in ('com.android.packageinstaller','com.google.android.packageinstaller','com.android.intentresolver'):
+        sh('am','force-stop',_pkg)
+    time.sleep(1)
     sh('am','force-stop','com.taalam.ta3alam'); time.sleep(2)
     for attempt in range(3):
         sh('am','start','-n','com.taalam.ta3alam/.MainActivity'); time.sleep(wait)
