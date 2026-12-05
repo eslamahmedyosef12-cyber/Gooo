@@ -4,22 +4,22 @@ _s=_u.spec_from_file_location('l1',_o.path.join(_o.path.dirname(__file__),'lesso
 mk=_m.mk
 L={}
 
-L['html_l20'] = mk('صفحات متعددة والتنقل',
- "الموقع الحقيقي مش صفحة واحدة. لما تعمل أكتر من صفحة، التنقل بينهم لازم يكون واضح والمسارات صح.",
- "كل صفحة في ملف .html مستقل، والروابط بينهم بمسارات نسبية: index.html، courses.html، lesson-1.html. مجلد فرعي بيتكتب lessons/lesson-1.html. رابط الصفحة الحالية بيتاخد aria-current=\"page\". التنقل المتسق في كل الصفحات هو اللي بيخلي الموقع مفهوم.",
- [("مسار نسبي","رابط لملف جوه نفس الموقع."),("index.html","الصفحة الرئيسية."),("aria-current","الصفحة الحالية."),("بنية المجلدات","تنظيم الملفات.")],
- ["اعمل ملفين.","اربط بينهم.","حدد الصفحة الحالية.","نظّم المجلدات."],
- [("صفحة رئيسية بتنقل","<!DOCTYPE html>\n<html lang=\"ar\" dir=\"rtl\">\n<head>\n  <meta charset=\"UTF-8\">\n  <title>تعلم | الرئيسية</title>\n</head>\n<body>\n  <header>\n    <h1>أكاديمية تعلم</h1>\n    <nav aria-label=\"القائمة الرئيسية\">\n      <ul>\n        <li><a href=\"index.html\" aria-current=\"page\">الرئيسية</a></li>\n        <li><a href=\"courses.html\">الكورسات</a></li>\n        <li><a href=\"lessons/lesson-1.html\">الدرس الأول</a></li>\n        <li><a href=\"contact.html\">تواصل</a></li>\n      </ul>\n    </nav>\n  </header>\n  <main>\n    <h2>ابدأ من هنا</h2>\n    <p><a href=\"courses.html\">شوف كل الكورسات</a></p>\n  </main>\n</body>\n</html>"),
-  ("بنية مجلدات الموقع","<h2>شكل مجلد المشروع</h2>\n<pre><code>site/\n  index.html\n  courses.html\n  contact.html\n  lessons/\n    lesson-1.html\n    lesson-2.html\n  css/\n    style.css\n  img/\n    logo.png\n</code></pre>\n<p>كل صفحة بتشاور على التانية بمسار نسبي من مكانها.</p>")],
- {"صفحة رئيسية بتنقل":"صفحة فيها رأس وقائمة بأربع صفحات، والرابط الحالي معلّم للقارئ الشاشي، ومحتوى فيه رابط للكورسات.",
-  "بنية مجلدات الموقع":"مخطط نصي لمجلدات الموقع: صفحات في الأصل ومجلد دروس ومجلد تنسيق وصور."},
- [("رابط مطلق لمكان الملف عندك","هيكسر لما ترفع الموقع. استخدم مسارات نسبية."),("نسيان aria-current","المستخدم مش هيعرف هو فين.")],
- "اعمل صفحتين متصلتين: رئيسية وكورسات، مع قائمة مشتركة.",
- "<nav>\n  <ul>\n    <li><a href=\"index.html\">الرئيسية</a></li>\n  </ul>\n</nav>",
- "<nav aria-label=\"القائمة\">\n  <ul>\n    <li><a href=\"index.html\" aria-current=\"page\">الرئيسية</a></li>\n    <li><a href=\"courses.html\">الكورسات</a></li>\n  </ul>\n</nav>",
- [("الصفحة الرئيسية اسمها؟",["index.html","home.html","main.html","start.html"],0,"index.html."),("رابط الصفحة الحالية بـ؟",["aria-current=\"page\"","class=active only","selected","current"],0,"aria-current."),("الرابط لمجلد فرعي بيتكتب؟",["lessons/lesson-1.html","/lessons","lesson1","../lesson"],0,"lessons/lesson-1.html."),("المسار المطلق لمكان الملف؟",["هيكسر بعد الرفع","أفضل حل","مسموح دايماً","مطلوب"],0,"هيكسر بعد الرفع.")],
- ["مسارات نسبية.","aria-current.","بنية مجلدات."],
- "أنشئ 3 صفحات مترابطة بقائمة واحدة.",["3 صفحات.","قائمة مشتركة.","aria-current."])
+L['html_l20'] = mk('خريطة الموقع وملفات المساعدة',
+ "قبل ما تبني صفحات موقع الأكاديمية، حدد الصفحات اللي موجودة فعلًا، واعمل خريطة موقع للزائر وخريطة للبحث، عشان محدش يتوه ومحرك البحث يلاقي كل صفحة.",
+ "خريطة الموقع نوعين: صفحة HTML للزائر فيها كل روابط الموقع مرتبة بأقسام، وملف sitemap.xml للبحث فيه رابط كل صفحة. وملف robots.txt في جذر الموقع بيقول للبحث إيه المسموح وإيه الممنوع، وفيه سطر Sitemap بيشاور على الخريطة. الوسم canonical بيقول للبحث إن دي النسخة الأصلية من الصفحة لو ليها أكتر من عنوان.",
+ [("sitemap.xml","خريطة الموقع للبحث."),("robots.txt","تعليمات الزحف."),("URL","عنوان الصفحة."),("canonical","النسخة الأصلية."),("crawl","زحف محرك البحث.")],
+ ["اكتب قائمة كل صفحات الموقع.","اعمل صفحة خريطة للزائر.","اكتب sitemap.xml بكل الروابط.","اكتب robots.txt واذكر فيه الخريطة."],
+ [("صفحة خريطة الموقع للزائر","<main>\n  <h1>خريطة الموقع</h1>\n  <p>كل صفحات أكاديمية تعلم في مكان واحد.</p>\n\n  <nav aria-label=\"خريطة الموقع\">\n    <section>\n      <h2>الصفحات الأساسية</h2>\n      <ul>\n        <li><a href=\"index.html\">الرئيسية</a></li>\n        <li><a href=\"courses.html\">الكورسات</a></li>\n        <li><a href=\"about.html\">عن الأكاديمية</a></li>\n        <li><a href=\"contact.html\">تواصل</a></li>\n      </ul>\n    </section>\n\n    <section>\n      <h2>الدروس</h2>\n      <ul>\n        <li><a href=\"lessons/go-1.html\">Go: أول درس</a></li>\n        <li><a href=\"lessons/rust-1.html\">Rust: أول درس</a></li>\n        <li><a href=\"lessons/sql-1.html\">SQL: أول درس</a></li>\n      </ul>\n    </section>\n  </nav>\n</main>"),
+  ("sitemap.xml وrobots.txt","<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n  <url>\n    <loc>https://ta3alam.app/</loc>\n    <priority>1.0</priority>\n  </url>\n  <url>\n    <loc>https://ta3alam.app/courses.html</loc>\n    <priority>0.9</priority>\n  </url>\n  <url>\n    <loc>https://ta3alam.app/contact.html</loc>\n    <priority>0.5</priority>\n  </url>\n</urlset>\n\nUser-agent: *\nAllow: /\nSitemap: https://ta3alam.app/sitemap.xml")],
+ {"صفحة خريطة الموقع للزائر":"صفحة فيها عنوان 'خريطة الموقع' وقائمتين: الصفحات الأساسية والدروس، وكل عنصر رابط لصفحته.",
+  "sitemap.xml وrobots.txt":"ملف خريطة بحث فيه ثلاثة روابط بأولوياتها، وتحته محتوى robots.txt اللي بيسمح للكل وبيشاور على الخريطة."},
+ [("نسيان صفحة من الخريطة","الزائر والبحث مش هيوصلوا لها. راجع القائمة قبل النشر."),("Disallow: / في robots.txt","بيمنع الموقع كله من الزحف من غير ما تقصد."),("روابط مطلقة لمكان الملف عندك","بتكسر بعد الرفع. استخدم مسارات نسبية.")],
+ "اعمل صفحة خريطة موقع فيها 3 أقسام واكتب sitemap.xml بأول 5 صفحات.",
+ "<nav aria-label=\"خريطة الموقع\">\n</nav>",
+ "<nav aria-label=\"خريطة الموقع\">\n  <section>\n    <h2>الأساسية</h2>\n    <ul>\n      <li><a href=\"index.html\">الرئيسية</a></li>\n      <li><a href=\"courses.html\">الكورسات</a></li>\n    </ul>\n  </section>\n</nav>",
+ [("ملف خريطة الموقع للبحث اسمه؟",["sitemap.xml","map.xml","site.txt","urls.json"],0,"sitemap.xml."),("robots.txt مكانه؟",["جذر الموقع","مجلد css","جوه sitemap","أي مكان"],0,"في جذر الموقع."),("سطر Sitemap في robots.txt بيعمل إيه؟",["يعرّف مكان الخريطة","يمنع الزحف","يسرّع الموقع","يخفي الصفحات"],0,"بيعرف محرك البحث مكان الخريطة."),("canonical بتحدد؟",["النسخة الأصلية من الصفحة","لون الصفحة","حجم الصور","لغة الصفحة"],0,"النسخة الأصلية اللي المفروض تتفهرس.")],
+ ["خريطة للزائر وخريطة للبحث.","robots.txt في الجذر.","راجع القائمة قبل النشر."],
+ "اعمل صفحة خريطة موقع كاملة وsitemap.xml لكل صفحات موقعك.",["قائمة كاملة.","أقسام واضحة.","sitemap.xml صحيح."])
 
 L['html_l21'] = mk('صفحة الكورسات',
  "صفحة الكورسات بتعرض اختيارات. الهدف إن الزائر يفهم الفرق بينهم في ثواني ويختار.",

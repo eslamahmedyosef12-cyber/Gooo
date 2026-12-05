@@ -61,8 +61,8 @@
       "slug": "html",
       "name": "HTML",
       "purpose": "بناء هيكل صفحات الويب من الصفر لحد موقع كامل",
-      "modules": 3,
-      "lessons": 8,
+      "modules": 4,
+      "lessons": 25,
       "json": "html.json",
       "coursebook": "html.md"
     },
