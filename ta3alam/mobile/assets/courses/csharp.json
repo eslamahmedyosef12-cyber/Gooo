@@ -54,14 +54,96 @@
        "title": "أول برنامج",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine(\"أهلًا بيك في C#\");\n        Console.WriteLine(\"ده أول برنامج ليك\");\n        Console.Write(\"السطر ده \");\n        Console.WriteLine(\"بيكمل على نفس السطر\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "using معناها (بستخدم المكتبة دي)، وSystem فيها Console اللي بنطبع بيها."
+        },
+        {
+         "line": "class Program {",
+         "explain": "class قالب بنحط فيه الكود. الاسم Program عادة مش شرط."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "Main هي نقطة البداية: أول دالة بتشتغل. static معناها (بتتنادى من غير ما نعمل كائن)."
+        },
+        {
+         "line": "        Console.WriteLine(\"أهلًا بيك في C#\");",
+         "explain": "WriteLine بتطبع سطر كامل وتنزل سطر جديد بعده."
+        },
+        {
+         "line": "        Console.WriteLine(\"ده أول برنامج ليك\");",
+         "explain": "سطر تاني."
+        },
+        {
+         "line": "        Console.Write(\"السطر ده \");",
+         "explain": "Write من غير Line: بتطبع من غير ما تنزل سطر."
+        },
+        {
+         "line": "        Console.WriteLine(\"بيكمل على نفس السطر\");",
+         "explain": "عشان كده الكلام ده بيكمل على نفس السطر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nأهلًا بيك في C#\nده أول برنامج ليك\nالسطر ده بيكمل على نفس السطر"
       },
       {
        "title": "حساب وطباعة",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int a = 12, b = 8;\n        Console.WriteLine(\"المجموع: \" + (a + b));\n        Console.WriteLine(\"الفرق: \" + (a - b));\n        Console.WriteLine(\"الضرب: \" + (a * b));\n        Console.WriteLine(\"القسمة: \" + ((double)a / b));\n        Console.WriteLine(\"النسخة الحالية من .NET بتشغل البرنامج ده\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int a = 12, b = 8;",
+         "explain": "متغيرين صحيحين في سطر واحد."
+        },
+        {
+         "line": "        Console.WriteLine(\"المجموع: \" + (a + b));",
+         "explain": "علامة + بين نص ورقم بتحول الرقم لنص وتلزقه، فبتطلع 20."
+        },
+        {
+         "line": "        Console.WriteLine(\"الفرق: \" + (a - b));",
+         "explain": "الطرح: 4."
+        },
+        {
+         "line": "        Console.WriteLine(\"الضرب: \" + (a * b));",
+         "explain": "الضرب: 96."
+        },
+        {
+         "line": "        Console.WriteLine(\"القسمة: \" + ((double)a / b));",
+         "explain": "(double)a بتحول a لعشري قبل القسمة، فالناتج 1.5 مش 1."
+        },
+        {
+         "line": "        Console.WriteLine(\"النسخة الحالية من .NET بتشغل البرنامج ده\");",
+         "explain": "سطر معلوماتي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالمجموع: 20\nالفرق: 4\nالضرب: 96\nالقسمة: 1.5\nالنسخة الحالية من .NET بتشغل البرنامج ده"
       }
      ],
@@ -261,14 +343,148 @@
        "title": "الأنواع",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int age = 19;\n        long population = 105000000L;\n        double price = 149.75;\n        decimal money = 149.75m;\n        char grade = 'A';\n        bool passed = true;\n        string name = \"يوسف\";\n\n        Console.WriteLine(\"الاسم: \" + name + \" العمر: \" + age);\n        Console.WriteLine(\"double: \" + price + \" decimal: \" + money);\n        Console.WriteLine(\"الدرجة: \" + grade + \" نجح؟ \" + passed);\n        Console.WriteLine(\"السكان: \" + population);\n        Console.WriteLine(\"حجم int: \" + sizeof(int) + \" بايت، long: \" + sizeof(long));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int age = 19;",
+         "explain": "int رقم صحيح."
+        },
+        {
+         "line": "        long population = 105000000L;",
+         "explain": "long رقم صحيح أكبر، واللاحقة L بتقول للمترجم إنه long."
+        },
+        {
+         "line": "        double price = 149.75;",
+         "explain": "double رقم عشري (دقة عادية)."
+        },
+        {
+         "line": "        decimal money = 149.75m;",
+         "explain": "decimal عشري دقيق مناسب للفلوس، واللاحقة m بتحوله."
+        },
+        {
+         "line": "        char grade = 'A';",
+         "explain": "char حرف واحد بين علامتين فردية."
+        },
+        {
+         "line": "        bool passed = true;",
+         "explain": "bool قيمة صح أو غلط بس."
+        },
+        {
+         "line": "        string name = \"يوسف\";",
+         "explain": "string نص بين علامتين مزدوجة."
+        },
+        {
+         "line": "        Console.WriteLine(\"الاسم: \" + name + \" العمر: \" + age);",
+         "explain": "بنلزق النصوص والأرقام بعلامة +."
+        },
+        {
+         "line": "        Console.WriteLine(\"double: \" + price + \" decimal: \" + money);",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        Console.WriteLine(\"الدرجة: \" + grade + \" نجح؟ \" + passed);",
+         "explain": "char وbool بيتحولوا لنص تلقائيًا في الطباعة."
+        },
+        {
+         "line": "        Console.WriteLine(\"السكان: \" + population);",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        Console.WriteLine(\"حجم int: \" + sizeof(int) + \" بايت، long: \" + sizeof(long));",
+         "explain": "sizeof بترجع حجم النوع بالبايت."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالاسم: يوسف العمر: 19\ndouble: 149.75 decimal: 149.75\nالدرجة: A نجح؟ True\nالسكان: 105000000\nحجم int: 4 بايت، long: 8"
       },
       {
        "title": "القسمة والتحويل",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int a = 7, b = 2;\n        Console.WriteLine(\"قسمة صحيحة: \" + (a / b));\n        Console.WriteLine(\"قسمة عشرية: \" + ((double)a / b));\n        Console.WriteLine(\"الباقي: \" + (a % b));\n\n        var total = 3 * 4.5;\n        const double Vat = 0.14;\n        Console.WriteLine(\"total نوعه double: \" + total);\n        Console.WriteLine(\"ضريبة 100: \" + (100 * Vat));\n\n        string num = \"42\";\n        int parsed = Convert.ToInt32(num);\n        Console.WriteLine(\"نص محول لرقم + 1: \" + (parsed + 1));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int a = 7, b = 2;",
+         "explain": "رقمين صحيحين."
+        },
+        {
+         "line": "        Console.WriteLine(\"قسمة صحيحة: \" + (a / b));",
+         "explain": "قسمة عددين صحيحين بتقطع الكسر: 3."
+        },
+        {
+         "line": "        Console.WriteLine(\"قسمة عشرية: \" + ((double)a / b));",
+         "explain": "بعد التحويل: 3.5."
+        },
+        {
+         "line": "        Console.WriteLine(\"الباقي: \" + (a % b));",
+         "explain": "علامة % بترجع باقي القسمة: 1."
+        },
+        {
+         "line": "        var total = 3 * 4.5;",
+         "explain": "var معناها (خلي المترجم يستنتج النوع): هنا double."
+        },
+        {
+         "line": "        const double Vat = 0.14;",
+         "explain": "const قيمة ثابتة مينفعش تتغير بعد كده."
+        },
+        {
+         "line": "        Console.WriteLine(\"total نوعه double: \" + total);",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        Console.WriteLine(\"ضريبة 100: \" + (100 * Vat));",
+         "explain": "14."
+        },
+        {
+         "line": "        string num = \"42\";",
+         "explain": "نص فيه رقم."
+        },
+        {
+         "line": "        int parsed = Convert.ToInt32(num);",
+         "explain": "Convert.ToInt32 بتحول النص لرقم صحيح."
+        },
+        {
+         "line": "        Console.WriteLine(\"نص محول لرقم + 1: \" + (parsed + 1));",
+         "explain": "بقى رقم حقيقي فالجمع شغال: 43."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nقسمة صحيحة: 3\nقسمة عشرية: 3.5\nالباقي: 1\ntotal نوعه double: 13.5\nضريبة 100: 14\nنص محول لرقم + 1: 43"
       }
      ],
@@ -483,14 +699,148 @@
        "title": "نصوص",
        "language": "C#",
        "code": "using System;\nusing System.Text;\n\nclass Program {\n    static void Main() {\n        string name = \"  Yosef Eslam  \";\n        Console.WriteLine(\"الطول: \" + name.Length);\n        Console.WriteLine(\"بعد Trim: [\" + name.Trim() + \"]\");\n        Console.WriteLine($\"حروف كبيرة: {name.Trim().ToUpper()}\");\n        Console.WriteLine($\"أول 4: {name.Trim().Substring(0, 4)}\");\n        Console.WriteLine($\"فيها Eslam؟ {name.Contains(\"Eslam\")}\");\n\n        string[] parts = \"Java,Python,Go\".Split(',');\n        Console.WriteLine(\"عدد الأجزاء: \" + parts.Length);\n        foreach (string p in parts) Console.WriteLine(\"- \" + p);\n        Console.WriteLine(\"مجموعة بفاصل: \" + string.Join(\" | \", parts));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Text;",
+         "explain": "مكتبة StringBuilder."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string name = \"  Yosef Eslam  \";",
+         "explain": "نص فيه مسافات في الأول والآخر."
+        },
+        {
+         "line": "        Console.WriteLine(\"الطول: \" + name.Length);",
+         "explain": "Length خاصية بترجع عدد الحروف بالمسافات."
+        },
+        {
+         "line": "        Console.WriteLine(\"بعد Trim: [\" + name.Trim() + \"]\");",
+         "explain": "Trim بتشيل المسافات من الطرفين."
+        },
+        {
+         "line": "        Console.WriteLine($\"حروف كبيرة: {name.Trim().ToUpper()}\");",
+         "explain": "$ قبل النص معناها (نص منسق)، و{j} بتحط قيمة جواه. ToUpper بتحول لحروف كبيرة."
+        },
+        {
+         "line": "        Console.WriteLine($\"أول 4: {name.Trim().Substring(0, 4)}\");",
+         "explain": "Substring(0, 4) بتجيب 4 حروف من المكان صفر."
+        },
+        {
+         "line": "        Console.WriteLine($\"فيها Eslam؟ {name.Contains(\"Eslam\")}\");",
+         "explain": "Contains بترجع true لو النص موجود جواه."
+        },
+        {
+         "line": "        string[] parts = \"Java,Python,Go\".Split(',');",
+         "explain": "Split بتقسم النص عند الفاصلة وترجع مصفوفة."
+        },
+        {
+         "line": "        Console.WriteLine(\"عدد الأجزاء: \" + parts.Length);",
+         "explain": "عدد الأجزاء 3."
+        },
+        {
+         "line": "        foreach (string p in parts) Console.WriteLine(\"- \" + p);",
+         "explain": "foreach بتلف على كل عنصر في المصفوفة."
+        },
+        {
+         "line": "        Console.WriteLine(\"مجموعة بفاصل: \" + string.Join(\" | \", parts));",
+         "explain": "Join بتلزق العناصر بفاصل واحد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالطول: 15\nبعد Trim: [Yosef Eslam]\nحروف كبيرة: YOSEF ESLAM\nأول 4: Yose\nفيها Eslam؟ True\nعدد الأجزاء: 3\n- Java\n- Python\n- Go\nمجموعة بفاصل: Java | Python | Go"
       },
       {
        "title": "تنسيق وStringBuilder",
        "language": "C#",
        "code": "using System;\nusing System.Text;\n\nclass Program {\n    static void Main() {\n        string item = \"كتاب C#\";\n        int qty = 3;\n        decimal price = 149.5m;\n        decimal total = qty * price;\n\n        Console.WriteLine($\"{\"الصنف\",-12} {\"الكمية\",6} {\"السعر\",9}\");\n        Console.WriteLine($\"{item,-12} {qty,6} {price,9:F2}\");\n        Console.WriteLine($\"الإجمالي: {total:F2} جنيه\");\n\n        StringBuilder sb = new StringBuilder();\n        for (int i = 1; i <= 3; i++) sb.Append(i).Append(\";\");\n        Console.WriteLine(\"StringBuilder: \" + sb.ToString());\n\n        Console.WriteLine(\"مقارنة بدون حساسية: \" + string.Equals(\"Java\", \"java\", StringComparison.OrdinalIgnoreCase));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Text;",
+         "explain": "مكتبة StringBuilder."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string item = \"كتاب C#\";",
+         "explain": "اسم الصنف."
+        },
+        {
+         "line": "        int qty = 3;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "        decimal price = 149.5m;",
+         "explain": "السعر."
+        },
+        {
+         "line": "        decimal total = qty * price;",
+         "explain": "الإجمالي."
+        },
+        {
+         "line": "        Console.WriteLine($\"{\"الصنف\",-12} {\"الكمية\",6} {\"السعر\",9}\");",
+         "explain": "في النص المنسق، -12 معناها (اعرضه في 12 خانة وميله للشمال)، و6 معناها (6 خانات وميله لليمين)."
+        },
+        {
+         "line": "        Console.WriteLine($\"{item,-12} {qty,6} {price,9:F2}\");",
+         "explain": "F2 معناها (اعرض رقمين عشريين بس)."
+        },
+        {
+         "line": "        Console.WriteLine($\"الإجمالي: {total:F2} جنيه\");",
+         "explain": "الإجمالي برقمين عشريين."
+        },
+        {
+         "line": "        StringBuilder sb = new StringBuilder();",
+         "explain": "StringBuilder بيجمع نصوص كتير بكفاءة من غير نسخ متكرر."
+        },
+        {
+         "line": "        for (int i = 1; i <= 3; i++) sb.Append(i).Append(\";\");",
+         "explain": "Append بتضيف في الآخر وبترجع نفس الكائن فنقدر نكمل سلسلة."
+        },
+        {
+         "line": "        Console.WriteLine(\"StringBuilder: \" + sb.ToString());",
+         "explain": "ToString بتحول للنتيجة النهائية."
+        },
+        {
+         "line": "        Console.WriteLine(\"مقارنة بدون حساسية: \" + string.Equals(\"Java\", \"java\", StringComparison.OrdinalIgnoreCase));",
+         "explain": "OrdinalIgnoreCase معناها (قارن من غير ما تفرق بين الكبير والصغير)."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالصنف        الكمية     السعر\nكتاب C#           3    149.50\nالإجمالي: 448.50 جنيه\nStringBuilder: 1;2;3;\nمقارنة بدون حساسية: True"
       }
      ],
@@ -570,6 +920,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
@@ -618,6 +973,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
       },
       {
        "term": "using",
@@ -680,14 +1040,140 @@
        "title": "قراءة وتحويل آمن",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        string input = \"12 30\";\n        string[] parts = input.Split(' ');\n\n        int a, b;\n        bool okA = int.TryParse(parts[0], out a);\n        bool okB = int.TryParse(parts[1], out b);\n\n        Console.WriteLine($\"نجح التحويل؟ {okA && okB}\");\n        Console.WriteLine($\"المجموع: {a + b}\");\n\n        bool bad = int.TryParse(\"abc\", out int x);\n        Console.WriteLine($\"تحويل نص غلط: {bad} والقيمة {x}\");\n\n        int parsed = int.Parse(\"42\");\n        Console.WriteLine($\"Parse: {parsed + 8}\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string input = \"12 30\";",
+         "explain": "بنعتبر ده اللي المستخدم كتبه: رقمين بينهم مسافة."
+        },
+        {
+         "line": "        string[] parts = input.Split(' ');",
+         "explain": "Split بتقسم النص عند المسافة وترجع مصفوفة."
+        },
+        {
+         "line": "        int a, b;",
+         "explain": "بنعلن متغيرين من غير قيمة، والتحويل هيملاهم."
+        },
+        {
+         "line": "        bool okA = int.TryParse(parts[0], out a);",
+         "explain": "TryParse بتحاول تحول النص لرقم وترجع true لو نجحت، وout بتحط الناتج في المتغير."
+        },
+        {
+         "line": "        bool okB = int.TryParse(parts[1], out b);",
+         "explain": "نفس الحكاية للتاني."
+        },
+        {
+         "line": "        Console.WriteLine($\"نجح التحويل؟ {okA && okB}\");",
+         "explain": "&& معناها (الاتنين صح)."
+        },
+        {
+         "line": "        Console.WriteLine($\"المجموع: {a + b}\");",
+         "explain": "المجموع 42."
+        },
+        {
+         "line": "        bool bad = int.TryParse(\"abc\", out int x);",
+         "explain": "بنعلن x في نفس سطر الاستخدام، ولما التحويل يفشل بتاخد صفر."
+        },
+        {
+         "line": "        Console.WriteLine($\"تحويل نص غلط: {bad} والقيمة {x}\");",
+         "explain": "النتيجة False والقيمة 0، والبرنامج مبيقعش."
+        },
+        {
+         "line": "        int parsed = int.Parse(\"42\");",
+         "explain": "Parse بتحول بس بترمي خطأ لو النص مش رقم."
+        },
+        {
+         "line": "        Console.WriteLine($\"Parse: {parsed + 8}\");",
+         "explain": "50."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nنجح التحويل؟ True\nالمجموع: 42\nتحويل نص غلط: False والقيمة 0\nParse: 50"
       },
       {
        "title": "فاتورة من إدخال",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        string line = \"شاشة 3 2450.5\";\n        string[] p = line.Split(' ');\n\n        string item = p[0];\n        int qty = int.Parse(p[1]);\n        decimal price = decimal.Parse(p[2]);\n        decimal total = qty * price;\n\n        Console.WriteLine($\"الصنف: {item}\");\n        Console.WriteLine($\"الكمية: {qty} × {price:F2}\");\n        Console.WriteLine($\"الإجمالي: {total:F2} جنيه\");\n        Console.WriteLine($\"ضريبة 14%: {total * 0.14m:F2}\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string line = \"شاشة 3 2450.5\";",
+         "explain": "سطر فيه اسم وكمية وسعر."
+        },
+        {
+         "line": "        string[] p = line.Split(' ');",
+         "explain": "بنقسمه لثلاث أجزاء."
+        },
+        {
+         "line": "        string item = p[0];",
+         "explain": "الجزء الأول اسم الصنف."
+        },
+        {
+         "line": "        int qty = int.Parse(p[1]);",
+         "explain": "الكمية رقم صحيح."
+        },
+        {
+         "line": "        decimal price = decimal.Parse(p[2]);",
+         "explain": "السعر decimal عشان الفلوس."
+        },
+        {
+         "line": "        decimal total = qty * price;",
+         "explain": "الإجمالي."
+        },
+        {
+         "line": "        Console.WriteLine($\"الصنف: {item}\");",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        Console.WriteLine($\"الكمية: {qty} × {price:F2}\");",
+         "explain": "F2 رقمين عشريين."
+        },
+        {
+         "line": "        Console.WriteLine($\"الإجمالي: {total:F2} جنيه\");",
+         "explain": "الإجمالي."
+        },
+        {
+         "line": "        Console.WriteLine($\"ضريبة 14%: {total * 0.14m:F2}\");",
+         "explain": "0.14m رقم decimal لأن اللاحقة m، ولو حسبنا decimal في double المترجم هيرفض."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالصنف: شاشة\nالكمية: 3 × 2450.50\nالإجمالي: 7351.50 جنيه\nضريبة 14%: 1029.21"
       }
      ],
@@ -772,9 +1258,19 @@
        "meaning": "قيمة صح أو غلط بس (true/false)."
       },
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
       },
       {
        "term": "if",
@@ -820,6 +1316,11 @@
        "term": "title",
        "read": "تَايْتِل",
        "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
       },
       {
        "term": "using",
@@ -882,14 +1383,120 @@
        "title": "تقدير الدرجة",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int score = 82;\n        string grade;\n\n        if (score >= 90) grade = \"امتياز\";\n        else if (score >= 80) grade = \"جيد جدًا\";\n        else if (score >= 65) grade = \"جيد\";\n        else if (score >= 50) grade = \"مقبول\";\n        else grade = \"راسب\";\n\n        Console.WriteLine($\"الدرجة {score} التقدير {grade}\");\n        Console.WriteLine(score >= 50 ? \"ناجح\" : \"راسب\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int score = 82;",
+         "explain": "الدرجة."
+        },
+        {
+         "line": "        string grade;",
+         "explain": "بنعلن المتغير بس، وهنحط له قيمة في الشروط."
+        },
+        {
+         "line": "        if (score >= 90) grade = \"امتياز\";",
+         "explain": "أول شرط."
+        },
+        {
+         "line": "        else if (score >= 80) grade = \"جيد جدًا\";",
+         "explain": "لو الأول ماحصلش، جرب ده: 82 تدخل هنا."
+        },
+        {
+         "line": "        else if (score >= 65) grade = \"جيد\";",
+         "explain": "الشرط التالت."
+        },
+        {
+         "line": "        else if (score >= 50) grade = \"مقبول\";",
+         "explain": "الرابع."
+        },
+        {
+         "line": "        else grade = \"راسب\";",
+         "explain": "لو كل الشروط فشلت."
+        },
+        {
+         "line": "        Console.WriteLine($\"الدرجة {score} التقدير {grade}\");",
+         "explain": "بنطبع النتيجة."
+        },
+        {
+         "line": "        Console.WriteLine(score >= 50 ? \"ناجح\" : \"راسب\");",
+         "explain": "الشرط المختصر: لو الشرط صح ارجع الأول وإلا التاني."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالدرجة 82 التقدير جيد جدًا\nناجح"
       },
       {
        "title": "null بأمان",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        string name = null;\n        Console.WriteLine(\"الطول: \" + (name?.Length.ToString() ?? \"مفيش قيمة\"));\n\n        string display = name ?? \"زائر\";\n        Console.WriteLine(\"الاسم المعروض: \" + display);\n\n        int? age = null;\n        Console.WriteLine(\"العمر: \" + (age ?? 0));\n        Console.WriteLine(\"عنده قيمة؟ \" + age.HasValue);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string name = null;",
+         "explain": "null معناها (مفيش قيمة أصلًا)."
+        },
+        {
+         "line": "        Console.WriteLine(\"الطول: \" + (name?.Length.ToString() ?? \"مفيش قيمة\"));",
+         "explain": "?. معناها (لو القيمة null متكملش وارجع null)، و?? معناها (لو النتيجة null استخدم البديل ده)."
+        },
+        {
+         "line": "        string display = name ?? \"زائر\";",
+         "explain": "لو الاسم null نستخدم زائر."
+        },
+        {
+         "line": "        Console.WriteLine(\"الاسم المعروض: \" + display);",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        int? age = null;",
+         "explain": "int? معناها (رقم صحيح يقبل null)."
+        },
+        {
+         "line": "        Console.WriteLine(\"العمر: \" + (age ?? 0));",
+         "explain": "لو null نطبع صفر."
+        },
+        {
+         "line": "        Console.WriteLine(\"عنده قيمة؟ \" + age.HasValue);",
+         "explain": "HasValue بترجع false لو null."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالطول: مفيش قيمة\nالاسم المعروض: زائر\nالعمر: 0\nعنده قيمة؟ False"
       }
      ],
@@ -969,6 +1576,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
@@ -987,6 +1599,11 @@
        "term": "enum",
        "read": "إِينَم",
        "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
       },
       {
        "term": "if",
@@ -1089,14 +1706,160 @@
        "title": "for وforeach",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        for (int i = 1; i <= 5; i++) Console.Write(i + \" \");\n        Console.WriteLine();\n\n        int sum = 0, n = 1;\n        while (n <= 10) {\n            sum += n;\n            n++;\n        }\n        Console.WriteLine(\"مجموع 1..10 = \" + sum);\n\n        string[] langs = { \"C#\", \"Java\", \"Python\" };\n        foreach (string l in langs) Console.WriteLine(\"- \" + l);\n\n        for (int i = 1; i <= 10; i++) {\n            if (i % 2 == 0) continue;\n            if (i > 7) break;\n            Console.WriteLine(\"فردي: \" + i);\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        for (int i = 1; i <= 5; i++) Console.Write(i + \" \");",
+         "explain": "for بثلاث أجزاء: البداية، الشرط، الزيادة."
+        },
+        {
+         "line": "        Console.WriteLine();",
+         "explain": "سطر جديد بس."
+        },
+        {
+         "line": "        int sum = 0, n = 1;",
+         "explain": "متغيرين: مجموع وعدّاد."
+        },
+        {
+         "line": "        while (n <= 10) {",
+         "explain": "while بتلف طول ما الشرط صح."
+        },
+        {
+         "line": "            sum += n;",
+         "explain": "بنضيف للجمع."
+        },
+        {
+         "line": "            n++;",
+         "explain": "بنزود العدّاد، ولو نسيناها الحلقة متخلصش."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا while."
+        },
+        {
+         "line": "        Console.WriteLine(\"مجموع 1..10 = \" + sum);",
+         "explain": "المجموع 55."
+        },
+        {
+         "line": "        string[] langs = { \"C#\", \"Java\", \"Python\" };",
+         "explain": "مصفوفة نصوص."
+        },
+        {
+         "line": "        foreach (string l in langs) Console.WriteLine(\"- \" + l);",
+         "explain": "foreach بتلف على كل عنصر من غير ما نكتب عدّاد."
+        },
+        {
+         "line": "        for (int i = 1; i <= 10; i++) {",
+         "explain": "حلقة من 1 لـ 10."
+        },
+        {
+         "line": "            if (i % 2 == 0) continue;",
+         "explain": "continue بتتخطى باقي جسم الحلقة وتكمل اللفة اللي بعدها."
+        },
+        {
+         "line": "            if (i > 7) break;",
+         "explain": "break بتخرج من الحلقة خالص."
+        },
+        {
+         "line": "            Console.WriteLine(\"فردي: \" + i);",
+         "explain": "بيطبع الأفراد لحد 7 بس."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n1 2 3 4 5 \nمجموع 1..10 = 55\n- C#\n- Java\n- Python\nفردي: 1\nفردي: 3\nفردي: 5\nفردي: 7"
       },
       {
        "title": "جدول ضرب",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        for (int i = 1; i <= 3; i++) {\n            for (int j = 1; j <= 3; j++) {\n                Console.Write($\"{i * j,3}\");\n            }\n            Console.WriteLine();\n        }\n\n        int count = 0;\n        do {\n            count++;\n        } while (count < 3);\n        Console.WriteLine(\"do-while: \" + count);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        for (int i = 1; i <= 3; i++) {",
+         "explain": "حلقة خارجية للصفوف."
+        },
+        {
+         "line": "            for (int j = 1; j <= 3; j++) {",
+         "explain": "حلقة داخلية للأعمدة."
+        },
+        {
+         "line": "                Console.Write($\"{i * j,3}\");",
+         "explain": "3 معناها (اعرض الرقم في 3 خانات) عشان الجدول يطلع مرتب."
+        },
+        {
+         "line": "            }",
+         "explain": "قفلنا الداخلية."
+        },
+        {
+         "line": "            Console.WriteLine();",
+         "explain": "بعد كل صف ننزل سطر."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الخارجية."
+        },
+        {
+         "line": "        int count = 0;",
+         "explain": "عدّاد."
+        },
+        {
+         "line": "        do {",
+         "explain": "do بتعمل الجسم الأول وبعدين تسأل."
+        },
+        {
+         "line": "            count++;",
+         "explain": "بنزود."
+        },
+        {
+         "line": "        } while (count < 3);",
+         "explain": "الشرط بيتحقق بعد الجسم."
+        },
+        {
+         "line": "        Console.WriteLine(\"do-while: \" + count);",
+         "explain": "النتيجة 3."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n1  2  3\n  2  4  6\n  3  6  9\ndo-while: 3"
       }
      ],
@@ -1179,6 +1942,11 @@
        "term": "break",
        "read": "بْرِيك",
        "meaning": "معناها: اكسر/اخرج. بتخرج من الحلقة."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -1317,14 +2085,148 @@
        "title": "دوال",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static int Add(int a, int b) => a + b;\n\n    static double Average(params int[] nums) {\n        if (nums.Length == 0) return 0;\n        int sum = 0;\n        foreach (int n in nums) sum += n;\n        return (double)sum / nums.Length;\n    }\n\n    static void Greet(string name = \"زائر\") {\n        Console.WriteLine($\"أهلًا {name}\");\n    }\n\n    static void Main() {\n        Console.WriteLine(Add(2, 3));\n        Console.WriteLine($\"متوسط: {Average(10, 20, 30):F2}\");\n        Console.WriteLine($\"متوسط بدون أرقام: {Average():F2}\");\n        Greet();\n        Greet(\"يوسف\");\n        Greet(name: \"علي\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static int Add(int a, int b) => a + b;",
+         "explain": "=> معناها (الدالة دي نتيجتها التعبير اللي بعدها) وده اختصار لدالة سطر واحد."
+        },
+        {
+         "line": "    static double Average(params int[] nums) {",
+         "explain": "params معناها (تقدر تبعت أي عدد من الأرقام وهيلمهم في مصفوفة)."
+        },
+        {
+         "line": "        if (nums.Length == 0) return 0;",
+         "explain": "لو مبعتناش أرقام نرجع صفر عشان منقسمش على صفر."
+        },
+        {
+         "line": "        int sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "        foreach (int n in nums) sum += n;",
+         "explain": "بنلف ونجمع."
+        },
+        {
+         "line": "        return (double)sum / nums.Length;",
+         "explain": "القسمة العشرية على العدد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Greet(string name = \"زائر\") {",
+         "explain": "void معناها (الدالة مش بترجع قيمة)، و= \"زائر\" قيمة افتراضية لو مبعتناش حاجة."
+        },
+        {
+         "line": "        Console.WriteLine($\"أهلًا {name}\");",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Console.WriteLine(Add(2, 3));",
+         "explain": "بنستدعي الدالة: 5."
+        },
+        {
+         "line": "        Console.WriteLine($\"متوسط: {Average(10, 20, 30):F2}\");",
+         "explain": "بنبعت 3 أرقام والدالة بتجمعهم."
+        },
+        {
+         "line": "        Console.WriteLine($\"متوسط بدون أرقام: {Average():F2}\");",
+         "explain": "من غير أرقام: ترجع 0."
+        },
+        {
+         "line": "        Greet();",
+         "explain": "من غير معامل: بتستخدم القيمة الافتراضية."
+        },
+        {
+         "line": "        Greet(\"يوسف\");",
+         "explain": "بمعامل."
+        },
+        {
+         "line": "        Greet(name: \"علي\");",
+         "explain": "name: معناها (بنسمي المعامل) وده بيوضح المقصود ويفيد لو المعاملات كتير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n5\nمتوسط: 20.00\nمتوسط بدون أرقام: 0.00\nأهلًا زائر\nأهلًا يوسف\nأهلًا علي"
       },
       {
        "title": "تقسيم الشغل لدوال",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static double Area(double w, double h) => w * h;\n\n    static string Report(string title, double area) {\n        return $\"{title}: المساحة {area:F2}\";\n    }\n\n    static void Main() {\n        double a = Area(4, 5);\n        Console.WriteLine(Report(\"مستطيل\", a));\n        Console.WriteLine(Report(\"مربع\", Area(3, 3)));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static double Area(double w, double h) => w * h;",
+         "explain": "دالة مساحة بسطر واحد."
+        },
+        {
+         "line": "    static string Report(string title, double area) {",
+         "explain": "دالة بترجع نص."
+        },
+        {
+         "line": "        return $\"{title}: المساحة {area:F2}\";",
+         "explain": "بنبني النص المنسق ونرجعه."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        double a = Area(4, 5);",
+         "explain": "بنحسب مرة واحدة ونحفظ الناتج."
+        },
+        {
+         "line": "        Console.WriteLine(Report(\"مستطيل\", a));",
+         "explain": "بنبعت الناتج للتقرير."
+        },
+        {
+         "line": "        Console.WriteLine(Report(\"مربع\", Area(3, 3)));",
+         "explain": "بنستدعي دالة جوه دالة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nمستطيل: المساحة 20.00\nمربع: المساحة 9.00"
       }
      ],
@@ -1403,6 +2305,11 @@
       "deliverables": []
      },
      "glossary": [
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
       {
        "term": "Console",
        "read": "كُونْسُول",
@@ -1534,14 +2441,152 @@
        "title": "ref وout",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void TryHalf(int x) { x = x / 2; }\n\n    static void Half(ref int x) { x = x / 2; }\n\n    static bool TryDivide(int a, int b, out double result) {\n        if (b == 0) {\n            result = 0;\n            return false;\n        }\n        result = (double)a / b;\n        return true;\n    }\n\n    static void Main() {\n        int a = 10;\n        TryHalf(a);\n        Console.WriteLine(\"بالقيمة: \" + a);\n\n        Half(ref a);\n        Console.WriteLine(\"بالمرجع: \" + a);\n\n        double r;\n        Console.WriteLine(\"نجح؟ \" + TryDivide(10, 4, out r) + \" الناتج: \" + r);\n        Console.WriteLine(\"قسمة على صفر: \" + TryDivide(10, 0, out r));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void TryHalf(int x) { x = x / 2; }",
+         "explain": "من غير ref: x نسخة، فتعديلها جوه الدالة مبيأثرش على الأصل."
+        },
+        {
+         "line": "    static void Half(ref int x) { x = x / 2; }",
+         "explain": "ref معناها (الدالة بتاخد المتغير نفسه) فأي تعديل بيبان بره."
+        },
+        {
+         "line": "    static bool TryDivide(int a, int b, out double result) {",
+         "explain": "out معناها (الدالة لازم تحط قيمة في result قبل ما ترجع)."
+        },
+        {
+         "line": "        if (b == 0) {",
+         "explain": "لو القسمة على صفر."
+        },
+        {
+         "line": "            result = 0;",
+         "explain": "لازم نحط قيمة في result."
+        },
+        {
+         "line": "            return false;",
+         "explain": "ونرجع فشل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الشرط."
+        },
+        {
+         "line": "        result = (double)a / b;",
+         "explain": "الناتج."
+        },
+        {
+         "line": "        return true;",
+         "explain": "نجحت."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int a = 10;",
+         "explain": "المتغير الأصلي."
+        },
+        {
+         "line": "        TryHalf(a);",
+         "explain": "بنبعته بالقيمة."
+        },
+        {
+         "line": "        Console.WriteLine(\"بالقيمة: \" + a);",
+         "explain": "لسه 10."
+        },
+        {
+         "line": "        Half(ref a);",
+         "explain": "بنبعته بالمرجع ولازم نكتب ref هنا كمان."
+        },
+        {
+         "line": "        Console.WriteLine(\"بالمرجع: \" + a);",
+         "explain": "بقى 5."
+        },
+        {
+         "line": "        double r;",
+         "explain": "متغير هستقبل فيه الناتج."
+        },
+        {
+         "line": "        Console.WriteLine(\"نجح؟ \" + TryDivide(10, 4, out r) + \" الناتج: \" + r);",
+         "explain": "نجح والناتج 2.5."
+        },
+        {
+         "line": "        Console.WriteLine(\"قسمة على صفر: \" + TryDivide(10, 0, out r));",
+         "explain": "بيرجع False من غير ما يرمي خطأ."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nبالقيمة: 10\nبالمرجع: 5\nنجح؟ True الناتج: 2.5\nقسمة على صفر: False"
       },
       {
        "title": "overloading",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static int Add(int a, int b) => a + b;\n    static double Add(double a, double b) => a + b;\n    static int Add(int a, int b, int c) => a + b + c;\n\n    static void Main() {\n        Console.WriteLine(Add(2, 3));\n        Console.WriteLine(Add(2.5, 3.5));\n        Console.WriteLine(Add(1, 2, 3));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static int Add(int a, int b) => a + b;",
+         "explain": "نسخة بتاخد أعداد صحيحة."
+        },
+        {
+         "line": "    static double Add(double a, double b) => a + b;",
+         "explain": "نفس الاسم بمعاملات عشرية: ده اسمه overloading."
+        },
+        {
+         "line": "    static int Add(int a, int b, int c) => a + b + c;",
+         "explain": "نفس الاسم بتلات معاملات."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Console.WriteLine(Add(2, 3));",
+         "explain": "المترجم بختار نسخة الأعداد الصحيحة."
+        },
+        {
+         "line": "        Console.WriteLine(Add(2.5, 3.5));",
+         "explain": "بيختار نسخة العشرية."
+        },
+        {
+         "line": "        Console.WriteLine(Add(1, 2, 3));",
+         "explain": "بيختار نسخة التلات معاملات."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n5\n6\n6"
       }
      ],
@@ -1624,6 +2669,11 @@
        "term": "bool",
        "read": "بُول",
        "meaning": "قيمة صح أو غلط بس (true/false)."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -1751,14 +2801,144 @@
        "title": "مصفوفة درجات",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int[] grades = { 82, 65, 91, 47, 73 };\n        Console.WriteLine(\"العدد: \" + grades.Length);\n\n        int sum = 0;\n        foreach (int g in grades) sum += g;\n        Console.WriteLine($\"المجموع {sum} والمتوسط {(double)sum / grades.Length:F2}\");\n\n        Array.Sort(grades);\n        Console.WriteLine(\"مرتبة: \" + string.Join(\", \", grades));\n        Console.WriteLine($\"أقل {grades[0]} وأعلى {grades[grades.Length - 1]}\");\n\n        int idx = Array.IndexOf(grades, 91);\n        Console.WriteLine(\"مكان 91: \" + idx);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int[] grades = { 82, 65, 91, 47, 73 };",
+         "explain": "int[] معناها (مصفوفة أعداد صحيحة)، وحجمها بيتحدد من القيم."
+        },
+        {
+         "line": "        Console.WriteLine(\"العدد: \" + grades.Length);",
+         "explain": "Length عدد العناصر."
+        },
+        {
+         "line": "        int sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "        foreach (int g in grades) sum += g;",
+         "explain": "بنلف ونجمع."
+        },
+        {
+         "line": "        Console.WriteLine($\"المجموع {sum} والمتوسط {(double)sum / grades.Length:F2}\");",
+         "explain": "المتوسط بقسمة عشرية."
+        },
+        {
+         "line": "        Array.Sort(grades);",
+         "explain": "Array.Sort بترتب المصفوفة نفسها تصاعديًا."
+        },
+        {
+         "line": "        Console.WriteLine(\"مرتبة: \" + string.Join(\", \", grades));",
+         "explain": "Join بتلزق العناصر بفاصلة."
+        },
+        {
+         "line": "        Console.WriteLine($\"أقل {grades[0]} وأعلى {grades[grades.Length - 1]}\");",
+         "explain": "أول عنصر أقل وآخر عنصر أعلى بعد الترتيب."
+        },
+        {
+         "line": "        int idx = Array.IndexOf(grades, 91);",
+         "explain": "IndexOf بترجع مكان القيمة، أو -1 لو مش موجودة."
+        },
+        {
+         "line": "        Console.WriteLine(\"مكان 91: \" + idx);",
+         "explain": "بنطبع المكان."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالعدد: 5\nالمجموع 358 والمتوسط 71.60\nمرتبة: 47, 65, 73, 82, 91\nأقل 47 وأعلى 91\nمكان 91: 4"
       },
       {
        "title": "مصفوفة مصفوفات",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int[][] table = new int[3][];\n        for (int i = 0; i < 3; i++) {\n            table[i] = new int[i + 1];\n            for (int j = 0; j <= i; j++) table[i][j] = (i + 1) * (j + 1);\n        }\n\n        for (int i = 0; i < table.Length; i++) {\n            Console.WriteLine(string.Join(\" \", table[i]));\n        }\n\n        int[,] grid = new int[2, 2];\n        grid[0, 0] = 5;\n        grid[1, 1] = 9;\n        Console.WriteLine($\"grid[0,0]={grid[0, 0]} grid[1,1]={grid[1, 1]}\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int[][] table = new int[3][];",
+         "explain": "int[][] معناها (مصفوفة من مصفوفات)، وكل صف ليه حجمه."
+        },
+        {
+         "line": "        for (int i = 0; i < 3; i++) {",
+         "explain": "بنلف على الصفوف."
+        },
+        {
+         "line": "            table[i] = new int[i + 1];",
+         "explain": "بنحجز الصف بحجم متغير."
+        },
+        {
+         "line": "            for (int j = 0; j <= i; j++) table[i][j] = (i + 1) * (j + 1);",
+         "explain": "بنملا القيم بضرب."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        for (int i = 0; i < table.Length; i++) {",
+         "explain": "بنلف على الصفوف تاني للطباعة."
+        },
+        {
+         "line": "            Console.WriteLine(string.Join(\" \", table[i]));",
+         "explain": "Join بتطبع الصف كله في سطر."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        int[,] grid = new int[2, 2];",
+         "explain": "int[,] معناها (مصفوفة ثنائية الأبعاد) بحجم ثابت."
+        },
+        {
+         "line": "        grid[0, 0] = 5;",
+         "explain": "بنحط قيمة بصف وعمود."
+        },
+        {
+         "line": "        grid[1, 1] = 9;",
+         "explain": "قيمة تانية."
+        },
+        {
+         "line": "        Console.WriteLine($\"grid[0,0]={grid[0, 0]} grid[1,1]={grid[1, 1]}\");",
+         "explain": "بنطبع القيمتين."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n1\n2 4\n3 6 9\ngrid[0,0]=5 grid[1,1]=9"
       }
      ],
@@ -1841,6 +3021,11 @@
        "term": "array",
        "read": "أَرَاي",
        "meaning": "معناها: مصفوفة، مجموعة قيم ورا بعض."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -1968,14 +3153,172 @@
        "title": "List",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\n\nclass Program {\n    static void Main() {\n        List<string> tasks = new List<string>();\n        tasks.Add(\"مراجعة\");\n        tasks.Add(\"تمارين\");\n        tasks.Add(\"مشروع\");\n\n        Console.WriteLine(\"العدد: \" + tasks.Count);\n        Console.WriteLine(\"الأول: \" + tasks[0]);\n        tasks[1] = \"تمارين C#\";\n        tasks.Remove(\"مراجعة\");\n\n        foreach (string t in tasks) Console.WriteLine(\"- \" + t);\n        Console.WriteLine(\"فيها مشروع؟ \" + tasks.Contains(\"مشروع\"));\n\n        List<int> nums = new List<int> { 40, 10, 25 };\n        nums.Sort();\n        int sum = 0;\n        foreach (int n in nums) sum += n;\n        Console.WriteLine($\"مرتبة: {string.Join(\", \", nums)} والمجموع {sum}\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List وDictionary."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<string> tasks = new List<string>();",
+         "explain": "List قائمة بتكبر لوحدها، و<string> معناها (عناصرها نصوص)."
+        },
+        {
+         "line": "        tasks.Add(\"مراجعة\");",
+         "explain": "Add بتضيف في الآخر."
+        },
+        {
+         "line": "        tasks.Add(\"تمارين\");",
+         "explain": "إضافة."
+        },
+        {
+         "line": "        tasks.Add(\"مشروع\");",
+         "explain": "إضافة."
+        },
+        {
+         "line": "        Console.WriteLine(\"العدد: \" + tasks.Count);",
+         "explain": "Count عدد العناصر (مش Length زي المصفوفة)."
+        },
+        {
+         "line": "        Console.WriteLine(\"الأول: \" + tasks[0]);",
+         "explain": "الوصول بالفهرس."
+        },
+        {
+         "line": "        tasks[1] = \"تمارين C#\";",
+         "explain": "تعديل عنصر موجود."
+        },
+        {
+         "line": "        tasks.Remove(\"مراجعة\");",
+         "explain": "Remove بتحذف بالقيمة."
+        },
+        {
+         "line": "        foreach (string t in tasks) Console.WriteLine(\"- \" + t);",
+         "explain": "بنطبع الباقي."
+        },
+        {
+         "line": "        Console.WriteLine(\"فيها مشروع؟ \" + tasks.Contains(\"مشروع\"));",
+         "explain": "Contains بترجع true لو العنصر موجود."
+        },
+        {
+         "line": "        List<int> nums = new List<int> { 40, 10, 25 };",
+         "explain": "قائمة أرقام بقيم ابتدائية."
+        },
+        {
+         "line": "        nums.Sort();",
+         "explain": "Sort بترتب القائمة نفسها."
+        },
+        {
+         "line": "        int sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "        foreach (int n in nums) sum += n;",
+         "explain": "بنلف ونجمع."
+        },
+        {
+         "line": "        Console.WriteLine($\"مرتبة: {string.Join(\", \", nums)} والمجموع {sum}\");",
+         "explain": "بنطبع القائمة والمجموع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالعدد: 3\nالأول: مراجعة\n- تمارين C#\n- مشروع\nفيها مشروع؟ True\nمرتبة: 10, 25, 40 والمجموع 75"
       },
       {
        "title": "Dictionary وHashSet",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\n\nclass Program {\n    static void Main() {\n        string text = \"java python java go java\";\n        Dictionary<string, int> counts = new Dictionary<string, int>();\n\n        foreach (string w in text.Split(' ')) {\n            if (counts.ContainsKey(w)) counts[w]++;\n            else counts[w] = 1;\n        }\n\n        foreach (var pair in counts) Console.WriteLine($\"{pair.Key} -> {pair.Value}\");\n        Console.WriteLine(\"java: \" + counts[\"java\"]);\n\n        HashSet<string> tags = new HashSet<string>();\n        Console.WriteLine(tags.Add(\"csharp\"));\n        Console.WriteLine(tags.Add(\"csharp\"));\n        Console.WriteLine(\"الحجم: \" + tags.Count);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة Dictionary وHashSet."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string text = \"java python java go java\";",
+         "explain": "نص فيه كلمات مكررة."
+        },
+        {
+         "line": "        Dictionary<string, int> counts = new Dictionary<string, int>();",
+         "explain": "Dictionary خريطة: مفتاح نصي وقيمة رقمية."
+        },
+        {
+         "line": "        foreach (string w in text.Split(' ')) {",
+         "explain": "بنقسم النص عند المسافات وبنلف على الكلمات."
+        },
+        {
+         "line": "            if (counts.ContainsKey(w)) counts[w]++;",
+         "explain": "لو الكلمة موجودة بنزود عدّادها."
+        },
+        {
+         "line": "            else counts[w] = 1;",
+         "explain": "لو جديدة بنبدأها بواحد."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        foreach (var pair in counts) Console.WriteLine($\"{pair.Key} -> {pair.Value}\");",
+         "explain": "كل عنصر في Dictionary فيه Key وValue."
+        },
+        {
+         "line": "        Console.WriteLine(\"java: \" + counts[\"java\"]);",
+         "explain": "بنوصل للقيمة بالمفتاح بين قوسين مربعة."
+        },
+        {
+         "line": "        HashSet<string> tags = new HashSet<string>();",
+         "explain": "HashSet مجموعة بترفض التكرار."
+        },
+        {
+         "line": "        Console.WriteLine(tags.Add(\"csharp\"));",
+         "explain": "أول إضافة بترجع True."
+        },
+        {
+         "line": "        Console.WriteLine(tags.Add(\"csharp\"));",
+         "explain": "نفس القيمة تاني بترجع False ومبتتضافش."
+        },
+        {
+         "line": "        Console.WriteLine(\"الحجم: \" + tags.Count);",
+         "explain": "الحجم 1."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\njava -> 3\npython -> 1\ngo -> 1\njava: 3\nTrue\nFalse\nالحجم: 1"
       }
      ],
@@ -2055,6 +3398,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
@@ -2125,6 +3473,11 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
        "term": "using",
        "read": "يُوزِينْج",
        "meaning": "معناها: باستخدام. بتستورد مكتبة (في C#)."
@@ -2190,14 +3543,228 @@
        "title": "enum وswitch",
        "language": "C#",
        "code": "using System;\n\nenum Priority { Low, Medium, High }\n\nclass Program {\n    static string Label(Priority p) {\n        switch (p) {\n            case Priority.High: return \"عالي - ابدأ بيه\";\n            case Priority.Medium: return \"متوسط\";\n            case Priority.Low: return \"منخفض - لما تفضى\";\n            default: return \"غير معروف\";\n        }\n    }\n\n    static void Main() {\n        Console.WriteLine(Label(Priority.High));\n        Console.WriteLine(Label(Priority.Low));\n\n        Priority p = Priority.Medium;\n        Console.WriteLine($\"الاسم {p} والرقم {(int)p}\");\n\n        foreach (Priority v in Enum.GetValues(typeof(Priority))) {\n            Console.WriteLine($\"- {v} = {(int)v}\");\n        }\n\n        Priority parsed = (Priority)Enum.Parse(typeof(Priority), \"High\");\n        Console.WriteLine(\"من نص: \" + parsed);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "enum Priority { Low, Medium, High }",
+         "explain": "enum معناها (قائمة قيم ثابتة)، وكل قيمة بتاخد رقم من صفر: Low=0 وMedium=1 وHigh=2."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static string Label(Priority p) {",
+         "explain": "دالة بتاخد قيمة من القائمة وترجع نص."
+        },
+        {
+         "line": "        switch (p) {",
+         "explain": "switch بتقارن القيمة بحالات."
+        },
+        {
+         "line": "            case Priority.High: return \"عالي - ابدأ بيه\";",
+         "explain": "لو القيمة High."
+        },
+        {
+         "line": "            case Priority.Medium: return \"متوسط\";",
+         "explain": "الحالة التانية."
+        },
+        {
+         "line": "            case Priority.Low: return \"منخفض - لما تفضى\";",
+         "explain": "التالتة."
+        },
+        {
+         "line": "            default: return \"غير معروف\";",
+         "explain": "default بتمسك أي قيمة تانية."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Console.WriteLine(Label(Priority.High));",
+         "explain": "بنستدعي الدالة."
+        },
+        {
+         "line": "        Console.WriteLine(Label(Priority.Low));",
+         "explain": "مرة تانية."
+        },
+        {
+         "line": "        Priority p = Priority.Medium;",
+         "explain": "متغير من نوع enum."
+        },
+        {
+         "line": "        Console.WriteLine($\"الاسم {p} والرقم {(int)p}\");",
+         "explain": "(int) بتحول القيمة لرقمها."
+        },
+        {
+         "line": "        foreach (Priority v in Enum.GetValues(typeof(Priority))) {",
+         "explain": "GetValues بترجع كل القيم، وtypeof بتقول النوع."
+        },
+        {
+         "line": "            Console.WriteLine($\"- {v} = {(int)v}\");",
+         "explain": "بنطبع الاسم والرقم."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        Priority parsed = (Priority)Enum.Parse(typeof(Priority), \"High\");",
+         "explain": "Parse بتحول نص لقيمة enum."
+        },
+        {
+         "line": "        Console.WriteLine(\"من نص: \" + parsed);",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nعالي - ابدأ بيه\nمنخفض - لما تفضى\nالاسم Medium والرقم 1\n- Low = 0\n- Medium = 1\n- High = 2\nمن نص: High"
       },
       {
        "title": "switch على نص",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        string op = \"جمع\";\n        int a = 8, b = 3;\n\n        switch (op) {\n            case \"جمع\":\n                Console.WriteLine(a + b);\n                break;\n            case \"طرح\":\n                Console.WriteLine(a - b);\n                break;\n            default:\n                Console.WriteLine(\"عملية غير معروفة\");\n                break;\n        }\n\n        int month = 4;\n        switch (month) {\n            case 2:\n                Console.WriteLine(\"28 أو 29 يوم\");\n                break;\n            case 4: case 6: case 9: case 11:\n                Console.WriteLine(\"30 يوم\");\n                break;\n            default:\n                Console.WriteLine(\"31 يوم\");\n                break;\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string op = \"جمع\";",
+         "explain": "العملية المطلوبة كنص."
+        },
+        {
+         "line": "        int a = 8, b = 3;",
+         "explain": "الرقمين."
+        },
+        {
+         "line": "        switch (op) {",
+         "explain": "switch على نص."
+        },
+        {
+         "line": "            case \"جمع\":",
+         "explain": "لو النص جمع."
+        },
+        {
+         "line": "                Console.WriteLine(a + b);",
+         "explain": "بنطبع 11."
+        },
+        {
+         "line": "                break;",
+         "explain": "break لازم بعد كل حالة في C# عشان متكملش للحالة اللي بعدها."
+        },
+        {
+         "line": "            case \"طرح\":",
+         "explain": "الحالة التانية."
+        },
+        {
+         "line": "                Console.WriteLine(a - b);",
+         "explain": "الطرح."
+        },
+        {
+         "line": "                break;",
+         "explain": "بنقفل الحالة."
+        },
+        {
+         "line": "            default:",
+         "explain": "أي نص تاني."
+        },
+        {
+         "line": "                Console.WriteLine(\"عملية غير معروفة\");",
+         "explain": "رسالة."
+        },
+        {
+         "line": "                break;",
+         "explain": "بنقفل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "        int month = 4;",
+         "explain": "رقم الشهر."
+        },
+        {
+         "line": "        switch (month) {",
+         "explain": "switch على رقم."
+        },
+        {
+         "line": "            case 2:",
+         "explain": "فبراير."
+        },
+        {
+         "line": "                Console.WriteLine(\"28 أو 29 يوم\");",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "                break;",
+         "explain": "بنقفل."
+        },
+        {
+         "line": "            case 4: case 6: case 9: case 11:",
+         "explain": "أكتر من حالة على نفس الكود: الشهور اللي 30 يوم."
+        },
+        {
+         "line": "                Console.WriteLine(\"30 يوم\");",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "                break;",
+         "explain": "بنقفل."
+        },
+        {
+         "line": "            default:",
+         "explain": "أي شهر تاني."
+        },
+        {
+         "line": "                Console.WriteLine(\"31 يوم\");",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "                break;",
+         "explain": "بنقفل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n11\n30 يوم"
       }
      ],
@@ -2290,6 +3857,11 @@
        "term": "case",
        "read": "كِيس",
        "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -2427,14 +3999,116 @@
        "title": "تواريخ",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        DateTime start = new DateTime(2026, 12, 5);\n        DateTime exam = new DateTime(2026, 12, 20);\n\n        Console.WriteLine(\"البداية: \" + start.ToString(\"dd/MM/yyyy\"));\n        Console.WriteLine(\"الامتحان: \" + exam.ToString(\"yyyy-MM-dd\"));\n        Console.WriteLine(\"باقي أيام: \" + (exam - start).Days);\n        Console.WriteLine(\"بعد أسبوع: \" + start.AddDays(7).ToString(\"dd/MM/yyyy\"));\n        Console.WriteLine(\"الشهر: \" + exam.Month + \" السنة: \" + exam.Year);\n\n        DateTime parsed = DateTime.Parse(\"2026-12-25\");\n        Console.WriteLine(\"من نص: \" + parsed.ToString(\"dd/MM/yyyy\"));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        DateTime start = new DateTime(2026, 12, 5);",
+         "explain": "DateTime نوع للتاريخ، والترتيب سنة ثم شهر ثم يوم."
+        },
+        {
+         "line": "        DateTime exam = new DateTime(2026, 12, 20);",
+         "explain": "تاريخ تاني."
+        },
+        {
+         "line": "        Console.WriteLine(\"البداية: \" + start.ToString(\"dd/MM/yyyy\"));",
+         "explain": "ToString بنمط بتحول التاريخ لنص بالشكل اللي نريده."
+        },
+        {
+         "line": "        Console.WriteLine(\"الامتحان: \" + exam.ToString(\"yyyy-MM-dd\"));",
+         "explain": "نمط مختلف."
+        },
+        {
+         "line": "        Console.WriteLine(\"باقي أيام: \" + (exam - start).Days);",
+         "explain": "طرح تاريخين بيرجع مدة، وDays عدد الأيام."
+        },
+        {
+         "line": "        Console.WriteLine(\"بعد أسبوع: \" + start.AddDays(7).ToString(\"dd/MM/yyyy\"));",
+         "explain": "AddDays بترجع تاريخ جديد بعد 7 أيام."
+        },
+        {
+         "line": "        Console.WriteLine(\"الشهر: \" + exam.Month + \" السنة: \" + exam.Year);",
+         "explain": "خصائص الشهر والسنة."
+        },
+        {
+         "line": "        DateTime parsed = DateTime.Parse(\"2026-12-25\");",
+         "explain": "Parse بتحول نص لتاريخ."
+        },
+        {
+         "line": "        Console.WriteLine(\"من نص: \" + parsed.ToString(\"dd/MM/yyyy\"));",
+         "explain": "الطباعة بنمط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالبداية: 05/12/2026\nالامتحان: 2026-12-20\nباقي أيام: 15\nبعد أسبوع: 12/12/2026\nالشهر: 12 السنة: 2026\nمن نص: 25/12/2026"
       },
       {
        "title": "Math وRandom",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Console.WriteLine(\"جذر 2: \" + Math.Sqrt(2).ToString(\"F4\"));\n        Console.WriteLine(\"2^10: \" + Math.Pow(2, 10));\n        Console.WriteLine(\"تقريب 3.7: \" + Math.Round(3.7));\n        Console.WriteLine($\"أكبر: {Math.Max(19, 7)} أصغر: {Math.Min(19, 7)}\");\n\n        Random rnd = new Random(42);\n        for (int i = 0; i < 3; i++) Console.WriteLine(\"رقم: \" + rnd.Next(1, 7));\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "الكلاس."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Console.WriteLine(\"جذر 2: \" + Math.Sqrt(2).ToString(\"F4\"));",
+         "explain": "Sqrt بترجع الجذر التربيعي، وF4 أربع أرقام عشرية."
+        },
+        {
+         "line": "        Console.WriteLine(\"2^10: \" + Math.Pow(2, 10));",
+         "explain": "Pow بترفع رقم لأُس: 1024."
+        },
+        {
+         "line": "        Console.WriteLine(\"تقريب 3.7: \" + Math.Round(3.7));",
+         "explain": "Round بتقرب لأقرب صحيح: 4."
+        },
+        {
+         "line": "        Console.WriteLine($\"أكبر: {Math.Max(19, 7)} أصغر: {Math.Min(19, 7)}\");",
+         "explain": "Max وMin بيرجعوا الأكبر والأصغر."
+        },
+        {
+         "line": "        Random rnd = new Random(42);",
+         "explain": "مولد أرقام عشوائية. الرقم 42 بذرة ثابتة فالناتج بيتكرر كل تشغيل، وده مفيد للتعلم."
+        },
+        {
+         "line": "        for (int i = 0; i < 3; i++) Console.WriteLine(\"رقم: \" + rnd.Next(1, 7));",
+         "explain": "Next(1, 7) بترجع من 1 لأقل من 7، يعني 1 لحد 6."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nجذر 2: 1.4142\n2^10: 1024\nتقريب 3.7: 4\nأكبر: 19 أصغر: 7\nرقم: 5\nرقم: 1\nرقم: 1"
       }
      ],
@@ -2513,6 +4187,11 @@
       "deliverables": []
      },
      "glossary": [
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
       {
        "term": "Console",
        "read": "كُونْسُول",
@@ -2635,14 +4314,184 @@
        "title": "كلاس طالب",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Student s1 = new Student();\n        s1.Name = \"يوسف\";\n        s1.Age = 19;\n\n        Student s2 = new Student();\n        s2.Name = \"علي\";\n        s2.Age = 21;\n\n        Console.WriteLine(s1.Describe());\n        Console.WriteLine(s2.Describe());\n        Console.WriteLine(\"نفس الكائن؟ \" + ReferenceEquals(s1, s2));\n    }\n}\n\nclass Student {\n    public string Name;\n    public int Age;\n\n    public string Describe() {\n        return Name + \" عنده \" + Age + \" سنة\";\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Student s1 = new Student();",
+         "explain": "new بيعمل كائن جديد من كلاس Student."
+        },
+        {
+         "line": "        s1.Name = \"يوسف\";",
+         "explain": "بنحط قيمة في خاصية عامة."
+        },
+        {
+         "line": "        s1.Age = 19;",
+         "explain": "قيمة تانية."
+        },
+        {
+         "line": "        Student s2 = new Student();",
+         "explain": "كائن تاني مستقل تمامًا."
+        },
+        {
+         "line": "        s2.Name = \"علي\";",
+         "explain": "اسم الكائن التاني."
+        },
+        {
+         "line": "        s2.Age = 21;",
+         "explain": "عمره."
+        },
+        {
+         "line": "        Console.WriteLine(s1.Describe());",
+         "explain": "بنستدعي دالة الكائن."
+        },
+        {
+         "line": "        Console.WriteLine(s2.Describe());",
+         "explain": "دالة الكائن التاني."
+        },
+        {
+         "line": "        Console.WriteLine(\"نفس الكائن؟ \" + ReferenceEquals(s1, s2));",
+         "explain": "ReferenceEquals بتقارن هل ده نفس الكائن في الذاكرة: False."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Student {",
+         "explain": "تعريف الكلاس بعد الاستخدام، وده مسموح في C#."
+        },
+        {
+         "line": "    public string Name;",
+         "explain": "حقل عام يقدر أي حد يقراه ويعدله."
+        },
+        {
+         "line": "    public int Age;",
+         "explain": "حقل عام تاني."
+        },
+        {
+         "line": "    public string Describe() {",
+         "explain": "دالة عضوة بترجع وصف."
+        },
+        {
+         "line": "        return Name + \" عنده \" + Age + \" سنة\";",
+         "explain": "بتستخدم بيانات الكائن نفسه."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف عنده 19 سنة\nعلي عنده 21 سنة\nنفس الكائن؟ False"
       },
       {
        "title": "كلاس فيه منطق",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Counter c = new Counter();\n        c.Increment();\n        c.Increment();\n        c.Increment();\n        Console.WriteLine(\"العد: \" + c.Value);\n        c.Reset();\n        Console.WriteLine(\"بعد التصفير: \" + c.Value);\n    }\n}\n\nclass Counter {\n    public int Value = 0;\n\n    public void Increment() {\n        Value++;\n    }\n\n    public void Reset() {\n        Value = 0;\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Counter c = new Counter();",
+         "explain": "كائن عدّاد."
+        },
+        {
+         "line": "        c.Increment();",
+         "explain": "بنزود مرة."
+        },
+        {
+         "line": "        c.Increment();",
+         "explain": "تاني."
+        },
+        {
+         "line": "        c.Increment();",
+         "explain": "تالت."
+        },
+        {
+         "line": "        Console.WriteLine(\"العد: \" + c.Value);",
+         "explain": "القيمة 3."
+        },
+        {
+         "line": "        c.Reset();",
+         "explain": "بنصفّر."
+        },
+        {
+         "line": "        Console.WriteLine(\"بعد التصفير: \" + c.Value);",
+         "explain": "القيمة 0."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Counter {",
+         "explain": "كلاس العدّاد."
+        },
+        {
+         "line": "    public int Value = 0;",
+         "explain": "الحقل العام بقيمة ابتدائية."
+        },
+        {
+         "line": "    public void Increment() {",
+         "explain": "دالة الزيادة."
+        },
+        {
+         "line": "        Value++;",
+         "explain": "بتزود الحقل بتاع نفس الكائن."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public void Reset() {",
+         "explain": "دالة التصفير."
+        },
+        {
+         "line": "        Value = 0;",
+         "explain": "بترجعه صفر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالعد: 3\nبعد التصفير: 0"
       }
      ],
@@ -2842,14 +4691,184 @@
        "title": "property بشرط",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Person p = new Person();\n        p.Name = \"يوسف\";\n        p.Age = 19;\n        p.Age = -5;\n        Console.WriteLine($\"{p.Name} عمره {p.Age}\");\n        p.Age = 200;\n        Console.WriteLine($\"بعد محاولة 200: {p.Age}\");\n    }\n}\n\nclass Person {\n    private int age;\n\n    public string Name { get; set; } = \"بدون اسم\";\n\n    public int Age {\n        get { return age; }\n        set {\n            if (value >= 0 && value <= 120) age = value;\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Person p = new Person();",
+         "explain": "كائن شخص."
+        },
+        {
+         "line": "        p.Name = \"يوسف\";",
+         "explain": "property بتتستخدم زي الحقل العادي."
+        },
+        {
+         "line": "        p.Age = 19;",
+         "explain": "العمر 19: مقبول."
+        },
+        {
+         "line": "        p.Age = -5;",
+         "explain": "سالب: الـ set هيرفضه."
+        },
+        {
+         "line": "        Console.WriteLine($\"{p.Name} عمره {p.Age}\");",
+         "explain": "العمر لسه 19."
+        },
+        {
+         "line": "        p.Age = 200;",
+         "explain": "أكبر من 120: مرفوض."
+        },
+        {
+         "line": "        Console.WriteLine($\"بعد محاولة 200: {p.Age}\");",
+         "explain": "لسه 19."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Person {",
+         "explain": "كلاس الشخص."
+        },
+        {
+         "line": "    private int age;",
+         "explain": "الحقل مخفي عشان محدش يعدله على طول."
+        },
+        {
+         "line": "    public string Name { get; set; } = \"بدون اسم\";",
+         "explain": "property تلقائية: get للقراءة وset للتعديل، بقيمة ابتدائية."
+        },
+        {
+         "line": "    public int Age {",
+         "explain": "property يدوية عشان نتحكم في القيمة."
+        },
+        {
+         "line": "        get { return age; }",
+         "explain": "get بترجع القيمة."
+        },
+        {
+         "line": "        set {",
+         "explain": "set بتستقبل القيمة الجديدة في متغير اسمه value."
+        },
+        {
+         "line": "            if (value >= 0 && value <= 120) age = value;",
+         "explain": "بنقبل بس من 0 لـ 120، وغير كده بنتجاهل."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا set."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا property."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف عمره 19\nبعد محاولة 200: 19"
       },
       {
        "title": "حساب محسوب",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Rectangle r = new Rectangle(4, 5);\n        Console.WriteLine($\"المساحة: {r.Area}\");\n        r.Width = 10;\n        Console.WriteLine($\"بعد تغيير العرض: {r.Area}\");\n    }\n}\n\nclass Rectangle {\n    public double Width { get; set; }\n    public double Height { get; set; }\n\n    public Rectangle(double w, double h) {\n        Width = w;\n        Height = h;\n    }\n\n    public double Area {\n        get { return Width * Height; }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Rectangle r = new Rectangle(4, 5);",
+         "explain": "بنعمل مستطيل بالمنشئ."
+        },
+        {
+         "line": "        Console.WriteLine($\"المساحة: {r.Area}\");",
+         "explain": "Area property محسوبة: 20."
+        },
+        {
+         "line": "        r.Width = 10;",
+         "explain": "بنغير العرض."
+        },
+        {
+         "line": "        Console.WriteLine($\"بعد تغيير العرض: {r.Area}\");",
+         "explain": "المساحة بتتحدث لوحدها لأنها محسوبة وقت الطلب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Rectangle {",
+         "explain": "كلاس المستطيل."
+        },
+        {
+         "line": "    public double Width { get; set; }",
+         "explain": "عرض بخاصية تلقائية."
+        },
+        {
+         "line": "    public double Height { get; set; }",
+         "explain": "ارتفاع."
+        },
+        {
+         "line": "    public Rectangle(double w, double h) {",
+         "explain": "المنشئ بيتنفذ وقت new."
+        },
+        {
+         "line": "        Width = w;",
+         "explain": "بيحط العرض."
+        },
+        {
+         "line": "        Height = h;",
+         "explain": "والارتفاع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public double Area {",
+         "explain": "property للقراءة بس لأن مفيش set."
+        },
+        {
+         "line": "        get { return Width * Height; }",
+         "explain": "بتحسب وقت الطلب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا property."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nالمساحة: 20\nبعد تغيير العرض: 50"
       }
      ],
@@ -2928,6 +4947,11 @@
       "deliverables": []
      },
      "glossary": [
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
       {
        "term": "Console",
        "read": "كُونْسُول",
@@ -3069,14 +5093,172 @@
        "title": "constructor وchaining",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        User u = new User(\"يوسف\", 19);\n        Console.WriteLine(u.Info());\n        User guest = new User();\n        Console.WriteLine(guest.Info());\n    }\n}\n\nclass User {\n    public string Name { get; }\n    public int Age { get; }\n\n    public User() : this(\"زائر\", 0) { }\n\n    public User(string name, int age) {\n        Name = string.IsNullOrWhiteSpace(name) ? \"بدون اسم\" : name;\n        Age = age < 0 ? 0 : age;\n    }\n\n    public string Info() => $\"{Name} ({Age})\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        User u = new User(\"يوسف\", 19);",
+         "explain": "بنستدعي المنشئ اللي بياخد معاملين."
+        },
+        {
+         "line": "        Console.WriteLine(u.Info());",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "        User guest = new User();",
+         "explain": "من غير معاملات: هيروح للمنشئ الفاضي."
+        },
+        {
+         "line": "        Console.WriteLine(guest.Info());",
+         "explain": "الطباعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class User {",
+         "explain": "كلاس المستخدم."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "get بس: القيمة بتتحط في المنشئ ومينفعش تتغير بعد كده."
+        },
+        {
+         "line": "    public int Age { get; }",
+         "explain": "نفس الحكاية."
+        },
+        {
+         "line": "    public User() : this(\"زائر\", 0) { }",
+         "explain": ": this(...) معناها (نادي المنشئ التاني بنفس الكلاس) وده بيوفر تكرار الكود."
+        },
+        {
+         "line": "    public User(string name, int age) {",
+         "explain": "المنشئ الأساسي."
+        },
+        {
+         "line": "        Name = string.IsNullOrWhiteSpace(name) ? \"بدون اسم\" : name;",
+         "explain": "IsNullOrWhiteSpace بترجع true لو النص فاضي أو مسافات بس."
+        },
+        {
+         "line": "        Age = age < 0 ? 0 : age;",
+         "explain": "لو العمر سالب نخليه صفر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public string Info() => $\"{Name} ({Age})\";",
+         "explain": "دالة سطر واحد بترجع نص منسق."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف (19)\nزائر (0)"
       },
       {
        "title": "constructor بيتحقق",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Account a = new Account(\"Y-100\", -50);\n        Console.WriteLine($\"{a.Id} رصيده {a.Balance}\");\n        a.Deposit(200);\n        Console.WriteLine($\"بعد الإيداع: {a.Balance}\");\n    }\n}\n\nclass Account {\n    public string Id { get; }\n    public decimal Balance { get; private set; }\n\n    public Account(string id, decimal balance) {\n        Id = id;\n        Balance = balance < 0 ? 0 : balance;\n    }\n\n    public void Deposit(decimal amount) {\n        if (amount > 0) Balance += amount;\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Account a = new Account(\"Y-100\", -50);",
+         "explain": "بنحاول نعمل حساب برصيد سالب."
+        },
+        {
+         "line": "        Console.WriteLine($\"{a.Id} رصيده {a.Balance}\");",
+         "explain": "الرصيد هيطلع 0 لأن المنشئ صحح القيمة."
+        },
+        {
+         "line": "        a.Deposit(200);",
+         "explain": "إيداع."
+        },
+        {
+         "line": "        Console.WriteLine($\"بعد الإيداع: {a.Balance}\");",
+         "explain": "الرصيد 200."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Account {",
+         "explain": "كلاس الحساب."
+        },
+        {
+         "line": "    public string Id { get; }",
+         "explain": "الرقم بيتحط مرة واحدة."
+        },
+        {
+         "line": "    public decimal Balance { get; private set; }",
+         "explain": "private set معناها (التعديل من جوه الكلاس بس) فمحدش يعدل الرصيد من بره."
+        },
+        {
+         "line": "    public Account(string id, decimal balance) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        Id = id;",
+         "explain": "بنحط الرقم."
+        },
+        {
+         "line": "        Balance = balance < 0 ? 0 : balance;",
+         "explain": "الرصيد السالب بيبقى صفر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public void Deposit(decimal amount) {",
+         "explain": "دالة الإيداع."
+        },
+        {
+         "line": "        if (amount > 0) Balance += amount;",
+         "explain": "بنقبل المبالغ الموجبة بس."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nY-100 رصيده 0\nبعد الإيداع: 200"
       }
      ],
@@ -3156,6 +5338,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
@@ -3231,6 +5418,11 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
        "term": "using",
        "read": "يُوزِينْج",
        "meaning": "معناها: باستخدام. بتستورد مكتبة (في C#)."
@@ -3291,14 +5483,220 @@
        "title": "وراثة",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Animal a = new Animal(\"حيوان\");\n        Dog d = new Dog(\"بوكس\");\n\n        a.Speak();\n        d.Speak();\n        Console.WriteLine(d.Describe());\n    }\n}\n\nclass Animal {\n    public string Name { get; }\n\n    public Animal(string name) {\n        Name = name;\n    }\n\n    public virtual void Speak() {\n        Console.WriteLine(Name + \" بيعمل صوت\");\n    }\n\n    public string Describe() => \"اسمه \" + Name;\n}\n\nclass Dog : Animal {\n    public Dog(string name) : base(name) { }\n\n    public override void Speak() {\n        Console.WriteLine(Name + \" بيقول هاو\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Animal a = new Animal(\"حيوان\");",
+         "explain": "كائن من الأب."
+        },
+        {
+         "line": "        Dog d = new Dog(\"بوكس\");",
+         "explain": "كائن من الابن."
+        },
+        {
+         "line": "        a.Speak();",
+         "explain": "بينفذ نسخة الأب."
+        },
+        {
+         "line": "        d.Speak();",
+         "explain": "بينفذ نسخة الكلب لأنها override."
+        },
+        {
+         "line": "        Console.WriteLine(d.Describe());",
+         "explain": "دالة ورثها الكلب من الأب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Animal {",
+         "explain": "الكلاس الأب."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "الاسم للقراءة بس."
+        },
+        {
+         "line": "    public Animal(string name) {",
+         "explain": "منشئ الأب."
+        },
+        {
+         "line": "        Name = name;",
+         "explain": "بيحط الاسم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public virtual void Speak() {",
+         "explain": "virtual معناها (الابن يقدر يغير الدالة دي)."
+        },
+        {
+         "line": "        Console.WriteLine(Name + \" بيعمل صوت\");",
+         "explain": "السلوك الافتراضي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public string Describe() => \"اسمه \" + Name;",
+         "explain": "دالة عادية بيورثها الابن زي ما هي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Dog : Animal {",
+         "explain": ": Animal معناها (الكلب وارث من الحيوان)."
+        },
+        {
+         "line": "    public Dog(string name) : base(name) { }",
+         "explain": "base(name) معناها (نادي منشئ الأب) عشان الاسم يتحط."
+        },
+        {
+         "line": "    public override void Speak() {",
+         "explain": "override معناها (بستبدل دالة الأب)."
+        },
+        {
+         "line": "        Console.WriteLine(Name + \" بيقول هاو\");",
+         "explain": "السلوك الجديد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nحيوان بيعمل صوت\nبوكس بيقول هاو\nاسمه بوكس"
       },
       {
        "title": "ابن بيضيف سلوك",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Manager m = new Manager(\"يوسف\", 9000, 5);\n        Console.WriteLine($\"{m.Name} راتبه {m.Salary} ومكافأته {m.Bonus()}\");\n        Console.WriteLine(m.Report());\n    }\n}\n\nclass Employee {\n    public string Name { get; }\n    public decimal Salary { get; }\n\n    public Employee(string name, decimal salary) {\n        Name = name;\n        Salary = salary;\n    }\n\n    public virtual string Report() => $\"{Name}: {Salary}\";\n}\n\nclass Manager : Employee {\n    public int TeamSize { get; }\n\n    public Manager(string name, decimal salary, int team) : base(name, salary) {\n        TeamSize = team;\n    }\n\n    public decimal Bonus() => Salary * 0.1m;\n\n    public override string Report() => base.Report() + $\" | فريق {TeamSize}\";\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Manager m = new Manager(\"يوسف\", 9000, 5);",
+         "explain": "مدير بثلاث معاملات."
+        },
+        {
+         "line": "        Console.WriteLine($\"{m.Name} راتبه {m.Salary} ومكافأته {m.Bonus()}\");",
+         "explain": "Name وSalary ورثهم من الموظف، وBonus دالة جديدة."
+        },
+        {
+         "line": "        Console.WriteLine(m.Report());",
+         "explain": "التقرير المعدل."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Employee {",
+         "explain": "كلاس الموظف."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    public decimal Salary { get; }",
+         "explain": "الراتب."
+        },
+        {
+         "line": "    public Employee(string name, decimal salary) {",
+         "explain": "منشئ الموظف."
+        },
+        {
+         "line": "        Name = name;",
+         "explain": "بيحط الاسم."
+        },
+        {
+         "line": "        Salary = salary;",
+         "explain": "والراتب."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public virtual string Report() => $\"{Name}: {Salary}\";",
+         "explain": "تقرير افتراضي ممكن الابن يغيره."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Manager : Employee {",
+         "explain": "المدير وارث من الموظف."
+        },
+        {
+         "line": "    public int TeamSize { get; }",
+         "explain": "خاصية جديدة خاصة بالمدير."
+        },
+        {
+         "line": "    public Manager(string name, decimal salary, int team) : base(name, salary) {",
+         "explain": "بنمرر الاسم والراتب للأب بـ base."
+        },
+        {
+         "line": "        TeamSize = team;",
+         "explain": "وبنحط حجم الفريق هنا."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public decimal Bonus() => Salary * 0.1m;",
+         "explain": "دالة جديدة: مكافأة 10%."
+        },
+        {
+         "line": "    public override string Report() => base.Report() + $\" | فريق {TeamSize}\";",
+         "explain": "بنكمل تقرير الأب (base.Report()) ونضيف عليه."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف راتبه 9000 ومكافأته 900.0\nيوسف: 9000 | فريق 5"
       }
      ],
@@ -3543,14 +5941,192 @@
        "title": "واجهة وشكلين",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\n\ninterface IShape {\n    string Name { get; }\n    double Area();\n}\n\nclass Program {\n    static void Main() {\n        List<IShape> shapes = new List<IShape>();\n        shapes.Add(new Circle(3));\n        shapes.Add(new Rect(4, 5));\n\n        double total = 0;\n        foreach (IShape s in shapes) {\n            Console.WriteLine($\"{s.Name}: {s.Area():F2}\");\n            total += s.Area();\n        }\n        Console.WriteLine($\"الإجمالي: {total:F2}\");\n    }\n}\n\nclass Circle : IShape {\n    private readonly double r;\n    public Circle(double r) { this.r = r; }\n    public string Name => \"دايرة\";\n    public double Area() => Math.PI * r * r;\n}\n\nclass Rect : IShape {\n    private readonly double w, h;\n    public Rect(double w, double h) { this.w = w; this.h = h; }\n    public string Name => \"مستطيل\";\n    public double Area() => w * h;\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "interface IShape {",
+         "explain": "interface معناها (عقد): أي كلاس بيقول إنه IShape لازم ينفذ كل الأعضاء اللي جواه."
+        },
+        {
+         "line": "    string Name { get; }",
+         "explain": "خاصية للقراءة لازم تتنفذ."
+        },
+        {
+         "line": "    double Area();",
+         "explain": "دالة لازم تتنفذ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<IShape> shapes = new List<IShape>();",
+         "explain": "قائمة من نوع الواجهة: بتشيل أي كلاس بينفذها."
+        },
+        {
+         "line": "        shapes.Add(new Circle(3));",
+         "explain": "دايرة."
+        },
+        {
+         "line": "        shapes.Add(new Rect(4, 5));",
+         "explain": "مستطيل."
+        },
+        {
+         "line": "        double total = 0;",
+         "explain": "مجموع المساحات."
+        },
+        {
+         "line": "        foreach (IShape s in shapes) {",
+         "explain": "بنلف عليها كلها كأنها IShape."
+        },
+        {
+         "line": "            Console.WriteLine($\"{s.Name}: {s.Area():F2}\");",
+         "explain": "كل كائن بينفذ نسخته الخاصة."
+        },
+        {
+         "line": "            total += s.Area();",
+         "explain": "بنجمع."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        Console.WriteLine($\"الإجمالي: {total:F2}\");",
+         "explain": "الإجمالي."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Circle : IShape {",
+         "explain": "الدايرة بتنفذ الواجهة."
+        },
+        {
+         "line": "    private readonly double r;",
+         "explain": "readonly معناها (بتتحط في المنشئ بس بعدها ممنوع تتغير)."
+        },
+        {
+         "line": "    public Circle(double r) { this.r = r; }",
+         "explain": "this.r معناها (الحقل بتاع الكائن) عشان نمنع اللبس مع المعامل r."
+        },
+        {
+         "line": "    public string Name => \"دايرة\";",
+         "explain": "بنفذ الخاصية."
+        },
+        {
+         "line": "    public double Area() => Math.PI * r * r;",
+         "explain": "بنفذ الدالة بمساحة الدايرة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Rect : IShape {",
+         "explain": "المستطيل بينفذ نفس الواجهة."
+        },
+        {
+         "line": "    private readonly double w, h;",
+         "explain": "العرض والارتفاع."
+        },
+        {
+         "line": "    public Rect(double w, double h) { this.w = w; this.h = h; }",
+         "explain": "المنشئ بيحط القيمتين."
+        },
+        {
+         "line": "    public string Name => \"مستطيل\";",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    public double Area() => w * h;",
+         "explain": "المساحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nدايرة: 28.27\nمستطيل: 20.00\nالإجمالي: 48.27"
       },
       {
        "title": "واجهة تنفيذ بديل",
        "language": "C#",
        "code": "using System;\n\ninterface INotifier {\n    void Send(string message);\n}\n\nclass ConsoleNotifier : INotifier {\n    public void Send(string message) => Console.WriteLine(\"إشعار: \" + message);\n}\n\nclass Program {\n    static void Main() {\n        INotifier n = new ConsoleNotifier();\n        n.Send(\"تم حفظ الدرس\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "interface INotifier {",
+         "explain": "واجهة للإشعارات."
+        },
+        {
+         "line": "    void Send(string message);",
+         "explain": "أي منفذ لازم يكتب دالة Send."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الواجهة."
+        },
+        {
+         "line": "class ConsoleNotifier : INotifier {",
+         "explain": "تنفيذ بيطبع على الشاشة."
+        },
+        {
+         "line": "    public void Send(string message) => Console.WriteLine(\"إشعار: \" + message);",
+         "explain": "التنفيذ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        INotifier n = new ConsoleNotifier();",
+         "explain": "المتغير من نوع الواجهة، والكائن من التنفيذ: تقدر تبدل التنفيذ بسهولة بعدين."
+        },
+        {
+         "line": "        n.Send(\"تم حفظ الدرس\");",
+         "explain": "بنستدعي الدالة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nإشعار: تم حفظ الدرس"
       }
      ],
@@ -3785,14 +6361,240 @@
        "title": "abstract وتعدد أشكال",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\n\nabstract class Employee {\n    public string Name { get; }\n    protected Employee(string name) { Name = name; }\n    public abstract decimal Salary();\n    public override string ToString() => $\"{Name}: {Salary():F2}\";\n}\n\nclass FullTime : Employee {\n    private readonly decimal monthly;\n    public FullTime(string name, decimal monthly) : base(name) { this.monthly = monthly; }\n    public override decimal Salary() => monthly;\n}\n\nclass PartTime : Employee {\n    private readonly int hours;\n    private readonly decimal rate;\n    public PartTime(string name, int hours, decimal rate) : base(name) {\n        this.hours = hours;\n        this.rate = rate;\n    }\n    public override decimal Salary() => hours * rate;\n}\n\nclass Program {\n    static void Main() {\n        List<Employee> staff = new List<Employee> {\n            new FullTime(\"يوسف\", 8000),\n            new PartTime(\"علي\", 60, 50)\n        };\n        foreach (Employee e in staff) Console.WriteLine(e.ToString());\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "abstract class Employee {",
+         "explain": "abstract معناها (الكلاس ده مش بيتعمله كائن مباشرة، لازم وارث)."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    protected Employee(string name) { Name = name; }",
+         "explain": "protected معناها (متاح للوارثين بس) وده منطقي للمنشئ."
+        },
+        {
+         "line": "    public abstract decimal Salary();",
+         "explain": "دالة مجردة: مفيش تنفيذ، وكل وارث لازم يكتبها."
+        },
+        {
+         "line": "    public override string ToString() => $\"{Name}: {Salary():F2}\";",
+         "explain": "ToString دالة موجودة في كل الكائنات وبنستبدلها عشان تطبع شكلك."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class FullTime : Employee {",
+         "explain": "موظف دوام كامل."
+        },
+        {
+         "line": "    private readonly decimal monthly;",
+         "explain": "راتب شهري ثابت."
+        },
+        {
+         "line": "    public FullTime(string name, decimal monthly) : base(name) { this.monthly = monthly; }",
+         "explain": "بنمرر الاسم للأب ونحفظ الشهري."
+        },
+        {
+         "line": "    public override decimal Salary() => monthly;",
+         "explain": "الراتب هو الشهري."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class PartTime : Employee {",
+         "explain": "موظف بالساعة."
+        },
+        {
+         "line": "    private readonly int hours;",
+         "explain": "عدد الساعات."
+        },
+        {
+         "line": "    private readonly decimal rate;",
+         "explain": "سعر الساعة."
+        },
+        {
+         "line": "    public PartTime(string name, int hours, decimal rate) : base(name) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        this.hours = hours;",
+         "explain": "بنحفظ الساعات."
+        },
+        {
+         "line": "        this.rate = rate;",
+         "explain": "والسعر."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public override decimal Salary() => hours * rate;",
+         "explain": "الراتب = ساعات × سعر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<Employee> staff = new List<Employee> {",
+         "explain": "قائمة من النوع المجرد بتشيل أي وارث."
+        },
+        {
+         "line": "            new FullTime(\"يوسف\", 8000),",
+         "explain": "كائن دوام كامل."
+        },
+        {
+         "line": "            new PartTime(\"علي\", 60, 50)",
+         "explain": "كائن بالساعة، ومن غير فاصلة لأنه الأخير."
+        },
+        {
+         "line": "        };",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "        foreach (Employee e in staff) Console.WriteLine(e.ToString());",
+         "explain": "كل واحد بينفذ نسخته من Salary وToString."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nيوسف: 8000.00\nعلي: 3000.00"
       },
       {
        "title": "ToString وEquals",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        Money a = new Money(150.5m, \"جنيه\");\n        Money b = new Money(150.5m, \"جنيه\");\n        Console.WriteLine(a.ToString());\n        Console.WriteLine(\"متساويين؟ \" + a.Equals(b));\n        Console.WriteLine(\"نفس المرجع؟ \" + ReferenceEquals(a, b));\n    }\n}\n\nclass Money {\n    private readonly decimal amount;\n    private readonly string currency;\n\n    public Money(decimal amount, string currency) {\n        this.amount = amount;\n        this.currency = currency;\n    }\n\n    public override string ToString() => $\"{amount:F2} {currency}\";\n\n    public override bool Equals(object obj) {\n        Money other = obj as Money;\n        if (other == null) return false;\n        return amount == other.amount && currency == other.currency;\n    }\n\n    public override int GetHashCode() => (amount, currency).GetHashCode();\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Money a = new Money(150.5m, \"جنيه\");",
+         "explain": "كائن أول."
+        },
+        {
+         "line": "        Money b = new Money(150.5m, \"جنيه\");",
+         "explain": "كائن تاني بنفس القيم."
+        },
+        {
+         "line": "        Console.WriteLine(a.ToString());",
+         "explain": "بنطبع الكائن، وToString بتتستدعى تلقائيًا."
+        },
+        {
+         "line": "        Console.WriteLine(\"متساويين؟ \" + a.Equals(b));",
+         "explain": "Equals بعد ما استبدلناها بتقارن القيم."
+        },
+        {
+         "line": "        Console.WriteLine(\"نفس المرجع؟ \" + ReferenceEquals(a, b));",
+         "explain": "لكنهم كائنين مختلفين في الذاكرة: False."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Money {",
+         "explain": "كلاس المبلغ."
+        },
+        {
+         "line": "    private readonly decimal amount;",
+         "explain": "المقدار."
+        },
+        {
+         "line": "    private readonly string currency;",
+         "explain": "العملة."
+        },
+        {
+         "line": "    public Money(decimal amount, string currency) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        this.amount = amount;",
+         "explain": "بنحفظ المقدار."
+        },
+        {
+         "line": "        this.currency = currency;",
+         "explain": "والعملة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public override string ToString() => $\"{amount:F2} {currency}\";",
+         "explain": "الشكل اللي بيظهر عند الطباعة."
+        },
+        {
+         "line": "    public override bool Equals(object obj) {",
+         "explain": "بنستبدل المقارنة الافتراضية."
+        },
+        {
+         "line": "        Money other = obj as Money;",
+         "explain": "as بتحول بأمان وترجع null لو النوع مختلف."
+        },
+        {
+         "line": "        if (other == null) return false;",
+         "explain": "لو مش مبلغ يبقى مش متساوي."
+        },
+        {
+         "line": "        return amount == other.amount && currency == other.currency;",
+         "explain": "المقارنة بالقيم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public override int GetHashCode() => (amount, currency).GetHashCode();",
+         "explain": "GetHashCode لازم تتوافق مع Equals عشان الشغل في Dictionary يبقى صح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\n150.50 جنيه\nمتساويين؟ True\nنفس المرجع؟ False"
       }
      ],
@@ -4068,14 +6870,148 @@
        "title": "كلاس عام",
        "language": "C#",
        "code": "using System;\n\nclass Box<T> {\n    private T value;\n\n    public void Set(T value) { this.value = value; }\n    public T Get() { return value; }\n}\n\nclass Program {\n    static void Main() {\n        Box<string> b1 = new Box<string>();\n        b1.Set(\"نص\");\n        Console.WriteLine(\"b1: \" + b1.Get());\n\n        Box<int> b2 = new Box<int>();\n        b2.Set(42);\n        Console.WriteLine(\"b2: \" + b2.Get());\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Box<T> {",
+         "explain": "<T> معناها (الكلاس ده بيشتغل مع أي نوع)، والمترجم بيبني نسخة لكل نوع تستخدمه."
+        },
+        {
+         "line": "    private T value;",
+         "explain": "حقل من النوع T."
+        },
+        {
+         "line": "    public void Set(T value) { this.value = value; }",
+         "explain": "بتحط قيمة من نفس النوع."
+        },
+        {
+         "line": "    public T Get() { return value; }",
+         "explain": "بترجع القيمة بنفس النوع."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Box<string> b1 = new Box<string>();",
+         "explain": "نسخة بالنوع string."
+        },
+        {
+         "line": "        b1.Set(\"نص\");",
+         "explain": "بنحط نص."
+        },
+        {
+         "line": "        Console.WriteLine(\"b1: \" + b1.Get());",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "        Box<int> b2 = new Box<int>();",
+         "explain": "نسخة بالنوع int."
+        },
+        {
+         "line": "        b2.Set(42);",
+         "explain": "بنحط رقم."
+        },
+        {
+         "line": "        Console.WriteLine(\"b2: \" + b2.Get());",
+         "explain": "بنطبع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nb1: نص\nb2: 42"
       },
       {
        "title": "دوال عامة وحدود",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static T First<T>(T[] items) {\n        return items.Length == 0 ? default(T) : items[0];\n    }\n\n    static double Sum<T>(T[] items) where T : struct, IConvertible {\n        double total = 0;\n        foreach (T item in items) total += Convert.ToDouble(item);\n        return total;\n    }\n\n    static void Main() {\n        string[] names = { \"يوسف\", \"علي\" };\n        Console.WriteLine(\"أول اسم: \" + First(names));\n\n        int[] nums = { 3, 4, 5 };\n        Console.WriteLine($\"المجموع: {Sum(nums)}\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static T First<T>(T[] items) {",
+         "explain": "دالة عامة: بتشتغل مع مصفوفة أي نوع."
+        },
+        {
+         "line": "        return items.Length == 0 ? default(T) : items[0];",
+         "explain": "default(T) معناها (القيمة الافتراضية للنوع): صفر للأرقام وnull للنصوص."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static double Sum<T>(T[] items) where T : struct, IConvertible {",
+         "explain": "where T : struct معناها (النوع لازم يكون قيمة زي int مش كلاس)، وIConvertible معناها (لازم يقبل التحويل لأرقام)."
+        },
+        {
+         "line": "        double total = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "        foreach (T item in items) total += Convert.ToDouble(item);",
+         "explain": "بنحول كل عنصر لرقم ونجمعه."
+        },
+        {
+         "line": "        return total;",
+         "explain": "بنرجع الناتج."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string[] names = { \"يوسف\", \"علي\" };",
+         "explain": "مصفوفة نصوص."
+        },
+        {
+         "line": "        Console.WriteLine(\"أول اسم: \" + First(names));",
+         "explain": "المترجم بيستنتج النوع من المصفوفة."
+        },
+        {
+         "line": "        int[] nums = { 3, 4, 5 };",
+         "explain": "مصفوفة أرقام."
+        },
+        {
+         "line": "        Console.WriteLine($\"المجموع: {Sum(nums)}\");",
+         "explain": "12."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nأول اسم: يوسف\nالمجموع: 12"
       }
      ],
@@ -4335,14 +7271,164 @@
        "title": "قسمة على صفر",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Main() {\n        int a = 10, b = 0;\n        try {\n            Console.WriteLine(\"قبل القسمة\");\n            Console.WriteLine(a / b);\n        }\n        catch (DivideByZeroException e) {\n            Console.WriteLine(\"خطأ: \" + e.Message);\n        }\n        finally {\n            Console.WriteLine(\"finally اتنفذت\");\n        }\n        Console.WriteLine(\"البرنامج كمل\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        int a = 10, b = 0;",
+         "explain": "المقسوم عليه صفر."
+        },
+        {
+         "line": "        try {",
+         "explain": "try معناها (جرب الكود ده، ولو حصل خطأ امسكه)."
+        },
+        {
+         "line": "            Console.WriteLine(\"قبل القسمة\");",
+         "explain": "بيتنفذ عادي."
+        },
+        {
+         "line": "            Console.WriteLine(a / b);",
+         "explain": "القسمة على صفر بترمي استثناء DivideByZeroException."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (DivideByZeroException e) {",
+         "explain": "catch بتمسك الخطأ ده بالاسم، وe فيها تفاصيل الخطأ."
+        },
+        {
+         "line": "            Console.WriteLine(\"خطأ: \" + e.Message);",
+         "explain": "Message رسالة الخطأ من النظام."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        finally {",
+         "explain": "finally بتتنفذ في كل الحالات، نجح أو فشل."
+        },
+        {
+         "line": "            Console.WriteLine(\"finally اتنفذت\");",
+         "explain": "بنطبع للتأكيد."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا finally."
+        },
+        {
+         "line": "        Console.WriteLine(\"البرنامج كمل\");",
+         "explain": "البرنامج بيكمل لأن الخطأ اتمسك."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nقبل القسمة\nخطأ: Attempted to divide by zero.\nfinally اتنفذت\nالبرنامج كمل"
       },
       {
        "title": "أكتر من catch",
        "language": "C#",
        "code": "using System;\n\nclass Program {\n    static void Parse(string s) {\n        try {\n            int n = int.Parse(s);\n            Console.WriteLine(\"الرقم: \" + n);\n        }\n        catch (FormatException) {\n            Console.WriteLine(\"مش رقم: \" + s);\n        }\n        catch (OverflowException) {\n            Console.WriteLine(\"رقم كبير جدًا: \" + s);\n        }\n    }\n\n    static void Main() {\n        Parse(\"42\");\n        Parse(\"abc\");\n        Parse(\"99999999999999999999\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Parse(string s) {",
+         "explain": "دالة بتحول نص لرقم."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول."
+        },
+        {
+         "line": "            int n = int.Parse(s);",
+         "explain": "Parse بترمي استثناء لو النص مش رقم."
+        },
+        {
+         "line": "            Console.WriteLine(\"الرقم: \" + n);",
+         "explain": "لو نجح بنطبع."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (FormatException) {",
+         "explain": "لو الشكل غلط."
+        },
+        {
+         "line": "            Console.WriteLine(\"مش رقم: \" + s);",
+         "explain": "رسالة واضحة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch الأول."
+        },
+        {
+         "line": "        catch (OverflowException) {",
+         "explain": "لو الرقم أكبر من مدى int."
+        },
+        {
+         "line": "            Console.WriteLine(\"رقم كبير جدًا: \" + s);",
+         "explain": "رسالة تانية."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch التاني."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Parse(\"42\");",
+         "explain": "حالة صحيحة."
+        },
+        {
+         "line": "        Parse(\"abc\");",
+         "explain": "حالة FormatException."
+        },
+        {
+         "line": "        Parse(\"99999999999999999999\");",
+         "explain": "حالة OverflowException."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nالرقم: 42\nمش رقم: abc\nرقم كبير جدًا: 99999999999999999999"
       }
      ],
@@ -4425,6 +7511,11 @@
        "term": "catch",
        "read": "كَاتْش",
        "meaning": "معناها: امسك. بتستقبل الخطأ."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -4552,14 +7643,248 @@
        "title": "استثناء مخصص",
        "language": "C#",
        "code": "using System;\n\nclass InsufficientBalanceException : Exception {\n    public decimal Missing { get; }\n\n    public InsufficientBalanceException(decimal missing)\n        : base(\"الرصيد مش كافي، ناقص \" + missing.ToString(\"F2\") + \" جنيه\") {\n        Missing = missing;\n    }\n}\n\nclass Account {\n    public decimal Balance { get; private set; }\n\n    public Account(decimal balance) { Balance = balance; }\n\n    public void Withdraw(decimal amount) {\n        if (amount > Balance) throw new InsufficientBalanceException(amount - Balance);\n        Balance -= amount;\n    }\n}\n\nclass Program {\n    static void Main() {\n        Account a = new Account(100m);\n        try {\n            a.Withdraw(150m);\n        }\n        catch (InsufficientBalanceException e) {\n            Console.WriteLine(\"مشكلة: \" + e.Message);\n            Console.WriteLine(\"الناقص: \" + e.Missing.ToString(\"F2\"));\n        }\n        Console.WriteLine(\"الرصيد: \" + a.Balance);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class InsufficientBalanceException : Exception {",
+         "explain": "استثناء مخصص بيرث من Exception عشان نمسكه بالاسم."
+        },
+        {
+         "line": "    public decimal Missing { get; }",
+         "explain": "خاصية بنحفظ فيها المبلغ الناقص."
+        },
+        {
+         "line": "    public InsufficientBalanceException(decimal missing)",
+         "explain": "المنشئ بياخد الناقص."
+        },
+        {
+         "line": "        : base(\"الرصيد مش كافي، ناقص \" + missing.ToString(\"F2\") + \" جنيه\") {",
+         "explain": "base(...) بتبعت الرسالة للأب Exception، وهي اللي هتظهر في Message."
+        },
+        {
+         "line": "        Missing = missing;",
+         "explain": "بنحفظ المبلغ."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Account {",
+         "explain": "كلاس الحساب."
+        },
+        {
+         "line": "    public decimal Balance { get; private set; }",
+         "explain": "الرصيد من بره للقراءة بس."
+        },
+        {
+         "line": "    public Account(decimal balance) { Balance = balance; }",
+         "explain": "المنشئ بيحط الرصيد."
+        },
+        {
+         "line": "    public void Withdraw(decimal amount) {",
+         "explain": "دالة السحب."
+        },
+        {
+         "line": "        if (amount > Balance) throw new InsufficientBalanceException(amount - Balance);",
+         "explain": "throw معناها (ارمي الخطأ) وبيوقف التنفيذ هنا."
+        },
+        {
+         "line": "        Balance -= amount;",
+         "explain": "لو المبلغ مسموح بنخصم."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Account a = new Account(100m);",
+         "explain": "حساب بمية."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول نسحب."
+        },
+        {
+         "line": "            a.Withdraw(150m);",
+         "explain": "أكتر من الرصيد فبيرمي استثناء."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (InsufficientBalanceException e) {",
+         "explain": "بنمسك استثناءنا."
+        },
+        {
+         "line": "            Console.WriteLine(\"مشكلة: \" + e.Message);",
+         "explain": "الرسالة اللي بعتناها للأب."
+        },
+        {
+         "line": "            Console.WriteLine(\"الناقص: \" + e.Missing.ToString(\"F2\"));",
+         "explain": "والخاصية الإضافية اللي عملناها."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        Console.WriteLine(\"الرصيد: \" + a.Balance);",
+         "explain": "الرصيد لسه 100 لأن السحب متمش."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nمشكلة: الرصيد مش كافي، ناقص 50.00 جنيه\nالناقص: 50.00\nالرصيد: 100"
       },
       {
        "title": "استثناء لمخزون",
        "language": "C#",
        "code": "using System;\n\nclass OutOfStockException : Exception {\n    public OutOfStockException(string name, int wanted, int available)\n        : base($\"مطلوب {wanted} من {name} والمتاح {available}\") { }\n}\n\nclass Product {\n    public string Name { get; }\n    public int Stock { get; private set; }\n\n    public Product(string name, int stock) {\n        Name = name;\n        Stock = stock;\n    }\n\n    public void Buy(int qty) {\n        if (qty > Stock) throw new OutOfStockException(Name, qty, Stock);\n        Stock -= qty;\n    }\n}\n\nclass Program {\n    static void Main() {\n        Product p = new Product(\"شاشة\", 3);\n        try {\n            p.Buy(5);\n        }\n        catch (OutOfStockException e) {\n            Console.WriteLine(e.Message);\n        }\n        Console.WriteLine(\"المتبقي: \" + p.Stock);\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "class OutOfStockException : Exception {",
+         "explain": "استثناء للمخزون."
+        },
+        {
+         "line": "    public OutOfStockException(string name, int wanted, int available)",
+         "explain": "المنشئ بياخد الصنف والمطلوب والمتاح."
+        },
+        {
+         "line": "        : base($\"مطلوب {wanted} من {name} والمتاح {available}\") { }",
+         "explain": "بنبني الرسالة بنص منسق ونبعتها للأب."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Product {",
+         "explain": "كلاس المنتج."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    public int Stock { get; private set; }",
+         "explain": "المخزون بيتعدل من جوه الكلاس بس."
+        },
+        {
+         "line": "    public Product(string name, int stock) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        Name = name;",
+         "explain": "بيحط الاسم."
+        },
+        {
+         "line": "        Stock = stock;",
+         "explain": "والمخزون."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public void Buy(int qty) {",
+         "explain": "دالة الشراء."
+        },
+        {
+         "line": "        if (qty > Stock) throw new OutOfStockException(Name, qty, Stock);",
+         "explain": "لو المطلوب أكبر من المتاح نرمي خطأ."
+        },
+        {
+         "line": "        Stock -= qty;",
+         "explain": "بننقص المخزون."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        Product p = new Product(\"شاشة\", 3);",
+         "explain": "منتج مخزونه 3."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول نشتري."
+        },
+        {
+         "line": "            p.Buy(5);",
+         "explain": "5 أكتر من 3."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (OutOfStockException e) {",
+         "explain": "بنمسك الخطأ."
+        },
+        {
+         "line": "            Console.WriteLine(e.Message);",
+         "explain": "بنطبع رسالته."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        Console.WriteLine(\"المتبقي: \" + p.Stock);",
+         "explain": "المخزون لسه 3."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nمطلوب 5 من شاشة والمتاح 3\nالمتبقي: 3"
       }
      ],
@@ -4642,6 +7967,11 @@
        "term": "catch",
        "read": "كَاتْش",
        "meaning": "معناها: امسك. بتستقبل الخطأ."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -4774,14 +8104,196 @@
        "title": "كتابة وقراءة",
        "language": "C#",
        "code": "using System;\nusing System.IO;\nusing System.Text;\n\nclass Program {\n    static void Main() {\n        string path = Path.Combine(Path.GetTempPath(), \"ta3alam.txt\");\n        try {\n            File.WriteAllText(path, \"السطر الأول\\nالسطر الثاني\\n\", Encoding.UTF8);\n            Console.WriteLine(\"الحجم: \" + new FileInfo(path).Length + \" بايت\");\n\n            string all = File.ReadAllText(path, Encoding.UTF8);\n            Console.WriteLine(\"المحتوى:\");\n            Console.Write(all);\n\n            string[] lines = File.ReadAllLines(path, Encoding.UTF8);\n            Console.WriteLine(\"عدد السطور: \" + lines.Length);\n        }\n        catch (IOException e) {\n            Console.WriteLine(\"مشكلة ملف: \" + e.Message);\n        }\n        finally {\n            if (File.Exists(path)) File.Delete(path);\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.IO;",
+         "explain": "مكتبة الملفات."
+        },
+        {
+         "line": "using System.Text;",
+         "explain": "مكتبة الترميز Encoding."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string path = Path.Combine(Path.GetTempPath(), \"ta3alam.txt\");",
+         "explain": "GetTempPath بترجع مجلد الملفات المؤقتة، وCombine بيلزق المسار بطريقة صح على أي نظام."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول نشتغل مع الملف."
+        },
+        {
+         "line": "            File.WriteAllText(path, \"السطر الأول\\nالسطر الثاني\\n\", Encoding.UTF8);",
+         "explain": "WriteAllText بتكتب النص كله مرة واحدة، و\\n معناها سطر جديد، وUTF8 عشان العربي يتحفظ صح."
+        },
+        {
+         "line": "            Console.WriteLine(\"الحجم: \" + new FileInfo(path).Length + \" بايت\");",
+         "explain": "FileInfo بيعطي معلومات الملف، وLength حجمه بالبايت."
+        },
+        {
+         "line": "            string all = File.ReadAllText(path, Encoding.UTF8);",
+         "explain": "ReadAllText بتقرأ الملف كله في نص واحد."
+        },
+        {
+         "line": "            Console.WriteLine(\"المحتوى:\");",
+         "explain": "عنوان."
+        },
+        {
+         "line": "            Console.Write(all);",
+         "explain": "بنطبع المحتوى زي ما هو."
+        },
+        {
+         "line": "            string[] lines = File.ReadAllLines(path, Encoding.UTF8);",
+         "explain": "ReadAllLines بترجع مصفوفة سطر لكل عنصر."
+        },
+        {
+         "line": "            Console.WriteLine(\"عدد السطور: \" + lines.Length);",
+         "explain": "عدد السطور."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (IOException e) {",
+         "explain": "IOException بتمسك مشاكل الملفات زي الصلاحيات."
+        },
+        {
+         "line": "            Console.WriteLine(\"مشكلة ملف: \" + e.Message);",
+         "explain": "بنطبع المشكلة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        finally {",
+         "explain": "finally بتتنفذ دايمًا."
+        },
+        {
+         "line": "            if (File.Exists(path)) File.Delete(path);",
+         "explain": "بنمسح الملف المؤقت بعد ما خلصنا."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا finally."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nالحجم: 49 بايت\nالمحتوى:\nالسطر الأول\nالسطر الثاني\nعدد السطور: 2"
       },
       {
        "title": "إضافة سطر لملف",
        "language": "C#",
        "code": "using System;\nusing System.IO;\nusing System.Text;\n\nclass Program {\n    static void Main() {\n        string path = Path.Combine(Path.GetTempPath(), \"log.txt\");\n        try {\n            for (int i = 1; i <= 3; i++) {\n                File.AppendAllText(path, \"محاولة \" + i + Environment.NewLine, Encoding.UTF8);\n            }\n            foreach (string line in File.ReadAllLines(path, Encoding.UTF8)) {\n                Console.WriteLine(\"- \" + line);\n            }\n        }\n        catch (IOException e) {\n            Console.WriteLine(\"خطأ: \" + e.Message);\n        }\n        finally {\n            if (File.Exists(path)) File.Delete(path);\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.IO;",
+         "explain": "مكتبة الملفات."
+        },
+        {
+         "line": "using System.Text;",
+         "explain": "مكتبة الترميز."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        string path = Path.Combine(Path.GetTempPath(), \"log.txt\");",
+         "explain": "مسار ملف السجل."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول."
+        },
+        {
+         "line": "            for (int i = 1; i <= 3; i++) {",
+         "explain": "حلقة تلات مرات."
+        },
+        {
+         "line": "                File.AppendAllText(path, \"محاولة \" + i + Environment.NewLine, Encoding.UTF8);",
+         "explain": "AppendAllText بتضيف في آخر الملف من غير ما تمسح اللي قبله، وNewLine سطر جديد حسب النظام."
+        },
+        {
+         "line": "            }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "            foreach (string line in File.ReadAllLines(path, Encoding.UTF8)) {",
+         "explain": "بنقرأ السطور."
+        },
+        {
+         "line": "                Console.WriteLine(\"- \" + line);",
+         "explain": "بنطبع كل سطر."
+        },
+        {
+         "line": "            }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (IOException e) {",
+         "explain": "بنمسك مشاكل الملف."
+        },
+        {
+         "line": "            Console.WriteLine(\"خطأ: \" + e.Message);",
+         "explain": "الرسالة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        finally {",
+         "explain": "بتتنفذ دايمًا."
+        },
+        {
+         "line": "            if (File.Exists(path)) File.Delete(path);",
+         "explain": "تنظيف."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا finally."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\n- محاولة 1\n- محاولة 2\n- محاولة 3"
       }
      ],
@@ -4864,6 +8376,11 @@
        "term": "catch",
        "read": "كَاتْش",
        "meaning": "معناها: امسك. بتستقبل الخطأ."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
@@ -4991,14 +8508,180 @@
        "title": "فلترة وترتيب",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nclass Program {\n    static void Main() {\n        List<Student> list = new List<Student> {\n            new Student(\"يوسف\", 88),\n            new Student(\"علي\", 62),\n            new Student(\"منى\", 95),\n            new Student(\"أحمد\", 47)\n        };\n\n        var passed = list.Where(s => s.Score >= 50).OrderByDescending(s => s.Score);\n        foreach (Student s in passed) Console.WriteLine($\"{s.Name}: {s.Score}\");\n\n        Console.WriteLine($\"العدد {list.Count()} والمتوسط {list.Average(s => s.Score):F2}\");\n        Console.WriteLine(\"أعلى: \" + list.OrderByDescending(s => s.Score).First().Name);\n        Console.WriteLine(\"فيه راسب؟ \" + list.Any(s => s.Score < 50));\n    }\n}\n\nclass Student {\n    public string Name { get; }\n    public int Score { get; }\n\n    public Student(string name, int score) {\n        Name = name;\n        Score = score;\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "using System.Linq;",
+         "explain": "مكتبة LINQ اللي بتدينا Where وOrderBy وغيرها."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<Student> list = new List<Student> {",
+         "explain": "قائمة طلاب."
+        },
+        {
+         "line": "            new Student(\"يوسف\", 88),",
+         "explain": "طالب."
+        },
+        {
+         "line": "            new Student(\"علي\", 62),",
+         "explain": "طالب."
+        },
+        {
+         "line": "            new Student(\"منى\", 95),",
+         "explain": "طالبة."
+        },
+        {
+         "line": "            new Student(\"أحمد\", 47)",
+         "explain": "طالب، ومن غير فاصلة لأنه الأخير."
+        },
+        {
+         "line": "        };",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "        var passed = list.Where(s => s.Score >= 50).OrderByDescending(s => s.Score);",
+         "explain": "Where بتفلتر بشرط، وOrderByDescending بترتب من الأكبر للأصغر، وs => معناها (لكل عنصر s)."
+        },
+        {
+         "line": "        foreach (Student s in passed) Console.WriteLine($\"{s.Name}: {s.Score}\");",
+         "explain": "بنلف على النتيجة ونطبعها."
+        },
+        {
+         "line": "        Console.WriteLine($\"العدد {list.Count()} والمتوسط {list.Average(s => s.Score):F2}\");",
+         "explain": "Count عدد العناصر، وAverage بتحسب المتوسط بدالة بتحدد القيمة."
+        },
+        {
+         "line": "        Console.WriteLine(\"أعلى: \" + list.OrderByDescending(s => s.Score).First().Name);",
+         "explain": "First بترجع أول عنصر بعد الترتيب."
+        },
+        {
+         "line": "        Console.WriteLine(\"فيه راسب؟ \" + list.Any(s => s.Score < 50));",
+         "explain": "Any بترجع true لو فيه عنصر واحد على الأقل بيحقق الشرط."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        },
+        {
+         "line": "class Student {",
+         "explain": "كلاس الطالب."
+        },
+        {
+         "line": "    public string Name { get; }",
+         "explain": "الاسم."
+        },
+        {
+         "line": "    public int Score { get; }",
+         "explain": "الدرجة."
+        },
+        {
+         "line": "    public Student(string name, int score) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        Name = name;",
+         "explain": "بيحط الاسم."
+        },
+        {
+         "line": "        Score = score;",
+         "explain": "والدرجة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        }
+       ],
        "expected_result": "الناتج:\nمنى: 95\nيوسف: 88\nعلي: 62\nالعدد 4 والمتوسط 73.00\nأعلى: منى\nفيه راسب؟ True"
       },
       {
        "title": "تجميع وتحويل",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nclass Program {\n    static void Main() {\n        List<string> words = new List<string> { \"java\", \"go\", \"java\", \"csharp\", \"go\", \"java\" };\n\n        var counts = words.GroupBy(w => w).Select(g => new { Word = g.Key, Count = g.Count() });\n        foreach (var c in counts.OrderByDescending(x => x.Count)) {\n            Console.WriteLine($\"{c.Word}: {c.Count}\");\n        }\n\n        var lengths = words.Select(w => w.Length).ToList();\n        Console.WriteLine(\"الأطوال: \" + string.Join(\", \", lengths));\n        Console.WriteLine(\"أطول كلمة: \" + words.OrderByDescending(w => w.Length).First());\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "using System.Linq;",
+         "explain": "مكتبة LINQ."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<string> words = new List<string> { \"java\", \"go\", \"java\", \"csharp\", \"go\", \"java\" };",
+         "explain": "قائمة فيها تكرار."
+        },
+        {
+         "line": "        var counts = words.GroupBy(w => w).Select(g => new { Word = g.Key, Count = g.Count() });",
+         "explain": "GroupBy بتجمع المتشابه، وSelect بتحول كل مجموعة لشكل جديد، وnew { ... } كائن مجهول باسمين."
+        },
+        {
+         "line": "        foreach (var c in counts.OrderByDescending(x => x.Count)) {",
+         "explain": "بنرتب بالعدد من الأكبر."
+        },
+        {
+         "line": "            Console.WriteLine($\"{c.Word}: {c.Count}\");",
+         "explain": "بنطبع الكلمة وعددها."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        var lengths = words.Select(w => w.Length).ToList();",
+         "explain": "Select بتحول كل كلمة لطولها، وToList بتنفذ النتيجة في قائمة."
+        },
+        {
+         "line": "        Console.WriteLine(\"الأطوال: \" + string.Join(\", \", lengths));",
+         "explain": "بنطبع الأطوال."
+        },
+        {
+         "line": "        Console.WriteLine(\"أطول كلمة: \" + words.OrderByDescending(w => w.Length).First());",
+         "explain": "أطول كلمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\njava: 3\ngo: 2\ncsharp: 1\nالأطوال: 4, 2, 4, 6, 2, 4\nأطول كلمة: csharp"
       }
      ],
@@ -5078,6 +8761,11 @@
      },
      "glossary": [
       {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
        "term": "Console",
        "read": "كُونْسُول",
        "meaning": "الشاشة/الطرفية (في C#)."
@@ -5148,6 +8836,11 @@
        "meaning": "معناها: عنوان الصفحة."
       },
       {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
        "term": "using",
        "read": "يُوزِينْج",
        "meaning": "معناها: باستخدام. بتستورد مكتبة (في C#)."
@@ -5213,14 +8906,428 @@
        "title": "مدير مهام كامل",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\nusing System.IO;\nusing System.Linq;\nusing System.Text;\n\nenum Priority { Low, Medium, High }\n\nclass Task {\n    public int Id { get; }\n    public string Title { get; }\n    public Priority Priority { get; }\n    public bool Done { get; set; }\n\n    public Task(int id, string title, Priority priority) {\n        Id = id;\n        Title = title;\n        Priority = priority;\n    }\n\n    public string ToLine() => $\"{Id}|{Title}|{Priority}|{Done}\";\n\n    public static Task FromLine(string line) {\n        string[] p = line.Split('|');\n        Task t = new Task(int.Parse(p[0]), p[1], (Priority)Enum.Parse(typeof(Priority), p[2]));\n        t.Done = bool.Parse(p[3]);\n        return t;\n    }\n\n    public override string ToString() => (Done ? \"[x] \" : \"[ ] \") + $\"{Id}. {Title} ({Priority})\";\n}\n\nclass TaskManager {\n    private readonly List<Task> tasks = new List<Task>();\n    private int nextId = 1;\n\n    public void Add(string title, Priority p) => tasks.Add(new Task(nextId++, title, p));\n\n    public void Complete(int id) {\n        Task t = tasks.FirstOrDefault(x => x.Id == id);\n        if (t == null) throw new InvalidOperationException(\"مفيش مهمة رقم \" + id);\n        t.Done = true;\n    }\n\n    public void Report() {\n        Console.WriteLine($\"المهام {tasks.Count} | خلصت {tasks.Count(t => t.Done)} | متبقي {tasks.Count(t => !t.Done)}\");\n        foreach (Task t in tasks.OrderBy(t => t.Done).ThenByDescending(t => t.Priority)) {\n            Console.WriteLine(t);\n        }\n        var byPriority = tasks.GroupBy(t => t.Priority).Select(g => $\"{g.Key}: {g.Count()}\");\n        Console.WriteLine(\"بالأولوية: \" + string.Join(\" | \", byPriority));\n    }\n\n    public void Save(string path) {\n        File.WriteAllText(path, string.Join(\"\\n\", tasks.Select(t => t.ToLine())), Encoding.UTF8);\n    }\n\n    public static TaskManager Load(string path) {\n        TaskManager tm = new TaskManager();\n        if (!File.Exists(path)) return tm;\n        foreach (string line in File.ReadAllLines(path, Encoding.UTF8)) {\n            if (string.IsNullOrWhiteSpace(line)) continue;\n            Task t = Task.FromLine(line);\n            tm.tasks.Add(t);\n            if (t.Id >= tm.nextId) tm.nextId = t.Id + 1;\n        }\n        return tm;\n    }\n}\n\nclass Program {\n    static void Main() {\n        TaskManager tm = new TaskManager();\n        tm.Add(\"مراجعة C#\", Priority.High);\n        tm.Add(\"تمارين LINQ\", Priority.Medium);\n        tm.Add(\"قراءة مقال\", Priority.Low);\n        tm.Add(\"تسليم المشروع\", Priority.High);\n        tm.Complete(2);\n        tm.Report();\n\n        string path = Path.Combine(Path.GetTempPath(), \"tasks.txt\");\n        try {\n            tm.Save(path);\n            Console.WriteLine(\"\\nبعد التحميل من الملف:\");\n            TaskManager.Load(path).Report();\n        }\n        catch (IOException e) {\n            Console.WriteLine(\"مشكلة ملف: \" + e.Message);\n        }\n        finally {\n            if (File.Exists(path)) File.Delete(path);\n        }\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "using System.IO;",
+         "explain": "مكتبة الملفات."
+        },
+        {
+         "line": "using System.Linq;",
+         "explain": "مكتبة LINQ."
+        },
+        {
+         "line": "using System.Text;",
+         "explain": "مكتبة الترميز."
+        },
+        {
+         "line": "enum Priority { Low, Medium, High }",
+         "explain": "قائمة أولويات المهمة."
+        },
+        {
+         "line": "class Task {",
+         "explain": "كلاس المهمة."
+        },
+        {
+         "line": "    public int Id { get; }",
+         "explain": "رقم المهمة."
+        },
+        {
+         "line": "    public string Title { get; }",
+         "explain": "عنوانها."
+        },
+        {
+         "line": "    public Priority Priority { get; }",
+         "explain": "أولويتها."
+        },
+        {
+         "line": "    public bool Done { get; set; }",
+         "explain": "خلصت ولا لأ: ده الوحيد اللي بيتعدل بعد الإنشاء."
+        },
+        {
+         "line": "    public Task(int id, string title, Priority priority) {",
+         "explain": "المنشئ."
+        },
+        {
+         "line": "        Id = id;",
+         "explain": "الرقم."
+        },
+        {
+         "line": "        Title = title;",
+         "explain": "العنوان."
+        },
+        {
+         "line": "        Priority = priority;",
+         "explain": "الأولوية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا المنشئ."
+        },
+        {
+         "line": "    public string ToLine() => $\"{Id}|{Title}|{Priority}|{Done}\";",
+         "explain": "بنحول المهمة لسطر نصي بفاصل | عشان نحفظها في ملف."
+        },
+        {
+         "line": "    public static Task FromLine(string line) {",
+         "explain": "static معناها (بتتنادى من الكلاس نفسه مش من كائن)، ودي عكس ToLine: بتبني مهمة من سطر."
+        },
+        {
+         "line": "        string[] p = line.Split('|');",
+         "explain": "بنقسم السطر عند الفاصل."
+        },
+        {
+         "line": "        Task t = new Task(int.Parse(p[0]), p[1], (Priority)Enum.Parse(typeof(Priority), p[2]));",
+         "explain": "بنحول الأجزاء لأنواعها الصح."
+        },
+        {
+         "line": "        t.Done = bool.Parse(p[3]);",
+         "explain": "بنحول حالة الإنجاز."
+        },
+        {
+         "line": "        return t;",
+         "explain": "بنرجع المهمة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public override string ToString() => (Done ? \"[x] \" : \"[ ] \") + $\"{Id}. {Title} ({Priority})\";",
+         "explain": "الشكل اللي بيظهر لما نطبع المهمة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class TaskManager {",
+         "explain": "كلاس بيدير المهام."
+        },
+        {
+         "line": "    private readonly List<Task> tasks = new List<Task>();",
+         "explain": "قائمة المهام مخفية."
+        },
+        {
+         "line": "    private int nextId = 1;",
+         "explain": "عدّاد الأرقام الجديدة."
+        },
+        {
+         "line": "    public void Add(string title, Priority p) => tasks.Add(new Task(nextId++, title, p));",
+         "explain": "nextId++ بيرجع الرقم الحالي ويزوده واحد."
+        },
+        {
+         "line": "    public void Complete(int id) {",
+         "explain": "دالة إنهاء مهمة."
+        },
+        {
+         "line": "        Task t = tasks.FirstOrDefault(x => x.Id == id);",
+         "explain": "FirstOrDefault بترجع أول عنصر مطابق أو null لو مفيش."
+        },
+        {
+         "line": "        if (t == null) throw new InvalidOperationException(\"مفيش مهمة رقم \" + id);",
+         "explain": "لو مش موجودة نرمي خطأ واضح."
+        },
+        {
+         "line": "        t.Done = true;",
+         "explain": "بنعلّمها خلصت."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public void Report() {",
+         "explain": "تقرير بالمهام."
+        },
+        {
+         "line": "        Console.WriteLine($\"المهام {tasks.Count} | خلصت {tasks.Count(t => t.Done)} | متبقي {tasks.Count(t => !t.Done)}\");",
+         "explain": "Count بشرط بتعد اللي بيحقق الشرط بس."
+        },
+        {
+         "line": "        foreach (Task t in tasks.OrderBy(t => t.Done).ThenByDescending(t => t.Priority)) {",
+         "explain": "ThenByDescending ترتيب تاني لما الأول يتساوى: المتبقي الأول وبعدين بالأولوية."
+        },
+        {
+         "line": "            Console.WriteLine(t);",
+         "explain": "بنطبع المهمة بـ ToString."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        var byPriority = tasks.GroupBy(t => t.Priority).Select(g => $\"{g.Key}: {g.Count()}\");",
+         "explain": "بنعد المهام لكل أولوية."
+        },
+        {
+         "line": "        Console.WriteLine(\"بالأولوية: \" + string.Join(\" | \", byPriority));",
+         "explain": "بنطبع التجميع."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public void Save(string path) {",
+         "explain": "حفظ في ملف."
+        },
+        {
+         "line": "        File.WriteAllText(path, string.Join(\"\\n\", tasks.Select(t => t.ToLine())), Encoding.UTF8);",
+         "explain": "بنحول كل مهمة لسطر ونلزقهم بسطر جديد ونكتب الملف."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "    public static TaskManager Load(string path) {",
+         "explain": "تحميل من ملف."
+        },
+        {
+         "line": "        TaskManager tm = new TaskManager();",
+         "explain": "مدير جديد."
+        },
+        {
+         "line": "        if (!File.Exists(path)) return tm;",
+         "explain": "لو الملف مش موجود نرجع مدير فاضي."
+        },
+        {
+         "line": "        foreach (string line in File.ReadAllLines(path, Encoding.UTF8)) {",
+         "explain": "بنقرأ السطور."
+        },
+        {
+         "line": "            if (string.IsNullOrWhiteSpace(line)) continue;",
+         "explain": "بنتخطى السطور الفاضية."
+        },
+        {
+         "line": "            Task t = Task.FromLine(line);",
+         "explain": "بنبني مهمة من السطر."
+        },
+        {
+         "line": "            tm.tasks.Add(t);",
+         "explain": "بنضيفها."
+        },
+        {
+         "line": "            if (t.Id >= tm.nextId) tm.nextId = t.Id + 1;",
+         "explain": "بنظبط العدّاد عشان الأرقام الجديدة متتكررش."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "        return tm;",
+         "explain": "بنرجع المدير."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        TaskManager tm = new TaskManager();",
+         "explain": "مدير مهام جديد."
+        },
+        {
+         "line": "        tm.Add(\"مراجعة C#\", Priority.High);",
+         "explain": "مهمة عالية."
+        },
+        {
+         "line": "        tm.Add(\"تمارين LINQ\", Priority.Medium);",
+         "explain": "مهمة متوسطة."
+        },
+        {
+         "line": "        tm.Add(\"قراءة مقال\", Priority.Low);",
+         "explain": "مهمة منخفضة."
+        },
+        {
+         "line": "        tm.Add(\"تسليم المشروع\", Priority.High);",
+         "explain": "مهمة عالية تانية."
+        },
+        {
+         "line": "        tm.Complete(2);",
+         "explain": "بننهي المهمة رقم 2."
+        },
+        {
+         "line": "        tm.Report();",
+         "explain": "بنطبع التقرير."
+        },
+        {
+         "line": "        string path = Path.Combine(Path.GetTempPath(), \"tasks.txt\");",
+         "explain": "مسار ملف مؤقت."
+        },
+        {
+         "line": "        try {",
+         "explain": "بنحاول نحفظ ونحمّل."
+        },
+        {
+         "line": "            tm.Save(path);",
+         "explain": "بنحفظ."
+        },
+        {
+         "line": "            Console.WriteLine(\"\\nبعد التحميل من الملف:\");",
+         "explain": "عنوان قبل التقرير التاني."
+        },
+        {
+         "line": "            TaskManager.Load(path).Report();",
+         "explain": "بنحمّل من الملف ونطبع التقرير للتأكد إن البيانات رجعت."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا try."
+        },
+        {
+         "line": "        catch (IOException e) {",
+         "explain": "بنمسك مشاكل الملف."
+        },
+        {
+         "line": "            Console.WriteLine(\"مشكلة ملف: \" + e.Message);",
+         "explain": "الرسالة."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا catch."
+        },
+        {
+         "line": "        finally {",
+         "explain": "بتتنفذ دايمًا."
+        },
+        {
+         "line": "            if (File.Exists(path)) File.Delete(path);",
+         "explain": "تنظيف."
+        },
+        {
+         "line": "        }",
+         "explain": "قفلنا finally."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nالمهام 4 | خلصت 1 | متبقي 3\n[ ] 1. مراجعة C# (High)\n[ ] 4. تسليم المشروع (High)\n[ ] 3. قراءة مقال (Low)\n[x] 2. تمارين LINQ (Medium)\nبالأولوية: High: 2 | Medium: 1 | Low: 1\n\nبعد التحميل من الملف:\nالمهام 4 | خلصت 1 | متبقي 3\n[ ] 1. مراجعة C# (High)\n[ ] 4. تسليم المشروع (High)\n[ ] 3. قراءة مقال (Low)\n[x] 2. تمارين LINQ (Medium)\nبالأولوية: High: 2 | Medium: 1 | Low: 1"
       },
       {
        "title": "إحصاءات سريعة",
        "language": "C#",
        "code": "using System;\nusing System.Collections.Generic;\nusing System.Linq;\n\nenum Priority { Low, Medium, High }\n\nclass Task {\n    public string Title { get; }\n    public Priority Priority { get; }\n    public bool Done { get; set; }\n    public Task(string t, Priority p) { Title = t; Priority = p; }\n}\n\nclass Program {\n    static void Main() {\n        List<Task> tasks = new List<Task> {\n            new Task(\"مراجعة\", Priority.High),\n            new Task(\"تمارين\", Priority.Medium),\n            new Task(\"قراءة\", Priority.Low)\n        };\n        tasks[0].Done = true;\n\n        Console.WriteLine(\"المتبقي: \" + tasks.Count(t => !t.Done));\n        Console.WriteLine(\"أعلى أولوية متبقية: \" + tasks.Where(t => !t.Done).OrderByDescending(t => t.Priority).First().Title);\n        Console.WriteLine(\"نسبة الإنجاز: \" + (tasks.Count(t => t.Done) * 100.0 / tasks.Count).ToString(\"F1\") + \"%\");\n    }\n}",
-       "walkthrough": [],
+       "walkthrough": [
+        {
+         "line": "using System;",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "using System.Collections.Generic;",
+         "explain": "مكتبة List."
+        },
+        {
+         "line": "using System.Linq;",
+         "explain": "مكتبة LINQ."
+        },
+        {
+         "line": "enum Priority { Low, Medium, High }",
+         "explain": "الأولويات."
+        },
+        {
+         "line": "class Task {",
+         "explain": "كلاس مهمة بسيط."
+        },
+        {
+         "line": "    public string Title { get; }",
+         "explain": "العنوان."
+        },
+        {
+         "line": "    public Priority Priority { get; }",
+         "explain": "الأولوية."
+        },
+        {
+         "line": "    public bool Done { get; set; }",
+         "explain": "الحالة."
+        },
+        {
+         "line": "    public Task(string t, Priority p) { Title = t; Priority = p; }",
+         "explain": "منشئ قصير بيحط القيمتين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكلاس."
+        },
+        {
+         "line": "class Program {",
+         "explain": "كلاس البرنامج."
+        },
+        {
+         "line": "    static void Main() {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "        List<Task> tasks = new List<Task> {",
+         "explain": "قائمة مهام."
+        },
+        {
+         "line": "            new Task(\"مراجعة\", Priority.High),",
+         "explain": "مهمة."
+        },
+        {
+         "line": "            new Task(\"تمارين\", Priority.Medium),",
+         "explain": "مهمة."
+        },
+        {
+         "line": "            new Task(\"قراءة\", Priority.Low)",
+         "explain": "مهمة."
+        },
+        {
+         "line": "        };",
+         "explain": "قفلنا القائمة."
+        },
+        {
+         "line": "        tasks[0].Done = true;",
+         "explain": "بنعلّم الأولى خلصت."
+        },
+        {
+         "line": "        Console.WriteLine(\"المتبقي: \" + tasks.Count(t => !t.Done));",
+         "explain": "عدد المتبقي."
+        },
+        {
+         "line": "        Console.WriteLine(\"أعلى أولوية متبقية: \" + tasks.Where(t => !t.Done).OrderByDescending(t => t.Priority).First().Title);",
+         "explain": "بنفلتر المتبقي ونرتب بالأولوية وناخد الأول."
+        },
+        {
+         "line": "        Console.WriteLine(\"نسبة الإنجاز: \" + (tasks.Count(t => t.Done) * 100.0 / tasks.Count).ToString(\"F1\") + \"%\");",
+         "explain": "نسبة الإنجاز برقم عشري واحد."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا Main."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا كلاس البرنامج."
+        }
+       ],
        "expected_result": "الناتج:\nالمتبقي: 2\nأعلى أولوية متبقية: تمارين\nنسبة الإنجاز: 33.3%"
       }
      ],
@@ -5308,6 +9415,11 @@
        "term": "catch",
        "read": "كَاتْش",
        "meaning": "معناها: امسك. بتستقبل الخطأ."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
       },
       {
        "term": "Console",
