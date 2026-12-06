@@ -272,6 +272,31 @@ def test_no_displaced_period_artifacts():
     assert not bad, f"نقطة/شرطة متزحزحة: {bad[:5]}"
 
 
+def test_no_reversed_brackets():
+    """القوس القافل لازم يبقى آخر الكلمة ("tempList[i]") مش أولها ("] tempList[i")."""
+    import textfix
+    cases = {
+        "من ] tempList[0 إلى": "من tempList[0] إلى",
+        "قيمة ]temp[i": "قيمة temp[i]",
+        "إذن]tempList[2": "إذن tempList[2]",
+        "استخدم — console.log للعرض": "استخدم console.log للعرض",
+        "يجب أن يكون اسم المتغير — i.": "يجب أن يكون اسم المتغير i.",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    bad = []
+    # علامة التكسير: قوس قافل بعدين اسم متغير بيفتح قوس تاني ("] tempList[0")
+    pat = re.compile(r"\]\s*[A-Za-z_][A-Za-z0-9_]*\[")
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if "code.lines" in where:
+                continue
+            if pat.search(s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"قوس في أول الكلمة: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -285,4 +310,5 @@ if __name__ == "__main__":
     test_no_unbalanced_quotes()
     test_bang_before_number_and_colon()
     test_no_displaced_period_artifacts()
+    test_no_reversed_brackets()
     print("✅ تصحيحات النص شغالة")

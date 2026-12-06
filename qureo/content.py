@@ -132,6 +132,8 @@ def level(n: int) -> dict:
             q["answer"] = ov["answer"]
         if ov.get("hint"):
             q["hint"] = ov["hint"]
+        if ov.get("why"):
+            q["why"] = ov["why"]
     ans = quiz_answer_fixes()
     if ans:
         for qi, q in enumerate(data.get("quiz", [])):
