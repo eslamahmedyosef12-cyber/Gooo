@@ -93,6 +93,26 @@ def up(ms=300):
     time.sleep(0.7)
 
 
+def fast():
+    sh('input', 'swipe', '360', '1100', '360', '150', '120')
+    time.sleep(0.35)
+
+
+def tap_fast(sub, tries=40):
+    m = find(sub)
+    if m:
+        tap_node(m[0])
+        return True
+    for _ in range(tries):
+        fast()
+        m = find(sub)
+        if m:
+            tap_node(m[0])
+            return True
+    print('tap_fast MISS', sub, flush=True)
+    return False
+
+
 def scroll_to(sub, tries=12):
     for _ in range(tries):
         if find(sub):
@@ -301,7 +321,7 @@ def s_complete_css():
             missed.append(t)
             continue
         time.sleep(2)
-        done = tap_any('علّم الدرس كمكتمل', 22) or tap_any('الدرس مكتمل', 6)
+        done = tap_fast('علّم الدرس كمكتمل', 45) or tap_any('الدرس مكتمل', 6)
         print('done', i, done, flush=True)
         sh('input', 'keyevent', '4')
         time.sleep(1.3)
@@ -312,7 +332,7 @@ def s_complete_css():
             print('miss2', t, flush=True)
             continue
         time.sleep(2)
-        done = tap_any('علّم الدرس كمكتمل', 26) or tap_any('الدرس مكتمل', 6)
+        done = tap_fast('علّم الدرس كمكتمل', 60) or tap_any('الدرس مكتمل', 6)
         print('done2', t, done, flush=True)
         sh('input', 'keyevent', '4')
         time.sleep(1.3)
@@ -360,18 +380,16 @@ def s_module_project():
         fail('no account')
     if not open_course('Python'):
         fail('could not open the Python course')
-    if not scroll_to('المطلوب في المشروع', 40):
+    if not scroll_to('المطلوب في المشروع', 60):
         fail('module project section not found')
-    for _ in range(3):
-        up()
-    time.sleep(1)
-    if not scroll_to('المطلوب في المشروع', 12):
-        fail('module project section lost while positioning')
-    for _ in range(2):
-        up()
+    # bring the card toward the middle: one small swipe back, then re-check
+    sh('input', 'swipe', '360', '500', '360', '800', '300')
     time.sleep(1)
     if not find('المطلوب في المشروع'):
-        fail('module project brief not visible')
+        down()
+        if not find('المطلوب في المشروع'):
+            fail('module project brief not visible')
+    print('PROJECT', [x for x in texts() if 'المشروع' in (x or '')][:4], flush=True)
     if not shot('module_project'):
         fail('screencap failed')
     ok('module_project')
@@ -427,6 +445,10 @@ def s_mistakes():
     if not answer_exam():
         fail('could not hand in the exam')
     time.sleep(4)
+    for _ in range(6):
+        if any('نتيجتك' in (x or '') for x in texts()):
+            break
+        fast()
     result = [x for x in texts() if 'نتيجتك' in (x or '')]
     print('RESULT LINE', result, flush=True)
     if not result:
