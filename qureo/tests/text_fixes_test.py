@@ -248,6 +248,30 @@ def test_bang_before_number_and_colon():
     assert not bad, f"رقم متقسم/مسافة قبل نقطتين: {bad[:5]}"
 
 
+def test_no_displaced_period_artifacts():
+    """نقطة/شرطة اتزحزحوا من آخر الجملة: "—." و"تساوي."100" و"داخل.console"."""
+    import textfix
+    cases = {
+        "استخدم console.log للعرض —. ما تريد عرضه": "استخدم console.log للعرض. ما تريد عرضه",
+        "اكتب —.let variable = value;": "اكتب let variable = value;",
+        "أضف إليها —.1 إضافة قيمة": "أضف إليها 1 إضافة قيمة",
+        "الشرط هو \" قيمة المتغير num أكبر من.\"30": "الشرط هو \" قيمة المتغير num أكبر من 30.\"",
+        "عشوائية \" أكبر من أو تساوي.\"0": "عشوائية \" أكبر من أو تساوي 0.\"",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    bad = []
+    pats = (re.compile(r"—\s*\."), re.compile(r"[\u0621-\u064A]\.(?=[A-Za-z0-9°])"), re.compile(r'\."\d'))
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            for pat in pats:
+                if pat.search(s):
+                    bad.append((n, where, s[:90]))
+                    break
+    assert not bad, f"نقطة/شرطة متزحزحة: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -260,4 +284,5 @@ if __name__ == "__main__":
     test_glued_punct_and_quiz_hints()
     test_no_unbalanced_quotes()
     test_bang_before_number_and_colon()
+    test_no_displaced_period_artifacts()
     print("✅ تصحيحات النص شغالة")
