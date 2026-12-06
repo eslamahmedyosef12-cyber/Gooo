@@ -51,7 +51,12 @@ def label(n):
 
 
 def texts():
-    return [n.get('text') for n in nodes() if (n.get('text') or '').strip()]
+    out = []
+    for n in nodes():
+        for v in (n.get('text'), n.get('content-desc')):
+            if v and v.strip():
+                out.append(v)
+    return out
 
 
 def find(sub):
