@@ -56,6 +56,9 @@ def level(n: int) -> dict:
             fixed_prompt = tf.get("ex", {}).get(f"{key}:{idx}")
             if fixed_prompt and b.get("t") == "ex":
                 b["prompt"] = list(fixed_prompt)
+            fixed_ex_hint = tf.get("ex_hint", {}).get(f"{key}:{idx}")
+            if fixed_ex_hint and b.get("t") == "ex":
+                b["hint"] = fixed_ex_hint
     extra = extra_exercises()
     if extra:
         for lesson in data.get("lessons", []):

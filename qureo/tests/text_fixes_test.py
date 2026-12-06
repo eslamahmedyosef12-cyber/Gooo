@@ -23,7 +23,7 @@ def texts_of(level_no):
             for k in ("text", "q", "hint", "label"):
                 if b.get(k):
                     out.append((f"L{lesson['n']} blk{i} {b.get('t')}.{k}", b[k]))
-            for k in ("options", "lines", "prompt"):
+            for k in ("options", "lines", "prompt", "solution"):
                 for j, s in enumerate(b.get(k) or []):
                     out.append((f"L{lesson['n']} blk{i} {b.get('t')}.{k}[{j}]", s))
     for qi, q in enumerate(data.get("quiz") or []):
@@ -297,6 +297,88 @@ def test_no_reversed_brackets():
     assert not bad, f"قوس في أول الكلمة: {bad[:5]}"
 
 
+CODE_PAIRS = {"}": "{", ")": "(", "]": "["}
+CODE_BAD = (
+    (re.compile(r"\}\s*if\s*\("), "قوس قافل بعدين if"),
+    (re.compile(r"\}\s*\{"), "قوسين متلاصقين }{"),
+    (re.compile(r"\]\s*[A-Za-z_][A-Za-z0-9_]*\["), "قوس مصفوفة مقلوب"),
+)
+
+
+def code_programs(level_no):
+    """كل برنامج كود الطالب بيشوفه: (مكانه, سطوره) — الحل والكود المعطى."""
+    out = []
+    data = content.level(level_no)
+    for lesson in data["lessons"]:
+        for i, b in enumerate(lesson.get("blocks") or []):
+            if b.get("t") in ("code", "ex"):
+                for k in ("lines", "solution"):
+                    v = b.get(k)
+                    if isinstance(v, list) and v:
+                        out.append((f"L{lesson['n']} blk{i} {b.get('t')}.{k}", [str(x) for x in v]))
+    for qi, q in enumerate(data.get("quiz") or []):
+        if q.get("t") == "code":
+            for k in ("answer", "given"):
+                v = q.get(k)
+                if isinstance(v, list) and v:
+                    out.append((f"quiz{qi}.{k}", [str(x) for x in v]))
+    return out
+
+
+def test_code_programs_balanced():
+    """الأقواس في برنامج الحل لازم تتفتح وتتقفل بترتيب صح، مهما كان عدد سطوره."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, lines in code_programs(n):
+            # الكود المعطى في التمرين ممكن يكون ناقص بالقصد (الطالب بيكمله)،
+            # فبنفحص التوازن على الحل الكامل بس.
+            if where.endswith(".given"):
+                continue
+            stack = []
+            for ch in "\n".join(lines):
+                if ch in "{([":
+                    stack.append(ch)
+                elif ch in CODE_PAIRS:
+                    if not stack or stack[-1] != CODE_PAIRS[ch]:
+                        bad.append((n, where, "قوس قافل من غير فاتح"))
+                        break
+                    stack.pop()
+            else:
+                if stack:
+                    bad.append((n, where, "قوس فاتح من غير قافل " + "".join(stack)))
+    assert not bad, f"كود مش متوازن: {bad[:5]}"
+
+
+def test_code_lines_not_reversed():
+    """سطور الكود (الحل/المعطى/إجابة الاختبار) مش مقلوبة زي ما طلعت من الـPDF."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, lines in code_programs(n):
+            for line in lines:
+                if line.lstrip()[:1] in (";", "]", "{"):
+                    bad.append((n, where, "علامة في أول السطر", line[:50]))
+                    continue
+                for pat, label in CODE_BAD:
+                    if pat.search(line):
+                        bad.append((n, where, label, line[:60]))
+    assert not bad, f"كود مقلوب: {bad[:5]}"
+
+
+REVERSED_ELSE = re.compile(r"\}\s*\.?\s*else\s*\{?\s*processing|else\{processing")
+
+
+def test_no_reversed_else_in_prose():
+    """"} else {processing" في الشرح لازم تبقى "else {processing}" — الـPDF قلبها."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if ".lines" in where or ".solution" in where or ".options" in where:
+                continue
+            if REVERSED_ELSE.search(s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"else مقلوبة: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -311,4 +393,7 @@ if __name__ == "__main__":
     test_bang_before_number_and_colon()
     test_no_displaced_period_artifacts()
     test_no_reversed_brackets()
+    test_code_programs_balanced()
+    test_code_lines_not_reversed()
+    test_no_reversed_else_in_prose()
     print("✅ تصحيحات النص شغالة")

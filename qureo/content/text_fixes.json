@@ -73,7 +73,9 @@
   "16:3:30": "قيمة المتغير i تبدأ من 0 وتنتهي عند 6. قيمة i هي 0، tempList[0]، tempList[1]، وهكذا…",
   "16:3:32": "أفهم! tempList[i] يغير محتوى \"[ ]\" بالتزامن مع عدد مرات التكرار، مثل tempList[0]، tempList[1]، … tempList[6]!",
   "16:3:33": "دعنا نراجع المعالجة المتكررة مرة أخرى… أسند total + القيمة 36 من tempList[0] إلى المتغير total. أسند total + القيمة 36 من tempList[1] إلى المتغير total. … أسند total + القيمة 36 من tempList[6] إلى المتغير total. النتيجة كما يلي!",
-  "6:4:15": "في هذه الحالة \"A > B\" (A أكبر من B) لا يشمل قيمة B، لكن \"A >= B\" (A أكبر من أو يساوي B) ينتج تعبيرا شرطيا يشمل قيمة B. انتبه، هل تدرج قيمة B أم لا يعتمد على ما إذا أضفت \"=\" أم لا!"
+  "6:4:15": "في هذه الحالة \"A > B\" (A أكبر من B) لا يشمل قيمة B، لكن \"A >= B\" (A أكبر من أو يساوي B) ينتج تعبيرا شرطيا يشمل قيمة B. انتبه، هل تدرج قيمة B أم لا يعتمد على ما إذا أضفت \"=\" أم لا!",
+  "8:1:17": "عندما لا يتحقق التعبير الشرطي، يمكنك أن تكتب else {processing} لتنفيذ المعالجة المحددة!",
+  "6:2:19": "عندما لا يطابق الشرط، استخدم else {processing}."
  },
  "ask": {
   "5:4:33": "هل سيخرج البرنامج التالي «true» أم «false»؟",
@@ -104,11 +106,12 @@
  },
  "quiz": {
   "7:0": {
+   "q": "اختر برنامجا يقول: إذا تحقق الشرط نفذ A، وإلا إذا تحقق شرط آخر نفذ B.",
    "options": [
-    "if (conditional){\nA\n}else if (conditional){\nB\n}",
-    "if (conditional){A}else{B}",
-    "else if (conditional){A}else if{B}",
-    "if {A}else if (conditional){B}"
+    "if (conditional) { A } else if (conditional) { B }",
+    "if (conditional) { A } else { B }",
+    "else if (conditional) { A } else if (conditional) { B }",
+    "if (conditional) { A } else if { B }"
    ],
    "answer": 0,
    "why": "الشكل: if (الشرط) { A } ثم else if (الشرط) { B }."
@@ -132,11 +135,12 @@
    "answer": 0
   },
   "6:0": {
+   "q": "اختر برنامجا يقول: إذا تحقق الشرط نفذ A، وإلا نفذ B.",
    "options": [
-    "if (conditional){\nA\n}else{\nB\n}",
-    "if (conditional) else{A}{B}",
-    "else{B} if (conditional){A}",
-    "if (conditional){A}else{B"
+    "if (conditional) { A } else { B }",
+    "if (conditional) { A }",
+    "else { B } if (conditional) { A }",
+    "if { A } else (conditional) { B }"
    ],
    "answer": 0,
    "why": "الشكل: if (الشرط) { A } else { B }."
@@ -203,13 +207,15 @@
     "if (____){console.log(\"Pass\");}",
     "else {console.log(\"Fail\");}"
    ],
-   "hint": "أدخل التعبير الشرطي \"A >= B\""
+   "hint": "أدخل التعبير الشرطي \"A >= B\"",
+   "why": "الجزء المطلوب فقط هو التعبير الشرطي score >= 60. البرنامج كاملا: let score = 80; if (score >= 60) { console.log(\"Pass\"); } else { console.log(\"Fail\"); }"
   },
   "7:1": {
    "given": [
     "let num = 2;",
     "if (num == 1){console.log(\"One\");}"
-   ]
+   ],
+   "q": "في السطر الثالث، أدخل البرنامج الذي أنشأته كما يلي: 1 إذا لم يتحقق الشرط الأول، وكانت قيمة المتغير num تساوي 2، اعرض \"Two\"."
   },
   "7:2": {
    "given": [
@@ -363,5 +369,8 @@
   "13:5": {
    "hint": "تكتب الدالة Math.random على الشكل \"Math.random()\". لضرب في 10 استعمل Math.random() * 10."
   }
+ },
+ "ex_hint": {
+  "7:2:25": "لتحديد المعالجة عندما لا ينطبق أي من التعابير الشرطية، اكتب else {processing}."
  }
 }
