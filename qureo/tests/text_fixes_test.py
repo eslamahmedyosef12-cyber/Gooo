@@ -226,6 +226,28 @@ def test_no_unbalanced_quotes():
     assert not bad, bad[:3]
 
 
+def test_bang_before_number_and_colon():
+    """تعجب قبل رقم مايقسمش الرقم (13 كانت تطلع 1!3)، ومفيش مسافة قبل النقطتين."""
+    import textfix
+    cases = {
+        "الرقم!13 ر بدأت": "الرقم 13! ر بدأت",
+        "الرقم!10 هذا": "الرقم 10! هذا",
+        "سأستلم!1,500 codycoins": "سأستلم 1,500! codycoins",
+        "على!3": "على 3!",
+        "هي : إذا": "هي: إذا",
+        "كودي : الدوال": "كودي: الدوال",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if re.search(r"\d!\d", s) or re.search(r"[\u0600-\u06FF]\s+:\s", s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"رقم متقسم/مسافة قبل نقطتين: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -237,4 +259,5 @@ if __name__ == "__main__":
     test_no_glued_scripts()
     test_glued_punct_and_quiz_hints()
     test_no_unbalanced_quotes()
+    test_bang_before_number_and_colon()
     print("✅ تصحيحات النص شغالة")
