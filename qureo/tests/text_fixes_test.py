@@ -379,6 +379,54 @@ def test_no_reversed_else_in_prose():
     assert not bad, f"else مقلوبة: {bad[:5]}"
 
 
+QUOTED_SPAN = re.compile(r"«[^»]*»|\"[^\"]*\"|'[^']*'|`[^`]*`")
+PROSE_PAIRS = {"}": "{", ")": "(", "]": "["}
+
+
+def prefix_bad(text, require_balanced=True):
+    """قوس قافل بيقفل قبل ما يتفتح = تكسير الـPDF ("(console)." طلعت "). (console.")."""
+    stack = []
+    for ch in QUOTED_SPAN.sub("", text):
+        if ch in "{([":
+            stack.append(ch)
+        elif ch in PROSE_PAIRS:
+            if not stack or stack[-1] != PROSE_PAIRS[ch]:
+                return True
+            stack.pop()
+    return bool(stack) if require_balanced else False
+
+
+def test_prose_brackets_open_before_close():
+    """الشرح والأسئلة: الأقواس لازم تتفتح قبل ما تتقفل. الأقواس المتنصصة («}») مستثناة لأنها كلام عن الرمز."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        data = content.level(n)
+        for lesson in data["lessons"]:
+            for i, b in enumerate(lesson.get("blocks") or []):
+                t = b.get("t")
+                where = f"L{n} {t} {lesson['n']}.{i}"
+                if t == "say" and prefix_bad(b.get("text") or ""):
+                    bad.append((where, (b.get("text") or "")[:80]))
+                elif t == "ex":
+                    for j, line in enumerate(b.get("prompt") or []):
+                        if prefix_bad(line):
+                            bad.append((f"{where} prompt[{j}]", line[:80]))
+                    if b.get("hint") and prefix_bad(b["hint"]):
+                        bad.append((f"{where} hint", b["hint"][:80]))
+                elif t == "ask":
+                    for j, opt in enumerate(b.get("options") or []):
+                        if prefix_bad(opt, require_balanced=False):
+                            bad.append((f"{where} opt[{j}]", opt[:80]))
+        for qi, q in enumerate(data.get("quiz") or []):
+            for k in ("q", "why", "hint"):
+                if q.get(k) and prefix_bad(q[k]):
+                    bad.append((f"L{n} quiz{qi}.{k}", q[k][:80]))
+            for j, opt in enumerate(q.get("options") or []):
+                if prefix_bad(opt, require_balanced=False):
+                    bad.append((f"L{n} quiz{qi}.opt[{j}]", opt[:80]))
+    assert not bad, f"قوس مقفول قبل ما يتفتح: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -396,4 +444,5 @@ if __name__ == "__main__":
     test_code_programs_balanced()
     test_code_lines_not_reversed()
     test_no_reversed_else_in_prose()
+    test_prose_brackets_open_before_close()
     print("✅ تصحيحات النص شغالة")

@@ -53,6 +53,9 @@ def level(n: int) -> dict:
             fixed_ask = tf.get("ask", {}).get(f"{key}:{idx}")
             if fixed_ask and b.get("t") == "ask":
                 b["q"] = fixed_ask
+            fixed_ask_opts = tf.get("ask_opts", {}).get(f"{key}:{idx}")
+            if fixed_ask_opts and b.get("t") == "ask":
+                b["options"] = list(fixed_ask_opts)
             fixed_prompt = tf.get("ex", {}).get(f"{key}:{idx}")
             if fixed_prompt and b.get("t") == "ex":
                 b["prompt"] = list(fixed_prompt)
