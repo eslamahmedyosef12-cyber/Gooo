@@ -571,6 +571,85 @@ def test_ask_quote_dot_fixed():
     assert opts == ['ظهر عندي الناتج "Lucky today."', 'ظهر عندي الناتج "Unlucky today."'], opts
 
 
+COMMA_NUM = re.compile(
+    r"(?:على|قيمته|بمقدار|الفصل|الرقم|و|رقم|أضيفت|ثم)\s*،\s*(?=[\d\"'(])"
+)
+QUOTE_BEFORE_NUM = re.compile(r'[A-Za-z\u0621-\u064A]"\d')
+
+
+def test_comma_before_number():
+    """«على، 100» / «بمقدار، 1» — فاصلة دخلت مكان المسافة قبل رقم."""
+    cases = {
+        "إذا لم تحصل على، 100": "إذا لم تحصل على 100",
+        "تزيد القيمة بمقدار، 1": "تزيد القيمة بمقدار 1",
+        "في الفصل، 9 تعلمنا": "في الفصل 9 تعلمنا",
+        "المدخلة هي 5 و، 10": "المدخلة هي 5 و 10",
+        "قيمته، 30 لذا": "قيمته 30 لذا",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    # الفاصلة الحقيقية (بعد «مهلا» أو في قائمة أرقام) مابتتشالش
+    for keep in ('مهلا، "طول المصفوفة"', "لكنها، 2، 1، 0"):
+        assert textfix.clean_text(keep) == keep, keep
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if COMMA_NUM.search(s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"فاصلة قبل رقم: {bad[:5]}"
+
+
+def test_split_word_repaired():
+    """«ك تب» / «سيحد د» / «كانيحد د» — مسافة دخلت جوّه الكلمة."""
+    assert textfix.clean_text("فصاعدا، ك تب برنامج") == "فصاعدا، كتب برنامج"
+    assert textfix.clean_text("الكلمة ك تب هنا") == "الكلمة كتب هنا"
+    def say(n, ln, bi):
+        les = [l for l in content.level(n)["lessons"] if l["n"] == ln][0]
+        return les["blocks"][bi].get("text") or ""
+
+    assert "سيحدد الحاسوب" in say(17, 1, 10)
+    assert "كان يحدد إذا" in say(17, 1, 12)
+    assert "أود أن أحدث برنامج" in say(16, 3, 3)
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if re.search(r"(?<![\u0621-\u064A])ك\s+تب(?![\u0621-\u064A])", s):
+                bad.append((n, where, s[:80]))
+    assert not bad, f"كلمة متقطعة: {bad[:5]}"
+
+
+def test_quote_not_before_number():
+    """قوس التنصيص القافل مكانه بعد الرقم: «تساوي"100» -> «تساوي 100"»."""
+    def say(n, ln, bi):
+        les = [l for l in content.level(n)["lessons"] if l["n"] == ln][0]
+        return les["blocks"][bi].get("text") or ""
+
+    assert '"الحصول على 100"' in say(5, 2, 11)
+    assert '"إذا كانت قيمة المتغير science تساوي 100"' in say(5, 4, 7)
+    assert '"إذا كان مجموع الفاتورة ≥ 3000"' in say(9, 2, 18)
+    assert '"المتغير count أقل من 10"' in say(10, 2, 33)
+    assert '"min رقم 2"' in say(12, 3, 13)
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if ".lines" in where or ".solution" in where or ".options" in where:
+                continue
+            if QUOTE_BEFORE_NUM.search(s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"تنصيص قبل رقم: {bad[:5]}"
+
+
+def test_no_empty_quote_placeholder():
+    """«على سبيل المثال "":» — تنصيص فاضي قبل النقطتين بيتشال."""
+    def say(n, ln, bi):
+        les = [l for l in content.level(n)["lessons"] if l["n"] == ln][0]
+        return les["blocks"][bi].get("text") or ""
+
+    assert '""' not in say(11, 1, 3)
+    assert "على سبيل المثال: إذا كان" in say(11, 1, 3)
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -599,4 +678,8 @@ if __name__ == "__main__":
     test_ask_fields_clean()
     test_say_gaps_marked()
     test_ask_quote_dot_fixed()
+    test_comma_before_number()
+    test_split_word_repaired()
+    test_quote_not_before_number()
+    test_no_empty_quote_placeholder()
     print("✅ تصحيحات النص شغالة")
