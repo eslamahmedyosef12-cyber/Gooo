@@ -14,7 +14,7 @@ jobs:
           BOT_TOKEN: ${{ secrets.AZHAR_BOT_TOKEN }}
         run: |
           set -eu
-          convert azhar2027/assets/bot-avatar.png -quality 95 /tmp/avatar.jpg
+          cp azhar2027/assets/bot-avatar.jpg /tmp/avatar.jpg
           ls -l /tmp/avatar.jpg
           code=$(curl -s -o /tmp/resp.json -w '%{http_code}' -X POST \
             "https://api.telegram.org/bot${BOT_TOKEN}/setMyProfilePhoto" \
