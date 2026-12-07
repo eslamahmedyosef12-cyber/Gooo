@@ -1,217 +1,219 @@
 {
-  "subjects": [
+ "subjects": [
+  {
+   "id": "feqh",
+   "name": "فقه",
+   "emoji": "📘",
+   "lessons": [
     {
-      "id": "feqh",
-      "name": "فقه",
-      "emoji": "📘",
-      "lessons": [
-        {
-          "id": "feqh-01",
-          "title": "الدرس ١: الوضوء: تعريفه وفرائضه",
-          "pages": "ص ١١–١٣",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1D_X1cLite6AovPBWjozl6WN2cDkQUAiu/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-02",
-          "title": "الدرس ٢: سنن الوضوء ومستحباته",
-          "pages": "ص ١٣–١٦",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1iuCj83Z84dr0paoY7Ve7ajs8zBekfLvF/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-03",
-          "title": "الدرس ٣: نواقض الوضوء",
-          "pages": "ص ١٧–٢١",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1OPVXD3QChg2yF1HIm3ciBxmItMCO02uj/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-04",
-          "title": "الدرس ٤: فصل في الغسل",
-          "pages": "ص ٢٢–٢٥",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1T013WyKtOB9yfzEai2r-X0arkdqjbNCc/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-05",
-          "title": "الدرس ٥: الماء الطهور وأحكام الجنب",
-          "pages": "ص ٢٦ و٢٧",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1l_mjf9pz2Fe-YWylRfHpiwcpc_hifDuN/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-06",
-          "title": "الدرس ٦: المياه التي يجوز بها التطهير",
-          "pages": "ص ٢٨–٣٠",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/15JI-X99tytwu6yrp8fuYJ_1DFlXPoKEl/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-07",
-          "title": "الدرس ٧: جلود الميتة والأسآر",
-          "pages": "ص ٣١–٣٨",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/10hCaT34lq9g4mfcut2FzHJO-NjAiuAFw/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-08",
-          "title": "الدرس ٨: باب التيمم",
-          "pages": "ص ٣٩–٤٧",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1I1iN6pf_9fJ1hZTZO8V6W59Nc55vA1Wm/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-09",
-          "title": "الدرس ٩: المسح على الخفين",
-          "pages": "ص ٤٨–٥٥",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1Lc5gnZLKkwgt4pVFcdKqBNqJ7961zxmE/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-10",
-          "title": "الدرس ١٠: فصل في الاستنجاء",
-          "pages": "ص ٧٤–٧٦",
-          "section": "كتاب الطهارة",
-          "pdf": "https://drive.google.com/file/d/1nTlf0AfQpmVxr-XH5y71OeH3uQQnkwND/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-11",
-          "title": "الدرس ١١: تعريف الصلاة ومواقيتها",
-          "pages": "ص ٧٩–٨٢",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1T67iWgwpJjZpprpckrIxyzDHwg-G3Kz2/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-12",
-          "title": "الدرس ١٢: الأوقات المستحبة والمكروهة",
-          "pages": "ص ٨٣–٨٦",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1VI9GWgoVQK1x8ZijMW6cQbM9RXshfUDh/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-13",
-          "title": "الدرس ١٣: باب الأذان والإقامة",
-          "pages": "ص ٨٧–٩٠",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1BdLNO6-C8Mb6SvHVRAP3sR2YFJ-eF_mT/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-14",
-          "title": "الدرس ١٤: شروط صحة الصلاة",
-          "pages": "ص ٩١ و٩٣–٩٦",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1PpM4cb80XBgZLH1fSkcysOhFVNr2Pxal/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-15",
-          "title": "الدرس ١٥: تكبيرة الإحرام والقراءة",
-          "pages": "ص ٩٧–١٠١",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/162ZApsxfajNRPgmHfAj7uQs3ZwpfAXfS/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-16",
-          "title": "الدرس ١٦: الركوع والسجود والتشهد",
-          "pages": "ص ١٠٢–١٠٧",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1CB5hY0-aDOKKkbh1RwEyCvFOYjXKu3TI/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-17",
-          "title": "الدرس ١٧: القراءة والإمامة",
-          "pages": "ص ١٠٨–١١٢",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1h4mDr0r35f4qujjMswODU4xOqf5XFg3M/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-18",
-          "title": "الدرس ١٨: أحكام متفرقة في الإمامة",
-          "pages": "ص ١١٣–١١٦",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1LHsso8MahI-fddshdipvAFosGZEACdcA/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-19",
-          "title": "الدرس ١٩: باب سجود السهو",
-          "pages": "ص ١٤٦–١٥٠",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1O9M9rnLixWHJ2lIj78aBq3yWlM7UHGdC/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-20",
-          "title": "الدرس ٢٠: باب صلاة الجمعة",
-          "pages": "ص ١٦٦–١٦٩",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/14JqOz5R4f_1DFnid9szzBsmyj0AmM21Q/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-21",
-          "title": "الدرس ٢١: بقية أحكام الجمعة",
-          "pages": "ص ١٧٠–١٧٣",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1Ib-zYR_zURa18RsP-L3ZOiuGsS_A2OMj/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-22",
-          "title": "الدرس ٢٢: باب صلاة العيدين",
-          "pages": "ص ١٧٤–١٧٧",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/14aY-QKMYAkmTOmBMzyiHUlwhtIs9DFy9/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-23",
-          "title": "الدرس ٢٣: تكبير التشريق وصلاة الخوف",
-          "pages": "ص ١٧٨–١٨٣",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1in_5cuS2LwHPIwv_tvmRxhrjWLe61F6g/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-24",
-          "title": "الدرس ٢٤: باب الجنائز",
-          "pages": "ص ١٨٤–١٩٦",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1jt--lzIQmm1ru4SO6O0FBOFm-6bHNzPL/view",
-          "video": ""
-        },
-        {
-          "id": "feqh-25",
-          "title": "الدرس ٢٥: باب الشهيد",
-          "pages": "ص ١٩٧–١٩٩",
-          "section": "كتاب الصلاة",
-          "pdf": "https://drive.google.com/file/d/1feH7lhLrM9trq-3tkvA2lH2XTvaiAgYI/view",
-          "video": ""
-        }
-      ]
+     "id": "feqh-01",
+     "title": "الدرس ١: الوضوء: تعريفه وفرائضه",
+     "pages": "ص ١١–١٣",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1D_X1cLite6AovPBWjozl6WN2cDkQUAiu/view",
+     "video": ""
     },
     {
-      "id": "math",
-      "name": "رياضيات",
-      "emoji": "📐",
-      "lessons": []
+     "id": "feqh-02",
+     "title": "الدرس ٢: سنن الوضوء ومستحباته",
+     "pages": "ص ١٣–١٦",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1iuCj83Z84dr0paoY7Ve7ajs8zBekfLvF/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-03",
+     "title": "الدرس ٣: نواقض الوضوء",
+     "pages": "ص ١٧–٢١",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1OPVXD3QChg2yF1HIm3ciBxmItMCO02uj/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-04",
+     "title": "الدرس ٤: فصل في الغسل",
+     "pages": "ص ٢٢–٢٥",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1T013WyKtOB9yfzEai2r-X0arkdqjbNCc/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-05",
+     "title": "الدرس ٥: الماء الطهور وأحكام الجنب",
+     "pages": "ص ٢٦ و٢٧",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1l_mjf9pz2Fe-YWylRfHpiwcpc_hifDuN/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-06",
+     "title": "الدرس ٦: المياه التي يجوز بها التطهير",
+     "pages": "ص ٢٨–٣٠",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/15JI-X99tytwu6yrp8fuYJ_1DFlXPoKEl/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-07",
+     "title": "الدرس ٧: جلود الميتة والأسآر",
+     "pages": "ص ٣١–٣٨",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/10hCaT34lq9g4mfcut2FzHJO-NjAiuAFw/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-08",
+     "title": "الدرس ٨: باب التيمم",
+     "pages": "ص ٣٩–٤٧",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1I1iN6pf_9fJ1hZTZO8V6W59Nc55vA1Wm/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-09",
+     "title": "الدرس ٩: المسح على الخفين",
+     "pages": "ص ٤٨–٥٥",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1Lc5gnZLKkwgt4pVFcdKqBNqJ7961zxmE/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-10",
+     "title": "الدرس ١٠: فصل في الاستنجاء",
+     "pages": "ص ٧٤–٧٦",
+     "section": "كتاب الطهارة",
+     "pdf": "https://drive.google.com/file/d/1nTlf0AfQpmVxr-XH5y71OeH3uQQnkwND/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-11",
+     "title": "الدرس ١١: تعريف الصلاة ومواقيتها",
+     "pages": "ص ٧٩–٨٢",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1T67iWgwpJjZpprpckrIxyzDHwg-G3Kz2/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-12",
+     "title": "الدرس ١٢: الأوقات المستحبة والمكروهة",
+     "pages": "ص ٨٣–٨٦",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1VI9GWgoVQK1x8ZijMW6cQbM9RXshfUDh/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-13",
+     "title": "الدرس ١٣: باب الأذان والإقامة",
+     "pages": "ص ٨٧–٩٠",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1BdLNO6-C8Mb6SvHVRAP3sR2YFJ-eF_mT/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-14",
+     "title": "الدرس ١٤: شروط صحة الصلاة",
+     "pages": "ص ٩١ و٩٣–٩٦",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1PpM4cb80XBgZLH1fSkcysOhFVNr2Pxal/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-15",
+     "title": "الدرس ١٥: تكبيرة الإحرام والقراءة",
+     "pages": "ص ٩٧–١٠١",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/162ZApsxfajNRPgmHfAj7uQs3ZwpfAXfS/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-16",
+     "title": "الدرس ١٦: الركوع والسجود والتشهد",
+     "pages": "ص ١٠٢–١٠٧",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1CB5hY0-aDOKKkbh1RwEyCvFOYjXKu3TI/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-17",
+     "title": "الدرس ١٧: القراءة والإمامة",
+     "pages": "ص ١٠٨–١١٢",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1h4mDr0r35f4qujjMswODU4xOqf5XFg3M/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-18",
+     "title": "الدرس ١٨: أحكام متفرقة في الإمامة",
+     "pages": "ص ١١٣–١١٦",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1LHsso8MahI-fddshdipvAFosGZEACdcA/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-19",
+     "title": "الدرس ١٩: باب سجود السهو",
+     "pages": "ص ١٤٦–١٥٠",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1O9M9rnLixWHJ2lIj78aBq3yWlM7UHGdC/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-20",
+     "title": "الدرس ٢٠: باب صلاة الجمعة",
+     "pages": "ص ١٦٦–١٦٩",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/14JqOz5R4f_1DFnid9szzBsmyj0AmM21Q/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-21",
+     "title": "الدرس ٢١: بقية أحكام الجمعة",
+     "pages": "ص ١٧٠–١٧٣",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1Ib-zYR_zURa18RsP-L3ZOiuGsS_A2OMj/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-22",
+     "title": "الدرس ٢٢: باب صلاة العيدين",
+     "pages": "ص ١٧٤–١٧٧",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/14aY-QKMYAkmTOmBMzyiHUlwhtIs9DFy9/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-23",
+     "title": "الدرس ٢٣: تكبير التشريق وصلاة الخوف",
+     "pages": "ص ١٧٨–١٨٣",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1in_5cuS2LwHPIwv_tvmRxhrjWLe61F6g/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-24",
+     "title": "الدرس ٢٤: باب الجنائز",
+     "pages": "ص ١٨٤–١٩٦",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1jt--lzIQmm1ru4SO6O0FBOFm-6bHNzPL/view",
+     "video": ""
+    },
+    {
+     "id": "feqh-25",
+     "title": "الدرس ٢٥: باب الشهيد",
+     "pages": "ص ١٩٧–١٩٩",
+     "section": "كتاب الصلاة",
+     "pdf": "https://drive.google.com/file/d/1feH7lhLrM9trq-3tkvA2lH2XTvaiAgYI/view",
+     "video": ""
     }
-  ]
+   ]
+  },
+  {
+   "id": "math",
+   "name": "رياضيات",
+   "emoji": "📐",
+   "lessons": []
+  }
+ ],
+ "exam_date": "2026-12-31",
+ "exam_end": "2027-01-11"
 }

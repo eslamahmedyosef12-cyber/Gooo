@@ -104,6 +104,24 @@ FILE_IDS_PATH = os.path.join(DATA_DIR, "fileids.json")
 FILE_IDS = {}
 FOOTER = "📣 t.me/AzharGoo2027  •  ▶️ youtube.com/@ElMasryGoo"
 POINTS_MIN = 6
+FEATURES = (
+    "المميزات مستنياك 👇\n"
+    "📚 ملزمة كل درس PDF + فيديو شرح\n"
+    "📝 امتحان بعد كل درس بتصحيح فوري\n"
+    "🎴 فلاش كاردز ونوتة أخطاء\n"
+    "📊 تقدمك ونقاطك وستريك يومي ولوحة شرف\n"
+    "⏰ تذكير مذاكرة يومي + جدول مذاكرة\n"
+    "🔎 بحث سريع في كل الدروس"
+)
+BADGES = {
+    "first_exam": "🎖️ أول امتحان",
+    "ten_lessons": "📚 ١٠ دروس",
+    "streak7": "🔥 ستريك ٧ أيام",
+    "invite3": "🤝 دعوة ٣ أصحاب",
+    "week_top": "🏁 بطل الأسبوع",
+}
+_ask_name = {}
+_cards = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -196,7 +214,7 @@ def remember_name(user_id, frm):
     if not name:
         return
     record = user_record(user_id)
-    if record.get("name") != name:
+    if not record.get("name_set") and record.get("name") != name:
         record["name"] = name
         save_progress()
 
@@ -211,6 +229,15 @@ def leaderboard_text(user_id):
             continue
         rows.append((points, int(rec.get("streak") or 0), rec.get("name") or "طالب"))
     rows.sort(key=lambda r: (-r[0], -r[1]))
+    key = week_key()
+    week_rows = []
+    for uid, rec in PROGRESS.items():
+        if not isinstance(rec, dict):
+            continue
+        weekly = rec.get("weekly") or {}
+        if weekly.get("key") == key and int(weekly.get("points") or 0) > 0:
+            week_rows.append((int(weekly["points"]), rec.get("name") or "طالب"))
+    week_rows.sort(reverse=True)
     if not rows:
         return "🏆 لوحة الشرف\n\nفاضية لحد دلوقتي. أول امتحان بـ٦ صح أو أكتر يحطك فيها."
     medals = ["🥇", "🥈", "🥉"]
@@ -219,11 +246,18 @@ def leaderboard_text(user_id):
         rank = medals[i] if i < 3 else "%d." % (i + 1)
         tail = ("  🔥%d" % streak) if streak else ""
         lines.append("%s %s — %d نقطة%s" % (rank, name, points, tail))
+    if week_rows:
+        lines += ["", "🏁 مسابقة الأسبوع (%s):" % key]
+        medals = ["🥇", "🥈", "🥉"]
+        for i, (points, name) in enumerate(week_rows[:5]):
+            lines.append("%s %s — %d" % (medals[i] if i < 3 else "%d." % (i + 1), name, points))
     me = PROGRESS.get(str(user_id)) or {}
     mine = int(me.get("points") or 0)
     if mine:
-        lines += ["", "نقطك: %d • ستريكك: 🔥 %d يوم"
-                  % (mine, int(me.get("streak") or 0))]
+        weekly = me.get("weekly") or {}
+        lines += ["", "نقطك: %d • ستريكك: 🔥 %d يوم" % (mine, int(me.get("streak") or 0))]
+        if weekly.get("key") == key:
+            lines.append("نقط الأسبوع: %d" % int(weekly.get("points") or 0))
     return "\n".join(lines)
 
 
@@ -241,6 +275,8 @@ def record_result(user_id, subject, lesson, score, total):
     }
     if score >= POINTS_MIN:
         record["points"] = int(record.get("points") or 0) + score
+        add_weekly_points(record, score)
+    record["last"] = int(time.time())
     touch_streak(record)
     record["updated"] = int(time.time())
     save_progress()
@@ -446,7 +482,8 @@ def answer_cb(cb_id, text=None):
 def gate_keyboard():
     return {
         "inline_keyboard": [
-            [{"text": "📣 اشترك في القناة", "url": CHANNEL_URL}],
+            [{"text": "📣 اشترك في القناة", "url": CHANNEL_URL},
+             {"text": "📤 شارك القناة", "url": SHARE_URL}],
             [{"text": "✅ تحققت، افتحلي", "callback_data": "check"}],
         ]
     }
@@ -486,10 +523,16 @@ def check_membership(user_id, fresh=False):
 
 
 def show_gate(chat_id, message_id=None, reply_to=None):
+    text = FEATURES + "\n\nالمميزات دي لأعضاء القناة بس. اشترك وبعدين اضغط «✅ تحققت»."
     if message_id:
-        edit(chat_id, message_id, GATE_TEXT, gate_keyboard())
-    else:
-        send(chat_id, GATE_TEXT, gate_keyboard(), reply_to=reply_to)
+        edit(chat_id, message_id, text, gate_keyboard())
+        return
+    photo = os.path.join(ASSETS, "welcome.png")
+    if os.path.exists(photo):
+        resp = send_photo(chat_id, photo, text, gate_keyboard(), cache_key="welcome")
+        if resp and resp.get("ok"):
+            return
+    send(chat_id, text, gate_keyboard(), reply_to=reply_to)
 
 
 def show_gate_error(chat_id, message_id=None, reply_to=None):
@@ -558,19 +601,33 @@ def subjects_keyboard():
         if subject.get("emoji"):
             label = subject["emoji"] + " " + label
         rows.append([{"text": label, "callback_data": "s:" + subject["id"]}])
+    first = SUBJECTS[0]["id"] if SUBJECTS else ""
     rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
-    rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + (SUBJECTS[0]["id"] if SUBJECTS else "")},
-                 {"text": "🏆 لوحة الشرف", "callback_data": "board"}])
-    rows.append([{"text": "📊 تقدمي", "callback_data": "prog"},
-                 {"text": "🔎 بحث", "callback_data": "search"}])
+    rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + first},
+                 {"text": "⏱️ امتحان بوقت", "callback_data": "ext:" + first}])
+    rows.append([{"text": "🏆 لوحة الشرف", "callback_data": "board"},
+                 {"text": "📊 تقدمي", "callback_data": "prog"}])
+    rows.append([{"text": "🎴 فلاش كاردز", "callback_data": "cards:" + first},
+                 {"text": "📕 نوتة الأخطاء", "callback_data": "errors"}])
     rows.append([{"text": "🗓️ عدّاد الامتحان", "callback_data": "count"},
                  {"text": "📅 جدول المذاكرة", "callback_data": "plan"}])
-    rows.append([{"text": "📥 كل الملازم", "callback_data": "allpdf"},
-                 {"text": "🔗 لينكاتي", "callback_data": "links"}])
-    rows.append([{"text": "⏰ تذكير يومي", "callback_data": "rem"},
-                 {"text": "📣 شارك القناة", "url": SHARE_URL}])
+    rows.append([{"text": "➕ المزيد", "callback_data": "more"},
+                 {"text": "⚙️ الإعدادات", "callback_data": "settings"}])
     rows.append([{"text": "📣 قناة المراجعات", "url": CHANNEL_URL}])
     return {"inline_keyboard": rows}
+
+
+def more_keyboard():
+    first = SUBJECTS[0]["id"] if SUBJECTS else ""
+    return {"inline_keyboard": [
+        [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
+         {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
+        [{"text": "📥 كل الملازم", "callback_data": "allpdf"},
+         {"text": "🔎 بحث", "callback_data": "search"}],
+        [{"text": "🔗 لينكاتي", "callback_data": "links"},
+         {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
+        [{"text": "📣 شارك القناة", "url": SHARE_URL},
+         {"text": "🔙 رجوع", "callback_data": "home"}]]}
 
 
 def back_keyboard(target="home"):
@@ -633,6 +690,19 @@ def days_left():
     return (date - datetime.datetime.now(TZ).date()).days
 
 
+def exam_end_date():
+    raw = (CONTENT or {}).get("exam_end")
+    try:
+        return datetime.date.fromisoformat(str(raw)) if raw else None
+    except Exception:
+        return None
+
+
+def week_key():
+    iso = datetime.datetime.now(TZ).isocalendar()
+    return "%d-W%02d" % (iso[0], iso[1])
+
+
 def next_lesson(user_id):
     done = user_record(user_id).get("lessons") or {}
     for subject in SUBJECTS:
@@ -642,18 +712,84 @@ def next_lesson(user_id):
     return None
 
 
+def stats_text():
+    from collections import Counter
+    users = {u: r for u, r in PROGRESS.items() if isinstance(r, dict)}
+    today = datetime.datetime.now(TZ).date()
+    active_today = sum(1 for r in users.values() if r.get("last_day") == today.isoformat())
+    opens = Counter()
+    for r in users.values():
+        for lid, n in (r.get("opens") or {}).items():
+            opens[lid] += int(n or 0)
+    titles = {l["id"]: l.get("title", "") for s in SUBJECTS for l in (s.get("lessons") or [])}
+    lines = ["📈 إحصائيات البوت", "",
+             "👥 المستخدمين: %d" % len(users),
+             "🔥 نشطين النهاردة: %d" % active_today,
+             "🏁 أسبوع المسابقة: %s" % week_key()]
+    top = opens.most_common(3)
+    if top:
+        lines += ["", "أكتر دروس بتتفتح:"]
+        for lid, n in top:
+            lines.append("• %s — %d مرة" % (titles.get(lid, lid), n))
+    recent = sorted(((r.get("last") or 0), (r.get("name") or u)) for u, r in users.items())[-5:][::-1]
+    if recent and recent[0][0]:
+        lines += ["", "آخر نشطين:"]
+        for ts, name in recent:
+            when = datetime.datetime.fromtimestamp(ts, TZ).strftime("%m-%d %H:%M") if ts else "-"
+            lines.append("• %s — %s" % (name, when))
+    return "\n".join(lines)
+
+
+def badges_for(record):
+    out = []
+    done = sum(1 for e in (record.get("lessons") or {}).values() if e.get("done"))
+    if done >= 1:
+        out.append("first_exam")
+    if done >= 10:
+        out.append("ten_lessons")
+    if int(record.get("best_streak") or 0) >= 7:
+        out.append("streak7")
+    if int(record.get("invited") or 0) >= 3:
+        out.append("invite3")
+    return out
+
+
+def grant_badges(record):
+    owned = set(record.get("badges") or [])
+    new = [b for b in badges_for(record) if b not in owned]
+    if new:
+        record["badges"] = sorted(owned | set(new))
+        save_progress()
+    return [BADGES[b] for b in new]
+
+
+def add_weekly_points(record, points):
+    key = week_key()
+    weekly = record.get("weekly") or {}
+    if weekly.get("key") != key:
+        weekly = {"key": key, "points": 0}
+    weekly["points"] = int(weekly.get("points") or 0) + points
+    record["weekly"] = weekly
+
+
 def countdown_text(user_id):
     left = days_left()
     if left is None:
         return ("🗓️ عدّاد الامتحان\n\nمحتاجين تاريخ الامتحان الرسمي عشان العدّاد يشتغل،"
                 " وأول ما يوصل هيتظبط هنا.")
     lines = ["🗓️ عدّاد الامتحان", ""]
+    end = exam_end_date()
     if left > 0:
-        lines.append("فاضل %d يوم على %s" % (left, exam_date().isoformat()))
+        lines.append("فاضل %d يوم على أول امتحان (%s)" % (left, exam_date().isoformat()))
+        if end:
+            lines.append("آخر امتحان: %s" % end.isoformat())
     elif left == 0:
-        lines.append("الامتحان النهاردة! ربنا معاك 🤲")
+        lines.append("امتحاناتك بدأت النهاردة! ربنا معاك 🤲")
+    elif end and (end - datetime.datetime.now(TZ).date()).days >= 0:
+        lines.append("الامتحانات شغالة — فاضل %d يوم على آخر امتحان (%s)"
+                     % ((end - datetime.datetime.now(TZ).date()).days, end.isoformat()))
     else:
-        lines.append("الامتحان كان من %d يوم." % abs(left))
+        lines.append("الامتحانات خلصت، عقبال النتيجة 🎉")
     done = user_record(user_id).get("lessons") or {}
     pending = 0
     for subject in SUBJECTS:
@@ -735,7 +871,7 @@ def send_all_pdfs(chat_id):
         send(chat_id, caption, back_keyboard())
 
 
-def quiz_start_comprehensive(chat_id, user_id, subject):
+def quiz_start_comprehensive(chat_id, user_id, subject, timed=False):
     load_quizzes()
     pool = []
     for lesson in subject.get("lessons") or []:
@@ -747,10 +883,141 @@ def quiz_start_comprehensive(chat_id, user_id, subject):
     random.shuffle(pool)
     questions = pool[:20]
     _quiz_state[user_id] = {"subject": subject["id"], "lesson": "__all__",
-                            "title": "امتحان شامل", "questions": questions,
+                            "title": "امتحان بوقت" if timed else "امتحان شامل",
+                            "questions": questions, "i": 0, "score": 0, "chat": chat_id}
+    if timed:
+        _quiz_state[user_id]["deadline"] = time.time() + 15 * 60
+        send(chat_id, "⏱️ امتحان بوقت: %s\n%d سؤال — عندك ١٥ دقيقة. لما الوقت يخلص الامتحان بيقف لوحده."
+             % (subject.get("name", ""), len(questions)))
+    else:
+        send(chat_id, "📝 امتحان شامل: %s\n%d سؤال عشوائي من كل الدروس، والتصحيح فوري."
+             % (subject.get("name", ""), len(questions)))
+    send_question(chat_id, user_id)
+
+
+def cards_start(chat_id, user_id, subject):
+    load_quizzes()
+    items = []
+    for lesson in (subject or {}).get("lessons") or []:
+        for q in QUIZZES.get(lesson.get("id")) or []:
+            opts = q.get("o") or []
+            a = int(q.get("a", 0))
+            if opts and 0 <= a < len(opts):
+                items.append((q.get("q", ""), opts[a]))
+    if not items:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(items)
+    _cards[user_id] = {"items": items[:15], "i": 0}
+    send_card(chat_id, user_id)
+
+
+def send_card(chat_id, user_id):
+    state = _cards.get(user_id)
+    if not state or state["i"] >= len(state["items"]):
+        _cards.pop(user_id, None)
+        send(chat_id, "خلصت الكروت 🎴",
+             {"inline_keyboard": [[{"text": "🎴 كروت تانية", "callback_data": "cards:feqh"},
+                                   {"text": "🔙 رجوع", "callback_data": "home"}]]})
+        return
+    question, _ = state["items"][state["i"]]
+    send(chat_id, "🎴 كارت %d من %d\n\n%s" % (state["i"] + 1, len(state["items"]), question),
+         {"inline_keyboard": [[{"text": "👁️ اظهر الإجابة", "callback_data": "reveal"}]]})
+
+
+def reveal_card(chat_id, message_id, user_id):
+    state = _cards.get(user_id)
+    if not state:
+        edit(chat_id, message_id, "ابدأ الكروت من جديد من القايمة.", back_keyboard())
+        return
+    question, answer = state["items"][state["i"]]
+    state["i"] += 1
+    edit(chat_id, message_id, "🎴 %s\n\n✅ %s" % (question, answer),
+         {"inline_keyboard": [[{"text": "التالي ➡️", "callback_data": "nextcard"}]]})
+
+
+def errors_text(user_id):
+    record = user_record(user_id)
+    errors = record.get("errors") or []
+    if not errors:
+        return "📕 نوتة الأخطاء\n\nفاضية — مفيش أسئلة غلط فيها. كمل كده 💪"
+    lines = ["📕 نوتة الأخطاء — %d سؤال" % len(errors), ""]
+    for item in errors[-10:]:
+        lines.append("❌ %s" % item.get("q", ""))
+        lines.append("✅ %s" % item.get("answer", ""))
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def errors_keyboard(user_id):
+    record = user_record(user_id)
+    rows = []
+    if record.get("errors"):
+        rows.append([{"text": "📝 اختبرني فيهم", "callback_data": "errquiz"}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+def quiz_start_from_errors(chat_id, user_id):
+    record = user_record(user_id)
+    items = record.get("errors") or []
+    if not items:
+        send(chat_id, "مفيش أخطاء تتدرب عليها 👌")
+        return
+    questions = [{"q": it.get("q", ""), "o": it.get("o") or [], "a": int(it.get("a", 0))}
+                 for it in items if it.get("o")]
+    if not questions:
+        send(chat_id, "مفيش أسئلة كاملة في النوتة.")
+        return
+    random.shuffle(questions)
+    _quiz_state[user_id] = {"subject": (items[0].get("subject") or ""), "lesson": "__errors__",
+                            "title": "تدريب على الأخطاء", "questions": questions[:10],
                             "i": 0, "score": 0, "chat": chat_id}
-    send(chat_id, "📝 امتحان شامل: %s\n%d سؤال عشوائي من كل الدروس، والتصحيح فوري."
-         % (subject.get("name", ""), len(questions)))
+    send(chat_id, "📝 تدريب على أخطائك: %d سؤال" % len(questions[:10]))
+    send_question(chat_id, user_id)
+
+
+def night_plan_text(user_id):
+    record = user_record(user_id)
+    done = record.get("lessons") or {}
+    pool = []
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            entry = done.get(lesson["id"]) or {}
+            if not entry.get("done"):
+                pool.append((int(entry.get("best") or 0), subject, index, lesson))
+    if not pool:
+        return "🌙 خطة ليلة الامتحان\n\nخلّصت كل الدروس 👏 راجع بالامتحان الشامل."
+    pool.sort(key=lambda item: item[0])
+    lines = ["🌙 خطة ليلة الامتحان (٣ أيام)", "",
+             "أهم الدروس اللي محتاجة مراجعة، موزّعة على ٣ أيام:", ""]
+    for day in range(3):
+        chunk = pool[day * 5:(day + 1) * 5]
+        if not chunk:
+            break
+        lines.append("اليوم %d:" % (day + 1))
+        for _, subject, index, lesson in chunk:
+            lines.append("• %s" % (lesson.get("title", "")))
+        lines.append("")
+    lines.append("كل يوم: افتح الدرس → راجع الملزمة → امتحان الدرس → شوف الفيديو.")
+    return "\n".join(lines)
+
+
+def quiz_start_level(chat_id, user_id, subject):
+    load_quizzes()
+    pool = []
+    for lesson in (subject or {}).get("lessons") or []:
+        for q in QUIZZES.get(lesson.get("id")) or []:
+            pool.append(q)
+    if len(pool) < 5:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    questions = pool[:10]
+    _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""), "lesson": "__level__",
+                            "title": "تحديد المستوى", "questions": questions,
+                            "i": 0, "score": 0, "chat": chat_id}
+    send(chat_id, "🎯 تحديد المستوى: ١٠ أسئلة سريعة من المادة كلها.")
     send_question(chat_id, user_id)
 
 
@@ -792,6 +1059,10 @@ def send_lesson(chat_id, subject, index, user_id):
     keyboard = lesson_buttons(subject, lesson, index)
     record = user_record(user_id)
     touch_streak(record)
+    opens = record.get("opens") or {}
+    opens[lesson.get("id", "")] = int(opens.get(lesson.get("id", "")) or 0) + 1
+    record["opens"] = opens
+    record["last"] = int(time.time())
     save_progress()
     cover = os.path.join(ASSETS, "lessons", "%s.png" % lesson.get("id", ""))
     pdf = os.path.join(ASSETS, "pdfs", "%s.pdf" % lesson.get("id", ""))
@@ -844,8 +1115,16 @@ def send_question(chat_id, user_id):
     if index >= len(questions):
         finish_quiz(chat_id, user_id)
         return
+    deadline = state.get("deadline")
+    if deadline and time.time() > deadline:
+        state["expired"] = True
+        finish_quiz(chat_id, user_id)
+        return
     question = questions[index]
     lines = ["سؤال %d من %d" % (index + 1, len(questions)), "", question.get("q", "")]
+    if deadline:
+        left = max(0, int(deadline - time.time()))
+        lines.insert(0, "⏱️ فاضل %d:%02d" % (left // 60, left % 60))
     keyboard = []
     for position, option in enumerate(question.get("o") or []):
         keyboard.append([{"text": option, "callback_data": "a:%d" % position}])
@@ -871,6 +1150,12 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
     else:
         right = options[correct] if correct < len(options) else ""
         answer_cb(cb.get("id"), "❌ الصح: " + right)
+        record = user_record(user_id)
+        errors = [e for e in (record.get("errors") or []) if e.get("q") != question.get("q")]
+        errors.append({"q": question.get("q", ""), "o": options, "a": correct,
+                       "answer": right, "subject": state.get("subject", "")})
+        record["errors"] = errors[-40:]
+        save_progress()
     # close the answered question so the buttons can't be pressed twice
     edit(chat_id, message_id,
          "سؤال %d من %d — %s\n\nإجابتك: %s"
@@ -899,7 +1184,7 @@ def finish_quiz(chat_id, user_id):
         save_progress()
     passed = score >= math.ceil(total * PASS_RATIO)
     lines = [
-        "خلصت الامتحان 🎉",
+        "خلصت الامتحان 🎉" if not state.get("expired") else "خلص الوقت ⏱️",
         "",
         "نتيجتك: %d من %d" % (score, total),
         (("عديت ✅" if lesson is None else "عديت ✅ الدرس اتحسب في تقدمك.") if passed
@@ -907,8 +1192,14 @@ def finish_quiz(chat_id, user_id):
          % math.ceil(total * PASS_RATIO)),
     ]
     record = user_record(user_id)
+    if state.get("lesson") == "__level__":
+        lines.append("مستواك: %s" % ("ممتاز 🎯 ابدأ بالامتحانات الشاملة"
+                                     if score >= 8 else "كويس، ابدأ بأول درس وامشي بالترتيب 📚"))
+    new_badges = grant_badges(record)
     lines += ["", "🏅 نقاطك: %d  •  🔥 ستريكك: %d يوم"
               % (int(record.get("points") or 0), int(record.get("streak") or 0))]
+    if new_badges:
+        lines += ["", "🎖️ شارات جديدة: " + " ".join(new_badges)]
     keyboard = {"inline_keyboard": []}
     if subject and lesson:
         index = lessons.index(lesson)
@@ -1004,6 +1295,26 @@ def reminder_loop():
                 rem["last"] = today
                 save_reminders()
                 print("reminder sent to %s" % uid, flush=True)
+            for uid, record in list(PROGRESS.items()):
+                if not isinstance(record, dict) or not record.get("name_set"):
+                    continue
+                if record.get("nudge") == today:
+                    continue
+                last = record.get("last_day")
+                if not last:
+                    continue
+                try:
+                    gap = (now.date() - datetime.date.fromisoformat(str(last))).days
+                except Exception:
+                    continue
+                if gap >= 2:
+                    send(int(uid), "وحشتني يا %s 👋\nبقالك %d يوم مفتحتش البوت. "
+                         "تعالى نكمل درس واحد بس النهاردة 💪" % (record.get("name") or "", gap),
+                         {"inline_keyboard": [[{"text": "▶️ كمّل من حيث وقفت",
+                                                "callback_data": "resume"}]]})
+                    record["nudge"] = today
+                    save_progress()
+                    print("nudge sent to %s (gap %d)" % (uid, gap), flush=True)
         except Exception as exc:
             print("reminder loop error: %s" % type(exc).__name__, flush=True)
         time.sleep(45)
@@ -1193,8 +1504,20 @@ def do_search(chat_id, message_id, query):
         send(chat_id, text, keyboard)
 
 
-def render_menu(chat_id, message_id=None, reply_to=None):
-    text = with_footer(WELCOME if SUBJECTS else WELCOME + "\n\n" + EMPTY_SUBJECT)
+def welcome_text(user_id):
+    record = PROGRESS.get(str(user_id)) or {}
+    name = (record.get("name") or "").strip()
+    base = WELCOME
+    if name:
+        base = "أهلًا يا %s 👋\n\n" % name + WELCOME
+    if not SUBJECTS:
+        base += "\n\n" + EMPTY_SUBJECT
+    return base
+
+
+def render_menu(chat_id, message_id=None, reply_to=None, user_id=None):
+    text = with_footer(welcome_text(user_id) if user_id else
+                       (WELCOME if SUBJECTS else WELCOME + "\n\n" + EMPTY_SUBJECT))
     keyboard = subjects_keyboard() if SUBJECTS else None
     if message_id:
         edit(chat_id, message_id, text, keyboard)
@@ -1215,7 +1538,16 @@ def open_menu(chat_id, user_id, message_id=None, reply_to=None, fresh=True):
     if not member:
         show_gate(chat_id, message_id, reply_to)
         return
-    render_menu(chat_id, message_id, reply_to)
+    record = user_record(user_id)
+    if not record.get("name_set"):
+        _ask_name[user_id] = time.time()
+        ask_name(chat_id, reply_to=reply_to)
+        return
+    render_menu(chat_id, message_id, reply_to, user_id=user_id)
+
+
+def ask_name(chat_id, reply_to=None):
+    send(chat_id, "آخر حاجة: اسمك إيه؟ اكتبه وأنا هفتكره بعد كده 👇", reply_to=reply_to)
 
 
 def handle_callback(cb):
@@ -1262,6 +1594,57 @@ def handle_callback(cb):
     answer_cb(cb.get("id"))
     if data in ("home", "b:home", ""):
         render_menu(chat_id, message_id)
+        return
+    if data == "more":
+        edit(chat_id, message_id, with_footer("➕ أدوات زيادة:"), more_keyboard())
+        return
+    if data == "settings":
+        record = user_record(user_id)
+        badges = " ".join(BADGES[b] for b in (record.get("badges") or []) if b in BADGES) or "لسه مفيش"
+        invite = ("https://t.me/share/url?url=" +
+                  urllib.parse.quote("https://t.me/AzharGoo2027Bot?start=ref_%s" % user_id, safe="") +
+                  "&text=" + urllib.parse.quote("بوت مراجعات أولى ثانوي أزهر (عام)", safe=""))
+        text = ("⚙️ الإعدادات\n\n👤 الاسم: %s\n🏅 النقاط: %d\n🔥 الستريك: %d يوم\n🎖️ الشارات: %s"
+                % (record.get("name") or "مش متسجل", int(record.get("points") or 0),
+                   int(record.get("streak") or 0), badges))
+        edit(chat_id, message_id, with_footer(text), {"inline_keyboard": [
+            [{"text": "✏️ غيّر اسمي", "callback_data": "rename"}],
+            [{"text": "🤝 اعزم صاحبك", "url": invite}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]})
+        return
+    if data == "rename":
+        _ask_name[user_id] = time.time()
+        edit(chat_id, message_id, "اكتب اسمك الجديد 👇", back_keyboard())
+        return
+    if data.startswith("cards:"):
+        typing(chat_id)
+        cards_start(chat_id, user_id, find_subject(data[6:]))
+        return
+    if data == "reveal":
+        reveal_card(chat_id, message_id, user_id)
+        return
+    if data == "nextcard":
+        send_card(chat_id, user_id)
+        return
+    if data == "errors":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(errors_text(user_id)), errors_keyboard(user_id))
+        return
+    if data == "errquiz":
+        typing(chat_id)
+        quiz_start_from_errors(chat_id, user_id)
+        return
+    if data == "night":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(night_plan_text(user_id)), back_keyboard())
+        return
+    if data.startswith("level:"):
+        typing(chat_id)
+        quiz_start_level(chat_id, user_id, find_subject(data[6:]))
+        return
+    if data.startswith("ext:"):
+        typing(chat_id)
+        quiz_start_comprehensive(chat_id, user_id, find_subject(data[4:]), timed=True)
         return
     if data == "prog":
         typing(chat_id)
@@ -1417,8 +1800,39 @@ def handle_message(msg):
     remember_name(user_id, msg.get("from"))
     text = (msg.get("text") or "").strip()
     command = text.split()[0].lower().split("@")[0] if text else ""
+    if _ask_name.pop(user_id, None) and text and not text.startswith("/"):
+        record = user_record(user_id)
+        name = " ".join(text.split())[:40]
+        if len(name) >= 2:
+            record["name"] = name
+            record["name_set"] = True
+            save_progress()
+            send(chat_id, "تمام يا %s ✅\nمن دلوقتي هفتكرك بالاسم ده، وتقدر تغيّره من «⚙️ الإعدادات»."
+                 % name, reply_to=msg.get("message_id"))
+            render_menu(chat_id, reply_to=msg.get("message_id"), user_id=user_id)
+            return
+    if command in ("/stats", "/admin"):
+        if user_id not in ADMIN_IDS:
+            send(chat_id, "الأمر ده لصاحب القناة بس.", reply_to=msg.get("message_id"))
+            return
+        typing(chat_id)
+        send(chat_id, stats_text(), reply_to=msg.get("message_id"))
+        return
     if command in ("/start", "/menu", "/help", "/channel"):
         print("cmd %s from user %s" % (command, user_id), flush=True)
+        parts = text.split()
+        if len(parts) > 1 and parts[1].startswith("ref_"):
+            try:
+                inviter = int(parts[1][4:])
+            except ValueError:
+                inviter = None
+            record = user_record(user_id)
+            if inviter and inviter != user_id and not record.get("invited_by"):
+                record["invited_by"] = inviter
+                inviter_record = user_record(inviter)
+                inviter_record["invited"] = int(inviter_record.get("invited") or 0) + 1
+                save_progress()
+                print("invite: %s -> %s" % (user_id, inviter), flush=True)
         open_menu(chat_id, user_id, reply_to=msg.get("message_id"))
         return
     if command in ("/notify", "/broadcast"):
