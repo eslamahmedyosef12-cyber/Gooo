@@ -244,7 +244,7 @@ def leaderboard_text(user_id):
     lines = ["🏆 لوحة الشرف — أعلى ١٠", ""]
     for i, (points, streak, name) in enumerate(rows[:10]):
         rank = medals[i] if i < 3 else "%d." % (i + 1)
-        tail = ("  🔥%d" % streak) if streak else ""
+        tail = (" • 🔥 %d" % streak) if streak else ""
         lines.append("%s %s — %d نقطة%s" % (rank, name, points, tail))
     if week_rows:
         lines += ["", "🏁 مسابقة الأسبوع (%s):" % key]
@@ -289,7 +289,7 @@ def progress_text(user_id):
     points = int(record.get("points") or 0)
     streak = int(record.get("streak") or 0)
     if points or streak:
-        lines.append("🏅 نقاطك: %d  •  🔥 ستريكك: %d يوم" % (points, streak))
+        lines.append("🏅 نقاطك: %d • ستريكك: 🔥 %d يوم" % (points, streak))
         lines.append("")
     any_row = False
     for subject in SUBJECTS:
@@ -627,11 +627,15 @@ def more_keyboard():
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
-         {"text": "🔙 رجوع", "callback_data": "home"}]]}
+         {"text": "🔙 رجوع", "callback_data": "home"}],
+        [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}
 
 
 def back_keyboard(target="home"):
-    return {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": target}]]}
+    if target == "home":
+        return {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    return {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"},
+                                 {"text": "🔙 رجوع", "callback_data": target}]]}
 
 
 def lessons_keyboard(subject):
@@ -862,7 +866,7 @@ def all_pdfs_zip():
 def send_all_pdfs(chat_id):
     path = all_pdfs_zip()
     if not path:
-        send(chat_id, "مش قادر أجهّز الملفات دلوقتي، جرب تاني بعد شوية.", back_keyboard())
+        send(chat_id, "حصلت مشكلة، جرب تاني بعد شوية.", back_keyboard())
         return
     total = sum(len(s.get("lessons") or []) for s in SUBJECTS)
     caption = with_footer("📥 كل الملازم\n\n%d ملزمة في ملف واحد (PDF)." % total)
@@ -917,8 +921,8 @@ def send_card(chat_id, user_id):
     if not state or state["i"] >= len(state["items"]):
         _cards.pop(user_id, None)
         send(chat_id, "خلصت الكروت 🎴",
-             {"inline_keyboard": [[{"text": "🎴 كروت تانية", "callback_data": "cards:feqh"},
-                                   {"text": "🔙 رجوع", "callback_data": "home"}]]})
+             {"inline_keyboard": [[{"text": "🎴 كروت تانية", "callback_data": "cards:feqh"}],
+                                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     question, _ = state["items"][state["i"]]
     send(chat_id, "🎴 كارت %d من %d\n\n%s" % (state["i"] + 1, len(state["items"]), question),
@@ -954,7 +958,8 @@ def errors_keyboard(user_id):
     rows = []
     if record.get("errors"):
         rows.append([{"text": "📝 اختبرني فيهم", "callback_data": "errquiz"}])
-    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
+                 {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
 
@@ -1050,7 +1055,8 @@ def lesson_buttons(subject, lesson, index):
                      {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
     else:
         rows.append([{"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
-    rows.append([{"text": "🔙 رجوع", "callback_data": "s:" + subject["id"]}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
+                 {"text": "🔙 رجوع", "callback_data": "s:" + subject["id"]}])
     return {"inline_keyboard": rows}
 
 
@@ -1202,7 +1208,7 @@ def finish_quiz(chat_id, user_id):
         lines.append("مستواك: %s" % ("ممتاز 🎯 ابدأ بالامتحانات الشاملة"
                                      if score >= 8 else "كويس، ابدأ بأول درس وامشي بالترتيب 📚"))
     new_badges = grant_badges(record)
-    lines += ["", "🏅 نقاطك: %d  •  🔥 ستريكك: %d يوم"
+    lines += ["", "🏅 نقاطك: %d • ستريكك: 🔥 %d يوم"
               % (int(record.get("points") or 0), int(record.get("streak") or 0))]
     if new_badges:
         lines += ["", "🎖️ شارات جديدة: " + " ".join(new_badges)]
@@ -1219,6 +1225,7 @@ def finish_quiz(chat_id, user_id):
     keyboard["inline_keyboard"].append(
         [{"text": "🏆 لوحة الشرف", "callback_data": "board"},
          {"text": "📊 تقدمي", "callback_data": "prog"}])
+    keyboard["inline_keyboard"].append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
     typing(chat_id)
     send(chat_id, "\n".join(lines), keyboard)
 
@@ -1264,7 +1271,7 @@ def reminder_keyboard():
             label = subject["emoji"] + " " + label
         rows.append([{"text": label, "callback_data": "rsub:" + subject["id"]}])
     rows.append([{"text": "❌ إلغاء التذكير", "callback_data": "rstop"}])
-    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
 
@@ -1273,12 +1280,12 @@ def hours_keyboard(subject_id):
     for hour in range(14, 24):
         row.append({"text": "%02d:00" % hour,
                     "callback_data": "rhour:%s:%d" % (subject_id, hour)})
-        if len(row) == 4:
+        if len(row) == 2:
             rows.append(row)
             row = []
     if row:
         rows.append(row)
-    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
 
@@ -1501,7 +1508,8 @@ def do_search(chat_id, message_id, query):
     for subject, index, lesson in hits:
         rows.append([{"text": lesson.get("title", ""),
                       "callback_data": "l:%s:%d" % (subject["id"], index)}])
-    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
+                 {"text": "🔙 رجوع", "callback_data": "home"}])
     text = with_footer("نتايج البحث عن «%s» — %d درس:" % (query, len(hits)))
     keyboard = {"inline_keyboard": rows}
     if message_id:
@@ -1576,7 +1584,7 @@ def handle_callback(cb):
             show_gate(chat_id, message_id)
             return
         answer_cb(cb.get("id"), "تمام ✅ اتفضل")
-        render_menu(chat_id, message_id)
+        open_menu(chat_id, user_id, message_id=message_id)
         return
     member, error = check_membership(user_id)
     if error:
@@ -1616,6 +1624,7 @@ def handle_callback(cb):
         edit(chat_id, message_id, with_footer(text), {"inline_keyboard": [
             [{"text": "✏️ غيّر اسمي", "callback_data": "rename"}],
             [{"text": "🤝 اعزم صاحبك", "url": invite}],
+            [{"text": "🏠 الرئيسية", "callback_data": "home"}],
             [{"text": "🔙 رجوع", "callback_data": "home"}]]})
         return
     if data == "rename":
@@ -1695,7 +1704,8 @@ def handle_callback(cb):
                  {"text": LINKS[1][0], "url": LINKS[1][1]}],
                 [{"text": LINKS[2][0], "url": LINKS[2][1]},
                  {"text": LINKS[3][0], "url": LINKS[3][1]}],
-                [{"text": "🔙 رجوع", "callback_data": "home"}]]
+                [{"text": "🏠 الرئيسية", "callback_data": "home"},
+                 {"text": "🔙 رجوع", "callback_data": "home"}]]
         edit(chat_id, message_id,
              with_footer("🔗 لينكاتي\n\nتابعني على كل المنصات 👇"), {"inline_keyboard": rows})
         return
