@@ -12,6 +12,24 @@ jobs:
   db:
     runs-on: ubuntu-latest
     steps:
+      - name: smoke
+        if: ${{ inputs.action == 'smoke' }}
+        env:
+          SBS: ${{ secrets.SB_SERVICE }}
+          BASE: https://dinlporwlqeoyvllhapo.supabase.co
+        run: |
+          set -e
+          H=(-H "apikey: $SBS" -H "Authorization: Bearer $SBS" -H "Content-Type: application/json")
+          echo "--- insert ---"
+          curl -s -X POST "$BASE/rest/v1/azhar_users" "${H[@]}" -H "Prefer: resolution=merge-duplicates,return=representation" \
+            -d '[{"user_id":999001,"name":"smoke","points":7}]' | jq -c '.[0] | {user_id,name,points}'
+          echo "--- read ---"
+          curl -s "$BASE/rest/v1/azhar_users?user_id=eq.999001&select=user_id,name,points" "${H[@]}" | jq -c '.[0]'
+          echo "--- update ---"
+          curl -s -X POST "$BASE/rest/v1/azhar_users" "${H[@]}" -H "Prefer: resolution=merge-duplicates,return=representation" \
+            -d '[{"user_id":999001,"name":"smoke","points":9}]' | jq -c '.[0] | {user_id,points}'
+          echo "--- delete ---"
+          curl -s -o /dev/null -w "delete status: %{http_code}\n" -X DELETE "$BASE/rest/v1/azhar_users?user_id=eq.999001" "${H[@]}"
       - name: probe
         if: ${{ inputs.action == 'probe' }}
         env:
