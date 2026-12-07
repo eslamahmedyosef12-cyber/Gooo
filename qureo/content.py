@@ -121,6 +121,25 @@ def level(n: int) -> dict:
             elif b.get("t") == "media":
                 if b.get("label"):
                     b["label"] = textfix.clean_text(b["label"])
+        # خطوات التمرين اللي الاستخراج سابها في كارت شرح بعده: بترجع للتمرين نفسه،
+        # عشان الطالب ما يشوفش «أنشئ برنامجك كما يلي:» من غير الخطوات.
+        for idx, b in enumerate(blocks):
+            if b.get("t") != "ex":
+                continue
+            nxt = blocks[idx + 1] if idx + 1 < len(blocks) else None
+            if not nxt or nxt.get("t") != "say":
+                continue
+            step = (nxt.get("text") or "").strip()
+            if not step or not (STEP_SAY.match(step) or EX_PHRASE.search(step)):
+                continue
+            after = blocks[idx + 2] if idx + 2 < len(blocks) else None
+            if after and after.get("t") == "code" and after.get("lines"):
+                continue  # السطر ده بيظهر أصلا كتعليق على كارت الكود
+            prompt = list(b.get("prompt") or [])
+            if any(part in prompt for part in STEP_LINE.split(step)):
+                continue
+            prompt.extend(STEP_LINE.split(step))
+            b["prompt"] = prompt
         lesson["blocks"] = [
             b for b in blocks if not (b.get("t") == "say" and _JUNK_SAY.match(b.get("text") or ""))
         ]
@@ -162,6 +181,11 @@ def level(n: int) -> dict:
 # بلوكات "say" اللي فيها قوس قافل لوحده (} أو } }) بقت من بقايا استخراج الـPDF:
 # بتظهر للطالب كصفحة معناها صفر، فبنشيلها وهي بتتحمّل.
 _JUNK_SAY = re.compile(r"^[\s}{)(\[\];,.]*$")
+
+# خطوات تمرين اتسربت لكارت شرح بعده: سطر يبدأ برقم خطوة، أو جملة بتحيل لبرنامج التمرين.
+STEP_SAY = re.compile(r"^\s*[2-9]\s+\S")
+EX_PHRASE = re.compile(r"(?:أنشئ|أدخل|اكتب|عدّل|عدل)\s+برنامجك")
+STEP_LINE = re.compile(r"(?<=\.)\s+(?=[2-9]\s)")
 
 
 @lru_cache(maxsize=1)
