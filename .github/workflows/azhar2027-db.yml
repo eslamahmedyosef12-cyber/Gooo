@@ -1,0 +1,26 @@
+name: azhar2027 db
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: probe | sql
+        default: probe
+      sql:
+        description: SQL text (action=sql)
+        required: false
+jobs:
+  db:
+    runs-on: ubuntu-latest
+    steps:
+      - name: probe
+        if: ${{ inputs.action == 'probe' }}
+        env:
+          SBS: ${{ secrets.SB_SERVICE }}
+          BASE: https://dinlporwlqeoyvllhapo.supabase.co
+        run: |
+          set -e
+          curl -s "$BASE/rest/v1/" -H "apikey: $SBS" -H "Authorization: Bearer $SBS" -o /tmp/openapi.json
+          echo "--- tables ---"
+          jq -r '.paths | keys[] | select(startswith("/") ) | ltrimstr("/") | select(startswith("rpc/")|not)' /tmp/openapi.json | sort | head -80
+          echo "--- rpc ---"
+          jq -r '.paths | keys[] | select(startswith("/rpc/"))' /tmp/openapi.json | sort | head -40
