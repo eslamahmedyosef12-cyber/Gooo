@@ -475,6 +475,21 @@ def test_hint_semicolon_and_dash():
     assert textfix.clean("— تأكد من كتابة الحرف M") == "تأكد من كتابة الحرف M"
 
 
+def test_no_bare_exercise_prompt():
+    """مفيش تمرين نصه «أنشئ برنامجك كما يلي.» لوحده من غير خطوات ولا علامة [...]."""
+    bare = {"أنشئ برنامجك كما يلي.", "أنشئ برنامجك كما يلي"}
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for les in content.level(n)["lessons"]:
+            for bi, b in enumerate(les.get("blocks") or []):
+                if b.get("t") != "ex":
+                    continue
+                pr = b.get("prompt") or []
+                if len(pr) == 1 and pr[0].strip() in bare:
+                    bad.append((n, les["n"], bi))
+    assert not bad, f"تمارين من غير خطوات ولا علامة قطع: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -497,4 +512,5 @@ if __name__ == "__main__":
     test_quote_spacing_not_eaten()
     test_speaker_label_and_quote_trim()
     test_hint_semicolon_and_dash()
+    test_no_bare_exercise_prompt()
     print("✅ تصحيحات النص شغالة")

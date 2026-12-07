@@ -285,7 +285,7 @@ def test_summaries():
                 if b.get("t") != "ex":
                     continue
                 total += 1
-                p = " ".join(b.get("prompt") or [])
+                p = " ".join(b.get("prompt") or []).replace("[...]", "")
                 if ".." in p or _re.search(r"  +", p):
                     broken.append(f"{lv}:{L['n']}:{b.get('n')}")
     check("كل التمارين موجودة (160+)", total >= 160, total)
