@@ -7,6 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import content  # noqa: E402
+import textfix  # noqa: E402
 
 BAD_PAREN = re.compile(r"\(\s*\.?\s*\)\s*[A-Za-z]")
 LEAD_LATIN = re.compile(r"^[A-Za-z]")
@@ -428,6 +429,32 @@ def test_prose_brackets_open_before_close():
     assert not bad, f"قوس مقفول قبل ما يتفتح: {bad[:5]}"
 
 
+def test_incomplete_marker_survives():
+    """الجملة المقطوعة بتفضل معلمة [...] — التنظيف مابياكلهاش."""
+    assert textfix.clean("أنشئ برنامجك كما يلي [...]") == "أنشئ برنامجك كما يلي [...]"
+    assert textfix.clean_text("قيمة number [...]") == "قيمة number [...]"
+    marked = {
+        (4, 1, "q"), (4, 2, "q"), (4, 7, "q"), (5, 3, "q"), (9, 4, "hint"),
+    }
+    for n, qi, field in marked:
+        got = content.level(n)["quiz"][qi].get(field) or ""
+        assert "[...]" in got, f"L{n} quiz{qi}.{field} ناقص علامة القطع: {got!r}"
+
+
+def test_quote_spacing_not_eaten():
+    """المسافة حوالين علامات التنصيص الإنجليزي مابتتشالش."""
+    keep = [
+        'اضغط على "Answer".',
+        'إذا ضغطت على "Run Code" فلن يكون هناك أي مخرجات.',
+        'الأقواس "( )" هو "Math.min" لـ Minimum Boy',
+    ]
+    for s in keep:
+        assert textfix.clean(s) == s, f"اتغيرت: {textfix.clean(s)!r}"
+        assert textfix.clean_text(s) == s, f"اتغيرت (clean_text): {textfix.clean_text(s)!r}"
+    # المسافة اللي جوّه التنصيص لسه بتتشال لما تكون هي التكسير
+    assert textfix.clean('(" المصفوفة ")') == '("المصفوفة")'
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -446,4 +473,6 @@ if __name__ == "__main__":
     test_code_lines_not_reversed()
     test_no_reversed_else_in_prose()
     test_prose_brackets_open_before_close()
+    test_incomplete_marker_survives()
+    test_quote_spacing_not_eaten()
     print("✅ تصحيحات النص شغالة")
