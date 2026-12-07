@@ -4,7 +4,14 @@
    "id": "math1",
    "name": "رياضيات ١ — الجبر وحساب المثلثات",
    "emoji": "📐",
-   "files": [],
+   "files": [
+    {
+     "id": "algebra-review",
+     "title": "مراجعة الجبر وحساب المثلثات — ١٧ صفحة",
+     "pdf": "assets/algebra-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
