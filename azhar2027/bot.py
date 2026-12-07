@@ -133,7 +133,7 @@ def lessons_keyboard(subject):
 def lesson_view(subject, lesson):
     lines = [lesson.get("title") or "درس"]
     if lesson.get("pages"):
-        lines.append("عدد الصفحات: %s" % lesson["pages"])
+        lines.append("الصفحات: %s" % lesson["pages"])
     if subject.get("name"):
         lines.append("المادة: %s" % subject["name"])
     buttons = []
