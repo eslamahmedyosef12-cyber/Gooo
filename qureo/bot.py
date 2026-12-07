@@ -208,6 +208,10 @@ def ask_text(b: dict, reveal=False) -> str:
     return "\n\n".join(x for x in out if x)
 
 
+# بلوك كود فاضل فيه كلمة لوحدها (return لوحدها) = بقايا استخراج، مالوش معنى للطالب
+KEYWORD_ONLY = re.compile(r"^(?:return|break|continue|else|\}|\{)\s*;?$")
+
+
 STORY_RE = re.compile(
     r"سمك|أسماك|صيد|ريكي|مبروك|أمي|أبي|هدية|مصروف|امتحان|العلوم|درجات|يا بطل|هيا بنا|"
     r"لنبدأ|تخيل|هل تعلم|هل تحاول|أليس كذلك|ما رأيك|الطالب|كودي"
@@ -304,6 +308,8 @@ def lesson_cards(lv: int, ls: int):
         if t == "code":
             lines = [x for x in (b.get("lines") or []) if not _arabic_prose(x)]
             if not lines:
+                continue
+            if all(KEYWORD_ONLY.match(x.strip()) for x in lines):
                 continue
             body = "<pre>" + esc("\n".join(lines)) + "</pre>"
             if any(c["text"].endswith(body) for c in cards):

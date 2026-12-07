@@ -18,7 +18,13 @@ def to_num(s):
 
 def texts_of(level_no):
     data = content.level(level_no)
+    for x in data.get("learn") or []:
+        yield (level_no, 0, "level_learn", x)
     for lesson in data["lessons"]:
+        for x in lesson.get("learn") or []:
+            yield (level_no, lesson["n"], "learn", x)
+        if lesson.get("title"):
+            yield (level_no, lesson["n"], "title", lesson["title"])
         for b in lesson["blocks"]:
             t = b.get("t")
             if t == "say":
