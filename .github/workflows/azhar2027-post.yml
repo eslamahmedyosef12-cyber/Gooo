@@ -19,7 +19,7 @@ jobs:
           caption="$(cat "azhar2027/posts/$name.txt")"
           markup="$(cat "azhar2027/posts/$name.json")"
           curl -sS -X POST "https://api.telegram.org/bot$BOT_TOKEN/sendPhoto" \
-            -F "chat_id=@AzharGoo2027" \
+            -F "chat_id=-5966377206" \
             -F "photo=@azhar2027/assets/welcome.png" \
             -F "caption=$caption" \
             -F "reply_markup=$markup" \
