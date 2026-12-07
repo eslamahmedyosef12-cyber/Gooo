@@ -556,11 +556,11 @@ def test_say_gaps_marked():
         les = [l for l in content.level(n)["lessons"] if l["n"] == ln][0]
         return les["blocks"][bi].get("text") or ""
 
-    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12), (3, 2, 12)):
+    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12), (3, 2, 12), (1, 5, 9)):
         assert "[...]" in say(n, ln, bi), (n, ln, bi, say(n, ln, bi))
     assert "لأن [...] غير ضرورية" in say(3, 2, 12)
     # علامة القطع في آخر الجملة المقطوعة، ومفيش كلمة مخترعة بعدها
-    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12)):
+    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12), (1, 5, 9)):
         assert say(n, ln, bi).rstrip().endswith("[...]"), (n, ln, bi)
 
 
@@ -650,6 +650,42 @@ def test_no_empty_quote_placeholder():
     assert "على سبيل المثال: إذا كان" in say(11, 1, 3)
 
 
+BAD_SPLITS = ("المحر ر", "المخر ج", "لنجر بخطوة", "أننص")
+
+
+def test_split_words_repaired():
+    """كلمة اتقسمت بمسافة جوّاها: «المحر ر» / «المخر ج» / «أننص» / «لنجر بخطوة»."""
+    cases = {
+        "في المحر ر متماثلان": "في المحرر متماثلان",
+        "ما المخر ج؟": "ما المخرج؟",
+        "لنجر بخطوة بخطوة!": "لنجرب خطوة بخطوة!",
+        "تأكد من أننص المسألة": "تأكد من أن نص المسألة",
+    }
+    for raw, want in cases.items():
+        got = textfix.clean_text(raw)
+        assert got == want, f"{raw!r} -> {got!r} مش {want!r}"
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            for frag in BAD_SPLITS:
+                if frag in s:
+                    bad.append((n, where, frag))
+    assert not bad, f"كلمات متقطعة: {bad[:5]}"
+
+
+def test_speaker_label_before_number():
+    """«الطالب 9.6: غ» — الرقم والغ اتعكسوا مع تسمية المتكلم."""
+    les = [l for l in content.level(12)["lessons"] if l["n"] == 1][0]
+    t = les["blocks"][9]["text"]
+    assert "الطالب: 9.6 غ" in t and "الطالب: 10.3 غ" in t, t
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if re.search(r"(?:الطالب|كودي)\s+\d", s):
+                bad.append((n, where, s[:80]))
+    assert not bad, f"تسمية متكلم بعد رقم: {bad[:5]}"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -682,4 +718,6 @@ if __name__ == "__main__":
     test_split_word_repaired()
     test_quote_not_before_number()
     test_no_empty_quote_placeholder()
+    test_split_words_repaired()
+    test_speaker_label_before_number()
     print("✅ تصحيحات النص شغالة")
