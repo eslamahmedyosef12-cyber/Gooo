@@ -1,0 +1,16 @@
+{
+  "subjects": [
+    {
+      "id": "feqh",
+      "name": "فقه",
+      "emoji": "📘",
+      "lessons": []
+    },
+    {
+      "id": "math",
+      "name": "رياضيات",
+      "emoji": "📐",
+      "lessons": []
+    }
+  ]
+}

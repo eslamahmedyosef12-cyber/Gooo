@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Reply bot for the Telegram channel «اولي ثانوي مراجعات ازهر-عام 2027».
+"""Menu bot for the Telegram channel «اولي ثانوي مراجعات ازهر-عام 2027».
 
-Behaviour:
-  /start, /help, /channel -> send the channel link
-  any other message       -> confirmation reply
-This bot never posts to the channel; publishing is a manual, approved action.
+Flow:  /start -> subjects -> lessons -> lesson (PDF link + video link)
+Any other message -> confirmation reply.
+Content lives in content.json next to this file, so it can grow without code changes.
+This bot never posts to the channel.
 """
 import json
 import os
@@ -16,60 +16,214 @@ import urllib.request
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 API = "https://api.telegram.org/bot" + TOKEN
 CHANNEL_URL = "https://t.me/AzharGoo2027"
+HERE = os.path.dirname(os.path.abspath(__file__))
+CONTENT_PATH = os.path.join(HERE, "content.json")
 
 WELCOME = (
-    "أهلاً بيك في بوت «مراجعات ازهر Goo» 📚\n\n"
-    "قناة أولى ثانوي أزهر (عام) للعام الدراسي 2026/2027:\n"
-    + CHANNEL_URL + "\n\n"
-    "ابعت أي سؤال أو طلب وهنرد عليك في أقرب وقت."
+    "أهلاً بيك في بوت «مراجعات ازهر Goo» 📚\n"
+    "أولى ثانوي أزهر (عام) — 2026/2027\n\n"
+    "اختار المادة من تحت، وبعدها الدرس، وهتلاقي الملزمة والفيديو.\n\n"
+    "قناة المراجعات: " + CHANNEL_URL
 )
 
 CONFIRM = (
     "وصلتنا رسالتك ✅\n"
     "هنراجعها ونرد عليك في أقرب وقت.\n\n"
-    "وتقدر تتابع القناة من هنا: " + CHANNEL_URL
+    "وللمراجعات: /start\n"
+    "قناة المراجعات: " + CHANNEL_URL
 )
+
+EMPTY_SUBJECT = "محتوى المادة دي لسه بيتجهز، جرب تاني بعد شوية."
+NO_LESSON = "الدرس ده لسه مش جاهز، جرب تاني بعد شوية."
+
+SUBJECTS = []
+
+
+def load_content():
+    global SUBJECTS
+    try:
+        with open(CONTENT_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        SUBJECTS = [s for s in data.get("subjects", []) if s.get("id")]
+        lessons = sum(len(s.get("lessons") or []) for s in SUBJECTS)
+        print("content loaded: %d subjects, %d lessons" % (len(SUBJECTS), lessons), flush=True)
+    except Exception as exc:
+        SUBJECTS = []
+        print("content load failed: %s" % type(exc).__name__, flush=True)
 
 
 def api(method, params=None, timeout=65):
     data = json.dumps(params or {}).encode("utf-8")
     req = urllib.request.Request(
-        API + "/" + method,
-        data=data,
-        headers={"Content-Type": "application/json"},
+        API + "/" + method, data=data, headers={"Content-Type": "application/json"}
     )
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode("utf-8"))
 
 
-def send(chat_id, text, reply_to=None):
-    params = {"chat_id": chat_id, "text": text}
+def call(method, params, what):
+    try:
+        return api(method, params)
+    except urllib.error.HTTPError as exc:
+        print("%s failed: HTTP %s" % (what, exc.code), flush=True)
+    except Exception as exc:
+        print("%s failed: %s" % (what, type(exc).__name__), flush=True)
+    return None
+
+
+def send(chat_id, text, reply_markup=None, reply_to=None):
+    params = {"chat_id": chat_id, "text": text, "disable_web_page_preview": True}
+    if reply_markup:
+        params["reply_markup"] = reply_markup
     if reply_to:
         params["reply_parameters"] = {
             "message_id": reply_to,
             "allow_sending_without_reply": True,
         }
-    try:
-        api("sendMessage", params)
-    except urllib.error.HTTPError as exc:
-        print("sendMessage failed: HTTP %s" % exc.code, flush=True)
-    except Exception as exc:
-        print("sendMessage failed: %s" % type(exc).__name__, flush=True)
+    return call("sendMessage", params, "sendMessage")
 
 
-def handle(update):
-    msg = update.get("message") or update.get("edited_message")
-    if not msg:
+def edit(chat_id, message_id, text, reply_markup=None):
+    params = {"chat_id": chat_id, "message_id": message_id, "text": text,
+              "disable_web_page_preview": True}
+    if reply_markup:
+        params["reply_markup"] = reply_markup
+    if call("editMessageText", params, "editMessageText") is None:
+        send(chat_id, text, reply_markup)
+
+
+def answer_cb(cb_id, text=None):
+    params = {"callback_query_id": cb_id}
+    if text:
+        params["text"] = text
+    call("answerCallbackQuery", params, "answerCallbackQuery")
+
+
+def find_subject(subject_id):
+    for subject in SUBJECTS:
+        if subject.get("id") == subject_id:
+            return subject
+    return None
+
+
+def subjects_keyboard():
+    rows = []
+    for subject in SUBJECTS:
+        label = subject.get("name", "")
+        if subject.get("emoji"):
+            label = subject["emoji"] + " " + label
+        rows.append([{"text": label, "callback_data": "s:" + subject["id"]}])
+    rows.append([{"text": "📣 قناة المراجعات", "url": CHANNEL_URL}])
+    return {"inline_keyboard": rows}
+
+
+def back_keyboard():
+    return {"inline_keyboard": [[{"text": "🔙 المواد", "callback_data": "home"}]]}
+
+
+def lessons_keyboard(subject):
+    rows = []
+    for index, lesson in enumerate(subject.get("lessons") or []):
+        title = lesson.get("title") or ("الدرس %d" % (index + 1))
+        rows.append([{"text": title, "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+def lesson_view(subject, lesson):
+    lines = [lesson.get("title") or "درس"]
+    if lesson.get("pages"):
+        lines.append("عدد الصفحات: %s" % lesson["pages"])
+    if subject.get("name"):
+        lines.append("المادة: %s" % subject["name"])
+    buttons = []
+    if lesson.get("pdf"):
+        buttons.append([{"text": "📄 الملزمة PDF", "url": lesson["pdf"]}])
+    if lesson.get("video"):
+        buttons.append([{"text": "▶️ فيديو الشرح", "url": lesson["video"]}])
+    if not buttons:
+        lines.append("")
+        lines.append(NO_LESSON)
+    buttons.append([{"text": "🔙 الدروس", "callback_data": "s:" + subject["id"]}])
+    return "\n".join(lines), {"inline_keyboard": buttons}
+
+
+def show_menu(chat_id, message_id=None, reply_to=None):
+    if not SUBJECTS:
+        text = WELCOME + "\n\n" + EMPTY_SUBJECT
+        if message_id:
+            edit(chat_id, message_id, text)
+        else:
+            send(chat_id, text, reply_to=reply_to)
         return
+    if message_id:
+        edit(chat_id, message_id, WELCOME, subjects_keyboard())
+    else:
+        send(chat_id, WELCOME, subjects_keyboard(), reply_to=reply_to)
+
+
+def handle_callback(cb):
+    data = (cb.get("data") or "").strip()
+    msg = cb.get("message") or {}
+    chat_id = (msg.get("chat") or {}).get("id")
+    message_id = msg.get("message_id")
+    answer_cb(cb.get("id"))
+    if not chat_id:
+        return
+    if data in ("home", "b:home", ""):
+        show_menu(chat_id, message_id)
+        return
+    if data.startswith("s:"):
+        subject = find_subject(data[2:])
+        if not subject:
+            show_menu(chat_id, message_id)
+            return
+        lessons = subject.get("lessons") or []
+        name = subject.get("name", "")
+        if subject.get("emoji"):
+            name = subject["emoji"] + " " + name
+        if not lessons:
+            edit(chat_id, message_id, name + "\n\n" + EMPTY_SUBJECT, back_keyboard())
+        else:
+            edit(chat_id, message_id, name + "\n\nاختار الدرس:", lessons_keyboard(subject))
+        return
+    if data.startswith("l:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject:
+            show_menu(chat_id, message_id)
+            return
+        try:
+            index = int(parts[2])
+            lesson = (subject.get("lessons") or [])[index]
+        except Exception:
+            edit(chat_id, message_id, NO_LESSON, back_keyboard())
+            return
+        text, keyboard = lesson_view(subject, lesson)
+        edit(chat_id, message_id, text, keyboard)
+        return
+    show_menu(chat_id, message_id)
+
+
+def handle_message(msg):
     chat_id = (msg.get("chat") or {}).get("id")
     if not chat_id:
         return
     text = (msg.get("text") or "").strip()
-    cmd = text.split()[0].lower().split("@")[0] if text else ""
-    if cmd in ("/start", "/help", "/channel"):
-        send(chat_id, WELCOME, msg.get("message_id"))
+    command = text.split()[0].lower().split("@")[0] if text else ""
+    if command in ("/start", "/menu", "/help", "/channel"):
+        show_menu(chat_id, reply_to=msg.get("message_id"))
     else:
-        send(chat_id, CONFIRM, msg.get("message_id"))
+        send(chat_id, CONFIRM, reply_to=msg.get("message_id"))
+
+
+def handle(update):
+    if update.get("callback_query"):
+        handle_callback(update["callback_query"])
+        return
+    msg = update.get("message") or update.get("edited_message")
+    if msg:
+        handle_message(msg)
 
 
 def main():
@@ -82,6 +236,7 @@ def main():
     except Exception as exc:
         print("getMe failed: %s" % type(exc).__name__, flush=True)
         return 1
+    load_content()
     print("polling started", flush=True)
     offset = 0
     backoff = 3
@@ -92,15 +247,15 @@ def main():
                 {
                     "offset": offset,
                     "timeout": 50,
-                    "allowed_updates": ["message", "edited_message"],
+                    "allowed_updates": ["message", "edited_message", "callback_query"],
                 },
                 timeout=65,
             )
             backoff = 3
-            for upd in res.get("result", []):
-                offset = upd["update_id"] + 1
+            for update in res.get("result", []):
+                offset = update["update_id"] + 1
                 try:
-                    handle(upd)
+                    handle(update)
                 except Exception as exc:
                     print("handler error: %s" % type(exc).__name__, flush=True)
         except urllib.error.HTTPError as exc:
