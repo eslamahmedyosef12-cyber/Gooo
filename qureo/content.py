@@ -132,8 +132,9 @@ def level(n: int) -> dict:
             q["q"] = ov["q"]
         if ov.get("options"):
             q["options"] = list(ov["options"])
-        if ov.get("given"):
-            q["given"] = list(ov["given"])
+        if "given" in ov:
+            # قائمة فاضية معناها: مفيش كود معطى (بنمسح بقايا استخراج الـPDF)
+            q["given"] = list(ov["given"] or [])
         if isinstance(ov.get("answer"), int):
             q["answer"] = ov["answer"]
         if ov.get("hint"):
