@@ -16,10 +16,12 @@ jobs:
         run: |
           set -e
           name="${{ inputs.post }}"
+          caption="$(cat "azhar2027/posts/$name.txt")"
+          markup="$(cat "azhar2027/posts/$name.json")"
           curl -sS -X POST "https://api.telegram.org/bot$BOT_TOKEN/sendPhoto" \
             -F "chat_id=@AzharGoo2027" \
             -F "photo=@azhar2027/assets/welcome.png" \
-            -F "caption=<azhar2027/posts/$name.txt" \
-            -F "reply_markup=<azhar2027/posts/$name.json" \
+            -F "caption=$caption" \
+            -F "reply_markup=$markup" \
             -o /tmp/resp.json
           jq -r '"ok: \(.ok) | message_id: \(.result.message_id // "-") | chat: \(.result.chat.username // "-") | error: \(.description // "-")"' /tmp/resp.json
