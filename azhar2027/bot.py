@@ -716,7 +716,7 @@ def more_keyboard():
         [{"text": "🔗 توصيل", "callback_data": "match:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
-        [{"text": "📥 كل الملازم", "callback_data": "allpdf"},
+        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"},
          {"text": "🔎 بحث", "callback_data": "search"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
@@ -733,12 +733,17 @@ def back_keyboard(target="home"):
 
 
 def lessons_keyboard(subject):
+    load_quizzes()
     rows = []
     for index, lesson in enumerate(subject.get("lessons") or []):
         title = lesson.get("title") or ("الدرس %d" % (index + 1))
         rows.append([{"text": title, "callback_data": "l:%s:%d" % (subject["id"], index)}])
-    rows.append([{"text": "📝 امتحان شامل للمادة", "callback_data": "ex:" + subject["id"]},
-                 {"text": "🔙 رجوع", "callback_data": "home"}])
+    has_quiz = any(QUIZZES.get(lesson.get("id")) for lesson in (subject.get("lessons") or []))
+    if has_quiz:
+        rows.append([{"text": "📝 امتحان شامل للمادة", "callback_data": "ex:" + subject["id"]},
+                     {"text": "🔙 رجوع", "callback_data": "home"}])
+    else:
+        rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
 
@@ -1272,10 +1277,13 @@ def lesson_caption(subject, lesson):
     summary = [str(x).strip() for x in (lesson.get("summary") or []) if str(x).strip()]
     if summary:
         lines.append("")
-        lines.append("⚡ ملخص سريع من الملزمة:")
+        lines.append("⚡ أهم النقاط في المراجعة:" if lesson.get("kind") == "review"
+                     else "⚡ ملخص سريع من الملزمة:")
         for item in summary[:5]:
             lines.append("• " + item)
-    if lesson.get("video"):
+    if lesson.get("kind") == "review":
+        lines.append("📥 الملف كامل في الرسالة اللي تحت — نزّله وذاكره")
+    elif lesson.get("video"):
         lines.append("▶️ الفيديو: " + lesson["video"])
     else:
         lines.append("▶️ الفيديو: لسه هينزل قريب")
