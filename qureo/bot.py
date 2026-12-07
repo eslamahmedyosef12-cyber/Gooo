@@ -227,6 +227,17 @@ def _good_point(t: str) -> bool:
     return bool(re.search(r"[A-Za-z]{3,}", t)) or bool(TECH_RE.search(t))
 
 
+def _ask_ok(b: dict) -> bool:
+    """سؤال الدرس بيتعرض لو فيه نص سؤال حقيقي — علامة الاستفهام مش سبب لإخفائه."""
+    q = (b.get("q") or "").strip()
+    if len(q) < 6:
+        return False
+    if not re.search(r"[\u0621-\u064a]", q):
+        return False
+    blob = q + " " + " ".join(b.get("options") or [])
+    return len(blob) >= 12
+
+
 def _arabic_prose(line: str) -> bool:
     """سطر عربي مش كود (اتصنّف كود بالغلط في الاستخراج)."""
     if not re.search(r"[\u0621-\u064a]", line):
@@ -302,8 +313,7 @@ def lesson_cards(lv: int, ls: int):
         elif t == "ex":
             cards.append({"text": ex_text(b), "kind": "ex", "bi": bi})
         elif t == "ask":
-            blob = (b.get("q") or "") + " " + " ".join(b.get("options") or [])
-            if not _good_point(blob):
+            if not _ask_ok(b):
                 continue
             kind = "ask" if b.get("answer", -1) >= 0 else "ask_static"
             cards.append({"text": ask_text(b, reveal=(kind == "ask_static")), "kind": kind, "bi": bi})
