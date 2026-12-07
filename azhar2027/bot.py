@@ -622,6 +622,7 @@ def more_keyboard():
     return {"inline_keyboard": [
         [{"text": "📝 صح/غلط", "callback_data": "tf:" + first},
          {"text": "✍️ أكمل", "callback_data": "fill:" + first}],
+        [{"text": "🔗 توصيل", "callback_data": "match:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
         [{"text": "📥 كل الملازم", "callback_data": "allpdf"},
@@ -1010,6 +1011,75 @@ def night_plan_text(user_id):
     return "\n".join(lines)
 
 
+MATCH_LETTERS = ["أ", "ب", "ج", "د"]
+MATCH_INDEX = {"ا": 0, "أ": 0, "ب": 1, "ج": 2, "د": 3, "a": 0, "b": 1, "c": 2, "d": 3}
+AR_DIGITS = str.maketrans("١٢٣٤", "1234")
+
+
+def quiz_start_match(chat_id, user_id, subject):
+    load_quizzes()
+    pool = []
+    for lesson in (subject or {}).get("lessons") or []:
+        for q in QUIZZES.get(lesson.get("id")) or []:
+            opts = q.get("o") or []
+            a = int(q.get("a", 0))
+            qtext = (q.get("q") or "").strip()
+            if opts and 0 <= a < len(opts) and 12 <= len(qtext) <= 80:
+                pool.append((qtext, opts[a]))
+    random.shuffle(pool)
+    seen, pairs = set(), []
+    for qtext, answer in pool:
+        key = norm(answer)
+        if not key or key in seen:
+            continue
+        seen.add(key)
+        pairs.append((qtext, answer))
+        if len(pairs) == 6:
+            break
+    if len(pairs) < 6:
+        send(chat_id, NO_QUIZ)
+        return
+    rounds = [{"type": "match", "pairs": pairs[i:i + 3], "q": ""} for i in range(0, 6, 3)]
+    _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""), "lesson": "__match__",
+                            "title": "توصيل", "questions": rounds, "i": 0,
+                            "score": 0, "total": len(pairs), "chat": chat_id}
+    send(chat_id, "🔗 توصيل: %d مجموعات، كل مجموعة ٣ أسئلة و٣ إجابات.\n"
+                  "اقرأ الأسئلة، وشوف الحرف اللي جنب الإجابة الصح، وابعتهالي." % len(rounds))
+    send_question(chat_id, user_id)
+
+
+def check_match_answer(chat_id, user_id, text):
+    state = _quiz_state.get(user_id)
+    if not state:
+        return
+    index = state["i"]
+    if index >= len(state["questions"]):
+        finish_quiz(chat_id, user_id)
+        return
+    question = state["questions"][index]
+    pairs = question.get("pairs") or []
+    order = question.get("order") or list(range(len(pairs)))
+    got = {}
+    for match in re.finditer(r"([1-4])\s*[-–—:.]?\s*([أ-يa-dA-D])",
+                             (text or "").translate(AR_DIGITS)):
+        number = int(match.group(1)) - 1
+        letter = MATCH_INDEX.get(match.group(2).lower())
+        if letter is not None and 0 <= number < len(pairs):
+            got[number] = letter
+    correct, lines = 0, []
+    for position, (qtext, answer) in enumerate(pairs):
+        right = order.index(position)
+        if got.get(position) == right:
+            correct += 1
+            lines.append("✅ %d صح" % (position + 1))
+        else:
+            lines.append("❌ %d الصح: %s — %s" % (position + 1, MATCH_LETTERS[right], answer))
+    state["score"] += correct
+    send(chat_id, "\n".join(lines))
+    state["i"] = index + 1
+    send_question(chat_id, user_id)
+
+
 def quiz_start_typed(chat_id, user_id, subject, kind):
     load_quizzes()
     pool = []
@@ -1213,6 +1283,23 @@ def send_question(chat_id, user_id):
     if deadline:
         left = max(0, int(deadline - time.time()))
         lines.insert(0, "⏱️ فاضل %d:%02d" % (left // 60, left % 60))
+    if question.get("type") == "match":
+        pairs = question.get("pairs") or []
+        order = list(range(len(pairs)))
+        random.shuffle(order)
+        question["order"] = order
+        body = ["🔗 وصّل كل سؤال بإجابته:", ""]
+        for position, (qtext, _answer) in enumerate(pairs):
+            body.append("%d) %s" % (position + 1, qtext))
+        body.append("")
+        body.append("الإجابات:")
+        for position, source in enumerate(order):
+            body.append("%s) %s" % (MATCH_LETTERS[position], pairs[source][1]))
+        body.append("")
+        body.append("اكتب كل رقم والحرف اللي جنبه، مثال: 1-ب 2-أ 3-ج")
+        state["await_text"] = True
+        send(chat_id, "\n".join(body))
+        return
     if question.get("type") == "fill":
         state["await_text"] = True
         send(chat_id, "\n".join(lines) + "\n\n✍️ اكتب الإجابة في رسالة.",
@@ -1265,7 +1352,7 @@ def finish_quiz(chat_id, user_id):
     subject = find_subject(state["subject"])
     lessons = (subject or {}).get("lessons") or []
     lesson = next((item for item in lessons if item.get("id") == state["lesson"]), None)
-    total = len(state["questions"])
+    total = state.get("total") or len(state["questions"])
     score = state["score"]
     if subject and lesson:
         record_result(user_id, subject, lesson, score, total)
@@ -1741,11 +1828,19 @@ def handle_callback(cb):
             index = state["i"]
             if index < len(state["questions"]):
                 question = state["questions"][index]
+                if question.get("type") == "match":
+                    answer_cb(cb.get("id"))
+                    check_match_answer(chat_id, user_id, "")
+                    return
                 answer_cb(cb.get("id"), "الصح: " + (question.get("answers") or [""])[0])
                 state["i"] = index + 1
                 send_question(chat_id, user_id)
                 return
         answer_cb(cb.get("id"))
+        return
+    if data.startswith("match:"):
+        typing(chat_id)
+        quiz_start_match(chat_id, user_id, find_subject(data[6:]))
         return
     if data.startswith("tf:"):
         typing(chat_id)
@@ -1921,7 +2016,13 @@ def handle_message(msg):
     quiz_state = _quiz_state.get(user_id)
     if quiz_state and quiz_state.get("await_text") and text and not text.startswith("/"):
         quiz_state["await_text"] = False
-        check_fill_answer(chat_id, user_id, text)
+        index = quiz_state["i"]
+        current = (quiz_state["questions"][index]
+                   if index < len(quiz_state["questions"]) else {})
+        if current.get("type") == "match":
+            check_match_answer(chat_id, user_id, text)
+        else:
+            check_fill_answer(chat_id, user_id, text)
         return
     if _ask_name.pop(user_id, None) and text and not text.startswith("/"):
         record = user_record(user_id)
