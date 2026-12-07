@@ -19,6 +19,25 @@ CHANNEL_URL = "https://t.me/AzharGoo2027"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTENT_PATH = os.path.join(HERE, "content.json")
 
+CHANNEL_ID = "@AzharGoo2027"
+MEMBERSHIP_TTL = 24 * 3600
+MEMBER_STATUSES = ("creator", "administrator", "member")
+_member_cache = {}
+
+GATE_TEXT = (
+    "قبل ما نبدأ 📚\n"
+    "البوت ده تابع لقناة «اولي ثانوي مراجعات ازهر-عام 2027».\n"
+    "اشترك في القناة الأول، وبعدها اضغط «تحققت، افتحلي».\n\n"
+    + CHANNEL_URL
+)
+
+GATE_ERROR = (
+    "التحقق من الاشتراك مش شغال دلوقتي ⚠️\n"
+    "جرب تاني بعد شوية، ولو المشكلة كملت كلم المشرف."
+)
+
+NOT_YET = "لسه مش شايفك مشترك في القناة. اشترك الأول وبعدين اضغط «تحققت، افتحلي»."
+
 WELCOME = (
     "أهلاً بيك في بوت «مراجعات ازهر Goo» 📚\n"
     "أولى ثانوي أزهر (عام) — 2026/2027\n\n"
@@ -106,6 +125,62 @@ def find_subject(subject_id):
     return None
 
 
+def gate_keyboard():
+    return {
+        "inline_keyboard": [
+            [{"text": "📣 اشترك في القناة", "url": CHANNEL_URL}],
+            [{"text": "✅ تحققت، افتحلي", "callback_data": "check"}],
+        ]
+    }
+
+
+def check_membership(user_id, fresh=False):
+    """Return (is_member, error). error is None or "api"."""
+    now = time.time()
+    if not fresh:
+        cached = _member_cache.get(user_id)
+        if cached and now - cached[1] < MEMBERSHIP_TTL:
+            return cached[0], None
+    try:
+        res = api("getChatMember", {"chat_id": CHANNEL_ID, "user_id": user_id}, timeout=20)
+        result = res.get("result") or {}
+        status = result.get("status", "")
+        if status == "restricted":
+            member = bool(result.get("is_member"))
+        else:
+            member = status in MEMBER_STATUSES
+        _member_cache[user_id] = (member, now)
+        return member, None
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", "ignore")
+        except Exception:
+            pass
+        if exc.code == 400 and "user not found" in body.lower():
+            _member_cache[user_id] = (False, now)
+            return False, None
+        print("getChatMember failed: HTTP %s" % exc.code, flush=True)
+        return None, "api"
+    except Exception as exc:
+        print("getChatMember failed: %s" % type(exc).__name__, flush=True)
+        return None, "api"
+
+
+def show_gate(chat_id, message_id=None, reply_to=None):
+    if message_id:
+        edit(chat_id, message_id, GATE_TEXT, gate_keyboard())
+    else:
+        send(chat_id, GATE_TEXT, gate_keyboard(), reply_to=reply_to)
+
+
+def show_gate_error(chat_id, message_id=None, reply_to=None):
+    if message_id:
+        edit(chat_id, message_id, GATE_ERROR, gate_keyboard())
+    else:
+        send(chat_id, GATE_ERROR, gate_keyboard(), reply_to=reply_to)
+
+
 def subjects_keyboard():
     rows = []
     for subject in SUBJECTS:
@@ -148,7 +223,7 @@ def lesson_view(subject, lesson):
     return "\n".join(lines), {"inline_keyboard": buttons}
 
 
-def show_menu(chat_id, message_id=None, reply_to=None):
+def render_menu(chat_id, message_id=None, reply_to=None):
     if not SUBJECTS:
         text = WELCOME + "\n\n" + EMPTY_SUBJECT
         if message_id:
@@ -162,21 +237,55 @@ def show_menu(chat_id, message_id=None, reply_to=None):
         send(chat_id, WELCOME, subjects_keyboard(), reply_to=reply_to)
 
 
+def open_menu(chat_id, user_id, message_id=None, reply_to=None, fresh=True):
+    """Check channel membership first, then show the menu."""
+    member, error = check_membership(user_id, fresh=fresh)
+    if error:
+        show_gate_error(chat_id, message_id, reply_to)
+        return
+    if not member:
+        show_gate(chat_id, message_id, reply_to)
+        return
+    render_menu(chat_id, message_id, reply_to)
+
+
 def handle_callback(cb):
     data = (cb.get("data") or "").strip()
     msg = cb.get("message") or {}
     chat_id = (msg.get("chat") or {}).get("id")
     message_id = msg.get("message_id")
-    answer_cb(cb.get("id"))
+    user_id = (cb.get("from") or {}).get("id")
     if not chat_id:
+        answer_cb(cb.get("id"))
+        return
+    if data == "check":
+        member, error = check_membership(user_id, fresh=True)
+        if error:
+            answer_cb(cb.get("id"), "مشكلة مؤقتة في التحقق")
+            show_gate_error(chat_id, message_id)
+            return
+        if not member:
+            answer_cb(cb.get("id"), NOT_YET)
+            show_gate(chat_id, message_id)
+            return
+        answer_cb(cb.get("id"), "تمام ✅ اتفضل")
+        render_menu(chat_id, message_id)
+        return
+    answer_cb(cb.get("id"))
+    member, error = check_membership(user_id)
+    if error:
+        show_gate_error(chat_id, message_id)
+        return
+    if not member:
+        show_gate(chat_id, message_id)
         return
     if data in ("home", "b:home", ""):
-        show_menu(chat_id, message_id)
+        render_menu(chat_id, message_id)
         return
     if data.startswith("s:"):
         subject = find_subject(data[2:])
         if not subject:
-            show_menu(chat_id, message_id)
+            render_menu(chat_id, message_id)
             return
         lessons = subject.get("lessons") or []
         name = subject.get("name", "")
@@ -191,7 +300,7 @@ def handle_callback(cb):
         parts = data.split(":")
         subject = find_subject(parts[1]) if len(parts) > 2 else None
         if not subject:
-            show_menu(chat_id, message_id)
+            render_menu(chat_id, message_id)
             return
         try:
             index = int(parts[2])
@@ -202,19 +311,27 @@ def handle_callback(cb):
         text, keyboard = lesson_view(subject, lesson)
         edit(chat_id, message_id, text, keyboard)
         return
-    show_menu(chat_id, message_id)
+    render_menu(chat_id, message_id)
 
 
 def handle_message(msg):
     chat_id = (msg.get("chat") or {}).get("id")
     if not chat_id:
         return
+    user_id = (msg.get("from") or {}).get("id")
     text = (msg.get("text") or "").strip()
     command = text.split()[0].lower().split("@")[0] if text else ""
     if command in ("/start", "/menu", "/help", "/channel"):
-        show_menu(chat_id, reply_to=msg.get("message_id"))
-    else:
-        send(chat_id, CONFIRM, reply_to=msg.get("message_id"))
+        open_menu(chat_id, user_id, reply_to=msg.get("message_id"))
+        return
+    member, error = check_membership(user_id)
+    if error:
+        show_gate_error(chat_id, reply_to=msg.get("message_id"))
+        return
+    if not member:
+        show_gate(chat_id, reply_to=msg.get("message_id"))
+        return
+    send(chat_id, CONFIRM, reply_to=msg.get("message_id"))
 
 
 def handle(update):
@@ -236,6 +353,14 @@ def main():
     except Exception as exc:
         print("getMe failed: %s" % type(exc).__name__, flush=True)
         return 1
+    try:
+        res = api("getChatMember", {"chat_id": CHANNEL_ID, "user_id": me.get("id")}, timeout=20)
+        status = (res.get("result") or {}).get("status", "")
+        print("channel admin status: %s" % status, flush=True)
+        if status not in ("administrator", "creator"):
+            print("WARNING: bot is not admin of %s, membership checks will fail" % CHANNEL_ID, flush=True)
+    except Exception as exc:
+        print("channel admin check failed: %s" % type(exc).__name__, flush=True)
     load_content()
     print("polling started", flush=True)
     offset = 0
