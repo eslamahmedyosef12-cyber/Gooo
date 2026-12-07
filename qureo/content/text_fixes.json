@@ -785,6 +785,8 @@
   "14:1:24": ["function split3(total) {", "let result = total / 3;", "return result;", "}"]
  },
  "ex_sol": {
-  "14:1:20": ["console.log(Math.random());"]
+  "14:1:20": ["console.log(Math.random());"],
+  "13:3:15": ["console.log(Math.random());"],
+  "13:4:7": ["console.log(Math.random());"]
  }
 }

@@ -19,8 +19,28 @@ def test_split3_returns_inside_function():
 
 def test_random_solution_is_callable():
     blocks = content.level(14)["lessons"][0]["blocks"]
-    sol = blocks[20]["solution"]
-    assert sol == ["console.log(Math.random());"], sol
+    assert blocks[20]["solution"] == ["console.log(Math.random());"]
+    for lv, ls, bi in ((13, 3, 15), (13, 4, 7)):
+        sol = content.level(lv)["lessons"][ls - 1]["blocks"][bi]["solution"]
+        assert sol == ["console.log(Math.random());"], (lv, ls, bi, sol)
+
+
+def test_no_solution_line_starts_with_paren():
+    """قوس في أول السطر = الـPDF قلب ترتيب الأقواس."""
+    pat = re.compile(r"^\s*\(\s*[A-Za-z_]")
+    bad = []
+    for lv in range(1, content.levels_count() + 1):
+        for lesson in content.level(lv)["lessons"]:
+            for b in lesson["blocks"]:
+                for line in (b.get("solution") or []) + (b.get("lines") or []):
+                    if pat.match(line):
+                        bad.append((lv, lesson["n"], line))
+        for q in content.level(lv).get("quiz") or []:
+            if q.get("t") == "code":
+                for line in q.get("answer") or []:
+                    if pat.match(line):
+                        bad.append((lv, 0, line))
+    assert not bad, bad[:5]
 
 
 def test_no_lone_keyword_code_card():
@@ -44,6 +64,7 @@ def test_stray_return_block_still_in_data_but_not_shown():
 if __name__ == "__main__":
     test_split3_returns_inside_function()
     test_random_solution_is_callable()
+    test_no_solution_line_starts_with_paren()
     test_no_lone_keyword_code_card()
     test_stray_return_block_still_in_data_but_not_shown()
     print("✅ إصلاحات الكود المقلوب شغالة")
