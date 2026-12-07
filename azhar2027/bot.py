@@ -12,6 +12,7 @@ import datetime
 import json
 import math
 import os
+import random
 import re
 import sys
 import threading
@@ -19,6 +20,7 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 
 try:
     from zoneinfo import ZoneInfo
@@ -64,21 +66,20 @@ NOT_YET = "لسه مش شايفك مشترك في القناة. اشترك ال�
 WELCOME = (
     "أهلاً بيك في بوت «مراجعات ازهر Goo» 📚\n"
     "أولى ثانوي أزهر (عام) — 2026/2027\n\n"
-    "اختار المادة، وبعدها الدرس: ملزمة + فيديو + امتحان سريع.\n\n"
-    "قناة المراجعات: " + CHANNEL_URL
+    "اختار المادة، وبعدها الدرس: ملزمة + فيديو + امتحان سريع."
 )
 
 CONFIRM = (
     "وصلتنا رسالتك ✅\n"
     "هنراجعها ونرد عليك في أقرب وقت.\n\n"
-    "وللمراجعات: /start\n"
-    "قناة المراجعات: " + CHANNEL_URL
+    "وللمراجعات: /start"
 )
 
 EMPTY_SUBJECT = "محتوى المادة دي لسه بيتجهز، جرب تاني بعد شوية."
 NO_LESSON = "الدرس ده لسه مش جاهز، جرب تاني بعد شوية."
 NO_QUIZ = "امتحان الدرس ده لسه بيتجهز."
 
+CONTENT = {}
 SUBJECTS = []
 QUIZZES = {}
 QUIZ_MTIME = [0.0]
@@ -90,13 +91,28 @@ _await = {}
 ADMIN_IDS = {int(x) for x in (os.environ.get("ADMIN_IDS") or "").replace(" ", "").split(",")
              if x.isdigit()}
 
+LINKS = [
+    ("▶️ يوتيوب", "https://www.youtube.com/@ElMasryGoo"),
+    ("📘 فيسبوك", "https://www.facebook.com/profile.php?id=61597513671526"),
+    ("💬 واتساب", "https://wa.me/201144864084"),
+    ("📣 القناة", CHANNEL_URL),
+]
+YOUTUBE_HANDLE = "ElMasryGoo"
+ASSETS = os.path.join(HERE, "assets")
+RSS_PATH = os.path.join(DATA_DIR, "youtube.json")
+FILE_IDS_PATH = os.path.join(DATA_DIR, "fileids.json")
+FILE_IDS = {}
+FOOTER = "📣 t.me/AzharGoo2027  •  ▶️ youtube.com/@ElMasryGoo"
+POINTS_MIN = 6
+
 
 # ---------------------------------------------------------------- data loading
 def load_content():
-    global SUBJECTS
+    global SUBJECTS, CONTENT
     try:
         with open(CONTENT_PATH, encoding="utf-8") as fh:
             data = json.load(fh)
+        CONTENT = data if isinstance(data, dict) else {}
         SUBJECTS = [s for s in data.get("subjects", []) if s.get("id")]
         lessons = sum(len(s.get("lessons") or []) for s in SUBJECTS)
         print("content loaded: %d subjects, %d lessons" % (len(SUBJECTS), lessons), flush=True)
@@ -153,6 +169,64 @@ def user_record(user_id):
     return record
 
 
+def touch_streak(record):
+    today = datetime.datetime.now(TZ).date()
+    last = record.get("last_day")
+    streak = int(record.get("streak") or 0)
+    if last == today.isoformat():
+        pass
+    elif last:
+        try:
+            prev = datetime.date.fromisoformat(str(last))
+        except Exception:
+            prev = None
+        streak = streak + 1 if prev and (today - prev).days == 1 else 1
+    else:
+        streak = 1
+    record["last_day"] = today.isoformat()
+    record["streak"] = streak
+    record["best_streak"] = max(int(record.get("best_streak") or 0), streak)
+    return streak
+
+
+def remember_name(user_id, frm):
+    if not isinstance(frm, dict):
+        return
+    name = (frm.get("first_name") or "").strip()
+    if not name:
+        return
+    record = user_record(user_id)
+    if record.get("name") != name:
+        record["name"] = name
+        save_progress()
+
+
+def leaderboard_text(user_id):
+    rows = []
+    for uid, rec in PROGRESS.items():
+        if not isinstance(rec, dict):
+            continue
+        points = int(rec.get("points") or 0)
+        if points <= 0:
+            continue
+        rows.append((points, int(rec.get("streak") or 0), rec.get("name") or "طالب"))
+    rows.sort(key=lambda r: (-r[0], -r[1]))
+    if not rows:
+        return "🏆 لوحة الشرف\n\nفاضية لحد دلوقتي. أول امتحان بـ٦ صح أو أكتر يحطك فيها."
+    medals = ["🥇", "🥈", "🥉"]
+    lines = ["🏆 لوحة الشرف — أعلى ١٠", ""]
+    for i, (points, streak, name) in enumerate(rows[:10]):
+        rank = medals[i] if i < 3 else "%d." % (i + 1)
+        tail = ("  🔥%d" % streak) if streak else ""
+        lines.append("%s %s — %d نقطة%s" % (rank, name, points, tail))
+    me = PROGRESS.get(str(user_id)) or {}
+    mine = int(me.get("points") or 0)
+    if mine:
+        lines += ["", "نقطك: %d • ستريكك: 🔥 %d يوم"
+                  % (mine, int(me.get("streak") or 0))]
+    return "\n".join(lines)
+
+
 def record_result(user_id, subject, lesson, score, total):
     record = user_record(user_id)
     entry = record["lessons"].get(lesson["id"]) or {}
@@ -165,6 +239,9 @@ def record_result(user_id, subject, lesson, score, total):
         "done": best >= math.ceil(total * PASS_RATIO),
         "ts": int(time.time()),
     }
+    if score >= POINTS_MIN:
+        record["points"] = int(record.get("points") or 0) + score
+    touch_streak(record)
     record["updated"] = int(time.time())
     save_progress()
 
@@ -173,6 +250,11 @@ def progress_text(user_id):
     record = user_record(user_id)
     lessons_done = record.get("lessons", {})
     lines = ["📊 تقدمك:"]
+    points = int(record.get("points") or 0)
+    streak = int(record.get("streak") or 0)
+    if points or streak:
+        lines.append("🏅 نقاطك: %d  •  🔥 ستريكك: %d يوم" % (points, streak))
+        lines.append("")
     any_row = False
     for subject in SUBJECTS:
         lessons = subject.get("lessons") or []
@@ -221,6 +303,115 @@ def call(method, params, what):
     except Exception as exc:
         print("%s failed: %s" % (what, type(exc).__name__), flush=True)
     return None
+
+
+def with_footer(text):
+    return text + "\n\n" + FOOTER
+
+
+def typing(chat_id):
+    call("sendChatAction", {"chat_id": chat_id, "action": "typing"}, "sendChatAction")
+
+
+def load_file_ids():
+    global FILE_IDS
+    try:
+        with open(FILE_IDS_PATH, encoding="utf-8") as fh:
+            FILE_IDS = json.load(fh)
+        print("file ids loaded: %d" % len(FILE_IDS), flush=True)
+    except Exception:
+        FILE_IDS = {}
+        print("file ids: starting empty", flush=True)
+
+
+def save_file_ids():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = FILE_IDS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(FILE_IDS, fh, ensure_ascii=False)
+        os.replace(tmp, FILE_IDS_PATH)
+    except Exception as exc:
+        print("fileids save failed: %s" % type(exc).__name__, flush=True)
+
+
+def _multipart(fields, files):
+    boundary = "----azhar%s" % int(time.time() * 1000)
+    body = []
+    for key, value in fields.items():
+        if isinstance(value, (dict, list)):
+            value = json.dumps(value, ensure_ascii=False)
+        body.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n"
+                     % (boundary, key, value)).encode("utf-8"))
+    for key, (filename, payload) in files.items():
+        body.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\n"
+                     "Content-Type: application/octet-stream\r\n\r\n"
+                     % (boundary, key, filename)).encode("utf-8"))
+        body.append(payload)
+        body.append(b"\r\n")
+    body.append(("--%s--\r\n" % boundary).encode("utf-8"))
+    return b"".join(body), "multipart/form-data; boundary=" + boundary
+
+
+def upload(method, fields, files, what):
+    payload, ctype = _multipart(fields, files)
+    req = urllib.request.Request(API + "/" + method, data=payload,
+                                 headers={"Content-Type": ctype})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        print("%s failed: HTTP %s" % (what, exc.code), flush=True)
+    except Exception as exc:
+        print("%s failed: %s" % (what, type(exc).__name__), flush=True)
+    return None
+
+
+def send_photo(chat_id, path, caption, reply_markup=None, cache_key=None):
+    fields = {"chat_id": chat_id, "caption": caption}
+    if reply_markup:
+        fields["reply_markup"] = reply_markup
+    fid = FILE_IDS.get(cache_key) if cache_key else None
+    if fid:
+        fields["photo"] = fid
+        resp = call("sendPhoto", fields, "sendPhoto")
+        if resp and resp.get("ok"):
+            return resp
+        fields.pop("photo", None)
+    if not path or not os.path.exists(path):
+        return None
+    try:
+        with open(path, "rb") as fh:
+            data = fh.read()
+    except Exception:
+        return None
+    resp = upload("sendPhoto", fields, {"photo": (os.path.basename(path), data)}, "sendPhoto")
+    if resp and resp.get("ok") and cache_key:
+        try:
+            FILE_IDS[cache_key] = resp["result"]["photo"][-1]["file_id"]
+            save_file_ids()
+        except Exception:
+            pass
+    return resp
+
+
+def send_document(chat_id, path, caption, reply_markup=None, thumb_path=None):
+    fields = {"chat_id": chat_id, "caption": caption}
+    if reply_markup:
+        fields["reply_markup"] = reply_markup
+    try:
+        with open(path, "rb") as fh:
+            payload = fh.read()
+    except Exception:
+        return None
+    files = {"document": (os.path.basename(path), payload)}
+    if thumb_path and os.path.exists(thumb_path):
+        try:
+            with open(thumb_path, "rb") as fh:
+                files["thumbnail"] = (os.path.basename(thumb_path), fh.read())
+        except Exception:
+            pass
+    return upload("sendDocument", fields, files, "sendDocument")
 
 
 def send(chat_id, text, reply_markup=None, reply_to=None):
@@ -367,16 +558,23 @@ def subjects_keyboard():
         if subject.get("emoji"):
             label = subject["emoji"] + " " + label
         rows.append([{"text": label, "callback_data": "s:" + subject["id"]}])
-    rows.append([{"text": "🔎 بحث", "callback_data": "search"},
-                 {"text": "📊 تقدمي", "callback_data": "prog"}])
+    rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
+    rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + (SUBJECTS[0]["id"] if SUBJECTS else "")},
+                 {"text": "🏆 لوحة الشرف", "callback_data": "board"}])
+    rows.append([{"text": "📊 تقدمي", "callback_data": "prog"},
+                 {"text": "🔎 بحث", "callback_data": "search"}])
+    rows.append([{"text": "🗓️ عدّاد الامتحان", "callback_data": "count"},
+                 {"text": "📅 جدول المذاكرة", "callback_data": "plan"}])
+    rows.append([{"text": "📥 كل الملازم", "callback_data": "allpdf"},
+                 {"text": "🔗 لينكاتي", "callback_data": "links"}])
     rows.append([{"text": "⏰ تذكير يومي", "callback_data": "rem"},
                  {"text": "📣 شارك القناة", "url": SHARE_URL}])
     rows.append([{"text": "📣 قناة المراجعات", "url": CHANNEL_URL}])
     return {"inline_keyboard": rows}
 
 
-def back_keyboard():
-    return {"inline_keyboard": [[{"text": "🔙 المواد", "callback_data": "home"}]]}
+def back_keyboard(target="home"):
+    return {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": target}]]}
 
 
 def lessons_keyboard(subject):
@@ -384,7 +582,8 @@ def lessons_keyboard(subject):
     for index, lesson in enumerate(subject.get("lessons") or []):
         title = lesson.get("title") or ("الدرس %d" % (index + 1))
         rows.append([{"text": title, "callback_data": "l:%s:%d" % (subject["id"], index)}])
-    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    rows.append([{"text": "📝 امتحان شامل للمادة", "callback_data": "ex:" + subject["id"]},
+                 {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
 
@@ -415,6 +614,199 @@ def lesson_view(subject, lesson):
     if index is not None:
         buttons.append([{"text": "🔙 الدروس", "callback_data": "s:" + subject["id"]}])
     return "\n".join(lines), {"inline_keyboard": buttons}
+
+
+def exam_date():
+    raw = (CONTENT or {}).get("exam_date")
+    if not raw:
+        return None
+    try:
+        return datetime.date.fromisoformat(str(raw))
+    except Exception:
+        return None
+
+
+def days_left():
+    date = exam_date()
+    if not date:
+        return None
+    return (date - datetime.datetime.now(TZ).date()).days
+
+
+def next_lesson(user_id):
+    done = user_record(user_id).get("lessons") or {}
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            if not (done.get(lesson["id"]) or {}).get("done"):
+                return subject, index, lesson
+    return None
+
+
+def countdown_text(user_id):
+    left = days_left()
+    if left is None:
+        return ("🗓️ عدّاد الامتحان\n\nمحتاجين تاريخ الامتحان الرسمي عشان العدّاد يشتغل،"
+                " وأول ما يوصل هيتظبط هنا.")
+    lines = ["🗓️ عدّاد الامتحان", ""]
+    if left > 0:
+        lines.append("فاضل %d يوم على %s" % (left, exam_date().isoformat()))
+    elif left == 0:
+        lines.append("الامتحان النهاردة! ربنا معاك 🤲")
+    else:
+        lines.append("الامتحان كان من %d يوم." % abs(left))
+    done = user_record(user_id).get("lessons") or {}
+    pending = 0
+    for subject in SUBJECTS:
+        rest = [l for l in (subject.get("lessons") or [])
+                if not (done.get(l["id"]) or {}).get("done")]
+        if rest:
+            lines.append("• %s: فاضل %d درس" % (subject.get("name", ""), len(rest)))
+        pending += len(rest)
+    if left > 0 and pending:
+        lines += ["", "عشان تخلص كل حاجة: %d درس على %d يوم — يعني %.1f درس كل يوم."
+                  % (pending, left, pending / float(left))]
+    elif pending == 0:
+        lines += ["", "خلصت كل الدروس 👏"]
+    return "\n".join(lines)
+
+
+def schedule_text(user_id, days_limit=12):
+    today = datetime.datetime.now(TZ).date()
+    end = exam_date() or datetime.date(today.year, 12, 31)
+    total_days = max(1, (end - today).days + 1)
+    done = user_record(user_id).get("lessons") or {}
+    pending = []
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            if not (done.get(lesson["id"]) or {}).get("done"):
+                pending.append(lesson)
+    if not pending:
+        return "📅 جدول المذاكرة\n\nخلّصت كل الدروس 👏 راجع بالامتحان الشامل."
+    per_day = max(1, int(math.ceil(len(pending) / float(total_days))))
+    lines = ["📅 جدول المذاكرة", "",
+             "من النهاردة لحد %s: %d درس على %d يوم (%.0f في اليوم)."
+             % (end.isoformat(), len(pending), total_days, per_day), ""]
+    idx = 0
+    for offset in range(min(days_limit, total_days)):
+        day = today + datetime.timedelta(days=offset)
+        chunk = pending[idx:idx + per_day]
+        if not chunk:
+            break
+        idx += per_day
+        label = "النهاردة" if offset == 0 else day.strftime("%Y-%m-%d")
+        names = " + ".join((l.get("title") or "").split(":", 1)[-1].strip() for l in chunk)
+        lines.append("%s: %s" % (label, names))
+    if idx < len(pending):
+        lines.append("... وفاضل %d درس بعد كده." % (len(pending) - idx))
+    return "\n".join(lines)
+
+
+def all_pdfs_zip():
+    import zipfile
+    zip_path = os.path.join("/tmp", "azhar-melazem-all.zip")
+    pdf_dir = os.path.join(ASSETS, "pdfs")
+    try:
+        if os.path.exists(zip_path) and os.path.getmtime(zip_path) >= os.path.getmtime(pdf_dir):
+            return zip_path
+    except Exception:
+        pass
+    try:
+        with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as zf:
+            for subject in SUBJECTS:
+                for lesson in subject.get("lessons") or []:
+                    path = os.path.join(pdf_dir, "%s.pdf" % lesson.get("id"))
+                    if os.path.exists(path):
+                        zf.write(path, "azhar2027-%s.pdf" % lesson.get("id"))
+        return zip_path
+    except Exception as exc:
+        print("zip failed: %s" % type(exc).__name__, flush=True)
+    return None
+
+
+def send_all_pdfs(chat_id):
+    path = all_pdfs_zip()
+    if not path:
+        send(chat_id, "مش قادر أجهّز الملفات دلوقتي، جرب تاني بعد شوية.", back_keyboard())
+        return
+    total = sum(len(s.get("lessons") or []) for s in SUBJECTS)
+    caption = with_footer("📥 كل الملازم\n\n%d ملزمة في ملف واحد (PDF)." % total)
+    resp = send_document(chat_id, path, caption, back_keyboard())
+    if not (resp and resp.get("ok")):
+        send(chat_id, caption, back_keyboard())
+
+
+def quiz_start_comprehensive(chat_id, user_id, subject):
+    load_quizzes()
+    pool = []
+    for lesson in subject.get("lessons") or []:
+        for question in QUIZZES.get(lesson.get("id")) or []:
+            pool.append(question)
+    if len(pool) < 5:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    questions = pool[:20]
+    _quiz_state[user_id] = {"subject": subject["id"], "lesson": "__all__",
+                            "title": "امتحان شامل", "questions": questions,
+                            "i": 0, "score": 0, "chat": chat_id}
+    send(chat_id, "📝 امتحان شامل: %s\n%d سؤال عشوائي من كل الدروس، والتصحيح فوري."
+         % (subject.get("name", ""), len(questions)))
+    send_question(chat_id, user_id)
+
+
+def lesson_caption(subject, lesson):
+    lines = [lesson.get("title") or "درس"]
+    if lesson.get("section"):
+        lines.append("📖 " + lesson["section"])
+    if lesson.get("pages"):
+        lines.append("📄 الصفحات: " + lesson["pages"])
+    if lesson.get("video"):
+        lines.append("▶️ الفيديو: " + lesson["video"])
+    else:
+        lines.append("▶️ الفيديو: لسه هينزل قريب")
+    return "\n".join(lines)
+
+
+def lesson_buttons(subject, lesson, index):
+    rows = []
+    if QUIZZES.get(lesson.get("id")):
+        rows.append([{"text": "📝 امتحان الدرس (١٠ أسئلة)",
+                      "callback_data": "q:%s:%d" % (subject["id"], index)}])
+    if lesson.get("video"):
+        rows.append([{"text": "▶️ فيديو الشرح", "url": lesson["video"]},
+                     {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
+    else:
+        rows.append([{"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "s:" + subject["id"]}])
+    return {"inline_keyboard": rows}
+
+
+def send_lesson(chat_id, subject, index, user_id):
+    load_quizzes()
+    lessons = subject.get("lessons") or []
+    if index < 0 or index >= len(lessons):
+        send(chat_id, NO_LESSON, back_keyboard())
+        return
+    lesson = lessons[index]
+    caption = lesson_caption(subject, lesson)
+    keyboard = lesson_buttons(subject, lesson, index)
+    record = user_record(user_id)
+    touch_streak(record)
+    save_progress()
+    cover = os.path.join(ASSETS, "lessons", "%s.png" % lesson.get("id", ""))
+    pdf = os.path.join(ASSETS, "pdfs", "%s.pdf" % lesson.get("id", ""))
+    has_cover = os.path.exists(cover)
+    if os.path.exists(pdf):
+        resp = send_document(chat_id, pdf, caption, keyboard,
+                             thumb_path=cover if has_cover else None)
+        if resp and resp.get("ok"):
+            return
+    if has_cover:
+        resp = send_photo(chat_id, cover, caption, keyboard,
+                          cache_key="cover-" + str(lesson.get("id", "")))
+        if resp and resp.get("ok"):
+            return
+    send(chat_id, caption, keyboard)
 
 
 # ------------------------------------------------------------------------ quiz
@@ -499,23 +891,38 @@ def finish_quiz(chat_id, user_id):
     score = state["score"]
     if subject and lesson:
         record_result(user_id, subject, lesson, score, total)
+    elif subject:
+        record = user_record(user_id)
+        if score >= POINTS_MIN:
+            record["points"] = int(record.get("points") or 0) + score
+        touch_streak(record)
+        save_progress()
     passed = score >= math.ceil(total * PASS_RATIO)
     lines = [
         "خلصت الامتحان 🎉",
         "",
         "نتيجتك: %d من %d" % (score, total),
-        ("عديت ✅ الدرس اتحسب في تقدمك." if passed
-         else "لسه محتاج %d صح عشان الدرس يتحسب. راجع الملزمة وجرب تاني."
+        (("عديت ✅" if lesson is None else "عديت ✅ الدرس اتحسب في تقدمك.") if passed
+         else "لسه محتاج %d صح عشان تعدي. راجع الملزمة وجرب تاني."
          % math.ceil(total * PASS_RATIO)),
     ]
+    record = user_record(user_id)
+    lines += ["", "🏅 نقاطك: %d  •  🔥 ستريكك: %d يوم"
+              % (int(record.get("points") or 0), int(record.get("streak") or 0))]
     keyboard = {"inline_keyboard": []}
     if subject and lesson:
         index = lessons.index(lesson)
         keyboard["inline_keyboard"].append(
-            [{"text": "🔁 أعد الامتحان", "callback_data": "q:%s:%d" % (subject["id"], index)}])
+            [{"text": "🔁 أعد الامتحان", "callback_data": "q:%s:%d" % (subject["id"], index)},
+             {"text": "📚 الدروس", "callback_data": "s:" + subject["id"]}])
+    elif subject:
         keyboard["inline_keyboard"].append(
-            [{"text": "🔙 الدروس", "callback_data": "s:" + subject["id"]}])
-    keyboard["inline_keyboard"].append([{"text": "📊 تقدمي", "callback_data": "prog"}])
+            [{"text": "🔁 أعد الشامل", "callback_data": "ex:" + subject["id"]},
+             {"text": "📚 الدروس", "callback_data": "s:" + subject["id"]}])
+    keyboard["inline_keyboard"].append(
+        [{"text": "🏆 لوحة الشرف", "callback_data": "board"},
+         {"text": "📊 تقدمي", "callback_data": "prog"}])
+    typing(chat_id)
     send(chat_id, "\n".join(lines), keyboard)
 
 
@@ -602,6 +1009,141 @@ def reminder_loop():
         time.sleep(45)
 
 
+# ------------------------------------------------------------ youtube rss feed
+def http_get(url, timeout=30):
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0 (azhar-bot)"})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return resp.read().decode("utf-8", "replace")
+
+
+def load_rss_state():
+    try:
+        with open(RSS_PATH, encoding="utf-8") as fh:
+            state = json.load(fh)
+            if isinstance(state, dict):
+                state.setdefault("seen", [])
+                return state
+    except Exception:
+        pass
+    return {"seen": [], "baseline_done": False}
+
+
+def save_rss_state(state):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = RSS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, ensure_ascii=False)
+        os.replace(tmp, RSS_PATH)
+    except Exception as exc:
+        print("rss save failed: %s" % type(exc).__name__, flush=True)
+
+
+def resolve_channel_id(state):
+    cid = state.get("channel_id")
+    if cid:
+        return cid
+    try:
+        html = http_get("https://www.youtube.com/@" + YOUTUBE_HANDLE)
+        match = (re.search(r'"channelId":"(UC[0-9A-Za-z_-]{20,24})"', html)
+                 or re.search(r'"externalId":"(UC[0-9A-Za-z_-]{20,24})"', html))
+        if match:
+            return match.group(1)
+    except Exception as exc:
+        print("rss channel id failed: %s" % type(exc).__name__, flush=True)
+    return None
+
+
+def fetch_videos(channel_id):
+    xml = http_get("https://www.youtube.com/feeds/videos.xml?channel_id=" + channel_id)
+    ns = {"a": "http://www.w3.org/2005/Atom", "yt": "http://www.youtube.com/xml/schemas/2015"}
+    root = ET.fromstring(xml)
+    out = []
+    for entry in root.findall("a:entry", ns):
+        vid = entry.findtext("yt:videoId", default="", namespaces=ns)
+        title = entry.findtext("a:title", default="", namespaces=ns)
+        published = entry.findtext("a:published", default="", namespaces=ns)
+        if vid:
+            out.append({"id": vid, "title": title, "published": published})
+    return out
+
+
+def match_lesson(video_title):
+    hay = norm(video_title)
+    best = None
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            title = lesson.get("title", "")
+            name = title.split(":", 1)[1].strip() if ":" in title else title
+            words = [w for w in norm(name).split() if len(w) >= 3]
+            if not words:
+                continue
+            hits = sum(1 for w in words if w in hay)
+            if hits >= max(2, len(words) - 1):
+                ratio = hits / float(len(words))
+                if not best or ratio > best[0]:
+                    best = (ratio, subject, index, lesson)
+    return best
+
+
+def notify_video(video, hit=None):
+    url = "https://youtu.be/" + video["id"]
+    lines = ["🎬 فيديو جديد على يوتيوب", "", video.get("title", ""), url]
+    buttons = []
+    if hit:
+        _, subject, index, lesson = hit
+        lines += ["", "الفيديو ده لدرس: " + (lesson.get("title") or "")]
+        buttons.append([{"text": "📚 افتح الدرس",
+                         "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    buttons.append([{"text": "▶️ اتفرج على الفيديو", "url": url}])
+    sent = failed = 0
+    for uid in list(PROGRESS.keys()):
+        try:
+            if send(int(uid), "\n".join(lines), {"inline_keyboard": buttons}):
+                sent += 1
+            else:
+                failed += 1
+        except Exception:
+            failed += 1
+    print("rss notify %s: sent=%d failed=%d lesson=%s"
+          % (video["id"], sent, failed, (hit[3].get("id") if hit else "none")), flush=True)
+
+
+def rss_loop():
+    state = load_rss_state()
+    seen = state.setdefault("seen", [])
+    channel_id = resolve_channel_id(state)
+    print("rss poller started (channel %s)" % (channel_id or "pending"), flush=True)
+    while True:
+        try:
+            if not channel_id:
+                channel_id = resolve_channel_id(state)
+            if channel_id:
+                if state.get("channel_id") != channel_id:
+                    state["channel_id"] = channel_id
+                    save_rss_state(state)
+                videos = fetch_videos(channel_id)
+                if not state.get("baseline_done"):
+                    for video in videos:
+                        if video["id"] not in seen:
+                            seen.append(video["id"])
+                    state["baseline_done"] = True
+                    save_rss_state(state)
+                    print("rss baseline: %d videos" % len(seen), flush=True)
+                else:
+                    fresh = [v for v in videos if v["id"] not in seen]
+                    for video in reversed(fresh):
+                        notify_video(video, match_lesson(video.get("title", "")))
+                        seen.append(video["id"])
+                    if fresh:
+                        save_rss_state(state)
+                if len(seen) > 200:
+                    del seen[:-200]
+        except Exception as exc:
+            print("rss loop error: %s" % type(exc).__name__, flush=True)
+        time.sleep(300)
+
+
 # ---------------------------------------------------------------------- search
 _TASHKEEL = re.compile(r"[\u0617-\u061A\u064B-\u0652\u0670\u0640]")
 
@@ -643,7 +1185,7 @@ def do_search(chat_id, message_id, query):
         rows.append([{"text": lesson.get("title", ""),
                       "callback_data": "l:%s:%d" % (subject["id"], index)}])
     rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
-    text = "نتايج البحث عن «%s» — %d درس:" % (query, len(hits))
+    text = with_footer("نتايج البحث عن «%s» — %d درس:" % (query, len(hits)))
     keyboard = {"inline_keyboard": rows}
     if message_id:
         edit(chat_id, message_id, text, keyboard)
@@ -652,17 +1194,17 @@ def do_search(chat_id, message_id, query):
 
 
 def render_menu(chat_id, message_id=None, reply_to=None):
-    if not SUBJECTS:
-        text = WELCOME + "\n\n" + EMPTY_SUBJECT
-        if message_id:
-            edit(chat_id, message_id, text)
-        else:
-            send(chat_id, text, reply_to=reply_to)
-        return
+    text = with_footer(WELCOME if SUBJECTS else WELCOME + "\n\n" + EMPTY_SUBJECT)
+    keyboard = subjects_keyboard() if SUBJECTS else None
     if message_id:
-        edit(chat_id, message_id, WELCOME, subjects_keyboard())
-    else:
-        send(chat_id, WELCOME, subjects_keyboard(), reply_to=reply_to)
+        edit(chat_id, message_id, text, keyboard)
+        return
+    photo = os.path.join(ASSETS, "welcome.png")
+    if os.path.exists(photo):
+        resp = send_photo(chat_id, photo, text, keyboard, cache_key="welcome")
+        if resp and resp.get("ok"):
+            return
+    send(chat_id, text, keyboard, reply_to=reply_to)
 
 
 def open_menu(chat_id, user_id, message_id=None, reply_to=None, fresh=True):
@@ -722,7 +1264,51 @@ def handle_callback(cb):
         render_menu(chat_id, message_id)
         return
     if data == "prog":
-        edit(chat_id, message_id, progress_text(user_id), back_keyboard())
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(progress_text(user_id)), back_keyboard())
+        return
+    if data == "board":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(leaderboard_text(user_id)), back_keyboard())
+        return
+    if data == "resume":
+        found = next_lesson(user_id)
+        if not found:
+            edit(chat_id, message_id,
+                 with_footer("🎉 خلّصت كل الدروس المتاحة!\nجرّب الامتحان الشامل."), back_keyboard())
+            return
+        subject, index, lesson = found
+        typing(chat_id)
+        send_lesson(chat_id, subject, index, user_id)
+        return
+    if data == "count":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(countdown_text(user_id)), back_keyboard())
+        return
+    if data == "plan":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(schedule_text(user_id)), back_keyboard())
+        return
+    if data == "allpdf":
+        typing(chat_id)
+        send_all_pdfs(chat_id)
+        return
+    if data.startswith("ex:"):
+        subject = find_subject(data[3:])
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        typing(chat_id)
+        quiz_start_comprehensive(chat_id, user_id, subject)
+        return
+    if data == "links":
+        rows = [[{"text": LINKS[0][0], "url": LINKS[0][1]},
+                 {"text": LINKS[1][0], "url": LINKS[1][1]}],
+                [{"text": LINKS[2][0], "url": LINKS[2][1]},
+                 {"text": LINKS[3][0], "url": LINKS[3][1]}],
+                [{"text": "🔙 رجوع", "callback_data": "home"}]]
+        edit(chat_id, message_id,
+             with_footer("🔗 لينكاتي\n\nتابعني على كل المنصات 👇"), {"inline_keyboard": rows})
         return
     if data == "search":
         _await[user_id] = time.time()
@@ -793,9 +1379,17 @@ def handle_callback(cb):
         if subject.get("emoji"):
             name = subject["emoji"] + " " + name
         if not lessons:
-            edit(chat_id, message_id, name + "\n\n" + EMPTY_SUBJECT, back_keyboard())
-        else:
-            edit(chat_id, message_id, name + "\n\nاختار الدرس:", lessons_keyboard(subject))
+            edit(chat_id, message_id, with_footer(name + "\n\n" + EMPTY_SUBJECT), back_keyboard())
+            return
+        typing(chat_id)
+        caption = with_footer(name + "\n\nاختار الدرس:")
+        icon = os.path.join(ASSETS, "subject-%s.png" % subject["id"])
+        if os.path.exists(icon):
+            resp = send_photo(chat_id, icon, caption, lessons_keyboard(subject),
+                              cache_key="subject-" + subject["id"])
+            if resp and resp.get("ok"):
+                return
+        edit(chat_id, message_id, caption, lessons_keyboard(subject))
         return
     if data.startswith("l:"):
         parts = data.split(":")
@@ -809,8 +1403,8 @@ def handle_callback(cb):
         except Exception:
             edit(chat_id, message_id, NO_LESSON, back_keyboard())
             return
-        text, keyboard = lesson_view(subject, lesson)
-        edit(chat_id, message_id, text, keyboard)
+        typing(chat_id)
+        send_lesson(chat_id, subject, index, user_id)
         return
     render_menu(chat_id, message_id)
 
@@ -820,6 +1414,7 @@ def handle_message(msg):
     if not chat_id:
         return
     user_id = (msg.get("from") or {}).get("id")
+    remember_name(user_id, msg.get("from"))
     text = (msg.get("text") or "").strip()
     command = text.split()[0].lower().split("@")[0] if text else ""
     if command in ("/start", "/menu", "/help", "/channel"):
@@ -862,7 +1457,7 @@ def handle_message(msg):
     if command == "/progress":
         send(chat_id, progress_text(user_id), back_keyboard(), reply_to=msg.get("message_id"))
         return
-    send(chat_id, CONFIRM, reply_to=msg.get("message_id"))
+    send(chat_id, with_footer(CONFIRM), reply_to=msg.get("message_id"))
 
 
 def handle(update):
@@ -896,8 +1491,11 @@ def main():
     load_quizzes()
     load_progress()
     load_reminders()
+    load_file_ids()
     threading.Thread(target=reminder_loop, daemon=True).start()
     print("reminder thread started", flush=True)
+    threading.Thread(target=rss_loop, daemon=True).start()
+    print("rss thread started", flush=True)
     print("polling started", flush=True)
     offset = 0
     backoff = 3
