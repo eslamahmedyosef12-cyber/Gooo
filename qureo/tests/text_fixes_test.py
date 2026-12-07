@@ -465,6 +465,16 @@ def test_speaker_label_and_quote_trim():
     assert textfix.clean_text('يعرض "a". وإلا "b".') == 'يعرض "a". وإلا "b".'
 
 
+def test_hint_semicolon_and_dash():
+    """«);،» و«;» الزيادة في آخر الهينت، والشرطة اللي في أول السطر."""
+    hint = textfix.clean('للعرض في وحدة التحكم: console.log("النص");، النص بين علامتي اقتباس مزدوجة، '
+                         'والسطر ينتهي بفاصلة منقوطة ;')
+    assert hint == ('للعرض في وحدة التحكم: console.log("النص")؛ النص بين علامتي اقتباس مزدوجة، '
+                    'والسطر ينتهي بفاصلة منقوطة.')
+    assert textfix.clean("— التعبير الشرطي هو كذا") == "التعبير الشرطي هو كذا"
+    assert textfix.clean("— تأكد من كتابة الحرف M") == "تأكد من كتابة الحرف M"
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -486,4 +496,5 @@ if __name__ == "__main__":
     test_incomplete_marker_survives()
     test_quote_spacing_not_eaten()
     test_speaker_label_and_quote_trim()
+    test_hint_semicolon_and_dash()
     print("✅ تصحيحات النص شغالة")
