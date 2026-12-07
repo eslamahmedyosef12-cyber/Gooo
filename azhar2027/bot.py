@@ -85,6 +85,10 @@ QUIZZES = {}
 QUIZ_MTIME = [0.0]
 _member_cache = {}
 _quiz_state = {}
+SB_URL = (os.environ.get("SB_URL") or "https://dinlporwlqeoyvllhapo.supabase.co").rstrip("/")
+SB_KEY = os.environ.get("SB_SERVICE") or ""
+DB_MODE = bool(SB_KEY)
+
 PROGRESS = {}
 REMINDERS = {}
 _await = {}
@@ -154,8 +158,77 @@ def load_quizzes():
         print("quiz load failed: %s" % type(exc).__name__, flush=True)
 
 
+def sb_request(method, path, body=None, prefer=None):
+    if not DB_MODE:
+        return None
+    url = SB_URL + "/rest/v1/" + path
+    data = None
+    headers = {"apikey": SB_KEY, "Authorization": "Bearer " + SB_KEY,
+               "Content-Type": "application/json"}
+    if prefer:
+        headers["Prefer"] = prefer
+    if body is not None:
+        data = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            raw = resp.read().decode("utf-8")
+            return json.loads(raw) if raw.strip() else []
+    except Exception as exc:
+        detail = ""
+        try:
+            detail = exc.read().decode("utf-8")[:200]
+        except Exception:
+            detail = str(exc)[:200]
+        print("db %s %s failed: %s" % (method, path.split("?")[0], detail), flush=True)
+        return None
+
+
+def db_row(user_id, record):
+    return {"user_id": int(user_id),
+            "name": record.get("name") or "",
+            "name_set": bool(record.get("name_set")),
+            "seen": int(record.get("seen") or 0) or None,
+            "invited_by": int(record.get("invited_by") or 0) or None,
+            "invited": int(record.get("invited") or 0),
+            "points": int(record.get("points") or 0),
+            "streak": int(record.get("streak") or 0),
+            "last_day": record.get("last_day") or None,
+            "flags": {"errors": record.get("errors") or []}}
+
+
+def db_load():
+    rows = sb_request("GET", "azhar_users?select=*&limit=5000")
+    if rows is None:
+        return None
+    lessons = sb_request("GET", "azhar_progress?select=user_id,done&limit=5000") or []
+    done = {str(r.get("user_id")): (r.get("done") or {}) for r in lessons}
+    out = {}
+    for row in rows:
+        key = str(row.get("user_id"))
+        out[key] = {"lessons": done.get(key) or {},
+                    "name": row.get("name") or "",
+                    "name_set": bool(row.get("name_set")),
+                    "seen": row.get("seen") or 0,
+                    "invited": int(row.get("invited") or 0),
+                    "points": int(row.get("points") or 0),
+                    "streak": int(row.get("streak") or 0),
+                    "last_day": row.get("last_day"),
+                    "errors": (row.get("flags") or {}).get("errors") or []}
+        if row.get("invited_by"):
+            out[key]["invited_by"] = row["invited_by"]
+    print("db: loaded %d users, %d progress rows" % (len(out), len(lessons)), flush=True)
+    return out
+
+
 def load_progress():
     global PROGRESS
+    if DB_MODE:
+        loaded = db_load()
+        if loaded is not None:
+            PROGRESS = loaded
+            return
+        print("db: load failed, falling back to file", flush=True)
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(PROGRESS_PATH, encoding="utf-8") as fh:
@@ -167,6 +240,24 @@ def load_progress():
 
 
 def save_progress():
+    if DB_MODE:
+        users, progress = [], []
+        for key, record in PROGRESS.items():
+            if not isinstance(record, dict):
+                continue
+            try:
+                users.append(db_row(key, record))
+            except Exception:
+                continue
+            progress.append({"user_id": int(key), "done": record.get("lessons") or {}})
+        if users:
+            ok_users = sb_request("POST", "azhar_users", users,
+                                  "resolution=merge-duplicates,return=minimal")
+            ok_prog = sb_request("POST", "azhar_progress", progress,
+                                 "resolution=merge-duplicates,return=minimal")
+            if ok_users is not None and ok_prog is not None:
+                print("db: upserted %d users + %d progress rows" % (len(users), len(progress)),
+                      flush=True)
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         tmp = PROGRESS_PATH + ".tmp"
