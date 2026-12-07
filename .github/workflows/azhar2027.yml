@@ -38,6 +38,7 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.AZHAR_BOT_TOKEN }}
           DATA_DIR: /tmp/data
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
         run: |
           set -u
           ( while true; do

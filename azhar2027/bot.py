@@ -8,18 +8,33 @@ Any other message -> confirmation reply.
 Content: content.json (lessons) and quizzes.json (questions) next to this file.
 This bot never posts to the channel.
 """
+import datetime
 import json
 import math
 import os
+import re
 import sys
+import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
+
+try:
+    from zoneinfo import ZoneInfo
+
+    TZ = ZoneInfo("Africa/Cairo")
+except Exception:  # pragma: no cover
+    TZ = datetime.timezone(datetime.timedelta(hours=2))
 
 TOKEN = os.environ.get("BOT_TOKEN", "").strip()
 API = "https://api.telegram.org/bot" + TOKEN
 CHANNEL_URL = "https://t.me/AzharGoo2027"
 CHANNEL_ID = "@AzharGoo2027"
+SHARE_URL = (
+    "https://t.me/share/url?url=" + urllib.parse.quote(CHANNEL_URL, safe="")
+    + "&text=" + urllib.parse.quote("قناة مراجعات أولى ثانوي أزهر (عام) 2026/2027", safe="")
+)
 MEMBERSHIP_TTL = 24 * 3600
 MEMBER_STATUSES = ("creator", "administrator", "member")
 
@@ -28,6 +43,7 @@ CONTENT_PATH = os.path.join(HERE, "content.json")
 QUIZ_PATH = os.path.join(HERE, "quizzes.json")
 DATA_DIR = os.environ.get("DATA_DIR", "/tmp/azhar-data")
 PROGRESS_PATH = os.path.join(DATA_DIR, "progress.json")
+REMINDERS_PATH = os.path.join(DATA_DIR, "reminders.json")
 
 PASS_RATIO = 0.6
 
@@ -69,6 +85,10 @@ QUIZ_MTIME = [0.0]
 _member_cache = {}
 _quiz_state = {}
 PROGRESS = {}
+REMINDERS = {}
+_await = {}
+ADMIN_IDS = {int(x) for x in (os.environ.get("ADMIN_IDS") or "").replace(" ", "").split(",")
+             if x.isdigit()}
 
 
 # ---------------------------------------------------------------- data loading
@@ -289,6 +309,50 @@ def show_gate_error(chat_id, message_id=None, reply_to=None):
 
 
 # -------------------------------------------------------------------- keyboards
+def find_lesson(lesson_id):
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            if lesson.get("id") == lesson_id:
+                return subject, index, lesson
+    return None
+
+
+def admin_notify(chat_id, user_id, text, msg):
+    if user_id not in ADMIN_IDS:
+        send(chat_id, "الأمر ده لصاحب القناة بس.", reply_to=msg.get("message_id"))
+        return
+    parts = text.split(None, 1)
+    if len(parts) < 2:
+        send(chat_id, "اكتب: /notify <كود الدرس>\nمثال: /notify feqh-01",
+             reply_to=msg.get("message_id"))
+        return
+    found = find_lesson(parts[1].strip())
+    if not found:
+        send(chat_id, "مفيش درس بالكود ده.", reply_to=msg.get("message_id"))
+        return
+    subject, index, lesson = found
+    video = (lesson.get("video") or "").strip()
+    if not video:
+        send(chat_id, "الدرس ده مفيهوش لينك فيديو لسه. لازم يتحط في content.json الأول.",
+             reply_to=msg.get("message_id"))
+        return
+    body = "🎬 نزل فيديو جديد\n\n" + lesson.get("title", "") + "\n" + video
+    keyboard = {"inline_keyboard": [[
+        {"text": "📚 افتح الدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}]]}
+    sent = failed = 0
+    for uid in list(PROGRESS.keys()):
+        try:
+            if send(int(uid), body, keyboard):
+                sent += 1
+            else:
+                failed += 1
+        except Exception:
+            failed += 1
+    print("notify %s: sent=%d failed=%d" % (lesson.get("id"), sent, failed), flush=True)
+    send(chat_id, "تم إرسال إشعار الفيديو لـ %d مستخدم (فشل %d)." % (sent, failed),
+         reply_to=msg.get("message_id"))
+
+
 def find_subject(subject_id):
     for subject in SUBJECTS:
         if subject.get("id") == subject_id:
@@ -303,7 +367,10 @@ def subjects_keyboard():
         if subject.get("emoji"):
             label = subject["emoji"] + " " + label
         rows.append([{"text": label, "callback_data": "s:" + subject["id"]}])
-    rows.append([{"text": "📊 تقدمي", "callback_data": "prog"}])
+    rows.append([{"text": "🔎 بحث", "callback_data": "search"},
+                 {"text": "📊 تقدمي", "callback_data": "prog"}])
+    rows.append([{"text": "⏰ تذكير يومي", "callback_data": "rem"},
+                 {"text": "📣 شارك القناة", "url": SHARE_URL}])
     rows.append([{"text": "📣 قناة المراجعات", "url": CHANNEL_URL}])
     return {"inline_keyboard": rows}
 
@@ -453,6 +520,137 @@ def finish_quiz(chat_id, user_id):
 
 
 # ----------------------------------------------------------------------- menus
+# ------------------------------------------------------------------- reminders
+def load_reminders():
+    global REMINDERS
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(REMINDERS_PATH, encoding="utf-8") as fh:
+            REMINDERS = json.load(fh)
+        print("reminders loaded: %d" % len(REMINDERS), flush=True)
+    except Exception:
+        REMINDERS = {}
+        print("reminders: starting empty", flush=True)
+
+
+def save_reminders():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = REMINDERS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(REMINDERS, fh, ensure_ascii=False)
+        os.replace(tmp, REMINDERS_PATH)
+    except Exception as exc:
+        print("reminders save failed: %s" % type(exc).__name__, flush=True)
+
+
+def reminder_label(rem):
+    subject = find_subject(rem.get("subject", ""))
+    name = (subject or {}).get("name", rem.get("subject", ""))
+    if subject and subject.get("emoji"):
+        name = subject["emoji"] + " " + name
+    return name
+
+
+def reminder_keyboard():
+    rows = []
+    for subject in SUBJECTS:
+        label = subject.get("name", "")
+        if subject.get("emoji"):
+            label = subject["emoji"] + " " + label
+        rows.append([{"text": label, "callback_data": "rsub:" + subject["id"]}])
+    rows.append([{"text": "❌ إلغاء التذكير", "callback_data": "rstop"}])
+    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+def hours_keyboard(subject_id):
+    rows, row = [], []
+    for hour in range(14, 24):
+        row.append({"text": "%02d:00" % hour,
+                    "callback_data": "rhour:%s:%d" % (subject_id, hour)})
+        if len(row) == 4:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+def reminder_loop():
+    while True:
+        try:
+            now = datetime.datetime.now(TZ)
+            today = now.strftime("%Y-%m-%d")
+            for uid, rem in list(REMINDERS.items()):
+                if rem.get("hour") != now.hour or rem.get("last") == today:
+                    continue
+                subject = find_subject(rem.get("subject", ""))
+                keyboard = None
+                if subject:
+                    keyboard = {"inline_keyboard": [[
+                        {"text": "📚 افتح " + subject.get("name", ""),
+                         "callback_data": "s:" + subject["id"]}]]}
+                send(int(uid), "⏰ تذكير مذاكرة\n\nوقت مراجعة " + reminder_label(rem)
+                     + " النهاردة. ابدأ بدرس واحد بس 💪", keyboard)
+                rem["last"] = today
+                save_reminders()
+                print("reminder sent to %s" % uid, flush=True)
+        except Exception as exc:
+            print("reminder loop error: %s" % type(exc).__name__, flush=True)
+        time.sleep(45)
+
+
+# ---------------------------------------------------------------------- search
+_TASHKEEL = re.compile(r"[\u0617-\u061A\u064B-\u0652\u0670\u0640]")
+
+
+def norm(text):
+    text = _TASHKEEL.sub("", text or "")
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه"),
+                 ("ؤ", "و"), ("ئ", "ي")):
+        text = text.replace(a, b)
+    return " ".join(text.split()).strip()
+
+
+def search_lessons(query):
+    q = norm(query)
+    if len(q) < 2:
+        return []
+    hits = []
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            hay = norm("%s %s %s" % (lesson.get("title", ""), lesson.get("section", ""),
+                                     subject.get("name", "")))
+            if q in hay:
+                hits.append((subject, index, lesson))
+    return hits[:12]
+
+
+def do_search(chat_id, message_id, query):
+    hits = search_lessons(query)
+    if not hits:
+        text = ("مفيش نتايج لـ «%s».\nجرب كلمة تانية زي: وضوء، تيمم، أذان، جمعة، جنائز."
+                % query)
+        if message_id:
+            edit(chat_id, message_id, text, back_keyboard())
+        else:
+            send(chat_id, text, back_keyboard())
+        return
+    rows = []
+    for subject, index, lesson in hits:
+        rows.append([{"text": lesson.get("title", ""),
+                      "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    rows.append([{"text": "🔙 المواد", "callback_data": "home"}])
+    text = "نتايج البحث عن «%s» — %d درس:" % (query, len(hits))
+    keyboard = {"inline_keyboard": rows}
+    if message_id:
+        edit(chat_id, message_id, text, keyboard)
+    else:
+        send(chat_id, text, keyboard)
+
+
 def render_menu(chat_id, message_id=None, reply_to=None):
     if not SUBJECTS:
         text = WELCOME + "\n\n" + EMPTY_SUBJECT
@@ -509,6 +707,8 @@ def handle_callback(cb):
         answer_cb(cb.get("id"))
         show_gate(chat_id, message_id)
         return
+    if data != "search":
+        _await.pop(user_id, None)
     if data.startswith("a:"):
         try:
             choice = int(data[2:])
@@ -523,6 +723,52 @@ def handle_callback(cb):
         return
     if data == "prog":
         edit(chat_id, message_id, progress_text(user_id), back_keyboard())
+        return
+    if data == "search":
+        _await[user_id] = time.time()
+        edit(chat_id, message_id, "🔎 اكتب كلمة أو اسم درس وأنا أدور لك.", back_keyboard())
+        return
+    if data == "rem":
+        current = REMINDERS.get(str(user_id))
+        extra = ""
+        if current:
+            extra = "\n\nتذكيرك الحالي: %s الساعة %02d:00" % (
+                reminder_label(current), int(current.get("hour", 0)))
+        edit(chat_id, message_id,
+             "⏰ اختار المادة اللي تحب تتفكر بيها كل يوم:" + extra, reminder_keyboard())
+        return
+    if data.startswith("rsub:"):
+        subject = find_subject(data[5:])
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        edit(chat_id, message_id, "⏰ اختار وقت التذكير كل يوم (بتوقيت القاهرة):",
+             hours_keyboard(subject["id"]))
+        return
+    if data.startswith("rhour:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        try:
+            hour = int(parts[2])
+        except ValueError:
+            render_menu(chat_id, message_id)
+            return
+        REMINDERS[str(user_id)] = {"subject": subject["id"], "hour": hour,
+                                   "last": "", "ts": int(time.time())}
+        save_reminders()
+        edit(chat_id, message_id,
+             "⏰ تمام. هفكرك كل يوم الساعة %02d:00 بـ%s.\n\nتقدر تلغيه من «⏰ تذكير يومي» في أي وقت."
+             % (hour, subject.get("name", "")), back_keyboard())
+        return
+    if data == "rstop":
+        if REMINDERS.pop(str(user_id), None):
+            save_reminders()
+            edit(chat_id, message_id, "تم إلغاء التذكير اليومي ✅", back_keyboard())
+        else:
+            edit(chat_id, message_id, "مفيش تذكير محفوظ أصلاً.", back_keyboard())
         return
     if data.startswith("q:"):
         parts = data.split(":")
@@ -577,7 +823,11 @@ def handle_message(msg):
     text = (msg.get("text") or "").strip()
     command = text.split()[0].lower().split("@")[0] if text else ""
     if command in ("/start", "/menu", "/help", "/channel"):
+        print("cmd %s from user %s" % (command, user_id), flush=True)
         open_menu(chat_id, user_id, reply_to=msg.get("message_id"))
+        return
+    if command in ("/notify", "/broadcast"):
+        admin_notify(chat_id, user_id, text, msg)
         return
     member, error = check_membership(user_id)
     if error:
@@ -585,6 +835,29 @@ def handle_message(msg):
         return
     if not member:
         show_gate(chat_id, reply_to=msg.get("message_id"))
+        return
+    record = user_record(user_id)
+    if not record.get("seen"):
+        record["seen"] = int(time.time())
+        save_progress()
+    awaiting = _await.get(user_id)
+    if awaiting and time.time() - awaiting < 600:
+        do_search(chat_id, None, text)
+        return
+    _await.pop(user_id, None)
+    if command in ("/search", "/find"):
+        _await[user_id] = time.time()
+        send(chat_id, "🔎 اكتب كلمة أو اسم درس وأنا أدور لك.",
+             back_keyboard(), reply_to=msg.get("message_id"))
+        return
+    if command in ("/reminder", "/remind"):
+        current = REMINDERS.get(str(user_id))
+        extra = ""
+        if current:
+            extra = "\n\nتذكيرك الحالي: %s الساعة %02d:00" % (
+                reminder_label(current), int(current.get("hour", 0)))
+        send(chat_id, "⏰ اختار المادة اللي تحب تتفكر بيها كل يوم:" + extra,
+             reminder_keyboard(), reply_to=msg.get("message_id"))
         return
     if command == "/progress":
         send(chat_id, progress_text(user_id), back_keyboard(), reply_to=msg.get("message_id"))
@@ -622,6 +895,9 @@ def main():
     load_content()
     load_quizzes()
     load_progress()
+    load_reminders()
+    threading.Thread(target=reminder_loop, daemon=True).start()
+    print("reminder thread started", flush=True)
     print("polling started", flush=True)
     offset = 0
     backoff = 3
