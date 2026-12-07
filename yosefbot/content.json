@@ -1,0 +1,102 @@
+{
+ "sections": [
+  {
+   "id": "math1",
+   "name": "رياضيات ١ — الجبر وحساب المثلثات",
+   "emoji": "📐",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "feqh",
+   "name": "الفقه",
+   "emoji": "📘",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "math2",
+   "name": "رياضيات ٢ — الهندسة",
+   "emoji": "📏",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "science",
+   "name": "العلوم المتكاملة",
+   "emoji": "🔬",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "islamic",
+   "name": "الثقافة الإسلامية",
+   "emoji": "🕌",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "sarf",
+   "name": "الصرف",
+   "emoji": "✍️",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "nahw",
+   "name": "النحو",
+   "emoji": "📝",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "tafsir",
+   "name": "التفسير",
+   "emoji": "📖",
+   "files": [
+    {
+     "id": "tafsir-review",
+     "title": "مراجعة التفسير وعلوم القرآن — ٢١ صفحة",
+     "pdf": "assets/tafsir-review.pdf",
+     "video": ""
+    }
+   ],
+   "note": ""
+  },
+  {
+   "id": "hadith",
+   "name": "الحديث",
+   "emoji": "🕋",
+   "files": [
+    {
+     "id": "hadith-review",
+     "title": "مراجعة الحديث وعلومه — ١٩ صفحة",
+     "pdf": "assets/hadith-review.pdf",
+     "video": ""
+    }
+   ],
+   "note": ""
+  },
+  {
+   "id": "tawhid",
+   "name": "التوحيد",
+   "emoji": "☪️",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "adab",
+   "name": "الأدب والنصوص",
+   "emoji": "📚",
+   "files": [],
+   "note": ""
+  },
+  {
+   "id": "balagha",
+   "name": "البلاغة",
+   "emoji": "🖋️",
+   "files": [],
+   "note": ""
+  }
+ ]
+}
