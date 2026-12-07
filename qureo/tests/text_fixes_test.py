@@ -209,14 +209,15 @@ def test_no_unbalanced_quotes():
                 if k in skip:
                     continue
                 if isinstance(v, str):
-                    if v.count('"') % 2:
+                    # الرمز المتنصص جوه «» كلام عن الرمز نفسه، مش علامة تنصيص
+                    if QUOTED_SPAN.sub("", v).count('"') % 2:
                         bad.append((path + "/" + k, v))
                 elif isinstance(v, (dict, list)):
                     walk(v, path + "/" + k)
         elif isinstance(o, list):
             for i, v in enumerate(o):
                 if isinstance(v, str):
-                    if v.count('"') % 2:
+                    if QUOTED_SPAN.sub("", v).count('"') % 2:
                         bad.append((path + f"[{i}]", v))
                 elif isinstance(v, (dict, list)):
                     walk(v, path + f"[{i}]")
