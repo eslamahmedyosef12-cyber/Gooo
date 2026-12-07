@@ -620,6 +620,8 @@ def subjects_keyboard():
 def more_keyboard():
     first = SUBJECTS[0]["id"] if SUBJECTS else ""
     return {"inline_keyboard": [
+        [{"text": "📝 صح/غلط", "callback_data": "tf:" + first},
+         {"text": "✍️ أكمل", "callback_data": "fill:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
         [{"text": "📥 كل الملازم", "callback_data": "allpdf"},
@@ -1008,6 +1010,80 @@ def night_plan_text(user_id):
     return "\n".join(lines)
 
 
+def quiz_start_typed(chat_id, user_id, subject, kind):
+    load_quizzes()
+    pool = []
+    for lesson in (subject or {}).get("lessons") or []:
+        for q in QUIZZES.get(lesson.get("id")) or []:
+            pool.append((lesson, q))
+    if len(pool) < 5:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    questions = []
+    for lesson, q in pool:
+        opts = q.get("o") or []
+        a = int(q.get("a", 0))
+        if not opts or not (0 <= a < len(opts)):
+            continue
+        correct = opts[a]
+        if kind == "tf":
+            if random.random() < 0.5:
+                shown, answer = correct, 0
+            else:
+                wrong = [o for i, o in enumerate(opts) if i != a]
+                if not wrong:
+                    continue
+                shown, answer = random.choice(wrong), 1
+            questions.append({"type": "tf",
+                              "q": "%s\n\n«%s»" % (q.get("q", ""), shown),
+                              "o": ["صح", "غل"], "a": answer,
+                              "lesson": lesson.get("id", "")})
+        else:
+            questions.append({"type": "fill", "q": q.get("q", ""),
+                              "answers": [correct], "lesson": lesson.get("id", "")})
+        if len(questions) >= 10:
+            break
+    if not questions:
+        send(chat_id, NO_QUIZ)
+        return
+    title = "صح/غلط" if kind == "tf" else "أكمل"
+    _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""), "lesson": "__typed__",
+                            "title": title, "questions": questions, "i": 0,
+                            "score": 0, "chat": chat_id}
+    hint = ("اضغط صح أو غل." if kind == "tf" else "✍️ اكتب الإجابة في رسالة.")
+    send(chat_id, "📝 أسئلة %s: %d سؤال\n%s" % (title, len(questions), hint))
+    send_question(chat_id, user_id)
+
+
+def check_fill_answer(chat_id, user_id, text):
+    state = _quiz_state.get(user_id)
+    if not state:
+        return
+    index = state["i"]
+    if index >= len(state["questions"]):
+        finish_quiz(chat_id, user_id)
+        return
+    question = state["questions"][index]
+    answers = [norm(a) for a in (question.get("answers") or []) if a]
+    guess = norm(text)
+    ok = any(guess == a or (len(guess) >= 4 and (guess in a or a in guess)) for a in answers)
+    if ok:
+        state["score"] += 1
+        send(chat_id, "✅ صح")
+    else:
+        record = user_record(user_id)
+        errors = [e for e in (record.get("errors") or []) if e.get("q") != question.get("q")]
+        errors.append({"q": question.get("q", ""), "o": [answers[0] if answers else ""],
+                       "a": 0, "answer": question.get("answers", [""])[0],
+                       "subject": state.get("subject", "")})
+        record["errors"] = errors[-40:]
+        save_progress()
+        send(chat_id, "❌ الصح: " + (question.get("answers") or [""])[0])
+    state["i"] = index + 1
+    send_question(chat_id, user_id)
+
+
 def quiz_start_level(chat_id, user_id, subject):
     load_quizzes()
     pool = []
@@ -1137,6 +1213,11 @@ def send_question(chat_id, user_id):
     if deadline:
         left = max(0, int(deadline - time.time()))
         lines.insert(0, "⏱️ فاضل %d:%02d" % (left // 60, left % 60))
+    if question.get("type") == "fill":
+        state["await_text"] = True
+        send(chat_id, "\n".join(lines) + "\n\n✍️ اكتب الإجابة في رسالة.",
+             {"inline_keyboard": [[{"text": "🤷 مش عارف", "callback_data": "skip"}]]})
+        return
     keyboard = []
     for position, option in enumerate(question.get("o") or []):
         keyboard.append([{"text": option, "callback_data": "a:%d" % position}])
@@ -1653,6 +1734,27 @@ def handle_callback(cb):
         typing(chat_id)
         edit(chat_id, message_id, with_footer(night_plan_text(user_id)), back_keyboard())
         return
+    if data == "skip":
+        state = _quiz_state.get(user_id)
+        if state:
+            state["await_text"] = False
+            index = state["i"]
+            if index < len(state["questions"]):
+                question = state["questions"][index]
+                answer_cb(cb.get("id"), "الصح: " + (question.get("answers") or [""])[0])
+                state["i"] = index + 1
+                send_question(chat_id, user_id)
+                return
+        answer_cb(cb.get("id"))
+        return
+    if data.startswith("tf:"):
+        typing(chat_id)
+        quiz_start_typed(chat_id, user_id, find_subject(data[3:]), "tf")
+        return
+    if data.startswith("fill:"):
+        typing(chat_id)
+        quiz_start_typed(chat_id, user_id, find_subject(data[5:]), "fill")
+        return
     if data.startswith("level:"):
         typing(chat_id)
         quiz_start_level(chat_id, user_id, find_subject(data[6:]))
@@ -1816,6 +1918,11 @@ def handle_message(msg):
     remember_name(user_id, msg.get("from"))
     text = (msg.get("text") or "").strip()
     command = text.split()[0].lower().split("@")[0] if text else ""
+    quiz_state = _quiz_state.get(user_id)
+    if quiz_state and quiz_state.get("await_text") and text and not text.startswith("/"):
+        quiz_state["await_text"] = False
+        check_fill_answer(chat_id, user_id, text)
+        return
     if _ask_name.pop(user_id, None) and text and not text.startswith("/"):
         record = user_record(user_id)
         name = " ".join(text.split())[:40]
