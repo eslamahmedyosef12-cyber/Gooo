@@ -1027,6 +1027,12 @@ def lesson_caption(subject, lesson):
         lines.append("📖 " + lesson["section"])
     if lesson.get("pages"):
         lines.append("📄 الصفحات: " + lesson["pages"])
+    summary = [str(x).strip() for x in (lesson.get("summary") or []) if str(x).strip()]
+    if summary:
+        lines.append("")
+        lines.append("⚡ ملخص سريع من الملزمة:")
+        for item in summary[:5]:
+            lines.append("• " + item)
     if lesson.get("video"):
         lines.append("▶️ الفيديو: " + lesson["video"])
     else:
