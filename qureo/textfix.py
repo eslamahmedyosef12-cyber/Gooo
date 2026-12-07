@@ -52,9 +52,13 @@ SAFE_RULES = [
     (re.compile(r'"\.\s+"?([A-Za-z][A-Za-z0-9_.]*)'), r'"\1."'),
     # "نسميها…Mr." — مسافة ناقصة بعد النقط
     (re.compile(r"([\u0621-\u064A])…(?=[A-Za-z])"), r"\1… "),
+    # «الطالب ": ...» — التنصيص والنقطتين اتزحزحوا (تسمية المتكلم)
+    (re.compile(r'(\b(?:الطالب|كودي|مكتوب|يقول|تقول|يقولون|نقول))\s*":\s*'), r'\1: "'),
+    # «تساوي، 100» — فاصلة دخلت مكان مسافة قبل رقم
+    (re.compile(r'(\b(?:يساوي|تساوي|هي|هو|كـ|فعلا|في|إلى|من|عن|أو|مثل))\s*،\s*(?=[\d"\'(])'), r'\1 '),
     # «" المصفوفة "» — مسافات جوّه علامات التنصيص العربي
     # القوس القافل لازم يكون مش متبوع بعربي، وإلا المسافة اللي برّه التنصيص بتتشال بين جملتين متنصصتين
-    (re.compile(r'(?<![A-Za-z0-9\u0621-\u064A])"\s+([\u0621-\u064A][^"\n]{0,80}?)\s+"(?![A-Za-z\u0621-\u064A])'), r'"\1"'),
+    (re.compile(r'(?:(?<=^)|(?<=[\s(\[:«]))"\s+([\u0621-\u064A][^"\n]{0,80}?)\s+"(?![A-Za-z\u0621-\u064A])'), r'"\1"'),
     # "اكتب —.let variable" / "واحد —. التعبير" — شرطة ونقطة دخلوا مكان المسافة/النقطة
     (re.compile(r"—\s*\.\s*(?=[A-Za-z0-9])"), " "),
     (re.compile(r"—\s*\.\s*"), ". "),
@@ -149,11 +153,28 @@ def _fix_words(s: str) -> str:
 KEEP = re.compile(r"[\u0600-\u06FF]")
 
 
+_QUOTE_PAIR = re.compile(r'"([^"\n]*)"')
+
+
+def _trim_quotes(s: str) -> str:
+    """مسافات جوّه التنصيص: «" نص "» -> «"نص"».
+
+    بنشيل بس لما المسافة تكون على الطرفين — لو التنصيص مش متوازن
+    (زي «الـ "1») الحيطة دي بتمنع إننا نلزق الكلمة اللي قبل القوس.
+    """
+    def fix(m):
+        inner = m.group(1)
+        if inner[:1].isspace() and inner[-1:].isspace():
+            return '"' + inner.strip() + '"'
+        return m.group(0)
+    return _QUOTE_PAIR.sub(fix, s)
+
+
 def _apply(rules, s: str) -> str:
     out = _fix_words(s.strip())
     for pat, rep in rules:
         out = pat.sub(rep, out)
-    return out.strip()
+    return _trim_quotes(out).strip()
 
 
 def clean(s: str) -> str:

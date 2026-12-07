@@ -455,6 +455,16 @@ def test_quote_spacing_not_eaten():
     assert textfix.clean('(" المصفوفة ")') == '("المصفوفة")'
 
 
+def test_speaker_label_and_quote_trim():
+    """«الطالب \": ...» بتتحول «الطالب: \"...»، ومسافات جوّه التنصيص بتتشال بأمان."""
+    assert textfix.clean_text('الطالب ": أنا واثق ".') == 'الطالب: "أنا واثق ".'
+    assert textfix.clean_text('كتابة " دليل تعليمات " هنا') == 'كتابة "دليل تعليمات" هنا'
+    # تنصيص مش متوازن: الكلمة اللي قبل القوس مابتلزقش فيه
+    assert 'الـ "1' in textfix.clean_text('بينما الـ "1 في السطر الثاني')
+    # مسافة بين جملتين متنصصتين مابتتشالش
+    assert textfix.clean_text('يعرض "a". وإلا "b".') == 'يعرض "a". وإلا "b".'
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -475,4 +485,5 @@ if __name__ == "__main__":
     test_prose_brackets_open_before_close()
     test_incomplete_marker_survives()
     test_quote_spacing_not_eaten()
+    test_speaker_label_and_quote_trim()
     print("✅ تصحيحات النص شغالة")
