@@ -490,6 +490,87 @@ def test_no_bare_exercise_prompt():
     assert not bad, f"تمارين من غير خطوات ولا علامة قطع: {bad[:5]}"
 
 
+SPEAKER_PAREN = re.compile(r"(?:الطالب|كودي|ريكي)\s*\(\s*:")
+COMMA_CODE = re.compile(
+    r"(?<![\u0621-\u064A])(?:اسمه|اسمها|باسم|المتغير|استخدام|استخدم|في|إلى|الـ|و|يعرض|سيعرض|"
+    r"تعرض|مثل|تكتب|كانت|كان|ستكون|النتيجة|البرنامج|صحيحا|خاطئا|له|أن|من|الشرطي|جملة|ليس|"
+    r"إليه|تعني|الوسيط)\s*،\s*[A-Za-z]"
+)
+REVERSED_QUOTE_DOT = re.compile(r'"\s*\.\s*"\s*[A-Za-z]')
+
+
+def test_speaker_label_paren_swap():
+    """«كودي (: ...» / «الطالب (: ...» — النقطتين والقوس اتقلبوا في تسمية المتكلم."""
+    assert textfix.clean_text("كودي (: يا إلهي!)") == "كودي: (يا إلهي!)"
+    assert textfix.clean_text("الطالب (: أووو)...") == "الطالب: (أووو)..."
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if SPEAKER_PAREN.search(s):
+                bad.append((n, where, s[:80]))
+    assert not bad, f"تسمية متكلم مقلوبة: {bad[:5]}"
+
+
+def test_comma_before_code_token():
+    """«في، console.log» / «اسمه، fish» — فاصلة دخلت مكان المسافة قبل كود."""
+    assert textfix.clean_text("في، console.log محتوى") == "في console.log محتوى"
+    assert textfix.clean_text("متغيرا اسمه، fish لذا") == "متغيرا اسمه fish لذا"
+    assert textfix.clean_text("الحساب و، codycoins") == "الحساب و codycoins"
+    # الفاصلة الحقيقية قبل كلمة إنجليزية مابتتشالش
+    assert textfix.clean_text("هممم، return") == "هممم، return"
+    assert textfix.clean_text("إذن، JavaScript") == "إذن، JavaScript"
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for where, s in texts_of(n):
+            if COMMA_CODE.search(s):
+                bad.append((n, where, s[:90]))
+    assert not bad, f"فاصلة قبل كود: {bad[:5]}"
+
+
+def test_ask_fields_clean():
+    """أسئلة ask: مفيش خيار حرف واحد، ولا نقطة وتنصيص مقلوبين، ولا فاصلة قبل نقطتين."""
+    bad = []
+    for n in range(1, content.levels_count() + 1):
+        for les in content.level(n)["lessons"]:
+            for bi, b in enumerate(les.get("blocks") or []):
+                if b.get("t") not in ("ask", "ask_opts"):
+                    continue
+                where = f"L{n}.{les['n']}.{bi}"
+                for j, o in enumerate(b.get("options") or []):
+                    if len(o.strip()) < 2:
+                        bad.append((where, f"opt{j}", "خيار حرف واحد", o))
+                    if REVERSED_QUOTE_DOT.search(o):
+                        bad.append((where, f"opt{j}", "نقطة وتنصيص مقلوبين", o))
+                    if SPEAKER_PAREN.search(o):
+                        bad.append((where, f"opt{j}", "تسمية متكلم مقلوبة", o))
+                    if re.search(r"[,.،]\s*:", o):
+                        bad.append((where, f"opt{j}", "فاصلة قبل نقطتين", o))
+                if re.search(r"[,.،]\s*:", b.get("q") or ""):
+                    bad.append((where, "q", "فاصلة قبل نقطتين", b.get("q")))
+    assert not bad, f"سؤال فيه تكسير: {bad[:6]}"
+
+
+def test_say_gaps_marked():
+    """الجمل اللي اتقطعت في الـPDF ومش معروف آخرها بتفضل معلمة [...]."""
+    def say(n, ln, bi):
+        les = [l for l in content.level(n)["lessons"] if l["n"] == ln][0]
+        return les["blocks"][bi].get("text") or ""
+
+    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12), (3, 2, 12)):
+        assert "[...]" in say(n, ln, bi), (n, ln, bi, say(n, ln, bi))
+    assert "لأن [...] غير ضرورية" in say(3, 2, 12)
+    # علامة القطع في آخر الجملة المقطوعة، ومفيش كلمة مخترعة بعدها
+    for n, ln, bi in ((2, 2, 3), (7, 2, 21), (7, 3, 35), (12, 3, 12)):
+        assert say(n, ln, bi).rstrip().endswith("[...]"), (n, ln, bi)
+
+
+def test_ask_quote_dot_fixed():
+    """«الناتج "."Lucky today» لازم تبقى «الناتج "Lucky today."»."""
+    les = [l for l in content.level(13)["lessons"] if l["n"] == 3][0]
+    opts = les["blocks"][33]["options"]
+    assert opts == ['ظهر عندي الناتج "Lucky today."', 'ظهر عندي الناتج "Unlucky today."'], opts
+
+
 if __name__ == "__main__":
     test_no_broken_parens()
     test_learn_not_leading_latin()
@@ -513,4 +594,9 @@ if __name__ == "__main__":
     test_speaker_label_and_quote_trim()
     test_hint_semicolon_and_dash()
     test_no_bare_exercise_prompt()
+    test_speaker_label_paren_swap()
+    test_comma_before_code_token()
+    test_ask_fields_clean()
+    test_say_gaps_marked()
+    test_ask_quote_dot_fixed()
     print("✅ تصحيحات النص شغالة")
