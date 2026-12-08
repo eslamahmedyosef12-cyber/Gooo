@@ -1715,6 +1715,8 @@ def lesson_buttons(subject, lesson, index):
     if QUIZZES.get(lesson.get("id")):
         rows.append([{"text": "📝 امتحان الدرس (١٠ أسئلة)",
                       "callback_data": "q:%s:%d" % (subject["id"], index)}])
+        rows.append([{"text": "⏱️ امتحان الدرس بوقت (١٠ دقايق)",
+                      "callback_data": "lqt:%s:%d" % (subject["id"], index)}])
     block = TYPES.get(lesson.get("id")) or {}
     if block.get("tf") or block.get("fill") or block.get("match"):
         rows.append([{"text": "🧪 اختبرني في الدرس ده",
@@ -1764,7 +1766,7 @@ def send_lesson(chat_id, subject, index, user_id):
 
 
 # ------------------------------------------------------------------------ quiz
-def quiz_start(chat_id, user_id, subject, index):
+def quiz_start(chat_id, user_id, subject, index, timed=False):
     load_quizzes()
     lessons = subject.get("lessons") or []
     if index < 0 or index >= len(lessons):
@@ -1784,8 +1786,13 @@ def quiz_start(chat_id, user_id, subject, index):
         "score": 0,
         "chat": chat_id,
     }
-    send(chat_id, "📝 امتحان: %s\n%d أسئلة، والتصحيح فوري بعد كل سؤال."
-         % (lesson.get("title", ""), len(questions)))
+    if timed:
+        _quiz_state[user_id]["deadline"] = time.time() + 10 * 60
+        send(chat_id, "⏱️ امتحان بوقت: %s\n%d أسئلة — عندك ١٠ دقايق. لما الوقت يخلص الامتحان بيقف لوحده."
+             % (lesson.get("title", ""), len(questions)))
+    else:
+        send(chat_id, "📝 امتحان: %s\n%d أسئلة، والتصحيح فوري بعد كل سؤال."
+             % (lesson.get("title", ""), len(questions)))
     send_question(chat_id, user_id)
 
 
@@ -2771,6 +2778,20 @@ def handle_callback(cb):
             edit(chat_id, message_id, "تم إلغاء التذكير اليومي ✅", back_keyboard())
         else:
             edit(chat_id, message_id, "مفيش تذكير محفوظ أصلاً.", back_keyboard())
+        return
+    if data.startswith("lqt:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        try:
+            index = int(parts[2])
+        except ValueError:
+            send(chat_id, NO_LESSON)
+            return
+        typing(chat_id)
+        quiz_start(chat_id, user_id, subject, index, timed=True)
         return
     if data.startswith("q:"):
         parts = data.split(":")
