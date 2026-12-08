@@ -20,13 +20,163 @@
       "emoji": "📘",
       "files": [
         {
-          "id": "fiqh-review",
-          "title": "مراجعة الفقه الحنفي — ٢٠ صفحة",
-          "pdf": "assets/fiqh-review.pdf",
+          "id": "fiqh-L01",
+          "title": "الدرس ١ — الوضوء: تعريفه وفرائضه",
+          "pdf": "assets/fiqh-L01.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L02",
+          "title": "الدرس ٢ — سنن الوضوء ومستحباته",
+          "pdf": "assets/fiqh-L02.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L03",
+          "title": "الدرس ٣ — نواقض الوضوء",
+          "pdf": "assets/fiqh-L03.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L04",
+          "title": "الدرس ٤ — الغسل: فرائضه وسننه",
+          "pdf": "assets/fiqh-L04.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L05",
+          "title": "الدرس ٥ — الماء الطهور",
+          "pdf": "assets/fiqh-L05.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L06",
+          "title": "الدرس ٦ — المياه: الراكد والجاري والمستعمل",
+          "pdf": "assets/fiqh-L06.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L07",
+          "title": "الدرس ٧ — الجلود والأسآر",
+          "pdf": "assets/fiqh-L07.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L08",
+          "title": "الدرس ٨ — التيمم",
+          "pdf": "assets/fiqh-L08.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L09",
+          "title": "الدرس ٩ — المسح على الخفين",
+          "pdf": "assets/fiqh-L09.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L10",
+          "title": "الدرس ١٠ — الاستنجاء وأحكامه",
+          "pdf": "assets/fiqh-L10.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L11",
+          "title": "الدرس ١١ — تعريف الصلاة ومواقيتها",
+          "pdf": "assets/fiqh-L11.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L12",
+          "title": "الدرس ١٢ — الأوقات المستحبة والمكروهة",
+          "pdf": "assets/fiqh-L12.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L13",
+          "title": "الدرس ١٣ — الأذان والإقامة",
+          "pdf": "assets/fiqh-L13.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L14",
+          "title": "الدرس ١٤ — شروط صحة الصلاة",
+          "pdf": "assets/fiqh-L14.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L15",
+          "title": "الدرس ١٥ — كيفية الصلاة: التكبير والقراءة",
+          "pdf": "assets/fiqh-L15.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L16",
+          "title": "الدرس ١٦ — الركوع والسجود والتشهد",
+          "pdf": "assets/fiqh-L16.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L17",
+          "title": "الدرس ١٧ — القراءة والإمامة",
+          "pdf": "assets/fiqh-L17.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L18",
+          "title": "الدرس ١٨ — أحكام متفرقة في الإمامة",
+          "pdf": "assets/fiqh-L18.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L19",
+          "title": "الدرس ١٩ — سجود السهو",
+          "pdf": "assets/fiqh-L19.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L20",
+          "title": "الدرس ٢٠ — صلاة الجمعة",
+          "pdf": "assets/fiqh-L20.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L21",
+          "title": "الدرس ٢١ — بقية أحكام الجمعة",
+          "pdf": "assets/fiqh-L21.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L22",
+          "title": "الدرس ٢٢ — صلاة العيدين",
+          "pdf": "assets/fiqh-L22.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L23",
+          "title": "الدرس ٢٣ — تكبير التشريق وصلاة الخوف",
+          "pdf": "assets/fiqh-L23.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L24",
+          "title": "الدرس ٢٤ — الجنائز: غسل الميت وتكفينه والصلاة عليه",
+          "pdf": "assets/fiqh-L24.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-L25",
+          "title": "الدرس ٢٥ — الشهيد",
+          "pdf": "assets/fiqh-L25.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-review-full",
+          "title": "المراجعة الشاملة — الفقه الحنفي كامل (٧ وحدات) — ٢٢ صفحة",
+          "pdf": "assets/fiqh-review-full.pdf",
           "video": ""
         }
       ],
-      "note": ""
+      "note": "المراجعة الشاملة في آخر القسم بعد الدروس ١–٢٥."
     },
     {
       "id": "math2",
