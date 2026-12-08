@@ -2033,37 +2033,87 @@ def norm(text):
     return " ".join(text.split()).strip()
 
 
+_SEARCH_INDEX = {}
+
+
+def _lesson_fragments(subject, lesson):
+    """كل نص الدرس المتاح للبحث: العنوان والملخص والأسئلة والمصطلحات."""
+    key = lesson.get("id") or ""
+    cached = _SEARCH_INDEX.get(key)
+    if cached:
+        return cached
+    frags = []
+    if lesson.get("title"):
+        frags.append(lesson["title"])
+    if lesson.get("section"):
+        frags.append(lesson["section"])
+    for line in lesson.get("summary") or []:
+        frags.append(str(line))
+    for quiz in QUIZZES.get(key) or []:
+        if quiz.get("q"):
+            frags.append(str(quiz["q"]))
+        for option in quiz.get("o") or []:
+            frags.append(str(option))
+    block = TYPES.get(key) or {}
+    for item in block.get("tf") or []:
+        frags.append(str(item[0]))
+    for item in block.get("fill") or []:
+        frags.append(str(item[0]))
+    for pairs in block.get("match") or []:
+        for term, definition in pairs:
+            frags.append("%s: %s" % (term, definition))
+    entry = {"norm": norm(" ".join(frags)), "frags": frags}
+    _SEARCH_INDEX[key] = entry
+    return entry
+
+
 def search_lessons(query):
+    load_quizzes()
+    load_types()
     q = norm(query)
     if len(q) < 2:
         return []
     hits = []
     for subject in SUBJECTS:
         for index, lesson in enumerate(subject.get("lessons") or []):
-            hay = norm("%s %s %s" % (lesson.get("title", ""), lesson.get("section", ""),
-                                     subject.get("name", "")))
-            if q in hay:
-                hits.append((subject, index, lesson))
-    return hits[:12]
+            entry = _lesson_fragments(subject, lesson)
+            if q not in entry["norm"]:
+                continue
+            in_title = q in norm(lesson.get("title", ""))
+            reason = ""
+            for frag in entry["frags"]:
+                if q in norm(frag):
+                    reason = frag
+                    break
+            hits.append((0 if in_title else 1, subject, index, lesson, reason))
+    hits.sort(key=lambda row: row[0])
+    return [(subject, index, lesson, reason)
+            for rank, subject, index, lesson, reason in hits][:12]
 
 
 def do_search(chat_id, message_id, query):
     hits = search_lessons(query)
     if not hits:
-        text = ("مفيش نتايج لـ «%s».\nجرب كلمة تانية زي: وضوء، تيمم، أذان، جمعة، جنائز."
-                % query)
+        text = ("مفيش نتايج لـ «%s».\n"
+                "البحث بيدور في عناوين الدروس وملخصاتها وأسئلتها ومصطلحاتها.\n"
+                "جرب كلمة تانية زي: وضوء، تيمم، أذان، جمعة، جنائز." % query)
         if message_id:
             edit(chat_id, message_id, text, back_keyboard())
         else:
             send(chat_id, text, back_keyboard())
         return
+    lines = ["🔎 نتايج البحث عن «%s» — %d درس:" % (query, len(hits)), ""]
     rows = []
-    for subject, index, lesson in hits:
-        rows.append([{"text": lesson.get("title", ""),
+    for subject, index, lesson, reason in hits:
+        title = lesson.get("title", "")
+        lines.append("• %s" % title)
+        if reason and norm(reason) != norm(title):
+            lines.append("   ↳ %s" % reason[:110])
+        rows.append([{"text": title[:44],
                       "callback_data": "l:%s:%d" % (subject["id"], index)}])
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
                  {"text": "🔙 رجوع", "callback_data": "home"}])
-    text = with_footer("نتايج البحث عن «%s» — %d درس:" % (query, len(hits)))
+    text = with_footer("\n".join(lines))
     keyboard = {"inline_keyboard": rows}
     if message_id:
         edit(chat_id, message_id, text, keyboard)
