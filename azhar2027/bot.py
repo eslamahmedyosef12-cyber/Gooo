@@ -1047,7 +1047,8 @@ def lessons_keyboard(subject):
     has_quiz = any(QUIZZES.get(lesson.get("id")) for lesson in (subject.get("lessons") or []))
     if has_quiz:
         rows.append([{"text": "📝 امتحان شامل للمادة", "callback_data": "ex:" + subject["id"]},
-                     {"text": "🔙 رجوع", "callback_data": "home"}])
+                     {"text": "🧩 امتحان متنوع", "callback_data": "smix:" + subject["id"]}])
+        rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     else:
         rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
@@ -1439,6 +1440,41 @@ def quiz_start_mock(chat_id, user_id, count=30, minutes=30):
     send(chat_id, "🎓 محاكاة الامتحان: %d سؤال من كل المواد — عندك %d دقيقة.\n"
                   "زي الامتحان بالظبط: العداد فوق كل سؤال، ولما الوقت يخلص بيقف لوحده."
          % (len(picked), minutes))
+    send_question(chat_id, user_id)
+
+
+def quiz_start_subject_mixed(chat_id, user_id, subject):
+    """امتحان متنوع على المادة كلها بكل أنواع الأسئلة."""
+    load_quizzes()
+    load_types()
+    mcq, tf, fill, match = [], [], [], []
+    for lesson in subject.get("lessons") or []:
+        lid = lesson.get("id")
+        mcq += [dict(q, lesson=lid) for q in (QUIZZES.get(lid) or []) if q.get("o")]
+        block = TYPES.get(lid) or {}
+        tf += [{"type": "tf", "q": item[0], "o": ["صح", "غل"],
+                "a": 0 if item[1] else 1, "lesson": lid}
+               for item in (block.get("tf") or []) if item and item[0]]
+        fill += [{"type": "fill", "q": item[0], "answers": [item[1]], "lesson": lid}
+                 for item in (block.get("fill") or []) if item and item[0]]
+        match += [{"type": "match", "pairs": [tuple(pair) for pair in pairs], "q": "",
+                   "lesson": lid}
+                  for pairs in (block.get("match") or []) if len(pairs) == 3]
+    random.shuffle(mcq)
+    random.shuffle(tf)
+    random.shuffle(fill)
+    random.shuffle(match)
+    questions = mcq[:8] + tf[:4] + fill[:4] + match[:2]
+    if len(questions) < 5:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(questions)
+    total = sum(3 if q.get("type") == "match" else 1 for q in questions)
+    _quiz_state[user_id] = {"subject": subject["id"], "lesson": "__all__",
+                            "title": subject.get("name", ""), "questions": questions,
+                            "i": 0, "score": 0, "total": total, "chat": chat_id}
+    send(chat_id, "🧩 امتحان متنوع على %s: %d سؤال (اختيار + صح/غلط + أكمل + توصيل)."
+         % (subject.get("name", ""), total))
     send_question(chat_id, user_id)
 
 
@@ -2944,6 +2980,14 @@ def handle_callback(cb):
             edit(chat_id, message_id, "تم إلغاء التذكير اليومي ✅", back_keyboard())
         else:
             edit(chat_id, message_id, "مفيش تذكير محفوظ أصلاً.", back_keyboard())
+        return
+    if data.startswith("smix:"):
+        subject = find_subject(data[5:])
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        typing(chat_id)
+        quiz_start_subject_mixed(chat_id, user_id, subject)
         return
     if data.startswith("lmix:"):
         parts = data.split(":")
