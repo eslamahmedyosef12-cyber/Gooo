@@ -135,6 +135,7 @@ BADGES = {
 _ask_name = {}
 _cards = {}
 _redo = {}
+_fb = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -637,6 +638,61 @@ def today_plan(user_id):
         rows.append([{"text": "📚 المواد", "callback_data": "home"}])
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
     return "\n".join(lines), {"inline_keyboard": rows}
+
+
+AR_DAYS = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def week_plan(user_id):
+    """خطة ٧ أيام مبنية على نتايج الطالب نفسه: أضعف الدروس الأول وبعدها اللي لسه ماامتحنهاش."""
+    record = user_record(user_id)
+    done = record.get("lessons") or {}
+    candidates = []
+    for row in weak_lessons(user_id, limit=30):
+        candidates.append((row["subject"], row["id"], row["title"], "أضعف نتيجة عندك"))
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            lid = lesson.get("id")
+            if lid in done:
+                continue
+            candidates.append((subject["id"], lid, lesson.get("title") or lid, "لسه ماامتحنتوش"))
+    plan, seen = [], set()
+    for subj, lid, title, why in candidates:
+        if lid in seen:
+            continue
+        seen.add(lid)
+        plan.append((subj, lid, title, why))
+    plan = plan[:7]
+    today = datetime.datetime.now(TZ).date()
+    lines = ["🗓️ خطة الأسبوع", ""]
+    rows = []
+    for i, (subj, lid, title, why) in enumerate(plan):
+        day = today + datetime.timedelta(days=i)
+        name = AR_DAYS[day.weekday()]
+        lines.append("%s %d/%d — %s (%s)" % (name, day.day, day.month, title, why))
+        subject = find_subject(subj)
+        index = next((k for k, item in enumerate((subject or {}).get("lessons") or [])
+                      if item.get("id") == lid), None)
+        if subject is not None and index is not None:
+            rows.append([{"text": "%s %d/%d — %s" % (name, day.day, day.month, title[:20]),
+                          "callback_data": "l:%s:%d" % (subj, index)}])
+    if not plan:
+        lines.append("كل الدروس ليها نتيجة عندك 👏 راجع أضعفها من «📉 أضعف دروسك».")
+        rows.append([{"text": "📉 أضعف دروسك", "callback_data": "weak"}])
+    due = memory_rows(user_id, due_only=True)
+    if due:
+        lines.append("")
+        lines.append("وفيه %d درس حفظ مستحق للمراجعة النهاردة." % len(due))
+        rows.insert(0, [{"text": "🔁 مراجعة الحفظ (%d)" % len(due), "callback_data": "mrev"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def feedback_start(chat_id, message_id, user_id):
+    _fb[user_id] = time.time()
+    edit(chat_id, message_id,
+         "✍️ اكتب رسالتك في رد واحد: أي خطأ في سؤال أو إجابة، أو اقتراح تحبه.\n"
+         "هتوصل لصاحب القناة على طول.", back_keyboard())
 
 
 def weak_lessons(user_id, limit=5):
@@ -1177,6 +1233,8 @@ def more_keyboard():
         [{"text": "🔗 توصيل", "callback_data": "match:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
+        [{"text": "🗓️ خطة الأسبوع", "callback_data": "week"},
+         {"text": "✍️ بلّغ عن خطأ", "callback_data": "fb"}],
         [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
          {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
         [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
@@ -2941,6 +2999,8 @@ def handle_callback(cb):
         return
     if data != "search":
         _await.pop(user_id, None)
+    if data != "fb":
+        _fb.pop(user_id, None)
     if data.startswith("a:"):
         try:
             choice = int(data[2:])
@@ -3228,6 +3288,14 @@ def handle_callback(cb):
         body, keyboard = weak_screen(user_id)
         edit(chat_id, message_id, with_footer(body), keyboard)
         return
+    if data == "week":
+        typing(chat_id)
+        body, keyboard = week_plan(user_id)
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data == "fb":
+        feedback_start(chat_id, message_id, user_id)
+        return
     if data == "prog":
         typing(chat_id)
         edit(chat_id, message_id, with_footer(progress_text(user_id)),
@@ -3494,6 +3562,22 @@ def handle_message(msg):
             check_match_answer(chat_id, user_id, text)
         else:
             check_fill_answer(chat_id, user_id, text)
+        return
+    if _fb.pop(user_id, None):
+        if text and not text.startswith("/"):
+            record = user_record(user_id)
+            name = (record.get("name") or (msg.get("from") or {}).get("first_name") or "")
+            body = "📨 رسالة من %s (%s)\n%s" % (name, user_id, text[:1500])
+            for admin in ADMIN_IDS:
+                send(admin, body)
+            record["feedback"] = ((record.get("feedback") or []) +
+                                  [{"text": text[:1500], "ts": int(time.time())}])[-20:]
+            save_progress()
+            send(chat_id, "وصلت ✅ شكرًا يا %s، هراجعها وأرد عليك." % (name or "صاحبي"),
+                 reply_to=msg.get("message_id"))
+            return
+        send(chat_id, "اكتب الرسالة في رد واحد، أو «🏠 الرئيسية» عشان تخرج.",
+             reply_to=msg.get("message_id"))
         return
     if _ask_name.pop(user_id, None) and text and not text.startswith("/"):
         record = user_record(user_id)
