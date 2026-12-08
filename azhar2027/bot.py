@@ -2204,8 +2204,9 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
     closed = ("سؤال %d من %d — %s\n\nإجابتك: %s"
               % (index + 1, len(questions), question.get("q", ""),
                  options[choice] if choice < len(options) else ""))
-    note = explain_answer(question.get("lesson") or state.get("lesson") or "",
-                          question, options[correct] if correct < len(options) else "")
+    note = (question.get("why") or "").strip() or explain_answer(
+        question.get("lesson") or state.get("lesson") or "",
+        question, options[correct] if correct < len(options) else "")
     markup = None
     if note:
         closed += "\n\n💡 ليه؟ " + note
