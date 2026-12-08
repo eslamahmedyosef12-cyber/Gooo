@@ -2062,6 +2062,8 @@ def reminder_tick():
         for uid, rem in list(REMINDERS.items()):
             if rem.get("hour") != now.hour or rem.get("last") == today:
                 continue
+            if (PROGRESS.get(str(uid)) or {}).get("remind") is False:
+                continue
             subject = find_subject(rem.get("subject", ""))
             keyboard = None
             if subject:
@@ -2084,7 +2086,7 @@ def reminder_tick():
         for uid, record in list(PROGRESS.items()):
             if not isinstance(record, dict) or not record.get("name_set"):
                 continue
-            if record.get("nudge") == today:
+            if record.get("nudge") == today or record.get("remind") is False:
                 continue
             last = record.get("last_day")
             if not last:
@@ -2441,6 +2443,13 @@ def handle_callback(cb):
     if data == "more":
         edit(chat_id, message_id, with_footer("➕ أدوات زيادة:"), more_keyboard())
         return
+    if data == "remind":
+        record = user_record(user_id)
+        record["remind"] = not (record.get("remind") is not False)
+        save_progress()
+        answer_cb(cb.get("id"), "التذكير اليومي اتقفل 🔕" if record["remind"] is False
+                  else "التذكير اليومي اشتغل 🔔")
+        data = "settings"  # يعرض الإعدادات تاني بالحالة الجديدة
     if data == "settings":
         record = user_record(user_id)
         badges = " ".join(BADGES[b] for b in (record.get("badges") or []) if b in BADGES) or "لسه مفيش"
@@ -2452,6 +2461,8 @@ def handle_callback(cb):
                    int(record.get("streak") or 0), badges))
         edit(chat_id, message_id, with_footer(text), {"inline_keyboard": [
             [{"text": "✏️ غيّر اسمي", "callback_data": "rename"}],
+            [{"text": ("🔕 التذكير اليومي: مقفول" if record.get("remind") is False
+                       else "🔔 التذكير اليومي: شغال"), "callback_data": "remind"}],
             [{"text": "🤝 اعزم صاحبك", "url": invite}],
             [{"text": "🏠 الرئيسية", "callback_data": "home"}],
             [{"text": "🔙 رجوع", "callback_data": "home"}]]})
