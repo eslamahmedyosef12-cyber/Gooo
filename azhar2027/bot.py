@@ -129,6 +129,7 @@ BADGES = {
 }
 _ask_name = {}
 _cards = {}
+_redo = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -1636,6 +1637,8 @@ def check_match_answer(chat_id, user_id, text):
         else:
             lines.append("❌ %d الصح: %s — %s" % (position + 1, MATCH_LETTERS[right], answer))
             state.setdefault("wrong", []).append({"q": qtext, "right": answer})
+    if correct < len(pairs):
+        state.setdefault("wrong_q", []).append(dict(question))
     state["score"] += correct
     send(chat_id, "\n".join(lines))
     state["i"] = index + 1
@@ -1762,6 +1765,7 @@ def check_fill_answer(chat_id, user_id, text):
         state.setdefault("wrong", []).append(
             {"q": question.get("q", ""),
              "right": (question.get("answers") or [""])[0]})
+        state.setdefault("wrong_q", []).append(dict(question))
     state["i"] = index + 1
     send_question(chat_id, user_id)
 
@@ -2034,6 +2038,7 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
         answer_cb(cb.get("id"), "❌ الصح: " + right)
         state.setdefault("wrong", []).append({"q": question.get("q", ""),
                                               "right": right})
+        state.setdefault("wrong_q", []).append(dict(question))
         record = user_record(user_id)
         errors = [e for e in (record.get("errors") or []) if e.get("q") != question.get("q")]
         errors.append({"q": question.get("q", ""), "o": options, "a": correct,
@@ -2122,6 +2127,11 @@ def finish_quiz(chat_id, user_id):
     if new_badges:
         lines += ["", "🎖️ شارات جديدة: " + " ".join(new_badges)]
     keyboard = {"inline_keyboard": []}
+    wrong_q = state.get("wrong_q") or []
+    if wrong_q:
+        _redo[user_id] = wrong_q
+        keyboard["inline_keyboard"].append(
+            [{"text": "🔁 عيد اللي غلطت فيه (%d)" % len(wrong_q), "callback_data": "redo"}])
     if subject and lesson:
         index = lessons.index(lesson)
         keyboard["inline_keyboard"].append(
@@ -2793,6 +2803,20 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "redo":
+        questions = _redo.pop(user_id, None)
+        if not questions:
+            answer_cb(cb.get("id"), "مفيش أسئلة غلط محفوظة")
+            return
+        answer_cb(cb.get("id"))
+        total = sum(3 if q.get("type") == "match" else 1 for q in questions)
+        _quiz_state[user_id] = {"subject": "", "lesson": "__redo__",
+                                "title": "اللي غلطت فيه", "questions": questions,
+                                "i": 0, "score": 0, "total": total, "chat": chat_id}
+        send(chat_id, "🔁 عيد اللي غلطت فيه: %d سؤال، نفس الأسئلة اللي غلطت فيها."
+             % len(questions))
+        send_question(chat_id, user_id)
         return
     if data == "weakq":
         answer_cb(cb.get("id"))
