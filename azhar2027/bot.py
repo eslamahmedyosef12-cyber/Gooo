@@ -2249,6 +2249,10 @@ def finish_quiz(chat_id, user_id):
         keyboard["inline_keyboard"].append(
             [{"text": "🔁 أعد الامتحان", "callback_data": "q:%s:%d" % (subject["id"], index)},
              {"text": "📚 الدروس", "callback_data": "s:" + subject["id"]}])
+        video_url = lesson_video(lesson)
+        if video_url and not passed:
+            keyboard["inline_keyboard"].append(
+                [{"text": "▶️ اتفرج على شرح الدرس", "url": video_url}])
     elif subject:
         keyboard["inline_keyboard"].append(
             [{"text": "🔁 أعد الشامل", "callback_data": "ex:" + subject["id"]},
