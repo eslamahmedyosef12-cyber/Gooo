@@ -198,9 +198,9 @@
       "emoji": "🔬",
       "files": [
         {
-          "id": "science-review",
-          "title": "مراجعة العلوم المتكاملة — ١٩ صفحة",
-          "pdf": "assets/science-review.pdf",
+          "id": "science-review-full",
+          "title": "المراجعة الشاملة — العلوم المتكاملة — ١٩ صفحة",
+          "pdf": "assets/science-review-full.pdf",
           "video": ""
         }
       ],
