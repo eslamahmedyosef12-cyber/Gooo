@@ -18,42 +18,90 @@
    "id": "feqh",
    "name": "الفقه",
    "emoji": "📘",
-   "files": [],
+   "files": [
+    {
+     "id": "fiqh-review",
+     "title": "مراجعة الفقه الحنفي — ٢٠ صفحة",
+     "pdf": "assets/fiqh-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
    "id": "math2",
    "name": "رياضيات ٢ — الهندسة",
    "emoji": "📏",
-   "files": [],
+   "files": [
+    {
+     "id": "geometry-review",
+     "title": "مراجعة الهندسة — ١٨ صفحة",
+     "pdf": "assets/geometry-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
    "id": "science",
    "name": "العلوم المتكاملة",
    "emoji": "🔬",
-   "files": [],
+   "files": [
+    {
+     "id": "science-review",
+     "title": "مراجعة العلوم المتكاملة — ١٩ صفحة",
+     "pdf": "assets/science-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
    "id": "islamic",
    "name": "الثقافة الإسلامية",
    "emoji": "🕌",
-   "files": [],
+   "files": [
+    {
+     "id": "thaqafa-review",
+     "title": "مراجعة الثقافة الإسلامية — ١٩ صفحة",
+     "pdf": "assets/thaqafa-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
    "id": "sarf",
    "name": "الصرف",
    "emoji": "✍️",
-   "files": [],
+   "files": [
+    {
+     "id": "sarf-review",
+     "title": "مراجعة الصرف — ١٩ صفحة",
+     "pdf": "assets/sarf-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
    "id": "nahw",
    "name": "النحو",
    "emoji": "📝",
-   "files": [],
+   "files": [
+    {
+     "id": "nahw1-review",
+     "title": "مراجعة النحو ١ — ٢٠ صفحة",
+     "pdf": "assets/nahw1-review.pdf",
+     "video": ""
+    },
+    {
+     "id": "nahw2-review",
+     "title": "مراجعة النحو ٢ — ١٨ صفحة",
+     "pdf": "assets/nahw2-review.pdf",
+     "video": ""
+    }
+   ],
    "note": ""
   },
   {
