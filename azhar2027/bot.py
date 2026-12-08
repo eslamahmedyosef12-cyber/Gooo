@@ -966,6 +966,7 @@ def subjects_keyboard():
     rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
     rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + first},
                  {"text": "⏱️ امتحان بوقت", "callback_data": "ext:" + first}])
+    rows.append([{"text": "🌍 امتحان المنهج كله (٢٠ سؤال)", "callback_data": "bigx"}])
     rows.append([{"text": "🏆 لوحة الشرف", "callback_data": "board"},
                  {"text": "📊 تقدمي", "callback_data": "prog"}])
     rows.append([{"text": "🎴 فلاش كاردز", "callback_data": "cards:" + first},
@@ -1333,6 +1334,43 @@ def errors_keyboard(user_id):
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
                  {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
+
+
+def quiz_start_whole(chat_id, user_id, limit=20):
+    """امتحان من كل المنهج: اسئلة عشوائية من كل المواد."""
+    load_quizzes()
+    pool = []
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            for quiz in QUIZZES.get(lesson.get("id")) or []:
+                if quiz.get("o"):
+                    pool.append((subject, lesson, quiz))
+    if len(pool) < 10:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    picked, seen_lessons = [], set()
+    for subject, lesson, quiz in pool:
+        lesson_id = lesson.get("id") or ""
+        if lesson_id in seen_lessons:
+            continue
+        seen_lessons.add(lesson_id)
+        item = dict(quiz)
+        item["lesson"] = lesson_id
+        item["where"] = "%s — %s" % (subject.get("name", ""), lesson.get("title", ""))
+        picked.append(item)
+        if len(picked) >= limit:
+            break
+    if len(picked) < 5:
+        picked = [dict(quiz, lesson=(lesson.get("id") or ""),
+                       where="%s — %s" % (subject.get("name", ""), lesson.get("title", "")))
+                  for subject, lesson, quiz in pool[:limit]]
+    _quiz_state[user_id] = {"subject": (SUBJECTS[0]["id"] if SUBJECTS else ""),
+                            "lesson": "__whole__", "title": "المنهج كله",
+                            "questions": picked, "i": 0, "score": 0, "chat": chat_id}
+    send(chat_id, "\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
+                  % len(picked))
+    send_question(chat_id, user_id)
 
 
 def quiz_start_from_errors(chat_id, user_id):
@@ -2476,6 +2514,10 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "bigx":
+        typing(chat_id)
+        quiz_start_whole(chat_id, user_id)
         return
     if data == "today":
         typing(chat_id)
