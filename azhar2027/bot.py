@@ -43,6 +43,7 @@ MEMBER_STATUSES = ("creator", "administrator", "member")
 HERE = os.path.dirname(os.path.abspath(__file__))
 CONTENT_PATH = os.path.join(HERE, "content.json")
 QUIZ_PATH = os.path.join(HERE, "quizzes.json")
+TYPES_PATH = os.path.join(HERE, "types.json")
 DATA_DIR = os.environ.get("DATA_DIR", "/tmp/azhar-data")
 PROGRESS_PATH = os.path.join(DATA_DIR, "progress.json")
 REMINDERS_PATH = os.path.join(DATA_DIR, "reminders.json")
@@ -83,6 +84,8 @@ CONTENT = {}
 SUBJECTS = []
 QUIZZES = {}
 QUIZ_MTIME = [0.0]
+TYPES = {}
+TYPES_MTIME = [0.0]
 _member_cache = {}
 _quiz_state = {}
 SB_URL = (os.environ.get("SB_URL") or "https://dinlporwlqeoyvllhapo.supabase.co").rstrip("/")
@@ -156,6 +159,36 @@ def load_quizzes():
         print("quizzes loaded: %d lessons, %d questions" % (len(QUIZZES), total), flush=True)
     except Exception as exc:
         print("quiz load failed: %s" % type(exc).__name__, flush=True)
+
+
+def load_types():
+    global TYPES
+    try:
+        mtime = os.path.getmtime(TYPES_PATH)
+        if mtime == TYPES_MTIME[0]:
+            return
+        with open(TYPES_PATH, encoding="utf-8") as fh:
+            TYPES = json.load(fh)
+        TYPES_MTIME[0] = mtime
+        tf = sum(len(v.get("tf") or []) for v in TYPES.values())
+        fl = sum(len(v.get("fill") or []) for v in TYPES.values())
+        mt = sum(len(v.get("match") or []) for v in TYPES.values())
+        print("types loaded: %d lessons, %d tf, %d fill, %d match sets"
+              % (len(TYPES), tf, fl, mt), flush=True)
+    except Exception as exc:
+        print("types load failed: %s" % type(exc).__name__, flush=True)
+
+
+def typed_pool(subject, kind):
+    """اسئلة صح/غلط او اكمل المكتوبة من نص الملزمة، مرتبة (الدرس، السؤال)."""
+    pool = []
+    for lesson in (subject or {}).get("lessons") or []:
+        lid = lesson.get("id") or ""
+        for item in (TYPES.get(lid) or {}).get(kind) or []:
+            if not isinstance(item, list) or len(item) < 2:
+                continue
+            pool.append((lid, item))
+    return pool
 
 
 def sb_request(method, path, body=None, prefer=None):
@@ -1114,6 +1147,23 @@ AR_DIGITS = str.maketrans("١٢٣٤", "1234")
 
 def quiz_start_match(chat_id, user_id, subject):
     load_quizzes()
+    load_types()
+    sets = []
+    for lesson in (subject or {}).get("lessons") or []:
+        for pairs in (TYPES.get(lesson.get("id")) or {}).get("match") or []:
+            if len(pairs) == 3:
+                sets.append([tuple(pair) for pair in pairs])
+    if len(sets) >= 2:
+        random.shuffle(sets)
+        rounds = [{"type": "match", "pairs": pairs, "q": ""} for pairs in sets[:2]]
+        _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""),
+                                "lesson": "__match__", "title": "توصيل",
+                                "questions": rounds, "i": 0, "score": 0,
+                                "total": 6, "chat": chat_id}
+        send(chat_id, "🔗 توصيل: مجموعتان، كل مجموعة ٣ أسئلة و٣ إجابات.\n"
+                      "اقرأ الأسئلة، وشوف الحرف اللي جنب الإجابة الصح، وابعتهالي.")
+        send_question(chat_id, user_id)
+        return
     pool = []
     for lesson in (subject or {}).get("lessons") or []:
         for q in QUIZZES.get(lesson.get("id")) or []:
@@ -1178,6 +1228,32 @@ def check_match_answer(chat_id, user_id, text):
 
 def quiz_start_typed(chat_id, user_id, subject, kind):
     load_quizzes()
+    load_types()
+    curated = typed_pool(subject, kind)
+    random.shuffle(curated)
+    typed, seen_lessons = [], set()
+    for lid, item in curated:
+        if lid in seen_lessons:
+            continue
+        seen_lessons.add(lid)
+        if kind == "tf":
+            typed.append({"type": "tf", "q": item[0], "o": ["صح", "غل"],
+                          "a": 0 if item[1] else 1, "lesson": lid})
+        else:
+            typed.append({"type": "fill", "q": item[0], "answers": [item[1]],
+                          "lesson": lid})
+        if len(typed) >= 10:
+            break
+    if typed:
+        title = "صح/غلط" if kind == "tf" else "أكمل"
+        _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""),
+                                "lesson": "__typed__", "title": title,
+                                "questions": typed, "i": 0, "score": 0, "chat": chat_id}
+        hint = ("اضغط صح أو غل." if kind == "tf"
+                else "✍️ اكتب الكلمة الناقصة في رسالة.")
+        send(chat_id, "📝 أسئلة %s: %d سؤال\n%s" % (title, len(typed), hint))
+        send_question(chat_id, user_id)
+        return
     pool = []
     for lesson in (subject or {}).get("lessons") or []:
         for q in QUIZZES.get(lesson.get("id")) or []:
@@ -1222,6 +1298,15 @@ def quiz_start_typed(chat_id, user_id, subject, kind):
     send_question(chat_id, user_id)
 
 
+def _strip_al(text):
+    words = []
+    for word in (text or "").split():
+        if word.startswith("ال") and len(word) > 4:
+            word = word[2:]
+        words.append(word)
+    return " ".join(words)
+
+
 def check_fill_answer(chat_id, user_id, text):
     state = _quiz_state.get(user_id)
     if not state:
@@ -1233,7 +1318,16 @@ def check_fill_answer(chat_id, user_id, text):
     question = state["questions"][index]
     answers = [norm(a) for a in (question.get("answers") or []) if a]
     guess = norm(text)
-    ok = any(guess == a or (len(guess) >= 4 and (guess in a or a in guess)) for a in answers)
+    short_guess, ok = _strip_al(guess), False
+    for a in answers:
+        short_answer = _strip_al(a)
+        if guess == a or (short_guess and short_guess == short_answer):
+            ok = True
+            break
+        if len(short_guess) >= 4 and short_answer and (
+                short_guess in short_answer or short_answer in short_guess):
+            ok = True
+            break
     if ok:
         state["score"] += 1
         send(chat_id, "✅ صح")
