@@ -1,177 +1,184 @@
 {
- "sections": [
-  {
-   "id": "math1",
-   "name": "رياضيات ١ — الجبر وحساب المثلثات",
-   "emoji": "📐",
-   "files": [
+  "sections": [
     {
-     "id": "algebra-review",
-     "title": "مراجعة الجبر وحساب المثلثات — ١٧ صفحة",
-     "pdf": "assets/algebra-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "feqh",
-   "name": "الفقه",
-   "emoji": "📘",
-   "files": [
-    {
-     "id": "fiqh-review",
-     "title": "مراجعة الفقه الحنفي — ٢٠ صفحة",
-     "pdf": "assets/fiqh-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "math2",
-   "name": "رياضيات ٢ — الهندسة",
-   "emoji": "📏",
-   "files": [
-    {
-     "id": "geometry-review",
-     "title": "مراجعة الهندسة — ١٨ صفحة",
-     "pdf": "assets/geometry-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "science",
-   "name": "العلوم المتكاملة",
-   "emoji": "🔬",
-   "files": [
-    {
-     "id": "science-review",
-     "title": "مراجعة العلوم المتكاملة — ١٩ صفحة",
-     "pdf": "assets/science-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "islamic",
-   "name": "الثقافة الإسلامية",
-   "emoji": "🕌",
-   "files": [
-    {
-     "id": "thaqafa-review",
-     "title": "مراجعة الثقافة الإسلامية — ١٩ صفحة",
-     "pdf": "assets/thaqafa-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "sarf",
-   "name": "الصرف",
-   "emoji": "✍️",
-   "files": [
-    {
-     "id": "sarf-review",
-     "title": "مراجعة الصرف — ١٩ صفحة",
-     "pdf": "assets/sarf-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "nahw",
-   "name": "النحو",
-   "emoji": "📝",
-   "files": [
-    {
-     "id": "nahw1-review",
-     "title": "مراجعة النحو ١ — ٢٠ صفحة",
-     "pdf": "assets/nahw1-review.pdf",
-     "video": ""
+      "id": "math1",
+      "name": "رياضيات ١ — الجبر وحساب المثلثات",
+      "emoji": "📐",
+      "files": [
+        {
+          "id": "algebra-review",
+          "title": "مراجعة الجبر وحساب المثلثات — ١٧ صفحة",
+          "pdf": "assets/algebra-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
     },
     {
-     "id": "nahw2-review",
-     "title": "مراجعة النحو ٢ — ١٨ صفحة",
-     "pdf": "assets/nahw2-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "tafsir",
-   "name": "التفسير",
-   "emoji": "📖",
-   "files": [
-    {
-     "id": "tafsir-review",
-     "title": "مراجعة التفسير وعلوم القرآن — ٢١ صفحة",
-     "pdf": "assets/tafsir-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "hadith",
-   "name": "الحديث",
-   "emoji": "🕋",
-   "files": [
-    {
-     "id": "hadith-review",
-     "title": "مراجعة الحديث وعلومه — ١٩ صفحة",
-     "pdf": "assets/hadith-review.pdf",
-     "video": ""
-    }
-   ],
-   "note": ""
-  },
-  {
-   "id": "tawhid",
-   "name": "التوحيد",
-   "emoji": "☪️",
-   "files": [],
-   "note": ""
-  },
-  {
-   "id": "adab",
-   "name": "الأدب والنصوص",
-   "emoji": "📚",
-   "files": [],
-   "note": ""
-  },
-  {
-   "id": "balagha",
-   "name": "البلاغة",
-   "emoji": "🖋️",
-   "files": [],
-   "note": ""
-  },
-  {
-   "id": "quran",
-   "name": "القرآن — سورة النساء (آية وتفسيرها)",
-   "emoji": "🕋",
-   "files": [
-    {
-     "id": "quran-nisa-1",
-     "title": "القرآن ١ — النساء ٢٤–٩٠ — ٢٠ صفحة",
-     "pdf": "assets/quran-nisa-1.pdf",
-     "video": ""
+      "id": "feqh",
+      "name": "الفقه",
+      "emoji": "📘",
+      "files": [
+        {
+          "id": "fiqh-review",
+          "title": "مراجعة الفقه الحنفي — ٢٠ صفحة",
+          "pdf": "assets/fiqh-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
     },
     {
-     "id": "quran-nisa-2",
-     "title": "القرآن ٢ — النساء ٩١–١٤٧ — ١٧ صفحة",
-     "pdf": "assets/quran-nisa-2.pdf",
-     "video": ""
+      "id": "math2",
+      "name": "رياضيات ٢ — الهندسة",
+      "emoji": "📏",
+      "files": [
+        {
+          "id": "geometry-review",
+          "title": "مراجعة الهندسة — ١٨ صفحة",
+          "pdf": "assets/geometry-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "science",
+      "name": "العلوم المتكاملة",
+      "emoji": "🔬",
+      "files": [
+        {
+          "id": "science-review",
+          "title": "مراجعة العلوم المتكاملة — ١٩ صفحة",
+          "pdf": "assets/science-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "islamic",
+      "name": "الثقافة الإسلامية",
+      "emoji": "🕌",
+      "files": [
+        {
+          "id": "thaqafa-review",
+          "title": "مراجعة الثقافة الإسلامية — ١٩ صفحة",
+          "pdf": "assets/thaqafa-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "sarf",
+      "name": "الصرف",
+      "emoji": "✍️",
+      "files": [
+        {
+          "id": "sarf-review",
+          "title": "مراجعة الصرف — ١٩ صفحة",
+          "pdf": "assets/sarf-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "nahw",
+      "name": "النحو",
+      "emoji": "📝",
+      "files": [
+        {
+          "id": "nahw1-review",
+          "title": "مراجعة النحو ١ — ٢٠ صفحة",
+          "pdf": "assets/nahw1-review.pdf",
+          "video": ""
+        },
+        {
+          "id": "nahw2-review",
+          "title": "مراجعة النحو ٢ — ١٨ صفحة",
+          "pdf": "assets/nahw2-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "tafsir",
+      "name": "التفسير",
+      "emoji": "📖",
+      "files": [
+        {
+          "id": "tafsir-review",
+          "title": "مراجعة التفسير وعلوم القرآن — ٢١ صفحة",
+          "pdf": "assets/tafsir-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "hadith",
+      "name": "الحديث",
+      "emoji": "🕋",
+      "files": [
+        {
+          "id": "hadith-review",
+          "title": "مراجعة الحديث وعلومه — ١٩ صفحة",
+          "pdf": "assets/hadith-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "tawhid",
+      "name": "التوحيد",
+      "emoji": "☪️",
+      "files": [
+        {
+          "id": "tawhid2-review",
+          "title": "مراجعة التوحيد ٢ — الصفات والأسماء والقرآن — ١٨ صفحة",
+          "pdf": "assets/tawhid2-review.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "adab",
+      "name": "الأدب والنصوص",
+      "emoji": "📚",
+      "files": [],
+      "note": ""
+    },
+    {
+      "id": "balagha",
+      "name": "البلاغة",
+      "emoji": "🖋️",
+      "files": [],
+      "note": ""
+    },
+    {
+      "id": "quran",
+      "name": "القرآن — سورة النساء (آية وتفسيرها)",
+      "emoji": "🕋",
+      "files": [
+        {
+          "id": "quran-nisa-1",
+          "title": "القرآن ١ — النساء ٢٤–٩٠ — ٢٠ صفحة",
+          "pdf": "assets/quran-nisa-1.pdf",
+          "video": ""
+        },
+        {
+          "id": "quran-nisa-2",
+          "title": "القرآن ٢ — النساء ٩١–١٤٧ — ١٧ صفحة",
+          "pdf": "assets/quran-nisa-2.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
     }
-   ],
-   "note": ""
-  }
- ]
+  ]
 }
