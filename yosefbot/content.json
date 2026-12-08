@@ -107,55 +107,19 @@
   },
   {
    "id": "quran",
-   "name": "القرآن — آية وتفسيرها (جزء عمّ)",
+   "name": "القرآن — سورة النساء (آية وتفسيرها)",
    "emoji": "🕋",
    "files": [
     {
-     "id": "quran-1",
-     "title": "القرآن ١ — النبإ والنازعات — ١٣ صفحة",
-     "pdf": "assets/quran-1.pdf",
+     "id": "quran-nisa-1",
+     "title": "القرآن ١ — النساء ٢٤–٩٠ — ٢٠ صفحة",
+     "pdf": "assets/quran-nisa-1.pdf",
      "video": ""
     },
     {
-     "id": "quran-2",
-     "title": "القرآن ٢ — عبس والتكوير والانفطار — ١٤ صفحة",
-     "pdf": "assets/quran-2.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-3",
-     "title": "القرآن ٣ — المطففين إلى الطارق — ١٦ صفحة",
-     "pdf": "assets/quran-3.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-4",
-     "title": "القرآن ٤ — الأعلى إلى البلد — ١٦ صفحة",
-     "pdf": "assets/quran-4.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-5",
-     "title": "القرآن ٥ — الشمس إلى التين — ١٣ صفحة",
-     "pdf": "assets/quran-5.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-6",
-     "title": "القرآن ٦ — العلق إلى القارعة — ١٣ صفحة",
-     "pdf": "assets/quran-6.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-7",
-     "title": "القرآن ٧ — التكاثر إلى الكافرون — ١٣ صفحة",
-     "pdf": "assets/quran-7.pdf",
-     "video": ""
-    },
-    {
-     "id": "quran-8",
-     "title": "القرآن ٨ — النصر إلى الناس — ٧ صفحات",
-     "pdf": "assets/quran-8.pdf",
+     "id": "quran-nisa-2",
+     "title": "القرآن ٢ — النساء ٩١–١٤٧ — ١٧ صفحة",
+     "pdf": "assets/quran-nisa-2.pdf",
      "video": ""
     }
    ],
