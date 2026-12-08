@@ -784,7 +784,9 @@
   ]
  },
  "code": {
-  "14:1:24": ["function split3(total) {", "let result = total / 3;", "return result;", "}"]
+  "14:1:24": ["function split3(total) {", "let result = total / 3;", "return result;", "}"],
+  "2:2:8": ["// \"5x9\" is written as \"5*9\"", "console.log(5*9)"],
+  "2:2:9": ["// \"10÷2\" is written as \"10/2\"", "console.log(10/2)"]
  },
  "ex_sol": {
   "14:1:20": ["console.log(Math.random());"],

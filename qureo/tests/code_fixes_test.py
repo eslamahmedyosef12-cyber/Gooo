@@ -61,10 +61,28 @@ def test_stray_return_block_still_in_data_but_not_shown():
     assert not any("<pre>return</pre>" in c["text"] for c in cards)
 
 
+def test_no_unbalanced_quote_in_code():
+    """سطر كود فيه عدد فردي من علامات التنصيص = تنصيص ناقص من الاستخراج."""
+    bad = []
+    for lv in range(1, content.levels_count() + 1):
+        for lesson in content.level(lv)["lessons"]:
+            for b in lesson["blocks"]:
+                for line in (b.get("lines") or []) + (b.get("solution") or []):
+                    if line.replace('\\"', "").count('"') % 2 == 1:
+                        bad.append((lv, lesson["n"], line))
+        for q in content.level(lv).get("quiz") or []:
+            if q.get("t") == "code":
+                for line in q.get("answer") or []:
+                    if line.replace('\\"', "").count('"') % 2 == 1:
+                        bad.append((lv, 0, line))
+    assert not bad, bad[:5]
+
+
 if __name__ == "__main__":
     test_split3_returns_inside_function()
     test_random_solution_is_callable()
     test_no_solution_line_starts_with_paren()
+    test_no_unbalanced_quote_in_code()
     test_no_lone_keyword_code_card()
     test_stray_return_block_still_in_data_but_not_shown()
     print("✅ إصلاحات الكود المقلوب شغالة")
