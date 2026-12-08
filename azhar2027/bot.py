@@ -804,6 +804,26 @@ def save_videos():
         print("videos save failed: %s" % type(exc).__name__, flush=True)
 
 
+LESSON_PDF_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                              "yosefbot", "assets")
+
+
+def lesson_pdf_path(lesson):
+    """مسار ملف الملزمة لو موجود معانا في الريبو."""
+    lid = (lesson.get("id") or "").strip()
+    if not lid:
+        return None
+    if lid.startswith("feqh-"):
+        try:
+            number = int(lid.split("-")[1])
+        except (IndexError, ValueError):
+            return None
+        path = os.path.join(LESSON_PDF_DIR, "fiqh-L%02d.pdf" % number)
+        return path if os.path.exists(path) else None
+    path = os.path.join(ASSETS, "pdfs", lid + ".pdf")
+    return path if os.path.exists(path) else None
+
+
 def lesson_video(lesson):
     """لينك فيديو الدرس: من content.json، وإلا من فيديوهات القناة اللي اتطابقت."""
     direct = (lesson.get("video") or "").strip()
@@ -1958,6 +1978,9 @@ def lesson_buttons(subject, lesson, index):
                       "callback_data": "lq:%s:%d" % (subject["id"], index)}])
     rows.append([{"text": "✅ حفظت الدرس ده",
                   "callback_data": "mem:%s:%d" % (subject["id"], index)}])
+    if lesson_pdf_path(lesson):
+        rows.append([{"text": "📥 ابعتلي الملزمة PDF",
+                      "callback_data": "lpdf:%s:%d" % (subject["id"], index)}])
     video_url = lesson_video(lesson)
     if video_url:
         rows.append([{"text": "▶️ فيديو الشرح", "url": video_url},
@@ -3099,6 +3122,48 @@ def handle_callback(cb):
             return
         typing(chat_id)
         quiz_start_subject_mixed(chat_id, user_id, subject)
+        return
+    if data.startswith("lpdf:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        try:
+            index = int(parts[2])
+        except ValueError:
+            send(chat_id, NO_LESSON)
+            return
+        lessons = subject.get("lessons") or []
+        if not (0 <= index < len(lessons)):
+            send(chat_id, NO_LESSON)
+            return
+        lesson = lessons[index]
+        caption = with_footer("📄 %s\n%s" % (lesson.get("title", ""),
+                                              ("الصفحات: " + lesson["pages"])
+                                              if lesson.get("pages") else ""))
+        cache_key = "doc-" + (lesson.get("id") or "")
+        cached = FILE_IDS.get(cache_key)
+        if cached:
+            resp = api("sendDocument", {"chat_id": chat_id, "document": cached,
+                                        "caption": caption})
+            if resp and resp.get("ok"):
+                return
+        path = lesson_pdf_path(lesson)
+        if not path:
+            send(chat_id, "الملزمة دي مش متاحة كملف عندي — افتحها من لينك الدرس.",
+                 back_keyboard())
+            return
+        typing(chat_id)
+        resp = send_document(chat_id, path, caption, back_keyboard())
+        if resp and resp.get("ok"):
+            try:
+                FILE_IDS[cache_key] = resp["result"]["document"]["file_id"]
+                save_file_ids()
+            except Exception:
+                pass
+        elif resp is not None:
+            send(chat_id, "مقدرتش أبعت الملف، جرب تاني.", back_keyboard())
         return
     if data.startswith("lmix:"):
         parts = data.split(":")
