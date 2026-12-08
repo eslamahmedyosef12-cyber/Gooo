@@ -1182,7 +1182,8 @@ def more_keyboard():
          {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
-        [{"text": "📤 تقرير ولي أمري", "callback_data": "wrep"}],
+        [{"text": "📤 تقرير ولي أمري", "callback_data": "wrep"},
+         {"text": "📌 المفضلة", "callback_data": "favs"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
          {"text": "🔙 رجوع", "callback_data": "home"}],
         [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}
@@ -2003,7 +2004,37 @@ def lesson_caption(subject, lesson):
     return "\n".join(lines)
 
 
-def lesson_buttons(subject, lesson, index):
+def favorite_ids(record):
+    """الدروس اللي الطالب حافظها في المفضلة."""
+    return [item for item in (record.get("favs") or []) if isinstance(item, str)]
+
+
+def favs_menu(chat_id, message_id, user_id):
+    """شاشة المفضلة: الدروس اللي الطالب حطها عنده عشان يرجع لها."""
+    record = user_record(user_id)
+    rows, lines = [], []
+    for lesson_id in favorite_ids(record):
+        found = find_lesson(lesson_id)
+        if not found:
+            continue
+        subject, index, lesson = found
+        title = (lesson.get("title") or "").strip()
+        short = title if len(title) <= 34 else title[:34].rsplit(" ", 1)[0] + "…"
+        rows.append([{"text": "📖 " + short,
+                      "callback_data": "l:%s:%d" % (subject["id"], index)}])
+        label = (subject.get("emoji") or "") + " " + (subject.get("name") or "")
+        lines.append("• %s — %s" % (title, label.strip()))
+    if not rows:
+        text = ("📌 المفضلة\n\nلسه مفيش دروس محفوظة.\n"
+                "افتح أي درس ودوس «📌 ضيف للمفضلة» وهتلاقيه هنا.")
+    else:
+        text = "📌 المفضلة\n\n" + "\n".join(lines) + "\n\nدوس على أي درس يفتح تاني."
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
+                 {"text": "🔙 رجوع", "callback_data": "more"}])
+    edit(chat_id, message_id, with_footer(text), {"inline_keyboard": rows})
+
+
+def lesson_buttons(subject, lesson, index, user_id=None):
     load_types()
     rows = []
     if QUIZZES.get(lesson.get("id")):
@@ -2021,6 +2052,10 @@ def lesson_buttons(subject, lesson, index):
                       "callback_data": "lq:%s:%d" % (subject["id"], index)}])
     rows.append([{"text": "✅ حفظت الدرس ده",
                   "callback_data": "mem:%s:%d" % (subject["id"], index)}])
+    saved = (user_id is not None
+             and (lesson.get("id") or "") in favorite_ids(user_record(user_id)))
+    rows.append([{"text": ("📌 في المفضلة — شيله" if saved else "📌 ضيف للمفضلة"),
+                  "callback_data": "fav:%s:%d" % (subject["id"], index)}])
     if lesson_pdf_path(lesson):
         rows.append([{"text": "📥 ابعتلي الملزمة PDF",
                       "callback_data": "lpdf:%s:%d" % (subject["id"], index)}])
@@ -2043,7 +2078,7 @@ def send_lesson(chat_id, subject, index, user_id):
         return
     lesson = lessons[index]
     caption = lesson_caption(subject, lesson)
-    keyboard = lesson_buttons(subject, lesson, index)
+    keyboard = lesson_buttons(subject, lesson, index, user_id)
     record = user_record(user_id)
     touch_streak(record)
     opens = record.get("opens") or {}
@@ -2914,6 +2949,36 @@ def handle_callback(cb):
     answer_cb(cb.get("id"))
     if data in ("home", "b:home", ""):
         render_menu(chat_id, message_id)
+        return
+    if data == "favs":
+        favs_menu(chat_id, message_id, user_id)
+        return
+    if data.startswith("fav:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        try:
+            index = int(parts[2])
+        except (IndexError, ValueError):
+            index = -1
+        lessons = (subject or {}).get("lessons") or []
+        if not subject or index < 0 or index >= len(lessons):
+            render_menu(chat_id, message_id)
+            return
+        lesson = lessons[index]
+        lesson_id = lesson.get("id") or ""
+        record = user_record(user_id)
+        favs = favorite_ids(record)
+        if lesson_id in favs:
+            favs.remove(lesson_id)
+            toast = "شيلناه من المفضلة"
+        else:
+            favs.append(lesson_id)
+            toast = "اتحفظ في المفضلة 📌"
+        record["favs"] = favs
+        save_progress()
+        answer_cb(cb.get("id"), toast)
+        typing(chat_id)
+        send_lesson(chat_id, subject, index, user_id)
         return
     if data == "more":
         edit(chat_id, message_id, with_footer("➕ أدوات زيادة:"), more_keyboard())
