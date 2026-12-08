@@ -548,6 +548,51 @@ def memory_screen(user_id):
     return "\n".join(lines), {"inline_keyboard": keyboard}
 
 
+def today_plan(user_id):
+    """خطة النهاردة: مستحق الحفظ، وأضعف درس، والدرس الجاي، وعدّاد الامتحان."""
+    lines = ["📌 خطة النهاردة", ""]
+    rows = []
+    step = 1
+    due = memory_rows(user_id, due_only=True)
+    if due:
+        lines.append("%d) راجع حفظك: %d درس مستحق للمراجعة." % (step, len(due)))
+        rows.append([{"text": "🔁 مراجعة الحفظ (%d)" % len(due), "callback_data": "mrev"}])
+        step += 1
+    weak = weak_lessons(user_id, limit=1)
+    if weak:
+        row = weak[0]
+        subject = find_subject(row["subject"])
+        lessons = (subject or {}).get("lessons") or []
+        index = next((i for i, item in enumerate(lessons)
+                      if item.get("id") == row["id"]), None)
+        if subject is not None and index is not None:
+            lines.append("%d) أضعف درس عندك: %s — %d من %d. اعمله امتحان."
+                         % (step, row["title"], row["best"], row["total"]))
+            rows.append([{"text": "📝 امتحن أضعف درس",
+                          "callback_data": "q:%s:%d" % (subject["id"], index)}])
+            step += 1
+    found = next_lesson(user_id)
+    if found and weak and (found[2].get("id") == weak[0]["id"]):
+        found = None
+    if found:
+        subject, index, lesson = found
+        lines.append("%d) الدرس الجاي: %s." % (step, lesson.get("title", "")))
+        rows.append([{"text": "📚 افتح الدرس الجاي",
+                      "callback_data": "l:%s:%d" % (subject["id"], index)}])
+        step += 1
+    countdown = countdown_text(user_id)
+    if countdown:
+        head = [line for line in countdown.splitlines() if line.strip()][:2]
+        if head:
+            lines.append("")
+            lines.extend(head)
+    if step == 1:
+        lines.append("ابدأ بأول درس من 📚 المواد، وأنا هبني الخطة على نتايجك.")
+        rows.append([{"text": "📚 المواد", "callback_data": "home"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
 def weak_lessons(user_id, limit=5):
     """اقل دروس الطالب نتيجة، عشان يعرف يبدا منين."""
     record = user_record(user_id)
@@ -917,6 +962,7 @@ def subjects_keyboard():
             label = subject["emoji"] + " " + label
         rows.append([{"text": label, "callback_data": "s:" + subject["id"]}])
     first = SUBJECTS[0]["id"] if SUBJECTS else ""
+    rows.append([{"text": "📌 خطة النهاردة", "callback_data": "today"}])
     rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
     rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + first},
                  {"text": "⏱️ امتحان بوقت", "callback_data": "ext:" + first}])
@@ -2430,6 +2476,11 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "today":
+        typing(chat_id)
+        body, keyboard = today_plan(user_id)
+        edit(chat_id, message_id, with_footer(body), keyboard)
         return
     if data == "weak":
         typing(chat_id)
