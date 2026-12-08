@@ -179,6 +179,20 @@
       "note": ""
     },
     {
+      "id": "english",
+      "name": "اللغة الإنجليزية (اللغة الأجنبية الأولى)",
+      "emoji": "🇬🇧",
+      "files": [
+        {
+          "id": "english-review-full",
+          "title": "المراجعة الشاملة — اللغة الإنجليزية — ١٩ صفحة",
+          "pdf": "assets/english-review-full.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
       "id": "science",
       "name": "العلوم المتكاملة",
       "emoji": "🔬",
