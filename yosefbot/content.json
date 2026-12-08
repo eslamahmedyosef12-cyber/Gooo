@@ -240,15 +240,9 @@
       "emoji": "📝",
       "files": [
         {
-          "id": "nahw1-review",
-          "title": "مراجعة النحو ١ — ٢٠ صفحة",
-          "pdf": "assets/nahw1-review.pdf",
-          "video": ""
-        },
-        {
-          "id": "nahw2-review",
-          "title": "مراجعة النحو ٢ — ١٨ صفحة",
-          "pdf": "assets/nahw2-review.pdf",
+          "id": "nahw-review-full",
+          "title": "المراجعة الشاملة — النحو كامل (٢٢ صفحة)",
+          "pdf": "assets/nahw-review-full.pdf",
           "video": ""
         }
       ],
