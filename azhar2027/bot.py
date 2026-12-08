@@ -2320,6 +2320,7 @@ def main():
         print("channel admin check failed: %s" % type(exc).__name__, flush=True)
     load_content()
     load_quizzes()
+    load_types()
     load_progress()
     load_reminders()
     load_file_ids()
