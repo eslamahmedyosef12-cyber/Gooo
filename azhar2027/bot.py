@@ -1233,8 +1233,9 @@ def more_keyboard():
         [{"text": "🔗 توصيل", "callback_data": "match:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
-        [{"text": "🗓️ خطة الأسبوع", "callback_data": "week"},
-         {"text": "✍️ بلّغ عن خطأ", "callback_data": "fb"}],
+        [{"text": "🎯 تحدي اليوم", "callback_data": "daily"},
+         {"text": "🗓️ خطة الأسبوع", "callback_data": "week"}],
+        [{"text": "✍️ بلّغ عن خطأ", "callback_data": "fb"}],
         [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
          {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
         [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
@@ -1633,6 +1634,53 @@ def quiz_start_whole(chat_id, user_id, limit=20, header=None):
     send(chat_id, header or
          ("\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
           % len(picked)))
+    send_question(chat_id, user_id)
+
+
+def daily_key():
+    return datetime.datetime.now(TZ).strftime("%Y-%m-%d")
+
+
+def daily_questions():
+    """نفس الـ٥ أسئلة لكل الطلبة طول اليوم، وبتتغير كل يوم."""
+    load_quizzes()
+    pool = []
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            lid = lesson.get("id")
+            for quiz in QUIZZES.get(lid) or []:
+                if quiz.get("o"):
+                    pool.append((subject, lesson, quiz))
+    if not pool:
+        return []
+    rnd = random.Random(daily_key())
+    picked = rnd.sample(pool, min(5, len(pool)))
+    out = []
+    for subject, lesson, quiz in picked:
+        item = dict(quiz)
+        item["lesson"] = lesson.get("id")
+        item["where"] = "%s — %s" % (subject.get("name", ""), lesson.get("title", ""))
+        out.append(item)
+    return out
+
+
+def quiz_start_daily(chat_id, user_id):
+    """تحدي اليوم: ٥ أسئلة ثابتة طول اليوم."""
+    picked = daily_questions()
+    if len(picked) < 3:
+        send(chat_id, NO_QUIZ)
+        return
+    record = user_record(user_id)
+    today = record.get("daily") or {}
+    played = today.get("date") == daily_key()
+    _quiz_state[user_id] = {"subject": (SUBJECTS[0]["id"] if SUBJECTS else ""),
+                            "lesson": "__daily__", "title": "تحدي اليوم",
+                            "questions": picked, "i": 0, "score": 0, "chat": chat_id}
+    header = "\U0001F3AF تحدي النهاردة: ٥ أسئلة من المنهج، نفس الأسئلة لكل الطلبة لحد نص الليل."
+    if played:
+        header += "\nأحسن نتيجة ليك النهاردة: %d من %d — التحدي بيتحسب مرة واحدة في اليوم." % (
+            int(today.get("score") or 0), int(today.get("total") or 5))
+    send(chat_id, header)
     send_question(chat_id, user_id)
 
 
@@ -2375,7 +2423,7 @@ def finish_quiz(chat_id, user_id):
         record_result(user_id, subject, lesson, score, total)
     elif subject:
         record = user_record(user_id)
-        if score >= POINTS_MIN:
+        if score >= POINTS_MIN and state.get("lesson") != "__daily__":
             record["points"] = int(record.get("points") or 0) + score
         touch_streak(record)
         save_progress()
@@ -2402,6 +2450,21 @@ def finish_quiz(chat_id, user_id):
         lines.append("🎓 أحسن محاكاة عندك: %d من %d (المحاولة رقم %d)."
                      % (int(mock.get("best") or 0), int(mock.get("total") or total),
                         int(mock.get("attempts") or 1)))
+    if state.get("lesson") == "__daily__":
+        record = user_record(user_id)
+        prev = record.get("daily") or {}
+        key = daily_key()
+        first_today = prev.get("date") != key
+        best = max(int(prev.get("score") or 0), score) if not first_today else score
+        record["daily"] = {"date": key, "score": best, "total": total,
+                           "plays": (0 if first_today else int(prev.get("plays") or 0)) + 1}
+        if first_today and score >= 3:
+            record["points"] = int(record.get("points") or 0) + 3
+        save_progress()
+        lines.append("")
+        lines.append("\U0001F3AF تحدي النهاردة: %d من %d — %s" % (
+            score, total, "كمّل كده" if passed else "جرّبه تاني، التحدي بيتحسب مرة واحدة"))
+        lines.append("أحسن نتيجة ليك النهاردة: %d من %d." % (best, total))
     wrong = state.get("wrong") or []
     if wrong:
         lines.append("")
@@ -3292,6 +3355,10 @@ def handle_callback(cb):
         typing(chat_id)
         body, keyboard = week_plan(user_id)
         edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data == "daily":
+        typing(chat_id)
+        quiz_start_daily(chat_id, user_id)
         return
     if data == "fb":
         feedback_start(chat_id, message_id, user_id)
