@@ -982,6 +982,7 @@ def subjects_keyboard():
     rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
     rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + first},
                  {"text": "⏱️ امتحان بوقت", "callback_data": "ext:" + first}])
+    rows.append([{"text": "⚡ امتحان سريع (٥ أسئلة)", "callback_data": "fast"}])
     rows.append([{"text": "🌍 امتحان المنهج كله (٢٠ سؤال)", "callback_data": "bigx"}])
     rows.append([{"text": "🏆 لوحة الشرف", "callback_data": "board"},
                  {"text": "📊 تقدمي", "callback_data": "prog"}])
@@ -1352,7 +1353,7 @@ def errors_keyboard(user_id):
     return {"inline_keyboard": rows}
 
 
-def quiz_start_whole(chat_id, user_id, limit=20):
+def quiz_start_whole(chat_id, user_id, limit=20, header=None):
     """امتحان من كل المنهج: اسئلة عشوائية من كل المواد."""
     load_quizzes()
     pool = []
@@ -1384,8 +1385,9 @@ def quiz_start_whole(chat_id, user_id, limit=20):
     _quiz_state[user_id] = {"subject": (SUBJECTS[0]["id"] if SUBJECTS else ""),
                             "lesson": "__whole__", "title": "المنهج كله",
                             "questions": picked, "i": 0, "score": 0, "chat": chat_id}
-    send(chat_id, "\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
-                  % len(picked))
+    send(chat_id, header or
+         ("\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
+          % len(picked)))
     send_question(chat_id, user_id)
 
 
@@ -2624,6 +2626,11 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "fast":
+        answer_cb(cb.get("id"))
+        quiz_start_whole(chat_id, user_id, limit=5,
+                         header="⚡ امتحان سريع: ٥ أسئلة من كل المنهج، سؤال من كل درس.")
         return
     if data == "bigx":
         typing(chat_id)
