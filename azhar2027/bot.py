@@ -691,6 +691,11 @@ def progress_text(user_id):
         lines.append("الإجمالي: %d من %d درس (%d%%)" % (total_done, total_all, overall))
         if weakest and weakest[1] < 100:
             lines.append("أضعف مادة عندك: %s (%d%%)" % (weakest[0], weakest[1]))
+    mock = record.get("mock") or {}
+    if mock.get("total"):
+        lines.append("🎓 أحسن محاكاة: %d من %d (المحاولة رقم %d)"
+                     % (int(mock.get("best") or 0), int(mock["total"]),
+                        int(mock.get("attempts") or 1)))
     if best_rows:
         lines.append("")
         lines.append("آخر نتايجك:")
