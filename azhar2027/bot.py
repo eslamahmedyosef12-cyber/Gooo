@@ -1140,6 +1140,7 @@ def more_keyboard():
          {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
+        [{"text": "📤 تقرير ولي أمري", "callback_data": "wrep"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
          {"text": "🔙 رجوع", "callback_data": "home"}],
         [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}
@@ -2346,6 +2347,99 @@ def reminder_label(rem):
     return name
 
 
+def weekly_report_text(user_id):
+    """تقرير الأسبوع من بيانات الطالب المحفوظة نفسها، عشان يبعته لأهله."""
+    record = user_record(user_id)
+    now = datetime.datetime.now(TZ)
+    since = now.timestamp() - 7 * 86400
+    start = (now.date() - datetime.timedelta(days=6)).isoformat()
+    name = (record.get("name") or "").strip()
+    lines = ["📋 تقرير الأسبوع" + ((" — " + name) if name else ""),
+             "من %s لـ %s" % (start, now.date().isoformat()), ""]
+    lessons_done = record.get("lessons") or {}
+    total_all, total_done = 0, 0
+    subject_rows = []
+    for subject in SUBJECTS:
+        lessons = subject.get("lessons") or []
+        if not lessons:
+            continue
+        done = sum(1 for lesson in lessons
+                   if (lessons_done.get(lesson["id"]) or {}).get("done"))
+        total_all += len(lessons)
+        total_done += done
+        subject_rows.append((int(round(done * 100.0 / len(lessons))),
+                             subject.get("name", "")))
+    fresh = [entry for entry in lessons_done.values()
+             if entry.get("done") and int(entry.get("ts") or 0) >= since]
+    lines.append("📚 الدروس:")
+    lines.append("• خلّصت الأسبوع ده: %d درس" % len(fresh))
+    if total_all:
+        lines.append("• الإجمالي: %d من %d درس (%d%%)"
+                     % (total_done, total_all,
+                        int(round(total_done * 100.0 / total_all))))
+    if subject_rows:
+        best = max(subject_rows)
+        worst = min(subject_rows)
+        if best[1]:
+            lines.append("• أقوى مادة: %s (%d%%)" % (best[1], best[0]))
+        if worst[1] and worst[0] < 100 and worst[1] != best[1]:
+            lines.append("• أضعف مادة: %s (%d%%)" % (worst[1], worst[0]))
+    history = [item for item in (record.get("history") or [])
+               if int(item.get("t") or 0) >= since]
+    lines.append("")
+    lines.append("📝 الامتحانات:")
+    if history:
+        marks = sum(int(item.get("total") or 10) for item in history)
+        scored = sum(int(item.get("score") or 0) for item in history)
+        avg = int(round(scored * 100.0 / marks)) if marks else 0
+        top = max(history, key=lambda item: (int(item.get("score") or 0) * 100.0
+                                             / max(1, int(item.get("total") or 10))))
+        lines.append("• عددها: %d امتحان • متوسطك: %d%%" % (len(history), avg))
+        lines.append("• أحسن نتيجة: %s — %d/%d"
+                     % ((top.get("title") or "").split(":", 1)[-1].strip()[:30],
+                        int(top.get("score") or 0), int(top.get("total") or 10)))
+    else:
+        lines.append("• مفيش امتحانات الأسبوع ده — نبدأ بواحد النهاردة 💪")
+    streak = int(record.get("streak") or 0)
+    line = "🔥 ستريك: %d يوم • 🏅 نقاطك: %d" % (streak, int(record.get("points") or 0))
+    weekly = record.get("weekly") or {}
+    if weekly.get("key") == week_key():
+        line += " (نقط الأسبوع: %d)" % int(weekly.get("points") or 0)
+    lines.append("")
+    lines.append(line)
+    weak = weak_lessons(user_id, limit=3)
+    if weak:
+        lines.append("")
+        lines.append("📉 محتاج مراجعة:")
+        for row in weak:
+            lines.append("• %s — %d/%d" % (row["title"], row["best"], row["total"]))
+    pending = []
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            if not (lessons_done.get(lesson["id"]) or {}).get("done"):
+                pending.append((subject.get("name", ""), lesson.get("title", "")))
+    lines.append("")
+    if pending:
+        lines.append("📅 خطة الأسبوع الجاي (أول ٣ دروس):")
+        for subject_name, title in pending[:3]:
+            lines.append("• %s — %s" % (subject_name, title))
+    else:
+        lines.append("🎉 خلّصت كل الدروس — الأسبوع الجاي مراجعة وامتحانات شاملة.")
+    return "\n".join(lines)
+
+
+def weekly_report_keyboard(user_id):
+    """تقرير الأسبوع + زرار يبعته لولي الأمر على واتساب أو تليجرام."""
+    text = weekly_report_text(user_id)
+    if len(text) > 900:
+        text = text[:900].rsplit("\n", 1)[0]
+    share = ("https://t.me/share/url?url=" + urllib.parse.quote(CHANNEL_URL, safe="")
+             + "&text=" + urllib.parse.quote(text, safe=""))
+    return {"inline_keyboard": [[{"text": "📤 ابعت التقرير لولي أمرك", "url": share}],
+                                [{"text": "📊 تقدمي", "callback_data": "prog"},
+                                 {"text": "🏠 الرئيسية", "callback_data": "home"}]]}
+
+
 def reminder_keyboard():
     rows = []
     for subject in SUBJECTS:
@@ -2410,6 +2504,12 @@ def reminder_tick():
         for uid, record in list(PROGRESS.items()):
             if not isinstance(record, dict) or not record.get("name_set"):
                 continue
+            if (record.get("remind") is not False and now.weekday() == 6
+                    and now.hour >= 18 and record.get("wrep") != week_key()):
+                send(int(uid), weekly_report_text(int(uid)))
+                record["wrep"] = week_key()
+                save_progress()
+                print("weekly report sent to %s" % uid, flush=True)
             if record.get("nudge") == today or record.get("remind") is False:
                 continue
             last = record.get("last_day")
@@ -3046,6 +3146,11 @@ def handle_callback(cb):
     if data == "plan":
         typing(chat_id)
         edit(chat_id, message_id, with_footer(schedule_text(user_id)), back_keyboard())
+        return
+    if data == "wrep":
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(weekly_report_text(user_id)),
+             weekly_report_keyboard(user_id))
         return
     if data == "allpdf":
         typing(chat_id)
