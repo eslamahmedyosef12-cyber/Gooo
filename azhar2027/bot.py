@@ -406,6 +406,55 @@ def record_result(user_id, subject, lesson, score, total):
     save_progress()
 
 
+def weak_lessons(user_id, limit=5):
+    """اقل دروس الطالب نتيجة، عشان يعرف يبدا منين."""
+    record = user_record(user_id)
+    rows = []
+    for lesson_id, entry in (record.get("lessons") or {}).items():
+        total = int(entry.get("total") or 0)
+        best = int(entry.get("best") or 0)
+        if total and best < total:
+            rows.append({
+                "pct": best * 100.0 / total,
+                "best": best,
+                "total": total,
+                "title": entry.get("title") or lesson_id,
+                "subject": entry.get("subject") or "",
+                "id": lesson_id,
+            })
+    rows.sort(key=lambda row: (row["pct"], row["best"]))
+    return rows[:limit]
+
+
+def weak_screen(user_id):
+    rows = weak_lessons(user_id)
+    if not rows:
+        return ("مفيش دروس ضعيفة مسجلة لحد دلوقتي \U0001F44C\n"
+                "امتحن دروسك الأول، وأنا هجمعلك اللي محتاج مراجعة هنا.",
+                {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "home"}]]})
+    lines = ["\U0001F4C9 أضعف دروسك — ابدأ من هنا:", ""]
+    keyboard = []
+    for row in rows:
+        lines.append("• %s — %d/%d (%d%%)" % (row["title"], row["best"], row["total"],
+                                               int(round(row["pct"]))))
+        subject = find_subject(row["subject"])
+        lessons = (subject or {}).get("lessons") or []
+        index = next((i for i, item in enumerate(lessons)
+                      if item.get("id") == row["id"]), None)
+        if subject and index is not None:
+            short = row["title"]
+            if len(short) > 22:
+                short = short[:22].rsplit(" ", 1)[0] + "…"
+            keyboard.append([
+                {"text": "\U0001F4DD امتحن: " + short,
+                 "callback_data": "q:%s:%d" % (subject["id"], index)},
+                {"text": "\U0001F4DA الدرس",
+                 "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    keyboard.append([{"text": "\U0001F4CA تقدمي", "callback_data": "prog"},
+                     {"text": "\U0001F3E0 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": keyboard}
+
+
 def progress_text(user_id):
     record = user_record(user_id)
     lessons_done = record.get("lessons", {})
@@ -749,8 +798,9 @@ def more_keyboard():
         [{"text": "🔗 توصيل", "callback_data": "match:" + first}],
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
-        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"},
-         {"text": "🔎 بحث", "callback_data": "search"}],
+        [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
+         {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
+        [{"text": "🔎 بحث", "callback_data": "search"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
@@ -2113,6 +2163,11 @@ def handle_callback(cb):
     if data.startswith("ext:"):
         typing(chat_id)
         quiz_start_comprehensive(chat_id, user_id, find_subject(data[4:]), timed=True)
+        return
+    if data == "weak":
+        typing(chat_id)
+        body, keyboard = weak_screen(user_id)
+        edit(chat_id, message_id, with_footer(body), keyboard)
         return
     if data == "prog":
         typing(chat_id)
