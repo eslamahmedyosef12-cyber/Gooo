@@ -6,9 +6,9 @@
       "emoji": "📐",
       "files": [
         {
-          "id": "algebra-review",
-          "title": "مراجعة الجبر وحساب المثلثات — ١٧ صفحة",
-          "pdf": "assets/algebra-review.pdf",
+          "id": "math-review-full",
+          "title": "المراجعة الشاملة — رياضيات ١ (الجبر وحساب المثلثات) — ٢٢ صفحة",
+          "pdf": "assets/math-review-full.pdf",
           "video": ""
         }
       ],
@@ -184,9 +184,9 @@
       "emoji": "📏",
       "files": [
         {
-          "id": "geometry-review",
-          "title": "مراجعة الهندسة — ١٨ صفحة",
-          "pdf": "assets/geometry-review.pdf",
+          "id": "math-review-full",
+          "title": "المراجعة الشاملة — رياضيات ٢ (الهندسة) — ٢٢ صفحة",
+          "pdf": "assets/math-review-full.pdf",
           "video": ""
         }
       ],
