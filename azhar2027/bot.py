@@ -2103,6 +2103,13 @@ def reminder_tick():
                 rows.append([{"text": "\U0001F501 مراجعة الحفظ",
                               "callback_data": "mrev"}])
                 keyboard = {"inline_keyboard": rows}
+            left = days_left()
+            if left is not None and 0 <= left <= 30:
+                body += "\n\n🗓️ فاضل %d يوم للامتحان." % left
+            weak = weak_lessons(int(uid), limit=1)
+            if weak:
+                body += ("\n📉 أضعف درس عندك: %s (%d من %d) — ابدأ بيه."
+                         % (weak[0]["title"], weak[0]["best"], weak[0]["total"]))
             send(int(uid), body, keyboard)
             rem["last"] = today
             save_reminders()
