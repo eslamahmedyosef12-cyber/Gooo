@@ -162,7 +162,10 @@ def load_quizzes():
             QUIZZES = json.load(fh)
         QUIZ_MTIME[0] = mtime
         total = sum(len(v) for v in QUIZZES.values() if isinstance(v, list))
-        print("quizzes loaded: %d lessons, %d questions" % (len(QUIZZES), total), flush=True)
+        with_why = sum(1 for v in QUIZZES.values() if isinstance(v, list)
+                       for x in v if (x.get("why") or "").strip())
+        print("quizzes loaded: %d lessons, %d questions, %d with why"
+              % (len(QUIZZES), total, with_why), flush=True)
     except Exception as exc:
         print("quiz load failed: %s" % type(exc).__name__, flush=True)
 
