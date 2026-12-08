@@ -652,6 +652,8 @@ def progress_text(user_id):
         lines.append("🏅 نقاطك: %d • ستريكك: 🔥 %d يوم" % (points, streak))
         lines.append("")
     any_row = False
+    total_done, total_all = 0, 0
+    weakest = None
     for subject in SUBJECTS:
         lessons = subject.get("lessons") or []
         if not lessons:
@@ -659,6 +661,10 @@ def progress_text(user_id):
         done = sum(1 for lesson in lessons
                    if (lessons_done.get(lesson["id"]) or {}).get("done"))
         pct = int(round(done * 100.0 / len(lessons)))
+        total_done += done
+        total_all += len(lessons)
+        if weakest is None or pct < weakest[1]:
+            weakest = (subject.get("name", ""), pct)
         name = subject.get("name", "")
         if subject.get("emoji"):
             name = subject["emoji"] + " " + name
@@ -671,6 +677,12 @@ def progress_text(user_id):
         if entry.get("best"):
             best_rows.append("%s — %d/%d" % (entry.get("title") or lesson_id,
                                              entry["best"], entry.get("total") or 10))
+    if total_all:
+        overall = int(round(total_done * 100.0 / total_all))
+        lines.append("")
+        lines.append("الإجمالي: %d من %d درس (%d%%)" % (total_done, total_all, overall))
+        if weakest and weakest[1] < 100:
+            lines.append("أضعف مادة عندك: %s (%d%%)" % (weakest[0], weakest[1]))
     if best_rows:
         lines.append("")
         lines.append("آخر نتايجك:")
@@ -678,6 +690,10 @@ def progress_text(user_id):
     else:
         lines.append("")
         lines.append("لسه مخلصتش أي امتحان. ابدأ من أي درس 📝")
+    weak_count = len(weak_lessons(user_id, limit=50))
+    if weak_count:
+        lines.append("")
+        lines.append("📉 عندك %d درس محتاج مراجعة." % weak_count)
     return "\n".join(lines)
 
 
@@ -2531,7 +2547,11 @@ def handle_callback(cb):
         return
     if data == "prog":
         typing(chat_id)
-        edit(chat_id, message_id, with_footer(progress_text(user_id)), back_keyboard())
+        edit(chat_id, message_id, with_footer(progress_text(user_id)),
+             {"inline_keyboard": [
+                 [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
+                  {"text": "📌 خطة النهاردة", "callback_data": "today"}],
+                 [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "board":
         typing(chat_id)
