@@ -668,7 +668,14 @@ def progress_text(user_id):
         name = subject.get("name", "")
         if subject.get("emoji"):
             name = subject["emoji"] + " " + name
-        lines.append("%s: %d من %d (%d%%)" % (name, done, len(lessons), pct))
+        tried = [entry for entry in (lessons_done.get(l["id"]) or {} for l in lessons)
+                 if entry.get("best")]
+        avg = ""
+        if tried:
+            avg = " • متوسطك %d%%" % int(round(
+                sum(entry["best"] for entry in tried) * 100.0 /
+                sum(entry.get("total") or 10 for entry in tried)))
+        lines.append("%s: %d من %d (%d%%)%s" % (name, done, len(lessons), pct, avg))
         any_row = True
     if not any_row:
         return "مفيش مواد متاحة لحد دلوقتي."
