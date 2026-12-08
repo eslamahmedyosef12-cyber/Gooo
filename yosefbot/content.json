@@ -20,6 +20,12 @@
       "emoji": "📘",
       "files": [
         {
+          "id": "fiqh-review-full",
+          "title": "المراجعة الشاملة — الفقه الحنفي كامل (٧ وحدات) — ٢٢ صفحة",
+          "pdf": "assets/fiqh-review-full.pdf",
+          "video": ""
+        },
+        {
           "id": "fiqh-L01",
           "title": "الدرس ١ — الوضوء: تعريفه وفرائضه",
           "pdf": "assets/fiqh-L01.pdf",
@@ -168,15 +174,9 @@
           "title": "الدرس ٢٥ — الشهيد",
           "pdf": "assets/fiqh-L25.pdf",
           "video": ""
-        },
-        {
-          "id": "fiqh-review-full",
-          "title": "المراجعة الشاملة — الفقه الحنفي كامل (٧ وحدات) — ٢٢ صفحة",
-          "pdf": "assets/fiqh-review-full.pdf",
-          "video": ""
         }
       ],
-      "note": "المراجعة الشاملة في آخر القسم بعد الدروس ١–٢٥."
+      "note": "الملزمة الشاملة أول حاجة، وبعدها الدروس ١–٢٥."
     },
     {
       "id": "math2",
@@ -300,7 +300,14 @@
       "id": "adab",
       "name": "الأدب والنصوص",
       "emoji": "📚",
-      "files": [],
+      "files": [
+        {
+          "id": "adab-review-full",
+          "title": "المراجعة الشاملة — الأدب والنصوص كامل (٣ وحدات، ٢٤ موضوع) — ٢٢ صفحة",
+          "pdf": "assets/adab-review-full.pdf",
+          "video": ""
+        }
+      ],
       "note": ""
     },
     {
