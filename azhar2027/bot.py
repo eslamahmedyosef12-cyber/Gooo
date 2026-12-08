@@ -1132,6 +1132,16 @@ def stats_text():
         lines += ["", "أكتر دروس بتتفتح:"]
         for lid, n in top:
             lines.append("• %s — %d مرة" % (titles.get(lid, lid), n))
+    missed = Counter()
+    for r in users.values():
+        for item in (r.get("errors") or []):
+            q = (item.get("q") or "").strip()
+            if q:
+                missed[q] += 1
+    if missed:
+        lines += ["", "🎯 أصعب الأسئلة (أكتر غلط عند الطلبة):"]
+        for q, n in missed.most_common(5):
+            lines.append("• %s — %d غلطة" % (q[:70], n))
     recent = sorted(((r.get("last") or 0), (r.get("name") or u)) for u, r in users.items())[-5:][::-1]
     if recent and recent[0][0]:
         lines += ["", "آخر نشطين:"]
