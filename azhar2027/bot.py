@@ -108,7 +108,9 @@ YOUTUBE_HANDLE = "ElMasryGoo"
 ASSETS = os.path.join(HERE, "assets")
 RSS_PATH = os.path.join(DATA_DIR, "youtube.json")
 FILE_IDS_PATH = os.path.join(DATA_DIR, "fileids.json")
+VIDEOS_PATH = os.path.join(DATA_DIR, "videos.json")
 FILE_IDS = {}
+VIDEO_MAP = {}
 FOOTER = "📣 t.me/AzharGoo2027  •  ▶️ youtube.com/@ElMasryGoo"
 POINTS_MIN = 6
 FEATURES = (
@@ -737,6 +739,57 @@ def with_footer(text):
 
 def typing(chat_id):
     call("sendChatAction", {"chat_id": chat_id, "action": "typing"}, "sendChatAction")
+
+
+def load_videos():
+    global VIDEO_MAP
+    try:
+        with open(VIDEOS_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict):
+            VIDEO_MAP = {str(k): v for k, v in data.items() if isinstance(v, dict)}
+            print("videos loaded: %d lessons" % len(VIDEO_MAP), flush=True)
+    except Exception:
+        VIDEO_MAP = {}
+
+
+def save_videos():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = VIDEOS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(VIDEO_MAP, fh, ensure_ascii=False)
+        os.replace(tmp, VIDEOS_PATH)
+    except Exception as exc:
+        print("videos save failed: %s" % type(exc).__name__, flush=True)
+
+
+def lesson_video(lesson):
+    """لينك فيديو الدرس: من content.json، وإلا من فيديوهات القناة اللي اتطابقت."""
+    direct = (lesson.get("video") or "").strip()
+    if direct:
+        return direct
+    entry = VIDEO_MAP.get(lesson.get("id") or "")
+    if entry and entry.get("id"):
+        return "https://youtu.be/" + str(entry["id"])
+    return ""
+
+
+def remember_video(video, hit):
+    """يحفظ فيديو القناة على الدرس اللي اتطابق معاه."""
+    if not hit:
+        return
+    _, subject, index, lesson = hit
+    lid = lesson.get("id") or ""
+    if not lid:
+        return
+    old = VIDEO_MAP.get(lid) or {}
+    if old.get("id") == video["id"]:
+        return
+    VIDEO_MAP[lid] = {"id": video["id"], "title": video.get("title", ""),
+                      "ts": int(time.time())}
+    save_videos()
+    print("video mapped: %s -> %s" % (lid, video["id"]), flush=True)
 
 
 def load_file_ids():
@@ -1839,8 +1892,8 @@ def lesson_caption(subject, lesson):
             lines.append("• " + item)
     if lesson.get("kind") == "review":
         lines.append("📥 الملف كامل في الرسالة اللي تحت — نزّله وذاكره")
-    elif lesson.get("video"):
-        lines.append("▶️ الفيديو: " + lesson["video"])
+    elif lesson_video(lesson):
+        lines.append("▶️ الفيديو: " + lesson_video(lesson))
     else:
         lines.append("▶️ الفيديو: لسه هينزل قريب")
     return "\n".join(lines)
@@ -1864,8 +1917,9 @@ def lesson_buttons(subject, lesson, index):
                       "callback_data": "lq:%s:%d" % (subject["id"], index)}])
     rows.append([{"text": "✅ حفظت الدرس ده",
                   "callback_data": "mem:%s:%d" % (subject["id"], index)}])
-    if lesson.get("video"):
-        rows.append([{"text": "▶️ فيديو الشرح", "url": lesson["video"]},
+    video_url = lesson_video(lesson)
+    if video_url:
+        rows.append([{"text": "▶️ فيديو الشرح", "url": video_url},
                      {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
     else:
         rows.append([{"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
@@ -2430,17 +2484,25 @@ def rss_loop():
                     state["channel_id"] = channel_id
                     save_rss_state(state)
                 videos = fetch_videos(channel_id)
+                if not state.get("video_map_backfill"):
+                    for video in videos:
+                        remember_video(video, match_lesson(video.get("title", "")))
+                    state["video_map_backfill"] = True
+                    save_rss_state(state)
                 if not state.get("baseline_done"):
                     for video in videos:
                         if video["id"] not in seen:
                             seen.append(video["id"])
+                        remember_video(video, match_lesson(video.get("title", "")))
                     state["baseline_done"] = True
                     save_rss_state(state)
                     print("rss baseline: %d videos" % len(seen), flush=True)
                 else:
                     fresh = [v for v in videos if v["id"] not in seen]
                     for video in reversed(fresh):
-                        notify_video(video, match_lesson(video.get("title", "")))
+                        hit = match_lesson(video.get("title", ""))
+                        notify_video(video, hit)
+                        remember_video(video, hit)
                         seen.append(video["id"])
                     if fresh:
                         save_rss_state(state)
@@ -3210,6 +3272,7 @@ def main():
     load_progress()
     load_reminders()
     load_file_ids()
+    load_videos()
     threading.Thread(target=reminder_loop, daemon=True).start()
     print("reminder thread started", flush=True)
     threading.Thread(target=rss_loop, daemon=True).start()
