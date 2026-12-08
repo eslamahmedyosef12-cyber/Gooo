@@ -1,20 +1,6 @@
 {
   "sections": [
     {
-      "id": "math1",
-      "name": "رياضيات ١ — الجبر وحساب المثلثات",
-      "emoji": "📐",
-      "files": [
-        {
-          "id": "math-review-full",
-          "title": "المراجعة الشاملة — رياضيات ١ (الجبر وحساب المثلثات) — ٢٣ صفحة",
-          "pdf": "assets/math-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
-    },
-    {
       "id": "feqh",
       "name": "الفقه",
       "emoji": "📘",
@@ -179,13 +165,13 @@
       "note": "الملزمة الشاملة أول حاجة، وبعدها الدروس ١–٢٥."
     },
     {
-      "id": "math2",
-      "name": "رياضيات ٢ — الهندسة",
-      "emoji": "📏",
+      "id": "math1",
+      "name": "رياضيات ١ — الجبر وحساب المثلثات",
+      "emoji": "📐",
       "files": [
         {
           "id": "math-review-full",
-          "title": "المراجعة الشاملة — رياضيات ٢ (الهندسة) — ٢٣ صفحة",
+          "title": "المراجعة الشاملة — رياضيات ١ (الجبر وحساب المثلثات) — ٢٣ صفحة",
           "pdf": "assets/math-review-full.pdf",
           "video": ""
         }
@@ -229,6 +215,62 @@
           "id": "sarf-review-full",
           "title": "المراجعة الشاملة — الصرف كامل — ٢٢ صفحة",
           "pdf": "assets/sarf-review-full.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "adab",
+      "name": "الأدب والنصوص",
+      "emoji": "📚",
+      "files": [
+        {
+          "id": "adab-review-full",
+          "title": "المراجعة الشاملة — الأدب والنصوص كامل (٣ وحدات، ٢٤ موضوع) — ٢٢ صفحة",
+          "pdf": "assets/adab-review-full.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "balagha",
+      "name": "البلاغة",
+      "emoji": "🖋️",
+      "files": [
+        {
+          "id": "balagha-review-full",
+          "title": "المراجعة الشاملة — البلاغة كامل (٣ وحدات) — ٢٢ صفحة",
+          "pdf": "assets/balagha-review-full.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "history",
+      "name": "التاريخ المصري",
+      "emoji": "🏛️",
+      "files": [
+        {
+          "id": "history-review-full",
+          "title": "المراجعة الشاملة — التاريخ المصري (الوحدة ١ + دروس الوحدة ٢) — ٢٣ صفحة",
+          "pdf": "assets/history-review-full.pdf",
+          "video": ""
+        }
+      ],
+      "note": ""
+    },
+    {
+      "id": "math2",
+      "name": "رياضيات ٢ — الهندسة",
+      "emoji": "📏",
+      "files": [
+        {
+          "id": "math-review-full",
+          "title": "المراجعة الشاملة — رياضيات ٢ (الهندسة) — ٢٣ صفحة",
+          "pdf": "assets/math-review-full.pdf",
           "video": ""
         }
       ],
@@ -291,34 +333,6 @@
       "note": ""
     },
     {
-      "id": "adab",
-      "name": "الأدب والنصوص",
-      "emoji": "📚",
-      "files": [
-        {
-          "id": "adab-review-full",
-          "title": "المراجعة الشاملة — الأدب والنصوص كامل (٣ وحدات، ٢٤ موضوع) — ٢٢ صفحة",
-          "pdf": "assets/adab-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
-    },
-    {
-      "id": "balagha",
-      "name": "البلاغة",
-      "emoji": "🖋️",
-      "files": [
-        {
-          "id": "balagha-review-full",
-          "title": "المراجعة الشاملة — البلاغة كامل (٣ وحدات) — ٢٢ صفحة",
-          "pdf": "assets/balagha-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
-    },
-    {
       "id": "quran",
       "name": "القرآن — سورة النساء (آية وتفسيرها)",
       "emoji": "🕋",
@@ -343,20 +357,6 @@
         }
       ],
       "note": "الملزمة مراجعة شاملة مبنية على نص المصحف (حفص) والتفسير الميسر؛ ملفات الآيات والتفسير بعدها هي النص الكامل."
-    },
-    {
-      "id": "history",
-      "name": "التاريخ المصري",
-      "emoji": "🏛️",
-      "files": [
-        {
-          "id": "history-review-full",
-          "title": "المراجعة الشاملة — التاريخ المصري (الوحدة ١ + دروس الوحدة ٢) — ٢٣ صفحة",
-          "pdf": "assets/history-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
     }
   ]
 }
