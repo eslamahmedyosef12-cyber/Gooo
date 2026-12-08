@@ -314,7 +314,14 @@
       "id": "balagha",
       "name": "البلاغة",
       "emoji": "🖋️",
-      "files": [],
+      "files": [
+        {
+          "id": "balagha-review-full",
+          "title": "المراجعة الشاملة — البلاغة كامل (٣ وحدات) — ٢٢ صفحة",
+          "pdf": "assets/balagha-review-full.pdf",
+          "video": ""
+        }
+      ],
       "note": ""
     },
     {
