@@ -603,6 +603,9 @@ def today_plan(user_id):
         lines.append("%d) الدرس الجاي: %s." % (step, lesson.get("title", "")))
         rows.append([{"text": "📚 افتح الدرس الجاي",
                       "callback_data": "l:%s:%d" % (subject["id"], index)}])
+        next_video = lesson_video(lesson)
+        if next_video:
+            rows.append([{"text": "▶️ فيديو الدرس الجاي", "url": next_video}])
         step += 1
     countdown = countdown_text(user_id)
     if countdown:
