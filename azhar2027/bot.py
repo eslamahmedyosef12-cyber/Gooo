@@ -2007,6 +2007,14 @@ def finish_quiz(chat_id, user_id):
         touch_streak(record)
         save_progress()
     passed = score >= math.ceil(total * PASS_RATIO)
+    if state.get("lesson") == "__mock__":
+        record = user_record(user_id)
+        prev = record.get("mock") or {}
+        record["mock"] = {"best": max(int(prev.get("best") or 0), score),
+                          "total": total,
+                          "attempts": int(prev.get("attempts") or 0) + 1,
+                          "last": int(time.time())}
+        save_progress()
     lines = [
         "خلصت الامتحان 🎉" if not state.get("expired") else "خلص الوقت ⏱️",
         "",
@@ -2015,6 +2023,12 @@ def finish_quiz(chat_id, user_id):
          else "لسه محتاج %d صح عشان تعدي. راجع الملزمة وجرب تاني."
          % math.ceil(total * PASS_RATIO)),
     ]
+    if state.get("lesson") == "__mock__":
+        mock = user_record(user_id).get("mock") or {}
+        lines.append("")
+        lines.append("🎓 أحسن محاكاة عندك: %d من %d (المحاولة رقم %d)."
+                     % (int(mock.get("best") or 0), int(mock.get("total") or total),
+                        int(mock.get("attempts") or 1)))
     wrong = state.get("wrong") or []
     if wrong:
         lines.append("")
