@@ -637,6 +637,7 @@ def weak_screen(user_id):
                  "callback_data": "q:%s:%d" % (subject["id"], index)},
                 {"text": "\U0001F4DA الدرس",
                  "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    keyboard.append([{"text": "🎯 امتحان على أضعف دروسك", "callback_data": "weakq"}])
     keyboard.append([{"text": "\U0001F4CA تقدمي", "callback_data": "prog"},
                      {"text": "\U0001F3E0 الرئيسية", "callback_data": "home"}])
     return "\n".join(lines), {"inline_keyboard": keyboard}
@@ -1432,6 +1433,32 @@ def quiz_start_mock(chat_id, user_id, count=30, minutes=30):
     send(chat_id, "🎓 محاكاة الامتحان: %d سؤال من كل المواد — عندك %d دقيقة.\n"
                   "زي الامتحان بالظبط: العداد فوق كل سؤال، ولما الوقت يخلص بيقف لوحده."
          % (len(picked), minutes))
+    send_question(chat_id, user_id)
+
+
+def quiz_start_weak(chat_id, user_id, limit=10):
+    """امتحان على أضعف ٣ دروس عند الطالب."""
+    load_quizzes()
+    rows = weak_lessons(user_id, limit=3)
+    if not rows:
+        send(chat_id, "مفيش دروس محتاجة مراجعة 👌 جرّب «🎓 محاكاة الامتحان».")
+        return
+    pool = []
+    for row in rows:
+        for quiz in QUIZZES.get(row["id"]) or []:
+            if quiz.get("o"):
+                pool.append(dict(quiz, lesson=row["id"]))
+    if not pool:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    picked = pool[:limit]
+    subject = rows[0].get("subject") or (SUBJECTS[0]["id"] if SUBJECTS else "")
+    _quiz_state[user_id] = {"subject": subject, "lesson": "__weak__",
+                            "title": "أضعف دروسك", "questions": picked,
+                            "i": 0, "score": 0, "chat": chat_id}
+    send(chat_id, "🎯 امتحان على أضعف ٣ دروس عندك: %d سؤال.\n%s"
+         % (len(picked), " + ".join(row["title"] for row in rows)))
     send_question(chat_id, user_id)
 
 
@@ -2719,6 +2746,11 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "weakq":
+        answer_cb(cb.get("id"))
+        typing(chat_id)
+        quiz_start_weak(chat_id, user_id)
         return
     if data == "mock":
         answer_cb(cb.get("id"))
