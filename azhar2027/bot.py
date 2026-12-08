@@ -1519,6 +1519,7 @@ def check_match_answer(chat_id, user_id, text):
             lines.append("✅ %d صح" % (position + 1))
         else:
             lines.append("❌ %d الصح: %s — %s" % (position + 1, MATCH_LETTERS[right], answer))
+            state.setdefault("wrong", []).append({"q": qtext, "right": answer})
     state["score"] += correct
     send(chat_id, "\n".join(lines))
     state["i"] = index + 1
@@ -1642,6 +1643,9 @@ def check_fill_answer(chat_id, user_id, text):
         record["errors"] = errors[-40:]
         save_progress()
         send(chat_id, "❌ الصح: " + (question.get("answers") or [""])[0])
+        state.setdefault("wrong", []).append(
+            {"q": question.get("q", ""),
+             "right": (question.get("answers") or [""])[0]})
     state["i"] = index + 1
     send_question(chat_id, user_id)
 
@@ -1832,6 +1836,8 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
     else:
         right = options[correct] if correct < len(options) else ""
         answer_cb(cb.get("id"), "❌ الصح: " + right)
+        state.setdefault("wrong", []).append({"q": question.get("q", ""),
+                                              "right": right})
         record = user_record(user_id)
         errors = [e for e in (record.get("errors") or []) if e.get("q") != question.get("q")]
         errors.append({"q": question.get("q", ""), "o": options, "a": correct,
@@ -1873,6 +1879,15 @@ def finish_quiz(chat_id, user_id):
          else "لسه محتاج %d صح عشان تعدي. راجع الملزمة وجرب تاني."
          % math.ceil(total * PASS_RATIO)),
     ]
+    wrong = state.get("wrong") or []
+    if wrong:
+        lines.append("")
+        lines.append("❌ راجع دول:")
+        for item in wrong[:5]:
+            lines.append("• %s" % (item.get("q") or "")[:70])
+            lines.append("   الصح: %s" % (item.get("right") or ""))
+        if len(wrong) > 5:
+            lines.append("• وفيه %d كمان في نوتة الأخطاء 📕" % (len(wrong) - 5))
     record = user_record(user_id)
     if state.get("lesson") == "__level__":
         lines.append("مستواك: %s" % ("ممتاز 🎯 ابدأ بالامتحانات الشاملة"
