@@ -424,6 +424,27 @@ def dict_menu():
             {"inline_keyboard": rows})
 
 
+def videos_menu():
+    """كل الدروس اللي ليها فيديو شرح، بالترتيب."""
+    rows, lines = [], ["🎬 فيديوهات الشرح", ""]
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            url = lesson_video(lesson)
+            if not url:
+                continue
+            title = (lesson.get("title") or "").strip()
+            short = title if len(title) <= 34 else title[:34].rsplit(" ", 1)[0] + "…"
+            rows.append([{"text": "▶️ " + short, "url": url}])
+            lines.append("• " + title)
+    if not rows:
+        return ("🎬 فيديوهات الشرح\n\nلسه مفيش فيديو مربوط بدروس. "
+                "أول ما ينزل فيديو على القناة هيتضاف هنا لوحده.",
+                {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+    lines += ["", "دوس على أي فيديو يفتح على يوتيوب مباشرة."]
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
 def dict_text(subject, lesson):
     blocks = (TYPES.get(lesson.get("id")) or {}).get("match") or []
     lines = ["📖 مصطلحات: %s" % lesson.get("title", ""), ""]
@@ -1076,7 +1097,8 @@ def more_keyboard():
          {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
         [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
          {"text": "🔎 بحث", "callback_data": "search"}],
-        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
+        [{"text": "🎬 فيديوهات الشرح", "callback_data": "vids"},
+         {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
@@ -2843,6 +2865,10 @@ def handle_callback(cb):
     if data.startswith("ext:"):
         typing(chat_id)
         quiz_start_comprehensive(chat_id, user_id, find_subject(data[4:]), timed=True)
+        return
+    if data == "vids":
+        body, keyboard = videos_menu()
+        edit(chat_id, message_id, with_footer(body), keyboard)
         return
     if data == "dict":
         load_types()
