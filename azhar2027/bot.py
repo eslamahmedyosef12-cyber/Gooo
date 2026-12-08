@@ -989,7 +989,8 @@ def subjects_keyboard():
     rows.append([{"text": "▶️ كمّل من حيث وقفت", "callback_data": "resume"}])
     rows.append([{"text": "📝 امتحان شامل", "callback_data": "ex:" + first},
                  {"text": "⏱️ امتحان بوقت", "callback_data": "ext:" + first}])
-    rows.append([{"text": "⚡ امتحان سريع (٥ أسئلة)", "callback_data": "fast"}])
+    rows.append([{"text": "⚡ امتحان سريع (٥ أسئلة)", "callback_data": "fast"},
+                 {"text": "🎓 محاكاة الامتحان", "callback_data": "mock"}])
     rows.append([{"text": "🌍 امتحان المنهج كله (٢٠ سؤال)", "callback_data": "bigx"}])
     rows.append([{"text": "🏆 لوحة الشرف", "callback_data": "board"},
                  {"text": "📊 تقدمي", "callback_data": "prog"}])
@@ -1405,6 +1406,32 @@ def quiz_start_whole(chat_id, user_id, limit=20, header=None):
     send(chat_id, header or
          ("\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
           % len(picked)))
+    send_question(chat_id, user_id)
+
+
+def quiz_start_mock(chat_id, user_id, count=30, minutes=30):
+    """محاكاة امتحان: أسئلة من كل المواد، بوقت، زي الامتحان الحقيقي."""
+    load_quizzes()
+    pool = []
+    for subject in SUBJECTS:
+        for lesson in subject.get("lessons") or []:
+            for quiz in QUIZZES.get(lesson.get("id")) or []:
+                if quiz.get("o"):
+                    pool.append(dict(quiz, lesson=lesson.get("id"),
+                                     where="%s — %s" % (subject.get("name", ""),
+                                                        lesson.get("title", ""))))
+    if len(pool) < 10:
+        send(chat_id, NO_QUIZ)
+        return
+    random.shuffle(pool)
+    picked = pool[:count]
+    _quiz_state[user_id] = {"subject": (SUBJECTS[0]["id"] if SUBJECTS else ""),
+                            "lesson": "__mock__", "title": "محاكاة الامتحان",
+                            "questions": picked, "i": 0, "score": 0,
+                            "chat": chat_id, "deadline": time.time() + minutes * 60}
+    send(chat_id, "🎓 محاكاة الامتحان: %d سؤال من كل المواد — عندك %d دقيقة.\n"
+                  "زي الامتحان بالظبط: العداد فوق كل سؤال، ولما الوقت يخلص بيقف لوحده."
+         % (len(picked), minutes))
     send_question(chat_id, user_id)
 
 
@@ -1945,9 +1972,19 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
                  options[choice] if choice < len(options) else ""))
     note = explain_answer(question.get("lesson") or state.get("lesson") or "",
                           question, options[correct] if correct < len(options) else "")
+    markup = None
     if note:
         closed += "\n\n💡 ليه؟ " + note
-    edit(chat_id, message_id, closed)
+    else:
+        found = find_lesson(question.get("lesson") or state.get("lesson") or "")
+        if found and (found[2].get("pdf") or "").strip():
+            label = "📄 الملزمة"
+            if found[2].get("pages"):
+                pages = str(found[2]["pages"]).strip()
+                label += " — " + (pages if pages.startswith("ص") else "صفحة " + pages)
+            markup = {"inline_keyboard": [[{"text": label,
+                                            "url": found[2]["pdf"].strip()}]]}
+    edit(chat_id, message_id, closed, markup)
     state["i"] = index + 1
     send_question(chat_id, user_id)
 
@@ -2668,6 +2705,11 @@ def handle_callback(cb):
                  [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
                  [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "mock":
+        answer_cb(cb.get("id"))
+        typing(chat_id)
+        quiz_start_mock(chat_id, user_id)
         return
     if data == "fast":
         answer_cb(cb.get("id"))
