@@ -1895,6 +1895,12 @@ def finish_quiz(chat_id, user_id):
     keyboard["inline_keyboard"].append(
         [{"text": "🏆 لوحة الشرف", "callback_data": "board"},
          {"text": "📊 تقدمي", "callback_data": "prog"}])
+    share_text = "خلصت %d من %d في «%s» على بوت مراجعات ازهر Goo" % (
+        score, total, state.get("title") or "المراجعة")
+    keyboard["inline_keyboard"].append(
+        [{"text": "📤 شارك نتيجتك",
+          "url": "https://t.me/share/url?url=" + urllib.parse.quote(CHANNEL_URL, safe="")
+                 + "&text=" + urllib.parse.quote(share_text, safe="")}])
     keyboard["inline_keyboard"].append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
     typing(chat_id)
     send(chat_id, "\n".join(lines), keyboard)
