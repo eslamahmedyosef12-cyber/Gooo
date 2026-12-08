@@ -268,9 +268,9 @@
       "emoji": "🕋",
       "files": [
         {
-          "id": "hadith-review",
-          "title": "مراجعة الحديث وعلومه — ١٩ صفحة",
-          "pdf": "assets/hadith-review.pdf",
+          "id": "hadith-review-full",
+          "title": "المراجعة الشاملة — الحديث وعلومه — ١٩ صفحة",
+          "pdf": "assets/hadith-review-full.pdf",
           "video": ""
         }
       ],
