@@ -111,6 +111,9 @@ FILE_IDS_PATH = os.path.join(DATA_DIR, "fileids.json")
 VIDEOS_PATH = os.path.join(DATA_DIR, "videos.json")
 FILE_IDS = {}
 VIDEO_MAP = {}
+VIDEO_LIB_PATH = os.path.join(HERE, "videos_map.json")
+VIDEO_LIB = {}
+VIDEO_EXTRA = []
 FOOTER = "📣 t.me/AzharGoo2027  •  ▶️ youtube.com/@ElMasryGoo"
 POINTS_MIN = 6
 FEATURES = (
@@ -439,12 +442,21 @@ def videos_menu():
             title = (lesson.get("title") or "").strip()
             short = title if len(title) <= 34 else title[:34].rsplit(" ", 1)[0] + "…"
             rows.append([{"text": "▶️ " + short, "url": url}])
-            lines.append("• " + title)
+            duration = (lesson_video_entry(lesson).get("duration") or "").strip()
+            lines.append("• " + title + ((" (" + duration + ")") if duration else ""))
     if not rows:
         return ("🎬 فيديوهات الشرح\n\nلسه مفيش فيديو مربوط بدروس. "
                 "أول ما ينزل فيديو على القناة هيتضاف هنا لوحده.",
                 {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
-    lines += ["", "دوس على أي فيديو يفتح على يوتيوب مباشرة."]
+    lines.append("")
+    for item in VIDEO_EXTRA:
+        title = (item.get("title") or "").strip()
+        duration = (item.get("duration") or "").strip()
+        short = title if len(title) <= 34 else title[:34].rsplit(" ", 1)[0] + "…"
+        rows.append([{"text": "▶️ " + short + ((" — " + duration) if duration else ""),
+                     "url": item["url"]}])
+        lines.append("• " + title + ((" (" + duration + ")") if duration else ""))
+    lines += ["", "دوس على أي فيديو يتشغّل على طول."]
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
     return "\n".join(lines), {"inline_keyboard": rows}
 
@@ -824,8 +836,38 @@ def lesson_pdf_path(lesson):
     return path if os.path.exists(path) else None
 
 
+def load_video_library():
+    """فيديوهات الشرح المباشرة من كتالوج مكتبة Goo (روابط mp4)."""
+    global VIDEO_LIB, VIDEO_EXTRA
+    try:
+        with open(VIDEO_LIB_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        lessons = data.get("lessons") if isinstance(data, dict) else None
+        VIDEO_LIB = {str(k): v for k, v in (lessons or {}).items()
+                     if isinstance(v, dict) and v.get("url")}
+        VIDEO_EXTRA = [v for v in (data.get("extra") or [])
+                       if isinstance(v, dict) and v.get("url")]
+        print("video library loaded: %d lessons + %d extra"
+              % (len(VIDEO_LIB), len(VIDEO_EXTRA)), flush=True)
+    except Exception:
+        VIDEO_LIB, VIDEO_EXTRA = {}, []
+
+
+def lesson_video_entry(lesson):
+    return VIDEO_LIB.get((lesson.get("id") or "").strip()) or {}
+
+
+def lesson_video_label(lesson):
+    """اسم زرار الفيديو، ومعاه مدة الفيديو لو معروفة."""
+    duration = (lesson_video_entry(lesson).get("duration") or "").strip()
+    return "▶️ فيديو الشرح" + ((" — " + duration) if duration else "")
+
+
 def lesson_video(lesson):
-    """لينك فيديو الدرس: من content.json، وإلا من فيديوهات القناة اللي اتطابقت."""
+    """لينك فيديو الدرس: كتالوج المكتبة، وإلا content.json، وإلا فيديوهات القناة."""
+    entry = lesson_video_entry(lesson)
+    if entry.get("url"):
+        return entry["url"]
     direct = (lesson.get("video") or "").strip()
     if direct:
         return direct
@@ -1984,7 +2026,7 @@ def lesson_buttons(subject, lesson, index):
                       "callback_data": "lpdf:%s:%d" % (subject["id"], index)}])
     video_url = lesson_video(lesson)
     if video_url:
-        rows.append([{"text": "▶️ فيديو الشرح", "url": video_url},
+        rows.append([{"text": lesson_video_label(lesson), "url": video_url},
                      {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
     else:
         rows.append([{"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
@@ -3493,6 +3535,7 @@ def main():
     load_reminders()
     load_file_ids()
     load_videos()
+    load_video_library()
     threading.Thread(target=reminder_loop, daemon=True).start()
     print("reminder thread started", flush=True)
     threading.Thread(target=rss_loop, daemon=True).start()
