@@ -254,9 +254,9 @@
       "emoji": "📖",
       "files": [
         {
-          "id": "tafsir-review",
-          "title": "مراجعة التفسير وعلوم القرآن — ٢١ صفحة",
-          "pdf": "assets/tafsir-review.pdf",
+          "id": "tafsir-review-full",
+          "title": "المراجعة الشاملة — التفسير وعلوم القرآن (١٨ سورة) — ٢٢ صفحة",
+          "pdf": "assets/tafsir-review-full.pdf",
           "video": ""
         }
       ],
