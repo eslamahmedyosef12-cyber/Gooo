@@ -1817,6 +1817,75 @@ def send_question(chat_id, user_id):
     send(chat_id, "\n".join(lines), {"inline_keyboard": keyboard})
 
 
+_EXPLAIN_STOP = {"على", "إلى", "عن", "أن", "هو", "هي", "التي", "الذي", "مع", "أو",
+                 "ثم", "قد", "كل", "بين", "عند", "فيه", "فيها", "هذا", "هذه", "ذلك",
+                 "مما", "لأن", "حتى", "لكن", "وهو", "وهي", "ولا", "وما", "كما"}
+
+
+def _explain_words(text):
+    return {word for word in norm(text).split()
+            if len(word) >= 4 and word not in _EXPLAIN_STOP}
+
+
+def explain_answer(lesson_id, question, right):
+    """سبب الإجابة الصح من نصوص الملزمة نفسها بس، ومن غير تأليف."""
+    lesson = None
+    for subject in SUBJECTS:
+        for item in subject.get("lessons") or []:
+            if lesson_id and item.get("id") == lesson_id:
+                lesson = item
+                break
+        if lesson:
+            break
+    text = "%s %s" % (question.get("q") or "", right or "")
+    qnorm = norm(question.get("q") or "")
+    qwords = _explain_words(text)
+    for pairs in (TYPES.get(lesson_id) or {}).get("match") or []:
+        for pair in pairs:
+            term, definition = pair[0], pair[1]
+            tkey = norm(term)
+            if len(tkey) >= 3 and tkey in qnorm:
+                return "«%s»: %s" % (term, definition)
+    entry = TYPES.get(lesson_id) or {}
+    statements = [item[0] for item in (entry.get("tf") or []) if item and item[0]]
+    statements += [item[0].replace("___", (item[1] if len(item) > 1 else ""))
+                   for item in (entry.get("fill") or []) if item and item[0]]
+    terms = [norm(pair[0]) for pairs in (entry.get("match") or [])
+             for pair in pairs if pair and pair[0] and len(norm(pair[0])) >= 3]
+    asked = {term for term in terms if term in qnorm}
+    qonly = _explain_words(question.get("q") or "")
+    best, best_score = "", 0
+    for line in statements:
+        lwords = _explain_words(line)
+        score = len(lwords & qwords)
+        if score <= best_score:
+            continue
+        lkey = norm(line)
+        # لو السطر بيتكلم عن مصطلح تاني غير اللي السؤال بيسأل عنه، منعرضهوش
+        if asked and any(term in lkey for term in terms if term not in asked):
+            continue
+        # لازم السؤال نفسه يكون متغطي في السطر، مش كلمة أو اتنين بس
+        if qonly:
+            covered = sum(1 for word in qonly
+                          if word in lwords
+                          or any(word.startswith(other) or other.startswith(word)
+                                 for other in lwords if len(other) >= 4))
+            if covered < 2 or covered < 0.75 * len(qonly):
+                continue
+        best, best_score = line, score
+    if best and best_score >= 2:
+        return "من الملزمة: %s" % best
+    if lesson:
+        best, best_score = "", 0
+        for line in lesson.get("summary") or []:
+            score = len(_explain_words(line) & qwords)
+            if score > best_score:
+                best, best_score = line, score
+        if best and best_score >= 2:
+            return "من خريطة الدرس: %s" % best
+    return ""
+
+
 def answer_question(cb, chat_id, message_id, user_id, choice):
     state = _quiz_state.get(user_id)
     if not state:
@@ -1845,10 +1914,14 @@ def answer_question(cb, chat_id, message_id, user_id, choice):
         record["errors"] = errors[-40:]
         save_progress()
     # close the answered question so the buttons can't be pressed twice
-    edit(chat_id, message_id,
-         "سؤال %d من %d — %s\n\nإجابتك: %s"
-         % (index + 1, len(questions), question.get("q", ""),
-            options[choice] if choice < len(options) else ""))
+    closed = ("سؤال %d من %d — %s\n\nإجابتك: %s"
+              % (index + 1, len(questions), question.get("q", ""),
+                 options[choice] if choice < len(options) else ""))
+    note = explain_answer(question.get("lesson") or state.get("lesson") or "",
+                          question, options[correct] if correct < len(options) else "")
+    if note:
+        closed += "\n\n💡 ليه؟ " + note
+    edit(chat_id, message_id, closed)
     state["i"] = index + 1
     send_question(chat_id, user_id)
 
