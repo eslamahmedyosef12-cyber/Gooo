@@ -406,6 +406,119 @@ def record_result(user_id, subject, lesson, score, total):
     save_progress()
 
 
+MEMORY_STEPS = [3, 7, 14, 30]
+
+
+def memory_state(record):
+    mem = record.get("memorized")
+    if not isinstance(mem, dict):
+        mem = {}
+        record["memorized"] = mem
+    return mem
+
+
+def mark_memorized(user_id, subject, lesson):
+    """يسجل إن الطالب حفظ الدرس، ويحدد ميعاد المراجعة الجاي."""
+    record = user_record(user_id)
+    mem = memory_state(record)
+    lesson_id = lesson.get("id") or ""
+    now = int(time.time())
+    entry = mem.get(lesson_id) or {}
+    stage = 0 if not entry else min(int(entry.get("stage") or 0) + 1,
+                                    len(MEMORY_STEPS) - 1)
+    days = MEMORY_STEPS[stage]
+    mem[lesson_id] = {
+        "stage": stage,
+        "ts": now,
+        "next": now + days * 86400,
+        "title": lesson.get("title", ""),
+        "subject": (subject or {}).get("id", ""),
+    }
+    record["updated"] = now
+    save_progress()
+    return days, bool(entry)
+
+
+def memory_rows(user_id, due_only=True):
+    record = user_record(user_id)
+    mem = memory_state(record)
+    now = int(time.time())
+    rows = []
+    for lesson_id, entry in mem.items():
+        if not isinstance(entry, dict):
+            continue
+        if due_only and int(entry.get("next") or 0) > now:
+            continue
+        rows.append((int(entry.get("next") or 0), lesson_id, entry))
+    rows.sort()
+    return rows
+
+
+def _ar_days(count):
+    digits = "٠١٢٣٤٥٦٧٨٩"
+    number = "".join(digits[int(ch)] for ch in str(int(count)))
+    if int(count) == 1:
+        return "يوم واحد"
+    if int(count) == 2:
+        return "يومين"
+    if 3 <= int(count) <= 10:
+        return number + " أيام"
+    return number + " يومًا"
+
+
+def _days_left(ts):
+    left = int(ts) - int(time.time())
+    if left <= 0:
+        return 0
+    return int(math.ceil(left / 86400.0))
+
+
+def _lesson_index(entry, lesson_id):
+    subject = find_subject(entry.get("subject") or "")
+    lessons = (subject or {}).get("lessons") or []
+    index = next((i for i, item in enumerate(lessons)
+                  if item.get("id") == lesson_id), None)
+    if subject is None or index is None:
+        return None, None
+    return subject, index
+
+
+def memory_screen(user_id):
+    due = memory_rows(user_id, due_only=True)
+    if not due:
+        upcoming = memory_rows(user_id, due_only=False)
+        if not upcoming:
+            return ("\U0001F501 مراجعة الحفظ\n\n"
+                    "لسه مسجلتش أي درس حفظته. افتح أي درس واضغط «\u2705 حفظت الدرس ده» "
+                    "وأنا هفكرك تراجعه بعد ٣ أيام، وبعدها ٧ ثم ١٤ ثم ٣٠.",
+                    {"inline_keyboard": [[{"text": "\U0001F3E0 الرئيسية",
+                                           "callback_data": "home"}]]})
+        next_ts, lesson_id, entry = upcoming[0]
+        subject, index = _lesson_index(entry, lesson_id)
+        buttons = []
+        if subject is not None:
+            buttons.append([{"text": "\U0001F4DA افتح الدرس",
+                             "callback_data": "l:%s:%d" % (subject["id"], index)}])
+        buttons.append([{"text": "\U0001F3E0 الرئيسية", "callback_data": "home"}])
+        return ("\U0001F501 مراجعة الحفظ\n\nمفيش حاجة مستحقة النهاردة \U0001F44C\n"
+                "أقرب مراجعة: %s بعد %s." % (entry.get("title") or lesson_id,
+                                             _ar_days(_days_left(next_ts))),
+                {"inline_keyboard": buttons})
+    lines = ["\U0001F501 مراجعة الحفظ — مستحق النهاردة:", ""]
+    keyboard = []
+    for next_ts, lesson_id, entry in due:
+        lines.append("• %s" % (entry.get("title") or lesson_id))
+        subject, index = _lesson_index(entry, lesson_id)
+        if subject is not None:
+            keyboard.append([
+                {"text": "\U0001F4DA افتح: " + (entry.get("title") or "")[:18],
+                 "callback_data": "l:%s:%d" % (subject["id"], index)},
+                {"text": "\u2705 راجعته",
+                 "callback_data": "mrevd:%s:%d" % (subject["id"], index)}])
+    keyboard.append([{"text": "\U0001F3E0 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": keyboard}
+
+
 def weak_lessons(user_id, limit=5):
     """اقل دروس الطالب نتيجة، عشان يعرف يبدا منين."""
     record = user_record(user_id)
@@ -799,8 +912,9 @@ def more_keyboard():
         [{"text": "🌙 خطة ليلة الامتحان", "callback_data": "night"},
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
         [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
-         {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
-        [{"text": "🔎 بحث", "callback_data": "search"}],
+         {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
+        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"},
+         {"text": "🔎 بحث", "callback_data": "search"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
@@ -1452,6 +1566,8 @@ def lesson_buttons(subject, lesson, index):
     if block.get("tf") or block.get("fill") or block.get("match"):
         rows.append([{"text": "🧪 اختبرني في الدرس ده",
                       "callback_data": "lq:%s:%d" % (subject["id"], index)}])
+    rows.append([{"text": "✅ حفظت الدرس ده",
+                  "callback_data": "mem:%s:%d" % (subject["id"], index)}])
     if lesson.get("video"):
         rows.append([{"text": "▶️ فيديو الشرح", "url": lesson["video"]},
                      {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
@@ -1713,47 +1829,60 @@ def hours_keyboard(subject_id):
     return {"inline_keyboard": rows}
 
 
+def reminder_tick():
+    try:
+        now = datetime.datetime.now(TZ)
+        today = now.strftime("%Y-%m-%d")
+        for uid, rem in list(REMINDERS.items()):
+            if rem.get("hour") != now.hour or rem.get("last") == today:
+                continue
+            subject = find_subject(rem.get("subject", ""))
+            keyboard = None
+            if subject:
+                keyboard = {"inline_keyboard": [[
+                    {"text": "\U0001F4DA افتح " + subject.get("name", ""),
+                     "callback_data": "s:" + subject["id"]}]]}
+            body = ("\u23F0 تذكير مذاكرة\n\nوقت مراجعة " + reminder_label(rem)
+                    + " النهاردة. ابدأ بدرس واحد بس \U0001F4AA")
+            due = len(memory_rows(int(uid), due_only=True))
+            if due:
+                body += "\n\n\U0001F501 وعندك %d درس حفظ مستحق للمراجعة النهاردة." % due
+                rows = list((keyboard or {}).get("inline_keyboard") or [])
+                rows.append([{"text": "\U0001F501 مراجعة الحفظ",
+                              "callback_data": "mrev"}])
+                keyboard = {"inline_keyboard": rows}
+            send(int(uid), body, keyboard)
+            rem["last"] = today
+            save_reminders()
+            print("reminder sent to %s" % uid, flush=True)
+        for uid, record in list(PROGRESS.items()):
+            if not isinstance(record, dict) or not record.get("name_set"):
+                continue
+            if record.get("nudge") == today:
+                continue
+            last = record.get("last_day")
+            if not last:
+                continue
+            try:
+                gap = (now.date() - datetime.date.fromisoformat(str(last))).days
+            except Exception:
+                continue
+            if gap >= 2:
+                send(int(uid), "وحشتني يا %s \U0001F44B\nبقالك %d يوم مفتحتش البوت. "
+                     "تعالى نكمل درس واحد بس النهاردة \U0001F4AA"
+                     % (record.get("name") or "", gap),
+                     {"inline_keyboard": [[{"text": "\u25B6\uFE0F كمّل من حيث وقفت",
+                                            "callback_data": "resume"}]]})
+                record["nudge"] = today
+                save_progress()
+                print("nudge sent to %s (gap %d)" % (uid, gap), flush=True)
+    except Exception as exc:
+        print("reminder loop error: %s" % type(exc).__name__, flush=True)
+
+
 def reminder_loop():
     while True:
-        try:
-            now = datetime.datetime.now(TZ)
-            today = now.strftime("%Y-%m-%d")
-            for uid, rem in list(REMINDERS.items()):
-                if rem.get("hour") != now.hour or rem.get("last") == today:
-                    continue
-                subject = find_subject(rem.get("subject", ""))
-                keyboard = None
-                if subject:
-                    keyboard = {"inline_keyboard": [[
-                        {"text": "📚 افتح " + subject.get("name", ""),
-                         "callback_data": "s:" + subject["id"]}]]}
-                send(int(uid), "⏰ تذكير مذاكرة\n\nوقت مراجعة " + reminder_label(rem)
-                     + " النهاردة. ابدأ بدرس واحد بس 💪", keyboard)
-                rem["last"] = today
-                save_reminders()
-                print("reminder sent to %s" % uid, flush=True)
-            for uid, record in list(PROGRESS.items()):
-                if not isinstance(record, dict) or not record.get("name_set"):
-                    continue
-                if record.get("nudge") == today:
-                    continue
-                last = record.get("last_day")
-                if not last:
-                    continue
-                try:
-                    gap = (now.date() - datetime.date.fromisoformat(str(last))).days
-                except Exception:
-                    continue
-                if gap >= 2:
-                    send(int(uid), "وحشتني يا %s 👋\nبقالك %d يوم مفتحتش البوت. "
-                         "تعالى نكمل درس واحد بس النهاردة 💪" % (record.get("name") or "", gap),
-                         {"inline_keyboard": [[{"text": "▶️ كمّل من حيث وقفت",
-                                                "callback_data": "resume"}]]})
-                    record["nudge"] = today
-                    save_progress()
-                    print("nudge sent to %s (gap %d)" % (uid, gap), flush=True)
-        except Exception as exc:
-            print("reminder loop error: %s" % type(exc).__name__, flush=True)
+        reminder_tick()
         time.sleep(45)
 
 
@@ -2163,6 +2292,39 @@ def handle_callback(cb):
     if data.startswith("ext:"):
         typing(chat_id)
         quiz_start_comprehensive(chat_id, user_id, find_subject(data[4:]), timed=True)
+        return
+    if data == "mrev":
+        typing(chat_id)
+        body, keyboard = memory_screen(user_id)
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("mem:") or data.startswith("mrevd:"):
+        advancing = data.startswith("mrevd:")
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        index = int(parts[-1])
+        lessons = subject.get("lessons") or []
+        if index < 0 or index >= len(lessons):
+            send(chat_id, NO_LESSON, back_keyboard())
+            return
+        lesson = lessons[index]
+        days, again = mark_memorized(user_id, subject, lesson)
+        if advancing:
+            body, keyboard = memory_screen(user_id)
+            edit(chat_id, message_id, with_footer(body), keyboard)
+            return
+        edit(chat_id, message_id,
+             with_footer("✅ تمام، سجلت إنك حفظت: %s\n\n"
+                         "المراجعة الجاية بعد %s، وبعدها ٧ ثم ١٤ ثم ٣٠ يومًا. "
+                         "هتلاقيها في «🔁 مراجعة الحفظ»، ولو مفعّل التذكير اليومي هتوصلك في رسالته."
+                         % (lesson.get("title", ""), _ar_days(days))),
+             {"inline_keyboard": [
+                 [{"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
+                 [{"text": "📚 رجوع للدرس", "callback_data": "l:%s:%d" % (subject["id"], index)}],
+                 [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "weak":
         typing(chat_id)
