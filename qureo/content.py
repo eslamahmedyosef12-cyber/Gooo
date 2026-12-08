@@ -136,7 +136,13 @@ def level(n: int) -> dict:
             if not nxt or nxt.get("t") != "say":
                 continue
             step = (nxt.get("text") or "").strip()
-            if not step or not (STEP_SAY.match(step) or EX_PHRASE.search(step)):
+            if not step:
+                continue
+            if not " ".join(b.get("prompt") or []).strip():
+                # تمرين من غير نص: تعليماته في سطر الشرح اللي بعده
+                b["prompt"] = [step]
+                continue
+            if not (STEP_SAY.match(step) or EX_PHRASE.search(step)):
                 continue
             after = blocks[idx + 2] if idx + 2 < len(blocks) else None
             if after and after.get("t") == "code" and after.get("lines"):

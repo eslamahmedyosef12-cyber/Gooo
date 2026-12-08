@@ -52,9 +52,32 @@ def test_story_line_not_swallowed():
                 assert say not in " ".join(b.get("prompt") or [])
 
 
+def test_no_empty_exercise_card():
+    """مفيش تمرين بيتعرض من غير نص — لو نصه ضاع، تعليماته السطر اللي بعده."""
+    import re as _re
+    empty = []
+    for lv in range(1, content.levels_count() + 1):
+        for lesson in content.level(lv)["lessons"]:
+            for card in bot.lesson_cards(lv, lesson["n"]):
+                if card["kind"] != "ex":
+                    continue
+                body = _re.sub(r"<[^>]+>", "", card["text"]).strip()
+                if len(body) <= len("🏋️ تمرين 9") + 2:
+                    empty.append((lv, lesson["n"], card["bi"], body))
+    assert not empty, empty[:5]
+
+
+def test_empty_prompt_takes_following_say():
+    blocks = content.level(5)["lessons"][2]["blocks"]
+    assert blocks[7]["t"] == "ex"
+    assert " ".join(blocks[7]["prompt"]).strip() == "أدخل نفس البرنامج كما يلي.", blocks[7]["prompt"]
+
+
 if __name__ == "__main__":
     test_steps_moved_into_exercise()
     test_steps_visible_in_lesson_card()
     test_caption_steps_not_duplicated()
+    test_no_empty_exercise_card()
+    test_empty_prompt_takes_following_say()
     test_story_line_not_swallowed()
     print("✅ خطوات التمارين رجعت جوه التمارين")
