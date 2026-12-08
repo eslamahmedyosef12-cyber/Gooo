@@ -403,6 +403,10 @@ def record_result(user_id, subject, lesson, score, total):
     if score >= POINTS_MIN:
         record["points"] = int(record.get("points") or 0) + score
         add_weekly_points(record, score)
+    history = record.get("history") or []
+    history.append({"t": int(time.time()), "title": lesson.get("title", ""),
+                    "score": score, "total": total})
+    record["history"] = history[-12:]
     record["last"] = int(time.time())
     touch_streak(record)
     record["updated"] = int(time.time())
@@ -723,7 +727,19 @@ def progress_text(user_id):
         lines.append("🎓 أحسن محاكاة: %d من %d (المحاولة رقم %d)"
                      % (int(mock.get("best") or 0), int(mock["total"]),
                         int(mock.get("attempts") or 1)))
-    if best_rows:
+    history = record.get("history") or []
+    if history:
+        lines.append("")
+        lines.append("🕘 آخر امتحاناتك:")
+        for item in history[-5:][::-1]:
+            when = ""
+            if item.get("t"):
+                when = datetime.datetime.fromtimestamp(item["t"], TZ).strftime("%m-%d")
+            lines.append("• %s — %d/%d%s" % ((item.get("title") or "").split(":", 1)[-1].strip()[:28],
+                                             int(item.get("score") or 0),
+                                             int(item.get("total") or 10),
+                                             ("  (" + when + ")") if when else ""))
+    elif best_rows:
         lines.append("")
         lines.append("آخر نتايجك:")
         lines.extend(best_rows[-5:])
