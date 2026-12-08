@@ -406,6 +406,35 @@ def record_result(user_id, subject, lesson, score, total):
     save_progress()
 
 
+def dict_menu():
+    """فهرس قاموس المصطلحات: كل درس فيه مصطلحات وتعريفات."""
+    rows = []
+    for subject in SUBJECTS:
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            pairs = sum(len(block) for block in
+                        ((TYPES.get(lesson.get("id")) or {}).get("match") or []))
+            if pairs:
+                rows.append([{"text": "%s (%d مصطلح)" % (lesson.get("title", ""), pairs),
+                              "callback_data": "dict:%s:%d" % (subject["id"], index)}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return ("📖 قاموس المصطلحات\nاختار الدرس اللي عايز تشوف مصطلحاته وتعريفاتها:",
+            {"inline_keyboard": rows})
+
+
+def dict_text(subject, lesson):
+    blocks = (TYPES.get(lesson.get("id")) or {}).get("match") or []
+    lines = ["📖 مصطلحات: %s" % lesson.get("title", ""), ""]
+    count = 0
+    for pairs in blocks:
+        for term, definition in pairs:
+            count += 1
+            lines.append("%d) %s" % (count, term))
+            lines.append("   %s" % definition)
+    lines.append("")
+    lines.append("تقدر تجرب توصيلها بنفسك من 🧪 اختبرني في الدرس ده.")
+    return "\n".join(lines)
+
+
 MEMORY_STEPS = [3, 7, 14, 30]
 
 
@@ -913,8 +942,9 @@ def more_keyboard():
          {"text": "🎯 تحديد المستوى", "callback_data": "level:" + first}],
         [{"text": "📉 أضعف دروسك", "callback_data": "weak"},
          {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
-        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"},
+        [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
          {"text": "🔎 بحث", "callback_data": "search"}],
+        [{"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📣 شارك القناة", "url": SHARE_URL},
@@ -2342,6 +2372,31 @@ def handle_callback(cb):
     if data.startswith("ext:"):
         typing(chat_id)
         quiz_start_comprehensive(chat_id, user_id, find_subject(data[4:]), timed=True)
+        return
+    if data == "dict":
+        load_types()
+        body, keyboard = dict_menu()
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("dict:"):
+        load_types()
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        index = int(parts[-1])
+        lessons = subject.get("lessons") or []
+        if index < 0 or index >= len(lessons):
+            send(chat_id, NO_LESSON, back_keyboard())
+            return
+        lesson = lessons[index]
+        edit(chat_id, message_id, with_footer(dict_text(subject, lesson)),
+             {"inline_keyboard": [
+                 [{"text": "🧪 اختبرني في الدرس ده",
+                   "callback_data": "lq:%s:%d" % (subject["id"], index)}],
+                 [{"text": "🔙 القاموس", "callback_data": "dict"},
+                  {"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "mrev":
         typing(chat_id)
