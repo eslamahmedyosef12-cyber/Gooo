@@ -1145,23 +1145,28 @@ MATCH_INDEX = {"ا": 0, "أ": 0, "ب": 1, "ج": 2, "د": 3, "a": 0, "b": 1, "c":
 AR_DIGITS = str.maketrans("١٢٣٤", "1234")
 
 
-def quiz_start_match(chat_id, user_id, subject):
+def quiz_start_match(chat_id, user_id, subject, only_lesson=None):
     load_quizzes()
     load_types()
     sets = []
     for lesson in (subject or {}).get("lessons") or []:
-        for pairs in (TYPES.get(lesson.get("id")) or {}).get("match") or []:
+        lid = lesson.get("id") or ""
+        if only_lesson and lid != only_lesson:
+            continue
+        for pairs in (TYPES.get(lid) or {}).get("match") or []:
             if len(pairs) == 3:
                 sets.append([tuple(pair) for pair in pairs])
-    if len(sets) >= 2:
+    needed = 1 if only_lesson else 2
+    if len(sets) >= needed:
         random.shuffle(sets)
-        rounds = [{"type": "match", "pairs": pairs, "q": ""} for pairs in sets[:2]]
+        rounds = [{"type": "match", "pairs": pairs, "q": ""} for pairs in sets[:needed]]
         _quiz_state[user_id] = {"subject": (subject or {}).get("id", ""),
                                 "lesson": "__match__", "title": "توصيل",
                                 "questions": rounds, "i": 0, "score": 0,
-                                "total": 6, "chat": chat_id}
-        send(chat_id, "🔗 توصيل: مجموعتان، كل مجموعة ٣ أسئلة و٣ إجابات.\n"
-                      "اقرأ الأسئلة، وشوف الحرف اللي جنب الإجابة الصح، وابعتهالي.")
+                                "total": 3 * needed, "chat": chat_id}
+        send(chat_id, "🔗 توصيل: %s، كل مجموعة ٣ أسئلة و٣ إجابات.\n"
+                      "اقرأ الأسئلة، وشوف الحرف اللي جنب الإجابة الصح، وابعتهالي."
+             % ("مجموعة واحدة" if needed == 1 else "مجموعتان"))
         send_question(chat_id, user_id)
         return
     pool = []
@@ -1226,16 +1231,19 @@ def check_match_answer(chat_id, user_id, text):
     send_question(chat_id, user_id)
 
 
-def quiz_start_typed(chat_id, user_id, subject, kind):
+def quiz_start_typed(chat_id, user_id, subject, kind, only_lesson=None):
     load_quizzes()
     load_types()
     curated = typed_pool(subject, kind)
+    if only_lesson:
+        curated = [(lid, item) for lid, item in curated if lid == only_lesson]
     random.shuffle(curated)
     typed, seen_lessons = [], set()
     for lid, item in curated:
-        if lid in seen_lessons:
-            continue
-        seen_lessons.add(lid)
+        if not only_lesson:
+            if lid in seen_lessons:
+                continue
+            seen_lessons.add(lid)
         if kind == "tf":
             typed.append({"type": "tf", "q": item[0], "o": ["صح", "غل"],
                           "a": 0 if item[1] else 1, "lesson": lid})
@@ -1385,10 +1393,15 @@ def lesson_caption(subject, lesson):
 
 
 def lesson_buttons(subject, lesson, index):
+    load_types()
     rows = []
     if QUIZZES.get(lesson.get("id")):
         rows.append([{"text": "📝 امتحان الدرس (١٠ أسئلة)",
                       "callback_data": "q:%s:%d" % (subject["id"], index)}])
+    block = TYPES.get(lesson.get("id")) or {}
+    if block.get("tf") or block.get("fill") or block.get("match"):
+        rows.append([{"text": "🧪 اختبرني في الدرس ده",
+                      "callback_data": "lq:%s:%d" % (subject["id"], index)}])
     if lesson.get("video"):
         rows.append([{"text": "▶️ فيديو الشرح", "url": lesson["video"]},
                      {"text": "📤 ابعت لأصحابك", "url": SHARE_URL}])
@@ -2042,6 +2055,56 @@ def handle_callback(cb):
     if data.startswith("fill:"):
         typing(chat_id)
         quiz_start_typed(chat_id, user_id, find_subject(data[5:]), "fill")
+        return
+    if data.startswith("lq:"):
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject:
+            render_menu(chat_id, message_id)
+            return
+        try:
+            index = int(parts[2])
+            lesson = (subject.get("lessons") or [])[index]
+        except Exception:
+            edit(chat_id, message_id, NO_LESSON, back_keyboard())
+            return
+        load_types()
+        block = TYPES.get(lesson.get("id") or "") or {}
+        rows = []
+        if block.get("tf"):
+            rows.append([{"text": "📝 صح/غلط (%d سؤال)" % len(block["tf"]),
+                          "callback_data": "ltf:%s:%d" % (subject["id"], index)}])
+        if block.get("fill"):
+            rows.append([{"text": "✍️ أكمل (%d سؤال)" % len(block["fill"]),
+                          "callback_data": "lfill:%s:%d" % (subject["id"], index)}])
+        if block.get("match"):
+            rows.append([{"text": "🔗 توصيل (٣ أسئلة)",
+                          "callback_data": "lmatch:%s:%d" % (subject["id"], index)}])
+        rows.append([{"text": "🔙 رجوع للدرس",
+                      "callback_data": "l:%s:%d" % (subject["id"], index)}])
+        edit(chat_id, message_id,
+             "🧪 اختبر نفسك في: %s\nاختار نوع الأسئلة:" % lesson.get("title", ""),
+             {"inline_keyboard": rows})
+        return
+    if data.startswith("ltf:") or data.startswith("lfill:") or data.startswith("lmatch:"):
+        kind = ("tf" if data.startswith("ltf:")
+                else ("fill" if data.startswith("lfill:") else "match"))
+        parts = data.split(":")
+        subject = find_subject(parts[1]) if len(parts) > 2 else None
+        if not subject or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        index = int(parts[-1])
+        lessons = subject.get("lessons") or []
+        if index < 0 or index >= len(lessons):
+            send(chat_id, NO_LESSON, back_keyboard())
+            return
+        lid = lessons[index].get("id") or ""
+        typing(chat_id)
+        if kind == "match":
+            quiz_start_match(chat_id, user_id, subject, only_lesson=lid)
+        else:
+            quiz_start_typed(chat_id, user_id, subject, kind, only_lesson=lid)
         return
     if data.startswith("level:"):
         typing(chat_id)
