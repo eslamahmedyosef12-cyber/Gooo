@@ -3043,7 +3043,21 @@ def handle_callback(cb):
             edit(chat_id, message_id, with_footer(name + "\n\n" + EMPTY_SUBJECT), back_keyboard())
             return
         typing(chat_id)
-        caption = with_footer(name + "\n\nاختار الدرس:")
+        record = user_record(user_id)
+        done_map = record.get("lessons") or {}
+        done = sum(1 for lesson in lessons
+                   if (done_map.get(lesson.get("id")) or {}).get("done"))
+        tried = [entry for entry in (done_map.get(lesson.get("id")) or {}
+                                     for lesson in lessons) if entry.get("best")]
+        head = name + "\n\n"
+        if done or tried:
+            line = "خلصت %d من %d" % (done, len(lessons))
+            if tried:
+                line += " • متوسطك %d%%" % int(round(
+                    sum(entry["best"] for entry in tried) * 100.0 /
+                    sum(entry.get("total") or 10 for entry in tried)))
+            head += line + "\n\n"
+        caption = with_footer(head + "اختار الدرس:")
         icon = os.path.join(ASSETS, "subject-%s.png" % subject["id"])
         if os.path.exists(icon):
             resp = send_photo(chat_id, icon, caption, lessons_keyboard(subject),
