@@ -267,13 +267,15 @@ def db_load():
 
 
 def load_progress():
-    global PROGRESS
+    global PROGRESS, DB_MODE
     if DB_MODE:
         loaded = db_load()
         if loaded is not None:
             PROGRESS = loaded
             return
-        print("db: load failed, falling back to file", flush=True)
+        # مفيش جداول على السيرفر: نكمل بالملف بدل ما كل حفظ يفشل
+        DB_MODE = False
+        print("db: load failed, file mode from now on", flush=True)
     try:
         os.makedirs(DATA_DIR, exist_ok=True)
         with open(PROGRESS_PATH, encoding="utf-8") as fh:
