@@ -1,350 +1,618 @@
 {
   "sections": [
     {
+      "id": "algebra",
+      "name": "الجبر",
+      "emoji": "🔢",
+      "note": "رياضيات ١ — ملزمة الجبر الشاملة الأول، وبعدها الدروس ١-١ لـ ٥-١، وكل درس جنبه فيديو الشرح.",
+      "files": [
+        {
+          "id": "algebra-1",
+          "title": "ملزمة الجبر الشاملة",
+          "pdf": "assets/algebra-1.pdf",
+          "video": ""
+        },
+        {
+          "id": "algebra-2",
+          "title": "الدرس ١-١ — مقدمة عن الأعداد المركبة",
+          "pdf": "assets/algebra-2.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l01.mp4"
+        },
+        {
+          "id": "algebra-3",
+          "title": "الدرس ٢-١ — تحديد نوع جذري المعادلة التربيعية",
+          "pdf": "assets/algebra-3.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l02.mp4"
+        },
+        {
+          "id": "algebra-4",
+          "title": "الدرس ٣-١ — علاقة جذري المعادلة وتكوينها",
+          "pdf": "assets/algebra-4.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l03.mp4"
+        },
+        {
+          "id": "algebra-5",
+          "title": "الدرس ٤-١ — بحث إشارة الدالة",
+          "pdf": "assets/algebra-5.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l04.mp4"
+        },
+        {
+          "id": "algebra-6",
+          "title": "الدرس ٥-١ — متباينة الدرجة الثانية",
+          "pdf": "assets/algebra-6.pdf",
+          "video": ""
+        }
+      ]
+    },
+    {
+      "id": "geometry",
+      "name": "الهندسة",
+      "emoji": "📐",
+      "note": "الملزمة الشاملة الأول، بعدها الدروس ١٥–١٧ بفيديوهاتها، وآخر حاجة مراجعة الدروس ١٥–٢٣ بالفيديو.",
+      "files": [
+        {
+          "id": "geometry-1",
+          "title": "الملزمة الشاملة — الهندسة",
+          "pdf": "assets/geometry-1.pdf",
+          "video": ""
+        },
+        {
+          "id": "geometry-2",
+          "title": "الدرس ١٥ — تشابه المضلعات",
+          "pdf": "assets/geometry-2.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l15.mp4"
+        },
+        {
+          "id": "geometry-3",
+          "title": "الدرس ١٦ — تشابه المثلثات",
+          "pdf": "assets/geometry-3.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l16.mp4"
+        },
+        {
+          "id": "geometry-4",
+          "title": "الدرس ١٧ — الحالة الثانية والثالثة لتشابه المثلثين",
+          "pdf": "assets/geometry-4.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l17.mp4"
+        },
+        {
+          "id": "geometry-5",
+          "title": "مراجعة الهندسة كاملة — الدروس ١٥–٢٣",
+          "pdf": "assets/geometry-5.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-lg.mp4"
+        }
+      ]
+    },
+    {
+      "id": "trig",
+      "name": "حساب المثلثات",
+      "emoji": "📏",
+      "note": "الدروس ٨–١٤ كل درس بفيديو الشرح، والملزمة الشاملة في الآخر.",
+      "files": [
+        {
+          "id": "trig-1",
+          "title": "الدرس ٨ — الزاوية الموجهة",
+          "pdf": "assets/trig-1.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l08.mp4"
+        },
+        {
+          "id": "trig-2",
+          "title": "الدرس ٩ — القياس الستيني والقياس الدائري",
+          "pdf": "assets/trig-2.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l09.mp4"
+        },
+        {
+          "id": "trig-3",
+          "title": "الدرس ١٠ — الدوال المثلثية الأساسية ومقلوباتها",
+          "pdf": "assets/trig-3.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l10.mp4"
+        },
+        {
+          "id": "trig-4",
+          "title": "الدرس ١١ — الدوال المثلثية لبعض الزوايا الخاصة",
+          "pdf": "assets/trig-4.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l11.mp4"
+        },
+        {
+          "id": "trig-5",
+          "title": "الدرس ١٢ — الدوال المثلثية للزوايا المنتسبة",
+          "pdf": "assets/trig-5.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l12.mp4"
+        },
+        {
+          "id": "trig-6",
+          "title": "الدرس ١٣ — الحل العام للمعادلات المثلثية",
+          "pdf": "assets/trig-6.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l13.mp4"
+        },
+        {
+          "id": "trig-7",
+          "title": "الدرس ١٤ — التمثيل البياني للدوال المثلثية",
+          "pdf": "assets/trig-7.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l14.mp4"
+        },
+        {
+          "id": "trig-8",
+          "title": "ملزمة حساب المثلثات — أولى ثانوي — الترم الأول",
+          "pdf": "assets/trig-8.pdf",
+          "video": ""
+        }
+      ]
+    },
+    {
       "id": "feqh",
       "name": "الفقه",
       "emoji": "📘",
+      "note": "ملزمة الترم الأول كاملة، بعدها الدروس ١–٢٤ب وكل درس جنبه فيديو الشرح، وفي الآخر المراجعة الشاملة بالفيديو.",
       "files": [
         {
-          "id": "fiqh-review-full",
-          "title": "المراجعة الشاملة — الفقه الحنفي كامل (٧ وحدات) — ٢٢ صفحة",
-          "pdf": "assets/fiqh-review-full.pdf",
+          "id": "fiqh-1",
+          "title": "ملزمة الفقه الشاملة — الترم الأول — الجزء ١ من ٥ (ص ١–٢٠)",
+          "pdf": "assets/fiqh-1-p1.pdf",
           "video": ""
         },
         {
-          "id": "fiqh-L01",
+          "id": "fiqh-1-p2",
+          "title": "ملزمة الفقه الشاملة — الترم الأول — الجزء ٢ من ٥ (ص ٢١–٤٠)",
+          "pdf": "assets/fiqh-1-p2.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-1-p3",
+          "title": "ملزمة الفقه الشاملة — الترم الأول — الجزء ٣ من ٥ (ص ٤١–٦٠)",
+          "pdf": "assets/fiqh-1-p3.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-1-p4",
+          "title": "ملزمة الفقه الشاملة — الترم الأول — الجزء ٤ من ٥ (ص ٦١–٨٠)",
+          "pdf": "assets/fiqh-1-p4.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-1-p5",
+          "title": "ملزمة الفقه الشاملة — الترم الأول — الجزء ٥ من ٥ (ص ٨١–٩٩)",
+          "pdf": "assets/fiqh-1-p5.pdf",
+          "video": ""
+        },
+        {
+          "id": "fiqh-2",
           "title": "الدرس ١ — الوضوء: تعريفه وفرائضه",
-          "pdf": "assets/fiqh-L01.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-2.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b1.mp4"
         },
         {
-          "id": "fiqh-L02",
+          "id": "fiqh-3",
           "title": "الدرس ٢ — سنن الوضوء ومستحباته",
-          "pdf": "assets/fiqh-L02.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-3.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b2.mp4"
         },
         {
-          "id": "fiqh-L03",
+          "id": "fiqh-4",
           "title": "الدرس ٣ — نواقض الوضوء",
-          "pdf": "assets/fiqh-L03.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-4.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b3.mp4"
         },
         {
-          "id": "fiqh-L04",
-          "title": "الدرس ٤ — الغسل: فرائضه وسننه",
-          "pdf": "assets/fiqh-L04.pdf",
-          "video": ""
+          "id": "fiqh-5",
+          "title": "الدرس ٤ — فصل في الغسل",
+          "pdf": "assets/fiqh-5.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b4.mp4"
         },
         {
-          "id": "fiqh-L05",
+          "id": "fiqh-6",
           "title": "الدرس ٥ — الماء الطهور",
-          "pdf": "assets/fiqh-L05.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-6.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b5.mp4"
         },
         {
-          "id": "fiqh-L06",
-          "title": "الدرس ٦ — المياه: الراكد والجاري والمستعمل",
-          "pdf": "assets/fiqh-L06.pdf",
-          "video": ""
+          "id": "fiqh-7",
+          "title": "الدرس ٦ — المياه وأحكامها",
+          "pdf": "assets/fiqh-7.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b6.mp4"
         },
         {
-          "id": "fiqh-L07",
-          "title": "الدرس ٧ — الجلود والأسآر",
-          "pdf": "assets/fiqh-L07.pdf",
-          "video": ""
+          "id": "fiqh-8",
+          "title": "الدرس ٧ — جلود الميتة والأسآر",
+          "pdf": "assets/fiqh-8.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b7.mp4"
         },
         {
-          "id": "fiqh-L08",
-          "title": "الدرس ٨ — التيمم",
-          "pdf": "assets/fiqh-L08.pdf",
-          "video": ""
+          "id": "fiqh-9",
+          "title": "الدرس ٨ — باب التيمم",
+          "pdf": "assets/fiqh-9.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b8.mp4"
         },
         {
-          "id": "fiqh-L09",
+          "id": "fiqh-10",
           "title": "الدرس ٩ — المسح على الخفين",
-          "pdf": "assets/fiqh-L09.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-10.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b9.mp4"
         },
         {
-          "id": "fiqh-L10",
-          "title": "الدرس ١٠ — الاستنجاء وأحكامه",
-          "pdf": "assets/fiqh-L10.pdf",
-          "video": ""
+          "id": "fiqh-11",
+          "title": "الدرس ١٠ — فصل في الاستنجاء",
+          "pdf": "assets/fiqh-11.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b10.mp4"
         },
         {
-          "id": "fiqh-L11",
-          "title": "الدرس ١١ — تعريف الصلاة ومواقيتها",
-          "pdf": "assets/fiqh-L11.pdf",
-          "video": ""
+          "id": "fiqh-12",
+          "title": "الدرس ١١ — كتاب الصلاة",
+          "pdf": "assets/fiqh-12.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b11.mp4"
         },
         {
-          "id": "fiqh-L12",
+          "id": "fiqh-13",
           "title": "الدرس ١٢ — الأوقات المستحبة والمكروهة",
-          "pdf": "assets/fiqh-L12.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-13.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b12.mp4"
         },
         {
-          "id": "fiqh-L13",
-          "title": "الدرس ١٣ — الأذان والإقامة",
-          "pdf": "assets/fiqh-L13.pdf",
-          "video": ""
+          "id": "fiqh-14",
+          "title": "الدرس ١٣ — باب الأذان والإقامة",
+          "pdf": "assets/fiqh-14.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b13.mp4"
         },
         {
-          "id": "fiqh-L14",
+          "id": "fiqh-15",
           "title": "الدرس ١٤ — شروط صحة الصلاة",
-          "pdf": "assets/fiqh-L14.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-15.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b14.mp4"
         },
         {
-          "id": "fiqh-L15",
-          "title": "الدرس ١٥ — كيفية الصلاة: التكبير والقراءة",
-          "pdf": "assets/fiqh-L15.pdf",
-          "video": ""
+          "id": "fiqh-16",
+          "title": "الدرس ١٥ — تكبيرة الإحرام والقراءة",
+          "pdf": "assets/fiqh-16.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b15.mp4"
         },
         {
-          "id": "fiqh-L16",
+          "id": "fiqh-17",
           "title": "الدرس ١٦ — الركوع والسجود والتشهد",
-          "pdf": "assets/fiqh-L16.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-17.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b16.mp4"
         },
         {
-          "id": "fiqh-L17",
-          "title": "الدرس ١٧ — القراءة والإمامة",
-          "pdf": "assets/fiqh-L17.pdf",
-          "video": ""
+          "id": "fiqh-18",
+          "title": "الدرس ١٧ — القراءة وصلاة الجماعة",
+          "pdf": "assets/fiqh-18.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b17.mp4"
         },
         {
-          "id": "fiqh-L18",
+          "id": "fiqh-19",
           "title": "الدرس ١٨ — أحكام متفرقة في الإمامة",
-          "pdf": "assets/fiqh-L18.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-19.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b18.mp4"
         },
         {
-          "id": "fiqh-L19",
-          "title": "الدرس ١٩ — سجود السهو",
-          "pdf": "assets/fiqh-L19.pdf",
-          "video": ""
+          "id": "fiqh-20",
+          "title": "الدرس ١٩ — باب سجود السهو",
+          "pdf": "assets/fiqh-20.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b19.mp4"
         },
         {
-          "id": "fiqh-L20",
-          "title": "الدرس ٢٠ — صلاة الجمعة",
-          "pdf": "assets/fiqh-L20.pdf",
-          "video": ""
+          "id": "fiqh-21",
+          "title": "الدرس ٢٠ — باب صلاة الجمعة",
+          "pdf": "assets/fiqh-21.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b20.mp4"
         },
         {
-          "id": "fiqh-L21",
+          "id": "fiqh-22",
           "title": "الدرس ٢١ — بقية أحكام الجمعة",
-          "pdf": "assets/fiqh-L21.pdf",
-          "video": ""
+          "pdf": "assets/fiqh-22.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b21.mp4"
         },
         {
-          "id": "fiqh-L22",
-          "title": "الدرس ٢٢ — صلاة العيدين",
-          "pdf": "assets/fiqh-L22.pdf",
-          "video": ""
+          "id": "fiqh-23",
+          "title": "الدرس ٢٢ — باب صلاة العيدين",
+          "pdf": "assets/fiqh-23.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b22.mp4"
         },
         {
-          "id": "fiqh-L23",
+          "id": "fiqh-24",
           "title": "الدرس ٢٣ — تكبير التشريق وصلاة الخوف",
-          "pdf": "assets/fiqh-L23.pdf",
+          "pdf": "assets/fiqh-24.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b23.mp4"
+        },
+        {
+          "id": "fiqh-25",
+          "title": "الدرس ٢٤أ — باب الجنائز",
+          "pdf": "assets/fiqh-25.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b24a.mp4"
+        },
+        {
+          "id": "fiqh-26",
+          "title": "الدرس ٢٤ب — باب الشهيد",
+          "pdf": "assets/fiqh-26.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-b24b.mp4"
+        },
+        {
+          "id": "fiqh-review-full-p1",
+          "title": "المراجعة الشاملة — الفقه الحنفي كامل — الجزء ١ من ٢ (ص ١–٢٠)",
+          "pdf": "assets/fiqh-review-full-p1.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/fiqh-review.mp4"
+        },
+        {
+          "id": "fiqh-review-full-p2",
+          "title": "المراجعة الشاملة — الفقه الحنفي كامل — الجزء ٢ من ٢ (ص ٢١–٢٢)",
+          "pdf": "assets/fiqh-review-full-p2.pdf",
+          "video": ""
+        }
+      ]
+    },
+    {
+      "id": "tafsir",
+      "name": "التفسير",
+      "emoji": "🕌",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
+      "files": [
+        {
+          "id": "tafsir-1",
+          "title": "ملزمة التفسير الشاملة — الجزء ١ من ٣ (ص ١–٢٠)",
+          "pdf": "assets/tafsir-1-p1.pdf",
           "video": ""
         },
         {
-          "id": "fiqh-L24",
-          "title": "الدرس ٢٤ — الجنائز: غسل الميت وتكفينه والصلاة عليه",
-          "pdf": "assets/fiqh-L24.pdf",
+          "id": "tafsir-1-p2",
+          "title": "ملزمة التفسير الشاملة — الجزء ٢ من ٣ (ص ٢١–٤٠)",
+          "pdf": "assets/tafsir-1-p2.pdf",
           "video": ""
         },
         {
-          "id": "fiqh-L25",
-          "title": "الدرس ٢٥ — الشهيد",
-          "pdf": "assets/fiqh-L25.pdf",
+          "id": "tafsir-1-p3",
+          "title": "ملزمة التفسير الشاملة — الجزء ٣ من ٣ (ص ٤١–٤٢)",
+          "pdf": "assets/tafsir-1-p3.pdf",
           "video": ""
         }
-      ],
-      "note": "الملزمة الشاملة أول حاجة، وبعدها الدروس ١–٢٥."
+      ]
     },
     {
-      "id": "math1",
-      "name": "رياضيات ١ — الجبر وحساب المثلثات",
-      "emoji": "📐",
+      "id": "hadith",
+      "name": "الحديث",
+      "emoji": "📜",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
       "files": [
         {
-          "id": "math-review-full",
-          "title": "المراجعة الشاملة — رياضيات ١ (الجبر وحساب المثلثات) — ٢٣ صفحة",
-          "pdf": "assets/math-review-full.pdf",
+          "id": "hadith-1",
+          "title": "ملزمة الحديث الشاملة — الجزء ١ من ٢ (ص ١–٢٠)",
+          "pdf": "assets/hadith-1-p1.pdf",
+          "video": ""
+        },
+        {
+          "id": "hadith-1-p2",
+          "title": "ملزمة الحديث الشاملة — الجزء ٢ من ٢ (ص ٢١–٣٧)",
+          "pdf": "assets/hadith-1-p2.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
-      "id": "english",
-      "name": "اللغة الإنجليزية (اللغة الأجنبية الأولى)",
-      "emoji": "🇬🇧",
+      "id": "tawhid",
+      "name": "التوحيد",
+      "emoji": "☝️",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
       "files": [
         {
-          "id": "english-review-full",
-          "title": "المراجعة الشاملة — اللغة الإنجليزية — ١٩ صفحة",
-          "pdf": "assets/english-review-full.pdf",
+          "id": "tawhid-1",
+          "title": "ملزمة التوحيد الشاملة — الجزء ١ من ٢ (ص ١–٢٠)",
+          "pdf": "assets/tawhid-1-p1.pdf",
           "video": ""
-        }
-      ],
-      "note": ""
-    },
-    {
-      "id": "science",
-      "name": "العلوم المتكاملة",
-      "emoji": "🔬",
-      "files": [
+        },
         {
-          "id": "science-review-full",
-          "title": "المراجعة الشاملة — العلوم المتكاملة — ١٩ صفحة",
-          "pdf": "assets/science-review-full.pdf",
+          "id": "tawhid-1-p2",
+          "title": "ملزمة التوحيد الشاملة — الجزء ٢ من ٢ (ص ٢١–٣٠)",
+          "pdf": "assets/tawhid-1-p2.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
       "id": "islamic",
       "name": "الثقافة الإسلامية",
-      "emoji": "🕌",
+      "emoji": "🌍",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
       "files": [
         {
-          "id": "islamic-review-full",
-          "title": "المراجعة الشاملة — الثقافة الإسلامية (الموضوعات ١–٦) — ١٩ صفحة",
-          "pdf": "assets/islamic-review-full.pdf",
+          "id": "culture-1",
+          "title": "ملزمة الثقافة الإسلامية الشاملة — الجزء ١ من ٣ (ص ١–٢٠)",
+          "pdf": "assets/culture-1-p1.pdf",
+          "video": ""
+        },
+        {
+          "id": "culture-1-p2",
+          "title": "ملزمة الثقافة الإسلامية الشاملة — الجزء ٢ من ٣ (ص ٢١–٤٠)",
+          "pdf": "assets/culture-1-p2.pdf",
+          "video": ""
+        },
+        {
+          "id": "culture-1-p3",
+          "title": "ملزمة الثقافة الإسلامية الشاملة — الجزء ٣ من ٣ (ص ٤١–٤٤)",
+          "pdf": "assets/culture-1-p3.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
-      "id": "sarf",
-      "name": "الصرف",
-      "emoji": "✍️",
+      "id": "logic",
+      "name": "الفلسفة والمنطق",
+      "emoji": "🤔",
+      "note": "الملزمة الشاملة.",
       "files": [
         {
-          "id": "sarf-review-full",
-          "title": "المراجعة الشاملة — الصرف كامل — ٢٢ صفحة",
-          "pdf": "assets/sarf-review-full.pdf",
+          "id": "mantiq-1",
+          "title": "ملزمة المنطق الشاملة — ١٩ صفحة",
+          "pdf": "assets/mantiq-1.pdf",
           "video": ""
         }
-      ],
-      "note": ""
-    },
-    {
-      "id": "adab",
-      "name": "الأدب والنصوص",
-      "emoji": "📚",
-      "files": [
-        {
-          "id": "adab-review-full",
-          "title": "المراجعة الشاملة — الأدب والنصوص كامل (٣ وحدات، ٢٤ موضوع) — ٢٢ صفحة",
-          "pdf": "assets/adab-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
-    },
-    {
-      "id": "balagha",
-      "name": "البلاغة",
-      "emoji": "🖋️",
-      "files": [
-        {
-          "id": "balagha-review-full",
-          "title": "المراجعة الشاملة — البلاغة كامل (٣ وحدات) — ٢٢ صفحة",
-          "pdf": "assets/balagha-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
+      ]
     },
     {
       "id": "history",
       "name": "التاريخ المصري",
       "emoji": "🏛️",
+      "note": "الملزمة الشاملة.",
       "files": [
         {
-          "id": "history-review-full",
-          "title": "المراجعة الشاملة — التاريخ المصري (الوحدة ١ + دروس الوحدة ٢) — ٢٣ صفحة",
-          "pdf": "assets/history-review-full.pdf",
+          "id": "history-1",
+          "title": "التاريخ — الملزمة الشاملة — ١٦ صفحة",
+          "pdf": "assets/history-1.pdf",
           "video": ""
         }
-      ],
-      "note": ""
-    },
-    {
-      "id": "math2",
-      "name": "رياضيات ٢ — الهندسة",
-      "emoji": "📏",
-      "files": [
-        {
-          "id": "math-review-full",
-          "title": "المراجعة الشاملة — رياضيات ٢ (الهندسة) — ٢٣ صفحة",
-          "pdf": "assets/math-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
+      ]
     },
     {
       "id": "nahw",
       "name": "النحو",
-      "emoji": "📝",
+      "emoji": "✍️",
+      "note": "ملزمة النحو الشاملة ٢٠ صفحة.",
       "files": [
         {
-          "id": "nahw-review-full",
-          "title": "المراجعة الشاملة — النحو كامل (٢٢ صفحة)",
-          "pdf": "assets/nahw-review-full.pdf",
+          "id": "nahw-1",
+          "title": "ملزمة النحو الشاملة ١ث أزهر ترم ١ — ٢٠ صفحة",
+          "pdf": "assets/nahw-1.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
-      "id": "tafsir",
-      "name": "التفسير",
+      "id": "sarf",
+      "name": "الصرف",
+      "emoji": "🔤",
+      "note": "ملزمة الصرف الأول، وبعدها الكتاب الرسمي كامل مقسوم أجزاء ٢٠ صفحة.",
+      "files": [
+        {
+          "id": "sarf-2",
+          "title": "ملزمة الصرف كاملة ١ث أزهر — ١٦ صفحة",
+          "pdf": "assets/sarf-2.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/sarf-review.mp4"
+        },
+        {
+          "id": "sarf-1",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ١ من ١٠ (ص ١–٢٠)",
+          "pdf": "assets/sarf-1-p1.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p2",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٢ من ١٠ (ص ٢١–٤٠)",
+          "pdf": "assets/sarf-1-p2.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p3",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٣ من ١٠ (ص ٤١–٦٠)",
+          "pdf": "assets/sarf-1-p3.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p4",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٤ من ١٠ (ص ٦١–٨٠)",
+          "pdf": "assets/sarf-1-p4.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p5",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٥ من ١٠ (ص ٨١–١٠٠)",
+          "pdf": "assets/sarf-1-p5.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p6",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٦ من ١٠ (ص ١٠١–١٢٠)",
+          "pdf": "assets/sarf-1-p6.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p7",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٧ من ١٠ (ص ١٢١–١٤٠)",
+          "pdf": "assets/sarf-1-p7.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p8",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٨ من ١٠ (ص ١٤١–١٦٠)",
+          "pdf": "assets/sarf-1-p8.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p9",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ٩ من ١٠ (ص ١٦١–١٨٠)",
+          "pdf": "assets/sarf-1-p9.pdf",
+          "video": ""
+        },
+        {
+          "id": "sarf-1-p10",
+          "title": "الكتاب الرسمي كامل — الصرف الميسر — الجزء ١٠ من ١٠ (ص ١٨١–١٩٢)",
+          "pdf": "assets/sarf-1-p10.pdf",
+          "video": ""
+        }
+      ]
+    },
+    {
+      "id": "balagha",
+      "name": "البلاغة",
+      "emoji": "🗣️",
+      "note": "الملزمة الشاملة.",
+      "files": [
+        {
+          "id": "balagha-1",
+          "title": "البلاغة — الملزمة الشاملة — ١٧ صفحة",
+          "pdf": "assets/balagha-1.pdf",
+          "video": ""
+        }
+      ]
+    },
+    {
+      "id": "adab",
+      "name": "الأدب والنصوص",
       "emoji": "📖",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
       "files": [
         {
-          "id": "tafsir-review-full",
-          "title": "المراجعة الشاملة — التفسير وعلوم القرآن (١٨ سورة) — ٢٢ صفحة",
-          "pdf": "assets/tafsir-review-full.pdf",
+          "id": "adab-1",
+          "title": "الملزمة الشاملة — الأدب والنصوص — الجزء ١ من ٢ (ص ١–٢٠)",
+          "pdf": "assets/adab-1-p1.pdf",
+          "video": ""
+        },
+        {
+          "id": "adab-1-p2",
+          "title": "الملزمة الشاملة — الأدب والنصوص — الجزء ٢ من ٢ (ص ٢١–٣٧)",
+          "pdf": "assets/adab-1-p2.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
-      "id": "hadith",
-      "name": "الحديث",
-      "emoji": "🕋",
+      "id": "science",
+      "name": "العلوم المتكاملة",
+      "emoji": "🔬",
+      "note": "الملزمة الشاملة مقسومة أجزاء ٢٠ صفحة.",
       "files": [
         {
-          "id": "hadith-review-full",
-          "title": "المراجعة الشاملة — الحديث وعلومه — ١٩ صفحة",
-          "pdf": "assets/hadith-review-full.pdf",
+          "id": "science-1",
+          "title": "الملزمة الشاملة — العلوم المتكاملة — الجزء ١ من ٢ (ص ١–٢٠)",
+          "pdf": "assets/science-1-p1.pdf",
+          "video": ""
+        },
+        {
+          "id": "science-1-p2",
+          "title": "الملزمة الشاملة — العلوم المتكاملة — الجزء ٢ من ٢ (ص ٢١–٢٣)",
+          "pdf": "assets/science-1-p2.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
-      "id": "tawhid",
-      "name": "التوحيد",
-      "emoji": "☪️",
+      "id": "english",
+      "name": "اللغة الإنجليزية (اللغة الأجنبية الأولى)",
+      "emoji": "🇬🇧",
+      "note": "الملزمة الشاملة.",
       "files": [
         {
-          "id": "tawhid-review-full",
-          "title": "المراجعة الشاملة — التوحيد كامل — ٢٢ صفحة",
-          "pdf": "assets/tawhid-review-full.pdf",
+          "id": "english-1",
+          "title": "اللغة الإنجليزية الشاملة — ٧ صفحة",
+          "pdf": "assets/english-1.pdf",
           "video": ""
         }
-      ],
-      "note": ""
+      ]
     },
     {
       "id": "quran",
@@ -371,20 +639,6 @@
         }
       ],
       "note": "الملزمة مراجعة شاملة مبنية على نص المصحف (حفص) والتفسير الميسر؛ ملفات الآيات والتفسير بعدها هي النص الكامل."
-    },
-    {
-      "id": "logic",
-      "name": "الفلسفة والمنطق",
-      "emoji": "🧠",
-      "files": [
-        {
-          "id": "logic-review-full",
-          "title": "المراجعة الشاملة — الفلسفة والمنطق — ٢٣ صفحة",
-          "pdf": "assets/logic-review-full.pdf",
-          "video": ""
-        }
-      ],
-      "note": ""
     }
   ]
 }
