@@ -67,7 +67,9 @@ NOT_YET = "لسه مش شايفك مشترك في القناة. اشترك ال�
 WELCOME = (
     "أهلاً بيك في بوت «مراجعات ازهر Goo» 📚\n"
     "أولى ثانوي أزهر (عام) — 2026/2027\n\n"
-    "اختار المادة، وبعدها الدرس: ملزمة + فيديو + امتحان سريع."
+    "📚 المكتبة: كل مواد الترم — ملازم PDF وفيديوهات شرح.\n"
+    "📝 دروس الفقه: ملزمة + فيديو + امتحان سريع.\n\n"
+    "اختار من القايمة تحت 👇"
 )
 
 CONFIRM = (
@@ -821,6 +823,12 @@ def progress_text(user_id):
     if weak_count:
         lines.append("")
         lines.append("📉 عندك %d درس محتاج مراجعة." % weak_count)
+    lib_total = sum(section["nf"] for section in LIB["sections"])
+    if lib_total:
+        lib_done = sum(1 for section in LIB["sections"]
+                       for item in section["items"] if lib_item_done(record, item))
+        lines.append("")
+        lines.append("📚 المكتبة: خلصت %d من %d ملف." % (lib_done, lib_total))
     return "\n".join(lines)
 
 
@@ -934,6 +942,390 @@ def lesson_video(lesson):
     if entry and entry.get("id"):
         return "https://youtu.be/" + str(entry["id"])
     return ""
+
+
+# --------------------------------------------------------------------- library
+# كل محتوى المكتبة بيتقرا من كتالوج الموقع الحي، ويتحدث لوحده لما الكتالوج يتغير.
+CATALOG_URL = os.environ.get("CATALOG_URL") or "https://goo-library.surge.sh/app/catalog.json"
+CATALOG_REFRESH = int(os.environ.get("CATALOG_REFRESH") or "1800")
+CATALOG_CACHE = os.path.join(DATA_DIR, "catalog_cache.json")
+SITE_URL = "https://goo-library.surge.sh/"
+LIB_EMOJI = {
+    "fiqh": "📘", "tafsir": "📖", "hadith": "📗", "adab": "📜", "science": "🔬",
+    "geometry": "📐", "culture": "🕌", "algebra": "🧮", "trig": "📏", "history": "🏛️",
+    "tawhid": "☝️", "mantiq": "🧠", "nahw": "✍️", "sarf": "🔠", "balagha": "🎭",
+    "mutalaa": "📰", "english": "🔤",
+}
+LIB = {"sections": [], "updated": "", "counts": {}, "fetched_at": 0.0, "source": "none"}
+LIB_LESSON = {}
+_AR_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
+
+
+def lib_log(msg):
+    print(msg, flush=True)
+
+
+def ar_int(text):
+    try:
+        return int(str(text).translate(_AR_DIGITS))
+    except Exception:
+        return 0
+
+
+def fmt_duration(seconds):
+    seconds = int(seconds or 0)
+    if seconds <= 0:
+        return ""
+    hours, rest = divmod(seconds, 3600)
+    minutes, secs = divmod(rest, 60)
+    if hours:
+        return "%d:%02d:%02d" % (hours, minutes, secs)
+    return "%d:%02d" % (minutes, secs)
+
+
+def _clip(text, limit=64):
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[:limit - 1] + "…"
+
+
+def find_section(key):
+    for section in LIB["sections"]:
+        if section["k"] == key:
+            return section
+    return None
+
+
+def fetch_catalog():
+    req = urllib.request.Request(CATALOG_URL, headers={"Cache-Control": "no-cache"})
+    with urllib.request.urlopen(req, timeout=20) as resp:
+        return json.loads(resp.read().decode("utf-8"))
+
+
+def load_catalog_cache():
+    try:
+        with open(CATALOG_CACHE, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return None
+
+
+def save_catalog_cache(raw):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = CATALOG_CACHE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(raw, fh, ensure_ascii=False)
+        os.replace(tmp, CATALOG_CACHE)
+    except Exception as exc:
+        lib_log("catalog cache save failed: %s" % type(exc).__name__)
+
+
+def build_library(raw):
+    """كتالوج الموقع -> مواد، كل مادة فيها ملفاتها بترتيبها."""
+    base = (raw.get("base") or SITE_URL).rstrip("/") + "/"
+    sections = []
+    for subject in raw.get("subjects") or []:
+        items = []
+        for group in subject.get("groups") or []:
+            group_name = group.get("n") or ""
+            for entry in group.get("items") or []:
+                pdf = (entry.get("pdf") or "").strip()
+                if pdf and not pdf.startswith("http"):
+                    pdf = base + pdf.lstrip("/")
+                video = entry.get("v") or {}
+                items.append({
+                    "id": entry.get("id") or "",
+                    "t": entry.get("t") or "ملف",
+                    "p": int(entry.get("p") or 0),
+                    "pdf": pdf,
+                    "video": (video.get("src") or "").strip(),
+                    "fallback": (video.get("fallback") or "").strip(),
+                    "dur": int(video.get("dur") or 0),
+                    "size": int(video.get("size") or 0),
+                    "group": group_name,
+                    "d": entry.get("d") or "",
+                })
+        if not items:
+            continue
+        key = subject.get("k") or ("s%d" % len(sections))
+        sections.append({
+            "k": key,
+            "n": subject.get("n") or "مادة",
+            "note": subject.get("note") or "",
+            "emoji": LIB_EMOJI.get(key, "📚"),
+            "items": items,
+            "nf": sum(1 for item in items if item["pdf"]),
+            "nv": sum(1 for item in items if item["video"]),
+            "np": sum(item["p"] for item in items),
+        })
+    return sections
+
+
+def sync_exam_lessons():
+    """يربط دروس الامتحانات بملفات المكتبة عشان المحتوى يفضل من مصدر واحد."""
+    global LIB_LESSON
+    LIB_LESSON = {}
+    section = find_section("fiqh")
+    if not section:
+        return
+    lesson_items = [item for item in section["items"]
+                    if re.search(r"الدرس\s", item["t"])]
+    for subject in SUBJECTS:
+        if subject.get("id") != "feqh":
+            continue
+        for index, lesson in enumerate(subject.get("lessons") or []):
+            item = lesson_items[index] if index < len(lesson_items) else None
+            if not item:
+                continue
+            if item["pdf"]:
+                lesson["pdf"] = item["pdf"]
+            if item["video"]:
+                lesson["video"] = item["video"]
+                VIDEO_LIB[lesson.get("id") or ""] = {
+                    "url": item["video"],
+                    "duration": fmt_duration(item["dur"]),
+                    "title": item["t"],
+                }
+            if item["p"]:
+                lesson["pages"] = "%d صفحة" % item["p"]
+            if item["id"]:
+                LIB_LESSON[item["id"]] = (subject["id"], index, lesson.get("id") or "")
+    VIDEO_EXTRA[:] = []
+
+
+def apply_catalog(raw, source):
+    sections = build_library(raw)
+    if not sections:
+        raise ValueError("empty catalog")
+    previous = LIB.get("updated") or ""
+    LIB["sections"] = sections
+    LIB["updated"] = raw.get("updated") or ""
+    LIB["fetched_at"] = time.time()
+    LIB["source"] = source
+    counts = raw.get("count") or {}
+    LIB["counts"] = {
+        "subjects": len(sections),
+        "files": sum(section["nf"] for section in sections),
+        "videos": sum(section["nv"] for section in sections),
+        "pages": int(counts.get("pages") or 0),
+    }
+    sync_exam_lessons()
+    lib_log("library loaded from %s: %d subjects, %d files, %d videos"
+            % (source, LIB["counts"]["subjects"], LIB["counts"]["files"],
+               LIB["counts"]["videos"]))
+    return bool(previous) and previous != LIB["updated"]
+
+
+def refresh_library(force=False):
+    if (not force and LIB["sections"]
+            and (time.time() - LIB["fetched_at"]) < CATALOG_REFRESH):
+        return LIB["source"]
+    try:
+        raw = fetch_catalog()
+        changed = apply_catalog(raw, "live")
+        save_catalog_cache(raw)
+        if changed:
+            for admin in ADMIN_IDS:
+                send(admin, "📚 المكتبة اتحدّثت: %d مادة · %d ملف · %d فيديو."
+                     % (LIB["counts"]["subjects"], LIB["counts"]["files"],
+                        LIB["counts"]["videos"]))
+        return "live"
+    except Exception as exc:
+        lib_log("catalog fetch failed: %s" % type(exc).__name__)
+        if LIB["sections"]:
+            LIB["fetched_at"] = time.time()
+    cached = load_catalog_cache()
+    if cached:
+        try:
+            apply_catalog(cached, "cache")
+            return "cache"
+        except Exception as exc:
+            lib_log("catalog cache unusable: %s" % type(exc).__name__)
+    if LIB["sections"]:
+        LIB["source"] = "memory"
+        return "memory"
+    LIB["source"] = "none"
+    return "none"
+
+
+def load_library():
+    cached = load_catalog_cache()
+    if cached:
+        try:
+            apply_catalog(cached, "cache")
+        except Exception:
+            pass
+    refresh_library(force=True)
+
+
+def library_loop():
+    while True:
+        time.sleep(60)
+        try:
+            refresh_library()
+        except Exception as exc:
+            lib_log("library loop error: %s" % type(exc).__name__)
+
+
+def library_menu():
+    counts = LIB.get("counts") or {}
+    lines = ["📚 مكتبة Goo — كل المواد", ""]
+    if counts:
+        lines.append("%d مادة · %d ملف · %d فيديو · %d صفحة"
+                     % (counts.get("subjects", 0), counts.get("files", 0),
+                        counts.get("videos", 0), counts.get("pages", 0)))
+    stamp = (LIB.get("updated") or "")[:16].replace("T", " ")
+    if stamp:
+        lines.append("آخر تحديث: %s" % stamp)
+    lines += ["", "اختار المادة:"]
+    rows = []
+    for section in LIB["sections"]:
+        label = "%s %s — %d ملف" % (section["emoji"], section["n"], section["nf"])
+        if section["nv"]:
+            label += " · %d فيديو" % section["nv"]
+        rows.append([{"text": _clip(label, 64), "callback_data": "lb:" + section["k"]}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def lib_item_done(record, item):
+    lessons = (record or {}).get("lessons") or {}
+    if (lessons.get(item["id"]) or {}).get("done"):
+        return True
+    mapped = LIB_LESSON.get(item["id"])
+    if mapped and mapped[2] and (lessons.get(mapped[2]) or {}).get("done"):
+        return True
+    return False
+
+
+def library_section_view(key, user_id):
+    section = find_section(key)
+    if not section:
+        return None, None
+    record = user_record(user_id) if user_id else {}
+    done = sum(1 for item in section["items"] if lib_item_done(record, item))
+    lines = ["%s %s" % (section["emoji"], section["n"])]
+    if section.get("note"):
+        lines.append(section["note"])
+    lines.append("%d ملف · %d فيديو · %d صفحة"
+                 % (section["nf"], section["nv"], section["np"]))
+    if done:
+        lines.append("خلصت %d من %d" % (done, section["nf"]))
+    lines += ["", "▶️ يعني فيه فيديو شرح. اختار الملف:"]
+    rows = []
+    if section["nv"]:
+        rows.append([{"text": "▶️ فيديوهات المادة (%d)" % section["nv"],
+                      "callback_data": "lbv:" + key}])
+    many_groups = len({item["group"] for item in section["items"] if item["group"]}) > 1
+    for index, item in enumerate(section["items"]):
+        label = ("▶️ " if item["video"] else "")
+        if many_groups and item["group"]:
+            label += item["group"] + " — "
+        label += item["t"]
+        if item["p"]:
+            label += " (%dص)" % item["p"]
+        rows.append([{"text": _clip(label, 64), "callback_data": "lbi:%s:%d" % (key, index)}])
+    rows.append([{"text": "🔙 المكتبة", "callback_data": "lib"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def library_item_view(key, index, user_id):
+    section = find_section(key)
+    items = (section or {}).get("items") or []
+    if index < 0 or index >= len(items):
+        return None, None
+    item = items[index]
+    record = user_record(user_id) if user_id else {}
+    done = lib_item_done(record, item)
+    lines = ["%s %s" % (section["emoji"], item["t"]), "المادة: %s" % section["n"]]
+    if item["group"]:
+        lines.append("القسم: %s" % item["group"])
+    if item["p"]:
+        lines.append("الصفحات: %d" % item["p"])
+    duration = fmt_duration(item["dur"])
+    if duration:
+        lines.append("مدة الفيديو: %s" % duration)
+    if item["d"]:
+        lines.append("تاريخ الإضافة: %s" % item["d"])
+    lines += ["", "✅ محفوظ عندك كملف خلصته" if done else "دوس «خلصته» بعد ما تخلصه"]
+    rows = []
+    if item["pdf"]:
+        rows.append([{"text": "📄 الملزمة PDF", "url": item["pdf"]}])
+    if item["video"]:
+        rows.append([{"text": "▶️ فيديو الشرح" + ((" — " + duration) if duration else ""),
+                      "url": item["video"]}])
+    mapped = LIB_LESSON.get(item["id"])
+    if mapped and QUIZZES.get(mapped[2] or ""):
+        rows.append([{"text": "📝 امتحان الدرس (١٠ أسئلة)",
+                      "callback_data": "q:%s:%d" % (mapped[0], mapped[1])}])
+    if item["pdf"]:
+        rows.append([{"text": "📥 ابعتلي الملزمة هنا",
+                      "callback_data": "lbpdf:%s:%d" % (key, index)}])
+    rows.append([{"text": ("↩️ شيل علامة الخلاص" if done else "✅ خلصته"),
+                  "callback_data": "lbd:%s:%d" % (key, index)}])
+    rows.append([{"text": "🔙 " + section["n"], "callback_data": "lb:" + key},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def library_toggle_done(user_id, key, index):
+    section = find_section(key)
+    items = (section or {}).get("items") or []
+    if index < 0 or index >= len(items):
+        return None
+    item = items[index]
+    record = user_record(user_id)
+    lesson_id = item["id"] or ("lib-%s-%d" % (key, index))
+    entry = record["lessons"].get(lesson_id) or {}
+    entry["done"] = not entry.get("done")
+    entry["title"] = item["t"]
+    entry["subject"] = key
+    entry["ts"] = int(time.time())
+    record["lessons"][lesson_id] = entry
+    save_progress()
+    return entry["done"]
+
+
+def library_section_videos(key):
+    section = find_section(key)
+    if not section:
+        return None, None
+    rows = []
+    lines = ["▶️ فيديوهات %s" % section["n"], ""]
+    for item in section["items"]:
+        if not item["video"]:
+            continue
+        duration = fmt_duration(item["dur"])
+        label = "▶️ " + item["t"] + ((" — " + duration) if duration else "")
+        rows.append([{"text": _clip(label, 64), "url": item["video"]}])
+        lines.append("• " + item["t"] + ((" (" + duration + ")") if duration else ""))
+    if not rows:
+        return None, None
+    rows.append([{"text": "🔙 " + section["n"], "callback_data": "lb:" + key},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def library_search(query, limit=6):
+    q = norm(query)
+    if len(q) < 2:
+        return []
+    hits = []
+    for section in LIB["sections"]:
+        for index, item in enumerate(section["items"]):
+            if item["id"] and item["id"] in LIB_LESSON:
+                continue
+            if q in norm(item["t"]) or (item["group"] and q in norm(item["group"])):
+                hits.append((section, index, item))
+    return hits[:limit]
+
+
+def send_document_url(chat_id, url, caption, reply_markup=None):
+    params = {"chat_id": chat_id, "document": url, "caption": caption[:1000]}
+    if reply_markup:
+        params["reply_markup"] = reply_markup
+    return call("sendDocument", params, "sendDocument")
 
 
 def remember_video(video, hit):
@@ -1199,7 +1591,8 @@ def find_subject(subject_id):
 
 
 def subjects_keyboard():
-    rows = []
+    rows = [[{"text": "📚 المكتبة — كل المواد (%d)" % len(LIB["sections"]),
+             "callback_data": "lib"}]]
     for subject in SUBJECTS:
         label = subject.get("name", "")
         if subject.get("emoji"):
@@ -1241,7 +1634,7 @@ def more_keyboard():
         [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
          {"text": "🔎 بحث", "callback_data": "search"}],
         [{"text": "🎬 فيديوهات الشرح", "callback_data": "vids"},
-         {"text": "📥 كل الملفات PDF", "callback_data": "allpdf"}],
+         {"text": "📚 المكتبة (كل المواد)", "callback_data": "lib"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📤 تقرير ولي أمري", "callback_data": "wrep"},
@@ -2955,24 +3348,29 @@ def search_lessons(query):
 
 def do_search(chat_id, message_id, query):
     hits = search_lessons(query)
-    if not hits:
-        text = ("مفيش نتايج لـ «%s».\n"
-                "البحث بيدور في عناوين الدروس وملخصاتها وأسئلتها ومصطلحاتها.\n"
-                "جرب كلمة تانية زي: وضوء، تيمم، أذان، جمعة، جنائز." % query)
+    lib_hits = library_search(query, limit=6)
+    if not hits and not lib_hits:
+        text = ("مفيش نتايج لـ «%s» .\n"
+                "البحث بيدور في عناوين الدروس والملفات وأسئلتها ومصطلحاتها.\n"
+                "جرب كلمة تانية زي: وضوء، تيمم، تشابه، أعداد مركبة." % query)
         if message_id:
             edit(chat_id, message_id, text, back_keyboard())
         else:
             send(chat_id, text, back_keyboard())
         return
-    lines = ["🔎 نتايج البحث عن «%s» — %d درس:" % (query, len(hits)), ""]
+    lines = ["🔎 نتايج البحث عن «%s»:" % query, ""]
     rows = []
     for subject, index, lesson, reason in hits:
         title = lesson.get("title", "")
         lines.append("• %s" % title)
         if reason and norm(reason) != norm(title):
             lines.append("   ↳ %s" % reason[:110])
-        rows.append([{"text": title[:44],
+        rows.append([{"text": _clip(title, 44),
                       "callback_data": "l:%s:%d" % (subject["id"], index)}])
+    for section, index, item in lib_hits:
+        lines.append("• %s — %s" % (item["t"], section["n"]))
+        rows.append([{"text": _clip(item["t"], 44),
+                      "callback_data": "lbi:%s:%d" % (section["k"], index)}])
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
                  {"text": "🔙 رجوع", "callback_data": "home"}])
     text = with_footer("\n".join(lines))
@@ -3557,6 +3955,71 @@ def handle_callback(cb):
             return
         quiz_start(chat_id, user_id, subject, index)
         return
+    if data == "lib":
+        refresh_library()
+        body, keyboard = library_menu()
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("lbi:"):
+        parts = data.split(":")
+        if len(parts) < 3 or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        body, keyboard = library_item_view(parts[1], int(parts[-1]), user_id)
+        if not body:
+            render_menu(chat_id, message_id)
+            return
+        typing(chat_id)
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("lbd:"):
+        parts = data.split(":")
+        if len(parts) < 3 or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        done = library_toggle_done(user_id, parts[1], int(parts[-1]))
+        if done is None:
+            render_menu(chat_id, message_id)
+            return
+        answer_cb(cb.get("id"), "تمام ✅ سجلت إنك خلصته" if done else "شيلت العلامة")
+        body, keyboard = library_item_view(parts[1], int(parts[-1]), user_id)
+        if body:
+            edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("lbpdf:"):
+        parts = data.split(":")
+        if len(parts) < 3 or not parts[-1].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        section = find_section(parts[1])
+        items = (section or {}).get("items") or []
+        index = int(parts[-1])
+        if index >= len(items) or not items[index]["pdf"]:
+            send(chat_id, "الملف ده مش متاح، جرب تاني.", back_keyboard())
+            return
+        item = items[index]
+        typing(chat_id)
+        caption = with_footer("📄 %s\n%s" % (item["t"],
+                                              ("%d صفحة" % item["p"]) if item["p"] else ""))
+        resp = send_document_url(chat_id, item["pdf"], caption)
+        if not (resp and resp.get("ok")):
+            send(chat_id, "مقدرتش أبعت الملف، افتحه من لينك الدرس.", back_keyboard())
+        return
+    if data.startswith("lbv:"):
+        refresh_library()
+        body, keyboard = library_section_videos(data[4:])
+        if not body:
+            body, keyboard = videos_menu()
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
+    if data.startswith("lb:"):
+        refresh_library()
+        body, keyboard = library_section_view(data[3:], user_id)
+        if not body:
+            render_menu(chat_id, message_id)
+            return
+        edit(chat_id, message_id, with_footer(body), keyboard)
+        return
     if data.startswith("s:"):
         subject = find_subject(data[2:])
         if not subject:
@@ -3755,6 +4218,9 @@ def main():
     load_file_ids()
     load_videos()
     load_video_library()
+    load_library()
+    threading.Thread(target=library_loop, daemon=True).start()
+    print("library thread started", flush=True)
     threading.Thread(target=reminder_loop, daemon=True).start()
     print("reminder thread started", flush=True)
     threading.Thread(target=rss_loop, daemon=True).start()
