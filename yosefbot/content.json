@@ -4,11 +4,11 @@
       "id": "algebra",
       "name": "الجبر",
       "emoji": "🔢",
-      "note": "رياضيات ١ — ملزمة الجبر الشاملة الأول، وبعدها الدروس ١-١ لـ ٥-١، وكل درس جنبه فيديو الشرح.",
+      "note": "رياضيات ١ — الملزمة الشاملة الأول، بعدها دروس الجبر السبعة وكل درس جنبه فيديو الشرح، وفي الآخر مراجعة الجبر كاملة بالفيديو.",
       "files": [
         {
           "id": "algebra-1",
-          "title": "ملزمة الجبر الشاملة",
+          "title": "ملزمة الجبر الشاملة — ١٢ صفحة",
           "pdf": "assets/algebra-1.pdf",
           "video": ""
         },
@@ -20,27 +20,45 @@
         },
         {
           "id": "algebra-3",
-          "title": "الدرس ٢-١ — تحديد نوع جذري المعادلة التربيعية",
+          "title": "الدرس ١-١ (ب) — العمليات على الأعداد المركبة",
           "pdf": "assets/algebra-3.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l02.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l06.mp4"
         },
         {
           "id": "algebra-4",
-          "title": "الدرس ٣-١ — علاقة جذري المعادلة وتكوينها",
+          "title": "الدرس ٢-١ — تحديد نوع جذري المعادلة التربيعية",
           "pdf": "assets/algebra-4.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l03.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l02.mp4"
         },
         {
           "id": "algebra-5",
-          "title": "الدرس ٤-١ — بحث إشارة الدالة",
+          "title": "الدرس ٣-١ — علاقة الجذور بالمعاملات",
           "pdf": "assets/algebra-5.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l04.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l03.mp4"
         },
         {
           "id": "algebra-6",
-          "title": "الدرس ٥-١ — متباينة الدرجة الثانية",
+          "title": "الدرس ٣-١ (ب) — تكوين المعادلة التربيعية",
           "pdf": "assets/algebra-6.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l07.mp4"
+        },
+        {
+          "id": "algebra-7",
+          "title": "الدرس ٤-١ — بحث إشارة الدالة",
+          "pdf": "assets/algebra-7.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l04.mp4"
+        },
+        {
+          "id": "algebra-8",
+          "title": "الدرس ٥-١ — متباينة الدرجة الثانية",
+          "pdf": "assets/algebra-8.pdf",
           "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l05.mp4"
+        },
+        {
+          "id": "algebra-9",
+          "title": "مراجعة الجبر كاملة — ١١ صفحة",
+          "pdf": "assets/algebra-9.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/goo-videos/vid/math-la.mp4"
         }
       ]
     },
@@ -48,11 +66,11 @@
       "id": "geometry",
       "name": "الهندسة",
       "emoji": "📐",
-      "note": "الملزمة الشاملة الأول، بعدها الدروس ١٥–٢٣ بفيديوهاتها (الدروس ١٨–٢٣ فيديو من غير ملزمة)، وآخر حاجة مراجعة الدروس ١٥–٢٣ بالفيديو.",
+      "note": "رياضيات ١ — الملزمة الشاملة الأول، بعدها الدروس ١٥–٢٣ بفيديوهاتها (الدروس ١٨–٢٣ فيديو من غير ملزمة)، وآخر حاجة مراجعة الهندسة كاملة بالفيديو.",
       "files": [
         {
           "id": "geometry-1",
-          "title": "الملزمة الشاملة — الهندسة",
+          "title": "الملزمة الشاملة — الهندسة — ١٦ صفحة",
           "pdf": "assets/geometry-1.pdf",
           "video": ""
         },
@@ -112,7 +130,7 @@
         },
         {
           "id": "geometry-5",
-          "title": "مراجعة الهندسة كاملة — الدروس ١٥–٢٣",
+          "title": "مراجعة الهندسة كاملة — الدروس ١٥–٢٣ — ١٨ صفحة",
           "pdf": "assets/geometry-5.pdf",
           "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-lg.mp4"
         }
@@ -122,55 +140,61 @@
       "id": "trig",
       "name": "حساب المثلثات",
       "emoji": "📏",
-      "note": "الدروس ٨–١٤ كل درس بفيديو الشرح، والملزمة الشاملة في الآخر.",
+      "note": "رياضيات ١ — الملزمة الشاملة الأول، بعدها الدروس ٨–١٤ بفيديوهاتها، وآخر حاجة مراجعة المثلثات كاملة بالفيديو.",
       "files": [
         {
           "id": "trig-1",
-          "title": "الدرس ٨ — الزاوية الموجهة",
+          "title": "ملزمة حساب المثلثات — أولى ثانوي — الترم الأول — ١٨ صفحة",
           "pdf": "assets/trig-1.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l08.mp4"
+          "video": ""
         },
         {
           "id": "trig-2",
-          "title": "الدرس ٩ — القياس الستيني والقياس الدائري",
+          "title": "الدرس ٨ — الزاوية الموجهة",
           "pdf": "assets/trig-2.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l09.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l08.mp4"
         },
         {
           "id": "trig-3",
-          "title": "الدرس ١٠ — الدوال المثلثية الأساسية ومقلوباتها",
+          "title": "الدرس ٩ — القياس الستيني والقياس الدائري",
           "pdf": "assets/trig-3.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l10.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l09.mp4"
         },
         {
           "id": "trig-4",
-          "title": "الدرس ١١ — الدوال المثلثية لبعض الزوايا الخاصة",
+          "title": "الدرس ١٠ — الدوال المثلثية الأساسية ومقلوباتها",
           "pdf": "assets/trig-4.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l11.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l10.mp4"
         },
         {
           "id": "trig-5",
-          "title": "الدرس ١٢ — الدوال المثلثية للزوايا المنتسبة",
+          "title": "الدرس ١١ — الدوال المثلثية لبعض الزوايا الخاصة",
           "pdf": "assets/trig-5.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l12.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l11.mp4"
         },
         {
           "id": "trig-6",
-          "title": "الدرس ١٣ — الحل العام للمعادلات المثلثية",
+          "title": "الدرس ١٢ — الدوال المثلثية للزوايا المنتسبة",
           "pdf": "assets/trig-6.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l13.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l12.mp4"
         },
         {
           "id": "trig-7",
-          "title": "الدرس ١٤ — التمثيل البياني للدوال المثلثية",
+          "title": "الدرس ١٣ — الحل العام للمعادلات المثلثية",
           "pdf": "assets/trig-7.pdf",
-          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l14.mp4"
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l13.mp4"
         },
         {
           "id": "trig-8",
-          "title": "ملزمة حساب المثلثات — أولى ثانوي — الترم الأول",
+          "title": "الدرس ١٤ — التمثيل البياني للدوال المثلثية",
           "pdf": "assets/trig-8.pdf",
-          "video": ""
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l14.mp4"
+        },
+        {
+          "id": "trig-9",
+          "title": "مراجعة المثلثات كاملة — ١٠ صفحة",
+          "pdf": "assets/trig-9.pdf",
+          "video": "https://eslamahmedyosef12-cyber.github.io/goo-videos/vid/math-lt.mp4"
         }
       ]
     },
