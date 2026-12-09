@@ -1,6 +1,6 @@
 {
  "site": "https://goo-library.surge.sh",
- "generated_at": "2026-12-09",
+ "generated_at": "2026-12-08",
  "lessons": {
   "feqh-01": {
    "url": "https://goo-library.surge.sh/vid/fiqh-b1.mp4",
@@ -159,12 +159,6 @@
    "title": "المراجعة الشاملة — الفقه كله",
    "duration": "1:52:18",
    "url": "https://goo-library.surge.sh/vid/fiqh-review.mp4"
-  },
-  {
-   "id": "math-geo-review",
-   "title": "مراجعة الهندسة كاملة — الدروس ١٥–٢٣",
-   "duration": "25:25",
-   "url": "https://raw.githubusercontent.com/eslamahmedyosef12-cyber/Gooo/main/vid/math-lg.mp4"
   }
  ]
 }
