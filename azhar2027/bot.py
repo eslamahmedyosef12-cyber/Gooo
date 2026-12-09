@@ -230,6 +230,7 @@ def sb_request(method, path, body=None, prefer=None):
 
 
 def db_row(user_id, record):
+    data = {k: v for k, v in record.items() if k != "lessons"}
     return {"user_id": int(user_id),
             "name": record.get("name") or "",
             "name_set": bool(record.get("name_set")),
@@ -239,7 +240,8 @@ def db_row(user_id, record):
             "points": int(record.get("points") or 0),
             "streak": int(record.get("streak") or 0),
             "last_day": record.get("last_day") or None,
-            "flags": {"errors": record.get("errors") or []}}
+            "flags": {"errors": record.get("errors") or []},
+            "data": data}
 
 
 def db_load():
@@ -251,17 +253,21 @@ def db_load():
     out = {}
     for row in rows:
         key = str(row.get("user_id"))
-        out[key] = {"lessons": done.get(key) or {},
-                    "name": row.get("name") or "",
-                    "name_set": bool(row.get("name_set")),
-                    "seen": row.get("seen") or 0,
-                    "invited": int(row.get("invited") or 0),
-                    "points": int(row.get("points") or 0),
-                    "streak": int(row.get("streak") or 0),
-                    "last_day": row.get("last_day"),
-                    "errors": (row.get("flags") or {}).get("errors") or []}
+        record = row.get("data") if isinstance(row.get("data"), dict) else {}
+        record = dict(record)
+        record["lessons"] = done.get(key) or {}
+        record["name"] = row.get("name") or record.get("name") or ""
+        record["name_set"] = bool(row.get("name_set") or record.get("name_set"))
+        record["seen"] = row.get("seen") or record.get("seen") or 0
+        record["invited"] = int(row.get("invited") or record.get("invited") or 0)
+        record["points"] = int(row.get("points") or record.get("points") or 0)
+        record["streak"] = int(row.get("streak") or record.get("streak") or 0)
+        record["last_day"] = row.get("last_day") or record.get("last_day")
+        record["errors"] = ((row.get("flags") or {}).get("errors")
+                            or record.get("errors") or [])
         if row.get("invited_by"):
-            out[key]["invited_by"] = row["invited_by"]
+            record["invited_by"] = row["invited_by"]
+        out[key] = record
     print("db: loaded %d users, %d progress rows" % (len(out), len(lessons)), flush=True)
     return out
 
@@ -272,6 +278,7 @@ def load_progress():
         loaded = db_load()
         if loaded is not None:
             PROGRESS = loaded
+            print("progress loaded from db: %d users" % len(PROGRESS), flush=True)
             return
         # مفيش جداول على السيرفر: نكمل بالملف بدل ما كل حفظ يفشل
         DB_MODE = False
