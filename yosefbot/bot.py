@@ -132,9 +132,13 @@ def sections():
             path = item.get("pdf") or ""
             if path and not os.path.isabs(path):
                 path = os.path.join(ROOT, path)
+            video = item.get("video") or ""
             if path and os.path.exists(path):
                 items.append({"title": item.get("title") or "ملف", "pdf": path,
-                              "video": item.get("video") or ""})
+                              "video": video})
+            elif video and not path:
+                items.append({"title": item.get("title") or "ملف", "pdf": "",
+                              "video": video})
         for item in uploads.get(section["id"]) or []:
             if os.path.exists(item.get("pdf") or ""):
                 items.append({"title": item.get("title") or "ملف",
@@ -199,6 +203,10 @@ def send_item(chat_id, sid, index):
         rows.append([{"text": "▶️ فيديو الشرح", "url": item["video"]}])
     rows.append([{"text": "🔙 رجوع", "callback_data": "s:" + sid}])
     caption = "%s\n%s" % (section.get("name") or "", item["title"])
+    if not item.get("pdf"):
+        resp = send(chat_id, caption + "\n\n▶️ فيديو الشرح:", {"inline_keyboard": rows})
+        print("video only sent: %s ok=%s" % (item["title"], bool(resp.get("ok"))), flush=True)
+        return
     resp = send_document(chat_id, item["pdf"], caption, {"inline_keyboard": rows})
     print("file sent: %s ok=%s" % (item["title"], bool(resp.get("ok"))), flush=True)
 

@@ -48,7 +48,7 @@
       "id": "geometry",
       "name": "الهندسة",
       "emoji": "📐",
-      "note": "الملزمة الشاملة الأول، بعدها الدروس ١٥–١٧ بفيديوهاتها، وآخر حاجة مراجعة الدروس ١٥–٢٣ بالفيديو.",
+      "note": "الملزمة الشاملة الأول، بعدها الدروس ١٥–٢٣ بفيديوهاتها (الدروس ١٨–٢٣ فيديو من غير ملزمة)، وآخر حاجة مراجعة الدروس ١٥–٢٣ بالفيديو.",
       "files": [
         {
           "id": "geometry-1",
@@ -73,6 +73,42 @@
           "title": "الدرس ١٧ — الحالة الثانية والثالثة لتشابه المثلثين",
           "pdf": "assets/geometry-4.pdf",
           "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l17.mp4"
+        },
+        {
+          "id": "geometry-6",
+          "title": "الدرس ١٨ — النسبة بين مساحتي مثلثين متشابهين",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l18.mp4"
+        },
+        {
+          "id": "geometry-7",
+          "title": "الدرس ١٩ — تطبيقات التشابه في الدائرة",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l19.mp4"
+        },
+        {
+          "id": "geometry-8",
+          "title": "الدرس ٢٠ — المستقيمات المتوازية والأجزاء المتناسبة",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l20.mp4"
+        },
+        {
+          "id": "geometry-9",
+          "title": "الدرس ٢١ — نظرية طاليس",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l21.mp4"
+        },
+        {
+          "id": "geometry-10",
+          "title": "الدرس ٢٢ — منصف الزاوية والأجزاء المتناسبة",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l22.mp4"
+        },
+        {
+          "id": "geometry-11",
+          "title": "الدرس ٢٣ — منصف الزاوية والأجزاء المتناسبة (تابع)",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/math-l23.mp4"
         },
         {
           "id": "geometry-5",
@@ -462,13 +498,25 @@
       "id": "nahw",
       "name": "النحو",
       "emoji": "✍️",
-      "note": "ملزمة النحو الشاملة ٢٠ صفحة.",
+      "note": "ملزمة النحو الشاملة ٢٠ صفحة، وبعدها فيديو الدرس ١ والدرس ٢.",
       "files": [
         {
           "id": "nahw-1",
           "title": "ملزمة النحو الشاملة ١ث أزهر ترم ١ — ٢٠ صفحة",
           "pdf": "assets/nahw-1.pdf",
           "video": ""
+        },
+        {
+          "id": "nahw-2",
+          "title": "الدرس ١ — الكلام وما يتألف منه",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/n01.mp4"
+        },
+        {
+          "id": "nahw-3",
+          "title": "الدرس ٢ — المعرب والمبني",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/n02.mp4"
         }
       ]
     },
@@ -476,13 +524,79 @@
       "id": "sarf",
       "name": "الصرف",
       "emoji": "🔤",
-      "note": "ملزمة الصرف الأول، وبعدها الكتاب الرسمي كامل مقسوم أجزاء ٢٠ صفحة.",
+      "note": "ملزمة الصرف الأول بفيديو المراجعة، بعدها فيديوهات الدروس ١–١١، وفي الآخر الكتاب الرسمي كامل مقسوم أجزاء ٢٠ صفحة.",
       "files": [
         {
           "id": "sarf-2",
           "title": "ملزمة الصرف كاملة ١ث أزهر — ١٦ صفحة",
           "pdf": "assets/sarf-2.pdf",
           "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/sarf-rev.mp4"
+        },
+        {
+          "id": "sarf-3",
+          "title": "التعريف بعلم الصرف",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p01.mp4"
+        },
+        {
+          "id": "sarf-4",
+          "title": "المجرد والمزيد",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p02.mp4"
+        },
+        {
+          "id": "sarf-5",
+          "title": "أدلة الزيادة",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p03.mp4"
+        },
+        {
+          "id": "sarf-6",
+          "title": "تدريبات الزيادة والميزان الصرفي",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p05.mp4"
+        },
+        {
+          "id": "sarf-7",
+          "title": "تدريبات الميزان وما يراعى فيه",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p06.mp4"
+        },
+        {
+          "id": "sarf-8",
+          "title": "البحث في المعاجم",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p07.mp4"
+        },
+        {
+          "id": "sarf-9",
+          "title": "تدريبات المعاجم والفعل الماضي المجرد",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p08.mp4"
+        },
+        {
+          "id": "sarf-10",
+          "title": "المزيد من الأفعال",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p09.mp4"
+        },
+        {
+          "id": "sarf-11",
+          "title": "صياغة الفعل المضارع",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p10.mp4"
+        },
+        {
+          "id": "sarf-12",
+          "title": "أبواب مضارع الثلاثي",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p11.mp4"
+        },
+        {
+          "id": "sarf-13",
+          "title": "صياغة فعل الأمر",
+          "pdf": "",
+          "video": "https://eslamahmedyosef12-cyber.github.io/Gooo/vid/p12.mp4"
         },
         {
           "id": "sarf-1",
