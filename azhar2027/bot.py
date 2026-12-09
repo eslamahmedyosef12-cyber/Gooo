@@ -1170,6 +1170,9 @@ def library_loop():
 def library_menu():
     counts = LIB.get("counts") or {}
     lines = ["📚 مكتبة Goo — كل المواد", ""]
+    if not LIB["sections"]:
+        return ("📚 مكتبة Goo\n\nالمكتبة مش متاحة دلوقتي، جرب تاني بعد شوية.",
+                {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
     if counts:
         lines.append("%d مادة · %d ملف · %d فيديو · %d صفحة"
                      % (counts.get("subjects", 0), counts.get("files", 0),
