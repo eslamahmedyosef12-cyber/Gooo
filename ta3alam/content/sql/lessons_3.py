@@ -1,0 +1,103 @@
+# -*- coding: utf-8 -*-
+import sys,os
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from _common import mk,q
+def C(*lines): return '\n'.join(lines)
+H='.headers on'
+L={}
+
+L['sql_l13']=mk('إنشاء الجداول والأنواع',
+ 'قبل ما تقرا بيانات لازم تنشئ الجداول. التصميم الغلط بيوجعك بعدين.',
+ 'CREATE TABLE name (col TYPE constraints, ...). الأنواع في SQLite: INTEGER وTEXT وREAL وBLOB وNUMERIC. في MySQL/Postgres: INT وVARCHAR(n) وDECIMAL وDATE وBOOLEAN. CREATE TABLE IF NOT EXISTS. DROP TABLE للحذف. .schema لعرض التعريف.',
+ [('CREATE TABLE','إنشاء جدول.'),('INTEGER','رقم صحيح.'),('TEXT/VARCHAR','نص.'),('REAL/DECIMAL','رقم عشري.'),('DROP','حذف.'),('IF NOT EXISTS','لو مش موجود.')],
+ ['انشئ جدول.','حدد الأنواع.','اعرض التعريف.','احذفه.'],
+ [('إنشاء جدول',C(H,'CREATE TABLE IF NOT EXISTS students (','    id INTEGER PRIMARY KEY,','    name TEXT NOT NULL,','    score INTEGER DEFAULT 0,','    city TEXT',');','','INSERT INTO students (name, score, city) VALUES ("يوسف", 88, "القاهرة");','','SELECT * FROM students;','','.schema students')),
+  ('أنواع ومحاولة إدخال غلط',C(H,'CREATE TABLE products (','    id INTEGER PRIMARY KEY,','    name TEXT NOT NULL,','    price REAL NOT NULL,','    created_at TEXT DEFAULT CURRENT_TIMESTAMP',');','','INSERT INTO products (name, price) VALUES ("كيبورد", 250);','INSERT INTO products (name, price) VALUES ("ماوس", 80.5);','','SELECT * FROM products;','','SELECT name, typeof(price) AS نوع_السعر FROM products;'))],
+ [('استخدام TEXT لكل حاجة','الأرقام في TEXT بتترتب نصيًا (10 قبل 9). استخدم INTEGER/REAL.'),
+  ('نسيان NOT NULL','بيسمح بصفوف ناقصة.')],
+ 'انشئ جدول مهام فيه id وtitle وdone وcreated_at، وأدخل مهمة واقرأها.',
+ '-- اكتب هنا',
+ C(H,'CREATE TABLE tasks (','    id INTEGER PRIMARY KEY,','    title TEXT NOT NULL,','    done INTEGER DEFAULT 0,','    created_at TEXT DEFAULT CURRENT_TIMESTAMP',');','INSERT INTO tasks (title) VALUES ("مراجعة SQL");','SELECT * FROM tasks;'),
+ [q('إنشاء جدول بـ؟',['CREATE TABLE','MAKE TABLE','NEW TABLE','ADD TABLE'],0,'CREATE TABLE.'),q('النص في SQLite نوعه؟',['TEXT','VARCHAR','STRING','CHAR'],0,'TEXT.'),q('الرقم العشري؟',['REAL','INTEGER','TEXT','BLOB'],0,'REAL.'),q('حذف جدول بـ؟',['DROP TABLE','DELETE TABLE','REMOVE TABLE','CLEAR TABLE'],0,'DROP TABLE.')],
+ ['CREATE TABLE للإنشاء.','الأنواع مهمة.','NOT NULL/DEFAULT.'],
+ 'انشئ جدول منتجات بثلاث أعمدة وأدخل منتجين واقرأهم.',['يستخدم CREATE TABLE.','يحدد الأنواع.','يقرأ البيانات.'],25)
+
+L['sql_l14']=mk('المفاتيح PRIMARY وFOREIGN',
+ 'المفتاح الأساسي بيميز كل صف، والمفتاح الأجنبي بيربط الجداول ويمنع بيانات يتيمة.',
+ 'PRIMARY KEY بيمنع التكرار وNULL. INTEGER PRIMARY KEY في SQLite بيولّد رقم تلقائي. FOREIGN KEY (col) REFERENCES other(id) بيربط. لازم تفعيل PRAGMA foreign_keys = ON في SQLite. ON DELETE CASCADE بيمسح الأبناء مع الأب.',
+ [('PRIMARY KEY','مفتاح أساسي.'),('FOREIGN KEY','مفتاح أجنبي.'),('REFERENCES','يشير لجدول.'),('CASCADE','حذف متسلسل.'),('PRAGMA','إعداد في SQLite.')],
+ ['انشئ جدول بمفتاح.','اربط بمفتاح أجنبي.','فعّل التحقق.','جرب إدخال غلط.'],
+ [('مفاتيح',C(H,'PRAGMA foreign_keys = ON;','','CREATE TABLE customers (','    id INTEGER PRIMARY KEY,','    name TEXT NOT NULL',');','','CREATE TABLE orders (','    id INTEGER PRIMARY KEY,','    customer_id INTEGER NOT NULL,','    amount REAL NOT NULL,','    FOREIGN KEY (customer_id) REFERENCES customers(id)',');','','INSERT INTO customers (name) VALUES ("يوسف");','INSERT INTO orders (customer_id, amount) VALUES (1, 250);','','SELECT * FROM orders;','','PRAGMA foreign_key_check;','','SELECT o.id, o.customer_id FROM orders o LEFT JOIN customers c ON c.id = o.customer_id WHERE c.id IS NULL;')),
+  ('حذف متسلسل',C(H,'PRAGMA foreign_keys = ON;','','CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE orders (','    id INTEGER PRIMARY KEY,','    customer_id INTEGER,','    amount REAL,','    FOREIGN KEY (customer_id) REFERENCES customers(id) ON DELETE CASCADE',');','','INSERT INTO customers (name) VALUES ("يوسف"), ("منى");','INSERT INTO orders (customer_id, amount) VALUES (1, 250), (1, 100), (2, 400);','','SELECT COUNT(*) AS قبل_الحذف FROM orders;','DELETE FROM customers WHERE id = 1;','SELECT COUNT(*) AS بعد_الحذف FROM orders;'))],
+ [('نسيان PRAGMA foreign_keys في SQLite','التحقق بيكون مقفول افتراضيًا.'),
+  ('مفتاح أجنبي لنوع مختلف','لازم نفس النوع.')],
+ 'انشئ جدولين مؤلفين وكتب بمفتاح أجنبي وأدخل كتاب.',
+ '-- اكتب هنا',
+ C(H,'PRAGMA foreign_keys = ON;','CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT NOT NULL);','CREATE TABLE books (','    id INTEGER PRIMARY KEY,','    author_id INTEGER NOT NULL,','    title TEXT NOT NULL,','    FOREIGN KEY (author_id) REFERENCES authors(id)',');','INSERT INTO authors (name) VALUES ("يوسف");','INSERT INTO books (author_id, title) VALUES (1, "كتاب SQL");','SELECT b.title, a.name FROM books b JOIN authors a ON a.id = b.author_id;'),
+ [q('المفتاح الأساسي بـ؟',['PRIMARY KEY','UNIQUE','KEY','ID'],0,'PRIMARY KEY.'),q('ربط الجداول بمفتاح أجنبي بـ؟',['FOREIGN KEY','LINK KEY','REF KEY','OUTER KEY'],0,'FOREIGN KEY.'),q('الحذف المتسلسل بـ؟',['ON DELETE CASCADE','ON DELETE ALL','CASCADE DELETE','DELETE CASCADE'],0,'ON DELETE CASCADE.'),q('تفعيل التحقق في SQLite بـ؟',['PRAGMA foreign_keys','SET foreign_keys','ENABLE FK','CHECK FK'],0,'PRAGMA foreign_keys.')],
+ ['PRIMARY KEY للتمييز.','FOREIGN KEY للربط.','CASCADE للحذف المتسلسل.'],
+ 'انشئ جدولين عملاء وطلبات بمفتاح أجنبي وامسح عميل وشوف طلباته.',['يستخدم FOREIGN KEY.','يستخدم CASCADE.','يطبع النتائج.'],30)
+
+L['sql_l15']=mk('القيود UNIQUE وCHECK وDEFAULT',
+ 'القيود بتحمي البيانات من الغلط قبل ما تدخل. أحسن من التحقق في الكود بس.',
+ 'NOT NULL إجباري. UNIQUE بيمنع التكرار (زي الإيميل). CHECK (score BETWEEN 0 AND 100) بيفرض شرط. DEFAULT قيمة افتراضية. UNIQUE مع أكتر من عمود بيمنع تكرار التركيبة.',
+ [('NOT NULL','إجباري.'),('UNIQUE','بدون تكرار.'),('CHECK','شرط.'),('DEFAULT','قيمة افتراضية.'),('constraint','قيد.')],
+ ['فرض NOT NULL.','امنع التكرار.','استخدم CHECK.','جرب قيمة غلط.'],
+ [('قيود',C(H,'CREATE TABLE users (','    id INTEGER PRIMARY KEY,','    email TEXT NOT NULL UNIQUE,','    age INTEGER CHECK (age >= 13),','    active INTEGER DEFAULT 1',');','','INSERT INTO users (email, age) VALUES ("a@b.com", 19);','INSERT INTO users (email, age) VALUES ("c@d.com", 20);','','SELECT * FROM users;','','INSERT OR IGNORE INTO users (email, age) VALUES ("a@b.com", 25);','SELECT changes() AS مكرر_اتضاف;','INSERT OR IGNORE INTO users (email, age) VALUES ("e@f.com", 10);','SELECT changes() AS عمر_غلط_اتضاف;')),
+  ('تركيبة فريدة',C(H,'CREATE TABLE enrollments (','    student_id INTEGER,','    course_id INTEGER,','    UNIQUE (student_id, course_id)',');','','INSERT INTO enrollments VALUES (1, 10);','INSERT INTO enrollments VALUES (1, 11);','SELECT * FROM enrollments;','','INSERT OR IGNORE INTO enrollments VALUES (1, 10);','SELECT changes() AS مكرر_اتضاف;'))],
+ [('الاعتماد على UNIQUE بدون NOT NULL','NULL متكررة مسموحة في UNIQUE.'),
+  ('CHECK مع منطق معقد','ممكن يبطئ.')],
+ 'انشئ جدول منتجات بسعر موجب واسم فريد وكمية افتراضية 1.',
+ '-- اكتب هنا',
+ C(H,'CREATE TABLE products (','    id INTEGER PRIMARY KEY,','    name TEXT NOT NULL UNIQUE,','    price REAL CHECK (price > 0),','    qty INTEGER DEFAULT 1',');','INSERT INTO products (name, price) VALUES ("كيبورد", 250);','SELECT * FROM products;'),
+ [q('منع التكرار بـ؟',['UNIQUE','CHECK','DEFAULT','PRIMARY'],0,'UNIQUE.'),q('شرط على القيمة بـ؟',['CHECK','UNIQUE','VALID','RULE'],0,'CHECK.'),q('القيمة الافتراضية بـ؟',['DEFAULT','INIT','SET','VALUE'],0,'DEFAULT.'),q('UNIQUE بتسمح بكام NULL؟',['أكتر من واحد','واحد بس','صفر','حسب النوع'],0,'أكتر من واحد.')],
+ ['NOT NULL/UNIQUE/CHECK/DEFAULT.','القيود في الجدول.','تركيبة فريدة.'],
+ 'انشئ جدول مستخدمين بإيميل فريد وعمر أكبر من 13.',['يستخدم UNIQUE.','يستخدم CHECK.','يجرّب إدخال غلط.'],30)
+
+L['sql_l16']=mk('الفهارس INDEX',
+ 'الفهرس بيسرّع البحث زي فهرس الكتاب. بدون فهرسة، كل استعلام بيلف على كل الصفوف.',
+ 'CREATE INDEX idx_name ON table(col). الفهارس بتسرّع WHERE وJOIN وORDER BY على العمود. بتتأخر على INSERT/UPDATE. UNIQUE INDEX بيمنع التكرار. في SQLite: EXPLAIN QUERY PLAN بتوريك هل الفهرس اتستخدم.',
+ [('INDEX','فهرس.'),('CREATE INDEX','إنشاء فهرس.'),('EXPLAIN QUERY PLAN','خطة التنفيذ.'),('UNIQUE INDEX','فهرس فريد.'),('scan','لف على كل الصفوف.')],
+ ['انشئ فهرس.','قارن الخطة.','انشئ فهرس فريد.','اطبع.'],
+ [('فهرس',C(H,'CREATE TABLE users (id INTEGER PRIMARY KEY, email TEXT, city TEXT);','INSERT INTO users (email, city) VALUES ("a@b.com", "القاهرة"), ("c@d.com", "الجيزة");','','CREATE INDEX idx_users_city ON users(city);','','SELECT name FROM sqlite_master WHERE type = "index";','','EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = "القاهرة";')),
+  ('فهرس فريد',C(H,'CREATE TABLE accounts (id INTEGER PRIMARY KEY, username TEXT);','','CREATE UNIQUE INDEX idx_username ON accounts(username);','','INSERT INTO accounts (username) VALUES ("yousef");','SELECT * FROM accounts;','','INSERT OR IGNORE INTO accounts (username) VALUES ("yousef");','SELECT changes() AS مكرر_اتضاف;','','SELECT COUNT(*) AS عدد FROM accounts;'))],
+ [('فهرسة كل الأعمدة','بتأخر الكتابة وبتاكل مساحة. افهرس أعمدة البحث والربط.'),
+  ('توقع إن الفهرس بيسرّع كل حاجة','الفهرس مش مفيد لو الاستعلام بيرجع أغلب الجدول.')],
+ 'انشئ فهرس على عمود المدينة وقارن خطة التنفيذ قبل وبعد.',
+ '-- اكتب هنا',
+ C(H,'CREATE TABLE users (id INTEGER PRIMARY KEY, city TEXT);','INSERT INTO users (city) VALUES ("القاهرة"), ("الجيزة");','EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = "القاهرة";','CREATE INDEX idx_city ON users(city);','EXPLAIN QUERY PLAN SELECT * FROM users WHERE city = "القاهرة";'),
+ [q('إنشاء فهرس بـ؟',['CREATE INDEX','ADD INDEX','MAKE INDEX','INDEX ON'],0,'CREATE INDEX.'),q('الفهرس بيسرّع؟',['البحث','الإدخال','الحذف','النسخ'],0,'البحث.'),q('خطة التنفيذ بـ؟',['EXPLAIN QUERY PLAN','PLAN','EXPLAIN ONLY','SHOW PLAN'],0,'EXPLAIN QUERY PLAN.'),q('الفهرس الفريد بيمنع؟',['التكرار','الحذف','التعديل','القراءة'],0,'التكرار.')],
+ ['INDEX للسرعة.','EXPLAIN للخطة.','الفهرسة الزيادة مضرة.'],
+ 'انشئ فهرس فريد على اسم المستخدم وجرب إدخال مكرر.',['يستخدم CREATE UNIQUE INDEX.','يجرب إدخال مكرر.','يطبع النتائج.'],25)
+
+L['sql_l17']=mk('العروض VIEW',
+ 'العرض جدول وهمي محفوظ من استعلام. بتبسّط الاستعلامات الطويلة وتخفي التعقيد.',
+ 'CREATE VIEW name AS SELECT ... . الاستخدام زي الجدول العادي. DROP VIEW للحذف. العروض مفيدة للتقارير المتكررة. في SQLite العروض للقراءة فقط (بدون triggers خاصة).',
+ [('VIEW','عرض محفوظ.'),('CREATE VIEW','إنشاء عرض.'),('DROP VIEW','حذف عرض.'),('report','تقرير.'),('simplify','تبسيط.')],
+ ['انشئ عرض.','استخدمه.','احذفه.','اطبع.'],
+ [('عرض بسيط',C(H,'CREATE TABLE students (name TEXT, score INTEGER, city TEXT);','INSERT INTO students VALUES ("يوسف", 88, "القاهرة"), ("علي", 62, "الجيزة"), ("منى", 95, "القاهرة");','','CREATE VIEW passed AS SELECT name, score, city FROM students WHERE score >= 75;','','SELECT * FROM passed;','','SELECT COUNT(*) AS عدد_الناجحين FROM passed;','','SELECT city, COUNT(*) AS عدد FROM passed GROUP BY city;')),
+  ('عرض تقرير',C(H,'CREATE TABLE orders (customer TEXT, amount REAL);','INSERT INTO orders VALUES ("يوسف", 250), ("يوسف", 100), ("منى", 400);','','CREATE VIEW customer_totals AS','SELECT customer, COUNT(*) AS orders_count, SUM(amount) AS total','FROM orders GROUP BY customer;','','SELECT * FROM customer_totals ORDER BY total DESC;','','SELECT customer FROM customer_totals WHERE total > 200;','','SELECT name FROM sqlite_master WHERE type = "view";'))],
+ [('نسيان تحديث العرض','العرض بيقرأ البيانات الحالية وقت الاستعلام، فهو دايمًا محدث.'),
+  ('استخدام العرض كأنه جدول للكتابة','مش كل العروض قابلة للكتابة.')],
+ 'انشئ عرض للمنتجات الغالية واستخدمه في استعلام.',
+ '-- اكتب هنا',
+ C(H,'CREATE TABLE products (name TEXT, price REAL);','INSERT INTO products VALUES ("كيبورد", 250), ("قلم", 10);','CREATE VIEW expensive AS SELECT name, price FROM products WHERE price > 100;','SELECT * FROM expensive;'),
+ [q('إنشاء عرض بـ؟',['CREATE VIEW','CREATE TABLE','MAKE VIEW','NEW VIEW'],0,'CREATE VIEW.'),q('العرض بيستخدم زي؟',['جدول','دالة','فهرس','قيد'],0,'جدول.'),q('حذف عرض بـ؟',['DROP VIEW','DELETE VIEW','REMOVE VIEW','CLEAR VIEW'],0,'DROP VIEW.'),q('العرض بيقرأ البيانات؟',['وقت الاستعلام','وقت الإنشاء فقط','أبدًا','كل يوم'],0,'وقت الاستعلام.')],
+ ['VIEW للتبسيط.','الاستخدام كجدول.','DROP VIEW للحذف.'],
+ 'انشئ عرض لتقرير مبيعات كل عميل واستخدمه.',['يستخدم CREATE VIEW.','يستخدم GROUP BY.','يقرأ العرض.'],25)
+
+L['sql_l18']=mk('تعديل الجداول ALTER',
+ 'بعد ما الجدول بيكبر، بتحتاج تضيف عمود أو تغير اسم أو تحذف. ALTER TABLE بتعمل ده.',
+ 'ALTER TABLE t ADD COLUMN col TYPE. ALTER TABLE t RENAME TO new. ALTER TABLE t RENAME COLUMN old TO new. حذف عمود في SQLite 3.35+: ALTER TABLE t DROP COLUMN. تغيير نوع عمود صعب في SQLite: بتحتاج تنشئ جدول جديد وتنقل البيانات.',
+ [('ALTER TABLE','تعديل جدول.'),('ADD COLUMN','إضافة عمود.'),('RENAME','تغيير اسم.'),('DROP COLUMN','حذف عمود.'),('migration','ترحيل.')],
+ ['ضيف عمود.','غير اسم.','احذف عمود.','اطبع التعريف.'],
+ [('إضافة عمود',C(H,'CREATE TABLE users (id INTEGER PRIMARY KEY, name TEXT);','INSERT INTO users (name) VALUES ("يوسف");','','ALTER TABLE users ADD COLUMN email TEXT;','','UPDATE users SET email = "a@b.com" WHERE id = 1;','','SELECT * FROM users;','','.schema users')),
+  ('تغيير الاسم والحذف',C(H,'CREATE TABLE items (id INTEGER PRIMARY KEY, title TEXT, old_col TEXT);','INSERT INTO items (title, old_col) VALUES ("كتاب", "x");','','ALTER TABLE items RENAME COLUMN title TO name;','','SELECT * FROM items;','','CREATE TABLE items_new (id INTEGER PRIMARY KEY, name TEXT);','INSERT INTO items_new (id, name) SELECT id, name FROM items;','DROP TABLE items;','ALTER TABLE items_new RENAME TO products;','','SELECT * FROM products;'))],
+ [('نسيان القيمة الافتراضية عند إضافة عمود NOT NULL','ممكن يفشل لو الجدول فيه صفوف.'),
+  ('محاولة تغيير النوع مباشرة','SQLite مش بتدعمها بنفس الشكل.')],
+ 'ضيف عمود رقم موبايل لجدول عملاء وحدثه واطبع الجدول.',
+ '-- اكتب هنا',
+ C(H,'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);','INSERT INTO customers (name) VALUES ("يوسف");','ALTER TABLE customers ADD COLUMN phone TEXT;','UPDATE customers SET phone = "01000000000" WHERE id = 1;','SELECT * FROM customers;'),
+ [q('إضافة عمود بـ؟',['ALTER TABLE ... ADD COLUMN','ADD COLUMN','UPDATE TABLE','MODIFY'],0,'ALTER TABLE ... ADD COLUMN.'),q('تغيير اسم الجدول بـ؟',['ALTER TABLE ... RENAME TO','RENAME TABLE','UPDATE NAME','MOVE'],0,'ALTER TABLE ... RENAME TO.'),q('حذف عمود في SQLite 3.35+ بـ؟',['ALTER TABLE ... DROP COLUMN','DELETE COLUMN','REMOVE COLUMN','CLEAR COLUMN'],0,'DROP COLUMN.'),q('ALTER TABLE بيستخدم في؟',['تعديل هيكل الجدول','قراءة البيانات','حذف الجدول','النسخ'],0,'تعديل الهيكل.')],
+ ['ALTER TABLE للتعديل.','ADD/RENAME/DROP.','الترحيل بحذر.'],
+ 'ضيف عمود وحذف عمود من جدول واطبع التعريف.',['يستخدم ALTER TABLE.','يستخدم .schema.','يطبع النتائج.'],25)

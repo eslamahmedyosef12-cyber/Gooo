@@ -1,0 +1,386 @@
+{
+ "challenges": [
+  {
+   "id": "py1",
+   "language": "python",
+   "title": "نسيان النقطتين",
+   "broken": "age = 20\nif age >= 18\n    print(\"adult\")",
+   "fixed": "age = 20\nif age >= 18:\n    print(\"adult\")",
+   "bug_line": 2,
+   "question": "إيه المشكلة في الكود؟",
+   "choices": [
+    "نقص : في آخر سطر if",
+    "المتغير age غلط",
+    "print مكتوبة غلط",
+    "مسافات زيادة"
+   ],
+   "answer": 0,
+   "hints": [
+    "بص على السطر التاني.",
+    "الجملة الشرطية في بايثون بتنتهي بعلامة معينة.",
+    "لازم نكتب : بعد الشرط."
+   ],
+   "why": "جمل if وfor وdef لازم تنتهي بـ : في بايثون.",
+   "broken_result": "File \"<string>\", line 2\n    if age >= 18\n                ^\nSyntaxError: expected ':'",
+   "expected": "adult"
+  },
+  {
+   "id": "py2",
+   "language": "python",
+   "title": "خطأ في اسم المتغير",
+   "broken": "name = \"Sara\"\nprint(\"Hello\", nmae)",
+   "fixed": "name = \"Sara\"\nprint(\"Hello\", name)",
+   "bug_line": 2,
+   "question": "ليه الكود بيوقع NameError؟",
+   "choices": [
+    "اسم المتغير مكتوب غلط (nmae)",
+    "print مش معرفة",
+    "النص ناقص علامة",
+    "لازم import"
+   ],
+   "answer": 0,
+   "hints": [
+    "قارن الاسم في السطر 1 بالسطر 2.",
+    "فيه حرفين مبدلين.",
+    "اكتبها name."
+   ],
+   "why": "الأسماء حساسة لكل حرف، والغلطة الإملائية بتعمل NameError.",
+   "broken_result": "Traceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nNameError: name 'nmae' is not defined",
+   "expected": "Hello Sara"
+  },
+  {
+   "id": "py3",
+   "language": "python",
+   "title": "جمع نص مع رقم",
+   "broken": "age = 15\nprint(\"I am \" + age + \" years old\")",
+   "fixed": "age = 15\nprint(\"I am \" + str(age) + \" years old\")",
+   "bug_line": 2,
+   "question": "إزاي نصلحه؟",
+   "choices": [
+    "نحوّل الرقم لنص بـ str()",
+    "نمسح print",
+    "نغير + لـ -",
+    "نحط age بين علامتين"
+   ],
+   "answer": 0,
+   "hints": [
+    "الخطأ TypeError.",
+    "مش بنجمع نص مع رقم مباشرة.",
+    "استخدم str(age)."
+   ],
+   "why": "+ بين نص ورقم مش مسموحة، لازم نحوّل لنص.",
+   "broken_result": "Traceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nTypeError: can only concatenate str (not \"int\") to str",
+   "expected": "I am 15 years old"
+  },
+  {
+   "id": "py4",
+   "language": "python",
+   "title": "فهرس برا الحدود",
+   "broken": "fruits = [\"apple\", \"banana\", \"cherry\"]\nprint(fruits[3])",
+   "fixed": "fruits = [\"apple\", \"banana\", \"cherry\"]\nprint(fruits[2])",
+   "bug_line": 2,
+   "question": "إيه سبب IndexError؟",
+   "choices": [
+    "الترقيم بيبدأ من 0 فآخر عنصر رقمه 2",
+    "القايمة فاضية",
+    "print غلط",
+    "الفاكهة اتكتبت غلط"
+   ],
+   "answer": 0,
+   "hints": [
+    "كام عنصر في القايمة؟",
+    "الأرقام بتبدأ من صفر.",
+    "آخر عنصر فهرسه 2."
+   ],
+   "why": "عدد العناصر 3 لكن الفهارس 0 و1 و2.",
+   "broken_result": "Traceback (most recent call last):\n  File \"<string>\", line 2, in <module>\nIndexError: list index out of range",
+   "expected": "cherry"
+  },
+  {
+   "id": "py5",
+   "language": "python",
+   "title": "حلقة بتتجاهل آخر رقم",
+   "broken": "total = 0\nfor i in range(1, 5):\n    total += i\nprint(total)  # المفروض مجموع 1 لـ 5 = 15",
+   "fixed": "total = 0\nfor i in range(1, 6):\n    total += i\nprint(total)  # المفروض مجموع 1 لـ 5 = 15",
+   "bug_line": 2,
+   "question": "ليه الناتج 10 مش 15؟",
+   "choices": [
+    "range بتقف قبل الرقم الأخير، لازم 6",
+    "total غلط",
+    "for غلط",
+    "print غلط"
+   ],
+   "answer": 0,
+   "hints": [
+    "جرب اطبع i في كل لفة.",
+    "آخر قيمة في range مش بتدخل.",
+    "استخدم range(1, 6)."
+   ],
+   "why": "range(a, b) بتقف عند b-1.",
+   "broken_result": "10  (الناتج غلط)",
+   "expected": "15"
+  },
+  {
+   "id": "py6",
+   "language": "python",
+   "title": "المسافات في الدالة",
+   "broken": "def greet(name):\nprint(\"Hi\", name)\ngreet(\"Ali\")",
+   "fixed": "def greet(name):\n    print(\"Hi\", name)\ngreet(\"Ali\")",
+   "bug_line": 2,
+   "question": "إيه الغلط؟",
+   "choices": [
+    "جسم الدالة لازم يتزاح مسافات",
+    "اسم الدالة غلط",
+    "لازم return",
+    "نسيت import"
+   ],
+   "answer": 0,
+   "hints": [
+    "IndentationError.",
+    "السطر اللي جوه الدالة لازم يتزاح.",
+    "4 مسافات قبل print."
+   ],
+   "why": "بايثون بتعتمد على المسافات لتحديد جسم الدالة.",
+   "broken_result": "File \"<string>\", line 2\n    print(\"Hi\", name)\n    ^\nIndentationError: expected an indented block after function definition on line 1",
+   "expected": "Hi Ali"
+  },
+  {
+   "id": "py7",
+   "language": "python",
+   "title": "= بدل ==",
+   "broken": "x = 5\nif x = 5:\n    print(\"five\")",
+   "fixed": "x = 5\nif x == 5:\n    print(\"five\")",
+   "bug_line": 2,
+   "question": "إيه الصح في الشرط؟",
+   "choices": [
+    "== للمقارنة و = للتخزين",
+    "= للمقارنة",
+    "=== للمقارنة",
+    "is للتخزين"
+   ],
+   "answer": 0,
+   "hints": [
+    "فيه علامة = واحدة.",
+    "= بتخزن، مش بتقارن.",
+    "استخدم ==."
+   ],
+   "why": "= تعيين قيمة، و== مقارنة.",
+   "broken_result": "File \"<string>\", line 2\n    if x = 5:\n       ^^^^^\nSyntaxError: invalid syntax. Maybe you meant '==' or ':=' instead of '='?",
+   "expected": "five"
+  },
+  {
+   "id": "py8",
+   "language": "python",
+   "title": "نوع المدخل",
+   "broken": "a = \"5\"\nb = \"7\"\nprint(a + b)  # المفروض 12",
+   "fixed": "a = \"5\"\nb = \"7\"\nprint(int(a) + int(b))  # المفروض 12",
+   "bug_line": 3,
+   "question": "ليه الناتج 57؟",
+   "choices": [
+    "+ بين نصين بيلصقهم، لازم نحولهم int",
+    "print غلط",
+    "المتغيرات ناقصة",
+    "لازم float"
+   ],
+   "answer": 0,
+   "hints": [
+    "الناتج 57 مش 12.",
+    "القيم بين علامات تنصيص يعني نصوص.",
+    "حوّلهم بـ int()."
+   ],
+   "why": "النصوص بتتلصق، علشان تجمع أرقام حوّلهم.",
+   "broken_result": "57  (الناتج غلط)",
+   "expected": "12"
+  },
+  {
+   "id": "js1",
+   "language": "javascript",
+   "title": "تغيير const",
+   "broken": "const score = 10;\nscore = 20;\nconsole.log(score);",
+   "fixed": "let score = 10;\nscore = 20;\nconsole.log(score);",
+   "bug_line": 2,
+   "question": "إزاي نصلحه؟",
+   "choices": [
+    "نستخدم let بدل const",
+    "نمسح console.log",
+    "نكتب var const",
+    "نحط ; زيادة"
+   ],
+   "answer": 0,
+   "hints": [
+    "const مش بتتغير.",
+    "لو القيمة بتتغير استخدم let.",
+    "غيّر const لـ let."
+   ],
+   "why": "const للقيم الثابتة، let لما القيمة بتتغير.",
+   "broken_result": "/tmp/tmpcgddo51l.js:2\nscore = 20;\n      ^\n\nTypeError: Assignment to constant variable.\n    at Object.<anonymous> (/tmp/tmpcgddo51l.js:2:7)\n    at Module._compile (node:internal/modules/cjs/loader:1781:14)\n    at Object..js (node:internal/modules/cjs/loader:1913:10)\n    at Module.load (node:internal/modules/cjs/loader:1505:32)\n    at Function._load (node:internal/modules/cjs/loader:1309:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49\n\nNode.js v22.23.5",
+   "expected": "20"
+  },
+  {
+   "id": "js2",
+   "language": "javascript",
+   "title": "== بدل ===",
+   "broken": "console.log(0 == \"0\");\nconsole.log(0 === \"0\");",
+   "fixed": "console.log(0 === \"0\");\nconsole.log(0 === 0);",
+   "bug_line": 1,
+   "question": "ليه == ممكن يبوظ منطقك؟",
+   "choices": [
+    "بتحول الأنواع تلقائيًا فبتدي true غير متوقعة",
+    "بتكون أبطأ",
+    "مش موجودة",
+    "بتحذف المتغير"
+   ],
+   "answer": 0,
+   "hints": [
+    "شوف ناتج أول سطر.",
+    "JS بتحوّل \"0\" لرقم.",
+    "استخدم === دايمًا."
+   ],
+   "why": "=== بتقارن القيمة والنوع بدون تحويل.",
+   "broken_result": "true\nfalse  (الناتج غلط)",
+   "expected": "false\ntrue"
+  },
+  {
+   "id": "js3",
+   "language": "javascript",
+   "title": "نسيان return",
+   "broken": "function add(a, b) {\n  a + b;\n}\nconsole.log(add(2, 3));",
+   "fixed": "function add(a, b) {\n  return a + b;\n}\nconsole.log(add(2, 3));",
+   "bug_line": 2,
+   "question": "ليه الناتج undefined؟",
+   "choices": [
+    "الدالة مش بترجع قيمة",
+    "add غلط",
+    "console غلط",
+    "الأرقام غلط"
+   ],
+   "answer": 0,
+   "hints": [
+    "الدالة بتحسب بس.",
+    "محتاج كلمة تطلع القيمة.",
+    "أضف return."
+   ],
+   "why": "من غير return الدالة بترجع undefined.",
+   "broken_result": "undefined  (الناتج غلط)",
+   "expected": "5"
+  },
+  {
+   "id": "js4",
+   "language": "javascript",
+   "title": "حلقة لا نهائية",
+   "broken": "let i = 0;\nwhile (i < 3) {\n  console.log(i);\n}",
+   "fixed": "let i = 0;\nwhile (i < 3) {\n  console.log(i);\n  i++;\n}",
+   "bug_line": 3,
+   "question": "إيه سبب التعليق؟",
+   "choices": [
+    "i مش بتزيد فالشرط دايمًا صحيح",
+    "while غلط",
+    "console غلط",
+    "i غلط"
+   ],
+   "answer": 0,
+   "hints": [
+    "فين بتتغير i؟",
+    "لازم الشرط يبقى false في وقت ما.",
+    "أضف i++."
+   ],
+   "why": "لو متغير الشرط مش بيتغير الحلقة مش بتنتهي.",
+   "broken_result": "TIMEOUT",
+   "expected": "0\n1\n2"
+  },
+  {
+   "id": "js5",
+   "language": "javascript",
+   "title": "خاصية على undefined",
+   "broken": "const user = {};\nconsole.log(user.profile.name);",
+   "fixed": "const user = {};\nconsole.log(user.profile?.name);",
+   "bug_line": 2,
+   "question": "إزاي نتجنب الخطأ؟",
+   "choices": [
+    "نستخدم ?. قبل الخاصية",
+    "نمسح user",
+    "نضيف ;",
+    "نكتب profile.name بدون user"
+   ],
+   "answer": 0,
+   "hints": [
+    "profile مش موجودة.",
+    "undefined.name بيعمل TypeError.",
+    "استخدم ?. (optional chaining)."
+   ],
+   "why": "?. بترجع undefined بدل ما توقع الخطأ.",
+   "broken_result": "/tmp/tmp33tdosjz.js:2\nconsole.log(user.profile.name);\n                         ^\n\nTypeError: Cannot read properties of undefined (reading 'name')\n    at Object.<anonymous> (/tmp/tmp33tdosjz.js:2:26)\n    at Module._compile (node:internal/modules/cjs/loader:1781:14)\n    at Object..js (node:internal/modules/cjs/loader:1913:10)\n    at Module.load (node:internal/modules/cjs/loader:1505:32)\n    at Function._load (node:internal/modules/cjs/loader:1309:12)\n    at wrapModuleLoad (node:internal/modules/cjs/loader:254:19)\n    at Function.executeUserEntryPoint [as runMain] (node:internal/modules/run_main:171:5)\n    at node:internal/main/run_main_module:36:49\n\nNode.js v22.23.5",
+   "expected": "undefined"
+  },
+  {
+   "id": "js6",
+   "language": "javascript",
+   "title": "جمع نص مع رقم",
+   "broken": "const a = \"10\";\nconst b = 5;\nconsole.log(a + b);  // المفروض 15",
+   "fixed": "const a = \"10\";\nconst b = 5;\nconsole.log(Number(a) + b);  // المفروض 15",
+   "bug_line": 3,
+   "question": "ليه الناتج 105؟",
+   "choices": [
+    "a نص فالـ + بتلصق",
+    "b غلط",
+    "console غلط",
+    "لازم const"
+   ],
+   "answer": 0,
+   "hints": [
+    "الناتج 105 مش 15.",
+    "\"10\" نص.",
+    "حوّله بـ Number()."
+   ],
+   "why": "+ مع نص بتلصق، حوّل لرقم للحساب.",
+   "broken_result": "105  (الناتج غلط)",
+   "expected": "15"
+  },
+  {
+   "id": "html1",
+   "language": "html",
+   "title": "وسم مش مقفول",
+   "broken": "<h1>عنوان\n<p>فقرة</p>",
+   "fixed": "<h1>عنوان</h1>\n<p>فقرة</p>",
+   "bug_line": 1,
+   "question": "إيه الغلط؟",
+   "choices": [
+    "h1 مش مقفول",
+    "p غلط",
+    "عنوان غلط",
+    "لازم br"
+   ],
+   "answer": 0,
+   "hints": [
+    "كل وسم لازم يتقفل.",
+    "بص على h1.",
+    "أضف </h1>."
+   ],
+   "why": "الوسوم لازم تتفتح وتتقفل بالترتيب.",
+   "expected": ""
+  },
+  {
+   "id": "html2",
+   "language": "html",
+   "title": "صورة بدون alt",
+   "broken": "<img src=\"logo.png\">",
+   "fixed": "<img src=\"logo.png\" alt=\"شعار الموقع\">",
+   "bug_line": 1,
+   "question": "إيه الناقص للإتاحة؟",
+   "choices": [
+    "خاصية alt للوصف",
+    "width",
+    "href",
+    "title"
+   ],
+   "answer": 0,
+   "hints": [
+    "قارئ الشاشة مش هيعرف الصورة إيه.",
+    "نص بديل.",
+    "أضف alt."
+   ],
+   "why": "alt بتوصف الصورة لقارئات الشاشة ولو فشل التحميل.",
+   "expected": ""
+  }
+ ]
+}

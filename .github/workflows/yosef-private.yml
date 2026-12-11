@@ -1,0 +1,55 @@
+name: yosef private bot
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '*/5 * * * *'
+concurrency:
+  group: yosef-private
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: guard
+        env:
+          TOKEN: ${{ secrets.YOSEF_BOT_TOKEN }}
+        run: |
+          if [ -z "$TOKEN" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "no token yet, skipping"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
+      - name: clone data
+        if: steps.guard.outputs.skip == '0'
+        env:
+          DATA_TOKEN: ${{ secrets.AZHAR_DATA_TOKEN }}
+        run: |
+          set -u
+          rm -rf /tmp/data
+          git clone --quiet --depth 1 "https://x-access-token:$DATA_TOKEN@github.com/eslamahmedyosef12-cyber/azhar2027-data.git" /tmp/data
+          cd /tmp/data
+          git config user.name "yosef-bot"
+          git config user.email "yosef-bot@users.noreply.github.com"
+      - name: run bot
+        if: steps.guard.outputs.skip == '0'
+        env:
+          YOSEF_BOT_TOKEN: ${{ secrets.YOSEF_BOT_TOKEN }}
+          OWNER_ID: '7664967160'
+          DATA_DIR: /tmp/data
+        run: |
+          set -u
+          ( while true; do
+              cd /tmp/data && git add -A >/dev/null 2>&1 && git commit -q -m "yosef $(date -u +%FT%TZ)" >/dev/null 2>&1 && git pull -q --rebase origin main >/dev/null 2>&1 && git push -q origin main >/dev/null 2>&1
+              sleep 120
+            done ) &
+          timeout 3600 python3 yosefbot/bot.py || true
+      - name: chain
+        if: always() && steps.guard.outputs.skip == '0'
+        env:
+          DATA_TOKEN: ${{ secrets.AZHAR_DATA_TOKEN }}
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              -H "Authorization: Bearer $DATA_TOKEN" -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/eslamahmedyosef12-cyber/Gooo/actions/workflows/yosef-private.yml/dispatches \
+              -d '{"ref":"main"}')
+            [ "$code" = "204" ] && break
+            sleep 20
+          done

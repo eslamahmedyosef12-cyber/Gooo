@@ -1,0 +1,5347 @@
+{
+ "slug": "c",
+ "title": "C",
+ "language": "ar",
+ "purpose": "أساسيات البرمجة والذاكرة والأنظمة",
+ "level": "beginner_to_project",
+ "status": "reviewed_examples_run",
+ "modules": [
+  {
+   "id": "c_m1",
+   "title": "الأساسيات",
+   "lessons": [
+    {
+     "id": "c_l1",
+     "title": "أول برنامج C",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب أول برنامج.",
+      "تفهم الترجمة.",
+      "تستخدم printf."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "C هي أم اللغات: نظم التشغيل وقواعد البيانات واللغات التانية مبنية بيها. بتعلمك الكمبيوتر بيشتغل إزاي من جوه.",
+      "core_concept": "برنامج C بيبدأ من دالة main. #include <stdio.h> بيدينا printf للطباعة. كل جملة بتنتهي بـ ;. لازم نترجم الكود (compile) قبل التشغيل. \\n سطر جديد. return 0 معناها البرنامج خلص تمام.",
+      "step_by_step": [
+       "اكتب main.",
+       "اطبع بـ printf.",
+       "لاحظ ; و \\n."
+      ],
+      "key_terms": [
+       {
+        "term": "Compile",
+        "meaning": "ترجمة الكود لبرنامج تنفيذي."
+       },
+       {
+        "term": "main",
+        "meaning": "نقطة بداية البرنامج."
+       },
+       {
+        "term": "printf",
+        "meaning": "دالة الطباعة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "Hello C",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Hello TA3ALAM\\n\");\n    printf(\"2 + 3 = %d\\n\", 2 + 3);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "#include معناها (هات مكتبة). stdio.h هي مكتبة الإدخال والإخراج وفيها printf."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "main هي نقطة البداية. int معناها إنها بترجع عدد صحيح، و void معناها إنها مش بتاخد بارامترات."
+        },
+        {
+         "line": "    printf(\"Hello TA3ALAM\\n\");",
+         "explain": "printf بتطبع. علامة %d محفوظة للأرقام، و \\n معناها سطر جديد."
+        },
+        {
+         "line": "    printf(\"2 + 3 = %d\\n\", 2 + 3);",
+         "explain": "%d بيتحط مكانه نتيجة التعبير اللي بعد النص: 5."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0 معناها (البرنامج خلص بنجاح). أي رقم غير صفر معناه خطأ."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\nHello TA3ALAM\n2 + 3 = 5"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان ;",
+       "fix": "الترجمة هتفشل."
+      },
+      {
+       "mistake": "نسيان \\n",
+       "fix": "كل الطباعة هتبقى على سطر واحد."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اطبع اسمك وعمرك في سطرين."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "اطبع اسمك وعمرك في سطرين.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    printf(\"Ali\\n\");\n    printf(\"%d\\n\", 20);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "نقطة بداية برنامج C؟",
+       "choices": [
+        "main",
+        "run",
+        "begin",
+        "start"
+       ],
+       "answer_index": 0,
+       "explanation": "main."
+      },
+      {
+       "question": "%d في printf لـ؟",
+       "choices": [
+        "رقم صحيح",
+        "نص",
+        "حرف",
+        "عشري"
+       ],
+       "answer_index": 0,
+       "explanation": "integer."
+      },
+      {
+       "question": "\\n معناها؟",
+       "choices": [
+        "سطر جديد",
+        "حذف",
+        "خطأ",
+        "مسافة"
+       ],
+       "answer_index": 0,
+       "explanation": "newline."
+      },
+      {
+       "question": "C لازم تتعمل لها؟",
+       "choices": [
+        "interpret فقط",
+        "لا شيء",
+        "compile",
+        "ترجمة يدوية"
+       ],
+       "answer_index": 2,
+       "explanation": "compile."
+      }
+     ],
+     "summary": [
+      "main نقطة البداية.",
+      "printf للطباعة.",
+      "; في آخر الجملة."
+     ],
+     "homework": {
+      "task": "اكتب برنامج بيطبع جدول ضرب 2.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l2",
+     "title": "المتغيرات والأنواع والمدخلات",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم أنواع C.",
+      "تتفادى فخ القسمة.",
+      "تنسق الطباعة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "في C لازم تحدد نوع المتغير: رقم صحيح، عشري، حرف.",
+      "core_concept": "int للصحيح، double للعشري، char للحرف. printf بتستخدم %d و%f و%c. العمليات + - * / %. القسمة على int بتقطع الكسر. ملحوظة: المشغّل هنا مفيهوش إدخال من الكيبورد، فبنحط القيم في الكود.",
+      "step_by_step": [
+       "اعمل متغيرات بأنواع.",
+       "اطبعهم بالصيغة المناسبة.",
+       "جرب القسمة."
+      ],
+      "key_terms": [
+       {
+        "term": "int",
+        "meaning": "عدد صحيح."
+       },
+       {
+        "term": "double",
+        "meaning": "عدد عشري."
+       },
+       {
+        "term": "char",
+        "meaning": "حرف واحد."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "أنواع وعمليات",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int a = 7, b = 2;\n    double price = 19.5;\n    char grade = 'A';\n    printf(\"%d / %d = %d\\n\", a, b, a / b);\n    printf(\"%d / %d = %.2f\\n\", a, b, (double)a / b);\n    printf(\"باقي: %d\\n\", a % b);\n    printf(\"سعر %.1f درجة %c\\n\", price, grade);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int a = 7, b = 2;",
+         "explain": "int للأعداد الصحيحة، وممكن نعلن أكتر من متغير في سطر واحد."
+        },
+        {
+         "line": "    double price = 19.5;",
+         "explain": "double للأرقام العشرية بدقة أعلى من float."
+        },
+        {
+         "line": "    char grade = 'A';",
+         "explain": "char بيشيل حرف واحد، والحرف بين علامات تنصيص مفردة."
+        },
+        {
+         "line": "    printf(\"%d / %d = %d\\n\", a, b, a / b);",
+         "explain": "قسمة عددين صحيحين في C بتحذف الكسر: 7 / 2 = 3."
+        },
+        {
+         "line": "    printf(\"%d / %d = %.2f\\n\", a, b, (double)a / b);",
+         "explain": "(double)a بتحول a لعشري قبل القسمة، فالنتيجة 3.50. %.2f معناها رقم عشري بخانتين."
+        },
+        {
+         "line": "    printf(\"باقي: %d\\n\", a % b);",
+         "explain": "% باقي القسمة: 1."
+        },
+        {
+         "line": "    printf(\"سعر %.1f درجة %c\\n\", price, grade);",
+         "explain": "%f للعشري و %c للحرف."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\n7 / 2 = 3\n7 / 2 = 3.50\nباقي: 1\nسعر 19.5 درجة A"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "قسمة int على int",
+       "fix": "الكسر بيتقطع، حوّل لـ double."
+      },
+      {
+       "mistake": "صيغة غلط في printf",
+       "fix": "%d لرقم و%f لعشري."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "احسب متوسط 3 أرقام (بكسر) واطبعه بخانتين."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "احسب متوسط 3 أرقام (بكسر) واطبعه بخانتين.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    int a = 10, b = 15, c = 20;\n    double avg = (a + b + c) / 3.0;\n    printf(\"%.2f\\n\", avg);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "7 / 2 بـ int؟",
+       "choices": [
+        "3.5",
+        "3",
+        "2",
+        "4"
+       ],
+       "answer_index": 1,
+       "explanation": "القسمة الصحيحة."
+      },
+      {
+       "question": "نوع الحرف؟",
+       "choices": [
+        "char",
+        "letter",
+        "int فقط",
+        "string"
+       ],
+       "answer_index": 0,
+       "explanation": "char."
+      },
+      {
+       "question": "% بتديك؟",
+       "choices": [
+        "الضرب",
+        "الباقي",
+        "النسبة",
+        "القسمة"
+       ],
+       "answer_index": 1,
+       "explanation": "modulo."
+      },
+      {
+       "question": "(double)a / b؟",
+       "choices": [
+        "حذف",
+        "قسمة عشرية",
+        "قسمة صحيحة",
+        "خطأ"
+       ],
+       "answer_index": 1,
+       "explanation": "casting."
+      }
+     ],
+     "summary": [
+      "الأنواع واجبة.",
+      "القسمة الصحيحة بتقطع.",
+      "casting للتحويل."
+     ],
+     "homework": {
+      "task": "احسب مساحة ومحيط دائرة نصف قطرها 5.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l3",
+     "title": "الشروط والحلقات",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تتحكم في التدفق.",
+      "تكتب حلقات.",
+      "تستخدم switch."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "القرارات والتكرار هم أساس أي برنامج.",
+      "core_concept": "if / else if / else، switch، وحلقات for وwhile وdo-while. break بتخرج من الحلقة وcontinue بتتخطى لفة. في C القيمة 0 معناها false وأي رقم تاني true.",
+      "step_by_step": [
+       "اكتب if.",
+       "اكتب for.",
+       "اكتب switch."
+      ],
+      "key_terms": [
+       {
+        "term": "for",
+        "meaning": "حلقة بعدد معروف."
+       },
+       {
+        "term": "while",
+        "meaning": "حلقة بشرط."
+       },
+       {
+        "term": "switch",
+        "meaning": "اختيار من قيم."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "شروط وحلقات",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 1; i <= 15; i++) {\n        if (i % 15 == 0) printf(\"FizzBuzz\\n\");\n        else if (i % 3 == 0) printf(\"Fizz\\n\");\n        else if (i % 5 == 0) printf(\"Buzz\\n\");\n        else printf(\"%d\\n\", i);\n    }\n    int day = 3;\n    switch (day) {\n        case 1: printf(\"السبت\\n\"); break;\n        case 3: printf(\"الاثنين\\n\"); break;\n        default: printf(\"يوم تاني\\n\");\n    }\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    for (int i = 1; i <= 15; i++) {",
+         "explain": "حلقة for: البداية i = 1، الشرط i <= 15، والزيادة i++."
+        },
+        {
+         "line": "        if (i % 15 == 0) printf(\"FizzBuzz\\n\");",
+         "explain": "لو الرقم يقبل القسمة على 15 (يعني على 3 و5) بنطبع FizzBuzz."
+        },
+        {
+         "line": "        else if (i % 3 == 0) printf(\"Fizz\\n\");",
+         "explain": "لو يقبل القسمة على 3 بس."
+        },
+        {
+         "line": "        else if (i % 5 == 0) printf(\"Buzz\\n\");",
+         "explain": "لو يقبل القسمة على 5 بس."
+        },
+        {
+         "line": "        else printf(\"%d\\n\", i);",
+         "explain": "غير كده بنطبع الرقم نفسه."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    int day = 3;",
+         "explain": "رقم اليوم."
+        },
+        {
+         "line": "    switch (day) {",
+         "explain": "switch بتختار حسب القيمة، ودي أسرع وأوضح من سلسلة if طويلة."
+        },
+        {
+         "line": "        case 1: printf(\"السبت\\n\"); break;",
+         "explain": "case معناها (لو القيمة دي). break ضرورية عشان التنفيذ مايكملش للحالة اللي بعدها."
+        },
+        {
+         "line": "        case 3: printf(\"الاثنين\\n\"); break;",
+         "explain": "الحالة اللي هتتنفذ في المثال."
+        },
+        {
+         "line": "        default: printf(\"يوم تاني\\n\");",
+         "explain": "default لأي قيمة تانية."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\n1\n2\nFizz\n4\nBuzz\nFizz\n7\n8\nFizz\nBuzz\n11\nFizz\n13\n14\nFizzBuzz\nالاثنين"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان break في switch",
+       "fix": "الكود بيكمل للحالة اللي بعدها."
+      },
+      {
+       "mistake": "= بدل ==",
+       "fix": "= بتخزن وبتبوظ الشرط."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اطبع الأرقام الزوجية من 2 لـ 10."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "اطبع الأرقام الزوجية من 2 لـ 10.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    for (int i = 2; i <= 10; i += 2) printf(\"%d\\n\", i);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "i++؟",
+       "choices": [
+        "ضرب",
+        "قسمة",
+        "نقص",
+        "زيادة 1"
+       ],
+       "answer_index": 3,
+       "explanation": "increment."
+      },
+      {
+       "question": "false في C؟",
+       "choices": [
+        "-",
+        "null فقط",
+        "1",
+        "0"
+       ],
+       "answer_index": 3,
+       "explanation": "صفر."
+      },
+      {
+       "question": "break في switch؟",
+       "choices": [
+        "تطبع",
+        "تمنع الاستمرار للحالة التالية",
+        "تحذف",
+        "تكرر"
+       ],
+       "answer_index": 1,
+       "explanation": "fall-through."
+      },
+      {
+       "question": "for بتناسب؟",
+       "choices": [
+        "عدد معروف",
+        "نص",
+        "دالة",
+        "شرط فقط"
+       ],
+       "answer_index": 0,
+       "explanation": "عدد لفات."
+      }
+     ],
+     "summary": [
+      "if/else للقرار.",
+      "for للعد.",
+      "switch للقيم."
+     ],
+     "homework": {
+      "task": "اكتب برنامج يطبع أول 10 أرقام فيبوناتشي.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "break",
+       "read": "بْرِيك",
+       "meaning": "معناها: اكسر/اخرج. بتخرج من الحلقة."
+      },
+      {
+       "term": "case",
+       "read": "كِيس",
+       "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
+      },
+      {
+       "term": "continue",
+       "read": "كُونْتِينْيُو",
+       "meaning": "معناها: كمل. بتتخطى اللفة الحالية وتكمل اللي بعدها."
+      },
+      {
+       "term": "default",
+       "read": "دِيفُولْت",
+       "meaning": "معناها: الافتراضي، بيتنفذ لو مفيش حالة مطابقة."
+      },
+      {
+       "term": "do",
+       "read": "دُو",
+       "meaning": "معناها: اعمل. do-while بتنفذ مرة على الأقل."
+      },
+      {
+       "term": "else",
+       "read": "إِلْس",
+       "meaning": "معناها: غير كده. بتتنفذ لو شرط if كان غلط."
+      },
+      {
+       "term": "false",
+       "read": "فُولْس",
+       "meaning": "معناها: غلط."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "switch",
+       "read": "سْوِيتْش",
+       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "true",
+       "read": "تْرُو",
+       "meaning": "معناها: صح."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      },
+      {
+       "term": "while",
+       "read": "وَايْل",
+       "meaning": "معناها: طالما. حلقة تكرر طول ما الشرط صح."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m2",
+   "title": "البيانات والذاكرة",
+   "lessons": [
+    {
+     "id": "c_l4",
+     "title": "الدوال",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب دوال.",
+      "تفهم التمرير بالقيمة.",
+      "تستخدم prototypes."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "الدالة تجمع كود تقدر تناديه مرات. بتخلي برنامجك منظم.",
+      "core_concept": "نعرّف الدالة بنوع الإرجاع واسمها ومدخلاتها. لازم نعلن عنها (prototype) قبل الاستخدام لو اتعرفت بعد main. C بتمرر المدخلات بالقيمة: التعديل جوه الدالة مش بيغيّر الأصل.",
+      "step_by_step": [
+       "اكتب دالة بمدخلات.",
+       "نادِها من main.",
+       "اعمل prototype."
+      ],
+      "key_terms": [
+       {
+        "term": "Prototype",
+        "meaning": "إعلان الدالة قبل تعريفها."
+       },
+       {
+        "term": "Pass by value",
+        "meaning": "نسخة من القيمة بتتبعت."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "دوال",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint square(int x);\nint max3(int a, int b, int c);\nvoid tryChange(int x);\n\nint main(void) {\n    int n = 5;\n    printf(\"%d\\n\", square(n));\n    printf(\"%d\\n\", max3(4, 9, 2));\n    tryChange(n);\n    printf(\"بعد المحاولة: %d\\n\", n);\n    return 0;\n}\n\nint square(int x) { return x * x; }\nint max3(int a, int b, int c) {\n    int m = a;\n    if (b > m) m = b;\n    if (c > m) m = c;\n    return m;\n}\nvoid tryChange(int x) { x = 100; }",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int square(int x);",
+         "explain": "إعلان مقدم للدالة (prototype): بيقول للمترجم شكل الدالة قبل تعريفها. ده ضروري لو التعريف تحت main."
+        },
+        {
+         "line": "int max3(int a, int b, int c);",
+         "explain": "إعلان دالة تانية."
+        },
+        {
+         "line": "void tryChange(int x);",
+         "explain": "إعلان تالت، وبترجع void يعني مفيش قيمة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int n = 5;",
+         "explain": "متغير."
+        },
+        {
+         "line": "    printf(\"%d\\n\", square(n));",
+         "explain": "بنستدعي square: الناتج 25."
+        },
+        {
+         "line": "    printf(\"%d\\n\", max3(4, 9, 2));",
+         "explain": "أكبر رقم من التلاتة: 9."
+        },
+        {
+         "line": "    tryChange(n);",
+         "explain": "بنبعت n. في C القيمة بتتبعت بنسخة، فالتغيير جوه الدالة مابيأثرش على الأصل."
+        },
+        {
+         "line": "    printf(\"بعد المحاولة: %d\\n\", n);",
+         "explain": "القيمة لسه 5."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا main."
+        },
+        {
+         "line": "int square(int x) { return x * x; }",
+         "explain": "تعريف الدالة بسطر واحد."
+        },
+        {
+         "line": "int max3(int a, int b, int c) {",
+         "explain": "تعريف الدالة التانية."
+        },
+        {
+         "line": "    int m = a;",
+         "explain": "بنبدأ بأول قيمة."
+        },
+        {
+         "line": "    if (b > m) m = b;",
+         "explain": "بنقارن ونحدّث لو لقينا أكبر."
+        },
+        {
+         "line": "    if (c > m) m = c;",
+         "explain": "نفس الفكرة."
+        },
+        {
+         "line": "    return m;",
+         "explain": "بنرجع الأكبر."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "void tryChange(int x) { x = 100; }",
+         "explain": "بنغير النسخة المحلية بس، والأصل زي ما هو."
+        }
+       ],
+       "expected_result": "الناتج:\n25\n9\nبعد المحاولة: 5"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام دالة قبل الإعلان",
+       "fix": "اكتب prototype."
+      },
+      {
+       "mistake": "توقع تغيير الأصل",
+       "fix": "القيمة بتتنسخ."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة isEven بترجع 1 للزوجي، واطبع نتيجتها لـ 4 و7."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "اكتب دالة isEven بترجع 1 للزوجي، واطبع نتيجتها لـ 4 و7.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nint isEven(int n) { return n % 2 == 0; }\n\nint main(void) {\n    printf(\"%d %d\\n\", isEven(4), isEven(7));\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "Prototype؟",
+       "choices": [
+        "تكرارها",
+        "تشغيلها",
+        "إعلان الدالة",
+        "حذفها"
+       ],
+       "answer_index": 2,
+       "explanation": "إعلان."
+      },
+      {
+       "question": "تمرير بالقيمة؟",
+       "choices": [
+        "الأصل",
+        "مؤشر",
+        "المرجع",
+        "نسخة"
+       ],
+       "answer_index": 3,
+       "explanation": "نسخة."
+      },
+      {
+       "question": "void؟",
+       "choices": [
+        "رقم",
+        "بدون إرجاع",
+        "خطأ",
+        "نص"
+       ],
+       "answer_index": 1,
+       "explanation": "لا يرجع."
+      },
+      {
+       "question": "return؟",
+       "choices": [
+        "يعلن",
+        "يطبع",
+        "يرجع قيمة وينهي الدالة",
+        "يكرر"
+       ],
+       "answer_index": 2,
+       "explanation": "إرجاع."
+      }
+     ],
+     "summary": [
+      "دوال لتنظيم الكود.",
+      "prototype قبل الاستخدام.",
+      "التمرير بالقيمة."
+     ],
+     "homework": {
+      "task": "اكتب دالة factorial.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l5",
+     "title": "المصفوفات والنصوص",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تتعامل مع مصفوفات.",
+      "تفهم النصوص.",
+      "تتجنب الوصول الخاطئ."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "المصفوفة مجموعة عناصر من نفس النوع. والنص في C مصفوفة حروف تنتهي بـ \\0.",
+      "core_concept": "int a[5] بتعمل 5 أماكن (0..4). C ما بتفحصش الحدود: الوصول برا المصفوفة خطر. النص char s[] = \"abc\" وآخره \\0. دوال string.h: strlen وstrcmp وstrcpy.",
+      "step_by_step": [
+       "اعمل مصفوفة وlooop عليها.",
+       "اطبع نص.",
+       "استخدم strlen."
+      ],
+      "key_terms": [
+       {
+        "term": "Array",
+        "meaning": "مصفوفة."
+       },
+       {
+        "term": "\\0",
+        "meaning": "نهاية النص."
+       },
+       {
+        "term": "string.h",
+        "meaning": "مكتبة دوال النصوص."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "مصفوفة ونص",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    int scores[5] = {70, 85, 90, 60, 95};\n    int sum = 0, best = scores[0];\n    for (int i = 0; i < 5; i++) {\n        sum += scores[i];\n        if (scores[i] > best) best = scores[i];\n    }\n    printf(\"المجموع %d، الأعلى %d، المتوسط %.1f\\n\", sum, best, sum / 5.0);\n    char word[] = \"TA3ALAM\";\n    printf(\"%s طوله %d\\n\", word, (int)strlen(word));\n    for (int i = (int)strlen(word) - 1; i >= 0; i--) printf(\"%c\", word[i]);\n    printf(\"\\n\");\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص وفيها strlen."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int scores[5] = {70, 85, 90, 60, 95};",
+         "explain": "مصفوفة بحجم ثابت وخمس قيم. الفهرس بيبدأ من صفر."
+        },
+        {
+         "line": "    int sum = 0, best = scores[0];",
+         "explain": "المجموع صفر، والأعلى بيبدأ بأول عنصر."
+        },
+        {
+         "line": "    for (int i = 0; i < 5; i++) {",
+         "explain": "حلقة على كل العناصر."
+        },
+        {
+         "line": "        sum += scores[i];",
+         "explain": "بنضيف لللمجموع."
+        },
+        {
+         "line": "        if (scores[i] > best) best = scores[i];",
+         "explain": "بنحدّث الأعلى."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    printf(\"المجموع %d، الأعلى %d، المتوسط %.1f\\n\", sum, best, sum / 5.0);",
+         "explain": "بنقسم على 5.0 عشري عشان النتيجة تطلع كسر مش قسمة صحيحة."
+        },
+        {
+         "line": "    char word[] = \"TA3ALAM\";",
+         "explain": "نص كـمصفوفة حروف، و C بتحط حرف نهاية تلقائي في الآخر."
+        },
+        {
+         "line": "    printf(\"%s طوله %d\\n\", word, (int)strlen(word));",
+         "explain": "%s للنص، و strlen بترجع عدد الحروف قبل حرف النهاية."
+        },
+        {
+         "line": "    for (int i = (int)strlen(word) - 1; i >= 0; i--) printf(\"%c\", word[i]);",
+         "explain": "بنمشي من آخر حرف لأوله، و %c بيطبع حرف واحد: النتيجة MAL3AAT."
+        },
+        {
+         "line": "    printf(\"\\n\");",
+         "explain": "سطر جديد في الآخر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\nالمجموع 400، الأعلى 95، المتوسط 80.0\nTA3ALAM طوله 7\nMALA3AT"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "الوصول لعنصر برا الحدود",
+       "fix": "سلوك غير متوقع، حافظ على i < size."
+      },
+      {
+       "mistake": "نسيان مساحة \\0",
+       "fix": "النص مش بيتقفل صح."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اطبع أصغر عنصر في مصفوفة {8, 3, 9, 1}."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    return 0;\n}",
+      "starter_exercise": "اطبع أصغر عنصر في مصفوفة {8, 3, 9, 1}.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    int a[4] = {8, 3, 9, 1};\n    int m = a[0];\n    for (int i = 1; i < 4; i++) if (a[i] < m) m = a[i];\n    printf(\"%d\\n\", m);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "فهرس أول عنصر؟",
+       "choices": [
+        "-1",
+        "حسب النوع",
+        "1",
+        "0"
+       ],
+       "answer_index": 3,
+       "explanation": "صفر."
+      },
+      {
+       "question": "نهاية النص في C؟",
+       "choices": [
+        "\\0",
+        "EOF",
+        "space",
+        "\\n"
+       ],
+       "answer_index": 0,
+       "explanation": "null terminator."
+      },
+      {
+       "question": "strlen بتديك؟",
+       "choices": [
+        "طول النص",
+        "حجم الذاكرة",
+        "آخر حرف",
+        "نوعه"
+       ],
+       "answer_index": 0,
+       "explanation": "الطول."
+      },
+      {
+       "question": "C بتفحص حدود المصفوفة؟",
+       "choices": [
+        "دايمًا",
+        "أيوه",
+        "أحيانًا",
+        "لا"
+       ],
+       "answer_index": 3,
+       "explanation": "لا."
+      }
+     ],
+     "summary": [
+      "الفهرس يبدأ بصفر.",
+      "النص ينتهي بـ \\0.",
+      "انتبه للحدود."
+     ],
+     "homework": {
+      "task": "اعكس نص بدون دالة جاهزة.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "null",
+       "read": "نَل",
+       "meaning": "معناها: مفيش قيمة."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l6",
+     "title": "المؤشرات والذاكرة الديناميكية",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تفهم المؤشرات.",
+      "تحجز ذاكرة.",
+      "تتجنب التسريب."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "المؤشر متغير بيخزن عنوان في الذاكرة. ده أقوى وأخطر جزء في C.",
+      "core_concept": "&x عنوان x. int *p = &x مؤشر. *p القيمة اللي بيشاور عليها. المؤشرات بتسمح للدالة تغيّر الأصل. malloc بتحجز ذاكرة أثناء التشغيل وfree بتحررها. نسيان free يعمل تسريب ذاكرة.",
+      "step_by_step": [
+       "خد عنوان متغير.",
+       "غيّر القيمة بالمؤشر.",
+       "احجز مصفوفة بـ malloc."
+      ],
+      "key_terms": [
+       {
+        "term": "Pointer",
+        "meaning": "متغير بيخزن عنوان."
+       },
+       {
+        "term": "malloc/free",
+        "meaning": "حجز وتحرير ذاكرة."
+       },
+       {
+        "term": "Memory leak",
+        "meaning": "ذاكرة محجوزة ومش بتتحرر."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "مؤشرات وmalloc",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\nvoid addTen(int *x) { *x += 10; }\n\nint main(void) {\n    int n = 5;\n    int *p = &n;\n    *p = 8;\n    addTen(&n);\n    printf(\"n = %d\\n\", n);\n    int count = 4;\n    int *arr = malloc(count * sizeof(int));\n    if (arr == NULL) return 1;\n    for (int i = 0; i < count; i++) arr[i] = (i + 1) * (i + 1);\n    int sum = 0;\n    for (int i = 0; i < count; i++) sum += arr[i];\n    printf(\"مجموع المربعات = %d\\n\", sum);\n    free(arr);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة وفيها malloc و free."
+        },
+        {
+         "line": "void addTen(int *x) { *x += 10; }",
+         "explain": "البارامتر مؤشر: بياخد عنوان المتغير. النجمة * معناها (القيمة اللي في العنوان ده)، فالتعديل بيأثر على الأصل."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    int n = 5;",
+         "explain": "متغير عادي."
+        },
+        {
+         "line": "    int *p = &n;",
+         "explain": "& معناها (عنوان المتغير)، و p مؤشر بيشيل العنوان ده."
+        },
+        {
+         "line": "    *p = 8;",
+         "explain": "بنكتب في المكان اللي المؤشر بيشاور عليه، فقيمة n بقت 8."
+        },
+        {
+         "line": "    addTen(&n);",
+         "explain": "بنبعت العنوان، فالدالة تقدر تعدل الأصل: n بقى 18."
+        },
+        {
+         "line": "    printf(\"n = %d\\n\", n);",
+         "explain": "بنطبع القيمة بعد التعديل."
+        },
+        {
+         "line": "    int count = 4;",
+         "explain": "عدد العناصر المطلوبة."
+        },
+        {
+         "line": "    int *arr = malloc(count * sizeof(int));",
+         "explain": "malloc بتحجز ذاكرة وقت التشغيل. sizeof(int) بتعرف حجم العدد الصحيح بالبايت."
+        },
+        {
+         "line": "    if (arr == NULL) return 1;",
+         "explain": "لو الحجز فشل بترجع NULL، فلازم نتأكد قبل الاستخدام."
+        },
+        {
+         "line": "    for (int i = 0; i < count; i++) arr[i] = (i + 1) * (i + 1);",
+         "explain": "بنملا المصفوفة بمربعات الأرقام. المؤشر بيتعامل معاه كأنه مصفوفة."
+        },
+        {
+         "line": "    int sum = 0;",
+         "explain": "المجموع."
+        },
+        {
+         "line": "    for (int i = 0; i < count; i++) sum += arr[i];",
+         "explain": "بنجمع العناصر: 30."
+        },
+        {
+         "line": "    printf(\"مجموع المربعات = %d\\n\", sum);",
+         "explain": "بنطبع الناتج."
+        },
+        {
+         "line": "    free(arr);",
+         "explain": "free بتحرر الذاكرة. من غيرها بيحصل تسريب ذاكرة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\nn = 18\nمجموع المربعات = 30"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان free",
+       "fix": "تسريب ذاكرة."
+      },
+      {
+       "mistake": "استخدام مؤشر غير مهيأ",
+       "fix": "كارثة، ابدأه بـ NULL أو عنوان صحيح."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة swap(int *a, int *b) تبدّل قيمتين وجربها."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "اكتب دالة swap(int *a, int *b) تبدّل قيمتين وجربها.\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\nvoid swap(int *a, int *b) {\n    int t = *a;\n    *a = *b;\n    *b = t;\n}\n\nint main(void) {\n    int x = 1, y = 2;\n    swap(&x, &y);\n    printf(\"%d %d\\n\", x, y);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "&x؟",
+       "choices": [
+        "حجم x",
+        "عنوان x",
+        "قيمة x",
+        "نوع x"
+       ],
+       "answer_index": 1,
+       "explanation": "address-of."
+      },
+      {
+       "question": "*p؟",
+       "choices": [
+        "النوع",
+        "العنوان",
+        "الحجم",
+        "القيمة اللي بيشاور عليها"
+       ],
+       "answer_index": 3,
+       "explanation": "dereference."
+      },
+      {
+       "question": "malloc؟",
+       "choices": [
+        "تطبع",
+        "تحذف",
+        "تحجز ذاكرة",
+        "تقرأ"
+       ],
+       "answer_index": 2,
+       "explanation": "حجز."
+      },
+      {
+       "question": "نسيان free؟",
+       "choices": [
+        "أمان",
+        "أسرع",
+        "لا شيء",
+        "تسريب ذاكرة"
+       ],
+       "answer_index": 3,
+       "explanation": "leak."
+      }
+     ],
+     "summary": [
+      "& عنوان و* قيمة.",
+      "malloc مع free.",
+      "المؤشرات تغيّر الأصل."
+     ],
+     "homework": {
+      "task": "اعمل مصفوفة ديناميكية واحسب متوسطها.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "count",
+       "read": "كَاوْنْت",
+       "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "NULL",
+       "read": "نَل",
+       "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "of",
+       "read": "أُوف",
+       "meaning": "معناها: من/بتاع. بتلف على القيم (في جافاسكريبت)."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m3",
+   "title": "الأنواع والعمليات",
+   "lessons": [
+    {
+     "id": "c_l9",
+     "title": "أحجام الأنواع وحدودها والطفح",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تعرف حجم كل نوع.",
+      "تطبع حدود الأنواع.",
+      "تفهم الطفح وتحذر منه."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "كل نوع في C ليه حجم بالبايت، والحجم ده بيحدد أكبر رقم يقدر يشيله. لو عديته بيحصل طفح (overflow) ونتايج غريبة. الدرس ده هيخليك تعرف حدودك قبل ما تتصدم بيها.",
+      "core_concept": "sizeof بترجع حجم النوع بالبايت، و %zu هو الصيغة الصح لطباعتها. الأنواع الأساسية: char بايت واحد، int عادة 4 بايت، long 8 بايت على الأنظمة 64-بت، double 8 بايت. مكتبة limits.h فيها الحدود: INT_MAX و INT_MIN. النوع unsigned مش بيشيل سالب، فلو نقص من صفر بيرجع لأكبر قيمة، ولو زوّد على أكبر قيمة بيرجع صفر — الطفح في unsigned معرّف ومتوقع، لكنه بيسبب أخطاء منطقية خطيرة لو مش واخد بالك.",
+      "step_by_step": [
+       "اطبع حجم النوع بـ sizeof.",
+       "اطبع الحدود من limits.h.",
+       "جرّب تجاوز الحد وشوف النتيجة.",
+       "اختار النوع المناسب لكل حالة."
+      ],
+      "key_terms": [
+       {
+        "term": "sizeof",
+        "meaning": "معامل بيرجع حجم النوع بالبايت."
+       },
+       {
+        "term": "unsigned",
+        "meaning": "نوع بدون إشارة (أرقام موجبة بس)."
+       },
+       {
+        "term": "الطفح (overflow)",
+        "meaning": "تجاوز أكبر قيمة ممكنة للنوع."
+       },
+       {
+        "term": "limits.h",
+        "meaning": "مكتبة فيها حدود الأنواع."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "أحجام الأنواع",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    printf(\"char: %zu\\n\", sizeof(char));\n    printf(\"int: %zu\\n\", sizeof(int));\n    printf(\"long: %zu\\n\", sizeof(long));\n    printf(\"double: %zu\\n\", sizeof(double));\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "#include معناها (هات مكتبة)، و stdio.h هي مكتبة الإدخال والإخراج اللي فيها printf."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "main هي نقطة بداية البرنامج، int معناها بترجع عدد صحيح، و void معناها مش بتاخد بارامترات."
+        },
+        {
+         "line": "    printf(\"char: %zu\\n\", sizeof(char));",
+         "explain": "printf بتطبع نص فيه %zu وهو المكان اللي هيتحط فيه رقم، و sizeof(char) بترجع حجم نوع char بالبايت."
+        },
+        {
+         "line": "    printf(\"int: %zu\\n\", sizeof(int));",
+         "explain": "نفس الفكرة لنوع int: بنطبع حجمه. غالبًا 4 بايت على الأنظمة الحديثة."
+        },
+        {
+         "line": "    printf(\"long: %zu\\n\", sizeof(long));",
+         "explain": "بنطبع حجم long. على أنظمة 64-بت عادة 8 بايت."
+        },
+        {
+         "line": "    printf(\"double: %zu\\n\", sizeof(double));",
+         "explain": "بنطبع حجم double اللي بيشيل الكسور، وعادة 8 بايت."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0 معناها البرنامج خلص بنجاح — أي رقم غير صفر معناه خطأ."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nchar: 1\nint: 4\nlong: 8\ndouble: 8"
+      },
+      {
+       "title": "حدود الأنواع",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <limits.h>\n\nint main(void) {\n    printf(\"INT_MAX = %d\\n\", INT_MAX);\n    printf(\"INT_MIN = %d\\n\", INT_MIN);\n    printf(\"CHAR_MAX = %d\\n\", CHAR_MAX);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "#include لمكتبة stdio.h للطباعة."
+        },
+        {
+         "line": "#include <limits.h>",
+         "explain": "#include لمكتبة limits.h اللي فيها حدود الأنواع زي INT_MAX و INT_MIN."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    printf(\"INT_MAX = %d\\n\", INT_MAX);",
+         "explain": "بنطبع أكبر قيمة ممكنة لـ int. على الأنظمة الشائعة 2147483647."
+        },
+        {
+         "line": "    printf(\"INT_MIN = %d\\n\", INT_MIN);",
+         "explain": "بنطبع أصغر قيمة لـ int، واللي بتكون سالبة."
+        },
+        {
+         "line": "    printf(\"CHAR_MAX = %d\\n\", CHAR_MAX);",
+         "explain": "بنطبع أكبر قيمة لـ char. لاحظ إن char هنا بيتعامل كرقم صغير."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0 للخروج بنجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nINT_MAX = 2147483647\nINT_MIN = -2147483648\nCHAR_MAX = 127"
+      },
+      {
+       "title": "الطفح في unsigned",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    unsigned int u = 4294967295u;\n    printf(\"قبل الزيادة: %u\\n\", u);\n    u = u + 1;\n    printf(\"بعد الزيادة: %u\\n\", u);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    unsigned int u = 4294967295u;",
+         "explain": "عرّفنا متغير unsigned int يعني (عدد صحيح بدون إشارة) أي أرقام موجبة بس، وحطينا فيه أكبر قيمة ممكنة (اللاحقة u بتقول إن الرقم unsigned)."
+        },
+        {
+         "line": "    printf(\"قبل الزيادة: %u\\n\", u);",
+         "explain": "%u هي صيغة طباعة الأعداد غير الموقعة."
+        },
+        {
+         "line": "    u = u + 1;",
+         "explain": "زوّدنا واحد على أكبر قيمة — ده الطفح (overflow)."
+        },
+        {
+         "line": "    printf(\"بعد الزيادة: %u\\n\", u);",
+         "explain": "بنطبع القيمة بعد الزيادة، وهتلاقيها رجعت صفر لأن unsigned بيلف على نفسه."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nقبل الزيادة: 4294967295\nبعد الزيادة: 0"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام %d مع حجم",
+       "fix": "لازم %zu مع sizeof وإلا الطباعة تطلع غلط."
+      },
+      {
+       "mistake": "تخزين مبالغ كبيرة في int",
+       "fix": "استخدم long long لو الأرقام كبيرة."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اطبع حجم كل نوع أساسي، واطبع أكبر وأصغر قيمة لـ int، واشرح في تعليق ليه الأرقام دي."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اطبع حجم كل نوع أساسي، واطبع أكبر وأصغر قيمة لـ int، واشرح في تعليق ليه الأرقام دي.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n#include <limits.h>\n\nint main(void) {\n    printf(\"int = %zu بايت\\n\", sizeof(int));\n    printf(\"من %d لحد %d\\n\", INT_MIN, INT_MAX);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "sizeof بترجع إيه؟",
+       "choices": [
+        "العنوان",
+        "عدد البايتات",
+        "القيمة",
+        "النوع كله"
+       ],
+       "answer_index": 1,
+       "explanation": "الحجم بالبايت."
+      },
+      {
+       "question": "الصيغة الصح لطباعة sizeof؟",
+       "choices": [
+        "%c",
+        "%s",
+        "%d",
+        "%zu"
+       ],
+       "answer_index": 3,
+       "explanation": "%zu."
+      },
+      {
+       "question": "unsigned لو زوّدت على أقصى قيمة؟",
+       "choices": [
+        "بيوقف",
+        "بيضاعف",
+        "بيرمي خطأ",
+        "بيرجع صفر"
+       ],
+       "answer_index": 3,
+       "explanation": "بيلف لصفر."
+      },
+      {
+       "question": "INT_MAX موجودة في؟",
+       "choices": [
+        "string.h",
+        "math.h",
+        "stdio.h",
+        "limits.h"
+       ],
+       "answer_index": 3,
+       "explanation": "limits.h."
+      }
+     ],
+     "summary": [
+      "sizeof بتقيس حجم النوع بالبايت.",
+      "limits.h فيها الحدود.",
+      "الطفح بيلف القيمة وبيسبب أخطاء منطقية."
+     ],
+     "homework": {
+      "task": "اكتب برنامج بيطبع جدول: النوع، حجمه، أكبر قيمة، أصغر قيمة، واشرح كل سطر بتعليق.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l10",
+     "title": "العمليات الحسابية والقسمة الصحيحة",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تفرّق بين القسمة الصحيحة والعشرية.",
+      "تستخدم % صح.",
+      "تفهم الأولوية والزيادة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "في C القسمة بين عددين صحيحين بتطلع عدد صحيح، والكسر بيضيع. ده مش خطأ في اللغة، ده تصميم لازم تفهمه وإلا حساباتك هتطلع غلط.",
+      "core_concept": "العامل / بين int و int بيعمل قسمة صحيحة (17/5 = 3)، و % بيرجع الباقي (17%5 = 2). لو عايز كسر لازم واحد من الطرفين يكون double. الأولوية زي الرياضيات: * و / قبل + و -. x++ بترجع القيمة القديمة بعدين تزوّد، و ++x بتزوّد الأول بعدين ترجع. ماتحطش x++ و x في نفس printf لأن ترتيب التقييم غير محدد.",
+      "step_by_step": [
+       "جرب القسمة على أعداد صحيحة.",
+       "استخدم % للباقي.",
+       "حوّل لـ double لو محتاج كسر.",
+       "اتأكد من الأولوية بالأقواس."
+      ],
+      "key_terms": [
+       {
+        "term": "قسمة صحيحة",
+        "meaning": "قسمة بترمي الكسر."
+       },
+       {
+        "term": "modulo (%)",
+        "meaning": "باقي القسمة."
+       },
+       {
+        "term": "casting",
+        "meaning": "تحويل النوع."
+       },
+       {
+        "term": "x++ / ++x",
+        "meaning": "زيادة بعدية / قبلية."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "القسمة والباقي",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int a = 17, b = 5;\n    printf(\"%d / %d = %d\\n\", a, b, a / b);\n    printf(\"%d %% %d = %d\\n\", a, b, a % b);\n    printf(\"بالكسور: %.2f\\n\", (double)a / b);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int a = 17, b = 5;",
+         "explain": "عرّفنا متغيرين int في سطر واحد: a = 17 و b = 5."
+        },
+        {
+         "line": "    printf(\"%d / %d = %d\\n\", a, b, a / b);",
+         "explain": "a / b بين عددين صحيحين بتعمل قسمة صحيحة، فالناتج 3 والكسر بيضيع. %d صيغة طباعة العدد الصحيح."
+        },
+        {
+         "line": "    printf(\"%d %% %d = %d\\n\", a, b, a % b);",
+         "explain": "%% في printf بتطبع علامة النسبة نفسها، و a %% b بترجع باقي القسمة = 2."
+        },
+        {
+         "line": "    printf(\"بالكسور: %.2f\\n\", (double)a / b);",
+         "explain": "%.2f بتطبع رقم عشري بمنزلتين، و (double)a بتحول a لنوع عشري قبل القسمة فالنتيجة بتبقى 3.40."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\n17 / 5 = 3\n17 % 5 = 2\nبالكسور: 3.40"
+      },
+      {
+       "title": "الزيادة والأولوية",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int x = 5;\n    printf(\"x قبل: %d\\n\", x);\n    printf(\"x++ بترجع: %d\\n\", x++);\n    printf(\"x بعد: %d\\n\", x);\n    int y = 5;\n    printf(\"++y بترجع: %d\\n\", ++y);\n    printf(\"2 + 3 * 4 = %d\\n\", 2 + 3 * 4);\n    printf(\"(2 + 3) * 4 = %d\\n\", (2 + 3) * 4);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int x = 5;",
+         "explain": "x بيساوي 5."
+        },
+        {
+         "line": "    printf(\"x قبل: %d\\n\", x);",
+         "explain": "بنطبع القيمة قبل أي زيادة."
+        },
+        {
+         "line": "    printf(\"x++ بترجع: %d\\n\", x++);",
+         "explain": "x++ معناها (استخدم القيمة الحالية وبعدين زوّد)، فبترجع 5."
+        },
+        {
+         "line": "    printf(\"x بعد: %d\\n\", x);",
+         "explain": "بعد السطر اللي فات، x بقى 6."
+        },
+        {
+         "line": "    int y = 5;",
+         "explain": "متغير جديد y = 5."
+        },
+        {
+         "line": "    printf(\"++y بترجع: %d\\n\", ++y);",
+         "explain": "++y معناها (زوّد الأول وبعدين استخدم)، فبترجع 6."
+        },
+        {
+         "line": "    printf(\"2 + 3 * 4 = %d\\n\", 2 + 3 * 4);",
+         "explain": "الضرب ليه أولوية أعلى من الجمع، فـ 3 * 4 = 12 ثم + 2 = 14."
+        },
+        {
+         "line": "    printf(\"(2 + 3) * 4 = %d\\n\", (2 + 3) * 4);",
+         "explain": "الأقواس بتغيّر الأولوية: (2 + 3) = 5 ثم × 4 = 20."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nx قبل: 5\nx++ بترجع: 5\nx بعد: 6\n++y بترجع: 6\n2 + 3 * 4 = 14\n(2 + 3) * 4 = 20"
+      },
+      {
+       "title": "تقسيم فاتورة",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int total = 100;\n    int parts = 3;\n    int each = total / parts;\n    int rest = total % parts;\n    printf(\"كل واحد: %d والباقي: %d\\n\", each, rest);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int total = 100;",
+         "explain": "الإجمالي 100 جنيه."
+        },
+        {
+         "line": "    int parts = 3;",
+         "explain": "عدد الأشخاص 3."
+        },
+        {
+         "line": "    int each = total / parts;",
+         "explain": "نصيب كل واحد بقسمة صحيحة = 33."
+        },
+        {
+         "line": "    int rest = total % parts;",
+         "explain": "الباقي من القسمة = 1."
+        },
+        {
+         "line": "    printf(\"كل واحد: %d والباقي: %d\\n\", each, rest);",
+         "explain": "بنطبع النصيب والباقي — وده اللي بيحصل في توزيع الفلوس الحقيقي."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nكل واحد: 33 والباقي: 1"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "توقع كسر من قسمة صحيحة",
+       "fix": "17/5 = 3 مش 3.4، حوّل لـ double."
+      },
+      {
+       "mistake": "كتابة x++ و x في نفس الاستدعاء",
+       "fix": "ترتيب التقييم غير محدد، افصلهم في سطور."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب برنامج بيقسم 250 جنيه على 7 أشخاص ويطبع نصيب كل واحد والباقي، واطبع النصيب بالكسور كمان."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب برنامج بيقسم 250 جنيه على 7 أشخاص ويطبع نصيب كل واحد والباقي، واطبع النصيب بالكسور كمان.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    int total = 250, people = 7;\n    printf(\"نصيب كل واحد: %d\\n\", total / people);\n    printf(\"الباقي: %d\\n\", total % people);\n    printf(\"بالكسور: %.2f\\n\", (double)total / people);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "17/5 في C بترجع؟",
+       "choices": [
+        "4",
+        "2",
+        "3",
+        "3.4"
+       ],
+       "answer_index": 2,
+       "explanation": "قسمة صحيحة."
+      },
+      {
+       "question": "17%5 بترجع؟",
+       "choices": [
+        "0",
+        "2",
+        "3",
+        "1"
+       ],
+       "answer_index": 1,
+       "explanation": "الباقي 2."
+      },
+      {
+       "question": "إزاي تطلع كسر؟",
+       "choices": [
+        "مستحيل",
+        "استخدم %",
+        "استخدم int",
+        "حوّل لـ double"
+       ],
+       "answer_index": 3,
+       "explanation": "casting لـ double."
+      },
+      {
+       "question": "x++ بترجع؟",
+       "choices": [
+        "القيمة قبل الزيادة",
+        "صفر",
+        "خطأ",
+        "القيمة بعد الزيادة"
+       ],
+       "answer_index": 0,
+       "explanation": "القيمة القديمة."
+      }
+     ],
+     "summary": [
+      "/ بين صحيحين قسمة صحيحة.",
+      "% للباقي.",
+      "double للكسور والأقواس للأولوية."
+     ],
+     "homework": {
+      "task": "اكتب حاسبة تطبع لكل عملية: الناتج الصحيح، الناتج بالكسور، والباقي، مع شرح كل سطر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l11",
+     "title": "switch و enum",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم switch صح.",
+      "تعرف فخ fallthrough.",
+      "تستخدم enum لأسماء الحالات."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "لما يكون عندك اختيار من قيم محدودة، switch أوضح وأسرع من سلسلة if. و enum بيخلي الأرقام السحرية أسماء مفهومة.",
+      "core_concept": "switch بتقارن قيمة واحدة بمجموعة case. break بتخرج من الـ switch، ولو نسيته الكود بيكمل ينفذ الحالات اللي بعدها (fallthrough) — وده ساعات مطلوب وساعات كارثة. default بيتنفذ لو مفيش حالة مطابقة. enum بتعرّف مجموعة أسماء ثابتة (PENDING, ACTIVE, DONE) وقيمها أرقام بالترتيب من صفر، فبتستخدمها بدل 0 و1 و2.",
+      "step_by_step": [
+       "حدد القيمة اللي هتتفحص.",
+       "اكتب الحالات مع break.",
+       "ضيف default.",
+       "استخدم enum لأسماء الحالات."
+      ],
+      "key_terms": [
+       {
+        "term": "switch",
+        "meaning": "اختيار متعدد على قيمة واحدة."
+       },
+       {
+        "term": "case / break",
+        "meaning": "حالة / خروج من الـ switch."
+       },
+       {
+        "term": "fallthrough",
+        "meaning": "كملان التنفيذ للحالة التالية."
+       },
+       {
+        "term": "enum",
+        "meaning": "مجموعة أسماء ثابتة بقيم رقمية."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "switch على الدرجات",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int grade = 85;\n    switch (grade / 10) {\n        case 10:\n        case 9:\n            printf(\"A\\n\");\n            break;\n        case 8:\n            printf(\"B\\n\");\n            break;\n        default:\n            printf(\"محتاج تحسين\\n\");\n    }\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int grade = 85;",
+         "explain": "درجة الطالب 85."
+        },
+        {
+         "line": "    switch (grade / 10) {",
+         "explain": "switch معناها (اختار من حالات) — بتقارن قيمة واحدة (هنا درجة/10 = 8) بالحالات اللي جوه."
+        },
+        {
+         "line": "        case 10:",
+         "explain": "case 10 معناها (لو القيمة 10) — يعني درجة 100."
+        },
+        {
+         "line": "        case 9:",
+         "explain": "case 9 بتشارك نفس الكود اللي بعدها، فدرجات 90-99 بتدخل هنا."
+        },
+        {
+         "line": "            printf(\"A\\n\");",
+         "explain": "بنطبع A للدرجات العالية."
+        },
+        {
+         "line": "            break;",
+         "explain": "break معناها (اخرج) من الـ switch، من غيرها الكود بيكمل للحالات اللي بعدها."
+        },
+        {
+         "line": "        case 8:",
+         "explain": "case 8 للدرجات 80-89."
+        },
+        {
+         "line": "            printf(\"B\\n\");",
+         "explain": "بنطبع B."
+        },
+        {
+         "line": "            break;",
+         "explain": "break للخروج."
+        },
+        {
+         "line": "        default:",
+         "explain": "default معناها (الحالة الافتراضية) — أي قيمة مش مطابقة لأي case."
+        },
+        {
+         "line": "            printf(\"محتاج تحسين\\n\");",
+         "explain": "رسالة للدرجات الأقل."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الـ switch."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nB"
+      },
+      {
+       "title": "enum للحالات",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nenum Status { PENDING, ACTIVE, DONE };\n\nint main(void) {\n    enum Status s = ACTIVE;\n    if (s == ACTIVE) printf(\"الحالة: نشط\\n\");\n    printf(\"قيمة DONE = %d\\n\", DONE);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "enum Status { PENDING, ACTIVE, DONE };",
+         "explain": "enum معناها (تعداد): بنعرّف مجموعة أسماء ثابتة. PENDING (منتظر) و ACTIVE (نشط) و DONE (منتهي)، وقيمهم 0 و1 و2 بالترتيب."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    enum Status s = ACTIVE;",
+         "explain": "عرّفنا متغير من نوع enum Status وحطيناه ACTIVE."
+        },
+        {
+         "line": "    if (s == ACTIVE) printf(\"الحالة: نشط\\n\");",
+         "explain": "if معناها (لو) — بنقارن الحالة بـ ACTIVE ونطبع رسالة."
+        },
+        {
+         "line": "    printf(\"قيمة DONE = %d\\n\", DONE);",
+         "explain": "بنطبع القيمة الرقمية لـ DONE، وهي 2 لأن العد بدأ من صفر."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالحالة: نشط\nقيمة DONE = 2"
+      },
+      {
+       "title": "نسيان break",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int day = 2;\n    switch (day) {\n        case 1:\n            printf(\"سبت\\n\");\n        case 2:\n            printf(\"حد\\n\");\n        case 3:\n            printf(\"اتنين\\n\");\n            break;\n        default:\n            printf(\"يوم تاني\\n\");\n    }\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int day = 2;",
+         "explain": "day معناها (يوم) وبدأنا بـ 2."
+        },
+        {
+         "line": "    switch (day) {",
+         "explain": "بنفحص قيمة day في switch."
+        },
+        {
+         "line": "        case 1:",
+         "explain": "case 1 للسبت."
+        },
+        {
+         "line": "            printf(\"سبت\\n\");",
+         "explain": "بنطبع سبت — بس مفيش break، فالكود هيكمل!"
+        },
+        {
+         "line": "        case 2:",
+         "explain": "case 2 للحد."
+        },
+        {
+         "line": "            printf(\"حد\\n\");",
+         "explain": "بنطبع حد، وبرضه مفيش break."
+        },
+        {
+         "line": "        case 3:",
+         "explain": "case 3 للاتنين."
+        },
+        {
+         "line": "            printf(\"اتنين\\n\");",
+         "explain": "بنطبع اتنين."
+        },
+        {
+         "line": "            break;",
+         "explain": "break هنا بتوقف التنفيذ، وده اللي بيخلي الترتيب مقصود."
+        },
+        {
+         "line": "        default:",
+         "explain": "default لأي قيمة تانية."
+        },
+        {
+         "line": "            printf(\"يوم تاني\\n\");",
+         "explain": "رسالة لليوم التاني."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الـ switch."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nحد\nاتنين"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان break",
+       "fix": "الكود هينفذ حالات مش بتاعته."
+      },
+      {
+       "mistake": "استخدام أرقام صريحة بدل enum",
+       "fix": "الكود يبقى غامض وصعب التعديل."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب برنامج فيه enum لثلاث حالات طلب (جديد، قيد التنفيذ، مكتمل)، واطبع رسالة لكل حالة بـ switch."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب برنامج فيه enum لثلاث حالات طلب (جديد، قيد التنفيذ، مكتمل)، واطبع رسالة لكل حالة بـ switch.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n\nenum Order { NEW, DOING, DONE };\n\nint main(void) {\n    enum Order o = DOING;\n    switch (o) {\n        case NEW: printf(\"طلب جديد\\n\"); break;\n        case DOING: printf(\"قيد التنفيذ\\n\"); break;\n        case DONE: printf(\"تم التسليم\\n\"); break;\n    }\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "break بتعمل إيه في switch؟",
+       "choices": [
+        "تكمل للحالة التالية",
+        "تطبع",
+        "تحذف الحالة",
+        "تخرج من الـ switch"
+       ],
+       "answer_index": 3,
+       "explanation": "بتخرج."
+      },
+      {
+       "question": "قيمة أول عنصر في enum؟",
+       "choices": [
+        "1",
+        "0",
+        "عشوائي",
+        "-1"
+       ],
+       "answer_index": 1,
+       "explanation": "صفر."
+      },
+      {
+       "question": "default بيتنفذ امتى؟",
+       "choices": [
+        "قبل الكل",
+        "بعد break",
+        "لو مفيش حالة مطابقة",
+        "دايمًا"
+       ],
+       "answer_index": 2,
+       "explanation": "عند عدم المطابقة."
+      },
+      {
+       "question": "نسيان break بيعمل إيه؟",
+       "choices": [
+        "بيوقف البرنامج",
+        "مفيش تأثير",
+        "خطأ ترجمة",
+        "fallthrough"
+       ],
+       "answer_index": 3,
+       "explanation": "كملان التنفيذ."
+      }
+     ],
+     "summary": [
+      "switch للاختيار المتعدد.",
+      "break ضرورية.",
+      "enum بيسمي القيم."
+     ],
+     "homework": {
+      "task": "اكتب برنامج آلة حالة بسيطة للطلب: جديد -> قيد التنفيذ -> مكتمل، واطبع الانتقالات المسموحة لكل حالة.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "break",
+       "read": "بْرِيك",
+       "meaning": "معناها: اكسر/اخرج. بتخرج من الحلقة."
+      },
+      {
+       "term": "case",
+       "read": "كِيس",
+       "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
+      },
+      {
+       "term": "default",
+       "read": "دِيفُولْت",
+       "meaning": "معناها: الافتراضي، بيتنفذ لو مفيش حالة مطابقة."
+      },
+      {
+       "term": "enum",
+       "read": "إِينَم",
+       "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "switch",
+       "read": "سْوِيتْش",
+       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m4",
+   "title": "النصوص والمصفوفات المتعددة",
+   "lessons": [
+    {
+     "id": "c_l12",
+     "title": "النصوص في C: string.h والأمان",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تفهم تمثيل النص في C.",
+      "تستخدم دوال string.h.",
+      "تتجنب تجاوز المساحة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "C مفيش فيها نوع نص جاهز: النص مصفوفة حروف بتنتهي بحرف صفر. الفهم ده هو اللي يمنع أشهر أخطاء الأمان في تاريخ البرمجة.",
+      "core_concept": "النص في C مصفوفة char بتنتهي بالحرف '\\0' (nul). strlen بترجع الطول بدون الحرف الأخير، strcmp بتقارن وبترجع صفر لو متساويين، strcpy بتنسخ و strcat بتدمج. أخطر حاجة: الدوال دي مش بتعرف حجم المصفوفة، فلو النص أطول من المساحة بيكتب بره المصفوفة (buffer overflow). الحل: strncat و snprintf اللي بياخدوا حجم، أو تتأكد من الحجم بنفسك.",
+      "step_by_step": [
+       "عرّف مصفوفة بحجم كافي.",
+       "استخدم strlen و strcmp.",
+       "انسخ بـ strcpy بحذر.",
+       "استخدم النسخ المحدود بالحجم."
+      ],
+      "key_terms": [
+       {
+        "term": "nul terminator",
+        "meaning": "حرف صفر بينهي النص."
+       },
+       {
+        "term": "strlen",
+        "meaning": "طول النص."
+       },
+       {
+        "term": "strcmp",
+        "meaning": "مقارنة نصين."
+       },
+       {
+        "term": "buffer overflow",
+        "meaning": "كتابة بره مساحة المصفوفة."
+       },
+       {
+        "term": "strncat",
+        "meaning": "دمج بحجم محدود."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "الطول والمقارنة",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char name[20] = \"Yosef\";\n    printf(\"الطول: %zu\\n\", strlen(name));\n    printf(\"نفس النص؟ %s\\n\", strcmp(name, \"Yosef\") == 0 ? \"أيوة\" : \"لأ\");\n    printf(\"أكبر من Ali؟ %s\\n\", strcmp(name, \"Ali\") > 0 ? \"أيوة\" : \"لأ\");\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "string.h فيها دوال النصوص زي strlen و strcmp."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    char name[20] = \"Yosef\";",
+         "explain": "مصفوفة حروف بحجم 20 محتوية على Yosef وبعدها الحرف النهائي تلقائيًا."
+        },
+        {
+         "line": "    printf(\"الطول: %zu\\n\", strlen(name));",
+         "explain": "strlen معناها (طول النص) — بترجع 5 بدون الحرف النهائي، و %zu صيغة طباعة الحجم."
+        },
+        {
+         "line": "    printf(\"نفس النص؟ %s\\n\", strcmp(name, \"Yosef\") == 0 ? \"أيوة\" : \"لأ\");",
+         "explain": "strcmp معناها (قارن نصين) — بترجع صفر لو النصين متساويين، فبنطبع أيوة."
+        },
+        {
+         "line": "    printf(\"أكبر من Ali؟ %s\\n\", strcmp(name, \"Ali\") > 0 ? \"أيوة\" : \"لأ\");",
+         "explain": "strcmp بترجع رقم موجب لو النص الأول أكبر ترتيبيًا، فـ Yosef أكبر من Ali فبنطبع أيوة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالطول: 5\nنفس النص؟ أيوة\nأكبر من Ali؟ أيوة"
+      },
+      {
+       "title": "النسخ والدمج",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char first[20] = \"TA3\";\n    char second[20] = \"ALAM\";\n    strcat(first, second);\n    printf(\"%s\\n\", first);\n    char copy[20];\n    strcpy(copy, first);\n    printf(\"%s طوله %zu\\n\", copy, strlen(copy));\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    char first[20] = \"TA3\";",
+         "explain": "أول نص TA3 بحجم 20."
+        },
+        {
+         "line": "    char second[20] = \"ALAM\";",
+         "explain": "تاني نص ALAM."
+        },
+        {
+         "line": "    strcat(first, second);",
+         "explain": "strcat معناها (دمج) — بتضيف النص التاني في آخر الأول، بشرط المساحة تكفي."
+        },
+        {
+         "line": "    printf(\"%s\\n\", first);",
+         "explain": "بنطبع الناتج TA3ALAM."
+        },
+        {
+         "line": "    char copy[20];",
+         "explain": "مصفوفة فاضية للنسخة."
+        },
+        {
+         "line": "    strcpy(copy, first);",
+         "explain": "strcpy معناها (انسخ) — بتنقل النص كامل مع الحرف النهائي."
+        },
+        {
+         "line": "    printf(\"%s طوله %zu\\n\", copy, strlen(copy));",
+         "explain": "بنطبع النسخة وطولها."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nTA3ALAM\nTA3ALAM طوله 7"
+      },
+      {
+       "title": "الدمج الآمن بالحجم",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char small[6] = \"abc\";\n    printf(\"المساحة: %zu والطول: %zu\\n\", sizeof(small), strlen(small));\n    strncat(small, \"de\", sizeof(small) - strlen(small) - 1);\n    printf(\"بعد الدمج الآمن: %s\\n\", small);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    char small[6] = \"abc\";",
+         "explain": "مصفوفة بحجم 6 فيها abc — فاضل 3 خانات (حرفان + النهائي)."
+        },
+        {
+         "line": "    printf(\"المساحة: %zu والطول: %zu\\n\", sizeof(small), strlen(small));",
+         "explain": "بنطبع المساحة الكلية 6 والطول الحالي 3 — الفرق ده هو اللي هيحمينا."
+        },
+        {
+         "line": "    strncat(small, \"de\", sizeof(small) - strlen(small) - 1);",
+         "explain": "strncat معناها (دمج بحجم) — بنقولها ضيف حرفين بس: 6 - 3 - 1 = 2، فالخانة الأخيرة محفوظة للحرف النهائي."
+        },
+        {
+         "line": "    printf(\"بعد الدمج الآمن: %s\\n\", small);",
+         "explain": "بنطبع الناتج abcde — دمج آمن بدون تجاوز المساحة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالمساحة: 6 والطول: 3\nبعد الدمج الآمن: abcde"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان الحرف النهائي",
+       "fix": "مصفوفة بدون \\0 بتطبع زبالة."
+      },
+      {
+       "mistake": "نسخ نص أطول من المصفوفة",
+       "fix": "buffer overflow. استخدم الحجم دايماً."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب برنامج بيجمع اسمين في نص واحد، ويطبع الطول الكلي، وبيتأكد إن النص مش أطول من المساحة."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب برنامج بيجمع اسمين في نص واحد، ويطبع الطول الكلي، وبيتأكد إن النص مش أطول من المساحة.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n#include <string.h>\n\nint main(void) {\n    char full[30] = \"Yosef\";\n    char last[10] = \" Eslam\";\n    if (strlen(full) + strlen(last) < sizeof(full)) {\n        strcat(full, last);\n        printf(\"%s (%zu)\\n\", full, strlen(full));\n    } else {\n        printf(\"المساحة مش كفاية\\n\");\n    }\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "النص في C بينتهي بـ؟",
+       "choices": [
+        "فاصلة",
+        "سطر جديد",
+        "حرف صفر",
+        "مسافة"
+       ],
+       "answer_index": 2,
+       "explanation": "nul."
+      },
+      {
+       "question": "strcmp بترجع صفر امتى؟",
+       "choices": [
+        "لو النصين متساويين",
+        "لو مختلفين",
+        "دايمًا",
+        "لو فاضيين بس"
+       ],
+       "answer_index": 0,
+       "explanation": "عند التساوي."
+      },
+      {
+       "question": "strlen بتحسب الحرف النهائي؟",
+       "choices": [
+        "مرات",
+        "أيوة",
+        "حسب النوع",
+        "لأ"
+       ],
+       "answer_index": 3,
+       "explanation": "لأ."
+      },
+      {
+       "question": "أخطر مشكلة في strcpy؟",
+       "choices": [
+        "بتحول النوع",
+        "buffer overflow",
+        "مش موجودة",
+        "بطيئة"
+       ],
+       "answer_index": 1,
+       "explanation": "تجاوز المساحة."
+      }
+     ],
+     "summary": [
+      "النص مصفوفة char + nul.",
+      "strlen/strcmp/strcpy/strcat أهم الدوال.",
+      "الحجم المحدود يحمي من التجاوز."
+     ],
+     "homework": {
+      "task": "اكتب برنامج بيقرأ اسمين في مصفوفتين، ويتحقق من الطول، ويطبع الاسم الكامل أو رسالة إن المساحة مش كفاية.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "else",
+       "read": "إِلْس",
+       "meaning": "معناها: غير كده. بتتنفذ لو شرط if كان غلط."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l13",
+     "title": "المصفوفات المتعددة والعلاقة بالمؤشرات",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم المصفوفات المتعددة.",
+      "تربط المصفوفة بالمؤشر.",
+      "تحسب عدد العناصر صح."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "المصفوفة في C مش صندوق سحري: هي عنوان أول عنصر. لما تفهم ده، الحلقات والمؤشرات والمصفوفات المتعددة كلها تبقى فكرة واحدة.",
+      "core_concept": "مصفوفة ثنائية [صفوف][أعمدة] بتتحفظ في الذاكرة صف ورا صف، فبتوصل للعنصر بحلقتين. اسم المصفوفة بيتحول تلقائيًا لمؤشر لأول عنصر، فـ nums[i] معناها *(nums + i) بالظبط. sizeof(nums) بترجع حجم المصفوفة كلها بالبايت، فلو قسمت على sizeof(nums[0]) تطلع عدد العناصر. الفكرة دي أساس كل حلقات الطباعة والبحث.",
+      "step_by_step": [
+       "عرّف المصفوفة بحجم واضح.",
+       "استخدم حلقتين للصفوف والأعمدة.",
+       "اطبع بعنوان أو بمؤشر.",
+       "احسب عدد العناصر بـ sizeof."
+      ],
+      "key_terms": [
+       {
+        "term": "مصفوفة 2D",
+        "meaning": "مصفوفة صفوف وأعمدة."
+       },
+       {
+        "term": "مؤشر",
+        "meaning": "متغير بيشيل عنوان."
+       },
+       {
+        "term": "*(p + i)",
+        "meaning": "قيمة العنصر رقم i."
+       },
+       {
+        "term": "sizeof",
+        "meaning": "حجم بالبايت."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "طباعة مصفوفة 2D",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    for (int i = 0; i < 2; i++) {\n        for (int j = 0; j < 3; j++) {\n            printf(\"%d \", grid[i][j]);\n        }\n        printf(\"\\n\");\n    }\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};",
+         "explain": "مصفوفة ثنائية اسمها grid: صفين و3 أعمدة. {{1,2,3},{4,5,6}} معناها الصف الأول 1 2 3 والتاني 4 5 6."
+        },
+        {
+         "line": "    for (int i = 0; i < 2; i++) {",
+         "explain": "الحلقة الخارجية بتمر على الصفوف: i من 0 لـ 1."
+        },
+        {
+         "line": "        for (int j = 0; j < 3; j++) {",
+         "explain": "الحلقة الداخلية بتمر على الأعمدة: j من 0 لـ 2."
+        },
+        {
+         "line": "            printf(\"%d \", grid[i][j]);",
+         "explain": "بنطبع عنصر واحد grid[i][j] — الأول رقم الصف والتاني رقم العمود، وبعد كل عنصر مسافة."
+        },
+        {
+         "line": "        }",
+         "explain": "قوس إغلاق الحلقة الداخلية."
+        },
+        {
+         "line": "        printf(\"\\n\");",
+         "explain": "بعد ما نخلص صف كامل، بنطبع سطر جديد عشان الصفوف تظهر تحت بعض."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الحلقة الخارجية."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\n1 2 3 \n4 5 6"
+      },
+      {
+       "title": "مجموع كل صف",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};\n    for (int i = 0; i < 2; i++) {\n        int sum = 0;\n        for (int j = 0; j < 3; j++) sum += grid[i][j];\n        printf(\"مجموع الصف %d = %d\\n\", i, sum);\n    }\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int grid[2][3] = {{1, 2, 3}, {4, 5, 6}};",
+         "explain": "نفس المصفوفة 2×3."
+        },
+        {
+         "line": "    for (int i = 0; i < 2; i++) {",
+         "explain": "حلقة على الصفوف."
+        },
+        {
+         "line": "        int sum = 0;",
+         "explain": "sum معناها (مجموع) وبنبدأه من صفر لكل صف — لو حطيناه بره، المجموع هيكمل من الصف اللي قبله."
+        },
+        {
+         "line": "        for (int j = 0; j < 3; j++) sum += grid[i][j];",
+         "explain": "حلقة على الأعمدة وبنضيف كل عنصر على المجموع بـ +=."
+        },
+        {
+         "line": "        printf(\"مجموع الصف %d = %d\\n\", i, sum);",
+         "explain": "بنطبع مجموع الصف: الأول 6 والتاني 15."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق حلقة الصفوف."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nمجموع الصف 0 = 6\nمجموع الصف 1 = 15"
+      },
+      {
+       "title": "المصفوفة والمؤشر",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int nums[4] = {10, 20, 30, 40};\n    int *p = nums;\n    printf(\"nums[0] = %d و *p = %d\\n\", nums[0], *p);\n    printf(\"nums[2] = %d و *(p + 2) = %d\\n\", nums[2], *(p + 2));\n    printf(\"عدد العناصر: %zu\\n\", sizeof(nums) / sizeof(nums[0]));\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int nums[4] = {10, 20, 30, 40};",
+         "explain": "مصفوفة عادية فيها 4 أرقام."
+        },
+        {
+         "line": "    int *p = nums;",
+         "explain": "int *p = nums معناها: p مؤشر بيشاور على أول عنصر. اسم المصفوفة بيتحول لعنوان أول عنصر تلقائيًا."
+        },
+        {
+         "line": "    printf(\"nums[0] = %d و *p = %d\\n\", nums[0], *p);",
+         "explain": "nums[0] و *p بيرجعوا نفس القيمة 10 — دي أهم فكرة في الدرس."
+        },
+        {
+         "line": "    printf(\"nums[2] = %d و *(p + 2) = %d\\n\", nums[2], *(p + 2));",
+         "explain": "nums[2] بتساوي *(p + 2) بالظبط: العنوان الأول + خطوتين، كل خطوة بحجم int."
+        },
+        {
+         "line": "    printf(\"عدد العناصر: %zu\\n\", sizeof(nums) / sizeof(nums[0]));",
+         "explain": "sizeof(nums) حجم المصفوفة كلها بالبايت، والقسمة على sizeof(nums[0]) بتطلع عدد العناصر = 4."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nnums[0] = 10 و *p = 10\nnums[2] = 30 و *(p + 2) = 30\nعدد العناصر: 4"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "الخلط بين عدد الصفوف والأعمدة",
+       "fix": "الترتيب [صفوف][أعمدة]، الغلط بيطلع نتايج عجيبة."
+      },
+      {
+       "mistake": "استخدام sizeof على مؤشر",
+       "fix": "بيرجع حجم المؤشر مش المصفوفة."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل مصفوفة 3×3، اطبعها، واطبع مجموع كل عمود."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل مصفوفة 3×3، اطبعها، واطبع مجموع كل عمود.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n\nint main(void) {\n    int m[3][3] = {{1, 2, 3}, {4, 5, 6}, {7, 8, 9}};\n    for (int j = 0; j < 3; j++) {\n        int sum = 0;\n        for (int i = 0; i < 3; i++) sum += m[i][j];\n        printf(\"مجموع العمود %d = %d\\n\", j, sum);\n    }\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "nums[i] تكافئ؟",
+       "choices": [
+        "*(nums + i)",
+        "nums * i",
+        "&nums[i]",
+        "nums + i"
+       ],
+       "answer_index": 0,
+       "explanation": "نفس المعنى."
+      },
+      {
+       "question": "sizeof(nums) بترجع؟",
+       "choices": [
+        "عدد العناصر",
+        "حجم المصفوفة بالبايت",
+        "العنوان",
+        "أول عنصر"
+       ],
+       "answer_index": 1,
+       "explanation": "الحجم بالبايت."
+      },
+      {
+       "question": "مصفوفة 2D بتتحفظ إزاي؟",
+       "choices": [
+        "صفوف ورا بعض",
+        "في المكدس بس",
+        "عشوائي",
+        "مقلوبة"
+       ],
+       "answer_index": 0,
+       "explanation": "صف ورا صف."
+      },
+      {
+       "question": "عدد العناصر =؟",
+       "choices": [
+        "sizeof(nums[0])",
+        "sizeof(nums)",
+        "sizeof(nums)/sizeof(nums[0])",
+        "strlen"
+       ],
+       "answer_index": 2,
+       "explanation": "قسمة الحجمين."
+      }
+     ],
+     "summary": [
+      "2D = صفوف وأعمدة وحلقتين.",
+      "اسم المصفوفة مؤشر لأول عنصر.",
+      "sizeof يحسب عدد العناصر."
+     ],
+     "homework": {
+      "task": "اعمل مصفوفة درجات 4 طلاب × 3 مواد، اطبع أعلى درجة لكل مادة ومتوسط كل طالب.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m5",
+   "title": "المؤشرات المتقدمة والذاكرة الديناميكية",
+   "lessons": [
+    {
+     "id": "c_l14",
+     "title": "المؤشرات المتقدمة: المرجع و NULL",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تعدّل قيم من داخل الدوال.",
+      "تفهم المؤشر لمؤشر.",
+      "تحمي الكود من NULL."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "أهم فايدة للمؤشر: تخلي الدالة تعدّل متغير بره عنها. و NULL بيحميك من القراءة من عنوان مش موجود.",
+      "core_concept": "& بترجع عنوان المتغير، و * بتقرأ أو تعدّل القيمة اللي في العنوان. لما تبعتها لدالة، الدالة تقدر تغيّر الأصل — ده اسمه تمرير بالمرجع (pass by reference). مؤشر لمؤشر (**) بيستخدم لما الدالة محتاجة تغيّر المؤشر نفسه. NULL معناها مؤشر مش بيشاور على حاجة، وأي قراءة منه بتوقف البرنامج، فدايمًا تحقق قبل الاستخدام.",
+      "step_by_step": [
+       "خد عنوان المتغير بـ &.",
+       "مرره للدالة.",
+       "عدّل جوه الدالة بـ *.",
+       "تحقق من NULL قبل أي قراءة."
+      ],
+      "key_terms": [
+       {
+        "term": "&",
+        "meaning": "عنوان المتغير."
+       },
+       {
+        "term": "*",
+        "meaning": "قيمة العنوان."
+       },
+       {
+        "term": "pass by reference",
+        "meaning": "تمرير عنوان عشان التعديل."
+       },
+       {
+        "term": "**",
+        "meaning": "مؤشر لمؤشر."
+       },
+       {
+        "term": "NULL",
+        "meaning": "مؤشر فاضي."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "تعديل من دالة",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nvoid increment(int *value) {\n    *value = *value + 1;\n}\n\nint main(void) {\n    int x = 10;\n    increment(&x);\n    printf(\"بعد الزيادة: %d\\n\", x);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "void increment(int *value) {",
+         "explain": "دالة اسمها increment معناها (زوّد) وبتاخد مؤشر لعدد صحيح — يعني بتاخد عنوان المتغير مش نسخة منه."
+        },
+        {
+         "line": "    *value = *value + 1;",
+         "explain": "*value = *value + 1 معناها: اقرأ القيمة اللي في العنوان وزوّد عليها واحد واكتبها تاني في نفس المكان — يعني عدّلنا الأصل."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق الدالة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int x = 10;",
+         "explain": "x بيساوي 10."
+        },
+        {
+         "line": "    increment(&x);",
+         "explain": "&x معناها (عنوان x) — بنبعت للدالة مكان المتغير نفسه، فالتعديل هيبان بره."
+        },
+        {
+         "line": "    printf(\"بعد الزيادة: %d\\n\", x);",
+         "explain": "بنطبع x بعد النداء: 11."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nبعد الزيادة: 11"
+      },
+      {
+       "title": "مؤشر لمؤشر",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int x = 7;\n    int *p = &x;\n    int **pp = &p;\n    printf(\"x = %d\\n\", x);\n    printf(\"*p = %d\\n\", *p);\n    printf(\"**pp = %d\\n\", **pp);\n    **pp = 9;\n    printf(\"x بعد التعديل = %d\\n\", x);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int x = 7;",
+         "explain": "x = 7."
+        },
+        {
+         "line": "    int *p = &x;",
+         "explain": "p مؤشر على x، فـ *p بترجع 7."
+        },
+        {
+         "line": "    int **pp = &p;",
+         "explain": "pp مؤشر على p نفسه، يعني مؤشر لمؤشر — مستويين."
+        },
+        {
+         "line": "    printf(\"x = %d\\n\", x);",
+         "explain": "بنطبع x مباشرة."
+        },
+        {
+         "line": "    printf(\"*p = %d\\n\", *p);",
+         "explain": "بنطبع القيمة اللي بيشاور عليها p: 7."
+        },
+        {
+         "line": "    printf(\"**pp = %d\\n\", **pp);",
+         "explain": "بنطبع القيمة اللي بيشاور عليها pp بعد مستويين: 7 برضه."
+        },
+        {
+         "line": "    **pp = 9;",
+         "explain": "**pp = 9 معناها: من خلال مستويين، اكتب 9 في المتغير الأصلي."
+        },
+        {
+         "line": "    printf(\"x بعد التعديل = %d\\n\", x);",
+         "explain": "بنطبع x بعد التعديل: 9 — إثبات إن المؤشر لمؤشر بيوصل للأصل."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nx = 7\n*p = 7\n**pp = 7\nx بعد التعديل = 9"
+      },
+      {
+       "title": "التحقق من NULL",
+       "language": "C",
+       "code": "#include <stdio.h>\n\nint main(void) {\n    int *p = NULL;\n    if (p == NULL) {\n        printf(\"المؤشر فاضي، ممنوع نقرأ منه\\n\");\n    }\n    int value = 5;\n    p = &value;\n    if (p != NULL) printf(\"القيمة: %d\\n\", *p);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int *p = NULL;",
+         "explain": "NULL معناها (مفيش) — مؤشر مش بيشاور على أي مكان. مهم جدًا نبدأ بيه قبل أي حجز."
+        },
+        {
+         "line": "    if (p == NULL) {",
+         "explain": "بنفحص هل المؤشر فاضي."
+        },
+        {
+         "line": "        printf(\"المؤشر فاضي، ممنوع نقرأ منه\\n\");",
+         "explain": "لو فاضي بنطبع تحذير بدل ما نقرأ منه — القراءة من NULL بتوقف البرنامج."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الشرط."
+        },
+        {
+         "line": "    int value = 5;",
+         "explain": "متغير عادي بـ 5."
+        },
+        {
+         "line": "    p = &value;",
+         "explain": "دلوقتي p بيشاور على value."
+        },
+        {
+         "line": "    if (p != NULL) printf(\"القيمة: %d\\n\", *p);",
+         "explain": "الفحص العكسي: لو مش NULL، اقرأ القيمة بأمان واطبعها."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالمؤشر فاضي، ممنوع نقرأ منه\nالقيمة: 5"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "قراءة من مؤشر NULL",
+       "fix": "البرنامج بيقع (segmentation fault)."
+      },
+      {
+       "mistake": "نسيان & عند تمرير المتغير",
+       "fix": "الدالة بتاخد عنوان غلط."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اكتب دالة swap بتبدّل قيمتين، واختبرها واطبع القيم قبل وبعد."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اكتب دالة swap بتبدّل قيمتين، واختبرها واطبع القيم قبل وبعد.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n\nvoid swap(int *a, int *b) {\n    int temp = *a;\n    *a = *b;\n    *b = temp;\n}\n\nint main(void) {\n    int x = 3, y = 8;\n    printf(\"قبل: %d %d\\n\", x, y);\n    swap(&x, &y);\n    printf(\"بعد: %d %d\\n\", x, y);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "& بترجع إيه؟",
+       "choices": [
+        "النوع",
+        "العنوان",
+        "القيمة",
+        "الحجم"
+       ],
+       "answer_index": 1,
+       "explanation": "العنوان."
+      },
+      {
+       "question": "pass by reference معناه؟",
+       "choices": [
+        "تمرير عنوان للتعديل",
+        "تمرير مصفوفة بس",
+        "نسخة من القيمة",
+        "تمرير نص"
+       ],
+       "answer_index": 0,
+       "explanation": "عنوان."
+      },
+      {
+       "question": "القراءة من NULL؟",
+       "choices": [
+        "بترجع NULL",
+        "بتوقف البرنامج",
+        "بترجع صفر",
+        "عادية"
+       ],
+       "answer_index": 1,
+       "explanation": "خطأ تشغيل."
+      },
+      {
+       "question": "**pp بتقرأ؟",
+       "choices": [
+        "العنوان",
+        "قيمة المتغير النهائي",
+        "قيمة المؤشر",
+        "الحجم"
+       ],
+       "answer_index": 1,
+       "explanation": "القيمة النهائية."
+      }
+     ],
+     "summary": [
+      "& للعنوان و * للقيمة.",
+      "المؤشرات بتسمح بتعديل الأصل.",
+      "NULL لازم تتحقق منه."
+     ],
+     "homework": {
+      "task": "اكتب دالة بتستقبل مؤشر لمصفوفة وطولها وتحسب المتوسط، وتتحقق من NULL قبل الشغل.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "NULL",
+       "read": "نَل",
+       "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "pass",
+       "read": "بَاس",
+       "meaning": "معناها: عدّي. أمر فاضي مش بيعمل حاجة (في بايثون)."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l15",
+     "title": "الذاكرة الديناميكية: malloc و free",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تحجز ذاكرة وقت التشغيل.",
+      "تتعامل مع NULL.",
+      "تحرر الذاكرة بأمان."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "لما الحجم مش معروف وقت الكتابة (عدد طلبة، نص من المستخدم)، بتطلب ذاكرة وقت التشغيل. القوة دي معاها مسؤولية: لازم ترجّع الذاكرة بعد ما تخلص.",
+      "core_concept": "malloc بتحجز عدد بايتات وبترجع مؤشر لأولها، أو NULL لو فشلت. calloc بتحجز وتصفّر. realloc بتغيّر حجم الحجز وتحافظ على البيانات. free بترجّع الذاكرة للنظام. لو نسيت free بيحصل تسريب (memory leak)، ولو استخدمت مؤشر بعد free بيحصل سلوك غير معرّف. عادة آمنة: تحقق من NULL، استخدم، free، وبعدها خلي المؤشر NULL.",
+      "step_by_step": [
+       "احسب الحجم = العدد × sizeof.",
+       "احجز وتأكد إن المؤشر مش NULL.",
+       "استخدم الذاكرة.",
+       "free وخلي المؤشر NULL."
+      ],
+      "key_terms": [
+       {
+        "term": "malloc",
+        "meaning": "حجز ذاكرة."
+       },
+       {
+        "term": "calloc",
+        "meaning": "حجز وتصفير."
+       },
+       {
+        "term": "realloc",
+        "meaning": "تغيير الحجم."
+       },
+       {
+        "term": "free",
+        "meaning": "تحرير الذاكرة."
+       },
+       {
+        "term": "memory leak",
+        "meaning": "ذاكرة محجوزة ومش متحررة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "حجز وملء وتحرير",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n = 4;\n    int *arr = malloc(n * sizeof(int));\n    if (arr == NULL) {\n        printf(\"فشل التخصيص\\n\");\n        return 1;\n    }\n    for (int i = 0; i < n; i++) arr[i] = (i + 1) * 10;\n    for (int i = 0; i < n; i++) printf(\"%d \", arr[i]);\n    printf(\"\\n\");\n    free(arr);\n    arr = NULL;\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "stdlib.h فيها دوال الذاكرة: malloc و free."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int n = 4;",
+         "explain": "n عدد العناصر اللي محتاجينها = 4."
+        },
+        {
+         "line": "    int *arr = malloc(n * sizeof(int));",
+         "explain": "malloc معناها (احجز): بنطلب مساحة 4 × حجم int. الناتج مؤشر لأول المساحة أو NULL لو فشل الحجز."
+        },
+        {
+         "line": "    if (arr == NULL) {",
+         "explain": "بنفحص لو الحجز فشل."
+        },
+        {
+         "line": "        printf(\"فشل التخصيص\\n\");",
+         "explain": "رسالة توضيحية."
+        },
+        {
+         "line": "        return 1;",
+         "explain": "return 1 معناها الخروج بخطأ — مختلف عن return 0."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الفحص."
+        },
+        {
+         "line": "    for (int i = 0; i < n; i++) arr[i] = (i + 1) * 10;",
+         "explain": "بنلف على العناصر ونحط في كل واحد قيمة (i+1)*10 — يعني 10 20 30 40."
+        },
+        {
+         "line": "    for (int i = 0; i < n; i++) printf(\"%d \", arr[i]);",
+         "explain": "بنطبع المصفوفة للتأكد إن البيانات اتخزنت صح."
+        },
+        {
+         "line": "    printf(\"\\n\");",
+         "explain": "سطر جديد في الآخر."
+        },
+        {
+         "line": "    free(arr);",
+         "explain": "free معناها (حرر) — بنرجّع الذاكرة للنظام. من غيرها بيحصل تسريب."
+        },
+        {
+         "line": "    arr = NULL;",
+         "explain": "بنصفّر المؤشر بعد التحرير عشان أي استخدام بالغلط يبان فورًا (NULL) بدل ما يقرأ ذاكرة متحررة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\n10 20 30 40"
+      },
+      {
+       "title": "calloc و realloc",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n = 3;\n    int *arr = calloc(n, sizeof(int));\n    for (int i = 0; i < n; i++) printf(\"%d \", arr[i]);\n    printf(\"\\n\");\n    int *bigger = realloc(arr, 5 * sizeof(int));\n    if (bigger != NULL) {\n        arr = bigger;\n        arr[3] = 99;\n        printf(\"بعد التوسيع: %d\\n\", arr[3]);\n    }\n    free(arr);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int n = 3;",
+         "explain": "3 عناصر."
+        },
+        {
+         "line": "    int *arr = calloc(n, sizeof(int));",
+         "explain": "calloc معناها (احجز وصفّر): بتاخد العدد وحجم العنصر، وبترجع مساحة كلها أصفار — عكس malloc اللي بيسيب قيم عشوائية."
+        },
+        {
+         "line": "    for (int i = 0; i < n; i++) printf(\"%d \", arr[i]);",
+         "explain": "بنطبع العناصر: 0 0 0 — دليل على التصفير."
+        },
+        {
+         "line": "    printf(\"\\n\");",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    int *bigger = realloc(arr, 5 * sizeof(int));",
+         "explain": "realloc معناها (أعد الحجز): بتوسّع نفس المساحة لـ 5 عناصر وتحافظ على البيانات القديمة."
+        },
+        {
+         "line": "    if (bigger != NULL) {",
+         "explain": "لو التوسيع نجح."
+        },
+        {
+         "line": "        arr = bigger;",
+         "explain": "بنحدّث المؤشر للمساحة الجديدة (المؤشر القديم ممكن يبقى غير صالح)."
+        },
+        {
+         "line": "        arr[3] = 99;",
+         "explain": "بنكتب في العنصر الرابع (الرقم 3 لأن العد من صفر)."
+        },
+        {
+         "line": "        printf(\"بعد التوسيع: %d\\n\", arr[3]);",
+         "explain": "بنطبع القيمة الجديدة 99."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الفحص."
+        },
+        {
+         "line": "    free(arr);",
+         "explain": "بنحرر المساحة النهائية مرة واحدة بس."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\n0 0 0 \nبعد التوسيع: 99"
+      },
+      {
+       "title": "التحرير وتصفير المؤشر",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int *p = malloc(sizeof(int));\n    if (p == NULL) return 1;\n    *p = 42;\n    printf(\"القيمة: %d\\n\", *p);\n    free(p);\n    p = NULL;\n    printf(\"بعد التحرير المؤشر بقى NULL\\n\");\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int *p = malloc(sizeof(int));",
+         "explain": "حجز عدد صحيح واحد."
+        },
+        {
+         "line": "    if (p == NULL) return 1;",
+         "explain": "لو الحجز فشل نخرج بخطأ."
+        },
+        {
+         "line": "    *p = 42;",
+         "explain": "*p = 42 معناها: اكتب 42 في المكان اللي المؤشر بيشاور عليه."
+        },
+        {
+         "line": "    printf(\"القيمة: %d\\n\", *p);",
+         "explain": "بنقرأها ونطبعها."
+        },
+        {
+         "line": "    free(p);",
+         "explain": "بنحرر الذاكرة."
+        },
+        {
+         "line": "    p = NULL;",
+         "explain": "بنصفّر المؤشر — عادة أمان مهمة."
+        },
+        {
+         "line": "    printf(\"بعد التحرير المؤشر بقى NULL\\n\");",
+         "explain": "رسالة بتثبت إن المؤشر بقى NULL."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالقيمة: 42\nبعد التحرير المؤشر بقى NULL"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان free",
+       "fix": "تسريب ذاكرة بيكبر مع كل تشغيل."
+      },
+      {
+       "mistake": "استخدام المؤشر بعد free",
+       "fix": "سلوك غير معرّف. صفّره بعد التحرير."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "احجز مصفوفة بحجم يدخله المستخدم (ثابت في الكود)، املأها بمربعات الأرقام، اطبعها، ثم حررها."
+      ],
+      "starter_code": "",
+      "starter_exercise": "احجز مصفوفة بحجم يدخله المستخدم (ثابت في الكود)، املأها بمربعات الأرقام، اطبعها، ثم حررها.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n#include <stdlib.h>\n\nint main(void) {\n    int n = 5;\n    int *arr = malloc(n * sizeof(int));\n    if (arr == NULL) return 1;\n    for (int i = 0; i < n; i++) arr[i] = (i + 1) * (i + 1);\n    for (int i = 0; i < n; i++) printf(\"%d \", arr[i]);\n    printf(\"\\n\");\n    free(arr);\n    arr = NULL;\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "malloc بترجع إيه لو فشلت؟",
+       "choices": [
+        "NULL",
+        "عنوان عشوائي",
+        "-1",
+        "صفر"
+       ],
+       "answer_index": 0,
+       "explanation": "NULL."
+      },
+      {
+       "question": "calloc بتزيد إيه؟",
+       "choices": [
+        "السرعة",
+        "التصفير",
+        "الحجم",
+        "الحماية"
+       ],
+       "answer_index": 1,
+       "explanation": "بتصفّر."
+      },
+      {
+       "question": "realloc بتعمل إيه؟",
+       "choices": [
+        "تصفّر",
+        "تحرر",
+        "تغيّر الحجم",
+        "تنسخ النص"
+       ],
+       "answer_index": 2,
+       "explanation": "تغيير الحجم."
+      },
+      {
+       "question": "نسيان free بيعمل؟",
+       "choices": [
+        "خطأ ترجمة",
+        "بطء بس",
+        "تسريب ذاكرة",
+        "مفيش مشكلة"
+       ],
+       "answer_index": 2,
+       "explanation": "memory leak."
+      }
+     ],
+     "summary": [
+      "malloc/calloc/realloc للحجز و free للتحرير.",
+      "تحقق من NULL دايمًا.",
+      "صفّر المؤشر بعد free."
+     ],
+     "homework": {
+      "task": "اكتب برنامج بيحجز مصفوفة، يوسّعها بـ realloc مرتين، ويطبع الحجم في كل مرة، ويحررها في الآخر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "NULL",
+       "read": "نَل",
+       "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m6",
+   "title": "التنظيم والتقارير",
+   "lessons": [
+    {
+     "id": "c_l7",
+     "title": "struct والتنظيم",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تعرّف struct.",
+      "تستخدم typedef.",
+      "ترتب بـ qsort."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "struct بيجمع بيانات مختلفة في كيان واحد: طالب، منتج، نقطة.",
+      "core_concept": "struct Student { char name[20]; int age; double gpa; }. بنوصل للحقول بـ . ومع المؤشر بـ ->. typedef بيختصر الاسم. مصفوفة struct بتعمل قاعدة بيانات صغيرة. qsort بترتب بدالة مقارنة.",
+      "step_by_step": [
+       "عرّف struct.",
+       "اعمل مصفوفة منها.",
+       "رتبها بـ qsort."
+      ],
+      "key_terms": [
+       {
+        "term": "struct",
+        "meaning": "نوع مركب."
+       },
+       {
+        "term": "typedef",
+        "meaning": "اسم مختصر لنوع."
+       },
+       {
+        "term": "->",
+        "meaning": "وصول لحقل عبر مؤشر."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "طلاب وترتيب",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\ntypedef struct {\n    char name[20];\n    int age;\n    double gpa;\n} Student;\n\nint byGpa(const void *a, const void *b) {\n    double x = ((const Student *)a)->gpa, y = ((const Student *)b)->gpa;\n    return (x < y) - (x > y);\n}\n\nint main(void) {\n    Student s[3] = {{\"Sara\", 20, 3.6}, {\"Omar\", 21, 3.9}, {\"Lina\", 19, 3.2}};\n    qsort(s, 3, sizeof(Student), byGpa);\n    for (int i = 0; i < 3; i++) printf(\"%d) %s %.1f\\n\", i + 1, s[i].name, s[i].gpa);\n    Student *p = &s[0];\n    printf(\"الأول: %s عمره %d\\n\", p->name, p->age);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة فيها qsort."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "typedef struct معناها (عرّف نوع جديد). البيانات اللي جوه بتبقى كائن واحد."
+        },
+        {
+         "line": "    char name[20];",
+         "explain": "مصفوفة حروف بحجم 20."
+        },
+        {
+         "line": "    int age;",
+         "explain": "السن."
+        },
+        {
+         "line": "    double gpa;",
+         "explain": "المعدل."
+        },
+        {
+         "line": "} Student;",
+         "explain": "Student بقى اسم النوع الجديد، فبنستخدمه زي int."
+        },
+        {
+         "line": "int byGpa(const void *a, const void *b) {",
+         "explain": "دالة مقارنة لـqsort. const void * معناها (مؤشر لأي نوع، ومش هنعدله)."
+        },
+        {
+         "line": "    double x = ((const Student *)a)->gpa, y = ((const Student *)b)->gpa;",
+         "explain": "(const Student *) بتحول المؤشر لنوع Student، و -> بتقرا الحقل من المؤشر."
+        },
+        {
+         "line": "    return (x < y) - (x > y);",
+         "explain": "حيلة ترجع -1 أو 0 أو 1 بأمان مع الأعداد العشرية، وده الترتيب التصاعدي."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Student s[3] = {{\"Sara\", 20, 3.6}, {\"Omar\", 21, 3.9}, {\"Lina\", 19, 3.2}};",
+         "explain": "مصفوفة من نوع Student بقيمها."
+        },
+        {
+         "line": "    qsort(s, 3, sizeof(Student), byGpa);",
+         "explain": "qsort بترتب: المصفوفة، العدد، حجم العنصر، ودالة المقارنة."
+        },
+        {
+         "line": "    for (int i = 0; i < 3; i++) printf(\"%d) %s %.1f\\n\", i + 1, s[i].name, s[i].gpa);",
+         "explain": "بنطبع بعد الترتيب، والنقطة . بتقرا الحقل من قيمة عادية."
+        },
+        {
+         "line": "    Student *p = &s[0];",
+         "explain": "مؤشر لأول عنصر."
+        },
+        {
+         "line": "    printf(\"الأول: %s عمره %d\\n\", p->name, p->age);",
+         "explain": "p->name زي (*p).name بالظبط."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "نهاية ناجحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        }
+       ],
+       "expected_result": "الناتج:\n1) Omar 3.9\n2) Sara 3.6\n3) Lina 3.2\nالأول: Omar عمره 21"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان typedef وكتابة struct كل مرة",
+       "fix": "typedef بيريّحك."
+      },
+      {
+       "mistake": "نسخ نص بـ = ",
+       "fix": "استخدم strcpy."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل struct Point واحسب مربع المسافة بين نقطتين (من غير جذر)."
+      ],
+      "starter_code": "#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "starter_exercise": "اعمل struct Point واحسب مربع المسافة بين نقطتين (من غير جذر).\n\nكود البداية:\n#include <stdio.h>\n\nint main(void) {\n    return 0;\n}",
+      "solution": "#include <stdio.h>\n\ntypedef struct { int x, y; } Point;\n\nint main(void) {\n    Point a = {0, 0}, b = {3, 4};\n    printf(\"%d\\n\", (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y));\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "وصول لحقل بمؤشر؟",
+       "choices": [
+        "=>",
+        ".",
+        "::",
+        "->"
+       ],
+       "answer_index": 3,
+       "explanation": "السهم."
+      },
+      {
+       "question": "typedef؟",
+       "choices": [
+        "حذف",
+        "دالة",
+        "اسم مختصر لنوع",
+        "حلقة"
+       ],
+       "answer_index": 2,
+       "explanation": "اختصار."
+      },
+      {
+       "question": "qsort بتحتاج؟",
+       "choices": [
+        "مؤشر فقط",
+        "حجم فقط",
+        "دالة مقارنة",
+        "لا شيء"
+       ],
+       "answer_index": 2,
+       "explanation": "comparator."
+      },
+      {
+       "question": "struct بيجمع؟",
+       "choices": [
+        "دوال فقط",
+        "لا شيء",
+        "بيانات مختلفة",
+        "أرقام فقط"
+       ],
+       "answer_index": 2,
+       "explanation": "سجل."
+      }
+     ],
+     "summary": [
+      "struct لسجلات.",
+      "-> للمؤشر.",
+      "qsort للترتيب."
+     ],
+     "homework": {
+      "task": "اعمل قايمة منتجات مرتبة بالسعر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "typedef",
+       "read": "تَايْب دِف",
+       "meaning": "تعريف اسم جديد لنوع."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    },
+    {
+     "id": "c_l16",
+     "title": "المشروع: تقرير نتائج وترتيب بـ qsort",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم qsort بدالة مقارنة.",
+      "ترتب struct بمؤشرات.",
+      "تبني تقرير نتائج كامل."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "المشروع ده بيجمع كل حاجة اتعلمتها: struct، مصفوفات، مؤشرات، دوال، وترتيب. هتبني تقرير نتائج طلبة مرتب من الأعلى للأقل.",
+      "core_concept": "qsort دالة مكتبة بترتب أي مصفوفة، وبتاخد دالة مقارنة انت بتكتبها. دالة المقارنة بتاخد مؤشرين void*، وبتحولهم للنوع الصح، وبترجع رقم سالب لو الأول أصغر، وموجب لو أكبر، وصفر لو متساويين. مع struct، المقارنة بتوصل للحقل اللي عايز ترتب بيه بـ ->. الفكرة الهندسية: الترتيب نفسه جاهز، انت بس بتقول القاعدة.",
+      "step_by_step": [
+       "عرّف struct بـ typedef.",
+       "املأ مصفوفة الطلبة.",
+       "اكتب دالة المقارنة.",
+       "رتّب بـ qsort واطبع التقرير."
+      ],
+      "key_terms": [
+       {
+        "term": "qsort",
+        "meaning": "دالة ترتيب عامة في stdlib."
+       },
+       {
+        "term": "دالة مقارنة",
+        "meaning": "دالة بتحدد ترتيب عنصرين."
+       },
+       {
+        "term": "void*",
+        "meaning": "مؤشر لنوع غير محدد."
+       },
+       {
+        "term": "typedef",
+        "meaning": "اسم مختصر لنوع."
+       },
+       {
+        "term": "->",
+        "meaning": "الوصول لحقل من خلال مؤشر."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "ترتيب أرقام بـ qsort",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\nint cmp(const void *a, const void *b) {\n    int x = *(const int *)a;\n    int y = *(const int *)b;\n    return x - y;\n}\n\nint main(void) {\n    int nums[] = {5, 2, 9, 1};\n    int n = sizeof(nums) / sizeof(nums[0]);\n    qsort(nums, n, sizeof(int), cmp);\n    for (int i = 0; i < n; i++) printf(\"%d \", nums[i]);\n    printf(\"\\n\");\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "stdlib.h فيها qsort."
+        },
+        {
+         "line": "int cmp(const void *a, const void *b) {",
+         "explain": "دالة المقارنة cmp: بتاخد مؤشرين void* (مؤشر لنوع غير محدد) وبترجع رقم بيقول مين أكبر."
+        },
+        {
+         "line": "    int x = *(const int *)a;",
+         "explain": "بنحوّل المؤشر لنوع int* وبعدين نقرأ القيمة اللي بيشاور عليها بـ *."
+        },
+        {
+         "line": "    int y = *(const int *)b;",
+         "explain": "نفس الحاجة للعنصر التاني."
+        },
+        {
+         "line": "    return x - y;",
+         "explain": "x - y بترجع سالب لو x أصغر (يبقى قبله)، وموجب لو أكبر، وصفر لو متساويين — دي القاعدة اللي qsort بيفهمها."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق المقارنة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    int nums[] = {5, 2, 9, 1};",
+         "explain": "مصفوفة أرقام غير مرتبة."
+        },
+        {
+         "line": "    int n = sizeof(nums) / sizeof(nums[0]);",
+         "explain": "عدد العناصر بحساب الحجم الكلي ÷ حجم عنصر واحد = 4."
+        },
+        {
+         "line": "    qsort(nums, n, sizeof(int), cmp);",
+         "explain": "qsort معناها (ترتيب سريع): بترتب المصفوفة، عدد العناصر، حجم العنصر، ودالة المقارنة."
+        },
+        {
+         "line": "    for (int i = 0; i < n; i++) printf(\"%d \", nums[i]);",
+         "explain": "بنطبع المصفوفة بعد الترتيب: 1 2 5 9."
+        },
+        {
+         "line": "    printf(\"\\n\");",
+         "explain": "سطر جديد."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\n1 2 5 9"
+      },
+      {
+       "title": "ترتيب طلبة بالدرجة",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct { char name[20]; int grade; } Student;\n\nint byGrade(const void *a, const void *b) {\n    const Student *x = (const Student *)a;\n    const Student *y = (const Student *)b;\n    return y->grade - x->grade;\n}\n\nint main(void) {\n    Student s[3] = {{\"Ali\", 70}, {\"Sara\", 95}, {\"Omar\", 85}};\n    qsort(s, 3, sizeof(Student), byGrade);\n    for (int i = 0; i < 3; i++) printf(\"%s: %d\\n\", s[i].name, s[i].grade);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "stdlib.h للـ qsort."
+        },
+        {
+         "line": "typedef struct { char name[20]; int grade; } Student;",
+         "explain": "typedef معناها (عرّف نوع): عملنا نوع جديد اسمه Student فيه اسم بحجم 20 ودرجة صحيحة."
+        },
+        {
+         "line": "int byGrade(const void *a, const void *b) {",
+         "explain": "دالة مقارنة بتخص ترتيب الطلبة."
+        },
+        {
+         "line": "    const Student *x = (const Student *)a;",
+         "explain": "بنحوّل void* لنوع Student* عشان نوصل للحقول."
+        },
+        {
+         "line": "    const Student *y = (const Student *)b;",
+         "explain": "نفس الحاجة للطالب التاني."
+        },
+        {
+         "line": "    return y->grade - x->grade;",
+         "explain": "y->grade - x->grade معناها: رتب تنازليًا (الأعلى الأول). السهم -> بيوصل لحقل من خلال مؤشر."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق المقارنة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    Student s[3] = {{\"Ali\", 70}, {\"Sara\", 95}, {\"Omar\", 85}};",
+         "explain": "مصفوفة 3 طلبة بدرجاتهم."
+        },
+        {
+         "line": "    qsort(s, 3, sizeof(Student), byGrade);",
+         "explain": "بنرتب المصفوفة كلها بمقارنة byGrade."
+        },
+        {
+         "line": "    for (int i = 0; i < 3; i++) printf(\"%s: %d\\n\", s[i].name, s[i].grade);",
+         "explain": "بنطبع كل طالب ودرجته: Sara 95 ثم Omar 85 ثم Ali 70."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nSara: 95\nOmar: 85\nAli: 70"
+      },
+      {
+       "title": "تقرير بإحصاءات",
+       "language": "C",
+       "code": "#include <stdio.h>\n\ntypedef struct { char name[20]; int grade; } Student;\n\nint main(void) {\n    Student s[3] = {{\"Ali\", 70}, {\"Sara\", 95}, {\"Omar\", 85}};\n    int sum = 0, best = 0;\n    for (int i = 0; i < 3; i++) {\n        sum += s[i].grade;\n        if (s[i].grade > best) best = s[i].grade;\n    }\n    printf(\"المتوسط: %.1f\\n\", (double)sum / 3);\n    printf(\"الأعلى: %d\\n\", best);\n    return 0;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الطباعة."
+        },
+        {
+         "line": "typedef struct { char name[20]; int grade; } Student;",
+         "explain": "نفس نوع Student من المثال اللي فات."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "بداية البرنامج."
+        },
+        {
+         "line": "    Student s[3] = {{\"Ali\", 70}, {\"Sara\", 95}, {\"Omar\", 85}};",
+         "explain": "3 طلبة بدرجاتهم."
+        },
+        {
+         "line": "    int sum = 0, best = 0;",
+         "explain": "sum للمجموع و best لأعلى درجة، والاتنين بيبدأوا من صفر."
+        },
+        {
+         "line": "    for (int i = 0; i < 3; i++) {",
+         "explain": "حلقة على الطلبة."
+        },
+        {
+         "line": "        sum += s[i].grade;",
+         "explain": "بنضيف الدرجة على المجموع."
+        },
+        {
+         "line": "        if (s[i].grade > best) best = s[i].grade;",
+         "explain": "لو الدرجة أعلى من أعلى قيمة محفوظة، نحدّثها — دي طريقة إيجاد الأعلى بدون ترتيب."
+        },
+        {
+         "line": "    }",
+         "explain": "قوس إغلاق الحلقة."
+        },
+        {
+         "line": "    printf(\"المتوسط: %.1f\\n\", (double)sum / 3);",
+         "explain": "المتوسط = المجموع ÷ 3، و (double) بتحول عشان القسمة تطلع بكسر، و %.1f بمنزلة عشرية واحدة."
+        },
+        {
+         "line": "    printf(\"الأعلى: %d\\n\", best);",
+         "explain": "بنطبع أعلى درجة."
+        },
+        {
+         "line": "    return 0;",
+         "explain": "return 0."
+        },
+        {
+         "line": "}",
+         "explain": "قوس إغلاق main."
+        }
+       ],
+       "expected_result": "الناتج:\nالمتوسط: 83.3\nالأعلى: 95"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "الترتيب بـ y - x بدل x - y من غير ما تنتبه",
+       "fix": "بيطلع ترتيب مقلوب. حدد انت عايز تصاعدي ولا تنازلي."
+      },
+      {
+       "mistake": "نسيان تحويل void* للنوع الصح",
+       "fix": "قراءة غلط في الذاكرة. لازم (const Student *)."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل مصفوفة 4 طلبة (اسم ودرجة)، رتبها تنازلي بـ qsort، واطبع الترتيب مع رقم المركز."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل مصفوفة 4 طلبة (اسم ودرجة)، رتبها تنازلي بـ qsort، واطبع الترتيب مع رقم المركز.\n\nكود البداية:\n",
+      "solution": "#include <stdio.h>\n#include <stdlib.h>\n\ntypedef struct { char name[20]; int grade; } Student;\n\nint byGrade(const void *a, const void *b) {\n    const Student *x = (const Student *)a;\n    const Student *y = (const Student *)b;\n    return y->grade - x->grade;\n}\n\nint main(void) {\n    Student s[4] = {{\"Ali\", 70}, {\"Sara\", 95}, {\"Omar\", 85}, {\"Nada\", 60}};\n    qsort(s, 4, sizeof(Student), byGrade);\n    for (int i = 0; i < 4; i++) printf(\"%d) %s - %d\\n\", i + 1, s[i].name, s[i].grade);\n    return 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "qsort بتاخد إيه؟",
+       "choices": [
+        "رقم",
+        "المصفوفة والحجم ودالة مقارنة",
+        "نص",
+        "ملف"
+       ],
+       "answer_index": 1,
+       "explanation": "بيانات + مقارنة."
+      },
+      {
+       "question": "دالة المقارنة بترجع صفر امتى؟",
+       "choices": [
+        "لو متساويين",
+        "دايماً",
+        "لو الأول أكبر",
+        "لو فاضيين"
+       ],
+       "answer_index": 0,
+       "explanation": "عند التساوي."
+      },
+      {
+       "question": "void* معناها؟",
+       "choices": [
+        "مؤشر لنوع غير محدد",
+        "نص",
+        "مصفوفة",
+        "رقم صحيح"
+       ],
+       "answer_index": 0,
+       "explanation": "مؤشر عام."
+      },
+      {
+       "question": "-> بتستخدم في؟",
+       "choices": [
+        "القسمة",
+        "الوصول لحقل من مؤشر",
+        "المقارنة",
+        "الطباعة"
+       ],
+       "answer_index": 1,
+       "explanation": "حقل من مؤشر."
+      }
+     ],
+     "summary": [
+      "qsort بترتب أي نوع بدالة مقارنة.",
+      "المقارنة بترجع سالب/صفر/موجب.",
+      "struct + qsort = تقارير جاهزة."
+     ],
+     "homework": {
+      "task": "طوّر التقرير: أضف مادة تانية لكل طالب، واطبع ترتيب كل مادة لوحدها، والترتيب بالمعدل الكلي، مع عدد الناجحين.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "double",
+       "read": "دَبَل",
+       "meaning": "عدد عشري بدقة أكبر."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "typedef",
+       "read": "تَايْب دِف",
+       "meaning": "تعريف اسم جديد لنوع."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "c_m7",
+   "title": "المشروع",
+   "lessons": [
+    {
+     "id": "c_l8",
+     "title": "المشروع النهائي: نظام إدارة مخزون احترافي بلغة C",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 60,
+     "objectives": [
+      "تبني نظام كامل بـ C.",
+      "تدير الذاكرة الديناميكية.",
+      "تعالج الأخطاء باحتراف."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "المشروع النهائي في C: نظام مخزون كامل بمستوى محترف: مصفوفة ديناميكية بتكبر لوحدها (realloc)، بحث، بيع بتحقق من المخزون، حذف، ترتيب بـ qsort، تقرير مالي بدقة (بالقروش بدل الأعداد العشرية)، ومعالجة أخطاء بـ enum بدل الأرقام السحرية.",
+      "core_concept": "التصميم: struct للعنصر وstruct للمخزن فيها المؤشر والعدد والسعة، دوال صغيرة كل واحدة بتعمل حاجة واحدة وترجع Status. الذاكرة بتتحجز في invAdd وبتتحرر في invFree. القيم المالية integers (قروش). الأخطاء متوقعة وبتتعالج مش بتوقع البرنامج.",
+      "step_by_step": [
+       "اقرأ الـ structs الأول.",
+       "تتبع invAdd وإزاي المصفوفة بتكبر.",
+       "ضيف دالة invRestock.",
+       "جرب حالات الخطأ."
+      ],
+      "key_terms": [
+       {
+        "term": "realloc",
+        "meaning": "تكبير ذاكرة محجوزة."
+       },
+       {
+        "term": "Status enum",
+        "meaning": "رموز واضحة للأخطاء."
+       },
+       {
+        "term": "Encapsulation",
+        "meaning": "تجميع البيانات مع الدوال اللي بتشتغل عليها."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "نظام المخزون",
+       "language": "C",
+       "code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
+       "walkthrough": [
+        {
+         "line": "#include <stdio.h>",
+         "explain": "مكتبة الإدخال والإخراج."
+        },
+        {
+         "line": "#include <stdlib.h>",
+         "explain": "مكتبة الذاكرة (malloc/realloc/free) و qsort."
+        },
+        {
+         "line": "#include <string.h>",
+         "explain": "مكتبة النصوص (strcpy و strlen)."
+        },
+        {
+         "line": "/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */",
+         "explain": "تعليق بيوصف المشروع: مخزون بمصفوفة بتكبر لوحدها، وبحث وترتيب وتقارير وأخطاء واضحة."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "تعريف عنصر المخزون."
+        },
+        {
+         "line": "    int id;",
+         "explain": "رقم العنصر."
+        },
+        {
+         "line": "    char name[24];",
+         "explain": "اسم العنصر."
+        },
+        {
+         "line": "    int qty;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */",
+         "explain": "بنخزن السعر بالقروش كعدد صحيح: 25000 معناها 250.00. ده بيتجنب أخطاء التقريب في الأعداد العشرية."
+        },
+        {
+         "line": "} Item;",
+         "explain": "النوع اسمه Item."
+        },
+        {
+         "line": "typedef struct {",
+         "explain": "تعريف المخزون نفسه."
+        },
+        {
+         "line": "    Item *items;",
+         "explain": "مؤشر لأول عنصر في المصفوفة الديناميكية."
+        },
+        {
+         "line": "    int count;",
+         "explain": "عدد العناصر الحالي."
+        },
+        {
+         "line": "    int capacity;",
+         "explain": "السعة المحجوزة حاليًا."
+        },
+        {
+         "line": "} Inventory;",
+         "explain": "النوع اسمه Inventory."
+        },
+        {
+         "line": "typedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;",
+         "explain": "enum معناها قيم ثابتة محدودة. كل دالة بترجع Status، فبنعرف سبب الفشل بدقة بدل رقم غامض."
+        },
+        {
+         "line": "static const char *statusText(Status s) {",
+         "explain": "دالة بتحول الحالة لنص مفهوم. static معناها (الدالة دي داخل الملف ده بس)."
+        },
+        {
+         "line": "    switch (s) {",
+         "explain": "بنختار حسب الحالة."
+        },
+        {
+         "line": "        case OK: return \"تم\";",
+         "explain": "نجاح."
+        },
+        {
+         "line": "        case ERR_DUP: return \"رقم مكرر\";",
+         "explain": "رقم موجود."
+        },
+        {
+         "line": "        case ERR_NOT_FOUND: return \"غير موجود\";",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "        case ERR_STOCK: return \"المخزون لا يكفي\";",
+         "explain": "الكمية مش كافية."
+        },
+        {
+         "line": "        case ERR_INVALID: return \"بيانات غير صالحة\";",
+         "explain": "بيانات غلط."
+        },
+        {
+         "line": "        default: return \"نفاد الذاكرة\";",
+         "explain": "الحالة الأخيرة: فشل حجز الذاكرة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا switch."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void invInit(Inventory *inv) {",
+         "explain": "بنهيئ المخزون. بنبعت مؤشر عشان التعديل يأثر على الأصل."
+        },
+        {
+         "line": "    inv->items = NULL;",
+         "explain": "مفيش مصفوفة لسه."
+        },
+        {
+         "line": "    inv->count = 0;",
+         "explain": "صفر عناصر."
+        },
+        {
+         "line": "    inv->capacity = 0;",
+         "explain": "صفر سعة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void invFree(Inventory *inv) {",
+         "explain": "تحرير الذاكرة."
+        },
+        {
+         "line": "    free(inv->items);",
+         "explain": "بنحرر المصفوفة."
+        },
+        {
+         "line": "    invInit(inv);",
+         "explain": "بنرجع الحالة الابتدائية."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static int findIndex(const Inventory *inv, int id) {",
+         "explain": "دالة بحث بترجع مكان العنصر أو -1."
+        },
+        {
+         "line": "    for (int i = 0; i < inv->count; i++)",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        if (inv->items[i].id == id) return i;",
+         "explain": "لقيته: بنرجع مكانه."
+        },
+        {
+         "line": "    return -1;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {",
+         "explain": "إضافة عنصر مع تحقق كامل."
+        },
+        {
+         "line": "    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))",
+         "explain": "بنفحص كل البيانات مرة واحدة: رقم موجب، كمية مش سالبة، سعر موجب، اسم مش فاضي، واسم مش أطول من الخانة المحجوزة."
+        },
+        {
+         "line": "        return ERR_INVALID;",
+         "explain": "أي فحص فشل: نرجع خطأ واضح."
+        },
+        {
+         "line": "    if (findIndex(inv, id) >= 0) return ERR_DUP;",
+         "explain": "بنمنع تكرار الرقم."
+        },
+        {
+         "line": "    if (inv->count == inv->capacity) {",
+         "explain": "لو المصفوفة اتملت، محتاجين نكبرّها."
+        },
+        {
+         "line": "        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;",
+         "explain": "السعة الجديدة: 2 لو لسه فاضية، وإلا الضعف. النمو بالضعف بيخلي الإضافة سريعة على المدى الطويل."
+        },
+        {
+         "line": "        Item *bigger = realloc(inv->items, newCap * sizeof(Item));",
+         "explain": "realloc بتكبر الحجز وتحافظ على البيانات القديمة."
+        },
+        {
+         "line": "        if (bigger == NULL) return ERR_MEM;",
+         "explain": "لو فشل الحجز بنرجع خطأ بدل ما نكمل."
+        },
+        {
+         "line": "        inv->items = bigger;",
+         "explain": "بنحدّث المؤشر."
+        },
+        {
+         "line": "        inv->capacity = newCap;",
+         "explain": "بنحدّث السعة."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا التكبير."
+        },
+        {
+         "line": "    Item *it = &inv->items[inv->count++];",
+         "explain": "بناخد مكان العنصر الجديد ونزود العدد."
+        },
+        {
+         "line": "    it->id = id;",
+         "explain": "بنحط الرقم."
+        },
+        {
+         "line": "    strcpy(it->name, name);",
+         "explain": "بننسخ الاسم."
+        },
+        {
+         "line": "    it->qty = qty;",
+         "explain": "الكمية."
+        },
+        {
+         "line": "    it->priceCents = priceCents;",
+         "explain": "السعر بالقروش."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invSell(Inventory *inv, int id, int qty, int *totalCents) {",
+         "explain": "دالة بيع بترجع الحالة، وبتطلع المبلغ في بارامتر مؤشر."
+        },
+        {
+         "line": "    int i = findIndex(inv, id);",
+         "explain": "بنلاقي العنصر."
+        },
+        {
+         "line": "    if (i < 0) return ERR_NOT_FOUND;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "    if (qty <= 0) return ERR_INVALID;",
+         "explain": "كمية غير صالحة."
+        },
+        {
+         "line": "    if (inv->items[i].qty < qty) return ERR_STOCK;",
+         "explain": "المخزون مش كافي."
+        },
+        {
+         "line": "    inv->items[i].qty -= qty;",
+         "explain": "بنخصم الكمية."
+        },
+        {
+         "line": "    *totalCents = qty * inv->items[i].priceCents;",
+         "explain": "بنحسب المبلغ ونكتبه في المكان اللي المؤشر بيشاور عليه."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static Status invRemove(Inventory *inv, int id) {",
+         "explain": "حذف عنصر."
+        },
+        {
+         "line": "    int i = findIndex(inv, id);",
+         "explain": "مكانه."
+        },
+        {
+         "line": "    if (i < 0) return ERR_NOT_FOUND;",
+         "explain": "مش موجود."
+        },
+        {
+         "line": "    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];",
+         "explain": "بنزح العناصر اللي بعده خطوة لورا عشان نسد الفراغ."
+        },
+        {
+         "line": "    inv->count--;",
+         "explain": "بنقلل العدد."
+        },
+        {
+         "line": "    return OK;",
+         "explain": "نجاح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static int byValueDesc(const void *a, const void *b) {",
+         "explain": "دالة مقارنة لترتيب العناصر حسب قيمة المخزون تنازليًا."
+        },
+        {
+         "line": "    const Item *x = a, *y = b;",
+         "explain": "بنحول المؤشرين لنوع Item."
+        },
+        {
+         "line": "    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;",
+         "explain": "long بيحمي من الطفح لو الضرب كبر."
+        },
+        {
+         "line": "    return (vx < vy) - (vx > vy);",
+         "explain": "مقارنة ترجع -1 أو 0 أو 1."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "static void report(Inventory *inv) {",
+         "explain": "تقرير المخزون."
+        },
+        {
+         "line": "    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);",
+         "explain": "بنرتب بالقيمة من الأعلى."
+        },
+        {
+         "line": "    long total = 0;",
+         "explain": "إجمالي القيمة."
+        },
+        {
+         "line": "    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");",
+         "explain": "%-4s معناها (نص بعرض 4 ومحاذاة شمال). ده تنسيق جدول."
+        },
+        {
+         "line": "    for (int i = 0; i < inv->count; i++) {",
+         "explain": "بنلف على العناصر."
+        },
+        {
+         "line": "        long v = (long)inv->items[i].qty * inv->items[i].priceCents;",
+         "explain": "قيمة العنصر بالقروش."
+        },
+        {
+         "line": "        total += v;",
+         "explain": "بنضيف للإجمالي."
+        },
+        {
+         "line": "        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);",
+         "explain": "بنطبع السعر كجنيه وقروش: القسمة على 100 والباقي بخانتين. %02ld بيضمن صفر على الشمال."
+        },
+        {
+         "line": "    }",
+         "explain": "قفلنا الحلقة."
+        },
+        {
+         "line": "    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);",
+         "explain": "بنطبع الإجمالي بنفس الطريقة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الدالة."
+        },
+        {
+         "line": "int main(void) {",
+         "explain": "نقطة البداية."
+        },
+        {
+         "line": "    Inventory inv;",
+         "explain": "متغير المخزون."
+        },
+        {
+         "line": "    invInit(&inv);",
+         "explain": "بنهيئه."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));",
+         "explain": "إضافة أول عنصر وطباعة الحالة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));",
+         "explain": "إضافة تانية."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));",
+         "explain": "إضافة تالتة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));",
+         "explain": "رقم مكرر: لازم يرجع خطأ التكرار."
+        },
+        {
+         "line": "    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));",
+         "explain": "اسم فاضي: لازم يرجع بيانات غير صالحة."
+        },
+        {
+         "line": "    int total = 0;",
+         "explain": "متغير المبلغ."
+        },
+        {
+         "line": "    Status s = invSell(&inv, 2, 5, &total);",
+         "explain": "بيع 5 من العنصر رقم 2."
+        },
+        {
+         "line": "    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);",
+         "explain": "بنطبع النتيجة والمبلغ: 450.00."
+        },
+        {
+         "line": "    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));",
+         "explain": "كمية أكبر من المخزون: خطأ المخزون."
+        },
+        {
+         "line": "    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));",
+         "explain": "عنصر مش موجود: خطأ البحث."
+        },
+        {
+         "line": "    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));",
+         "explain": "حذف العنصر رقم 1."
+        },
+        {
+         "line": "    report(&inv);",
+         "explain": "بنطبع التقرير المرتب."
+        },
+        {
+         "line": "    int ok = inv.count == 2 && inv.items[0].id == 3;",
+         "explain": "اختبار حقيقي: فاضل عنصرين، والأول بعد الترتيب هو رقم 3 لأنه أعلى قيمة."
+        },
+        {
+         "line": "    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");",
+         "explain": "بنطبع نتيجة الاختبار."
+        },
+        {
+         "line": "    invFree(&inv);",
+         "explain": "بنحرر الذاكرة."
+        },
+        {
+         "line": "    return ok ? 0 : 1;",
+         "explain": "رمز الخروج بيعكس نجاح الاختبار، فأدوات البناء تعرف لو فشل."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا البرنامج."
+        }
+       ],
+       "expected_result": "الناتج:\nتم\nتم\nتم\nرقم مكرر\nبيانات غير صالحة\nبيع: تم (450.00)\nبيع: المخزون لا يكفي\nبيع: غير موجود\nحذف: تم\nID   الاسم     الكمية القيمة\n3    Monitor            4   7200.00\n2    Mouse             20   1800.00\nإجمالي قيمة المخزون: 9000.00\nكل الاختبارات نجحت"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "حفظ المبالغ كأعداد عشرية",
+       "fix": "استخدم أعداد صحيحة بالقروش."
+      },
+      {
+       "mistake": "نسيان free",
+       "fix": "كل malloc/realloc لازم يقابلها تحرير."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "ضيف دالة invRestock(inv, id, qty) تزود الكمية، وجرّبها على الماوس."
+      ],
+      "starter_code": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
+      "starter_exercise": "ضيف دالة invRestock(inv, id, qty) تزود الكمية، وجرّبها على الماوس.\n\nكود البداية:\n#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
+      "solution": "#include <stdio.h>\n#include <stdlib.h>\n#include <string.h>\n\n/* نظام إدارة مخزون: مصفوفة ديناميكية + بحث + ترتيب + تقارير + معالجة أخطاء */\ntypedef struct {\n    int id;\n    char name[24];\n    int qty;\n    int priceCents;   /* بالقروش علشان نتجنب أخطاء الأعداد العشرية */\n} Item;\n\ntypedef struct {\n    Item *items;\n    int count;\n    int capacity;\n} Inventory;\n\ntypedef enum { OK = 0, ERR_DUP, ERR_NOT_FOUND, ERR_STOCK, ERR_INVALID, ERR_MEM } Status;\n\nstatic const char *statusText(Status s) {\n    switch (s) {\n        case OK: return \"تم\";\n        case ERR_DUP: return \"رقم مكرر\";\n        case ERR_NOT_FOUND: return \"غير موجود\";\n        case ERR_STOCK: return \"المخزون لا يكفي\";\n        case ERR_INVALID: return \"بيانات غير صالحة\";\n        default: return \"نفاد الذاكرة\";\n    }\n}\n\nstatic void invInit(Inventory *inv) {\n    inv->items = NULL;\n    inv->count = 0;\n    inv->capacity = 0;\n}\n\nstatic void invFree(Inventory *inv) {\n    free(inv->items);\n    invInit(inv);\n}\n\nstatic int findIndex(const Inventory *inv, int id) {\n    for (int i = 0; i < inv->count; i++)\n        if (inv->items[i].id == id) return i;\n    return -1;\n}\n\nstatic Status invAdd(Inventory *inv, int id, const char *name, int qty, int priceCents) {\n    if (id <= 0 || qty < 0 || priceCents <= 0 || strlen(name) == 0 || strlen(name) >= sizeof(inv->items[0].name))\n        return ERR_INVALID;\n    if (findIndex(inv, id) >= 0) return ERR_DUP;\n    if (inv->count == inv->capacity) {\n        int newCap = inv->capacity == 0 ? 2 : inv->capacity * 2;\n        Item *bigger = realloc(inv->items, newCap * sizeof(Item));\n        if (bigger == NULL) return ERR_MEM;\n        inv->items = bigger;\n        inv->capacity = newCap;\n    }\n    Item *it = &inv->items[inv->count++];\n    it->id = id;\n    strcpy(it->name, name);\n    it->qty = qty;\n    it->priceCents = priceCents;\n    return OK;\n}\n\nstatic Status invSell(Inventory *inv, int id, int qty, int *totalCents) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    if (inv->items[i].qty < qty) return ERR_STOCK;\n    inv->items[i].qty -= qty;\n    *totalCents = qty * inv->items[i].priceCents;\n    return OK;\n}\n\nstatic Status invRestock(Inventory *inv, int id, int qty) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    if (qty <= 0) return ERR_INVALID;\n    inv->items[i].qty += qty;\n    return OK;\n}\n\nstatic Status invRemove(Inventory *inv, int id) {\n    int i = findIndex(inv, id);\n    if (i < 0) return ERR_NOT_FOUND;\n    for (int j = i; j < inv->count - 1; j++) inv->items[j] = inv->items[j + 1];\n    inv->count--;\n    return OK;\n}\n\nstatic int byValueDesc(const void *a, const void *b) {\n    const Item *x = a, *y = b;\n    long vx = (long)x->qty * x->priceCents, vy = (long)y->qty * y->priceCents;\n    return (vx < vy) - (vx > vy);\n}\n\nstatic void report(Inventory *inv) {\n    qsort(inv->items, inv->count, sizeof(Item), byValueDesc);\n    long total = 0;\n    printf(\"%-4s %-14s %5s %9s\\n\", \"ID\", \"الاسم\", \"الكمية\", \"القيمة\");\n    for (int i = 0; i < inv->count; i++) {\n        long v = (long)inv->items[i].qty * inv->items[i].priceCents;\n        total += v;\n        printf(\"%-4d %-14s %5d %6ld.%02ld\\n\", inv->items[i].id, inv->items[i].name, inv->items[i].qty, v / 100, v % 100);\n    }\n    printf(\"إجمالي قيمة المخزون: %ld.%02ld\\n\", total / 100, total % 100);\n}\n\nint main(void) {\n    Inventory inv;\n    invInit(&inv);\n    printf(\"%s\\n\", statusText(invAdd(&inv, 1, \"Keyboard\", 10, 25000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Mouse\", 25, 9000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 3, \"Monitor\", 4, 180000)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 2, \"Dup\", 1, 100)));\n    printf(\"%s\\n\", statusText(invAdd(&inv, 4, \"\", 1, 100)));\n    int total = 0;\n    Status s = invSell(&inv, 2, 5, &total);\n    printf(\"بيع: %s (%d.%02d)\\n\", statusText(s), total / 100, total % 100);\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 3, 9, &total)));\n    printf(\"بيع: %s\\n\", statusText(invSell(&inv, 99, 1, &total)));\n    printf(\"حذف: %s\\n\", statusText(invRemove(&inv, 1)));\n    printf(\"توريد: %s\\n\", statusText(invRestock(&inv, 2, 10)));\n    report(&inv);\n    int ok = inv.count == 2 && inv.items[0].id == 3;\n    printf(\"%s\\n\", ok ? \"كل الاختبارات نجحت\" : \"فشل اختبار\");\n    invFree(&inv);\n    return ok ? 0 : 1;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "ليه نخزن السعر بالقروش؟",
+       "choices": [
+        "للسرعة فقط",
+        "للزينة",
+        "مطلوب من C",
+        "لتفادي أخطاء الأعداد العشرية"
+       ],
+       "answer_index": 3,
+       "explanation": "دقة مالية."
+      },
+      {
+       "question": "realloc لـ؟",
+       "choices": [
+        "طباعتها",
+        "ترتيبها",
+        "حذفها",
+        "تكبير الذاكرة المحجوزة"
+       ],
+       "answer_index": 3,
+       "explanation": "تكبير."
+      },
+      {
+       "question": "ليه enum للأخطاء؟",
+       "choices": [
+        "للسرعة",
+        "أسماء واضحة بدل أرقام سحرية",
+        "للحجم",
+        "إجباري"
+       ],
+       "answer_index": 1,
+       "explanation": "قابلية القراءة."
+      },
+      {
+       "question": "إيه أخطر خطأ ممكن في المشروع؟",
+       "choices": [
+        "استخدام enum",
+        "نسيان free أو الوصول برا الحدود",
+        "تغيير الاسم",
+        "نسيان ;"
+       ],
+       "answer_index": 1,
+       "explanation": "الذاكرة."
+      }
+     ],
+     "summary": [
+      "دوال صغيرة بتعمل حاجة واحدة.",
+      "الأخطاء بـ Status.",
+      "الذاكرة تتحجز وتتحرر بنظام."
+     ],
+     "homework": {
+      "task": "حوّل النظام لحفظ البيانات في ملف نصي بعد ما تتعلم fopen.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "case",
+       "read": "كِيس",
+       "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
+      },
+      {
+       "term": "char",
+       "read": "تْشَار",
+       "meaning": "اختصار character، معناها: حرف واحد."
+      },
+      {
+       "term": "const",
+       "read": "كُونْسْت",
+       "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+      },
+      {
+       "term": "count",
+       "read": "كَاوْنْت",
+       "meaning": "معناها: العدد، عدد العناصر."
+      },
+      {
+       "term": "default",
+       "read": "دِيفُولْت",
+       "meaning": "معناها: الافتراضي، بيتنفذ لو مفيش حالة مطابقة."
+      },
+      {
+       "term": "enum",
+       "read": "إِينَم",
+       "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+      },
+      {
+       "term": "for",
+       "read": "فُور",
+       "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+      },
+      {
+       "term": "if",
+       "read": "إِف",
+       "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+      },
+      {
+       "term": "include",
+       "read": "إِنْكْلُود",
+       "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+      },
+      {
+       "term": "int",
+       "read": "إِنْت",
+       "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "NULL",
+       "read": "نَل",
+       "meaning": "مفيش قيمة (في C)."
+      },
+      {
+       "term": "printf",
+       "read": "بْرِينْتْ إف",
+       "meaning": "اطبع بشكل منسق (f من formatted)."
+      },
+      {
+       "term": "return",
+       "read": "رِيتِرْن",
+       "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+      },
+      {
+       "term": "sizeof",
+       "read": "سَايْز أُوف",
+       "meaning": "حجم النوع بالبايت."
+      },
+      {
+       "term": "static",
+       "read": "سْتَاتِك",
+       "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
+      },
+      {
+       "term": "string",
+       "read": "سْتْرِينْج",
+       "meaning": "معناها: نص."
+      },
+      {
+       "term": "struct",
+       "read": "سْتْرَكْت",
+       "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
+      },
+      {
+       "term": "switch",
+       "read": "سْوِيتْش",
+       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "typedef",
+       "read": "تَايْب دِف",
+       "meaning": "تعريف اسم جديد لنوع."
+      },
+      {
+       "term": "void",
+       "read": "فُويْد",
+       "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "intro_article": {
+  "what_it_is": "C لغة قريبة من العتاد: بتتعامل مع الذاكرة بشكل مباشر، وبتترجم لملف تنفيذي سريع جدًا. منها اتعلمت معظم اللغات الحديثة شكلها.",
+  "used_for": [
+   "أنظمة التشغيل (لينكس نفسه مكتوب بـ C)",
+   "الأنظمة المدمجة: أجهزة، سيارات، راوترات",
+   "قواعد البيانات والمترجمات",
+   "المكتبات اللي بتستخدمها لغات تانية من جواها"
+  ],
+  "used_by": "نواة لينكس وأدوات Unix الأساسية مكتوبة بـ C، وأي لغة حديثة تقريبًا بتعتمد على مكتبات C.",
+  "why_start": "لو عايز تفهم الكمبيوتر بيشتغل إزاي من جوه: الذاكرة، المؤشرات، والملفات. بعدها أي لغة تانية تبقى أسهل.",
+  "difficulty": "متوسطة"
+ },
+ "sources": [
+  {
+   "title": "C language — cppreference",
+   "url": "https://en.cppreference.com/w/c/language",
+   "covers": "مرجع اللغة: التعبيرات والتصريحات والأنواع"
+  },
+  {
+   "title": "Statements — cppreference",
+   "url": "https://en.cppreference.com/w/c/language/statements",
+   "covers": "الشروط والحلقات والقفز داخل الدوال"
+  },
+  {
+   "title": "Pointer declaration — cppreference",
+   "url": "https://en.cppreference.com/w/c/language/pointer",
+   "covers": "المؤشرات والعناوين والوصول للذاكرة"
+  },
+  {
+   "title": "Program startup (main) — cppreference",
+   "url": "https://en.cppreference.com/w/c/program",
+   "covers": "شكل البرنامج وmain وقيمة الخروج"
+  }
+ ],
+ "sources_checked": "2026-12-05",
+ "glossary": [
+  {
+   "term": "break",
+   "read": "بْرِيك",
+   "meaning": "معناها: اكسر/اخرج. بتخرج من الحلقة."
+  },
+  {
+   "term": "case",
+   "read": "كِيس",
+   "meaning": "معناها: حالة، واحدة من الاختيارات في switch."
+  },
+  {
+   "term": "char",
+   "read": "تْشَار",
+   "meaning": "اختصار character، معناها: حرف واحد."
+  },
+  {
+   "term": "const",
+   "read": "كُونْسْت",
+   "meaning": "اختصار constant، معناها: ثابت ما يتغيرش."
+  },
+  {
+   "term": "continue",
+   "read": "كُونْتِينْيُو",
+   "meaning": "معناها: كمل. بتتخطى اللفة الحالية وتكمل اللي بعدها."
+  },
+  {
+   "term": "count",
+   "read": "كَاوْنْت",
+   "meaning": "معناها: العدد، عدد العناصر."
+  },
+  {
+   "term": "default",
+   "read": "دِيفُولْت",
+   "meaning": "معناها: الافتراضي، بيتنفذ لو مفيش حالة مطابقة."
+  },
+  {
+   "term": "do",
+   "read": "دُو",
+   "meaning": "معناها: اعمل. do-while بتنفذ مرة على الأقل."
+  },
+  {
+   "term": "double",
+   "read": "دَبَل",
+   "meaning": "عدد عشري بدقة أكبر."
+  },
+  {
+   "term": "else",
+   "read": "إِلْس",
+   "meaning": "معناها: غير كده. بتتنفذ لو شرط if كان غلط."
+  },
+  {
+   "term": "enum",
+   "read": "إِينَم",
+   "meaning": "معناها: تعداد، قيم ثابتة بأسماء."
+  },
+  {
+   "term": "false",
+   "read": "فُولْس",
+   "meaning": "معناها: غلط."
+  },
+  {
+   "term": "float",
+   "read": "فْلُوت",
+   "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+  },
+  {
+   "term": "for",
+   "read": "فُور",
+   "meaning": "معناها: لِـ / لمدة. حلقة تكرار بعدد لفات معروف."
+  },
+  {
+   "term": "if",
+   "read": "إِف",
+   "meaning": "معناها: لو. بتسال سؤال وتنفذ لو الإجابة صح."
+  },
+  {
+   "term": "include",
+   "read": "إِنْكْلُود",
+   "meaning": "معناها: ضمّ. بتضم ملف مكتبة (في C وC++)."
+  },
+  {
+   "term": "int",
+   "read": "إِنْت",
+   "meaning": "اختصار integer، معناها: عدد صحيح (من غير كسور)."
+  },
+  {
+   "term": "main",
+   "read": "مِين",
+   "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+  },
+  {
+   "term": "null",
+   "read": "نَل",
+   "meaning": "معناها: مفيش قيمة."
+  },
+  {
+   "term": "NULL",
+   "read": "نَل",
+   "meaning": "مفيش قيمة (في C)."
+  },
+  {
+   "term": "of",
+   "read": "أُوف",
+   "meaning": "معناها: من/بتاع. بتلف على القيم (في جافاسكريبت)."
+  },
+  {
+   "term": "pass",
+   "read": "بَاس",
+   "meaning": "معناها: عدّي. أمر فاضي مش بيعمل حاجة (في بايثون)."
+  },
+  {
+   "term": "printf",
+   "read": "بْرِينْتْ إف",
+   "meaning": "اطبع بشكل منسق (f من formatted)."
+  },
+  {
+   "term": "return",
+   "read": "رِيتِرْن",
+   "meaning": "معناها: ارجع. بترجع قيمة من الدالة وتوقفها."
+  },
+  {
+   "term": "size",
+   "read": "سَايْز",
+   "meaning": "معناها: الحجم، عدد العناصر."
+  },
+  {
+   "term": "sizeof",
+   "read": "سَايْز أُوف",
+   "meaning": "حجم النوع بالبايت."
+  },
+  {
+   "term": "static",
+   "read": "سْتَاتِك",
+   "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
+  },
+  {
+   "term": "string",
+   "read": "سْتْرِينْج",
+   "meaning": "معناها: نص."
+  },
+  {
+   "term": "struct",
+   "read": "سْتْرَكْت",
+   "meaning": "معناها: هيكل، زي الكلاس بس أصغر وأسرع."
+  },
+  {
+   "term": "switch",
+   "read": "سْوِيتْش",
+   "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+  },
+  {
+   "term": "title",
+   "read": "تَايْتِل",
+   "meaning": "معناها: عنوان الصفحة."
+  },
+  {
+   "term": "true",
+   "read": "تْرُو",
+   "meaning": "معناها: صح."
+  },
+  {
+   "term": "typedef",
+   "read": "تَايْب دِف",
+   "meaning": "تعريف اسم جديد لنوع."
+  },
+  {
+   "term": "value",
+   "read": "فَالْيُو",
+   "meaning": "معناها: قيمة."
+  },
+  {
+   "term": "void",
+   "read": "فُويْد",
+   "meaning": "معناها: فاضي. دالة void مش بترجع قيمة."
+  },
+  {
+   "term": "while",
+   "read": "وَايْل",
+   "meaning": "معناها: طالما. حلقة تكرر طول ما الشرط صح."
+  }
+ ],
+ "glossary_note": "كل كلمة إنجليزية في الدروس مشروحة هنا: النطق بالعربي، والمعنى بالعامية. اضغط على الدرس تشوف كلماته لوحده."
+}

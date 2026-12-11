@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>تنزيل | حمّل الفيديوهات ببساطة</title>
+<meta name="description" content="الصق الرابط واختار: حمّل في المتصفح، ابعته للبوت، أو افتحه في التطبيق. مجاني بدون تتبع.">
+<meta name="theme-color" content="#07110c">
+<style>
+:root{--bg:#07110c;--card:#0f1d16cc;--line:#ffffff14;--g:#2e8b62;--g2:#5fd1a0;--g3:#a8f0cb;--t:#eef7f1;--m:#9ab7a7;--r:22px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--t);font-family:"Noto Sans Arabic","Segoe UI",Tahoma,system-ui,Arial,sans-serif;line-height:1.8;min-height:100vh;overflow-x:hidden}
+.orb{position:fixed;border-radius:50%;filter:blur(70px);opacity:.5;z-index:-1;pointer-events:none;animation:float 14s ease-in-out infinite}
+.o1{width:340px;height:340px;background:#1f6b4a;top:-120px;right:-80px}
+.o2{width:300px;height:300px;background:#0f8f78;bottom:8%;left:-110px;animation-delay:-6s;opacity:.35}
+.o3{width:220px;height:220px;background:#2e8b62;top:45%;right:-90px;animation-delay:-10s;opacity:.25}
+@keyframes float{0%,100%{transform:translate(0,0)}50%{transform:translate(18px,26px)}}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@keyframes glow{0%,100%{box-shadow:0 8px 24px #2e8b6240}50%{box-shadow:0 8px 34px 4px #2e8b6275}}
+@keyframes shine{to{background-position:200% center}}
+main{max-width:640px;margin:auto;padding:18px 16px calc(60px + env(safe-area-inset-bottom))}
+header{text-align:center;padding:30px 0 10px}
+.bis{color:var(--g2);font-size:16px;letter-spacing:.4px;animation:up .6s ease both}
+.logo{width:84px;height:84px;margin:14px auto 4px;border-radius:26px;background:linear-gradient(145deg,#5fd1a0,#1f6b4a);display:grid;place-items:center;box-shadow:0 14px 40px #2e8b6255,inset 0 1px 0 #ffffff55;animation:up .7s ease both,glow 4s ease-in-out infinite}
+h1{margin:6px 0 0;font-size:54px;line-height:1.2;font-weight:900;letter-spacing:-1px;background:linear-gradient(110deg,#eaffef,#5fd1a0,#a8f0cb,#2e8b62);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent;animation:up .8s ease both,shine 6s linear infinite}
+.lead{color:var(--m);margin:2px 0 14px;font-size:17px;animation:up .9s ease both}
+.badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:6px;animation:up 1s ease both}
+.badges span{background:#ffffff0d;border:1px solid var(--line);color:var(--g3);border-radius:30px;padding:3px 13px;font-size:13px}
+.paste,.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:16px 0;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);box-shadow:0 14px 44px #0006;animation:up .7s ease both}
+.paste{padding:16px;border-color:#5fd1a033}
+.paste input{width:100%;padding:17px;border-radius:16px;border:1px solid #2b5f45;background:#06100b;color:var(--t);font-size:16px;direction:ltr;text-align:left;unicode-bidi:plaintext;outline:none;transition:border-color .2s,box-shadow .2s}
+.paste input:focus{border-color:var(--g2);box-shadow:0 0 0 4px #5fd1a022}
+.go{width:100%;margin-top:10px;background:linear-gradient(135deg,var(--g),#1f6b4a);color:#fff;border:0;border-radius:16px;padding:16px;font-size:19px;font-weight:800;cursor:pointer;animation:glow 3.2s ease-in-out infinite;transition:transform .12s;font-family:inherit}
+.go:active{transform:scale(.98)}
+.msg{color:var(--m);font-size:14px;margin:8px 2px 0;min-height:20px}
+#choices{display:none;margin-top:14px;animation:up .4s ease both}
+.chip{display:inline-block;background:#173a2a;color:var(--g2);border-radius:20px;padding:2px 14px;font-size:14px;margin-bottom:6px}
+.ch{display:flex;align-items:center;gap:14px;width:100%;text-align:right;background:#ffffff08;border:1px solid var(--line);color:var(--t);border-radius:18px;padding:15px;margin:10px 0;font-size:17px;cursor:pointer;text-decoration:none;transition:transform .15s,border-color .15s,background .15s;font-family:inherit}
+.ch:hover,.ch:active{transform:translateY(-2px);border-color:var(--g2);background:#5fd1a014}
+.ch .i{font-size:28px;width:50px;height:50px;border-radius:15px;background:#5fd1a01c;display:grid;place-items:center;flex:none}
+.ch b{display:block}.ch small{color:var(--m);font-size:13px;font-weight:400}
+.ch[disabled],.ch.off{opacity:.45;pointer-events:none}
+#st{display:none;background:#06100b;border:1px dashed #2b5f45;border-radius:16px;padding:14px;margin-top:10px;font-size:15px}
+#st a.save{display:block;text-align:center;background:var(--g);color:#fff;border-radius:12px;padding:12px;margin-top:10px;text-decoration:none;font-weight:700}
+.card h2{margin:0 0 8px;font-size:20px;color:var(--g2)}
+.btn{display:inline-block;background:linear-gradient(135deg,var(--g),#1f6b4a);color:#fff;text-decoration:none;border-radius:14px;padding:12px 22px;font-size:16px;font-weight:700;margin:4px 0;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 8px 22px #2e8b6244}
+.btn.alt{background:#ffffff0d;border:1px solid #5fd1a044;color:var(--g3)}
+.n{color:var(--m);font-size:14px}code{direction:ltr;unicode-bidi:embed;word-break:break-all;color:#bfe9d3;font-size:12px}
+ol,ul{padding-right:22px;margin:6px 0}li{margin:3px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grid .card{margin:0;text-align:center;padding:16px 12px}
+.grid .card .big{font-size:30px}
+.grid .card h2{font-size:17px}
+.links{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}
+.owner .who{display:flex;gap:14px;align-items:center;margin:6px 0 10px}
+.av{width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#5fd1a0,#1f6b4a);display:grid;place-items:center;font-weight:900;font-size:24px;color:#07140e;box-shadow:0 6px 20px #2e8b6255}
+footer{text-align:center;color:var(--m);font-size:13px;margin-top:26px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+nav.menu{position:sticky;top:0;z-index:20;display:flex;gap:6px;overflow-x:auto;padding:10px 12px;background:rgba(6,16,11,.82);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid #1d4a35;scrollbar-width:none}
+nav.menu::-webkit-scrollbar{display:none}
+nav.menu a{flex:0 0 auto;color:var(--t);text-decoration:none;font-size:14px;padding:6px 14px;border-radius:999px;background:#0e2619;border:1px solid #1d4a35}
+nav.menu a:active{background:#1f6b4a}
+.feat{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.feat div{background:#0a1d13;border:1px solid #1d4a35;border-radius:14px;padding:12px}
+.feat b{display:block;margin-bottom:2px}
+details{border-top:1px solid #1d4a35;padding:10px 0}details summary{cursor:pointer;font-weight:700}details p{margin:8px 0 0;opacity:.85}
+section[id]{scroll-margin-top:64px}
+</style></head><body>
+<div class="orb o1"></div><div class="orb o2"></div><div class="orb o3"></div>
+<nav class="menu"><a href="#top">التحميل</a><a href="#app">التطبيق</a><a href="#bot">البوت</a><a href="#why">المميزات</a><a href="#faq">أسئلة</a><a href="#limits">الحدود</a><a href="#dev">المطوّر</a></nav>
+<main>
+<header><div class="bis">صلِّ على النبي 💚</div>
+<div class="logo"><svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="#07140e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="M7 11l5 5 5-5"/><path d="M5 20h14"/></svg></div>
+<h1>تنزيل</h1><p class="lead">الصق الرابط، واختار تنزّله إزاي.</p>
+<div class="badges"><span>مجاني</span><span>بدون إعلانات</span><span>من غير حساب</span><span>بدون تتبع</span></div></header>
+
+<section class="paste" id="top">
+<input id="u" placeholder="الصق رابط الفيديو هنا" inputmode="url" autocomplete="off">
+<button class="go" id="check">ابدأ</button>
+<div class="msg" id="m"></div>
+<div id="choices">
+ <span class="chip" id="plat"></span>
+ <button class="ch" id="c1"><span class="i">⬇️</span><span><b>حمّل هنا في المتصفح</b><small id="c1s">الفيديو ينزل على جهازك مباشرة</small></span></button>
+ <button class="ch" id="c2"><span class="i">🤖</span><span><b>ابعته للبوت</b><small>البوت ينزّله ويبعتهولك في تليجرام (لحد 2 جيجا)</small></span></button>
+ <a class="ch" id="c3" href="#"><span class="i">📲</span><span><b>افتحه في تطبيق تنزيل</b><small>التنزيل من نت موبايلك (النسخة 1.53 أو أحدث)</small></span></a>
+ <div id="st"></div>
+</div>
+</section>
+
+<div class="grid">
+<section class="card"><div class="big">📥</div><h2>التطبيق</h2><p class="n" style="margin:0 0 8px">أندرويد، كل المنصات</p><a class="btn" href="#app">حمّله</a></section>
+<section class="card"><div class="big">🤖</div><h2>البوت</h2><p class="n" style="margin:0 0 8px">تليجرام، لحد 2 جيجا</p><a class="btn alt" href="https://t.me/MosaMatrixBot">افتح البوت</a></section>
+</div>
+
+<section class="card" id="app"><h2>📥 حمّل التطبيق</h2>
+<p id="ver">جارٍ جلب آخر نسخة ...</p>
+<a class="btn" id="dl" href="https://github.com/eslamahmedyosef12-cyber/Gooo/releases">حمّل آخر نسخة</a>
+<p class="n" id="sha"></p>
+<p class="n">أندرويد فقط. ثبّت الجديدة فوق القديمة وبياناتك تفضل زي ما هي.</p></section>
+
+<section class="card" id="bot"><h2>🔗 اربط البوت بالتطبيق</h2>
+<ol><li>في التطبيق: الإعدادات ثم ربط البوت، هيظهرلك كود من 8 حروف.</li><li>في البوت ابعت: <code>/link الكود</code></li><li>خلاص. اضغط "أرسل للتطبيق" تحت أي رابط في البوت.</li></ol>
+<p class="n">الكود بيصلح 10 دقايق ومرة واحدة، وتقدر تفك الربط في أي وقت.</p></section>
+
+<section class="card" id="why"><h2>ليه تنزيل؟</h2><div class="feat"><div><b>مجاني بالكامل</b><span class="n">بدون إعلانات ولا حسابات.</span></div><div><b>خفيف على النت</b><span class="n">بيعرض الحجم قبل ما تنزّل.</span></div><div><b>أكتر من منصة</b><span class="n">تيك توك، إنستجرام، فيسبوك، إكس.</span></div><div><b>بدون تتبع</b><span class="n">مفيش بيانات بتتجمع عنك.</span></div></div></section>
+<section class="card" id="faq"><h2>أسئلة شائعة</h2>
+<details><summary>أنزّل إزاي من الموقع؟</summary><p>الصق الرابط واضغط ابدأ، وبعدها اختار: من المتصفح، أو عن طريق البوت، أو من التطبيق.</p></details>
+<details><summary>ليه الملف الكبير مبيتحمّلش من المتصفح؟</summary><p>السيرفر المجاني بيحمّل لحد 44 ميجا. الملفات الأكبر الأفضل تتنزّل من التطبيق.</p></details>
+<details><summary>هل يوتيوب شغال؟</summary><p>من الموقع والبوت لأ، لأن يوتيوب بيحجب السيرفرات. التطبيق هو الطريقة الوحيدة.</p></details>
+<details><summary>هل التطبيق آمن؟</summary><p>ملفه موقّع ومعروض عليه كود التحقق sha256 في صفحة التحميل. ثبّت الجديد فوق القديم وبياناتك تفضل زي ما هي.</p></details></section>
+<section class="card" id="limits"><h2>🌍 الحدود بصراحة</h2>
+<ul><li><b>تيك توك:</b> التنزيل في المتصفح مباشر وبدون علامة مائية.</li>
+<li><b>إنستجرام وفيسبوك وإكس:</b> للمنشورات والفيديوهات العامة فقط، والحسابات الخاصة غير مدعومة. التنزيل من الموقع بيتم عن طريق سيرفر مجاني للملفات لحد 44 ميجا، وبعدها بيتمسح خلال ساعة. للأكبر استخدم التطبيق أو البوت.</li>
+<li><b>يوتيوب:</b> بيحظر السيرفرات، فالطريقة الوحيدة هي التطبيق (من نت موبايلك). التطبيق بيعرض الجودات المتاحة لكل فيديو، من 360p وحتى 720p أو 1080p لما تتوفر.</li>
+<li><b>تنبيه:</b> أي منصة ممكن تغيّر طريقتها وتوقف التنزيل مؤقتًا لحد ما نحدّث. في التطبيق التنزيل بيكمّل في الخلفية بإشعار، لكن ممكن يقف لو قفلت التطبيق من قائمة التطبيقات الأخيرة أو النظام وفّر البطارية.</li>
+<li>ريديت وفيميو غير مدعومين حاليًا.</li></ul></section>
+
+<!-- YOUTUBE_LINK_SPOT: ضع هنا بطاقة قناة اليوتيوب بعد ما يوصل الرابط (لا تضف زر وهمي) -->
+
+<section class="card owner" id="dev"><h2>👤 المطوّر</h2>
+<div class="who"><div class="av">G</div><div><b>المصري Goo</b><div class="n">المطوّر وصاحب المشروع</div></div></div>
+<p class="n" style="margin:6px 0 10px;line-height:1.8">مطوّر مصري بيحب التكنولوجيا والذكاء الاصطناعي، وصاحب مشروع «تنزيل». شغله كله على تطبيقات بسيطة وقوية تسهّل حياة الناس، وتجمع بين فكرة جديدة وسهولة في الاستخدام.</p>
+<div class="links"><a class="btn" href="https://wa.me/201144864084">💬 واتساب</a> <a class="btn alt" href="https://t.me/Gx_o5">✈️ تليجرام</a> <a class="btn alt" href="https://t.me/MosaMatrixBot">🤖 البوت</a></div></section>
+<footer>مجاني بدون إعلانات ولا حسابات ولا تتبع. الرابط اللي بتبعته للبوت أو للتحميل بيتحفظ مؤقتًا (ساعة أو يوم كحد أقصى) لحد ما يتم.<div style="margin-top:8px">المطوّر: المصري Goo</div></footer>
+</main>
+<script>
+(function(){
+var SBU="https://dinlporwlqeoyvllhapo.supabase.co/rest/v1/rpc/",KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImRpbmxwb3J3bHFlb3l2bGxoYXBvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTU1NTM5MjksImV4cCI6MjExMTEyOTkyOX0.V31jIYTikcYC5-Z36pxRVWWjbX_6W_akavzqH-a0e6k";
+var $=function(i){return document.getElementById(i)},u=$("u"),m=$("m"),st=$("st"),cur="";
+function rpc(f,b){return fetch(SBU+f,{method:"POST",headers:{apikey:KEY,"Content-Type":"application/json"},body:JSON.stringify(b)}).then(function(r){return r.json().then(function(j){if(!r.ok)throw j;return j})})}
+function plat(v){if(/tiktok\.com|vm\.tiktok/i.test(v))return"tiktok";if(/youtube\.com|youtu\.be/i.test(v))return"yt";if(/instagram\.com/i.test(v))return"ig";if(/facebook\.com|fb\.watch|fb\.com/i.test(v))return"fb";if(/twitter\.com|x\.com|t\.co/i.test(v))return"x";return"other"}
+var NM={tiktok:"تيك توك",yt:"يوتيوب",ig:"إنستجرام",fb:"فيسبوك",x:"إكس (تويتر)",other:"رابط آخر"};
+function say(h){st.style.display="block";st.innerHTML=h}
+function err(e){return e&&/rate/.test(e.message||"")?"طلبات كتير، جرّب بعد دقيقة.":(e&&/busy/.test(e.message||"")?"السيرفر مشغول دلوقتي، جرّب بعد شوية أو ابعته للبوت.":"حصل خطأ، جرّب تاني بعد شوية.")}
+$("check").onclick=function(){var mm=u.value.match(/https?:\/\/[^\s\u0600-\u06FF\u200e\u200f\u202a-\u202e"'<>]+/i),v=mm?mm[0]:"";if(v){u.value=v}st.style.display="none";
+ if(!v){m.textContent="الصق رابط الفيديو كامل، لازم يبدأ بـ https";$("choices").style.display="none";return}
+ cur=v;m.textContent="";var p=plat(v);$("plat").textContent=NM[p];$("choices").style.display="block";
+ var c1=$("c1");c1.classList.toggle("off",p==="yt");
+ $("c1s").textContent=p==="yt"?"يوتيوب بيحظر السيرفرات، استخدم التطبيق":(p==="tiktok"?"ينزل مباشرة من جهازك بدون علامة مائية":"عن طريق سيرفر مجاني (لحد 44 ميجا)");
+ $("c3").href="intent:#Intent;action=android.intent.action.SEND;type=text/plain;package=com.khaznati.khaznati;S.android.intent.extra.TEXT="+encodeURIComponent(v)+";S.browser_fallback_url="+encodeURIComponent(location.href.split("#")[0])+";end";
+};
+u.addEventListener("keydown",function(e){if(e.key==="Enter")$("check").click()});
+$("c2").onclick=function(){say("لحظة ...");rpc("tnzl_web_put",{p_url:cur}).then(function(c){say("بيفتح البوت ...");location.href="https://t.me/MosaMatrixBot?start=j_"+c}).catch(function(e){say(err(e))})};
+function relay(){say("⏳ بنجهّز الفيديو على السيرفر، ممكن ياخد دقيقة ...");
+ rpc("tnzl_web_job",{p_url:cur}).then(function(c){var n=0;(function poll(){rpc("tnzl_web_status",{p_code:c}).then(function(s){
+  if(s.status==="done"){var nm=(s.title||"video").replace(/[\\\/:*?"<>|#]/g,"").slice(0,40)||"video";say("✅ جاهز ("+(s.size/1048576).toFixed(1)+" ميجا)<a class='save' href='"+s.file+"?download="+encodeURIComponent(nm+".mp4")+"'>💾 احفظ الفيديو</a><div class='n'>الملف بيتمسح من السيرفر خلال ساعة.</div>");return}
+  if(s.status==="failed"||s.status==="gone"){var e=s.err;say(e==="toobig"?"الفيديو أكبر من 44 ميجا. ابعته للبوت (لحد 2 جيجا).":(e==="yt"?"يوتيوب لازم من التطبيق.":"معرفتش أنزّل الرابط ده. جرّب البوت أو تأكد إن الفيديو عام."));return}
+  if(++n>80){say("الموضوع أخد وقت طويل. جرّب البوت.");return}
+  setTimeout(poll,3000)}).catch(function(e){say(err(e))})})()}).catch(function(e){say(err(e))})}
+$("c1").onclick=function(){var p=plat(cur);if(p==="yt")return;
+ if(p!=="tiktok"){relay();return}
+ say("⏳ بنجيب الفيديو ...");
+ fetch("https://www.tikwm.com/api/",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"url="+encodeURIComponent(cur)+"&hd=1"}).then(function(r){return r.json()}).then(function(j){
+  var d=j&&j.data;if(!d||!(d.hdplay||d.play))throw 0;var src=d.hdplay||d.play;
+  return fetch(src).then(function(r){if(!r.ok)throw 0;return r.blob()}).then(function(b){var a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="tiktok-"+(d.id||"video")+".mp4";document.body.appendChild(a);a.click();a.remove();say("✅ نزل على جهازك ("+(b.size/1048576).toFixed(1)+" ميجا)")}).catch(function(){say("✅ جاهز<a class='save' target='_blank' rel='noopener' href='"+src+"'>💾 افتح الفيديو واحفظه</a><div class='n'>لو اتفتح بس من غير حفظ: اضغط مطوّلًا على الفيديو وحمّله.</div>")})
+ }).catch(function(){relay()})};
+fetch("https://api.github.com/repos/eslamahmedyosef12-cyber/Gooo/releases?per_page=100").then(function(r){return r.json()}).then(function(rs){
+ var best=null;rs.forEach(function(r){var mm=/^tnzl-wswr-v(\d+)$/.exec(r.tag_name||"");var a=(r.assets||[]).filter(function(x){return /\.apk$/.test(x.name)})[0];if(mm&&a&&(!best||+mm[1]>best.n))best={n:+mm[1],r:r,a:a}});
+ if(!best)throw 0;
+ $("ver").textContent="آخر نسخة: "+(best.r.name||"").replace("تنزيل","").trim()+" ("+(best.a.size/1048576).toFixed(1)+" ميجا)";
+ $("dl").href=best.a.browser_download_url;
+ if(best.a.digest)$("sha").innerHTML="sha256: <code>"+best.a.digest.replace("sha256:","")+"</code>";
+}).catch(function(){$("ver").textContent="تعذّر جلب رقم النسخة، الزرار بيودّيك لصفحة التحميل."});
+})();
+</script></body></html>

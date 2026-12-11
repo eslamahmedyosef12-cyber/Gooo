@@ -1,0 +1,52 @@
+name: ta3alam-shots
+# Real device screenshots of the screens added since v1.0.0.
+# One script invocation per screen, each with a fresh app launch, so a single
+# screen failing cannot cost the others.
+on: workflow_dispatch
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Get latest APK
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          mkdir -p shots
+          TAG=$(gh release list --repo $GITHUB_REPOSITORY --limit 50 --json tagName -q '[.[]|select(.tagName|startswith("ta3alam"))][0].tagName')
+          echo "APK from $TAG"
+          gh release download "$TAG" --repo $GITHUB_REPOSITORY --pattern '*.apk' --output app.apk
+          ls -l app.apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 33
+          arch: x86_64
+          target: google_apis
+          emulator-boot-timeout: 900
+          script: |
+            adb install -r app.apk
+            adb shell settings put global window_animation_scale 0
+            adb shell settings put global transition_animation_scale 0
+            adb shell settings put global animator_duration_scale 0
+            adb shell svc power stayon true
+            adb shell settings put system screen_off_timeout 2147483647
+            adb shell input keyevent 224
+            adb shell wm dismiss-keyguard
+            adb shell wm size 720x1280
+            adb shell wm density 230
+            adb shell monkey -p com.taalam.taalam -c android.intent.category.LAUNCHER 1
+            sleep 20
+            python3 ta3alam/ci/shots.py setup || echo "RESULT fail: setup"
+            python3 ta3alam/ci/shots.py complete_css || echo "RESULT fail: complete_css"
+            python3 ta3alam/ci/shots.py module_project || echo "RESULT fail: module_project"
+            python3 ta3alam/ci/shots.py mistakes || echo "RESULT fail: mistakes"
+            python3 ta3alam/ci/shots.py certificate || echo "RESULT fail: certificate"
+            ls -l shots
+            adb logcat -d -s flutter AndroidRuntime:E > shots/logcat.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }

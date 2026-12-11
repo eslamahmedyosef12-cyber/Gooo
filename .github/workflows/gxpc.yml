@@ -1,0 +1,160 @@
+name: gxpc
+on:
+  workflow_dispatch:
+    inputs:
+      tag: {description: 'release tag', required: true, default: 'goo-smart-tools-v2'}
+      release: {description: 'publish release', required: true, default: 'false'}
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.7'
+          architecture: 'x86'
+      - name: functional test (source)
+        shell: pwsh
+        run: |
+          pip install Pillow==9.5.0
+          cd gxpc
+          python core_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python box_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          pip install qrcode
+          python qr_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python wheel_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          python ui_test.py
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+      - name: build exe
+        shell: pwsh
+        run: |
+          python --version
+          python -c "import struct;print(struct.calcsize('P')*8,'bit python')"
+          pip install pyinstaller==5.13.2
+          cd gxpc
+          $ucrt = "${env:ProgramFiles(x86)}\Windows Kits\10\Redist\ucrt\DLLs\x86"
+          "ucrt dir exists: $(Test-Path $ucrt)"
+          $bins = @()
+          Get-ChildItem $ucrt -Filter *.dll | ForEach-Object { $bins += '--add-binary'; $bins += "$($_.FullName);." }
+          $vc = "$env:WINDIR\SysWOW64\vcruntime140.dll"
+          "vcruntime exists: $(Test-Path $vc)"
+          if (Test-Path $vc) { $bins += '--add-binary'; $bins += "$vc;." }
+          "binary args: $($bins.Count / 2)"
+          pyinstaller --onefile --windowed --name GOO-Smart-Tools --icon icon.ico --hidden-import gt_core --hidden-import gt_box --hidden-import gt_study --hidden-import gt_img --hidden-import gt_qr --hidden-import gt_wheel --hidden-import PIL.Image --add-data "icon.ico;." --add-data "logo.png;." --add-data "hero.png;." @bins goo_tools.py
+          $n = (Get-ChildItem -Recurse build -Filter PKG-00.toc | Select-String -Pattern 'api-ms-win-crt|ucrtbase|vcruntime140' | Measure-Object).Count
+          "crt/vcruntime entries in package: $n"
+          # app-local UCRT: the bootloader needs these BEFORE it can unpack anything, so they must sit beside the exe
+          $pk = "pkg\GOO-Smart-Tools"
+          New-Item -ItemType Directory -Force $pk | Out-Null
+          Copy-Item dist\GOO-Smart-Tools.exe $pk
+          Get-ChildItem $ucrt -Filter *.dll | ForEach-Object { Copy-Item $_.FullName $pk }
+          if (Test-Path $vc) { Copy-Item $vc $pk }
+          $rd = "الأول: فك الضغط عن المجلد كله (Extract All) وبعدين شغّل GOO-Smart-Tools.exe من جواه. لا تشغله من داخل الـ ZIP. سيب ملفات الـ dll جنب البرنامج."
+          [System.IO.File]::WriteAllText("$PWD\$pk\README.txt", $rd, (New-Object System.Text.UTF8Encoding($true)))
+          # verify: every DLL the exe imports (dumpbin) that is api-ms-win-crt-* / ucrtbase / vcruntime is present beside it
+          $vsw = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $dump = $null
+          if (Test-Path $vsw) { $vsd = & $vsw -latest -products * -property installationPath; if ($vsd) { $dump = Get-ChildItem "$vsd\VC\Tools\MSVC" -Recurse -Filter dumpbin.exe | Where-Object { $_.FullName -match 'Hostx64\\x64' } | Select-Object -First 1 } }
+          if ($dump) {
+            $py = $env:pythonLocation
+            $targets = @("$py\python37.dll", "$py\DLLs\_tkinter.pyd", "$py\DLLs\tcl86t.dll", "$py\DLLs\tk86t.dll", "$pk\GOO-Smart-Tools.exe")
+            $miss = @(); $seen = 0
+            foreach ($f in $targets) {
+              if (-not (Test-Path $f)) { "target not found: $f"; continue }
+              $imps = & $dump.FullName /dependents $f | ForEach-Object { $_.Trim() } | Where-Object { $_ -match '^(api-ms-win-crt|ucrtbase|vcruntime|msvcp)[^ ]*\.dll$' }
+              "$([IO.Path]::GetFileName($f)) needs $(@($imps).Count) runtime dlls"
+              $seen += @($imps).Count
+              foreach ($d in $imps) { if (-not (Test-Path "$pk\$d")) { $miss += $d } }
+            }
+            "runtime imports checked: $seen, missing beside exe: $($miss.Count) $($miss -join ',')"
+            if ($seen -lt 5 -or $miss.Count -gt 0) { exit 1 }
+          } else { "dumpbin not found"; exit 1 }
+          "files in package: $((Get-ChildItem $pk).Count)"
+          Compress-Archive -Path "$pk" -DestinationPath GOO-Smart-Tools-win32.zip
+          Get-ChildItem dist, GOO-Smart-Tools-win32.zip | Format-Table Name, Length
+      - name: selftest
+        shell: pwsh
+        run: |
+          cd gxpc\dist
+          $p = Start-Process -FilePath .\GOO-Smart-Tools.exe -ArgumentList '--selftest' -Wait -PassThru -NoNewWindow
+          "exit $($p.ExitCode)"
+      - name: robustness
+        shell: pwsh
+        run: |
+          $exe = "$PWD\gxpc\dist\GOO-Smart-Tools.exe"
+          function Probe($label, $path, $secs) {
+            $p = Start-Process -FilePath $path -PassThru
+            Start-Sleep -Seconds $secs
+            $alive = -not $p.HasExited
+            $all = Get-Process -Name 'GOO-Smart-Tools' -ErrorAction SilentlyContinue
+            $ws = [math]::Round((($all | Measure-Object WorkingSet64 -Sum).Sum)/1MB,1)
+            $pm = [math]::Round((($all | Measure-Object PrivateMemorySize64 -Sum).Sum)/1MB,1)
+            "$label alive=$alive procs=$($all.Count) workingset_MB=$ws private_MB=$pm"
+            $all | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Seconds 2
+          }
+          # A: memory
+          Probe 'RAM' $exe 10
+          # B: arabic + spaces path
+          $d = Join-Path $env:RUNNER_TEMP 'مجلد تجربة فيه مسافات'
+          New-Item -ItemType Directory -Force $d | Out-Null
+          Copy-Item $exe "$d\GOO-Smart-Tools.exe"
+          Probe 'ARABIC_PATH' "$d\GOO-Smart-Tools.exe" 8
+          # C: unwritable APPDATA
+          $env:APPDATA = 'Z:\nope\x'
+          $d2 = Join-Path $env:RUNNER_TEMP 'portable'
+          New-Item -ItemType Directory -Force $d2 | Out-Null
+          Copy-Item $exe "$d2\GOO-Smart-Tools.exe"
+          Probe 'APPDATA_UNWRITABLE' "$d2\GOO-Smart-Tools.exe" 8
+          "fallback dir created next to exe: $(Test-Path "$d2\GOOData")"
+          # D: corrupt data file
+          $env:APPDATA = Join-Path $env:RUNNER_TEMP 'ad'
+          New-Item -ItemType Directory -Force "$env:APPDATA\GOOSmartTools" | Out-Null
+          Set-Content -Path "$env:APPDATA\GOOSmartTools\data.json" -Value '{{{ corrupt'
+          Probe 'CORRUPT_DATA' $exe 8
+          "corrupt file moved to .bad: $(Test-Path "$env:APPDATA\GOOSmartTools\data.json.bad")"
+          "crash.log exists: $(Test-Path "$env:APPDATA\GOOSmartTools\crash.log")"
+      - name: gui screenshots
+        shell: pwsh
+        run: |
+          cd gxpc\dist
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $cfg = @(); for ($i = 0; $i -lt 117; $i++) { $cfg += ,@('--page', "$i") }; $cfg += ,@('--page','0','--size','860x560')
+          $t = 0
+          foreach ($c in $cfg) {
+            $p = Start-Process -FilePath .\GOO-Smart-Tools.exe -ArgumentList $c -PassThru
+            Start-Sleep -Seconds 2
+            $all = Get-Process -Name 'GOO-Smart-Tools' -ErrorAction SilentlyContinue
+            $ws = [math]::Round((($all | Measure-Object WorkingSet64 -Sum).Sum)/1MB,1)
+            "page $($c -join ' ') workingset_MB=$ws"
+            $b = [System.Windows.Forms.SystemInformation]::VirtualScreen
+            $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+            $g = [System.Drawing.Graphics]::FromImage($bmp)
+            $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+            $bmp.Save("$PWD\..\..\shot$t.png")
+            "shot $t alive: $(-not $p.HasExited)"
+            Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
+            Get-Process -Name "GOO-Smart-Tools" -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+            Start-Sleep -Milliseconds 500
+            $t++
+          }
+          $cl = Join-Path $env:APPDATA 'GOOSmartTools\crash.log'
+          "crash.log exists after screenshots: $(Test-Path $cl)"
+          if (Test-Path $cl) { Get-Content $cl; exit 1 }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: shot*.png
+      - name: release
+        if: ${{ inputs.release == 'true' }}
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ inputs.tag }}" gxpc/GOO-Smart-Tools-win32.zip --repo "${{ github.repository }}" --title "أدوات GOO الذكية (ويندوز)" --notes "الإصدار 2.2: 117 أداة تعمل بدون إنترنت. صيانة وملفات وأدوات ومذاكرة وألعاب. 32 بت، ويندوز 7 فما فوق. فك الضغط عن المجلد كله قبل التشغيل."

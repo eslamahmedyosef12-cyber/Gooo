@@ -1,0 +1,3997 @@
+{
+ "slug": "css",
+ "title": "CSS",
+ "language": "ar",
+ "purpose": "تنسيق وتصميم صفحات الويب وجعلها متجاوبة وجميلة",
+ "level": "beginner_to_project",
+ "status": "reviewed_examples_run",
+ "modules": [
+  {
+   "id": "css_m1",
+   "title": "الأساسيات",
+   "lessons": [
+    {
+     "id": "css_l1",
+     "title": "إيه هو CSS وإزاي نكتب أول قاعدة",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تكتب قاعدة CSS.",
+      "تفهم المحدد والخاصية.",
+      "تتجنب أخطاء الصياغة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "HTML بيبني الهيكل، وCSS هو اللي بيلبّسه: ألوان وخطوط ومسافات.",
+      "core_concept": "قاعدة CSS = محدد (Selector) + كتلة بين أقواس فيها خصائص: property: value;. المحدد بيقول على أنهي عنصر، والخصائص بتقول إيه التغيير.",
+      "step_by_step": [
+       "اختار العنصر.",
+       "اكتب خاصية وقيمة.",
+       "شوف التغيير في المعاينة."
+      ],
+      "key_terms": [
+       {
+        "term": "Selector",
+        "meaning": "بيحدد العناصر المستهدفة."
+       },
+       {
+        "term": "Property",
+        "meaning": "الخاصية زي color."
+       },
+       {
+        "term": "Value",
+        "meaning": "قيمتها زي red."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "أول قاعدة",
+       "language": "CSS",
+       "code": "h1 {\n  color: #5148c8;\n  text-align: center;\n}\n\np {\n  font-size: 18px;\n  line-height: 1.8;\n}",
+       "walkthrough": [
+        {
+         "line": "h1 {",
+         "explain": "h1 هو العنصر اللي بنستهدفه (أكبر عنوان في الصفحة). القوس المعقوف { معناه (ابدأ القاعدة) وكل اللي جواه خصائص بتتطبق على العناصر دي."
+        },
+        {
+         "line": "  color: #5148c8;",
+         "explain": "color (تُقرأ: كالر) معناها لون النص. #5148c8 كود لون سداسي: كل زوجين بيمثلوا الأحمر والأخضر والأزرق. لازم سيميكولون ; بعد كل خاصية."
+        },
+        {
+         "line": "  text-align: center;",
+         "explain": "text-align معناها محاذاة النص، و center بيخليه في نص السطر."
+        },
+        {
+         "line": "}",
+         "explain": "القوس ده بيقفل القاعدة. أي قاعدة بعديه مستقلة."
+        },
+        {
+         "line": "p {",
+         "explain": "p هو عنصر الفقرة. المحدد ده بيطبق على كل الفقرات في الصفحة."
+        },
+        {
+         "line": "  font-size: 18px;",
+         "explain": "font-size معناها حجم الخط. px اختصار pixel (بكسل) وهي وحدة ثابتة."
+        },
+        {
+         "line": "  line-height: 1.8;",
+         "explain": "line-height معناها ارتفاع السطر. الرقم من غير وحدة معناه نسبة من حجم الخط، فالمسافة بين السطور تبقى مريحة للقراءة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا قاعدة الفقرة."
+        }
+       ],
+       "expected_result": "العناوين h1 بتبقى بنفسجي ومتوسطة، والفقرات بخط 18 بكسل وتباعد أسطر مريح."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان ;",
+       "fix": "الخاصية اللي بعدها ممكن ماتشتغلش."
+      },
+      {
+       "mistake": "خطأ في اسم الخاصية",
+       "fix": "colour مش color."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "خلي كل الفقرات لونها رمادي غامق وحجمها 17px."
+      ],
+      "starter_code": "p {\n}",
+      "starter_exercise": "خلي كل الفقرات لونها رمادي غامق وحجمها 17px.\n\nكود البداية:\np {\n}",
+      "solution": "p {\n  color: #333;\n  font-size: 17px;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "إيه شكل القاعدة؟",
+       "choices": [
+        "selector { property: value; }",
+        "selector ( property = value )",
+        "<css>",
+        "property -> value"
+       ],
+       "answer_index": 0,
+       "explanation": "قاعدة بأقواس."
+      },
+      {
+       "question": "خاصية لون النص؟",
+       "choices": [
+        "text-color",
+        "font-color",
+        "fg",
+        "color"
+       ],
+       "answer_index": 3,
+       "explanation": "color."
+      },
+      {
+       "question": "الفاصلة بين الخصائص؟",
+       "choices": [
+        ":",
+        ".",
+        ";",
+        ","
+       ],
+       "answer_index": 2,
+       "explanation": "semicolon."
+      },
+      {
+       "question": "المحدد h1 بيستهدف؟",
+       "choices": [
+        "كل الصفحة",
+        "كل العناوين h1",
+        "الفقرات",
+        "الصور"
+       ],
+       "answer_index": 1,
+       "explanation": "عناصر h1."
+      }
+     ],
+     "summary": [
+      "CSS للتنسيق.",
+      "قاعدة = محدد + خصائص.",
+      "كل خاصية تنتهي بـ ;."
+     ],
+     "homework": {
+      "task": "نسّق صفحة بسيطة بلونين وخط واحد.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "height",
+       "read": "هَايْت",
+       "meaning": "الارتفاع."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
+      }
+     ]
+    },
+    {
+     "id": "css_l2",
+     "title": "المحددات: class وid وغيرها",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تختار العناصر بدقة.",
+      "تفهم الأولوية.",
+      "تستخدم الحالات."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "مش كل الفقرات لازم تتنسق زي بعض. المحددات بتخليك تختار بدقة.",
+      "core_concept": "المحدد بالوسم: p. بالكلاس: .card (قابل للتكرار). بالـid: #main (مرة واحدة). الأحفاد: nav a. التجميع: h1, h2. حالات: a:hover. الأولوية (Specificity): id أقوى من class أقوى من وسم.",
+      "step_by_step": [
+       "حط class في HTML.",
+       "استهدفه بنقطة.",
+       "استخدم :hover للتفاعل."
+      ],
+      "key_terms": [
+       {
+        "term": "class",
+        "meaning": "اسم قابل للتكرار."
+       },
+       {
+        "term": "id",
+        "meaning": "اسم فريد."
+       },
+       {
+        "term": "Specificity",
+        "meaning": "قوة المحدد عند التعارض."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "محددات مختلفة",
+       "language": "CSS",
+       "code": "p { color: #444; }\n.note { background: #fff7d6; padding: 8px; }\n#title { font-size: 28px; }\nnav a { text-decoration: none; }\nnav a:hover { color: #e63946; }\nh2, h3 { margin-top: 24px; }\nli:first-child { font-weight: bold; }",
+       "walkthrough": [
+        {
+         "line": "p { color: #444; }",
+         "explain": "محدد بالعنصر: كل الفقرات. اللون رمادي غامق. الكتابة في سطر واحد مسموحة، بس السطور المتعددة أوضح."
+        },
+        {
+         "line": ".note { background: #fff7d6; padding: 8px; }",
+         "explain": "النقطة . معناها كلاس: أي عنصر في الصفحة عنده class=\"note\" هيتطبق عليه. background لون الخلفية، و padding مسافة داخلية."
+        },
+        {
+         "line": "#title { font-size: 28px; }",
+         "explain": "العلامة # معناها id: عنصر واحد بس في الصفحة. الـid أقوى من الكلاس في الأولوية."
+        },
+        {
+         "line": "nav a { text-decoration: none; }",
+         "explain": "مسافة بين محددين معناها (جوه): كل رابط a جوه nav. text-decoration: none بيشيل الخط تحت الرابط."
+        },
+        {
+         "line": "nav a:hover { color: #e63946; }",
+         "explain": ":hover حالة الماوس فوق العنصر، فاللون بيتغير لما تقف عليه. الحالات دي بتشتغل من غير JavaScript."
+        },
+        {
+         "line": "h2, h3 { margin-top: 24px; }",
+         "explain": "الفاصلة معناها (و): نفس الخصائص على h2 و h3. margin-top المسافة من فوق."
+        },
+        {
+         "line": "li:first-child { font-weight: bold; }",
+         "explain": ":first-child معناها أول عنصر جوه أبوه، فبيتطبق على أول عنصر في القائمة بس. font-weight: bold معناها خط عريض."
+        }
+       ],
+       "expected_result": "فقرات رمادية، عنصر .note بخلفية صفراء فاتحة، عنوان #title كبير، روابط القايمة بدون خط وتحمر عند اللمس، وأول عنصر قايمة غامق."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام id لكل حاجة",
+       "fix": "class أفضل للتكرار."
+      },
+      {
+       "mistake": "!important في كل مكان",
+       "fix": "بيبوظ التحكم، استخدم محدد أدق."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل class اسمه .warning بلون أحمر وخلفية وردية."
+      ],
+      "starter_code": ".warning {\n}",
+      "starter_exercise": "اعمل class اسمه .warning بلون أحمر وخلفية وردية.\n\nكود البداية:\n.warning {\n}",
+      "solution": ".warning {\n  color: #b00020;\n  background: #ffe3e8;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "محدد الكلاس يبدأ بـ؟",
+       "choices": [
+        "#",
+        "@",
+        ".",
+        "&"
+       ],
+       "answer_index": 2,
+       "explanation": "نقطة."
+      },
+      {
+       "question": "الأقوى؟",
+       "choices": [
+        "id",
+        "class",
+        "كلهم سواء",
+        "وسم"
+       ],
+       "answer_index": 0,
+       "explanation": "id."
+      },
+      {
+       "question": "a:hover؟",
+       "choices": [
+        "رابط مزار",
+        "كل الروابط",
+        "رابط عند مرور الماوس",
+        "رابط معطل"
+       ],
+       "answer_index": 2,
+       "explanation": "hover."
+      },
+      {
+       "question": "h2, h3 معناها؟",
+       "choices": [
+        "الاتنين",
+        "h2 جوا h3",
+        "خطأ",
+        "h2 أو h3"
+       ],
+       "answer_index": 0,
+       "explanation": "تجميع."
+      }
+     ],
+     "summary": [
+      "class للتكرار وid للفريد.",
+      "الأحفاد بمسافة.",
+      "الأولوية: id > class > وسم."
+     ],
+     "homework": {
+      "task": "نسّق قايمة تنقل بـ hover.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "class",
+       "read": "كْلَاس",
+       "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "none",
+       "read": "نَنْ",
+       "meaning": "معناها: مفيش قيمة (في بايثون)."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      }
+     ]
+    },
+    {
+     "id": "css_l3",
+     "title": "الألوان والخطوط والصندوق (Box Model)",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تفهم Box Model.",
+      "تستخدم الألوان والخطوط.",
+      "تحسب الأحجام صح."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "كل عنصر في الويب صندوق. فهم الصندوق هو أهم مفتاح في CSS.",
+      "core_concept": "الصندوق: content جواه padding (مسافة داخلية) ثم border (إطار) ثم margin (مسافة خارجية). box-sizing: border-box بيخلي width تشمل الـpadding والإطار. الألوان: hex و rgb و hsl. الخطوط: font-family, font-size, font-weight.",
+      "step_by_step": [
+       "حط box-sizing لكل العناصر.",
+       "اضبط padding وborder.",
+       "استخدم rem للأحجام."
+      ],
+      "key_terms": [
+       {
+        "term": "padding",
+        "meaning": "مسافة داخل الصندوق."
+       },
+       {
+        "term": "margin",
+        "meaning": "مسافة خارج الصندوق."
+       },
+       {
+        "term": "border-box",
+        "meaning": "العرض يشمل الحشو والإطار."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "كارت بصندوق صحيح",
+       "language": "CSS",
+       "code": "* { box-sizing: border-box; }\n.card {\n  width: 280px;\n  padding: 16px;\n  margin: 12px auto;\n  border: 2px solid #5148c8;\n  border-radius: 14px;\n  background: hsl(245 60% 97%);\n  font-family: Tahoma, sans-serif;\n  font-size: 1rem;\n  box-shadow: 0 4px 14px rgba(0,0,0,.12);\n}",
+       "walkthrough": [
+        {
+         "line": "* { box-sizing: border-box; }",
+         "explain": "* معناها (كل العناصر). box-sizing: border-box بتخلي العرض والطول شاملين الـpadding والحدود، فالصندوق ميتكبرش أكتر من المقاس اللي كتبته. أهم سطر في أي مشروع CSS."
+        },
+        {
+         "line": ".card {",
+         "explain": "كلاس الكارت، وده اللي هنرسمه كصندوق كامل."
+        },
+        {
+         "line": "  width: 280px;",
+         "explain": "عرض الكارت 280 بكسل، وبفضل box-sizing العرض شامل كل حاجة."
+        },
+        {
+         "line": "  padding: 16px;",
+         "explain": "مسافة داخلية 16 بكسل بين الحدود والمحتوى، عشان الكلام ميبقاش لازق."
+        },
+        {
+         "line": "  margin: 12px auto;",
+         "explain": "margin المسافة الخارجية. 12px فوق وتحت، و auto يمين وشمال معناها (وزّع الباقي بالتساوي) فالكارت بيتوسّط أفقيًا."
+        },
+        {
+         "line": "  border: 2px solid #5148c8;",
+         "explain": "حد بسُمك 2 بكسل، نوعه solid (خط متصل)، ولونه بنفسجي. الترتيب في الاختصار: سمك، نوع، لون."
+        },
+        {
+         "line": "  border-radius: 14px;",
+         "explain": "استدارة الأركان 14 بكسل، فالصندوق يبان ناعم مش حاد."
+        },
+        {
+         "line": "  background: hsl(245 60% 97%);",
+         "explain": "خلفية بلون hsl: الدرجة 245 (بنفسجي)، التشبع 60%، والإضاءة 97% (فاتح جدًا). نظام hsl أسهل في التحكم من الأكواد السداسية."
+        },
+        {
+         "line": "  font-family: Tahoma, sans-serif;",
+         "explain": "الخطوط بالترتيب: جرّب Tahoma، ولو مش موجود استخدم أي خط sans-serif (من غير زخرفة). آخر عنصر دايمًا خط عام متاح."
+        },
+        {
+         "line": "  font-size: 1rem;",
+         "explain": "1rem معناها حجم الخط الأساسي للصفحة (عادة 16 بكسل). الوحدة rem بتكبر مع إعدادات المستخدم، فبتفضل مقروءة."
+        },
+        {
+         "line": "  box-shadow: 0 4px 14px rgba(0,0,0,.12);",
+         "explain": "ظل: إزاحة أفقية 0، رأسية 4 بكسل، تمويه 14 بكسل، ولون أسود بشفافية 12%. الأرقام الأربعة دي بترتيب ثابت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الكارت."
+        }
+       ],
+       "expected_result": "كارت عرضه 280px بالظبط (حتى مع padding وإطار) بحواف مدورة وظل خفيف، ومتوسّط أفقيًا."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان box-sizing",
+       "fix": "العرض بيكبر عن المتوقع."
+      },
+      {
+       "mistake": "margin بدل padding",
+       "fix": "margin بره الإطار ومش بيظهر بلون الخلفية."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل .btn بحشو 10px 20px وحواف مدورة 999px وخلفية بنفسجي."
+      ],
+      "starter_code": ".btn {\n}",
+      "starter_exercise": "اعمل .btn بحشو 10px 20px وحواف مدورة 999px وخلفية بنفسجي.\n\nكود البداية:\n.btn {\n}",
+      "solution": ".btn {\n  padding: 10px 20px;\n  border-radius: 999px;\n  background: #5148c8;\n  color: #fff;\n  border: 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "المسافة الداخلية؟",
+       "choices": [
+        "padding",
+        "border",
+        "gap",
+        "margin"
+       ],
+       "answer_index": 0,
+       "explanation": "padding."
+      },
+      {
+       "question": "border-box؟",
+       "choices": [
+        "يلون",
+        "العرض يشمل الحشو والإطار",
+        "يخفي",
+        "يكبر"
+       ],
+       "answer_index": 1,
+       "explanation": "يشمل."
+      },
+      {
+       "question": "وحدة نسبية لحجم الخط الجذر؟",
+       "choices": [
+        "rem",
+        "px",
+        "cm",
+        "pt"
+       ],
+       "answer_index": 0,
+       "explanation": "rem."
+      },
+      {
+       "question": "border-radius؟",
+       "choices": [
+        "خط",
+        "لون",
+        "ظل",
+        "حواف مدورة"
+       ],
+       "answer_index": 3,
+       "explanation": "تدوير."
+      }
+     ],
+     "summary": [
+      "الصندوق: margin > border > padding > content.",
+      "border-box أريح.",
+      "rem نسبية."
+     ],
+     "homework": {
+      "task": "صمّم كارت تعريف بشخص.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "css_m2",
+   "title": "التخطيط",
+   "lessons": [
+    {
+     "id": "css_l4",
+     "title": "Flexbox: تخطيط في اتجاه واحد",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تبني تخطيط flex.",
+      "توزع العناصر.",
+      "تتجاوب مع الضيق."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "عايز عناصر جنب بعض أو في النص؟ Flexbox هو الحل الأسهل.",
+      "core_concept": "display:flex على الحاوية بيخلي الأبناء في صف. justify-content بتوزع على المحور الرئيسي، align-items على المحور التاني، gap مسافة بينهم، flex-wrap بتنزل لسطر جديد، flex:1 بتخلي العنصر ياخد المساحة المتاحة.",
+      "step_by_step": [
+       "اعمل حاوية flex.",
+       "وزّع بـ justify-content.",
+       "استخدم gap وwrap."
+      ],
+      "key_terms": [
+       {
+        "term": "Container",
+        "meaning": "الحاوية اللي عليها display:flex."
+       },
+       {
+        "term": "justify-content",
+        "meaning": "توزيع أفقي (افتراضيًا)."
+       },
+       {
+        "term": "align-items",
+        "meaning": "محاذاة عمودية."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "شريط تنقل",
+       "language": "CSS",
+       "code": "nav {\n  display: flex;\n  justify-content: space-between;\n  align-items: center;\n  gap: 16px;\n  padding: 12px 20px;\n}\nnav .links { display: flex; gap: 12px; flex-wrap: wrap; }\nnav .search { flex: 1; max-width: 320px; }",
+       "walkthrough": [
+        {
+         "line": "nav {",
+         "explain": "شريط التنقل."
+        },
+        {
+         "line": "  display: flex;",
+         "explain": "display: flex بيحول العنصر لصندوق مرن: أبناؤه بيترتبوا في صف واحد بمرونة. ده أساس تخطيطات كتير."
+        },
+        {
+         "line": "  justify-content: space-between;",
+         "explain": "توزيع أفقي: space-between بيحط أول عنصر في البداية وآخر عنصر في النهاية وبينهم مسافة."
+        },
+        {
+         "line": "  align-items: center;",
+         "explain": "محاذاة رأسية: center بيخلي كل العناصر في نص ارتفاع الشريط."
+        },
+        {
+         "line": "  gap: 16px;",
+         "explain": "gap المسافة بين العناصر، وأسهل وأنضف من margins على كل عنصر."
+        },
+        {
+         "line": "  padding: 12px 20px;",
+         "explain": "مسافة داخلية: 12 فوق وتحت، و20 يمين وشمال."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشريط."
+        },
+        {
+         "line": "nav .links { display: flex; gap: 12px; flex-wrap: wrap; }",
+         "explain": "الروابط نفسها صندوق مرن بمسافة 12. flex-wrap: wrap معناها (لو المساحة مش كفاية انزل لسطر جديد) بدل ما الروابط تخرج بره الشاشة."
+        },
+        {
+         "line": "nav .search { flex: 1; max-width: 320px; }",
+         "explain": "flex: 1 معناها (خد كل المساحة الفاضية)، و max-width بتمنع الصندوق إنه يكبر أكتر من 320 بكسل على الشاشات الكبيرة."
+        }
+       ],
+       "expected_result": "شريط فيه الشعار في طرف والروابط في الطرف التاني وحقل بحث ياخد المساحة الفاضية."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان display:flex على الحاوية",
+       "fix": "الخصائص مش هتشتغل على الأبناء."
+      },
+      {
+       "mistake": "استخدام margin للتوزيع",
+       "fix": "gap وjustify-content أنضف."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "رتب 3 كروت في صف بينهم مسافة 16px وينزلوا لسطر جديد لو الشاشة صغيرة."
+      ],
+      "starter_code": ".row {\n}",
+      "starter_exercise": "رتب 3 كروت في صف بينهم مسافة 16px وينزلوا لسطر جديد لو الشاشة صغيرة.\n\nكود البداية:\n.row {\n}",
+      "solution": ".row {\n  display: flex;\n  gap: 16px;\n  flex-wrap: wrap;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "تفعيل Flexbox؟",
+       "choices": [
+        "position: flex",
+        "display: flex",
+        "flex: on",
+        "layout: flex"
+       ],
+       "answer_index": 1,
+       "explanation": "display:flex."
+      },
+      {
+       "question": "مسافة بين الأبناء؟",
+       "choices": [
+        "between",
+        "pad",
+        "gap",
+        "space"
+       ],
+       "answer_index": 2,
+       "explanation": "gap."
+      },
+      {
+       "question": "سطر جديد عند الضيق؟",
+       "choices": [
+        "wrap: yes",
+        "flex-wrap: wrap",
+        "flex-flow: none",
+        "overflow"
+       ],
+       "answer_index": 1,
+       "explanation": "wrap."
+      },
+      {
+       "question": "flex:1؟",
+       "choices": [
+        "يلون",
+        "ياخد المساحة المتاحة",
+        "يختفي",
+        "يكبر الخط"
+       ],
+       "answer_index": 1,
+       "explanation": "يتمدد."
+      }
+     ],
+     "summary": [
+      "flex على الحاوية.",
+      "justify وalign وgap.",
+      "wrap للتجاوب."
+     ],
+     "homework": {
+      "task": "اعمل هيدر بشعار وروابط وزر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "none",
+       "read": "نَنْ",
+       "meaning": "معناها: مفيش قيمة (في بايثون)."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    },
+    {
+     "id": "css_l5",
+     "title": "Grid: تخطيط الصفحة بالأعمدة والصفوف",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تبني شبكة.",
+      "تعمل تخطيط متجاوب.",
+      "تدمج الخلايا."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "Grid بيخليك تقسم الصفحة لشبكة: أعمدة وصفوف وتتحكم في كل خلية.",
+      "core_concept": "display:grid، grid-template-columns بتحدد الأعمدة، وحدة fr بتقسم المساحة، repeat(auto-fit, minmax(220px, 1fr)) بتعمل شبكة متجاوبة من غير media query. grid-column: span 2 بتخلي العنصر ياخد عمودين.",
+      "step_by_step": [
+       "حدد الأعمدة.",
+       "استخدم minmax للتجاوب.",
+       "ضيف gap."
+      ],
+      "key_terms": [
+       {
+        "term": "fr",
+        "meaning": "جزء من المساحة المتاحة."
+       },
+       {
+        "term": "auto-fit",
+        "meaning": "يملأ الصف بقدر ما يسع."
+       },
+       {
+        "term": "span",
+        "meaning": "يمتد على عدة أعمدة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "شبكة كروت متجاوبة",
+       "language": "CSS",
+       "code": ".cards {\n  display: grid;\n  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));\n  gap: 16px;\n}\n.cards .wide { grid-column: span 2; }\n.layout {\n  display: grid;\n  grid-template-columns: 240px 1fr;\n  grid-template-areas: \"side main\";\n  gap: 20px;\n}",
+       "walkthrough": [
+        {
+         "line": ".cards {",
+         "explain": "حاوية الكروت."
+        },
+        {
+         "line": "  display: grid;",
+         "explain": "display: grid بيعمل شبكة بأعمدة وصفوف، وده أقوى من flex لما تحتاج ترتيب في اتجاهين."
+        },
+        {
+         "line": "  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));",
+         "explain": "السطر ده سحري: repeat معناها (كرر)، و auto-fit معناها (حط أكبر عدد أعمدة ممكن)، و minmax(220px, 1fr) معناها كل عمود ميقِلّش عن 220 بكسل وياخد الباقي بالتساوي. النتيجة شبكة متجاوبة من غير media queries."
+        },
+        {
+         "line": "  gap: 16px;",
+         "explain": "مسافة 16 بكسل بين الأعمدة والصفوف."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الشبكة."
+        },
+        {
+         "line": ".cards .wide { grid-column: span 2; }",
+         "explain": "span 2 معناها (خد مكان عمودين): الكارت العريض بيمتد على عمودين."
+        },
+        {
+         "line": ".layout {",
+         "explain": "تخطيط الصفحة الكبيرة."
+        },
+        {
+         "line": "  display: grid;",
+         "explain": "شبكة."
+        },
+        {
+         "line": "  grid-template-columns: 240px 1fr;",
+         "explain": "عمودين: الأول ثابت 240 بكسل (الشريط الجانبي)، والتاني 1fr بياخد الباقي كله (المحتوى)."
+        },
+        {
+         "line": "  grid-template-areas: \"side main\";",
+         "explain": "بنسمي المناطق: side على الشمال و main على اليمين. بعد كده أي عنصر تقوله grid-area: side يروح مكانه، وده بيخلي الترتيب مفهوم."
+        },
+        {
+         "line": "  gap: 20px;",
+         "explain": "مسافة 20 بكسل بين العمودين."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التخطيط."
+        }
+       ],
+       "expected_result": "كروت بتتوزع تلقائيًا من عمود لكام عمود حسب عرض الشاشة، وكارت واحد ياخد عمودين، وتخطيط جانبي بعمودين."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "أعمدة بعرض ثابت px",
+       "fix": "استخدم fr وminmax للتجاوب."
+      },
+      {
+       "mistake": "Grid لكل حاجة",
+       "fix": "Flex لصف واحد وGrid لمساحتين."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل شبكة 3 أعمدة متساوية بمسافة 12px."
+      ],
+      "starter_code": ".grid {\n}",
+      "starter_exercise": "اعمل شبكة 3 أعمدة متساوية بمسافة 12px.\n\nكود البداية:\n.grid {\n}",
+      "solution": ".grid {\n  display: grid;\n  grid-template-columns: repeat(3, 1fr);\n  gap: 12px;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "وحدة جزء المساحة؟",
+       "choices": [
+        "px",
+        "vh",
+        "fr",
+        "em"
+       ],
+       "answer_index": 2,
+       "explanation": "fr."
+      },
+      {
+       "question": "شبكة متجاوبة؟",
+       "choices": [
+        "width:100%",
+        "float",
+        "table",
+        "repeat(auto-fit, minmax())"
+       ],
+       "answer_index": 3,
+       "explanation": "auto-fit."
+      },
+      {
+       "question": "ياخد عمودين؟",
+       "choices": [
+        "merge",
+        "width:2",
+        "grid-column: span 2",
+        "col: 2"
+       ],
+       "answer_index": 2,
+       "explanation": "span."
+      },
+      {
+       "question": "Grid أنسب لـ؟",
+       "choices": [
+        "خط",
+        "حركة",
+        "تخطيط ثنائي الأبعاد",
+        "لون"
+       ],
+       "answer_index": 2,
+       "explanation": "أبعاد."
+      }
+     ],
+     "summary": [
+      "grid + fr.",
+      "auto-fit/minmax للتجاوب.",
+      "span للدمج."
+     ],
+     "homework": {
+      "task": "صمم صفحة بهيدر وسايدبار ومحتوى وفوتر بالـ areas.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "span",
+       "read": "سْبَان",
+       "meaning": "جزء صغير من النص."
+      },
+      {
+       "term": "table",
+       "read": "تِيبِل",
+       "meaning": "معناها: جدول."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    },
+    {
+     "id": "css_l6",
+     "title": "التجاوب والـ Media Queries والموضع",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تعمل تصميم متجاوب.",
+      "تستخدم media queries.",
+      "تتحكم في الموضع."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "موقعك لازم يتشاف كويس على موبايل وتابلت وكمبيوتر.",
+      "core_concept": "نكتب تصميم الموبايل أولًا (mobile-first) وبعدين نوسّع بـ @media (min-width: 768px). position: relative/absolute/sticky للتحكم في الموضع. وحدات: %, vw, vh, clamp() لأحجام مرنة.",
+      "step_by_step": [
+       "اكتب الموبايل الأول.",
+       "ضيف breakpoint.",
+       "استخدم clamp للخط."
+      ],
+      "key_terms": [
+       {
+        "term": "mobile-first",
+        "meaning": "نبدأ بالموبايل ونوسع."
+       },
+       {
+        "term": "sticky",
+        "meaning": "يثبت عند التمرير."
+       },
+       {
+        "term": "clamp()",
+        "meaning": "قيمة بين حد أدنى وأقصى."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "تجاوب بثلاث مستويات",
+       "language": "CSS",
+       "code": "h1 { font-size: clamp(1.6rem, 5vw, 3rem); }\n.container { padding: 16px; }\n.cards { display: grid; gap: 12px; grid-template-columns: 1fr; }\n@media (min-width: 640px) {\n  .cards { grid-template-columns: repeat(2, 1fr); }\n}\n@media (min-width: 1024px) {\n  .container { max-width: 1100px; margin: 0 auto; padding: 32px; }\n  .cards { grid-template-columns: repeat(3, 1fr); }\n}\nheader { position: sticky; top: 0; z-index: 10; }",
+       "walkthrough": [
+        {
+         "line": "h1 { font-size: clamp(1.6rem, 5vw, 3rem); }",
+         "explain": "clamp معناها (احصر بين حدين): أصغر حجم 1.6rem، ويفضّل 5vw (5% من عرض الشاشة)، وأكبر حجم 3rem. فالخط بيكبر مع الشاشة من غير ما يبقى ضخم أو صغير أوي."
+        },
+        {
+         "line": ".container { padding: 16px; }",
+         "explain": "حاوية المحتوى بمسافة داخلية صغيرة على الموبايل."
+        },
+        {
+         "line": ".cards { display: grid; gap: 12px; grid-template-columns: 1fr; }",
+         "explain": "على الموبايل عمود واحد بس، فالكروت تحت بعض."
+        },
+        {
+         "line": "@media (min-width: 640px) {",
+         "explain": "@media معناها (لو الشرط اتحقق). min-width: 640px معناها (لو عرض الشاشة 640 بكسل أو أكثر) — يعني تابلت وما فوق. القواعد اللي جوه بتتطبق في الحالة دي بس."
+        },
+        {
+         "line": "  .cards { grid-template-columns: repeat(2, 1fr); }",
+         "explain": "عمودين متساويين على التابلت."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا أول media."
+        },
+        {
+         "line": "@media (min-width: 1024px) {",
+         "explain": "لابتوب وشاشات أكبر."
+        },
+        {
+         "line": "  .container { max-width: 1100px; margin: 0 auto; padding: 32px; }",
+         "explain": "بنحدد أقصى عرض 1100 بكسل، والـ margin auto بتوسّط الحاوية، والمسافة الداخلية بقت 32."
+        },
+        {
+         "line": "  .cards { grid-template-columns: repeat(3, 1fr); }",
+         "explain": "تلات أعمدة على الشاشات الكبيرة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا التاني."
+        },
+        {
+         "line": "header { position: sticky; top: 0; z-index: 10; }",
+         "explain": "position: sticky معناها (الصق): الهيدر بيفضل ظاهر فوق وانت بتنزل في الصفحة، و top: 0 بيحدد مكان اللصق. z-index: 10 بيرفعه فوق باقي العناصر عشان ميتغطاش."
+        }
+       ],
+       "expected_result": "عمود واحد على الموبايل، عمودين من 640px، وثلاثة مع حاوية محدودة العرض من 1024px، وهيدر ثابت وخط مرن."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "breakpoints كتير لا لزوم لها",
+       "fix": "اتنين أو تلاتة كفاية."
+      },
+      {
+       "mistake": "max-width لكل حاجة",
+       "fix": "mobile-first بـ min-width أبسط."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "خلي .cards عمود على الموبايل وعمودين من 700px."
+      ],
+      "starter_code": ".cards {\n  display: grid;\n}",
+      "starter_exercise": "خلي .cards عمود على الموبايل وعمودين من 700px.\n\nكود البداية:\n.cards {\n  display: grid;\n}",
+      "solution": ".cards {\n  display: grid;\n  grid-template-columns: 1fr;\n  gap: 12px;\n}\n@media (min-width: 700px) {\n  .cards { grid-template-columns: repeat(2, 1fr); }\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "mobile-first بيستخدم؟",
+       "choices": [
+        "hover",
+        "max-width فقط",
+        "min-width",
+        "print"
+       ],
+       "answer_index": 2,
+       "explanation": "min-width."
+      },
+      {
+       "question": "يثبت عند التمرير؟",
+       "choices": [
+        "display: none",
+        "float",
+        "position: fixed دائمًا",
+        "position: sticky"
+       ],
+       "answer_index": 3,
+       "explanation": "sticky."
+      },
+      {
+       "question": "clamp(a,b,c)؟",
+       "choices": [
+        "ظل",
+        "ألوان",
+        "تقريب",
+        "قيمة مرنة بين حدين"
+       ],
+       "answer_index": 3,
+       "explanation": "مرنة."
+      },
+      {
+       "question": "الصفحة تتأقلم بـ؟",
+       "choices": [
+        "Alerts",
+        "Media queries",
+        "Tables",
+        "Colors"
+       ],
+       "answer_index": 1,
+       "explanation": "media queries."
+      }
+     ],
+     "summary": [
+      "mobile-first.",
+      "breakpoints قليلة.",
+      "clamp للمرونة."
+     ],
+     "homework": {
+      "task": "طبّق التجاوب على صفحة سابقة.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "index",
+       "read": "إِنْدِكْس",
+       "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "none",
+       "read": "نَنْ",
+       "meaning": "معناها: مفيش قيمة (في بايثون)."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "print",
+       "read": "بْرِينْت",
+       "meaning": "معناها بالإنجليزي: يطبع. بنستخدمها علشان نعرض حاجة على الشاشة."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "css_m3",
+   "title": "الاحتراف",
+   "lessons": [
+    {
+     "id": "css_l7",
+     "title": "المتغيرات والحركة والوضع الداكن",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم المتغيرات.",
+      "تضيف حركة محترمة.",
+      "تدعم الوضع الداكن."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "CSS الحديث بيخليك تتحكم في الثيم بالكامل من مكان واحد وتضيف حركة بسيطة.",
+      "core_concept": "المتغيرات: --accent: #7c6cff; وبنستخدمها var(--accent). transition للتغيير الناعم، transform للتحريك، @keyframes لحركة مخصصة، prefers-color-scheme لوضع داكن تلقائي، prefers-reduced-motion لاحترام من بيتأذى من الحركة.",
+      "step_by_step": [
+       "عرّف المتغيرات في :root.",
+       "استخدم transition للأزرار.",
+       "اعمل وضع داكن."
+      ],
+      "key_terms": [
+       {
+        "term": "Custom property",
+        "meaning": "متغير CSS."
+       },
+       {
+        "term": "transition",
+        "meaning": "تغيير تدريجي."
+       },
+       {
+        "term": "prefers-color-scheme",
+        "meaning": "تفضيل النظام للداكن/الفاتح."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "ثيم بمتغيرات وحركة",
+       "language": "CSS",
+       "code": ":root { --bg: #fff; --text: #1b1b2f; --accent: #5148c8; }\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --text: #eef0ff; --accent: #8f84ff; }\n}\nbody { background: var(--bg); color: var(--text); }\n.btn { background: var(--accent); transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81,72,200,.35); }\n@keyframes pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }\n.card { animation: pop .4s ease both; }\n@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }",
+       "walkthrough": [
+        {
+         "line": ":root { --bg: #fff; --text: #1b1b2f; --accent: #5148c8; }",
+         "explain": ":root معناها أعلى عنصر في الصفحة، والمتغيرات اللي بنكتبها فيه بتبقى متاحة لكل الصفحة. المتغير بيبدأ بشرطتين --، وده بيخلي تغيير الثيم من مكان واحد."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "prefers-color-scheme: dark معناها (لو المستخدم مفعّل الوضع الداكن في نظامه). المتصفح بيقراها لوحده، فالتطبيق بيتوافق مع إعداد المستخدم."
+        },
+        {
+         "line": "  :root { --bg: #0f1226; --text: #eef0ff; --accent: #8f84ff; }",
+         "explain": "بنعيد تعريف نفس المتغيرات بألوان داكنة، وكل حاجة كانت بتستخدمها بتتغير معاها تلقائيًا."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الوضع الداكن."
+        },
+        {
+         "line": "body { background: var(--bg); color: var(--text); }",
+         "explain": "var(--bg) معناها (هات قيمة المتغير ده). مفيش ألوان مكتوبة هنا، فالثيم كله بيتحكم من مكان واحد."
+        },
+        {
+         "line": ".btn { background: var(--accent); transition: transform .2s ease, box-shadow .2s ease; }",
+         "explain": "الزر بلون الثيم، و transition معناها (انتقال تدريجي): أي تغيير في transform أو box-shadow بياخد 0.2 ثانية بحركة ناعمة بدل ما ينط."
+        },
+        {
+         "line": ".btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81,72,200,.35); }",
+         "explain": "لما الماوس ييجي على الزر: بيرتفع 2 بكسل لفوق (translateY بالسالب يعني فوق) وبيظهر ظل أكبر، فبيبان زي ما هو مضغوط."
+        },
+        {
+         "line": "@keyframes pop { from { opacity: 0; transform: scale(.9); } to { opacity: 1; transform: scale(1); } }",
+         "explain": "@keyframes معناها (عرّف حركة) باسم pop. من حالة (شفافية 0 وحجم 90%) لحالة (ظاهر بالكامل وحجمه الطبيعي). scale بتحجم العنصر."
+        },
+        {
+         "line": ".card { animation: pop .4s ease both; }",
+         "explain": "بنشغل الحركة على الكارت: اسمها pop، مدتها 0.4 ثانية، و both معناها احتفظ بحالة البداية قبل الحركة وحالة النهاية بعدها."
+        },
+        {
+         "line": "@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }",
+         "explain": "احترام إعداد المستخدم: لو طلب تقليل الحركة (بيحصل مع دوار الحركة أو حساسية)، بنلغي كل الحركات بـ none. السطر ده شرط أساسي لإمكانية الوصول."
+        }
+       ],
+       "expected_result": "ثيم فاتح ويتحول لداكن تلقائيًا حسب إعداد الجهاز، زر يرتفع بنعومة عند المرور، كروت تظهر بحركة، وتتوقف الحركة لمن يفضل ذلك."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "ألوان مكررة كل مكان",
+       "fix": "استخدم المتغيرات."
+      },
+      {
+       "mistake": "حركة طويلة ومزعجة",
+       "fix": "خليها قصيرة (200-400ms)."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "عرّف متغير --radius: 14px واستخدمه في .card."
+      ],
+      "starter_code": ":root {\n}\n.card {\n}",
+      "starter_exercise": "عرّف متغير --radius: 14px واستخدمه في .card.\n\nكود البداية:\n:root {\n}\n.card {\n}",
+      "solution": ":root { --radius: 14px; }\n.card { border-radius: var(--radius); }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "استخدام متغير؟",
+       "choices": [
+        "$name",
+        "var(--name)",
+        "get(name)",
+        "@name"
+       ],
+       "answer_index": 1,
+       "explanation": "var()."
+      },
+      {
+       "question": "الوضع الداكن التلقائي؟",
+       "choices": [
+        "night()",
+        "theme:auto",
+        "dark-mode",
+        "prefers-color-scheme"
+       ],
+       "answer_index": 3,
+       "explanation": "media feature."
+      },
+      {
+       "question": "تغيير ناعم؟",
+       "choices": [
+        "jump",
+        "flash",
+        "transition",
+        "switch"
+       ],
+       "answer_index": 2,
+       "explanation": "transition."
+      },
+      {
+       "question": "prefers-reduced-motion؟",
+       "choices": [
+        "يخفي",
+        "يسرّع",
+        "يلون",
+        "يحترم من يتأذى من الحركة"
+       ],
+       "answer_index": 3,
+       "explanation": "إتاحة."
+      }
+     ],
+     "summary": [
+      "المتغيرات تركز الثيم.",
+      "transition وkeyframes.",
+      "احترم تفضيلات المستخدم."
+     ],
+     "homework": {
+      "task": "ضيف زر تبديل ثيم بـ JavaScript بعد ما تتعلم.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "body",
+       "read": "بُودِي",
+       "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "from",
+       "read": "فْرُوم",
+       "meaning": "معناها: من. بتحدد مصدر الاستيراد."
+      },
+      {
+       "term": "get",
+       "read": "جِت",
+       "meaning": "معناها: هات/اقرأ قيمة."
+      },
+      {
+       "term": "none",
+       "read": "نَنْ",
+       "meaning": "معناها: مفيش قيمة (في بايثون)."
+      },
+      {
+       "term": "pop",
+       "read": "بُوب",
+       "meaning": "معناها: شيل من الآخر."
+      },
+      {
+       "term": "switch",
+       "read": "سْوِيتْش",
+       "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "var",
+       "read": "فَار",
+       "meaning": "اختصار variable، معناها: متغير."
+      }
+     ]
+    },
+    {
+     "id": "css_l8",
+     "title": "المشروع النهائي: نظام تصميم ولوحة تحكم متجاوبة احترافية",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 60,
+     "objectives": [
+      "تبني نظام تصميم.",
+      "تعمل لوحة متجاوبة.",
+      "تراعي الوصول والحركة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "ده مشروعك النهائي في CSS: نظام تصميم (Design System) كامل ولوحة تحكم Dashboard بمستوى محترف: ثيم بمتغيرات، وضع داكن تلقائي، Grid وFlex، كروت إحصائيات متحركة، جدول متجاوب، أزرار بحالات، وإتاحة وصول.",
+      "core_concept": "المشروع مبني على متغيرات في :root تتحكم في كل الألوان والمسافات والظلال، تخطيط Grid بسايدبار ثابت على الشاشات الكبيرة وعمود واحد على الموبايل، كروت إحصائيات بشبكة auto-fit، جدول بتمرير أفقي على الضيق، حركة دخول خفيفة، focus-visible واضح للكيبورد، واحترام prefers-reduced-motion.",
+      "step_by_step": [
+       "انسخ النظام في ملف style.css.",
+       "اربطه بصفحة HTML فيها sidebar وcards وtable.",
+       "غيّر المتغيرات لهويتك.",
+       "جرّب الوضع الداكن وتغيير حجم الشاشة."
+      ],
+      "key_terms": [
+       {
+        "term": "Design System",
+        "meaning": "مجموعة قواعد وألوان ومكونات موحدة."
+       },
+       {
+        "term": "focus-visible",
+        "meaning": "إطار واضح للتنقل بالكيبورد."
+       },
+       {
+        "term": "Dashboard",
+        "meaning": "لوحة تعرض مؤشرات وبيانات."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "نظام التصميم واللوحة",
+       "language": "CSS",
+       "code": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
+       "walkthrough": [
+        {
+         "line": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */",
+         "explain": "المشروع: نظام تصميم (design system) ولوحة تحكم. معنى نظام التصميم إن كل الألوان والمسافات والاستدارات معرّفة كمتغيرات مرة واحدة، فأي صفحة جديدة تلتزم بنفس الشكل."
+        },
+        {
+         "line": ":root {",
+         "explain": "بنبدأ بالمتغيرات العامة اللي كل الصفحة هتستخدمها."
+        },
+        {
+         "line": "  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;",
+         "explain": "خلفية الصفحة، وخلفية الكروت (surface)، ولون النص الأساسي، ولون النص الهادئ الثانوي (muted)."
+        },
+        {
+         "line": "  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;",
+         "explain": "ألوان الهوية (accent) واللون التاني للتدرجات، وألوان الحالات: نجاح (ok)، تحذير (warn)، خطأ (bad). تسمية بالمعنى مش باللون، فلو غيّرت اللون مش هتحتاج تعدل الأسماء."
+        },
+        {
+         "line": "  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;",
+         "explain": "استدارة موحدة، وظل موحد، ومسافة موحدة. توحيد القيم دي هو اللي بيخلي الشكل احترافي ومتسق."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا المتغيرات."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "الوضع الداكن بيتفعل لوحده حسب إعداد نظام المستخدم."
+        },
+        {
+         "line": "  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }",
+         "explain": "بنعيد تعريف نفس الأسماء بألوان داكنة وظل أقوى (الظل الفاتح مش بيبان على الغامق). كل الصفحة بتتقلب لوضع داكن من غير سطر كود زيادة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا الوضع الداكن."
+        },
+        {
+         "line": "* { box-sizing: border-box; }",
+         "explain": "كل العناصر: العرض شامل الـpadding والحدود، فالحسابات تبقى متوقعة."
+        },
+        {
+         "line": "body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }",
+         "explain": "margin: 0 بيشيل الهامش الافتراضي حول الصفحة. system-ui بيستخدم خط النظام (سريع ومريح للعين)، و Tahoma احتياطي للعربي، و line-height 1.7 لقراءة مريحة."
+        },
+        {
+         "line": ".app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }",
+         "explain": "الحاوية الرئيسية شبكة بعمود واحد على الموبايل. min-height: 100vh معناها أقل ارتفاع = ارتفاع الشاشة كلها، فالصفحة ميبقاش فيها فراغ غريب."
+        },
+        {
+         "line": ".sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }",
+         "explain": "الشريط الجانبي بتدرج لوني من accent لـaccent-2 بزاوية 160 درجة، ونص أبيض، ومسافة داخلية 20."
+        },
+        {
+         "line": ".sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }",
+         "explain": "روابط الشريط: display: block بيخلي كل رابط في سطر لوحده وبيملأ العرض، color: inherit بياخد لون الأب (الأبيض) فمش محتاج تكتبه، والحركة الناعمة على الخلفية."
+        },
+        {
+         "line": ".sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }",
+         "explain": "التمييز بيحصل في حالتين: الماوس فوق الرابط، أو الرابط هو الصفحة الحالية عن طريق aria-current=\"page\". الاعتماد على aria-current بيدي نفس التمييز لقارئ الشاشة، وده الفرق بين تصميم شكله حلو وتصميم سليم."
+        },
+        {
+         "line": ".content { padding: 20px; }",
+         "explain": "منطقة المحتوى بمسافة داخلية 20."
+        },
+        {
+         "line": ".topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }",
+         "explain": "شريط علوي مرن: العناصر في النص رأسيًا، متوزعة على الطرفين، بمسافة موحدة، وبتنزل لسطر جديد لو المساحة ضاقت."
+        },
+        {
+         "line": ".topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }",
+         "explain": "عنوان الشريط حجمه مرن بين 1.4 و2rem حسب عرض الشاشة، و margin: 0 بيشيل الهامش الافتراضي."
+        },
+        {
+         "line": ".stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }",
+         "explain": "شبكة إحصائيات متجاوبة تلقائيًا: أعمدة بعرض 200 بكسل على الأقل وبتزيد لو المساحة سامحة، من غير أي media query."
+        },
+        {
+         "line": ".card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }",
+         "explain": "الكارت بيستخدم متغيرات النظام كلها، وفيه حركة ظهور اسمها rise."
+        },
+        {
+         "line": ".card:nth-child(2) { animation-delay: .06s; }",
+         "explain": "الكارت التاني بيبدأ حركته بعد 0.06 ثانية، فالكروت بتظهر ورا بعض زي الطابور."
+        },
+        {
+         "line": ".card:nth-child(3) { animation-delay: .12s; }",
+         "explain": "التالت بعد 0.12 ثانية، وده اللي بيعمل إحساس الحركة المتدرجة."
+        },
+        {
+         "line": ".card .value { font-size: 2rem; font-weight: 700; }",
+         "explain": "الرقم الكبير جوه الكارت: حجم 2rem ووزن خط 700 (عريض)."
+        },
+        {
+         "line": ".card .label { color: var(--muted); }",
+         "explain": "الوصف تحت الرقم بلون هادئ عشان الرقم يبقى هو البطل."
+        },
+        {
+         "line": ".badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }",
+         "explain": "الشارة (badge): inline-block عشان تاخد حجمها بس وتقعد جنب النص، و border-radius: 999px بيعمل شكل كبسولة."
+        },
+        {
+         "line": ".badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }",
+         "explain": "تلات أنواع شارات بألوان الحالات. الكلاس الأساسي badge للشكل، والكلاس التاني للون بس، وده فصل مسؤوليات نظيف."
+        },
+        {
+         "line": ".table-wrap { margin-top: 24px; overflow-x: auto; }",
+         "explain": "غلاف الجدول: overflow-x: auto معناها (لو الجدول أعرض من الشاشة اعمل سكرول أفقي) بدل ما الصفحة كلها تتكسر على الموبايل."
+        },
+        {
+         "line": "table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }",
+         "explain": "الجدول بياخد العرض كله، و border-collapse: collapse بتلحم الحدود المتجاورة في خط واحد، و overflow: hidden بيخلي الاستدارة تقص الزوايا صح."
+        },
+        {
+         "line": "th, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }",
+         "explain": "خلايا الرأس والبيانات: مسافة داخلية، ومحاذاة لليمين (صح للعربي)، وخط فاصل خفيف تحت كل صف."
+        },
+        {
+         "line": "tbody tr:hover { background: rgba(127,127,160,.1); }",
+         "explain": "الصف اللي الماوس عليه بيتلوّن، فالمستخدم يقدر يتابع سطر طويل بعينه."
+        },
+        {
+         "line": ".btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }",
+         "explain": "الزر: لون الهوية، بلا حدود، شكل كبسولة، cursor: pointer بيخلي الماوس إيد، و font: inherit بياخد خط الصفحة بدل خط المتصفح الافتراضي، وحركة ناعمة."
+        },
+        {
+         "line": ".btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }",
+         "explain": "عند المرور: الزر بيرتفع 2 بكسل وبيظهر ظل بلون الهوية بشفافية 35%."
+        },
+        {
+         "line": ".btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }",
+         "explain": "مهم جدًا للكيبورد: :focus-visible بتظهر إطار واضح لما المستخدم يوصل للزر بالتاب، و outline-offset بيعمل مسافة بين الإطار والزر. من غير السطر ده، مستخدم الكيبورد بيتوه."
+        },
+        {
+         "line": "@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }",
+         "explain": "حركة الظهور: من شفافية صفر ومكان أوطى 12 بكسل، لحالة ظاهر بالكامل ومكانه الطبيعي."
+        },
+        {
+         "line": "@media (min-width: 900px) {",
+         "explain": "على الشاشات الكبيرة (لابتوب وما فوق) بنحوّل التخطيط لنسخة بسايدبار."
+        },
+        {
+         "line": "  .app { grid-template-columns: 240px 1fr; }",
+         "explain": "عمودين: الشريط الجانبي 240 بكسل، والمحتوى بياخد الباقي."
+        },
+        {
+         "line": "  .sidebar { position: sticky; top: 0; height: 100vh; }",
+         "explain": "الشريط بيفضل ثابت وانت بتنزل (sticky) وارتفاعه ارتفاع الشاشة، فالروابط متاحة دايمًا."
+        },
+        {
+         "line": "  .content { padding: 32px; }",
+         "explain": "مسافة أكبر للمحتوى على الشاشات الكبيرة، لأن المساحة متاحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا media الكبيرة."
+        },
+        {
+         "line": "@media (prefers-reduced-motion: reduce) {",
+         "explain": "لو المستخدم طلب تقليل الحركة في نظامه."
+        },
+        {
+         "line": "  * { animation: none !important; transition: none !important; }",
+         "explain": "بنلغي كل الحركات. !important هنا مقصودة عشان تتغلب على حركات الكروت والأزرار، وهي من الحالات القليلة اللي تستحقها."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا آخر media."
+        }
+       ],
+       "expected_result": "لوحة تحكم: سايدبار بتدرج لوني (يظهر فوق المحتوى على الموبايل وعلى الجنب من 900px)، كروت إحصائيات بحركة دخول، شارات حالة ملونة، جدول بتمرير أفقي، أزرار بحركة hover، ووضع داكن تلقائي. (تم التحقق من توازن الأقواس؛ العرض الفعلي في المعاينة.)"
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "ألوان ومسافات مكتوبة في كل مكان",
+       "fix": "استخدم المتغيرات."
+      },
+      {
+       "mistake": "نسيان focus-visible",
+       "fix": "مستخدم الكيبورد لازم يشوف أنا فين."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "ضيف بادج جديد .badge.info بلون --accent-2 وكارت إحصائية رابع بتأخير حركة .18s."
+      ],
+      "starter_code": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
+      "starter_exercise": "ضيف بادج جديد .badge.info بلون --accent-2 وكارت إحصائية رابع بتأخير حركة .18s.\n\nكود البداية:\n/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}",
+      "solution": "/* TA3ALAM design system + dashboard: كل حاجة بمتغيرات وتجاوب ووضع داكن */\n:root {\n  --bg: #f5f6fb; --surface: #ffffff; --text: #1b1b2f; --muted: #6b7090;\n  --accent: #5148c8; --accent-2: #176b91; --ok: #1f9d63; --warn: #d98a00; --bad: #d63a4a;\n  --radius: 16px; --shadow: 0 6px 20px rgba(30, 30, 80, .08); --gap: 16px;\n}\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0f1226; --surface: #1a1e3a; --text: #eef0ff; --muted: #a9aed6; --shadow: 0 6px 20px rgba(0,0,0,.35); }\n}\n* { box-sizing: border-box; }\nbody { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, Tahoma, sans-serif; line-height: 1.7; }\n\n.app { display: grid; grid-template-columns: 1fr; min-height: 100vh; }\n.sidebar { background: linear-gradient(160deg, var(--accent), var(--accent-2)); color: #fff; padding: 20px; }\n.sidebar a { display: block; color: inherit; text-decoration: none; padding: 10px 12px; border-radius: 12px; transition: background .2s; }\n.sidebar a:hover, .sidebar a[aria-current=\"page\"] { background: rgba(255,255,255,.18); }\n.content { padding: 20px; }\n\n.topbar { display: flex; align-items: center; justify-content: space-between; gap: var(--gap); flex-wrap: wrap; margin-bottom: 20px; }\n.topbar h1 { font-size: clamp(1.4rem, 4vw, 2rem); margin: 0; }\n\n.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--gap); }\n.card { background: var(--surface); border-radius: var(--radius); padding: 18px; box-shadow: var(--shadow); animation: rise .4s ease both; }\n.card:nth-child(2) { animation-delay: .06s; }\n.card:nth-child(3) { animation-delay: .12s; }\n.card .value { font-size: 2rem; font-weight: 700; }\n.card .label { color: var(--muted); }\n\n.badge { display: inline-block; padding: 2px 12px; border-radius: 999px; font-size: .85rem; color: #fff; }\n.badge.ok { background: var(--ok); } .badge.warn { background: var(--warn); } .badge.bad { background: var(--bad); }\n\n.table-wrap { margin-top: 24px; overflow-x: auto; }\ntable { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: var(--radius); overflow: hidden; box-shadow: var(--shadow); }\nth, td { padding: 12px 14px; text-align: right; border-bottom: 1px solid rgba(127,127,160,.2); }\ntbody tr:hover { background: rgba(127,127,160,.1); }\n\n.btn { background: var(--accent); color: #fff; border: 0; padding: 10px 22px; border-radius: 999px; cursor: pointer; font: inherit; transition: transform .2s ease, box-shadow .2s ease; }\n.btn:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(81, 72, 200, .35); }\n.btn:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }\n\n@keyframes rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }\n\n@media (min-width: 900px) {\n  .app { grid-template-columns: 240px 1fr; }\n  .sidebar { position: sticky; top: 0; height: 100vh; }\n  .content { padding: 32px; }\n}\n@media (prefers-reduced-motion: reduce) {\n  * { animation: none !important; transition: none !important; }\n}\n.badge.info { background: var(--accent-2); }\n.card:nth-child(4) { animation-delay: .18s; }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "إيه أفضل مكان لتعريف الألوان؟",
+       "choices": [
+        "كل قاعدة لوحدها",
+        "في HTML",
+        "JavaScript فقط",
+        "متغيرات في :root"
+       ],
+       "answer_index": 3,
+       "explanation": "متغيرات."
+      },
+      {
+       "question": "الوضع الداكن التلقائي بيعتمد على؟",
+       "choices": [
+        "hover",
+        "media print",
+        "focus",
+        "prefers-color-scheme"
+       ],
+       "answer_index": 3,
+       "explanation": "تفضيل النظام."
+      },
+      {
+       "question": "ليه focus-visible؟",
+       "choices": [
+        "للحركة",
+        "للزينة",
+        "لتوضيح موضع الكيبورد",
+        "للسرعة"
+       ],
+       "answer_index": 2,
+       "explanation": "وصول."
+      },
+      {
+       "question": "الجدول الواسع على الموبايل؟",
+       "choices": [
+        "يتصغر لصفر",
+        "overflow-x: auto",
+        "float",
+        "يتخفى"
+       ],
+       "answer_index": 1,
+       "explanation": "تمرير أفقي."
+      }
+     ],
+     "summary": [
+      "نظام تصميم = متغيرات + مكونات.",
+      "التجاوب والوضع الداكن والوصول جزء من الجودة.",
+      "التفاصيل الصغيرة هي اللي بتفرق."
+     ],
+     "homework": {
+      "task": "اربط الـCSS بصفحة HTML من مشروعك السابق وانشرها.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "body",
+       "read": "بُودِي",
+       "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "from",
+       "read": "فْرُوم",
+       "meaning": "معناها: من. بتحدد مصدر الاستيراد."
+      },
+      {
+       "term": "height",
+       "read": "هَايْت",
+       "meaning": "الارتفاع."
+      },
+      {
+       "term": "label",
+       "read": "لِيبِل",
+       "meaning": "معناها: عنوان صغير لخانة الإدخال."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "none",
+       "read": "نَنْ",
+       "meaning": "معناها: مفيش قيمة (في بايثون)."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "print",
+       "read": "بْرِينْت",
+       "meaning": "معناها بالإنجليزي: يطبع. بنستخدمها علشان نعرض حاجة على الشاشة."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "style",
+       "read": "سْتَايْل",
+       "meaning": "التنسيق/الشكل."
+      },
+      {
+       "term": "System",
+       "read": "سِسْتَم",
+       "meaning": "معناها: النظام، كلاس فيه أدوات الطباعة (في C#)."
+      },
+      {
+       "term": "table",
+       "read": "تِيبِل",
+       "meaning": "معناها: جدول."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "value",
+       "read": "فَالْيُو",
+       "meaning": "معناها: قيمة."
+      },
+      {
+       "term": "var",
+       "read": "فَار",
+       "meaning": "اختصار variable، معناها: متغير."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "css_m4",
+   "title": "الوحدات والحركة والتفاعل",
+   "lessons": [
+    {
+     "id": "css_l9",
+     "title": "الوحدات: px و rem و % و vh و calc",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تفرّق بين الوحدات.",
+      "تستخدم calc صح.",
+      "تبني تخطيط مرن."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "نفس المقاس ممكن يتكتب بخمس طرق، وكل طريقة بتتصرف مختلف لما الشاشة تتغير. اختيار الوحدة الصح هو الفرق بين تصميم ثابت وتصميم مرن.",
+      "core_concept": "px وحدة ثابتة ومش بتتأثر بإعدادات المستخدم. rem بتتبع حجم خط الجذر (html) فلو المستخدم كبّر الخط في المتصفح كل حاجة تكبر معاه — ده الأفضل للنصوص. em بتتبع حجم خط الأب فتتراكم. % بتتبع الأب في العرض والطول. vh و vw نسبة من ارتفاع وعرض الشاشة (100vh = الشاشة كاملة). calc بتخلط وحدات مختلفة وتحسبها وقت العرض.",
+      "step_by_step": [
+       "استخدم rem للنصوص.",
+       "% للعروض المرنة.",
+       "vh للأقسام اللي تاخد الشاشة.",
+       "calc لما تحتاج تطرح مساحة ثابتة."
+      ],
+      "key_terms": [
+       {
+        "term": "px",
+        "meaning": "بكسل ثابت."
+       },
+       {
+        "term": "rem",
+        "meaning": "نسبة من حجم خط الجذر."
+       },
+       {
+        "term": "em",
+        "meaning": "نسبة من حجم خط الأب."
+       },
+       {
+        "term": "%",
+        "meaning": "نسبة من حجم الأب."
+       },
+       {
+        "term": "vh / vw",
+        "meaning": "نسبة من ارتفاع/عرض الشاشة."
+       },
+       {
+        "term": "calc",
+        "meaning": "حساب بين وحدات مختلفة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "نفس المقاس بوحدات مختلفة",
+       "language": "CSS",
+       "code": ".box-px { width: 200px; font-size: 16px; }\n.box-rem { width: 12.5rem; font-size: 1rem; }\n.box-pct { width: 50%; font-size: 1rem; }",
+       "walkthrough": [
+        {
+         "line": ".box-px { width: 200px; font-size: 16px; }",
+         "explain": "أول صندوق: عرض ثابت 200 بكسل وخط 16 بكسل. الثابت هنا معناه إنه مش بيتأثر بحجم الشاشة ولا بإعدادات خط المستخدم."
+        },
+        {
+         "line": ".box-rem { width: 12.5rem; font-size: 1rem; }",
+         "explain": "نفس المقاس بالـrem: 12.5rem = 12.5 × 16 = 200 بكسل، والخط 1rem = 16. أول ما المستخدم يكبّر خط المتصفح، الصندوق ده كله يكبر معاه."
+        },
+        {
+         "line": ".box-pct { width: 50%; font-size: 1rem; }",
+         "explain": "الصندوق التالت عرضه 50% من عرض الأب، فلو الشاشة صغرت هو يصغر. ده التصميم المرن."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "ارتفاع الشاشة و calc",
+       "language": "CSS",
+       "code": ".hero { height: 100vh; padding: 2rem; }\n.with-header { height: calc(100vh - 64px); }\n.half { width: calc(50% - 1rem); }",
+       "walkthrough": [
+        {
+         "line": ".hero { height: 100vh; padding: 2rem; }",
+         "explain": "القسم الرئيسي ارتفاعه 100vh يعني ارتفاع الشاشة كلها، والحشو الداخلي 2rem (32 بكسل) مريح للعين."
+        },
+        {
+         "line": ".with-header { height: calc(100vh - 64px); }",
+         "explain": "قسم تحت هيدر ثابت: calc بتحسب ارتفاع الشاشة ناقص 64 بكسل (ارتفاع الهيدر)، فالنتيجة مفيش سكرول زيادة ولا فراغ."
+        },
+        {
+         "line": ".half { width: calc(50% - 1rem); }",
+         "explain": "نص العرض ناقص مسافة: calc(50% - 1rem) معناها نص المساحة المتاحة بعد ما تشيل 16 بكسل، فالعنصرين يجوا جنب بعض بمسافة من غير ما يكسروا السطر."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "rem مع حجم خط الجذر",
+       "language": "CSS",
+       "code": "html { font-size: 16px; }\n.card { padding: 1.5rem; }\n.card h2 { font-size: 1.5rem; }\n.small { font-size: 0.875rem; }",
+       "walkthrough": [
+        {
+         "line": "html { font-size: 16px; }",
+         "explain": "حجم خط الجذر 16 بكسل. كل rem في الصفحة بتتحسب من الرقم ده، فتغييره بيغيّر كل الصفحة."
+        },
+        {
+         "line": ".card { padding: 1.5rem; }",
+         "explain": "حشو الكارت 1.5rem = 24 بكسل. لو المستخدم كبّر الخط، الحشو يكبر معاه فيفضل التناسب."
+        },
+        {
+         "line": ".card h2 { font-size: 1.5rem; }",
+         "explain": "عنوان الكارت 1.5rem يعني أكبر من النص العادي بمرة ونص، فالتدرج واضح."
+        },
+        {
+         "line": ".small { font-size: 0.875rem; }",
+         "explain": "نص صغير 0.875rem = 14 بكسل، مناسب للتلميحات والملاحظات الصغيرة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام px لكل حاجة",
+       "fix": "التصميم مش بيتفاعل مع إعدادات المستخدم ولا الشاشات."
+      },
+      {
+       "mistake": "em متداخل بدون حساب",
+       "fix": "الحجم بيتراكم جوه بعضه فيطلع أكبر من المتوقع."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل تخطيط صفحة: هيدر بارتفاع ثابت 64px، وقسم رئيسي بياخد باقي الشاشة، بخط 1rem."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل تخطيط صفحة: هيدر بارتفاع ثابت 64px، وقسم رئيسي بياخد باقي الشاشة، بخط 1rem.\n\nكود البداية:\n",
+      "solution": ".header { height: 64px; }\n.main { min-height: calc(100vh - 64px); font-size: 1rem; }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "أنسب وحدة للنصوص؟",
+       "choices": [
+        "%",
+        "px",
+        "rem",
+        "vh"
+       ],
+       "answer_index": 2,
+       "explanation": "rem."
+      },
+      {
+       "question": "100vh معناها؟",
+       "choices": [
+        "100 بكسل",
+        "عرض الشاشة",
+        "حجم الخط",
+        "ارتفاع الشاشة كامل"
+       ],
+       "answer_index": 3,
+       "explanation": "ارتفاع الشاشة."
+      },
+      {
+       "question": "calc بتفيد في؟",
+       "choices": [
+        "تغيير اللون",
+        "الخط",
+        "الحركة",
+        "حساب وحدات مختلفة"
+       ],
+       "answer_index": 3,
+       "explanation": "خلط الوحدات."
+      },
+      {
+       "question": "em بتتبع إيه؟",
+       "choices": [
+        "حجم خط الأب",
+        "الشاشة",
+        "الجذر",
+        "العرض"
+       ],
+       "answer_index": 0,
+       "explanation": "حجم خط الأب."
+      }
+     ],
+     "summary": [
+      "rem للنصوص، % للعروض، vh للأقسام الكاملة.",
+      "calc بتحل مشاكل المساحات الثابتة.",
+      "px للحدود والتفاصيل الدقيقة بس."
+     ],
+     "homework": {
+      "task": "حوّل صفحة قديمة كلها px إلى rem و % و vh، واكتب قبل وبعد في تعليق، وجرب تكبير الخط في المتصفح.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "height",
+       "read": "هَايْت",
+       "meaning": "الارتفاع."
+      },
+      {
+       "term": "main",
+       "read": "مِين",
+       "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      },
+      {
+       "term": "with",
+       "read": "وِذ",
+       "meaning": "معناها: مع. بتفتح حاجة وتقفلها لوحدها (في بايثون)."
+      }
+     ]
+    },
+    {
+     "id": "css_l10",
+     "title": "الحركة: transition و transform و animation",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم transition و transform.",
+      "تعمل حركة متكررة.",
+      "تعرف الحركة السريعة الأداء."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "الحركة مش زينة: هي اللي بتقول للمستخدم إيه اللي اتغير. حركة سريعة ومدروسة بتخلي التطبيق يبان احترافي، وحركة زيادة بتخليه بطيء ومزعج.",
+      "core_concept": "transition بتعمل انتقال ناعم بين قيمتين لما يحصل تغيير (زي hover)، وبتاخد الخاصية والمدة والمنحنى والتأخير. transform بتحرك أو تكبّر أو تدوّر العنصر بدون ما تأثر على مكانه في التخطيط. animation مع @keyframes بتعمل حركة متعددة المراحل وتتكرر. استخدم transform و opacity لأنهم أسرع في الأداء من تغيير width أو top.",
+      "step_by_step": [
+       "حدد الخاصية اللي هتتغير.",
+       "حط transition على العنصر.",
+       "استخدم transform للحركة.",
+       "عرّف @keyframes للحركات المتكررة."
+      ],
+      "key_terms": [
+       {
+        "term": "transition",
+        "meaning": "انتقال ناعم بين قيمتين."
+       },
+       {
+        "term": "transform",
+        "meaning": "تحريك/تكبير/تدوير العنصر."
+       },
+       {
+        "term": "animation",
+        "meaning": "حركة متعددة المراحل."
+       },
+       {
+        "term": "@keyframes",
+        "meaning": "تعريف مراحل الحركة."
+       },
+       {
+        "term": "ease-in-out",
+        "meaning": "منحنى سرعة ناعم في الطرفين."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "transition على hover",
+       "language": "CSS",
+       "code": ".btn { background: #4f46e5; transition: background 0.2s ease-in-out; }\n.btn:hover { background: #3730a3; }",
+       "walkthrough": [
+        {
+         "line": ".btn { background: #4f46e5; transition: background 0.2s ease-in-out; }",
+         "explain": "الزرار: خلفية بنفسجي، وtransition على خاصية الخلفية بس في 0.2 ثانية بمنحنى ease-in-out (يبدأ وينتهي بنعومة)."
+        },
+        {
+         "line": ".btn:hover { background: #3730a3; }",
+         "explain": "عند وقوف الماوس، الخلفية تبقى أغمق. لأن فيه transition، التغيير بيمشي ناعم مش فجأة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "transform للبطاقة",
+       "language": "CSS",
+       "code": ".card { transition: transform 0.25s ease, box-shadow 0.25s ease; }\n.card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 12px 24px rgba(0,0,0,.18); }",
+       "walkthrough": [
+        {
+         "line": ".card { transition: transform 0.25s ease, box-shadow 0.25s ease; }",
+         "explain": "الكارت بيتحرك ويظهر ظل، والانتقال محدد لـtransform وظل الصندوق في ربع ثانية."
+        },
+        {
+         "line": ".card:hover { transform: translateY(-6px) scale(1.02); box-shadow: 0 12px 24px rgba(0,0,0,.18); }",
+         "explain": "عند المرور: translateY(-6px) يرفعه 6 بكسل و scale(1.02) يكبّره 2%، والظل يبقى أقوى، فيبان كأنه طلع من الصفحة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "حركة متكررة بـ keyframes",
+       "language": "CSS",
+       "code": "@keyframes pulse {\n  from { opacity: 1; transform: scale(1); }\n  to { opacity: 0.6; transform: scale(1.08); }\n}\n.dot { animation: pulse 1.2s ease-in-out infinite alternate; }",
+       "walkthrough": [
+        {
+         "line": "@keyframes pulse {",
+         "explain": "بنعرّف حركة اسمها pulse، والحركة بتوصف حالتين: البداية والنهاية."
+        },
+        {
+         "line": "  from { opacity: 1; transform: scale(1); }",
+         "explain": "حالة البداية: واضح تمامًا وحجمه عادي."
+        },
+        {
+         "line": "  to { opacity: 0.6; transform: scale(1.08); }",
+         "explain": "حالة النهاية: الشفافية 0.6 والحجم أكبر 8%، فيبان كأنه بينبض."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا تعريف الحركة."
+        },
+        {
+         "line": ".dot { animation: pulse 1.2s ease-in-out infinite alternate; }",
+         "explain": "المؤشر بيستخدم الحركة دي في 1.2 ثانية، بنعومة، وبلا نهاية، وalternate معناه يمشي ذهاب وعودة بدل ما يرجع فجأة للبداية."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "تحريك width و top",
+       "fix": "أبطأ بكتير من transform. حرك بـ transform."
+      },
+      {
+       "mistake": "مدة طويلة جدًا",
+       "fix": "أي حركة فوق 400ms بتحس إن التطبيق بطيء."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل زرار بيتحرك لفوق 4 بكسل ويكبّر شوية عند المرور عليه، في 200 ملي ثانية."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل زرار بيتحرك لفوق 4 بكسل ويكبّر شوية عند المرور عليه، في 200 ملي ثانية.\n\nكود البداية:\n",
+      "solution": ".btn { transition: transform 0.2s ease; }\n.btn:hover { transform: translateY(-4px) scale(1.03); }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "transition بتعمل إيه؟",
+       "choices": [
+        "انتقال ناعم بين قيمتين",
+        "تحذف العنصر",
+        "تكبر الخط",
+        "تغيّر التخطيط"
+       ],
+       "answer_index": 0,
+       "explanation": "انتقال ناعم."
+      },
+      {
+       "question": "أسرع خاصية للحركة؟",
+       "choices": [
+        "top",
+        "transform",
+        "width",
+        "margin"
+       ],
+       "answer_index": 1,
+       "explanation": "transform."
+      },
+      {
+       "question": "animation محتاجة إيه؟",
+       "choices": [
+        "float",
+        "flex",
+        "grid",
+        "@keyframes"
+       ],
+       "answer_index": 3,
+       "explanation": "keyframes."
+      },
+      {
+       "question": "أحسن مدة لحركة زرار؟",
+       "choices": [
+        "5 ثواني",
+        "200 مللي",
+        "بدون مدة",
+        "2 ثانية"
+       ],
+       "answer_index": 1,
+       "explanation": "حوالي 200ms."
+      }
+     ],
+     "summary": [
+      "transition للتغييرات البسيطة.",
+      "transform أسرع من تغيير المقاسات.",
+      "animation + @keyframes للحركات المتكررة."
+     ],
+     "homework": {
+      "task": "اعمل مؤشر تحميل (spinner) بـ @keyframes، وحدد المدة والمنحنى، واشرح كل سطر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "float",
+       "read": "فْلُوت",
+       "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+      },
+      {
+       "term": "from",
+       "read": "فْرُوم",
+       "meaning": "معناها: من. بتحدد مصدر الاستيراد."
+      },
+      {
+       "term": "in",
+       "read": "إِن",
+       "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "out",
+       "read": "آوْت",
+       "meaning": "معناها: بره. بترجع قيمة زيادة من الدالة (في C#)."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    },
+    {
+     "id": "css_l11",
+     "title": "الحالات: hover و focus و active وغيرها",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم حالات CSS.",
+      "تحافظ على حلقة تركيز واضحة.",
+      "تعرف حدود hover."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "الصفحة مش صورة ثابتة: المستخدم بيقف بالماوس، يضغط، يكتب، ويستخدم الكيبورد. الحالات دي بتخلي العنصر يوضّح إنه متفاعل، وإنه مقفول، وإنه عليه التركيز.",
+      "core_concept": ":hover لما الماوس فوق العنصر، :focus لما ياخد التركيز، :focus-visible لما التركيز يبان للمستخدم بالكيبورد بس، :active وقت الضغط، :disabled للعناصر المقفولة، و :checked للـ checkbox. :focus لازم يبقى ظاهر وواضح — ده شرط أساسي لإمكانية الوصول.",
+      "step_by_step": [
+       "حط الحالة بعد القاعدة الأساسية.",
+       "جرّب hover و focus.",
+       "خلي حلقة التركيز واضحة.",
+       "ماتشيلش outline بدون بديل."
+      ],
+      "key_terms": [
+       {
+        "term": ":hover",
+        "meaning": "لما الماوس فوق العنصر."
+       },
+       {
+        "term": ":focus",
+        "meaning": "لما العنصر ياخد التركيز."
+       },
+       {
+        "term": ":focus-visible",
+        "meaning": "تركيز ظاهر للكيبورد."
+       },
+       {
+        "term": ":active",
+        "meaning": "وقت الضغط."
+       },
+       {
+        "term": ":disabled",
+        "meaning": "عنصر مقفول."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "حالات الزرار",
+       "language": "CSS",
+       "code": ".btn { background: #4f46e5; color: #fff; }\n.btn:hover { background: #4338ca; }\n.btn:active { transform: translateY(1px); }\n.btn:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }\n.btn:disabled { opacity: 0.5; cursor: not-allowed; }",
+       "walkthrough": [
+        {
+         "line": ".btn { background: #4f46e5; color: #fff; }",
+         "explain": "الزرار الأساسي: خلفية بنفسجي ونص أبيض. ده الشكل الافتراضي."
+        },
+        {
+         "line": ".btn:hover { background: #4338ca; }",
+         "explain": "عند المرور بالماوس: خلفية أغمق درجة، فيبان إنه قابل للضغط."
+        },
+        {
+         "line": ".btn:active { transform: translateY(1px); }",
+         "explain": "وقت الضغط: ينزل بكسل واحد، فيدي إحساس فيزيائي إنك دُست عليه."
+        },
+        {
+         "line": ".btn:focus-visible { outline: 3px solid #a5b4fc; outline-offset: 2px; }",
+         "explain": "عند التركيز بالكيبورد: حلقة واضحة 3 بكسل بلون فاتح وبمسافة 2 بكسل، فيعرف المستخدم هو واقف فين بالظبط."
+        },
+        {
+         "line": ".btn:disabled { opacity: 0.5; cursor: not-allowed; }",
+         "explain": "لو الزرار مقفول: شفافية 0.5 ومؤشر not-allowed، فمحدش يحاول يدوس."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "حالة الحقل والخطأ",
+       "language": "CSS",
+       "code": "input { border: 1px solid #cbd5e1; }\ninput:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.2); }\ninput:disabled { background: #f1f5f9; }",
+       "walkthrough": [
+        {
+         "line": "input { border: 1px solid #cbd5e1; }",
+         "explain": "الحقل الافتراضي بحد رمادي رفيع."
+        },
+        {
+         "line": "input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,.2); }",
+         "explain": "عند التركيز: الحد يبقى بنفسجي وفيه ظل خارجي خفيف، فيبان الحقل النشط."
+        },
+        {
+         "line": "input:disabled { background: #f1f5f9; }",
+         "explain": "الحقل المقفول: خلفية رمادية فاتحة، فبيبان إنه مش للكتابة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "checkbox مخصص بـ checked",
+       "language": "CSS",
+       "code": "input[type=\"checkbox\"] { accent-color: #4f46e5; }\ninput[type=\"checkbox\"]:checked + label { font-weight: 700; }",
+       "walkthrough": [
+        {
+         "line": "input[type=\"checkbox\"] { accent-color: #4f46e5; }",
+         "explain": "accent-color بيخلي علامة الصح نفسها بلون الهوية بدل الأزرق الافتراضي."
+        },
+        {
+         "line": "input[type=\"checkbox\"]:checked + label { font-weight: 700; }",
+         "explain": "لما تتعلّم، النص اللي جنبه يبقى عريض — باستخدام + لاختيار العنصر اللي بعد الـcheckbox مباشرة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "إزالة outline",
+       "fix": "بيخلي الكيبورد مستحيل استخدامه. استبدله بحلقة واضحة."
+      },
+      {
+       "mistake": "الاعتماد على hover بس",
+       "fix": "الموبايل مفيهوش hover، فلازم الحالات تشتغل باللمس والتركيز كمان."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل رابط بلون عادي، ولون مختلف عند hover، وحلقة تركيز واضحة عند الكيبورد."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل رابط بلون عادي، ولون مختلف عند hover، وحلقة تركيز واضحة عند الكيبورد.\n\nكود البداية:\n",
+      "solution": "a { color: #1d4ed8; }\na:hover { color: #1e40af; text-decoration: underline; }\na:focus-visible { outline: 3px solid #93c5fd; outline-offset: 2px; }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": ":focus معناها؟",
+       "choices": [
+        "العنصر مخفي",
+        "الماوس فوق",
+        "العنصر واخد تركيز",
+        "العنصر مقفول"
+       ],
+       "answer_index": 2,
+       "explanation": "تركيز."
+      },
+      {
+       "question": "ليه مانشيلش outline؟",
+       "choices": [
+        "مش مهم",
+        "عشان إمكانية الوصول",
+        "عشان السرعة",
+        "عشان اللون"
+       ],
+       "answer_index": 1,
+       "explanation": "الوصول بالكيبورد."
+      },
+      {
+       "question": ":disabled بتعمل إيه؟",
+       "choices": [
+        "تكبر",
+        "تخفي",
+        "تحرك",
+        "تظهر إن العنصر مقفول"
+       ],
+       "answer_index": 3,
+       "explanation": "عنصر مقفول."
+      },
+      {
+       "question": "hover مش كفاية ليه؟",
+       "choices": [
+        "بطيء",
+        "مش مدعوم",
+        "بيغيّر اللون",
+        "الموبايل مفيهوش ماوس"
+       ],
+       "answer_index": 3,
+       "explanation": "اللمس."
+      }
+     ],
+     "summary": [
+      "الحالات بتوضّح التفاعل.",
+      ":focus-visible ضرورية للكيبورد.",
+      "الموبايل محتاج بديل لـ hover."
+     ],
+     "homework": {
+      "task": "اعمل فورم فيه 3 حقول: واحد عادي، واحد عليه خطأ، وواحد مقفول، واعمل حالة تركيز واضحة للكل.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "input",
+       "read": "إِنْبُوت",
+       "meaning": "معناها: إدخال، خانة يكتب فيها المستخدم."
+      },
+      {
+       "term": "label",
+       "read": "لِيبِل",
+       "meaning": "معناها: عنوان صغير لخانة الإدخال."
+      },
+      {
+       "term": "not",
+       "read": "نُوت",
+       "meaning": "معناها: مش/نفي."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "type",
+       "read": "تَايْب",
+       "meaning": "معناها: نوع."
+      }
+     ]
+    },
+    {
+     "id": "css_l12",
+     "title": "العناصر الزائفة ::before و ::after",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم العناصر الزائفة.",
+      "تعمل شارات وأيقونات CSS.",
+      "تحافظ على إمكانية الوصول."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "محتاج تضيف أيقونة أو خط فاصل أو علامة من غير ما تزوّد عنصر HTML؟ العناصر الزائفة بتعملهالك من غير ما تلوّث الصفحة بعناصر زيادة.",
+      "core_concept": "::before و ::after بيضيفوا محتوى قبل أو بعد محتوى العنصر، ولازم يكون لهم content (حتى content: ''). بيرثوا ستايل العنصر، وبيتصرفوا كعنصر inline افتراضيًا. ::first-line و ::selection بيستهدفوا أجزاء من النص. الأداة دي أساس أيقونات CSS والشارات والفواصل الزخرفية.",
+      "step_by_step": [
+       "حدد العنصر.",
+       "ضيف ::before مع content.",
+       "حدد position والحجم.",
+       "اختبر إنه مش بيأثر على القراءة."
+      ],
+      "key_terms": [
+       {
+        "term": "::before",
+        "meaning": "محتوى قبل العنصر."
+       },
+       {
+        "term": "::after",
+        "meaning": "محتوى بعد العنصر."
+       },
+       {
+        "term": "content",
+        "meaning": "النص أو الرمز اللي بيتضاف."
+       },
+       {
+        "term": "::selection",
+        "meaning": "النص المحدد."
+       },
+       {
+        "term": "::first-line",
+        "meaning": "أول سطر من النص."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "شارة إشعار",
+       "language": "CSS",
+       "code": ".bell { position: relative; }\n.bell::after {\n  content: \"3\";\n  position: absolute;\n  top: -6px; right: -6px;\n  background: #ef4444; color: #fff;\n  border-radius: 999px; padding: 0 6px; font-size: 12px;\n}",
+       "walkthrough": [
+        {
+         "line": ".bell { position: relative; }",
+         "explain": "الجرس لازم يبقى مرجع للشارة، فخليناه position: relative."
+        },
+        {
+         "line": ".bell::after {",
+         "explain": "بنضيف الشارة كعنصر زائف بعد الجرس، ومحتاجه content وإلا مش هتظهر."
+        },
+        {
+         "line": "  content: \"3\";",
+         "explain": "الرقم 3 هو نص الشارة. ده مثال توضيحي، وفي الحقيقة الرقم ييجي من الكود."
+        },
+        {
+         "line": "  position: absolute;",
+         "explain": "absolute معناها الشارة خرجت من التخطيط وبتتموضع نسبة للجرس (الأب اللي عنده relative)."
+        },
+        {
+         "line": "  top: -6px; right: -6px;",
+         "explain": "أعلى وأيمن 6 بكسل سالبة، يعني الشارة طلعت برة حدود الجرس شوية، وده شكل الإشعار المعروف."
+        },
+        {
+         "line": "  background: #ef4444; color: #fff;",
+         "explain": "خلفية حمراء ونص أبيض عشان الإشعار يلفت النظر."
+        },
+        {
+         "line": "  border-radius: 999px; padding: 0 6px; font-size: 12px;",
+         "explain": "استدارة كبيرة (999px بتعمل شكل كبسولة) وحشو صغير وخط 12 بكسل للرقم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا قاعدة الشارة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "أيقونة من رمز نصي",
+       "language": "CSS",
+       "code": ".done::before { content: \"✔\"; color: #16a34a; margin-inline-end: 6px; }\n.warn::before { content: \"⚠\"; color: #f59e0b; margin-inline-end: 6px; }",
+       "walkthrough": [
+        {
+         "line": ".done::before { content: \"✔\"; color: #16a34a; margin-inline-end: 6px; }",
+         "explain": "علامة صح خضراء قبل النص مع مسافة 6 بكسل. استخدمنا margin-inline-end عشان تشتغل صح مع الاتجاه العربي والانجليزي."
+        },
+        {
+         "line": ".warn::before { content: \"⚠\"; color: #f59e0b; margin-inline-end: 6px; }",
+         "explain": "علامة تحذير برتقالي بنفس الفكرة، وفرق اللون بيوصّل المعنى."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "تحديد النص وأول سطر",
+       "language": "CSS",
+       "code": "p::first-line { font-weight: 700; }\n::selection { background: #c7d2fe; color: #1e1b4b; }",
+       "walkthrough": [
+        {
+         "line": "p::first-line { font-weight: 700; }",
+         "explain": "أول سطر من الفقرة يبقى عريض — مفيد في المقالات كبداية جذابة."
+        },
+        {
+         "line": "::selection { background: #c7d2fe; color: #1e1b4b; }",
+         "explain": "لون التحديد لما المستخدم يحدد نص بنفسه، بدل الأزرق الافتراضي."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "نسيان content",
+       "fix": "العنصر الزائف مش هيظهر خالص."
+      },
+      {
+       "mistake": "استخدام ::before لنص مهم للقارئ",
+       "fix": "قارئات الشاشة ممكن ماتقراهوش. النص المهم يبقى في HTML."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل فاصل زخرفي بين قسمين باستخدام ::before مع خط أفقي، وحدد لونه وسماكته."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل فاصل زخرفي بين قسمين باستخدام ::before مع خط أفقي، وحدد لونه وسماكته.\n\nكود البداية:\n",
+      "solution": ".section + .section::before {\n  content: \"\";\n  display: block;\n  height: 2px; background: #e2e8f0; margin: 24px 0;\n}",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "::before محتاج إيه؟",
+       "choices": [
+        "grid",
+        "color",
+        "content",
+        "width"
+       ],
+       "answer_index": 2,
+       "explanation": "content."
+      },
+      {
+       "question": "::after بيضيف المحتوى فين؟",
+       "choices": [
+        "قبل",
+        "بعد",
+        "جوه الأب",
+        "فوق"
+       ],
+       "answer_index": 1,
+       "explanation": "بعد العنصر."
+      },
+      {
+       "question": "::selection بتستهدف إيه؟",
+       "choices": [
+        "أول سطر",
+        "النص المحدد",
+        "الصورة",
+        "الرابط"
+       ],
+       "answer_index": 1,
+       "explanation": "التحديد."
+      },
+      {
+       "question": "ليه مانحطش نص مهم في ::before؟",
+       "choices": [
+        "بطيء",
+        "قارئات الشاشة ممكن تتجاهله",
+        "مش مدعوم",
+        "بيغيّر اللون"
+       ],
+       "answer_index": 1,
+       "explanation": "إمكانية الوصول."
+      }
+     ],
+     "summary": [
+      "::before/::after للإضافة بدون HTML زيادة.",
+      "content شرط الظهور.",
+      "النص المهم يبقى في HTML."
+     ],
+     "homework": {
+      "task": "اعمل قائمة مهام فيها علامة ✔ للعناصر المكتملة بـ ::before، وتأكد إن القارئ الصوتي لسه بيقرا النص.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "height",
+       "read": "هَايْت",
+       "meaning": "الارتفاع."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "css_m5",
+   "title": "التموضع والتصميم البصري",
+   "lessons": [
+    {
+     "id": "css_l13",
+     "title": "التمركز: position و z-index",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم position صح.",
+      "تتحكم في الطبقات.",
+      "تعمل شارات ومودالات."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "عايز عنصر يفضل فوق الصفحة وانت بتعمل سكرول، أو عنصر صغير في ركن الكارت؟ ده شغل position. وفهمه غلط بيعمل تخطيطات مكسورة.",
+      "core_concept": "static هو الوضع العادي. relative بيزحزح العنصر من مكانه وبيبقى مرجع للأبناء. absolute بيتشال من التخطيط ويتموضع بالنسبة لأقرب أب عنده position غير static. fixed بيتموضع بالنسبة للشاشة ويفضل ثابت مع السكرول. sticky بيتصرف عادي لحد ما توصل لنقطة معينة فيثبت. z-index بيرتب الطبقات — بس بيشتغل بس على العناصر اللي position مش static (أو flex/grid children).",
+      "step_by_step": [
+       "حدد العنصر اللي عايز تحرّكه.",
+       "خلي الأب position: relative.",
+       "حط الابن absolute مع top/right.",
+       "استخدم z-index لو فيه تراكب."
+      ],
+      "key_terms": [
+       {
+        "term": "position",
+        "meaning": "طريقة تموضع العنصر."
+       },
+       {
+        "term": "absolute",
+        "meaning": "خارج التخطيط، نسبة للأب."
+       },
+       {
+        "term": "fixed",
+        "meaning": "ثابت على الشاشة."
+       },
+       {
+        "term": "sticky",
+        "meaning": "يثبت عند نقطة."
+       },
+       {
+        "term": "z-index",
+        "meaning": "ترتيب الطبقات."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "شارة في ركن الكارت",
+       "language": "CSS",
+       "code": ".card { position: relative; padding: 16px; }\n.badge { position: absolute; top: 8px; right: 8px; background: #16a34a; color: #fff; }",
+       "walkthrough": [
+        {
+         "line": ".card { position: relative; padding: 16px; }",
+         "explain": "الكارت مرجع للابن: relative بيخلي أي عنصر absolute جواه يتموضع بالنسبة له مش بالنسبة للصفحة."
+        },
+        {
+         "line": ".badge { position: absolute; top: 8px; right: 8px; background: #16a34a; color: #fff; }",
+         "explain": "الشارة خرجت من التخطيط (مش واخدة مساحة) وثبتناها 8 بكسل من أعلى ويمين الكارت، بخلفية خضراء ونص أبيض."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "هيدر ثابت مع السكرول",
+       "language": "CSS",
+       "code": ".topbar { position: sticky; top: 0; z-index: 10; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.08); }",
+       "walkthrough": [
+        {
+         "line": ".topbar { position: sticky; top: 0; z-index: 10; background: #fff; box-shadow: 0 2px 6px rgba(0,0,0,.08); }",
+         "explain": "الهيدر sticky: بيتصرف عادي في مكانه، وأول ما السكرول يوصله بيثبت فوق (top: 0). z-index عالي عشان يعدّي فوق المحتوى، وظل خفيف عشان يفصل عن الصفحة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "طبقات فوق بعضها",
+       "language": "CSS",
+       "code": ".overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; }\n.modal { position: fixed; inset: 20% 10%; background: #fff; z-index: 101; }",
+       "walkthrough": [
+        {
+         "line": ".overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 100; }",
+         "explain": "طبقة معتمة تغطي الشاشة كلها (fixed + inset: 0 معناها صفر من كل الاتجاهات)، بخلفية سوداء شفافة 50%."
+        },
+        {
+         "line": ".modal { position: fixed; inset: 20% 10%; background: #fff; z-index: 101; }",
+         "explain": "نافذة المودال فوقها بـz-index أكبر، ثابتة في الشاشة، ومساحتها من 20% فوق لـ10% من الجناب."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "absolute بدون أب relative",
+       "fix": "العنصر بيطير لأقرب أب أو للصفحة، وده مصدر أغلب مشاكل التموضع."
+      },
+      {
+       "mistake": "z-index عالي جدًا لكل حاجة",
+       "fix": "بيخلي ترتيب الطبقات فوضى. استخدم قيم منظمة."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل صورة منتج عليها شارة خصم في الركن العلوي الأيمن."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل صورة منتج عليها شارة خصم في الركن العلوي الأيمن.\n\nكود البداية:\n",
+      "solution": ".product { position: relative; }\n.discount { position: absolute; top: 10px; right: 10px; background: #dc2626; color: #fff; padding: 4px 8px; border-radius: 6px; }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "absolute بيتموضع بالنسبة لمين؟",
+       "choices": [
+        "الشاشة",
+        "الجسم",
+        "الصفحة دايمًا",
+        "أقرب أب غير static"
+       ],
+       "answer_index": 3,
+       "explanation": "أقرب أب غير static."
+      },
+      {
+       "question": "fixed بيفضل ثابت مع إيه؟",
+       "choices": [
+        "السكرول",
+        "الماوس",
+        "اللمس",
+        "الخط"
+       ],
+       "answer_index": 0,
+       "explanation": "السكرول."
+      },
+      {
+       "question": "sticky بيعمل إيه؟",
+       "choices": [
+        "يختفي",
+        "يكبر",
+        "يثبت عند نقطة",
+        "يدور"
+       ],
+       "answer_index": 2,
+       "explanation": "يثبت."
+      },
+      {
+       "question": "z-index بيشتغل على position إيه؟",
+       "choices": [
+        "كل حاجة",
+        "مفيش",
+        "غير static",
+        "static"
+       ],
+       "answer_index": 2,
+       "explanation": "غير static."
+      }
+     ],
+     "summary": [
+      "relative بيبقى مرجع للأبناء.",
+      "absolute للعناصر الصغيرة جوه حاوية.",
+      "sticky للهيدر والقوائم."
+     ],
+     "homework": {
+      "task": "اعمل مودال (نافذة) فوق طبقة معتمة، واشرح كل خاصية استخدمتها في التموضع.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "index",
+       "read": "إِنْدِكْس",
+       "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "static",
+       "read": "سْتَاتِك",
+       "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      }
+     ]
+    },
+    {
+     "id": "css_l14",
+     "title": "التدرجات والظلال والأشكال",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تستخدم التدرجات.",
+      "تعمل ظلال ناعمة.",
+      "تصمم أشكال بسيطة."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "شوية تفاصيل صغيرة بتفرق كتير: تدرج لوني في الهيدر، ظل ناعم تحت الكارت، وزوايا مدورة صح. دي الحاجات اللي بتخلي التصميم يبان معمول بعناية.",
+      "core_concept": "linear-gradient بيعمل تدرج في اتجاه، radial-gradient من المركز للخارج. box-shadow بياخد الإزاحة الأفقية والرأسية والتمويه والانتشار واللون، وممكن يكون متعدد بفواصل. border-radius بيدوّر الزوايا، ولو حطيت قيمة كبيرة بتعمل دايرة. filter بيعدّل الصورة (blur، grayscale، brightness)، و clip-path بيقص العنصر بشكل مخصص.",
+      "step_by_step": [
+       "اختار اللونين للتدرج.",
+       "حدد الظل بخفة.",
+       "استخدم نصف قطر مناسب.",
+       "اختبر الشكل على أحجام مختلفة."
+      ],
+      "key_terms": [
+       {
+        "term": "linear-gradient",
+        "meaning": "تدرج لوني في اتجاه."
+       },
+       {
+        "term": "box-shadow",
+        "meaning": "ظل حول العنصر."
+       },
+       {
+        "term": "border-radius",
+        "meaning": "تدوير الزوايا."
+       },
+       {
+        "term": "filter",
+        "meaning": "تعديل بصري زي blur."
+       },
+       {
+        "term": "clip-path",
+        "meaning": "قص العنصر بشكل."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "تدرج في الهيدر",
+       "language": "CSS",
+       "code": ".hero {\n  background: linear-gradient(135deg, #4f46e5, #06b6d4);\n  color: #fff; padding: 32px; border-radius: 16px;\n}",
+       "walkthrough": [
+        {
+         "line": ".hero {",
+         "explain": "بنبدأ قاعدة القسم الرئيسي."
+        },
+        {
+         "line": "  background: linear-gradient(135deg, #4f46e5, #06b6d4);",
+         "explain": "تدرج خطي بزاوية 135 درجة من بنفسجي لفيروزي — الزاوية دي بتخلي التدرج يمشي من أعلى الشمال لأسفل اليمين."
+        },
+        {
+         "line": "  color: #fff; padding: 32px; border-radius: 16px;",
+         "explain": "نص أبيض وحشو 32 بكسل واستدارة 16 بكسل عشان يبقى بلوك ناعم."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا القاعدة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "ظل ناعم على الكارت",
+       "language": "CSS",
+       "code": ".card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.10); }",
+       "walkthrough": [
+        {
+         "line": ".card { background: #fff; border-radius: 12px; box-shadow: 0 1px 2px rgba(0,0,0,.06), 0 8px 24px rgba(0,0,0,.10); }",
+         "explain": "الكارت أبيض، استدارة 12 بكسل، وظل مزدوج: ظل قريب خفيف جدًا وظل بعيد أكبر — الظل المزدوج بيدي إحساس بالعمق أنضف من ظل واحد قوي."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "دايرة وصورة معدّلة",
+       "language": "CSS",
+       "code": ".avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }\n.avatar.dim { filter: grayscale(1) brightness(0.9); }",
+       "walkthrough": [
+        {
+         "line": ".avatar { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; }",
+         "explain": "الأفاتار 64 بكسل ومدوّر بالكامل بـborder-radius: 50%، وobject-fit: cover بيخلي الصورة تتقص من غير ما تتشوه."
+        },
+        {
+         "line": ".avatar.dim { filter: grayscale(1) brightness(0.9); }",
+         "explain": "نسخة معدّلة: grayscale بيشيل الألوان وbrightness بيقلل السطوع، ومناسب للصور غير المتاحة أو الحسابات المقفولة."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "ظلال قوية جدًا",
+       "fix": "الظل الشديد بيبني إحساس بالقدم. خليه ناعم."
+      },
+      {
+       "mistake": "تدرج بين لونين متشابهين جدًا",
+       "fix": "الفرق بيبان باهت. اختار لونين فيهم تباين."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "اعمل كارت بزوايا مدورة 12px وظل ناعم وتدرج في شريطه العلوي."
+      ],
+      "starter_code": "",
+      "starter_exercise": "اعمل كارت بزوايا مدورة 12px وظل ناعم وتدرج في شريطه العلوي.\n\nكود البداية:\n",
+      "solution": ".card { border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.08); overflow: hidden; }\n.card-top { height: 6px; background: linear-gradient(90deg, #4f46e5, #06b6d4); }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "linear-gradient بيعمل إيه؟",
+       "choices": [
+        "قص",
+        "تدوير",
+        "تدرج لوني",
+        "ظل"
+       ],
+       "answer_index": 2,
+       "explanation": "تدرج."
+      },
+      {
+       "question": "box-shadow بتعمل إيه؟",
+       "choices": [
+        "حركة",
+        "حدود",
+        "ظل",
+        "خط"
+       ],
+       "answer_index": 2,
+       "explanation": "ظل."
+      },
+      {
+       "question": "دايرة كاملة بـ border-radius؟",
+       "choices": [
+        "0",
+        "12px",
+        "4px",
+        "50%"
+       ],
+       "answer_index": 3,
+       "explanation": "50%."
+      },
+      {
+       "question": "filter بيعدّل إيه؟",
+       "choices": [
+        "النص",
+        "التخطيط",
+        "الروابط",
+        "مظهر الصورة"
+       ],
+       "answer_index": 3,
+       "explanation": "المظهر."
+      }
+     ],
+     "summary": [
+      "التدرجات بتضيف عمق للتصميم.",
+      "الظل الخفيف أنضف من الشديد.",
+      "border-radius و clip-path للأشكال."
+     ],
+     "homework": {
+      "task": "اعمل أفاتار مدوّر بصورة، ولو مفيش صورة يظهر حرف أول الاسم بخلفية متدرجة، واشرح كل سطر.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "height",
+       "read": "هَايْت",
+       "meaning": "الارتفاع."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    },
+    {
+     "id": "css_l15",
+     "title": "متغيرات CSS والوضع الليلي",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تعرف المتغيرات.",
+      "تعمل ثيم ليلي.",
+      "تنظّم الألوان."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "لو غيرت اللون الأساسي في 40 مكان، هتتعب. المتغيرات بتخليك تغيّره من مكان واحد، وتخلي الوضع الليلي سهل جدًا.",
+      "core_concept": "المتغير في CSS بيتعرّف بـ --name جوه :root (أو أي عنصر) وبيتستخدم بـ var(--name) مع قيمة احتياطية اختيارية var(--x, #000). المتغيرات بتتورّث، فلو عرّفتها على عنصر بتوصل لكل أبنائه. الوضع الليلي بيتعمل بتغيير قيم المتغيرات نفسها جوه media (prefers-color-scheme) أو كلاس على body، من غير ما تكرر أي قاعدة.",
+      "step_by_step": [
+       "عرّف الألوان في :root.",
+       "استخدم var() في القواعد.",
+       "ضيف بلوك للوضع الليلي.",
+       "غيّر القيم بس، مش القواعد."
+      ],
+      "key_terms": [
+       {
+        "term": "--name",
+        "meaning": "تعريف متغير."
+       },
+       {
+        "term": "var()",
+        "meaning": "استخدام المتغير."
+       },
+       {
+        "term": ":root",
+        "meaning": "أعلى عنصر في الصفحة."
+       },
+       {
+        "term": "prefers-color-scheme",
+        "meaning": "تفضيل المستخدم للوضع الليلي."
+       },
+       {
+        "term": "inherit",
+        "meaning": "الوراثة."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "متغيرات الألوان",
+       "language": "CSS",
+       "code": ":root {\n  --primary: #4f46e5;\n  --text: #0f172a;\n  --bg: #ffffff;\n}\nbody { background: var(--bg); color: var(--text); }\n.btn { background: var(--primary); }",
+       "walkthrough": [
+        {
+         "line": ":root {",
+         "explain": "بنفتح بلوك :root — أعلى مستوى في الصفحة، فالمتغيرات توصل لكل العناصر بالوراثة."
+        },
+        {
+         "line": "  --primary: #4f46e5;",
+         "explain": "اللون الأساسي للهوية."
+        },
+        {
+         "line": "  --text: #0f172a;",
+         "explain": "لون النص الأساسي."
+        },
+        {
+         "line": "  --bg: #ffffff;",
+         "explain": "لون خلفية الصفحة."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا البلوك."
+        },
+        {
+         "line": "body { background: var(--bg); color: var(--text); }",
+         "explain": "الجسم بيستخدم المتغيرين في الخلفية والنص — لو غيّرت المتغير، الصفحة كلها تتغير."
+        },
+        {
+         "line": ".btn { background: var(--primary); }",
+         "explain": "الزرار بيستخدم اللون الأساسي من المتغير بس، مش لون مكتوب بالإيد."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "وضع ليلي بتغيير القيم",
+       "language": "CSS",
+       "code": ":root { --bg: #ffffff; --text: #0f172a; }\n@media (prefers-color-scheme: dark) {\n  :root { --bg: #0b1220; --text: #e2e8f0; }\n}\nbody { background: var(--bg); color: var(--text); }",
+       "walkthrough": [
+        {
+         "line": ":root { --bg: #ffffff; --text: #0f172a; }",
+         "explain": "القيم الافتراضية: خلفية بيضاء ونص غامق."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "لو نظام المستخدم في الوضع الليلي، البلوك ده يتفعل لوحده."
+        },
+        {
+         "line": "  :root { --bg: #0b1220; --text: #e2e8f0; }",
+         "explain": "بنعيد تعريف نفس المتغيرين بقيم داكنة — القواعد مش بتتكرر خالص."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا البلوك."
+        },
+        {
+         "line": "body { background: var(--bg); color: var(--text); }",
+         "explain": "نفس القواعد زي ما هي، والفرق كله جاي من قيم المتغيرات."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "قيمة احتياطية",
+       "language": "CSS",
+       "code": ".card { border: 1px solid var(--border, #e2e8f0); padding: var(--gap, 16px); }",
+       "walkthrough": [
+        {
+         "line": ".card { border: 1px solid var(--border, #e2e8f0); padding: var(--gap, 16px); }",
+         "explain": "قيمة احتياطية: لو المتغيرات مش معرّفة، العنصر يستخدم e2e8f0 للحد و16 بكسل للحشو، فمش بيبان من غير ستايل."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "تسمية غامضة",
+       "fix": "--c1 و --c2 مش بيقولوا حاجة. سمّي بالدور: --color-primary."
+      },
+      {
+       "mistake": "نسيان القيمة الاحتياطية في مكتبات مشتركة",
+       "fix": "لو المتغير مش معرّف، العنصر بيبان بدون ستايل."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "عرّف 3 متغيرات (لون أساسي، خلفية، نص) واستخدمهم في body وزرار، وضيف وضع ليلي."
+      ],
+      "starter_code": "",
+      "starter_exercise": "عرّف 3 متغيرات (لون أساسي، خلفية، نص) واستخدمهم في body وزرار، وضيف وضع ليلي.\n\nكود البداية:\n",
+      "solution": ":root { --primary: #4f46e5; --bg: #fff; --text: #0f172a; }\n@media (prefers-color-scheme: dark) { :root { --bg: #0b1220; --text: #e2e8f0; } }\nbody { background: var(--bg); color: var(--text); }\n.btn { background: var(--primary); }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "المتغير بيتعرّف بـ؟",
+       "choices": [
+        "--name",
+        "var-name",
+        "$name",
+        "@name"
+       ],
+       "answer_index": 0,
+       "explanation": "--."
+      },
+      {
+       "question": "الاستخدام بـ؟",
+       "choices": [
+        "var(--name)",
+        "--name",
+        "$name",
+        "get(name)"
+       ],
+       "answer_index": 0,
+       "explanation": "var()."
+      },
+      {
+       "question": "المتغيرات بتتورّث؟",
+       "choices": [
+        "أيوه",
+        "بس في grid",
+        "لأ",
+        "أحيانًا"
+       ],
+       "answer_index": 0,
+       "explanation": "أيوه."
+      },
+      {
+       "question": "الوضع الليلي بيتعمل إزاي؟",
+       "choices": [
+        "نسخة تانية من كل قاعدة",
+        "تكبير الخط",
+        "حذف الألوان",
+        "تغيير قيم المتغيرات"
+       ],
+       "answer_index": 3,
+       "explanation": "تغيير القيم."
+      }
+     ],
+     "summary": [
+      "المتغيرات بتقلل التكرار.",
+      "الوضع الليلي بتغيير قيم بس.",
+      "var() بتدعم قيمة احتياطية."
+     ],
+     "homework": {
+      "task": "حوّل صفحة فيها 5 ألوان ثابتة لمتغيرات، وضيف وضع ليلي، وقارن عدد الأسطر قبل وبعد.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "body",
+       "read": "بُودِي",
+       "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "get",
+       "read": "جِت",
+       "meaning": "معناها: هات/اقرأ قيمة."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "var",
+       "read": "فَار",
+       "meaning": "اختصار variable، معناها: متغير."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "css_m6",
+   "title": "المشروع النهائي",
+   "lessons": [
+    {
+     "id": "css_l16",
+     "title": "مشروع نهائي: نظام تصميم صغير (Design System)",
+     "content_status": "reviewed_examples_run",
+     "estimated_minutes": 25,
+     "objectives": [
+      "تبني نظام تصميم صغير.",
+      "تفصل الرموز عن المكوّنات.",
+      "تدعم الوضعين الفاتح والليلي."
+     ],
+     "prerequisites": [],
+     "explanation": {
+      "simple_intro": "في الشغل الحقيقي مش بتكتب ستايل لكل صفحة من الأول. بتعمل نظام تصميم: ألوان ومسافات وخطوط وأزرار وكروت، وكل الصفحات بتستخدمه. ده المشروع النهائي للكورس.",
+      "core_concept": "نظام التصميم = طبقات: (1) رموز (tokens) للألوان والمسافات والخطوط في :root، (2) مكوّنات أساسية: زرار، حقل، كارت، تنبيه، (3) أدوات مساعدة صغيرة، (4) قواعد عامة للصفحة. كل مكوّن بيستخدم الرموز بس، فلو غيّرت رمز واحد النظام كله يتغير. وبنكتب المكوّنات بحيث تشتغل في الوضعين الفاتح والليلي، وتدعم focus للكيبورد، وأحجام مختلفة للأزرار.",
+      "step_by_step": [
+       "اكتب الرموز في :root.",
+       "اعمل مكوّن الزرار بكل حالاته.",
+       "اعمل الكارت والحقل والتنبيه.",
+       "ركّب صفحة كاملة من المكوّنات دي."
+      ],
+      "key_terms": [
+       {
+        "term": "design tokens",
+        "meaning": "قيم موحدة للألوان والمسافات."
+       },
+       {
+        "term": "component",
+        "meaning": "مكوّن قابل لإعادة الاستخدام."
+       },
+       {
+        "term": "variant",
+        "meaning": "نسخة من المكوّن (primary/ghost)."
+       },
+       {
+        "term": "utility",
+        "meaning": "كلاس مساعد صغير."
+       },
+       {
+        "term": "scale",
+        "meaning": "سلم ثابت للمسافات."
+       }
+      ]
+     },
+     "worked_examples": [
+      {
+       "title": "الطبقة الأولى: الرموز",
+       "language": "CSS",
+       "code": ":root {\n  --color-primary: #4f46e5;\n  --color-primary-weak: #eef2ff;\n  --color-danger: #dc2626;\n  --color-text: #0f172a;\n  --color-bg: #ffffff;\n  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px;\n  --radius: 10px;\n  --shadow: 0 6px 20px rgba(15,23,42,.08);\n}",
+       "walkthrough": [
+        {
+         "line": ":root {",
+         "explain": "أول طبقة في النظام: الرموز (tokens) كلها في :root."
+        },
+        {
+         "line": "  --color-primary: #4f46e5;",
+         "explain": "اللون الأساسي للهوية."
+        },
+        {
+         "line": "  --color-primary-weak: #eef2ff;",
+         "explain": "نسخة فاتحة جدًا من اللون الأساسي، بنستخدمها في حلقة التركيز والخلفيات الخفيفة."
+        },
+        {
+         "line": "  --color-danger: #dc2626;",
+         "explain": "لون الخطر للأخطاء والحذف."
+        },
+        {
+         "line": "  --color-text: #0f172a;",
+         "explain": "لون النص."
+        },
+        {
+         "line": "  --color-bg: #ffffff;",
+         "explain": "لون الخلفية."
+        },
+        {
+         "line": "  --space-1: 4px; --space-2: 8px; --space-3: 16px; --space-4: 24px;",
+         "explain": "سلم المسافات: 4 و8 و16 و24 بكسل. أي مسافة في النظام لازم تكون من السلم ده عشان الشكل يبقى متسق."
+        },
+        {
+         "line": "  --radius: 10px;",
+         "explain": "استدارة موحدة 10 بكسل لكل المكوّنات."
+        },
+        {
+         "line": "  --shadow: 0 6px 20px rgba(15,23,42,.08);",
+         "explain": "ظل موحد ناعم بلون من نفس عيلة النص (أزرق غامق شفاف) بدل أسود صريح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا طبقة الرموز."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "الطبقة الثانية: زرار وكارت وحقل",
+       "language": "CSS",
+       "code": ".btn { background: var(--color-primary); color: #fff; padding: var(--space-2) var(--space-3); border-radius: var(--radius); border: 0; cursor: pointer; }\n.btn:focus-visible { outline: 3px solid var(--color-primary-weak); outline-offset: 2px; }\n.btn--ghost { background: transparent; color: var(--color-primary); border: 1px solid var(--color-primary); }\n.card { background: var(--color-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); }\n.field { width: 100%; padding: var(--space-2); border: 1px solid #cbd5e1; border-radius: var(--radius); }\n.alert--danger { background: #fef2f2; color: var(--color-danger); padding: var(--space-2) var(--space-3); border-radius: var(--radius); }",
+       "walkthrough": [
+        {
+         "line": ".btn { background: var(--color-primary); color: #fff; padding: var(--space-2) var(--space-3); border-radius: var(--radius); border: 0; cursor: pointer; }",
+         "explain": "الزرار الأساسي: خلفية من الرمز، حشو من سلم المسافات، استدارة موحدة، من غير حدود، ومؤشر يد."
+        },
+        {
+         "line": ".btn:focus-visible { outline: 3px solid var(--color-primary-weak); outline-offset: 2px; }",
+         "explain": "حلقة تركيز بلون فاتح وبمسافة — شرط الوصول بالكيبورد."
+        },
+        {
+         "line": ".btn--ghost { background: transparent; color: var(--color-primary); border: 1px solid var(--color-primary); }",
+         "explain": "نسخة ghost: خلفية شفافة ونص وحد بلون الهوية — مناسبة للأفعال الثانوية."
+        },
+        {
+         "line": ".card { background: var(--color-bg); border-radius: var(--radius); box-shadow: var(--shadow); padding: var(--space-3); }",
+         "explain": "الكارت: خلفية وظل من الرموز وحشو من السلم."
+        },
+        {
+         "line": ".field { width: 100%; padding: var(--space-2); border: 1px solid #cbd5e1; border-radius: var(--radius); }",
+         "explain": "الحقل: عرض كامل وحشو واستدارة موحدة وحد رمادي."
+        },
+        {
+         "line": ".alert--danger { background: #fef2f2; color: var(--color-danger); padding: var(--space-2) var(--space-3); border-radius: var(--radius); }",
+         "explain": "تنبيه الخطر: خلفية حمراء فاتحة جدًا ونص بلون الخطر — الخلفية الفاتحة بتخلي النص مقروء."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      },
+      {
+       "title": "الطبقة الثالثة: صفحة مركّبة",
+       "language": "CSS",
+       "code": ".page { max-width: 720px; margin: 0 auto; padding: var(--space-4); }\n.row { display: flex; gap: var(--space-2); align-items: center; }\n.stack > * + * { margin-top: var(--space-3); }\n@media (prefers-color-scheme: dark) {\n  :root { --color-bg: #0b1220; --color-text: #e2e8f0; --color-primary-weak: #1e1b4b; }\n}",
+       "walkthrough": [
+        {
+         "line": ".page { max-width: 720px; margin: 0 auto; padding: var(--space-4); }",
+         "explain": "الصفحة: أقصى عرض 720 بكسل ومنتصبة في النص بحشو من السلم."
+        },
+        {
+         "line": ".row { display: flex; gap: var(--space-2); align-items: center; }",
+         "explain": "صف مرن بمسافة من السلم ومحاذاة رأسية في النص."
+        },
+        {
+         "line": ".stack > * + * { margin-top: var(--space-3); }",
+         "explain": "قاعدة التباعد العمودي: أي عنصر بعد عنصر تاني ياخد مسافة 16 بكسل — بدل ما تحط margin على كل عنصر بإيدك."
+        },
+        {
+         "line": "@media (prefers-color-scheme: dark) {",
+         "explain": "الوضع الليلي: بنعيد تعريف الرموز بس، وكل المكوّنات تتقلب معاها."
+        },
+        {
+         "line": "  :root { --color-bg: #0b1220; --color-text: #e2e8f0; --color-primary-weak: #1e1b4b; }",
+         "explain": "قيم داكنة للخلفية والنص واللون الفاتح."
+        },
+        {
+         "line": "}",
+         "explain": "قفلنا البلوك."
+        }
+       ],
+       "expected_result": "تظهر النتيجة في المعاينة داخل المحرر."
+      }
+     ],
+     "common_mistakes": [
+      {
+       "mistake": "استخدام ألوان مباشرة جوه المكوّنات",
+       "fix": "بيكسر النظام. كل لون يبقى رمز."
+      },
+      {
+       "mistake": "نسيان حالات الزرار",
+       "fix": "الزرار لازم يبقى له hover و focus و disabled ونسخة ghost."
+      }
+     ],
+     "practice": {
+      "tasks": [
+       "كمّل النظام: ضيف تنبيه نجاح (success) وتنبيه تحذير (warning)، ونسخة زرار كبيرة، وتأكد إن كل الألوان رموز."
+      ],
+      "starter_code": "",
+      "starter_exercise": "كمّل النظام: ضيف تنبيه نجاح (success) وتنبيه تحذير (warning)، ونسخة زرار كبيرة، وتأكد إن كل الألوان رموز.\n\nكود البداية:\n",
+      "solution": ".alert--success { background: #ecfdf5; color: #047857; padding: var(--space-2) var(--space-3); border-radius: var(--radius); }\n.alert--warning { background: #fffbeb; color: #b45309; padding: var(--space-2) var(--space-3); border-radius: var(--radius); }\n.btn--lg { padding: var(--space-3) var(--space-4); font-size: 1.125rem; }",
+      "solution_policy": "حاول الأول، وبعدين قارن بالحل."
+     },
+     "quiz": [
+      {
+       "question": "أول طبقة في النظام؟",
+       "choices": [
+        "الرموز",
+        "الأزرار",
+        "الخطوط",
+        "الصفحة"
+       ],
+       "answer_index": 0,
+       "explanation": "الرموز."
+      },
+      {
+       "question": "ليه الرموز مفيدة؟",
+       "choices": [
+        "بتخفي الأخطاء",
+        "بتسرّع الصفحة",
+        "تغيير واحد يغيّر النظام",
+        "بتقلل الملفات"
+       ],
+       "answer_index": 2,
+       "explanation": "تغيير مركزي."
+      },
+      {
+       "question": "variant معناه؟",
+       "choices": [
+        "نسخة من المكوّن",
+        "صفحة",
+        "لون جديد",
+        "خطأ"
+       ],
+       "answer_index": 0,
+       "explanation": "نسخة."
+      },
+      {
+       "question": "أهم حالة للزرار للوصول؟",
+       "choices": [
+        "focus-visible",
+        "active",
+        "hover",
+        "visited"
+       ],
+       "answer_index": 0,
+       "explanation": "focus-visible."
+      }
+     ],
+     "summary": [
+      "نظام تصميم = رموز + مكوّنات + أدوات.",
+      "المكوّنات بتستخدم الرموز بس.",
+      "الوضع الليلي جزء من النظام من الأول."
+     ],
+     "homework": {
+      "task": "ابني صفحة كاملة (هيدر، كارت منتج، فورم، تنبيه) بنظام تصميمك، وحوّلها للوضع الليلي، واكتب شرح كل طبقة في تعليق.",
+      "deliverables": []
+     },
+     "glossary": [
+      {
+       "term": "background",
+       "read": "بَاك جْرَاوْنْد",
+       "meaning": "الخلفية."
+      },
+      {
+       "term": "border",
+       "read": "بُورْدَر",
+       "meaning": "الإطار."
+      },
+      {
+       "term": "color",
+       "read": "كَالَر",
+       "meaning": "اللون."
+      },
+      {
+       "term": "display",
+       "read": "دِسْبْلَاي",
+       "meaning": "طريقة عرض العنصر."
+      },
+      {
+       "term": "flex",
+       "read": "فْلِيكْس",
+       "meaning": "تخطيط مرن للعناصر."
+      },
+      {
+       "term": "font",
+       "read": "فُونْت",
+       "meaning": "الخط."
+      },
+      {
+       "term": "margin",
+       "read": "مَارْجِن",
+       "meaning": "مسافة من بره العنصر."
+      },
+      {
+       "term": "padding",
+       "read": "بَادِينْج",
+       "meaning": "مسافة من جوه العنصر."
+      },
+      {
+       "term": "size",
+       "read": "سَايْز",
+       "meaning": "معناها: الحجم، عدد العناصر."
+      },
+      {
+       "term": "System",
+       "read": "سِسْتَم",
+       "meaning": "معناها: النظام، كلاس فيه أدوات الطباعة (في C#)."
+      },
+      {
+       "term": "title",
+       "read": "تَايْتِل",
+       "meaning": "معناها: عنوان الصفحة."
+      },
+      {
+       "term": "var",
+       "read": "فَار",
+       "meaning": "اختصار variable، معناها: متغير."
+      },
+      {
+       "term": "width",
+       "read": "وِيدْث",
+       "meaning": "العرض."
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "intro_article": {
+  "what_it_is": "CSS مسؤولة عن شكل الصفحة: الألوان، الخطوط، المسافات، الترتيب، وحركة العناصر. HTML بتبني، وCSS بتنسق، وJavaScript بتتفاعل.",
+  "used_for": [
+   "تنسيق الصفحات وتصميم الواجهات",
+   "تخطيط الصفحة بـ Flexbox وGrid",
+   "جعل الموقع يتظبط على الموبايل والتابلت (Responsive)",
+   "الأنيميشن والانتقالات",
+   "أنظمة تصميم موحدة للشركات"
+  ],
+  "used_by": "نفس CSS اللي بتتعلمها هي اللي بتشتغل في كل متصفح، ومكتبات زي Bootstrap وTailwind مبنية عليها.",
+  "why_start": "أسرع طريقة تشوف بيها شغلك بيتحسن قدامك: سطر واحد بيغير الشكل كله، وده بيخلي التعلم ممتع.",
+  "difficulty": "سهلة"
+ },
+ "sources": [
+  {
+   "title": "CSS: Cascading Style Sheets — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS",
+   "covers": "أساسيات CSS والمحددات والخصائص"
+  },
+  {
+   "title": "CSS styling basics — MDN Learn",
+   "url": "https://developer.mozilla.org/en-US/docs/Learn_web_development/Core/Styling_basics",
+   "covers": "التنسيق الأساسي والألوان والخطوط والصناديق"
+  },
+  {
+   "title": "CSS flexible box layout — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_flexible_box_layout",
+   "covers": "تخطيط Flexbox وترتيب العناصر"
+  },
+  {
+   "title": "CSS grid layout — MDN",
+   "url": "https://developer.mozilla.org/en-US/docs/Web/CSS/CSS_grid_layout",
+   "covers": "تخطيط الشبكة Grid والمساحات"
+  }
+ ],
+ "sources_checked": "2026-12-05",
+ "glossary": [
+  {
+   "term": "background",
+   "read": "بَاك جْرَاوْنْد",
+   "meaning": "الخلفية."
+  },
+  {
+   "term": "body",
+   "read": "بُودِي",
+   "meaning": "معناها: جسم الصفحة اللي بيتعرض."
+  },
+  {
+   "term": "border",
+   "read": "بُورْدَر",
+   "meaning": "الإطار."
+  },
+  {
+   "term": "class",
+   "read": "كْلَاس",
+   "meaning": "معناها: فئة/قالب. القالب اللي بنعمل منه كائنات."
+  },
+  {
+   "term": "color",
+   "read": "كَالَر",
+   "meaning": "اللون."
+  },
+  {
+   "term": "display",
+   "read": "دِسْبْلَاي",
+   "meaning": "طريقة عرض العنصر."
+  },
+  {
+   "term": "flex",
+   "read": "فْلِيكْس",
+   "meaning": "تخطيط مرن للعناصر."
+  },
+  {
+   "term": "float",
+   "read": "فْلُوت",
+   "meaning": "عدد عشري (فيه كسور) بدقة أقل من double."
+  },
+  {
+   "term": "font",
+   "read": "فُونْت",
+   "meaning": "الخط."
+  },
+  {
+   "term": "from",
+   "read": "فْرُوم",
+   "meaning": "معناها: من. بتحدد مصدر الاستيراد."
+  },
+  {
+   "term": "get",
+   "read": "جِت",
+   "meaning": "معناها: هات/اقرأ قيمة."
+  },
+  {
+   "term": "height",
+   "read": "هَايْت",
+   "meaning": "الارتفاع."
+  },
+  {
+   "term": "in",
+   "read": "إِن",
+   "meaning": "معناها: في/داخل. بتلف على عناصر المجموعة."
+  },
+  {
+   "term": "index",
+   "read": "إِنْدِكْس",
+   "meaning": "معناها: فهرس، رقم المكان في القائمة (بيبدأ من صفر)."
+  },
+  {
+   "term": "input",
+   "read": "إِنْبُوت",
+   "meaning": "معناها: إدخال، خانة يكتب فيها المستخدم."
+  },
+  {
+   "term": "label",
+   "read": "لِيبِل",
+   "meaning": "معناها: عنوان صغير لخانة الإدخال."
+  },
+  {
+   "term": "main",
+   "read": "مِين",
+   "meaning": "معناها: الأساسي. نقطة بداية البرنامج."
+  },
+  {
+   "term": "margin",
+   "read": "مَارْجِن",
+   "meaning": "مسافة من بره العنصر."
+  },
+  {
+   "term": "none",
+   "read": "نَنْ",
+   "meaning": "معناها: مفيش قيمة (في بايثون)."
+  },
+  {
+   "term": "not",
+   "read": "نُوت",
+   "meaning": "معناها: مش/نفي."
+  },
+  {
+   "term": "out",
+   "read": "آوْت",
+   "meaning": "معناها: بره. بترجع قيمة زيادة من الدالة (في C#)."
+  },
+  {
+   "term": "padding",
+   "read": "بَادِينْج",
+   "meaning": "مسافة من جوه العنصر."
+  },
+  {
+   "term": "pop",
+   "read": "بُوب",
+   "meaning": "معناها: شيل من الآخر."
+  },
+  {
+   "term": "print",
+   "read": "بْرِينْت",
+   "meaning": "معناها بالإنجليزي: يطبع. بنستخدمها علشان نعرض حاجة على الشاشة."
+  },
+  {
+   "term": "size",
+   "read": "سَايْز",
+   "meaning": "معناها: الحجم، عدد العناصر."
+  },
+  {
+   "term": "span",
+   "read": "سْبَان",
+   "meaning": "جزء صغير من النص."
+  },
+  {
+   "term": "static",
+   "read": "سْتَاتِك",
+   "meaning": "معناها: ثابت/تابع للكلاس نفسه مش لكائن."
+  },
+  {
+   "term": "style",
+   "read": "سْتَايْل",
+   "meaning": "التنسيق/الشكل."
+  },
+  {
+   "term": "switch",
+   "read": "سْوِيتْش",
+   "meaning": "معناها: بدّل/اختر. اختيار من حالات."
+  },
+  {
+   "term": "System",
+   "read": "سِسْتَم",
+   "meaning": "معناها: النظام، كلاس فيه أدوات الطباعة (في C#)."
+  },
+  {
+   "term": "table",
+   "read": "تِيبِل",
+   "meaning": "معناها: جدول."
+  },
+  {
+   "term": "title",
+   "read": "تَايْتِل",
+   "meaning": "معناها: عنوان الصفحة."
+  },
+  {
+   "term": "type",
+   "read": "تَايْب",
+   "meaning": "معناها: نوع."
+  },
+  {
+   "term": "value",
+   "read": "فَالْيُو",
+   "meaning": "معناها: قيمة."
+  },
+  {
+   "term": "var",
+   "read": "فَار",
+   "meaning": "اختصار variable، معناها: متغير."
+  },
+  {
+   "term": "width",
+   "read": "وِيدْث",
+   "meaning": "العرض."
+  },
+  {
+   "term": "with",
+   "read": "وِذ",
+   "meaning": "معناها: مع. بتفتح حاجة وتقفلها لوحدها (في بايثون)."
+  }
+ ],
+ "glossary_note": "كل كلمة إنجليزية في الدروس مشروحة هنا: النطق بالعربي، والمعنى بالعامية. اضغط على الدرس تشوف كلماته لوحده."
+}

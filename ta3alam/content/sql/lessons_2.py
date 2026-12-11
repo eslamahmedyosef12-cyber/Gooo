@@ -1,0 +1,103 @@
+# -*- coding: utf-8 -*-
+import sys,os
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
+from _common import mk,q
+def C(*lines): return '\n'.join(lines)
+H='.headers on'
+L={}
+
+L['sql_l7']=mk('الدوال التجميعية',
+ 'بدل ما تجيب كل صف، بتجيب ملخص: عدد، مجموع، متوسط، أكبر، أصغر.',
+ 'COUNT(*) عدد الصفوف، COUNT(col) عدد القيم غير NULL. SUM وAVG وMIN وMAX. AVG بترجع رقم عشري في الغالب. GROUP_CONCAT بجمع القيم في نص. الدوال دي بتشتغل على مجموعة صفوف وبترجع صف واحد.',
+ [('COUNT','عدد.'),('SUM','مجموع.'),('AVG','متوسط.'),('MIN/MAX','أصغر/أكبر.'),('GROUP_CONCAT','تجميع نصوص.')],
+ ['عد الصفوف.','احسب مجموع.','احسب متوسط.','جيب أكبر وأصغر.'],
+ [('إحصاءات',C(H,'CREATE TABLE students (name TEXT, score INTEGER);','INSERT INTO students VALUES','  ("يوسف", 88), ("علي", 62), ("منى", 95), ("سارة", 74);','','SELECT COUNT(*) AS عدد, SUM(score) AS مجموع, AVG(score) AS متوسط FROM students;','','SELECT ROUND(AVG(score), 1) AS متوسط_مقرب, MIN(score) AS أقل, MAX(score) AS أعلى FROM students;')),
+  ('COUNT بالتفصيل',C(H,'CREATE TABLE orders (id INTEGER PRIMARY KEY, customer TEXT, amount REAL);','INSERT INTO orders (customer, amount) VALUES','  ("يوسف", 250), ("يوسف", 100), ("منى", 400), ("علي", NULL);','','SELECT COUNT(*) AS صفوف, COUNT(amount) AS مبالغ, COUNT(DISTINCT customer) AS عملاء FROM orders;','','SELECT SUM(amount) AS إجمالي, ROUND(AVG(amount), 2) AS متوسط FROM orders;','','SELECT GROUP_CONCAT(customer) AS العملاء FROM orders;'))],
+ [('استخدام COUNT(عمود) بدل COUNT(*)','بيتجاهل NULL فبيدي رقم أقل.'),
+  ('توقع AVG ترجع صحيح','بترجع عشري. استخدم ROUND.')],
+ 'اعمل جدول مصاريف واطبع العدد والمجموع والمتوسط.',
+ 'CREATE TABLE expenses (title TEXT, amount REAL);\n-- اكتب هنا',
+ C(H,'CREATE TABLE expenses (title TEXT, amount REAL);','INSERT INTO expenses VALUES ("كتب", 350.5), ("نت", 400), ("مواصلات", 150);','','SELECT COUNT(*) AS عدد, SUM(amount) AS مجموع, ROUND(AVG(amount), 2) AS متوسط FROM expenses;'),
+ [q('عدد الصفوف بـ؟',['COUNT(*)','SUM(*)','TOTAL(*)','LEN(*)'],0,'COUNT(*).'),q('المتوسط بـ؟',['AVG','MEAN','MID','AVERAGE'],0,'AVG.'),q('أكبر قيمة بـ؟',['MAX','TOP','HIGH','GREATEST'],0,'MAX.'),q('COUNT(عمود) بيتجاهل؟',['NULL','الصفر','النصوص','التكرار'],0,'NULL.')],
+ ['COUNT/SUM/AVG/MIN/MAX.','الدوال دي بترجع صف واحد.','ROUND للتنسيق.'],
+ 'اعمل جدول درجات واطبع أعلى وأقل درجة والفرق بينهم.',['يستخدم MAX/MIN.','يحسب الفرق.','يطبع النتائج.'],25)
+
+L['sql_l8']=mk('التجميع بـGROUP BY',
+ 'GROUP BY بتقسم الصفوف لمجموعات وبتطبق الدوال التجميعية على كل مجموعة. بيها تعرف مجموع كل تصنيف أو متوسط كل فصل.',
+ 'SELECT category, SUM(price) FROM products GROUP BY category. كل عمود في SELECT لازم يكون في GROUP BY أو جوه دالة تجميعية. الترتيب بعد التجميع بـORDER BY على النتيجة. COUNT(*) لكل مجموعة.',
+ [('GROUP BY','تقسيم لمجموعات.'),('aggregate','دالة تجميعية.'),('group','مجموعة.'),('ORDER BY','ترتيب النتيجة.')],
+ ['جمع بالتصنيف.','عد كل مجموعة.','رتب النتيجة.','احسب متوسط.'],
+ [('تجميع بالتصنيف',C(H,'CREATE TABLE products (name TEXT, category TEXT, price REAL);','INSERT INTO products VALUES','  ("كيبورد", "إلكترونيات", 250),','  ("ماوس", "إلكترونيات", 80),','  ("كتاب SQL", "كتب", 150),','  ("كتاب PHP", "كتب", 200),','  ("قلم", "أدوات", 10);','','SELECT category, COUNT(*) AS عدد, SUM(price) AS مجموع FROM products GROUP BY category;','','SELECT category, ROUND(AVG(price), 2) AS متوسط FROM products GROUP BY category ORDER BY متوسط DESC;')),
+  ('تجميع بمستويين',C(H,'CREATE TABLE sales (city TEXT, category TEXT, amount REAL);','INSERT INTO sales VALUES','  ("القاهرة", "كتب", 500),','  ("القاهرة", "إلكترونيات", 1500),','  ("الجيزة", "كتب", 300),','  ("الجيزة", "إلكترونيات", 900);','','SELECT city, SUM(amount) AS إجمالي FROM sales GROUP BY city;','','SELECT city, category, SUM(amount) AS إجمالي FROM sales GROUP BY city, category ORDER BY city, إجمالي DESC;'))],
+ [('نسيان عمود من GROUP BY','خطأ في معظم القواعد. كل عمود في SELECT لازم يتجمع أو يكون في GROUP BY.'),
+  ('استخدام WHERE على نتيجة تجميع','استخدم HAVING.')],
+ 'اعمل جدول مبيعات واطبع مجموع كل مدينة.',
+ 'CREATE TABLE sales (city TEXT, amount REAL);\n-- اكتب هنا',
+ C(H,'CREATE TABLE sales (city TEXT, amount REAL);','INSERT INTO sales VALUES ("القاهرة", 500), ("القاهرة", 700), ("الجيزة", 300);','','SELECT city, COUNT(*) AS عمليات, SUM(amount) AS إجمالي FROM sales GROUP BY city ORDER BY إجمالي DESC;'),
+ [q('التجميع بـ؟',['GROUP BY','ORDER BY','PARTITION BY','SORT'],0,'GROUP BY.'),q('كل عمود في SELECT لازم؟',['في GROUP BY أو دالة تجميعية','يكون رقم','يكون نص','مش مهم'],0,'في GROUP BY أو دالة.'),q('الترتيب بعد التجميع بـ؟',['ORDER BY','GROUP BY','HAVING','LIMIT'],0,'ORDER BY.'),q('عدد صفوف المجموعة بـ؟',['COUNT(*)','SUM(*)','ROWS','SIZE'],0,'COUNT(*).')],
+ ['GROUP BY للمجموعات.','الدوال على كل مجموعة.','ORDER BY للترتيب.'],
+ 'اعمل جدول مصاريف واطبع مجموع كل تصنيف مرتب تنازليًا.',['يستخدم GROUP BY.','يستخدم SUM.','يرتب النتيجة.'],30)
+
+L['sql_l9']=mk('الفلترة بعد التجميع HAVING',
+ 'WHERE بتفلتر الصفوف قبل التجميع، وHAVING بتفلتر المجموعات بعد التجميع. الفرق ده مهم جدًا.',
+ 'SELECT category, SUM(price) FROM products GROUP BY category HAVING SUM(price) > 300. HAVING بتشتغل على نتيجة الدالة التجميعية. ممكن تجمع WHERE (للصفوف) وHAVING (للمجموعات) في نفس الاستعلام.',
+ [('HAVING','فلترة المجموعات.'),('WHERE','فلترة الصفوف.'),('aggregate','دالة تجميعية.'),('before/after','قبل/بعد التجميع.')],
+ ['فلتر مجموعة.','اجمع WHERE وHAVING.','رتب النتيجة.','اطبع.'],
+ [('HAVING',C(H,'CREATE TABLE products (name TEXT, category TEXT, price REAL);','INSERT INTO products VALUES','  ("كيبورد", "إلكترونيات", 250),','  ("ماوس", "إلكترونيات", 80),','  ("كتاب SQL", "كتب", 150),','  ("كتاب PHP", "كتب", 200),','  ("قلم", "أدوات", 10);','','SELECT category, SUM(price) AS مجموع FROM products GROUP BY category HAVING SUM(price) > 200;','','SELECT category, COUNT(*) AS عدد FROM products GROUP BY category HAVING COUNT(*) >= 2;')),
+  ('WHERE مع HAVING',C(H,'CREATE TABLE orders (customer TEXT, amount REAL, status TEXT);','INSERT INTO orders VALUES','  ("يوسف", 250, "مدفوع"),','  ("يوسف", 100, "ملغي"),','  ("منى", 400, "مدفوع"),','  ("علي", 150, "مدفوع");','','SELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = "مدفوع" GROUP BY customer;','','SELECT customer, SUM(amount) AS إجمالي FROM orders WHERE status = "مدفوع" GROUP BY customer HAVING SUM(amount) > 200;'))],
+ [('استخدام HAVING بدل WHERE','HAVING بتشتغل بعد التجميع؛ لو الفلترة على صف عادي استخدم WHERE.'),
+  ('استخدام اسم العمود البديل في HAVING','بعض القواعد مش بتقبله. اكتب الدالة كاملة.')],
+ 'اعمل جدول مبيعات واطبع المدن اللي مجموعها أكبر من 1000.',
+ 'CREATE TABLE sales (city TEXT, amount REAL);\n-- اكتب هنا',
+ C(H,'CREATE TABLE sales (city TEXT, amount REAL);','INSERT INTO sales VALUES ("القاهرة", 700), ("القاهرة", 500), ("الجيزة", 300);','','SELECT city, SUM(amount) AS إجمالي FROM sales GROUP BY city HAVING SUM(amount) > 1000;'),
+ [q('فلترة المجموعات بـ؟',['HAVING','WHERE','GROUP BY','FILTER'],0,'HAVING.'),q('HAVING بتشتغل؟',['بعد التجميع','قبل التجميع','بدل WHERE','على عمود واحد'],0,'بعد التجميع.'),q('فلترة الصفوف بـ؟',['WHERE','HAVING','GROUP BY','LIMIT'],0,'WHERE.'),q('ممكن نجمع WHERE وHAVING؟',['أيوه','لأ','بس في MySQL','بس بدون GROUP BY'],0,'أيوه.')],
+ ['WHERE قبل، HAVING بعد.','HAVING على التجميع.','ممكن الاتنين مع بعض.'],
+ 'اعمل جدول طلبات واطبع العملاء اللي عملوا أكتر من طلب واحد.',['يستخدم GROUP BY.','يستخدم HAVING.','يطبع النتائج.'],25)
+
+L['sql_l10']=mk('الربط INNER JOIN',
+ 'البيانات متقسمة على جداول. JOIN بيربطها ببعض عشان تجيب صف فيه بيانات من الجدولين.',
+ 'SELECT ... FROM a JOIN b ON a.id = b.a_id. INNER JOIN بترجع الصفوف اللي ليها تطابق في الجدولين بس. تقدر تربط أكتر من جدولين. لازم تحدد الأعمدة بالجدول (a.name) لو الاسم متكرر.',
+ [('JOIN','ربط جدولين.'),('ON','شرط الربط.'),('INNER','المتطابق بس.'),('alias','اسم مختصر.'),('key','عمود الربط.')],
+ ['اربط جدولين.','استخدم alias.','اربط تلاتة.','اطبع النتيجة.'],
+ [('ربط جدولين',C(H,'CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE scores (student_id INTEGER, subject TEXT, score INTEGER);','INSERT INTO students VALUES (1, "يوسف"), (2, "علي"), (3, "منى");','INSERT INTO scores VALUES (1, "SQL", 88), (1, "PHP", 92), (2, "SQL", 62);','','SELECT s.name, sc.subject, sc.score FROM students s JOIN scores sc ON s.id = sc.student_id;','','SELECT s.name, ROUND(AVG(sc.score), 1) AS متوسط FROM students s JOIN scores sc ON s.id = sc.student_id GROUP BY s.name;')),
+  ('ربط أكتر من جدولين',C(H,'CREATE TABLE students (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE scores (student_id INTEGER, subject_id INTEGER, score INTEGER);','CREATE TABLE subjects (id INTEGER PRIMARY KEY, title TEXT);','INSERT INTO students VALUES (1, "يوسف"), (2, "منى");','INSERT INTO subjects VALUES (10, "SQL"), (11, "PHP");','INSERT INTO scores VALUES (1, 10, 88), (1, 11, 92), (2, 10, 95);','','SELECT st.name, su.title, sc.score','FROM scores sc','JOIN students st ON st.id = sc.student_id','JOIN subjects su ON su.id = sc.subject_id','ORDER BY st.name, su.title;'))],
+ [('نسيان شرط ON','بيطلع ضرب كامل بين الجدولين (Cartesian).'),
+  ('اسم عمود مش واضح','حدد الجدول: students.name.')],
+ 'اعمل جدولين عملاء وطلبات واطبع اسم كل عميل مع مبلغ طلبه.',
+ 'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);\n-- اكتب هنا',
+ C(H,'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);','INSERT INTO customers VALUES (1, "يوسف"), (2, "منى");','INSERT INTO orders VALUES (1, 1, 250), (2, 1, 100), (3, 2, 400);','','SELECT c.name, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id ORDER BY o.amount DESC;'),
+ [q('الربط بـ؟',['JOIN','LINK','CONNECT','MERGE'],0,'JOIN.'),q('شرط الربط بـ؟',['ON','WHERE','IN','AT'],0,'ON.'),q('INNER JOIN بترجع؟',['المتطابق بس','كل الصفوف','الجدول الأول','الجدول الثاني'],0,'المتطابق.'),q('اسم مختصر للجدول بـ؟',['alias','AS only','short','nick'],0,'alias.')],
+ ['JOIN مع ON.','alias للاختصار.','INNER = المتطابق.'],
+ 'اعمل جدولين طلاب ودرجات واطبع متوسط كل طالب.',['يستخدم JOIN.','يستخدم GROUP BY.','يطبع النتائج.'],30)
+
+L['sql_l11']=mk('LEFT JOIN',
+ 'LEFT JOIN بترجع كل صفوف الجدول الأول حتى لو مفيش تطابق، وبتخلي أعمدة الجدول التاني NULL. بيهم عشان تعرف مين عنده ومين معندوش.',
+ 'SELECT ... FROM a LEFT JOIN b ON ... . الصفوف اللي مفيش ليها تطابق بتطلع NULL. للبحث عن اللي مفيش عندهم: WHERE b.id IS NULL. RIGHT JOIN العكس. FULL OUTER JOIN في قواعد كتير مش مدعوم (SQLite مثلًا).',
+ [('LEFT JOIN','كل الأول + المتطابق.'),('NULL','مفيش تطابق.'),('RIGHT JOIN','العكس.'),('FULL JOIN','الاتنين.')],
+ ['اربط بـLEFT.','اعرف مين معندوش.','قارن بالـINNER.','اطبع.'],
+ [('LEFT JOIN',C(H,'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);','INSERT INTO customers VALUES (1, "يوسف"), (2, "منى"), (3, "علي");','INSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);','','SELECT c.name, o.amount FROM customers c LEFT JOIN orders o ON c.id = o.customer_id;','','SELECT c.name, o.amount FROM customers c JOIN orders o ON c.id = o.customer_id;')),
+  ('مين معندوش طلبات',C(H,'CREATE TABLE customers (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE orders (id INTEGER PRIMARY KEY, customer_id INTEGER, amount REAL);','INSERT INTO customers VALUES (1, "يوسف"), (2, "منى"), (3, "علي");','INSERT INTO orders VALUES (1, 1, 250), (2, 2, 400);','','SELECT c.name FROM customers c LEFT JOIN orders o ON c.id = o.customer_id WHERE o.id IS NULL;','','SELECT c.name, COUNT(o.id) AS عدد_الطلبات FROM customers c LEFT JOIN orders o ON c.id = o.customer_id GROUP BY c.name;'))],
+ [('فلترة LEFT JOIN في WHERE على الجدول التاني','بتحولها لـINNER. حط الشرط في ON أو استخدم IS NULL.'),
+  ('افتراض إن NULL معناها صفر','استخدم COALESCE.')],
+ 'اعمل جدولين كتب ومؤلفين واطبع كل مؤلف وعدد كتبه (حتى اللي معندوش).',
+ 'CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT);\n-- اكتب هنا',
+ C(H,'CREATE TABLE authors (id INTEGER PRIMARY KEY, name TEXT);','CREATE TABLE books (id INTEGER PRIMARY KEY, author_id INTEGER, title TEXT);','INSERT INTO authors VALUES (1, "يوسف"), (2, "منى");','INSERT INTO books VALUES (1, 1, "كتاب SQL"), (2, 1, "كتاب PHP");','','SELECT a.name, COUNT(b.id) AS عدد_الكتب FROM authors a LEFT JOIN books b ON a.id = b.author_id GROUP BY a.name;'),
+ [q('LEFT JOIN بترجع؟',['كل صفوف الأول','المتطابق بس','صفوف التاني بس','مفيش صفوف'],0,'كل صفوف الأول.'),q('مين معندوش تطابق بـ؟',['WHERE b.id IS NULL','WHERE b.id = 0','HAVING NULL','ON NULL'],0,'WHERE b.id IS NULL.'),q('RIGHT JOIN بترجع؟',['كل صفوف التاني','كل صفوف الأول','المتطابق بس','خطأ'],0,'كل صفوف التاني.'),q('NULL في LEFT JOIN معناها؟',['مفيش تطابق','صفر','نص فاضي','خطأ'],0,'مفيش تطابق.')],
+ ['LEFT JOIN للكل.','IS NULL للبحث عن الغياب.','COUNT مع LEFT.'],
+ 'اعمل جدولين عملاء وطلبات واطبع العملاء اللي معندهمش طلبات.',['يستخدم LEFT JOIN.','يستخدم IS NULL.','يطبع النتائج.'],30)
+
+L['sql_l12']=mk('UNION والاستعلامات الفرعية',
+ 'ممكن تجمع نتايج استعلامين، أو تحط استعلام جوه استعلام. دول أدوات قوية للتقارير.',
+ 'UNION بتجمع النتايج بدون تكرار، UNION ALL بتجمع كل حاجة. عدد ونوع الأعمدة لازم يكونوا متساويين. الاستعلام الفرعي: WHERE price > (SELECT AVG(price) FROM products). EXISTS وIN مع استعلام فرعي. الاستعلام الفرعي في FROM بيتعامل كجدول.',
+ [('UNION','جمع نتايج.'),('UNION ALL','جمع مع التكرار.'),('subquery','استعلام جوه استعلام.'),('EXISTS','هل يوجد.'),('IN','ضمن نتيجة.')],
+ ['اجمع نتايج.','استخدم استعلام فرعي.','جرب EXISTS.','اطبع.'],
+ [('UNION',C(H,'CREATE TABLE students (name TEXT, score INTEGER);','CREATE TABLE teachers (name TEXT);','INSERT INTO students VALUES ("يوسف", 88), ("منى", 95);','INSERT INTO teachers VALUES ("أحمد"), ("يوسف");','','SELECT name FROM students UNION SELECT name FROM teachers;','','SELECT name FROM students UNION ALL SELECT name FROM teachers;')),
+  ('استعلامات فرعية',C(H,'CREATE TABLE products (name TEXT, price REAL);','INSERT INTO products VALUES ("كيبورد", 250), ("ماوس", 80), ("شاشة", 1800), ("قلم", 10);','','SELECT name, price FROM products WHERE price > (SELECT AVG(price) FROM products);','','SELECT name FROM products WHERE price = (SELECT MAX(price) FROM products);','','SELECT name, price FROM (SELECT name, price FROM products ORDER BY price DESC LIMIT 2);'))],
+ [('استخدام UNION بدون تطابق الأعمدة','لازم نفس العدد والأنواع.'),
+  ('استخدام = مع استعلام فرعي بيرجع كذا صف','استخدم IN.')],
+ 'اعمل جدولين واجمع أسماءهم بـUNION واطبع المنتجات اللي فوق المتوسط.',
+ 'CREATE TABLE a (name TEXT);\n-- اكتب هنا',
+ C(H,'CREATE TABLE a (name TEXT);','CREATE TABLE b (name TEXT);','INSERT INTO a VALUES ("يوسف"), ("منى");','INSERT INTO b VALUES ("أحمد"), ("يوسف");','','SELECT name FROM a UNION SELECT name FROM b;'),
+ [q('الجمع بدون تكرار بـ؟',['UNION','UNION ALL','JOIN','APPEND'],0,'UNION.'),q('الجمع مع التكرار بـ؟',['UNION ALL','UNION','JOIN','CROSS'],0,'UNION ALL.'),q('استعلام جوه استعلام اسمه؟',['subquery','join','view','cte'],0,'subquery.'),q('هل يوجد صف بـ؟',['EXISTS','HAS','ANY','FOUND'],0,'EXISTS.')],
+ ['UNION/UNION ALL.','subquery للفلترة.','EXISTS للوجود.'],
+ 'اطبع المنتجات اللي سعرها أعلى من متوسط الأسعار.',['يستخدم subquery.','يستخدم AVG.','يطبع النتائج.'],30)
