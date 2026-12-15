@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """تنزيل بوت: Telegram long-polling bot. Stdlib only. Token read from TOKEN_FILE, never printed."""
 import uuid
+import difflib
 import tempfile, json, os, re, subprocess, sys, threading, time, uuid, urllib.parse, urllib.request, urllib.error, mimetypes, shutil
 from concurrent.futures import ThreadPoolExecutor
 
@@ -919,6 +920,24 @@ def vid_publish_msg(chat, m):
 
 
 
+CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music')
+
+
+def near_command(text):
+    """Closest known command for a mistyped one, or None when nothing is close enough."""
+    w = (text.split() or [''])[0].lower()
+    if not w.startswith('/') or len(w) < 3 or w in CMDS:
+        return None
+    best, score = None, 0.0
+    for c in CMDS:
+        r = difflib.SequenceMatcher(None, w, c).ratio()
+        if r > score:
+            best, score = c, r
+    if best and score >= 0.8 and abs(len(w) - len(best)) <= 2:
+        return best
+    return None
+
+
 def handle(u):
     k = 'cb' if 'callback_query' in u else 'msg'
     c = ((u.get('message') or {}).get('chat') or {}).get('id') or ((u.get('callback_query') or {}).get('message') or {}).get('chat', {}).get('id')
@@ -1052,6 +1071,13 @@ def handle(u):
             send(chat, 'تم فك الربط وحذف أي روابط معلّقة.' if n else 'مفيش ربط حالي.')
         except RuntimeError:
             send(chat, 'مقدرتش أوصل للخدمة دلوقتي، جرّب بعد شوية.')
+        return
+    if text.startswith('/') and not URL_RE.search(text):
+        guess = near_command(text)
+        if guess:
+            send(chat, f'قصدك {guess}؟ ابعت {guess} وهتلاقي اللي محتاجه.')
+        elif not group:
+            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /status /stats /link /help')
         return
     if chat in PENDING and not group and text and not text.startswith('/') and not URL_RE.search(text):
         nm = ' '.join(text.split())[:30]
