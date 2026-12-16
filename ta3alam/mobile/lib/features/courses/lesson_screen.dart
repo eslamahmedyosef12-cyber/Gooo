@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import '../editor/code_editor_screen.dart';
 import '../../core/cloud.dart';
 import '../../core/progress.dart';
+import '../../core/notes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'glossary_card.dart';
 
@@ -232,6 +233,11 @@ class LessonScreen extends StatelessWidget {
                 Text(homework['task']?.toString() ?? ''),
                 ..._list(homework['deliverables']).map((x) => _bullet('$x')),
               ]),
+            const SizedBox(height: 10),
+            _LessonNotes(
+              lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson',
+              lessonTitle: lesson['title']?.toString() ?? 'الدرس',
+            ),
             const SizedBox(height: 22),
             _LessonCompletion(lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson'),
           ],
@@ -414,6 +420,95 @@ class _LessonCompletionState extends State<_LessonCompletion> {
         backgroundColor: completed ? Colors.green.shade700 : null,
         padding: const EdgeInsets.symmetric(vertical: 14),
       ),
+    );
+  }
+}
+
+/// ملاحظات المتعلم على الدرس: بتتحفظ على الجهاز لكل حساب لوحده،
+/// وبتفضل موجودة لما يرجع للدرس تاني.
+class _LessonNotes extends StatefulWidget {
+  const _LessonNotes({required this.lessonId, required this.lessonTitle});
+  final String lessonId;
+  final String lessonTitle;
+
+  @override
+  State<_LessonNotes> createState() => _LessonNotesState();
+}
+
+class _LessonNotesState extends State<_LessonNotes> {
+  final _controller = TextEditingController();
+  bool _loaded = false;
+  bool _saving = false;
+  bool _saved = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final text = await LessonNotes.read(widget.lessonId);
+    if (!mounted) return;
+    setState(() {
+      _controller.text = text;
+      _loaded = true;
+    });
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    await LessonNotes.write(widget.lessonId, _controller.text);
+    if (!mounted) return;
+    setState(() {
+      _saving = false;
+      _saved = true;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('ملاحظاتك اتحفظت على الجهاز.')),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_loaded) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(top: 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('ملاحظاتي على الدرس',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 6),
+        const Text('اكتب اللي فهمته بكلامك أو الحاجة اللي عايز ترجع لها بعدين — بتتحفظ على جهازك مع حسابك.',
+            style: TextStyle(color: Colors.white60, fontSize: 12.5, height: 1.6)),
+        const SizedBox(height: 10),
+        TextField(
+          controller: _controller,
+          minLines: 3,
+          maxLines: 8,
+          textDirection: TextDirection.rtl,
+          onChanged: (_) {
+            if (_saved) setState(() => _saved = false);
+          },
+          decoration: InputDecoration(
+            hintText: 'مثال: الـ for loop بتتكرر بعدد معروف، والـ while بتفضل تلف طول ما الشرط صح.',
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Row(children: [
+          FilledButton.icon(
+            onPressed: _saving ? null : _save,
+            icon: Icon(_saved ? Icons.check_circle : Icons.save_outlined),
+            label: Text(_saving ? 'بيتحفظ…' : (_saved ? 'اتحفظت' : 'احفظ الملاحظات')),
+          ),
+        ]),
+      ]),
     );
   }
 }

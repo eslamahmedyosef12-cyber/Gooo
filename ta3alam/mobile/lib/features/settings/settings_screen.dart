@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../core/settings.dart';
+import '../../core/backup.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -70,6 +72,139 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          const SizedBox(height: 26),
+          const _BackupCard(),
+        ]),
+      ),
+    );
+  }
+}
+
+/// نسخة احتياطية من التقدم: تنسخ نص واحد يرجع على أي جهاز تاني
+/// بعد تسجيل الدخول بنفس الحساب. مفيش حاجة بتطلع من الجهاز غير لما
+/// المتعلم نفسه يضغط.
+class _BackupCard extends StatefulWidget {
+  const _BackupCard();
+
+  @override
+  State<_BackupCard> createState() => _BackupCardState();
+}
+
+class _BackupCardState extends State<_BackupCard> {
+  int? _items;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _count();
+  }
+
+  Future<void> _count() async {
+    final n = await ProgressBackup.itemCount();
+    if (!mounted) return;
+    setState(() => _items = n);
+  }
+
+  Future<void> _export() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    try {
+      final json = await ProgressBackup.exportJson();
+      await Clipboard.setData(ClipboardData(text: json));
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(const SnackBar(
+        content: Text('نسخة تقدمك اتنسخت للحافظة. الصقها في ملاحظة أو ابعتها لنفسك، وارجعها من «استرجع من الحافظة».'),
+        duration: Duration(seconds: 6),
+      ));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('مقدرتش أجهز النسخة: $e')));
+    }
+  }
+
+  Future<void> _restore() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _busy = true);
+    String raw = '';
+    try {
+      final data = await Clipboard.getData('text/plain');
+      raw = data?.text ?? '';
+    } catch (_) {
+      raw = '';
+    }
+    if (!mounted) return;
+    if (raw.trim().isEmpty) {
+      setState(() => _busy = false);
+      messenger.showSnackBar(const SnackBar(content: Text('الحافظة فاضية — انسخ نص النسخة الأول.')));
+      return;
+    }
+    setState(() => _busy = false);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('استرجاع النسخة'),
+        content: const Text('ده هيضيف أو يستبدل تقدم الحساب الحالي باللي في النسخة. تحب نكمل؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('استرجع')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    setState(() => _busy = true);
+    try {
+      final n = await ProgressBackup.importJson(raw);
+      if (!mounted) return;
+      setState(() => _busy = false);
+      await _count();
+      messenger.showSnackBar(SnackBar(content: Text('تم استرجاع $n عنصر من تقدمك.')));
+    } on FormatException catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text(e.message)));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _busy = false);
+      messenger.showSnackBar(SnackBar(content: Text('الاسترجاع فشل: $e')));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('نسخة احتياطية من تقدمك',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 8),
+          Text(
+            _items == null
+                ? 'بنجهز العدد…'
+                : 'عندك $_items عنصر تقدم محفوظ على الجهاز (دروس، امتحانات، أخطاء، ملاحظات).',
+            style: const TextStyle(color: Colors.white70, fontSize: 13, height: 1.7),
+          ),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(
+              child: FilledButton.icon(
+                onPressed: _busy ? null : _export,
+                icon: const Icon(Icons.copy_all_outlined),
+                label: const Text('انسخ نسخة'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: _busy ? null : _restore,
+                icon: const Icon(Icons.restore),
+                label: const Text('استرجع من الحافظة'),
+              ),
+            ),
+          ]),
         ]),
       ),
     );
