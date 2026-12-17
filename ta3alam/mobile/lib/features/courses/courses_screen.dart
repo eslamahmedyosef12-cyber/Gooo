@@ -5,6 +5,7 @@ import '../certificates/certificate_screen.dart';
 import '../exams/course_exam_screen.dart';
 import '../exams/mistakes_screen.dart';
 import '../../core/progress.dart';
+import '../../core/last_lesson.dart';
 import '../../core/local_accounts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'offline_card.dart';
@@ -273,13 +274,18 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                         leading: const Icon(Icons.play_circle_outline),
                         title: Text(lesson['title']?.toString() ?? 'درس'),
                         subtitle: Text('${lesson['estimated_minutes'] ?? 25} دقيقة'),
-                        onTap: () => Navigator.push(context, MaterialPageRoute(
-                          builder: (_) => LessonScreen(
-                            courseName: CourseRepository.name(widget.slug),
-                            courseSlug: widget.slug,
-                            lesson: lesson,
-                          ),
-                        )),
+                        onTap: () {
+                          // يفتكر آخر درس عشان الرئيسية ترجّعه له بضغطة
+                          LastLesson.save(widget.slug, lesson['id']?.toString() ?? '',
+                              lesson['title']?.toString() ?? '');
+                          Navigator.push(context, MaterialPageRoute(
+                            builder: (_) => LessonScreen(
+                              courseName: CourseRepository.name(widget.slug),
+                              courseSlug: widget.slug,
+                              lesson: lesson,
+                            ),
+                          ));
+                        },
                       );
                       }).toList(),
                       ..._moduleExtras(module),
