@@ -18,11 +18,9 @@ OWNER_ID = int(os.environ.get("OWNER_ID") or "7664967160")
 BASE = "https://api.telegram.org/bot" + TOKEN
 ROOT = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.environ.get("DATA_DIR") or "/tmp/data"
-# Menu order: the catalog's own order is authoritative (fiqh, algebra, geometry,
-# trigonometry first, then the rest in exam-day order). The head order is pinned
-# here so it holds even if a catalog arrives without it; everything else keeps
-# the order the catalog gives it. Content still comes from the catalog.
-SECTION_ORDER = ["fiqh", "algebra", "geometry", "trig"]
+# Menu order the owner asked for, in his own words: "الأول جبر وهندسة ومثلثات وبعده فقه".
+# Everything else keeps the order the catalog gives it. Content still comes from the catalog.
+SECTION_ORDER = ["algebra", "geometry", "trig", "fiqh"]
 
 CATALOG_URL = os.environ.get("CATALOG_URL") or "https://goo-library.surge.sh/app/catalog.json"
 REFRESH_SECONDS = int(os.environ.get("REFRESH_SECONDS") or "1800")
@@ -200,6 +198,10 @@ def build_sections(raw):
         for group in subject.get("groups") or []:
             group_name = group.get("n") or ""
             for item in group.get("items") or []:
+                # rows the catalog flags hidden are the app's own rule: it filters
+                # them out of every list, so the bot must not show them either.
+                if item.get("hid"):
+                    continue
                 pdf = item.get("pdf") or ""
                 url = pdf if pdf.startswith("http") else (base + pdf if pdf else "")
                 video = (item.get("v") or {}).get("src") or ""
