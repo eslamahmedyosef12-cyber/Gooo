@@ -150,6 +150,13 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
           }
           final data = snapshot.data!;
           final modules = data['modules'] is List ? data['modules'] as List : const [];
+          // كل دروس المسار بالترتيب — بيتسلم للدرس عشان زرار «اللي بعده» يشتغل
+          final allLessons = <Map<String, dynamic>>[
+            for (final m in modules)
+              if (m is Map && m['lessons'] is List)
+                for (final l in (m['lessons'] as List))
+                  if (l is Map) Map<String, dynamic>.from(l),
+          ];
           final moduleCount = modules.length;
           final lessonCount = modules.fold<int>(0, (sum, module) {
             if (module is! Map || module['lessons'] is! List) return sum;
@@ -283,6 +290,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                               courseName: CourseRepository.name(widget.slug),
                               courseSlug: widget.slug,
                               lesson: lesson,
+                              lessonList: allLessons,
+                              lessonIndex: allLessons.indexWhere((l) =>
+                                  l['id']?.toString() == lesson['id']?.toString()),
                             ),
                           ));
                         },

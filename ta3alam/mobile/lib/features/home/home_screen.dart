@@ -51,6 +51,12 @@ class _ResumeCardState extends State<_ResumeCard> {
     setState(() => _opening = true);
     try {
       final course = await CourseRepository.loadCourse(last[0]);
+      final all = <Map<String, dynamic>>[
+        for (final m in (course['modules'] as List? ?? const []))
+          if (m is Map && m['lessons'] is List)
+            for (final l in (m['lessons'] as List))
+              if (l is Map) Map<String, dynamic>.from(l),
+      ];
       Map<String, dynamic>? found;
       for (final m in (course['modules'] as List? ?? const [])) {
         if (m is! Map) continue;
@@ -75,6 +81,8 @@ class _ResumeCardState extends State<_ResumeCard> {
           courseName: CourseRepository.name(last[0]),
           courseSlug: last[0],
           lesson: found!,
+          lessonList: all,
+          lessonIndex: all.indexWhere((l) => l['id']?.toString() == last[1]),
         ),
       ));
     } catch (_) {

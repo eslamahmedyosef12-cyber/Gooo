@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'course_repository.dart';
 
 import '../../core/offline.dart';
 
@@ -53,6 +54,7 @@ class _OfflineCardState extends State<OfflineCard> {
     });
     try {
       final size = await OfflineStore.download(widget.slug);
+      CourseRepository.clearCache(widget.slug);
       await _refresh();
       if (!mounted) return;
       setState(() {
@@ -70,6 +72,7 @@ class _OfflineCardState extends State<OfflineCard> {
 
   Future<void> _delete() async {
     await OfflineStore.remove(widget.slug);
+    CourseRepository.clearCache(widget.slug);
     await _refresh();
     if (!mounted) return;
     setState(() => message = 'اتمسحت النسخة المحملة. المسار رجع للنسخة اللي جوه التطبيق.');

@@ -8,10 +8,23 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'glossary_card.dart';
 
 class LessonScreen extends StatelessWidget {
-  const LessonScreen({super.key, required this.courseName, required this.lesson, this.courseSlug = ''});
+  const LessonScreen({super.key, required this.courseName, required this.lesson, this.courseSlug = '',
+      this.lessonList, this.lessonIndex = 0});
   final String courseName;
   final String courseSlug;
   final Map<String, dynamic> lesson;
+
+  /// كل دروس المسار بالترتيب وموقع الدرس الحالي فيها — عشان زرار
+  /// «الدرس اللي بعده» يكمّل من غير ما يحمّل حاجة تانية.
+  final List<Map<String, dynamic>>? lessonList;
+  final int lessonIndex;
+
+  Map<String, dynamic>? get nextLesson {
+    final list = lessonList;
+    if (list == null) return null;
+    final i = lessonIndex + 1;
+    return i < list.length ? list[i] : null;
+  }
 
   List<dynamic> _list(dynamic value) => value is List ? value : const [];
   Map<String, dynamic> _map(dynamic value) =>
@@ -233,6 +246,7 @@ class LessonScreen extends StatelessWidget {
                 Text(homework['task']?.toString() ?? ''),
                 ..._list(homework['deliverables']).map((x) => _bullet('$x')),
               ]),
+            if (nextLesson != null) _nextCard(context, nextLesson!),
             const SizedBox(height: 10),
             _LessonNotes(
               lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson',
@@ -245,6 +259,37 @@ class LessonScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// كارت «الدرس اللي بعده» — يكمّل المسار من غير رجوع لقائمة الدروس.
+  Widget _nextCard(BuildContext context, Map<String, dynamic> next) => Padding(
+    padding: const EdgeInsets.only(top: 22),
+    child: Card(
+      color: const Color(0xFF14304A),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('الدرس اللي بعده', style: TextStyle(fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          Text(next['title']?.toString() ?? 'الدرس التالي',
+              style: const TextStyle(color: Colors.white70, fontSize: 13)),
+          const SizedBox(height: 10),
+          FilledButton.icon(
+            onPressed: () => Navigator.push(context, MaterialPageRoute(
+              builder: (_) => LessonScreen(
+                courseName: courseName,
+                courseSlug: courseSlug,
+                lesson: next,
+                lessonList: lessonList,
+                lessonIndex: lessonIndex + 1,
+              ),
+            )),
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('افتح الدرس'),
+          ),
+        ]),
+      ),
+    ),
+  );
 
   Widget _section(String title, List<Widget> children) => Padding(
     padding: const EdgeInsets.only(top: 20),
