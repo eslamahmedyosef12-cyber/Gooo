@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'course_repository.dart';
 import 'lesson_screen.dart';
+import 'search_screen.dart';
 import '../certificates/certificate_screen.dart';
 import '../exams/course_exam_screen.dart';
 import '../exams/mistakes_screen.dart';
@@ -32,7 +33,17 @@ class _CoursesScreenState extends State<CoursesScreen> {
   Widget build(BuildContext context) => Directionality(
     textDirection: TextDirection.rtl,
     child: Scaffold(
-      appBar: AppBar(title: const Text('المناهج والمسارات')),
+      appBar: AppBar(
+        title: const Text('المناهج والمسارات'),
+        actions: [
+          IconButton(
+            tooltip: 'ابحث في الدروس',
+            icon: const Icon(Icons.search),
+            onPressed: () => Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const CourseSearchScreen())),
+          ),
+        ],
+      ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
         future: future,
         builder: (context, snapshot) {

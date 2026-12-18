@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../core/settings.dart';
 import '../../core/backup.dart';
+import '../../core/notes.dart';
+import '../courses/notes_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -73,6 +75,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ),
           ),
           const SizedBox(height: 26),
+          const _NotesTile(),
+          const SizedBox(height: 10),
           const _BackupCard(),
         ]),
       ),
@@ -206,6 +210,49 @@ class _BackupCardState extends State<_BackupCard> {
             ),
           ]),
         ]),
+      ),
+    );
+  }
+}
+
+/// مدخل «ملاحظاتي»: بيعرض عدد الملاحظات ويفتح الشاشة.
+class _NotesTile extends StatefulWidget {
+  const _NotesTile();
+  @override
+  State<_NotesTile> createState() => _NotesTileState();
+}
+
+class _NotesTileState extends State<_NotesTile> {
+  int? _count;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final n = await LessonNotes.count();
+    if (!mounted) return;
+    setState(() => _count = n);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        leading: const CircleAvatar(child: Icon(Icons.sticky_note_2_outlined)),
+        title: const Text('ملاحظاتي', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(_count == null
+            ? 'بنجهز العدد…'
+            : (_count == 0 ? 'لسه مفيش ملاحظات — اكتب في أي درس' : '$_count ملاحظة على دروس مختلفة')),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: () async {
+          await Navigator.push(context,
+              MaterialPageRoute(builder: (_) => const NotesScreen()));
+          _load();
+        },
       ),
     );
   }

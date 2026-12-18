@@ -251,6 +251,7 @@ class LessonScreen extends StatelessWidget {
             _LessonNotes(
               lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson',
               lessonTitle: lesson['title']?.toString() ?? 'الدرس',
+              courseSlug: courseSlug,
             ),
             const SizedBox(height: 22),
             _LessonCompletion(lessonId: lesson['id']?.toString() ?? lesson['title']?.toString() ?? 'lesson'),
@@ -472,9 +473,10 @@ class _LessonCompletionState extends State<_LessonCompletion> {
 /// ملاحظات المتعلم على الدرس: بتتحفظ على الجهاز لكل حساب لوحده،
 /// وبتفضل موجودة لما يرجع للدرس تاني.
 class _LessonNotes extends StatefulWidget {
-  const _LessonNotes({required this.lessonId, required this.lessonTitle});
+  const _LessonNotes({required this.lessonId, required this.lessonTitle, this.courseSlug = ''});
   final String lessonId;
   final String lessonTitle;
+  final String courseSlug;
 
   @override
   State<_LessonNotes> createState() => _LessonNotesState();
@@ -503,7 +505,8 @@ class _LessonNotesState extends State<_LessonNotes> {
 
   Future<void> _save() async {
     setState(() => _saving = true);
-    await LessonNotes.write(widget.lessonId, _controller.text);
+    await LessonNotes.write(widget.lessonId, _controller.text,
+        title: widget.lessonTitle, courseSlug: widget.courseSlug);
     if (!mounted) return;
     setState(() {
       _saving = false;
