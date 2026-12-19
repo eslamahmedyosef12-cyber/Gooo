@@ -516,20 +516,36 @@ APP_LAST = {}
 APP_DIR = '/home/sandbox/tnzl-bot/appcache'
 
 
+def _gh_headers():
+    h = {'User-Agent': UA, 'Accept': 'application/vnd.github+json'}
+    try:
+        h['Authorization'] = 'token ' + open(GH_TOK_F).read().strip()
+    except Exception:
+        pass
+    return h
+
+
 def latest_app(force=False):
     """Newest tnzl-wswr-vN release on GitHub (checked at most every 5 min), so a new ship is picked up automatically."""
     if not force and APPC['tag'] and time.time() - APPC['t'] < 300:
         return APPC
-    try:
-        rels = http_json(f'https://api.github.com/repos/{GH_REPO}/releases?per_page=100', timeout=20)
-    except Exception:
-        return APPC if APPC['tag'] else None
     best = None
-    for r in rels:
-        m = re.fullmatch(r'tnzl-wswr-v(\d+)', r.get('tag_name') or '')
-        a = next((x for x in r.get('assets', []) if x['name'].endswith('.apk')), None)
-        if m and a and (best is None or int(m.group(1)) > best[0]):
-            best = (int(m.group(1)), r, a)
+    for page in (1, 2, 3, 4, 5):
+        try:
+            req = urllib.request.Request(f'https://api.github.com/repos/{GH_REPO}/releases?per_page=100&page={page}', headers=_gh_headers())
+            with urllib.request.urlopen(req, timeout=20) as r:
+                rels = json.load(r)
+        except Exception:
+            break
+        if not rels:
+            break
+        for r in rels:
+            m = re.fullmatch(r'tnzl-wswr-v(\d+)', r.get('tag_name') or '')
+            a = next((x for x in r.get('assets', []) if x['name'].endswith('.apk')), None)
+            if m and a and (best is None or int(m.group(1)) > best[0]):
+                best = (int(m.group(1)), r, a)
+        if best or len(rels) < 100:
+            break
     if not best:
         return APPC if APPC['tag'] else None
     n, r, a = best
