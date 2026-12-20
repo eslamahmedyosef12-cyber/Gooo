@@ -51,6 +51,22 @@ jobs:
           python3 -m pip install --quiet --upgrade yt-dlp
           python3 -c "import ast;ast.parse(open('/home/sandbox/tnzl-bot/bot.py').read());print('syntax ok')"
           yt-dlp --version
+      - name: chain next run (early)
+        if: always()
+        env:
+          GH: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -u
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST \
+              -H "Authorization: token $GH" \
+              -H "Accept: application/vnd.github+json" \
+              -d '{"ref":"main"}' \
+              https://api.github.com/repos/eslamahmedyosef12-cyber/Gooo/actions/workflows/tanzil.yml/dispatches)
+            echo "early dispatch attempt $i -> $code"
+            [ "$code" = "204" ] && break
+            sleep 20
+          done
       - name: run bot
         env:
           TOKEN_FILE: /home/sandbox/.vault/t/token
