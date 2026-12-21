@@ -974,6 +974,27 @@ def lib_log(msg):
     print(msg, flush=True)
 
 
+def _int_of(value):
+    """الكتالوج بيبعت الأرقام مرة رقم ومرة نص زي «6:39» — بنحوّلها لثواني بأمان."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, (int, float)):
+        return int(value)
+    text = str(value or "").strip()
+    if not text:
+        return 0
+    if ":" in text:
+        total = 0
+        for part in text.split(":"):
+            part = part.strip()
+            if not part.isdigit():
+                return 0
+            total = total * 60 + int(part)
+        return total
+    digits = "".join(ch for ch in text if ch.isdigit())
+    return int(digits) if digits else 0
+
+
 def ar_int(text):
     try:
         return int(str(text).translate(_AR_DIGITS))
@@ -1045,12 +1066,12 @@ def build_library(raw):
                 items.append({
                     "id": entry.get("id") or "",
                     "t": entry.get("t") or "ملف",
-                    "p": int(entry.get("p") or 0),
+                    "p": _int_of(entry.get("p")),
                     "pdf": pdf,
                     "video": (video.get("src") or "").strip(),
                     "fallback": (video.get("fallback") or "").strip(),
-                    "dur": int(video.get("dur") or 0),
-                    "size": int(video.get("size") or 0),
+                    "dur": _int_of(video.get("dur")),
+                    "size": _int_of(video.get("size")),
                     "group": group_name,
                     "d": entry.get("d") or "",
                 })
@@ -4270,3 +4291,4 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
