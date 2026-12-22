@@ -494,6 +494,19 @@ def met(ok, chat, url):
         dd.pop(old, None)
     ACTIVITY.append((time.time(), str(chat), bool(ok), d0))
     del ACTIVITY[:-60]
+    if not ok:
+        fk = st(chat).setdefault('failurl', {})
+        k2 = ck(url or '', '', False)
+        fk[k2] = int(fk.get(k2) or 0) + 1
+        if fk[k2] == 2:
+            try:
+                send(chat, tr(chat, 'الرابط ده فشل مرتين. لو المشكلة بتتكرر ابعت /report وهشوفها بنفسي.',
+                              'That link failed twice. If it keeps happening send /report and I will look into it.'))
+            except Exception:
+                pass
+        if len(fk) > 40:
+            for k3 in list(fk)[:20]:
+                fk.pop(k3, None)
     if not ok and OWNER_ID:
         recent = [a for a in ACTIVITY if not a[2] and time.time() - a[0] < 300]
         if len(recent) >= 3 and time.time() - ALERT['t'] > 900:
@@ -655,6 +668,28 @@ def users_list_text(n=15):
     return '\n'.join(lines)
 
 
+def admin_week_text():
+    g = gstats()
+    dd = g.get('dd') or {}
+    days = sorted(dd)[-7:]
+    if not days:
+        return 'مفيش بيانات أسبوع لسه.'
+    out = ['🗓 آخر 7 أيام:']
+    tot_ok = tot_fail = 0
+    for d in days:
+        v = dd.get(d) or {}
+        ok, fa = int(v.get('ok') or 0), int(v.get('fail') or 0)
+        tot_ok += ok
+        tot_fail += fa
+        bar = '█' * min(20, ok)
+        out.append(f'{d[5:]} ✅{ok} ⚠️{fa} {bar}')
+    out.append(f'\nالإجمالي: ✅{tot_ok} · ⚠️{tot_fail} · نسبة النجاح {(tot_ok * 100 // max(1, tot_ok + tot_fail))}%')
+    doms = sorted((g.get('dom') or {}).items(), key=lambda x: -int(x[1] or 0))[:5]
+    if doms:
+        out.append('أكثر المواقع: ' + '، '.join(f'{d} {n}' for d, n in doms))
+    return '\n'.join(out)
+
+
 def admin_log_text(n=20):
     if not ACTIVITY:
         return 'مفيش نشاط متسجل في التشغيل الحالي.'
@@ -796,6 +831,7 @@ def admin_text():
             '/admin errors — آخر الأخطاء\n'
             '/admin top — أكثر المستخدمين تنزيلًا\n'
             '/admin log — آخر الأحداث\n'
+            '/admin week — ملخص الأسبوع\n'
             '/admin find ID — تفاصيل مستخدم\n'
             '/admin broadcast نص — رسالة للكل (بتأكيد)')
 
@@ -2162,6 +2198,9 @@ def handle(u):
                        f'⭐️ محفوظات: {len(d.get("saved") or [])} · ⚡ كاش: {len(d.get("fc") or {})}\n'
                        f'🚫 محظور: {"نعم" if d.get("ban") else "لا"} · 🎯 حد مخصص: {d.get("lim") or "الافتراضي"}')
             return
+        if rest.startswith('week'):
+            send(chat, admin_week_text())
+            return
         if rest.startswith('log'):
             send(chat, admin_log_text())
             return
@@ -2385,6 +2424,11 @@ def main():
         {'command': 'help', 'description': 'كل الأوامر'}]})
     me = api('getMe')
     log('bot', (me.get('result') or {}).get('username'))
+    try:
+        fv = (subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True, timeout=20).stdout or '').splitlines()[0][:60]
+        log('ffmpeg', fv or 'unknown')
+    except Exception:
+        log('ffmpeg', 'missing')
     off = 0
     active, since, chk = not STANDBY, 0.0, 0.0
     while True:
