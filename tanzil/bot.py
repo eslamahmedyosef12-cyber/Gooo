@@ -359,6 +359,8 @@ STATS = {}       # chat -> {'ok': n, 'fail': n}
 # ---------- system layer: prefs, daily quota, owner panel, metrics ----------
 OWNER_ID = int(os.environ.get('OWNER_ID') or 0)
 QUOTA_FREE = 30          # downloads per user per day
+QUOTA_MB = 400           # megabytes per user per day
+MAXQ = 5                 # downloads one user may keep waiting at once
 MAX_GLOBAL = 2           # downloads running at the same time for everyone
 COOLDOWN = 8             # seconds between two requests from one user
 DUP_WINDOW = 900         # same link twice inside this window gets a heads-up
@@ -420,6 +422,35 @@ def quota_take(chat):
         d['day'] = _day()
         d['n'] = 0
     d['n'] = int(d.get('n') or 0) + 1
+    save_state()
+
+
+def plat(u):
+    try:
+        h = urllib.parse.urlparse(u).netloc.lower()
+    except Exception:
+        return 'عام'
+    for k, v in (('tiktok', 'تيك توك'), ('instagram', 'إنستجرام'), ('youtube', 'يوتيوب'), ('youtu.be', 'يوتيوب'),
+                 ('facebook', 'فيسبوك'), ('fb.watch', 'فيسبوك'), ('twitter', 'إكس'), ('x.com', 'إكس'),
+                 ('reddit', 'ريديت')):
+        if k in h:
+            return v
+    return 'عام'
+
+
+def mb_used(chat):
+    d = st(chat)
+    if d.get('mbday') != _day():
+        return 0
+    return int(d.get('mb') or 0)
+
+
+def mb_add(chat, size):
+    d = st(chat)
+    if d.get('mbday') != _day():
+        d['mbday'] = _day()
+        d['mb'] = 0
+    d['mb'] = int(d.get('mb') or 0) + int(size or 0)
     save_state()
 
 
@@ -645,9 +676,13 @@ def mystats_text(chat):
     saved = len(d.get('saved') or [])
     left = quota_left(chat)
     rank = 1 + sum(1 for k, v in STATS.items() if k not in ('0', str(chat)) and int((v or {}).get('ok') or 0) > ok)
+    used = mb_used(chat)
+    cap = ('بلا حد' if is_owner(chat) else f'{QUOTA_MB} ميجا')
     return tr(chat,
-              f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}',
-              f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n🎯 Left today: {"unlimited" if is_owner(chat) else left}')
+              f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n'
+              f'🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}\n📦 استهلكت النهاردة: {used // (1024 * 1024)} ميجا من {cap}',
+              f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n'
+              f'🎯 Left today: {"unlimited" if is_owner(chat) else left}\n📦 Used today: {used // (1024 * 1024)} MB of {cap}')
 
 
 def admin_text():
@@ -846,7 +881,7 @@ def quick_job(chat, url, mode, a=None, b=None):
         o = vids[-1]
     jid = uuid.uuid4().hex[:10]
     JOBS[jid] = {'url': url, 'options': [o], 'chat': chat, 'title': title, 't': time.time()}
-    proc = {'mode': mode, 'a': a, 'b': b}
+    proc = None if mode == 'auto' else {'mode': mode, 'a': a, 'b': b}
     if mode == 'compress':
         proc['dur'] = (META.get(url) or {}).get('dur') or 0
     safe_submit(run_job, chat, mid, jid, o['key'], False, proc)
@@ -883,8 +918,8 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             save_state()
             return
         fc_del(chat, job['url'], pkey, as_doc)
-    if QUEUED.get(chat, 0) >= 3:
-        send(chat, 'عندك 3 تنزيلات في الطابور، استنى لما يخلصوا.')
+    if QUEUED.get(chat, 0) >= MAXQ:
+        send(chat, f'عندك {MAXQ} تنزيلات في الطابور، استنى لما يخلصوا.')
         return
     QUEUED[chat] = QUEUED.get(chat, 0) + 1
     qpos = QUEUED.get(chat, 1)
@@ -924,6 +959,8 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             raise RuntimeError('cancelled')
         if size > LIMIT:
             raise RuntimeError('toobig')
+        if not is_owner(chat) and mb_used(chat) + size > QUOTA_MB * 1024 * 1024:
+            raise RuntimeError('mbquota')
         edit(chat, mid, f'جارٍ الرفع ({mb(size)}) ...')
         pk = (proc or {}).get('mode')
         if as_doc:
@@ -954,8 +991,9 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             quota_take(chat)
             edit(chat, mid, ('تم يا ' + uname(chat) + ' ✅ صلِّ على النبي') if uname(chat) else 'تم ✅ صلِّ على النبي')
             h = HIST.setdefault(str(chat), [])
-            h.append({'t': job['title'][:60], 'u': job['url']})
+            h.append({'t': job['title'][:60], 'u': job['url'], 's': int(size), 'q': str(o.get('label') or ''), 'd': _day()})
             del h[:-10]
+            mb_add(chat, size)
             save_state()
         else:
             edit(chat, mid, 'تعذر رفع الملف إلى تليجرام. جرّب جودة أقل.')
@@ -974,7 +1012,8 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
                                    'That file is too big for Telegram, trying %s ...' % alt['label']))
                 safe_submit(run_job, chat, mid, jid, alt['key'], as_doc)
                 return
-        m = {'toobig': f'الملف أكبر من حد تليجرام للبوتات ({LIMIT_TXT}). اختار جودة أقل، أو دوس زرار أرسل للتطبيق وانزّله من التطبيق مباشرة.', }.get(str(e), 'تعذر تنزيل الفيديو. جرّب جودة أخرى أو رابطًا آخر.')
+        m = {'toobig': f'الملف أكبر من حد تليجرام للبوتات ({LIMIT_TXT}). اختار جودة أقل، أو دوس زرار أرسل للتطبيق وانزّله من التطبيق مباشرة.',
+             'mbquota': f'وصلت لحد الحجم اليومي ({QUOTA_MB} ميجا). الحد بيتجدد بكرة، وتقدر تكمل من التطبيق.'}.get(str(e), 'تعذر تنزيل الفيديو. جرّب جودة أخرى أو رابطًا آخر.')
         edit(chat, mid, m)
     except Exception as e:
         log('job error', type(e).__name__)
@@ -1227,7 +1266,7 @@ def safe_submit(fn, chat, *a):
 
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
-           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nتحميل تطبيق تنزيل (آخر نسخة): /app')
+           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nدفعة روابط: /batch رابط رابط · تفاصيل آخر تنزيل: /last · إعادة تسمية: /rename الاسم\nتحميل تطبيق تنزيل (آخر نسخة): /app')
 APP_KB = {'inline_keyboard': [
     [{'text': '📥 حمّل تطبيق تنزيل', 'callback_data': 'g|app'}],
     [{'text': '🎧 احذف الموسيقى', 'callback_data': 'g|music'}],
@@ -1478,7 +1517,8 @@ def vid_publish_msg(chat, m):
 
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
-        '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub')
+        '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
+        '/batch', '/last', '/rename')
 
 
 def near_command(text):
@@ -1677,8 +1717,22 @@ def handle(u):
         return
     if text.startswith('/status'):
         up = int(time.time() - START)
-        v = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True).stdout.strip()
-        send(chat, f'البوت شغال ✅\nمنذ آخر إعادة تشغيل: {up // 3600} ساعة و{up % 3600 // 60} دقيقة\nنسخة المحرك: {v}\nالتنزيلات الجارية: {len(BUSY)}\nملحوظة: السيرفر المجاني بيعمل إعادة تشغيل أحيانًا، لو ماردش ابعت الرابط تاني بعد دقيقة.')
+        try:
+            v = subprocess.run(['yt-dlp', '--version'], capture_output=True, text=True, timeout=20).stdout.strip()
+        except Exception:
+            v = '؟'
+        try:
+            fv = (subprocess.run(['ffmpeg', '-version'], capture_output=True, text=True, timeout=20).stdout or '').splitlines()[0][:28]
+        except Exception:
+            fv = 'غير متاح'
+        q = sum(int(x or 0) for x in QUEUED.values())
+        send(chat, 'البوت شغال ✅\n'
+                   f'⏱ منذ آخر إعادة تشغيل: {up // 3600} ساعة و{up % 3600 // 60} دقيقة\n'
+                   f'🧩 نسخة المحرك: {v}\n🎛 أدوات المعالجة: {fv}\n'
+                   f'🔧 شغال دلوقتي: {len(BUSY)} من {MAX_GLOBAL} · في الطابور: {q}\n'
+                   f'⚡ ملفات في الكاش بتاعتك: {len(st(chat).get("fc") or {})}\n'
+                   f'👥 مستخدمون: {len(gstats().get("users") or [])}\n'
+                   'ملحوظة: السيرفر المجاني بيعمل إعادة تشغيل أحيانًا، لو ماردش ابعت الرابط تاني بعد دقيقة.')
         return
     if text.startswith('/stats'):
         stx = STATS.get(str(chat)) or {'ok': 0, 'fail': 0}
@@ -1720,7 +1774,7 @@ def handle(u):
             send(chat, tr(chat, 'لسه ما نزّلتش حاجة تحفظها.', 'Nothing downloaded yet to save.'))
             return
         arg = text.split(None, 1)[1].strip()[:20] if len(text.split(None, 1)) > 1 else ''
-        folder = arg or 'عام'
+        folder = arg or plat((HIST.get(str(chat)) or [{}])[-1].get('u') or '')
         sv = saved_of(chat)
         last = h[-1]
         ex = next((x for x in sv if x.get('u') == last['u']), None)
@@ -1752,6 +1806,49 @@ def handle(u):
         return
     if text.startswith('/queue'):
         send(chat, qinfo_text(chat))
+        return
+    if text.startswith('/batch'):
+        rest = text.split(None, 1)[1] if len(text.split(None, 1)) > 1 else ''
+        us = list(dict.fromkeys(URL_RE.findall(rest)))[:5]
+        if not us:
+            send(chat, tr(chat, 'اكتب: /batch رابط رابط رابط (حتى 5)', 'Usage: /batch link link link (up to 5)'))
+            return
+        send(chat, tr(chat, f'هبدأ أنزّل {len(us)} روابط بالترتيب، وهبعتلك كل واحد أول ما يخلص.',
+                      f'Downloading {len(us)} links in order, each one lands here as it finishes.'))
+        for x in us:
+            safe_submit(quick_job, chat, x, 'auto')
+        return
+    if text.startswith('/last'):
+        h = HIST.get(str(chat)) or []
+        if not h:
+            send(chat, tr(chat, 'لسه ما نزّلتش حاجة.', 'Nothing downloaded yet.'))
+            return
+        x = h[-1]
+        sz = f'{int(x.get("s") or 0) / (1024 * 1024):.1f} ميجا' if x.get('s') else 'غير معروف'
+        send(chat, tr(chat, f'🕘 آخر تنزيل\n\n📌 {x["t"]}\n🎚 الجودة: {x.get("q") or "غير محددة"}\n📦 الحجم: {sz}\n🌐 {dom_of(x["u"])}\n🔗 {x["u"]}',
+                      f'🕘 Last download\n\n📌 {x["t"]}\n🎚 Quality: {x.get("q") or "n/a"}\n📦 Size: {sz}\n🌐 {dom_of(x["u"])}\n🔗 {x["u"]}'))
+        return
+    if text.startswith('/rename'):
+        nm = text.split(None, 1)[1].strip()[:40] if len(text.split(None, 1)) > 1 else ''
+        if not nm:
+            send(chat, tr(chat, 'اكتب: /rename الاسم الجديد', 'Usage: /rename new name'))
+            return
+        h = HIST.get(str(chat)) or []
+        sv = saved_of(chat)
+        target = None
+        for x in list(reversed(sv)) + list(reversed(h)):
+            if x.get('u'):
+                target = x
+                break
+        if not target:
+            send(chat, tr(chat, 'مفيش حاجة أعيد تسميتها لسه.', 'Nothing to rename yet.'))
+            return
+        old_u = target['u']
+        for x in sv + h:
+            if x.get('u') == old_u:
+                x['t'] = nm
+        save_state()
+        send(chat, tr(chat, f'تم تغيير الاسم لـ «{nm}» ✅', f'Renamed to «{nm}» ✅'))
         return
     if re.match(r'^/(mp3|gif|trim|compress|sub)(@|\s|$)', text):
         cmd = re.match(r'^/(\w+)', text).group(1)
@@ -1842,7 +1939,7 @@ def handle(u):
         if guess:
             send(chat, f'قصدك {guess}؟ ابعت {guess} وهتلاقي اللي محتاجه.')
         elif not group:
-            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /status /stats /mystats /saved /settings /find /export /queue /cancel /mp3 /gif /trim /compress /sub /link /help')
+            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /last /status /stats /mystats /saved /settings /find /export /queue /batch /rename /cancel /mp3 /gif /trim /compress /sub /link /help')
         return
     if chat in PENDING and not group and text and not text.startswith('/') and not URL_RE.search(text):
         nm = ' '.join(text.split())[:30]
