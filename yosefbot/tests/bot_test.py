@@ -125,6 +125,36 @@ def main():
     check("زر خلصته موجود", any("خلصته" in t for t in labels), labels)
     check("زر احفظ موجود", any("احفظ" in t for t in labels), labels)
 
+    # روابطي + تخصيص
+    check("الروابط فيها قناة وفيسبوك وواتساب",
+          any("t.me/AzharGoo2027" in u for _l, u in plus.LINKS)
+          and any("facebook.com" in u for _l, u in plus.LINKS)
+          and any("wa.me" in u for _l, u in plus.LINKS))
+    check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+    EDITED.clear()
+    bot.handle_callback(cb("p:links"))
+    check("زر روابطي", bool(EDITED) and "روابطي" in EDITED[-1][2])
+    links_kb = EDITED[-1][3]["inline_keyboard"]
+    check("أزرار اللينكات URLs", all("url" in b for row in links_kb[:-1] for b in row),
+          links_kb[:2])
+    EDITED.clear()
+    bot.handle_callback(cb("p:prefs"))
+    check("زر تخصيص", bool(EDITED) and "تخصيص" in EDITED[-1][2])
+    bot.handle_callback(cb("p:pref:fiqh"))
+    check("صفحة تخصيص مادة", "الهدف اليومي" in EDITED[-1][2], EDITED[-1][2][:40])
+    bot.handle_callback(cb("p:set:fiqh:goal:2"))
+    check("حفظ الهدف", plus.subject_goal("fiqh") == 2, plus.subject_goal("fiqh"))
+    bot.handle_callback(cb("p:set:fiqh:diff:hard"))
+    check("حفظ الصعوبة", plus.subject_diff("fiqh") == "hard")
+    bot.handle_callback(cb("p:set:fiqh:remind:0"))
+    check("قفل تذكير مادة", plus.subject_remind("fiqh") is False)
+    bot.handle_callback(cb("p:set:fiqh:hide:1"))
+    labels = [b["text"] for row in bot.menu_keyboard()["inline_keyboard"] for b in row]
+    check("المادة المخفية مش في القائمة", not any("الفقه" in t for t in labels), labels[:6])
+    bot.handle_callback(cb("p:set:fiqh:hide:0"))
+    labels = [b["text"] for row in bot.menu_keyboard()["inline_keyboard"] for b in row]
+    check("المادة رجعت للقائمة", any("الفقه" in t for t in labels))
+
     # تعليم ملف كمكتمل عبر الزر
     EDITED.clear()
     bot.handle_callback(cb("p:done:fiqh:0"))

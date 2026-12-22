@@ -159,9 +159,13 @@ def home_kb(uid: int = 0) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(rows)
 
 
-def levels_kb(seen: dict, answers: dict) -> InlineKeyboardMarkup:
+def levels_kb(seen: dict, answers: dict, uid: int = 0) -> InlineKeyboardMarkup:
     rows = []
-    for lv in C.index()["levels"]:
+    hidden = plus.hidden_levels(uid) if uid else set()
+    pinned = plus.pinned_levels(uid) if uid else []
+    levels = [lv for lv in C.index()["levels"] if lv["n"] not in hidden]
+    levels.sort(key=lambda lv: (0 if lv["n"] in pinned else 1, lv["n"]))
+    for lv in levels:
         n = lv["n"]
         total = len(lv["lessons"])
         done = seen.get(n, 0)
@@ -1541,7 +1545,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if key == "levels":
         await q.edit_message_text(
             "📚 <b>المستويات 1–17</b>\nاختار المستوى:",
-            reply_markup=levels_kb(db.lessons_seen_all(u.id), {}),
+            reply_markup=levels_kb(db.lessons_seen_all(u.id), {}, u.id),
         )
         return
 

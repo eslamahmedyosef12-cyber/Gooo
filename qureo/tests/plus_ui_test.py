@@ -120,12 +120,37 @@ async def run():
         "px:daily", "px:da:0:0", "px:mock", "px:ma:0", "px:mend",
         "px:srs", "px:srsnew", "px:srsskip", "px:freeze", "px:fbuy",
         "px:week", "px:league", "px:cert", "px:owner", "px:csv",
+        "px:links", "px:prefs", "px:pref:3", "px:set:lv:3:diff:hard",
+        "px:set:lv:3:hidden:1", "px:set:lv:3:hidden:0", "px:set:lv:3:pinned:1",
+        "px:set:lv:3:goal:3", "px:set:lv:3:remind:0",
     ]
     for key in keys:
         SEEN.clear()
         await plus.on_callback(FakeUpdate(data=key), ctx)
         ok = bool(SEEN) and bool(SEEN[-1][1])
         check("زر %s" % key, ok, SEEN[-1][1][:60] if SEEN else "مفيش رد")
+
+    # تخصيص المستويات
+    plus.set_pref(UID, "lv:5", "hidden", "1")
+    check("إخفاء مستوى", 5 in plus.hidden_levels(UID), plus.hidden_levels(UID))
+    plus.set_pref(UID, "lv:5", "hidden", "0")
+    check("إظهار مستوى", 5 not in plus.hidden_levels(UID))
+    plus.set_pref(UID, "lv:2", "pinned", "1")
+    check("تثبيت مستوى", 2 in plus.pinned_levels(UID), plus.pinned_levels(UID))
+    plus.set_pref(UID, "lv:2", "goal", "5")
+    check("هدف المستوى", plus.level_goal(UID, 2) == 5, plus.level_goal(UID, 2))
+    plus.set_pref(UID, "lv:2", "diff", "hard")
+    check("صعوبة المستوى", plus.level_diff(UID, 2) == "hard")
+    plus.set_pref(UID, "lv:2", "remind", "0")
+    check("تذكير المستوى", plus.level_remind(UID, 2) is False)
+    kb = bot.levels_kb({}, {}, UID)
+    labels = [b.text for row in kb.inline_keyboard for b in row]
+    check("المستوى المثبت الأول", labels and labels[0].startswith("📌") or "2" in labels[0], labels[:2])
+    check("الروابط فيها قناة وفيسبوك وواتساب",
+          any("t.me/AzharGoo2027" in u for _l, u in plus.LINKS)
+          and any("facebook.com" in u for _l, u in plus.LINKS)
+          and any("wa.me" in u for _l, u in plus.LINKS))
+    check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
     # تصدير CSV حقيقي
     plus._exec("DELETE FROM px_certs WHERE 0")

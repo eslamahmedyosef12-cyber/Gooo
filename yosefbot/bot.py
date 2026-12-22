@@ -381,7 +381,11 @@ def menu_keyboard():
         rows.extend(plus.menu_rows())
     except Exception as exc:  # noqa: BLE001
         log("plus menu failed: %s" % type(exc).__name__)
-    for section in STATE["sections"]:
+    try:
+        sections = plus.visible_sections() or STATE["sections"]
+    except Exception:  # noqa: BLE001
+        sections = STATE["sections"]
+    for section in sections:
         label = ((section.get("emoji") or "") + " " + section["n"]).strip()
         rows.append([{"text": label, "callback_data": "s:" + section["k"]}])
     return {"inline_keyboard": rows}

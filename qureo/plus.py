@@ -141,6 +141,9 @@ CREATE TABLE IF NOT EXISTS px_certs(
     code TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, kind, ref));
 CREATE TABLE IF NOT EXISTS px_meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS px_prefs(
+    user_id INTEGER NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT,
+    PRIMARY KEY(user_id, scope, key));
 """
 
 
@@ -446,8 +449,21 @@ def mcq_pool(upto=None):
 
 
 def pool_for(uid, need):
-    """مجموعة أسئلة كافية: من المستويات اللي الطالب وصلها، ولو مش كفاية نوسّع."""
-    pool = mcq_pool(max(reached_level(uid), 3))
+    """مجموعة أسئلة كافية، بتحترم صعوبة كل مستوى وإخفاءه في التخصيص."""
+    hidden = hidden_levels(uid)
+    upto = max(reached_level(uid), 3)
+    pool = []
+    for lv, qidx in mcq_pool(C.levels_count()):
+        if lv in hidden:
+            continue
+        diff = level_diff(uid, lv)
+        if diff == "easy" and lv > upto:
+            continue
+        if diff == "hard" and lv <= max(1, upto - 3):
+            continue
+        if diff == "normal" and lv > upto + 1:
+            continue
+        pool.append((lv, qidx))
     if len(pool) < need:
         pool = mcq_pool(C.levels_count())
     return pool
@@ -1181,6 +1197,151 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ روابطي
+LINKS = [
+    ("📣 قناة تليجرام", "https://t.me/AzharGoo2027"),
+    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
+    ("💬 واتساب", "https://wa.me/201144864084"),
+    ("🤖 بوت المراجعات", "https://t.me/AzharGoo2027Bot"),
+]
+
+
+def links_text() -> str:
+    return (
+        "🔗 <b>روابطي</b>\n\n"
+        "كل حساباتي في مكان واحد — اضغط على أي زر:"
+    )
+
+
+def links_kb():
+    rows = [[InlineKeyboardButton(label, url=url)] for label, url in LINKS]
+    rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ تخصيص لكل مستوى
+DIFFS = [("easy", "🟢 سهل"), ("normal", "🟡 عادي"), ("hard", "🔴 تحدي")]
+GOALS = [1, 2, 3, 5]
+
+
+def prefs(uid) -> dict:
+    """{scope: {key: value}} لكل تفضيلات الطالب."""
+    out = {}
+    for row in _all("SELECT scope,key,value FROM px_prefs WHERE user_id=?", (int(uid),)):
+        out.setdefault(row["scope"], {})[row["key"]] = row["value"]
+    return out
+
+
+def pref(uid, scope, key, default=None):
+    row = _one("SELECT value FROM px_prefs WHERE user_id=? AND scope=? AND key=?",
+               (int(uid), str(scope), str(key)))
+    return row["value"] if row else default
+
+
+def set_pref(uid, scope, key, value):
+    _exec(
+        "INSERT INTO px_prefs(user_id,scope,key,value) VALUES(?,?,?,?) "
+        "ON CONFLICT(user_id,scope,key) DO UPDATE SET value=excluded.value",
+        (int(uid), str(scope), str(key), str(value)),
+    )
+    note_event(uid, "pref", "%s:%s=%s" % (scope, key, value))
+
+
+def hidden_levels(uid) -> set:
+    return {int(r["scope"].split(":")[1]) for r in _all(
+        "SELECT scope FROM px_prefs WHERE user_id=? AND key='hidden' AND value='1'", (int(uid),))
+        if r["scope"].startswith("lv:")}
+
+
+def pinned_levels(uid) -> list:
+    out = []
+    for r in _all("SELECT scope FROM px_prefs WHERE user_id=? AND key='pinned' AND value='1'",
+                  (int(uid),)):
+        if r["scope"].startswith("lv:"):
+            try:
+                out.append(int(r["scope"].split(":")[1]))
+            except ValueError:
+                continue
+    return out
+
+
+def level_goal(uid, lv) -> int:
+    try:
+        return int(pref(uid, "lv:%d" % int(lv), "goal", 2) or 2)
+    except (TypeError, ValueError):
+        return 2
+
+
+def level_diff(uid, lv) -> str:
+    return pref(uid, "lv:%d" % int(lv), "diff", "normal") or "normal"
+
+
+def level_remind(uid, lv) -> bool:
+    return pref(uid, "lv:%d" % int(lv), "remind", "1") != "0"
+
+
+def prefs_menu(uid):
+    rows = []
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        marks = []
+        if pref(uid, "lv:%d" % n, "pinned") == "1":
+            marks.append("📌")
+        if pref(uid, "lv:%d" % n, "hidden") == "1":
+            marks.append("🙈")
+        if pref(uid, "lv:%d" % n, "remind") == "0":
+            marks.append("🔕")
+        label = "%s %d — %s" % ("".join(marks), n, clip(lv["title"], 18))
+        rows.append([InlineKeyboardButton(label, callback_data="px:pref:%d" % n)])
+    rows.append([InlineKeyboardButton("🔗 روابطي", callback_data="px:links"),
+                 InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    text = (
+        "⚙️ <b>تخصيص المستويات</b>\n\n"
+        "اختار مستوى وظبطه: هدف يومي، صعوبة الأسئلة اللي تيجي منه، تذكير، تثبيت، أو إخفاء.\n"
+        "<i>كل الإعدادات بتتحفظ على حسابك.</i>"
+    )
+    return text, InlineKeyboardMarkup(rows)
+
+
+def pref_menu(uid, lv):
+    lv = int(lv)
+    brief = C.level_brief(lv)
+    goal = level_goal(uid, lv)
+    diff = level_diff(uid, lv)
+    hidden = pref(uid, "lv:%d" % lv, "hidden") == "1"
+    pinned = pref(uid, "lv:%d" % lv, "pinned") == "1"
+    remind = level_remind(uid, lv)
+    diff_label = dict(DIFFS).get(diff, "🟡 عادي")
+    text = (
+        "⚙️ <b>تخصيص المستوى %d — %s</b>\n\n"
+        "🎯 الهدف اليومي: <b>%d</b> درس\n"
+        "📊 صعوبة الأسئلة: <b>%s</b>\n"
+        "🔔 التذكير: <b>%s</b>\n"
+        "📌 التثبيت في أول القائمة: <b>%s</b>\n"
+        "🙈 الإخفاء من القائمة: <b>%s</b>"
+        % (lv, esc(brief.get("title", "")), goal, diff_label,
+           "شغال" if remind else "مقفول", "أيوه" if pinned else "لأ",
+           "أيوه" if hidden else "لأ")
+    )
+    rows = [
+        [InlineKeyboardButton(("🎯 %d درس" % g) + (" ✅" if g == goal else ""),
+                              callback_data="px:set:lv:%d:goal:%d" % (lv, g)) for g in GOALS[:2]],
+        [InlineKeyboardButton(("🎯 %d دروس" % g) + (" ✅" if g == goal else ""),
+                              callback_data="px:set:lv:%d:goal:%d" % (lv, g)) for g in GOALS[2:]],
+        [InlineKeyboardButton(label + (" ✅" if key == diff else ""),
+                              callback_data="px:set:lv:%d:diff:%s" % (lv, key))
+         for key, label in DIFFS],
+        [InlineKeyboardButton(("🔕 اقفل التذكير" if remind else "🔔 شغّل التذكير"),
+                              callback_data="px:set:lv:%d:remind:%s" % (lv, "0" if remind else "1"))],
+        [InlineKeyboardButton(("📌 شيل التثبيت" if pinned else "📌 ثبّت في الأول"),
+                              callback_data="px:set:lv:%d:pinned:%s" % (lv, "0" if pinned else "1")),
+         InlineKeyboardButton(("👁 إظهار" if hidden else "🙈 إخفاء"),
+                              callback_data="px:set:lv:%d:hidden:%s" % (lv, "0" if hidden else "1"))],
+        [InlineKeyboardButton("⬅️ كل المستويات", callback_data="px:prefs"),
+         InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+    ]
+    return text, InlineKeyboardMarkup(rows)
+
 # ------------------------------------------------------------------ لوحة المالك
 def _scalar(sql, args=()):
     row = _one(sql, args)
@@ -1409,7 +1570,9 @@ def home_rows(uid=0) -> list:
          InlineKeyboardButton("🏁 البطولة الأسبوعية", callback_data="px:league")],
         [InlineKeyboardButton(f"🧊 حماية السلسلة ({int(fr.get('freezes') or 0)})", callback_data="px:freeze"),
          InlineKeyboardButton("📜 شهاداتي", callback_data="px:cert")],
-        [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week")],
+        [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week"),
+         InlineKeyboardButton("🔗 روابطي", callback_data="px:links")],
+        [InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
     if known and is_owner(uid):
         rows.append([InlineKeyboardButton("🛠 لوحة المالك", callback_data="px:owner")])
@@ -1549,6 +1712,23 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:links":
+        text, kb = links_text(), links_kb()
+    elif key == "px:prefs":
+        text, kb = prefs_menu(u.id)
+    elif key.startswith("px:pref:"):
+        try:
+            lv = int(key.split(":")[2])
+        except (IndexError, ValueError):
+            return
+        text, kb = pref_menu(u.id, lv)
+    elif key.startswith("px:set:"):
+        parts = key.split(":")
+        if len(parts) < 6:
+            return
+        _, _, scope, num, pkey, pval = parts[:6]
+        set_pref(u.id, "%s:%s" % (scope, num), pkey, pval)
+        text, kb = pref_menu(u.id, int(num))
     elif key == "px:owner":
         if not is_owner(u.id):
             text, kb = "الأمر ده للمشرف فقط.", _home_kb()

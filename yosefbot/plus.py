@@ -29,6 +29,7 @@ DEFAULT = {
     "focus": None,        # {"ends": ts, "minutes": n, "started": ts}
     "exams": {},          # sid -> "YYYY-MM-DD"
     "remind": {"on": True, "time": "20:00"},
+    "prefs": {},          # sid -> {"goal": n, "hide": bool, "order": n, "remind": bool, "diff": "normal"}
     "last_remind": "",
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
 }
@@ -256,6 +257,9 @@ def plan_items(n=3, st=None):
             s = section(sub["k"])
             if not s:
                 continue
+            if (prefs(st).get(s["k"]) or {}).get("hide"):
+                continue
+            taken = 0
             for i, item in enumerate(s.get("items") or []):
                 if is_done(s["k"], item.get("t"), st):
                     continue
@@ -263,7 +267,11 @@ def plan_items(n=3, st=None):
                     continue
                 out.append((s["k"], i, item.get("t") or "ملف"))
                 picked.add((s["k"], i))
-                break
+                taken += 1
+                if taken >= subject_goal(s["k"], st) or len(out) >= n:
+                    break
+            if len(out) >= n:
+                return out
     return out
 
 
@@ -408,6 +416,11 @@ def mark_reviewed(sid, title):
     rec = st["items"].setdefault(k, {"done": today(), "reviews": 0, "next": "", "saved": False})
     rec["reviews"] = int(rec.get("reviews") or 0) + 1
     gap = min(30, 3 * (2 ** min(3, rec["reviews"] - 1)))
+    diff = subject_diff(sid)
+    if diff == "easy":
+        gap = min(30, gap * 2)
+    elif diff == "hard":
+        gap = max(2, gap // 2)
     rec["next"] = (now_local().date() + dt.timedelta(days=gap)).isoformat()
     st["xp"] = int(st.get("xp") or 0) + 5
     touch(st)
@@ -563,6 +576,156 @@ def set_reminder(on=None, at=None):
     return rem
 
 
+# ------------------------------------------------------------------ روابطي
+LINKS = [
+    ("📣 قناة تليجرام", "https://t.me/AzharGoo2027"),
+    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
+    ("💬 واتساب", "https://wa.me/201144864084"),
+    ("🤖 بوت المراجعات", "https://t.me/AzharGoo2027Bot"),
+]
+
+
+def links_text():
+    return "🔗 روابطي\n\nكل حساباتي في مكان واحد:"
+
+
+def links_kb():
+    rows = [[{"text": label, "url": url}] for label, url in LINKS]
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+# ------------------------------------------------------------------ تخصيص لكل مادة
+DIFFS = [("easy", "🟢 سهل"), ("normal", "🟡 عادي"), ("hard", "🔴 تحدي")]
+GOALS = [1, 2, 3]
+
+
+def prefs(st=None):
+    st = st or load()
+    return st.get("prefs") or {}
+
+
+def get_pref(sid, key, default=None, st=None):
+    return (prefs(st).get(sid) or {}).get(key, default)
+
+
+def set_pref(sid, key, value):
+    st = load()
+    prefs_ = st.setdefault("prefs", {})
+    entry = prefs_.setdefault(sid, {})
+    entry[key] = value
+    save(st)
+    return entry
+
+
+def visible_sections(st=None):
+    """المواد بعد الإخفاء والترتيب اللي المستخدم ظبطه."""
+    st = st or load()
+    p = prefs(st)
+    out = []
+    for s in SECTIONS:
+        entry = p.get(s["k"]) or {}
+        if entry.get("hide"):
+            continue
+        out.append(s)
+    def rank(s):
+        entry = p.get(s["k"]) or {}
+        try:
+            order = int(entry.get("order", 999))
+        except (TypeError, ValueError):
+            order = 999
+        return (order, SECTIONS.index(s))
+    out.sort(key=rank)
+    return out
+
+
+def subject_goal(sid, st=None):
+    try:
+        return max(1, min(5, int(get_pref(sid, "goal", 1, st) or 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def subject_remind(sid, st=None):
+    return get_pref(sid, "remind", True, st) is not False
+
+
+def subject_diff(sid, st=None):
+    return get_pref(sid, "diff", "normal", st) or "normal"
+
+
+def prefs_text(st=None):
+    st = st or load()
+    rows = []
+    for s in SECTIONS:
+        entry = prefs(st).get(s["k"]) or {}
+        marks = []
+        if entry.get("hide"):
+            marks.append("🙈")
+        if entry.get("remind") is False:
+            marks.append("🔕")
+        diff = dict(DIFFS).get(entry.get("diff", "normal"), "")
+        rows.append("• %s %s — هدف %d/يوم · %s %s" % (
+            "".join(marks), s.get("n") or s["k"], subject_goal(s["k"], st), diff,
+            "" if subject_remind(s["k"], st) else "(مقفول التذكير)"))
+    lines = ["⚙️ تخصيص المواد", "", "اختار مادة وظبطها: هدف يومي، صعوبة المراجعة، التذكير، الترتيب، إخفاء."]
+    if rows:
+        lines.append("")
+        lines.extend(rows[:20])
+    return "\n".join(lines)
+
+
+def prefs_kb(st=None):
+    st = st or load()
+    kb = []
+    for s in SECTIONS:
+        entry = prefs(st).get(s["k"]) or {}
+        mark = ("🙈 " if entry.get("hide") else "") + ("🔕 " if entry.get("remind") is False else "")
+        kb.append([{"text": (mark + (s.get("n") or s["k"]))[:56], "callback_data": "p:pref:" + s["k"]}])
+    kb.append([{"text": "🔗 روابطي", "callback_data": "p:links"},
+               {"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
+
+def pref_text(sid, st=None):
+    st = st or load()
+    s = section(sid)
+    if not s:
+        return "المادة مش موجودة."
+    entry = prefs(st).get(sid) or {}
+    diff = dict(DIFFS).get(entry.get("diff", "normal"), "🟡 عادي")
+    return ("⚙️ تخصيص: %s\n\n"
+            "🎯 الهدف اليومي: %d ملف\n"
+            "📊 صعوبة المراجعة: %s\n"
+            "🔔 التذكير: %s\n"
+            "🙈 الإخفاء من القائمة: %s\n"
+            "🔢 الترتيب: %s" % (
+                s.get("n") or sid, subject_goal(sid, st), diff,
+                "شغال" if subject_remind(sid, st) else "مقفول",
+                "أيوه" if entry.get("hide") else "لأ",
+                entry.get("order", "افتراضي")))
+
+
+def pref_kb(sid, st=None):
+    st = st or load()
+    entry = prefs(st).get(sid) or {}
+    goal = subject_goal(sid, st)
+    diff = subject_diff(sid, st)
+    kb = [[{"text": ("🎯 %d/يوم" % g) + (" ✅" if g == goal else ""),
+            "callback_data": "p:set:%s:goal:%d" % (sid, g)} for g in GOALS]]
+    kb.append([{"text": label + (" ✅" if key == diff else ""),
+                "callback_data": "p:set:%s:diff:%s" % (sid, key)} for key, label in DIFFS])
+    kb.append([{"text": ("🔕 اقفل التذكير" if subject_remind(sid, st) else "🔔 شغّل التذكير"),
+                "callback_data": "p:set:%s:remind:%s" % (sid, "0" if subject_remind(sid, st) else "1")}])
+    kb.append([{"text": ("👁 إظهار" if entry.get("hide") else "🙈 إخفاء"),
+                "callback_data": "p:set:%s:hide:%s" % (sid, "0" if entry.get("hide") else "1")}])
+    order = entry.get("order")
+    kb.append([{"text": "⬆️ فوق", "callback_data": "p:set:%s:order:%d" % (sid, max(0, int(order or 9) - 1))},
+               {"text": "⬇️ تحت", "callback_data": "p:set:%s:order:%d" % (sid, int(order or 0) + 1)}])
+    kb.append([{"text": "⬅️ كل المواد", "callback_data": "p:prefs"},
+               {"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -573,7 +736,9 @@ def menu_rows():
          {"text": "⭐ المحفوظات", "callback_data": "p:saved"}],
         [{"text": "⏱ تركيز", "callback_data": "p:focus"},
          {"text": "📝 امتحاناتي", "callback_data": "p:exams"}],
-        [{"text": "🔎 بحث", "callback_data": "p:findhint"}],
+        [{"text": "🔎 بحث", "callback_data": "p:findhint"},
+         {"text": "⚙️ تخصيص", "callback_data": "p:prefs"}],
+        [{"text": "🔗 روابطي", "callback_data": "p:links"}],
     ]
 
 
@@ -667,6 +832,27 @@ def handle_callback(data, sections=None):
             [{"text": "🔙 رجوع", "callback_data": "home"}],
         ]
         return focus_text(), {"inline_keyboard": rows}, None
+    if head == "links":
+        return links_text(), links_kb(), None
+    if head == "prefs":
+        return prefs_text(st), prefs_kb(st), None
+    if head == "pref":
+        sid = parts[2] if len(parts) > 2 else ""
+        return pref_text(sid, st), pref_kb(sid, st), None
+    if head == "set":
+        if len(parts) < 5:
+            return None, None, None
+        sid, key, val = parts[2], parts[3], parts[4]
+        if key == "goal":
+            set_pref(sid, "goal", int(val))
+        elif key == "diff":
+            set_pref(sid, "diff", val)
+        elif key in ("remind", "hide"):
+            set_pref(sid, key, val == "1")
+        elif key == "order":
+            set_pref(sid, "order", int(val))
+        st = load()
+        return pref_text(sid, st), pref_kb(sid, st), None
     if head == "findhint":
         return ("🔎 اكتب: /find كلمة\nمثال: /find فقه — هجيبلك كل ملف فيه الكلمة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
