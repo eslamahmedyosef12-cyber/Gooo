@@ -614,10 +614,35 @@ def users_list_text(n=15):
     return '\n'.join(lines)
 
 
+def admin_top_text(n=10):
+    rows = [(k, v) for k, v in STATS.items() if k != '0' and isinstance(v, dict)]
+    rows.sort(key=lambda kv: -int(kv[1].get('ok') or 0))
+    rows = rows[:n]
+    if not rows:
+        return 'مفيش بيانات لسه.'
+    out = [f'🏆 أكثر {len(rows)} مستخدم بينزّل:']
+    for i, (k, v) in enumerate(rows, 1):
+        nm = ''
+        try:
+            nm = (uname(int(k)) or '')[:14]
+        except Exception:
+            nm = ''
+        out.append(f'{i}. {k} {nm} · ✅{int(v.get("ok") or 0)} ⚠️{int(v.get("fail") or 0)} · 📦{int(v.get("mb") or 0) // (1024 * 1024)}ميجا')
+    return '\n'.join(out)
+
+
 def admin_errors_text(n=10):
     if not ERRORS:
         return 'مفيش أخطاء متسجلة في التشغيل الحالي ✅'
     return '🧯 آخر الأخطاء:\n' + '\n'.join(f'• {t} · {c} · {k}: {m}' for t, c, k, m in ERRORS[-n:])
+
+
+def done_kb(url):
+    r = ref(url)
+    return {'inline_keyboard': [
+        [{'text': '⭐️ احفظ', 'callback_data': 'v|save'}],
+        [{'text': '🎧 صوت MP3', 'callback_data': 'q|mp3|' + r}, {'text': '🎬 GIF', 'callback_data': 'q|gif|' + r}],
+        [{'text': '✂️ أول 30 ثانية', 'callback_data': 'q|t30|' + r}]]}
 
 
 def ref(url):
@@ -661,6 +686,7 @@ def settings_view(chat):
         [{'text': ('✅ ' if q == 'ask' else '') + tr(chat, 'اسألني كل مرة', 'Ask every time'), 'callback_data': 's|q|ask'}],
         [{'text': ('✅ ' if q == 'best' else '') + tr(chat, 'أفضل جودة تلقائيًا', 'Best quality automatically'), 'callback_data': 's|q|best'},
          {'text': ('✅ ' if q == 'small' else '') + tr(chat, 'أصغر حجم', 'Smallest size'), 'callback_data': 's|q|small'}],
+        [{'text': ('✅ ' if q == 'auto' else '') + tr(chat, 'تلقائي: أعلى جودة تحت 40 ميجا', 'Auto: best under 40 MB'), 'callback_data': 's|q|auto'}],
         [{'text': ('✅ ' if doc else '') + tr(chat, 'إرسال كملف أصلي دايمًا', 'Always send as a file'), 'callback_data': 's|doc|%d' % (0 if doc else 1)}],
         [{'text': ('✅ ' if lang == 'ar' else '') + 'العربية', 'callback_data': 's|lang|ar'},
          {'text': ('✅ ' if lang == 'en' else '') + 'English', 'callback_data': 's|lang|en'}]]}
@@ -708,6 +734,7 @@ def admin_text():
             '/admin ban ID · /admin unban ID\n'
             '/admin limit ID رقم — حد يومي مخصص\n'
             '/admin errors — آخر الأخطاء\n'
+            '/admin top — أكثر المستخدمين تنزيلًا\n'
             '/admin broadcast نص — رسالة للكل (بتأكيد)')
 
 
@@ -911,7 +938,7 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})['ok'] += 1
             met(True, chat, job['url'])
             edit(chat, mid, tr(chat, f'تم ⚡ من الكاش · {mb(c.get("s") or 0)} (من غير تنزيل جديد)',
-                               f'Done ⚡ from cache · {mb(c.get("s") or 0)} (no new download)'))
+                               f'Done ⚡ from cache · {mb(c.get("s") or 0)} (no new download)'), done_kb(job['url']))
             h = HIST.setdefault(str(chat), [])
             h.append({'t': (job.get('title') or '')[:60], 'u': job['url']})
             del h[:-10]
@@ -989,9 +1016,16 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})['ok'] += 1
             met(True, chat, job['url'])
             quota_take(chat)
-            edit(chat, mid, ('تم يا ' + uname(chat) + ' ✅ صلِّ على النبي') if uname(chat) else 'تم ✅ صلِّ على النبي')
+            edit(chat, mid, (('تم يا ' + uname(chat) + ' ✅ صلِّ على النبي') if uname(chat) else 'تم ✅ صلِّ على النبي'), done_kb(job['url']))
+            pk = st(chat).setdefault('pick', {})
+            lab = str(o.get('label') or '')
+            if lab:
+                pk[lab] = int(pk.get(lab) or 0) + 1
+                for k2 in list(pk):
+                    if k2 != lab:
+                        pk[k2] = 0
             h = HIST.setdefault(str(chat), [])
-            h.append({'t': job['title'][:60], 'u': job['url'], 's': int(size), 'q': str(o.get('label') or ''), 'd': _day()})
+            h.append({'t': job['title'][:60], 'u': job['url'], 's': int(size), 'q': lab, 'd': _day()})
             del h[:-10]
             mb_add(chat, size)
             save_state()
@@ -1194,14 +1228,26 @@ def handle_link(chat, url):
     info = [x for x in (meta.get('by'), dur_txt(meta.get('dur'))) if x]
     fit = [o for o in opts if o['kind'] == 'video' and (not o['size'] or o['size'] <= LIMIT)]
     pq = pref(chat, 'q', 'ask')
-    if pq in ('best', 'small') and fit:
-        pick = fit[-1] if pq == 'best' else sorted(fit, key=lambda x: (x['size'] or 0))[0]
+    if pq in ('best', 'small', 'auto') and fit:
+        if pq == 'best':
+            pick = fit[-1]
+        elif pq == 'small':
+            pick = sorted(fit, key=lambda x: (x['size'] or 0))[0]
+        else:
+            under = [x for x in fit if (x['size'] or 0) and x['size'] <= 40 * 1024 * 1024]
+            pick = under[-1] if under else sorted(fit, key=lambda x: (x['size'] or 0))[0]
         as_doc = bool(pref(chat, 'doc', False))
         edit(chat, mid, tr(chat, 'بجيب %s تلقائيًا حسب إعداداتك (تقدر تغيّرها من /settings) ...' % pick['label'],
                            'Fetching %s automatically per your settings (change it in /settings) ...' % pick['label']))
         safe_submit(run_job, chat, mid, jid, pick['key'], as_doc)
         return
     lines = [title] + ([' · '.join(info)] if info else []) + ['', f'اختار الجودة (حد تليجرام للبوتات {LIMIT_TXT}):']
+    pk = (st(chat).get('pick') or {})
+    top = max(pk, key=lambda x: pk[x]) if pk else None
+    if top and pk.get(top, 0) >= 3 and not st(chat).get('hinted') and pref(chat, 'q', 'ask') == 'ask':
+        lines.append(tr(chat, f'ملاحظة: بتختار {top} على طول. تحب يبقى الافتراضي؟ /settings',
+                        f'Note: you always pick {top}. Want it as default? /settings'))
+        st(chat)['hinted'] = True
     rows = []
     if fit:
         best = fit[-1] if all(o['size'] for o in fit) else fit[len(fit) - 1]
@@ -1623,6 +1669,17 @@ def handle(u):
                 return
             safe_submit(broadcast_run, c, BROADCAST.get(c) or '')
             return
+        if len(parts) == 3 and parts[0] == 'q':
+            c = q['message']['chat']['id']
+            u2 = REQ.get(parts[2])
+            if not u2:
+                send(c, tr(c, 'الطلب ده قديم، ابعت الرابط تاني.', 'That request expired, send the link again.'))
+                return
+            if parts[1] == 't30':
+                safe_submit(quick_job, c, u2, 'trim', 0, 30)
+            elif parts[1] in ('mp3', 'gif'):
+                safe_submit(quick_job, c, u2, parts[1])
+            return
         if len(parts) == 2 and parts[0] == 'sg':
             c = q['message']['chat']['id']
             names = sorted(folders_of(c))
@@ -1910,6 +1967,9 @@ def handle(u):
             return
         if rest.startswith('errors'):
             send(chat, admin_errors_text())
+            return
+        if rest.startswith('top'):
+            send(chat, admin_top_text())
             return
         if rest.startswith('ban ') or rest.startswith('unban '):
             on = rest.startswith('ban ')
