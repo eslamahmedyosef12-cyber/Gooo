@@ -624,9 +624,20 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
         send(chat_id, text, keyboard, reply_to)
 
 
+def heartbeat():
+    """بصمة حياة: بتتزامن مع ريبو البيانات عشان نعرف البوت شغال."""
+    try:
+        path = os.path.join(DATA_DIR, "yosef_alive.txt")
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def plus_loop():
-    """تذكير المذاكرة اليومي + إشعار نهاية جلسة التركيز."""
+    """تذكير المذاكرة اليومي + إشعار نهاية جلسة التركيز + بصمة حياة."""
     while True:
+        heartbeat()
         try:
             note = plus.reminder_due()
             if note:
