@@ -101,10 +101,11 @@ ADMIN_IDS = {int(x) for x in (os.environ.get("ADMIN_IDS") or "").replace(" ", ""
              if x.isdigit()}
 
 LINKS = [
-    ("▶️ يوتيوب", "https://www.youtube.com/@ElMasryGoo"),
-    ("📘 فيسبوك", "https://www.facebook.com/profile.php?id=61597513671526"),
+    ("📣 قناة المراجعات", CHANNEL_URL),
+    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
     ("💬 واتساب", "https://wa.me/201144864084"),
-    ("📣 القناة", CHANNEL_URL),
+    ("🤖 البوت", "https://t.me/AzharGoo2027Bot"),
+    ("🎵 تيك توك — tmr.goo", "https://vm.tiktok.com/ZS95CeRwNayQ1-HaJGq/"),
 ]
 YOUTUBE_HANDLE = "ElMasryGoo"
 ASSETS = os.path.join(HERE, "assets")
@@ -116,7 +117,7 @@ VIDEO_MAP = {}
 VIDEO_LIB_PATH = os.path.join(HERE, "videos_map.json")
 VIDEO_LIB = {}
 VIDEO_EXTRA = []
-FOOTER = "📣 t.me/AzharGoo2027  •  ▶️ youtube.com/@ElMasryGoo"
+FOOTER = "📣 t.me/AzharGoo2027  •  📘 facebook.com/YosefEslam"
 POINTS_MIN = 6
 FEATURES = (
     "المميزات مستنياك 👇\n"
@@ -1234,7 +1235,7 @@ def library_loop():
             lib_log("library loop error: %s" % type(exc).__name__)
 
 
-def library_menu():
+def library_menu(user_id=None):
     counts = LIB.get("counts") or {}
     lines = ["📚 مكتبة Goo — كل المواد", ""]
     if not LIB["sections"]:
@@ -1249,7 +1250,8 @@ def library_menu():
         lines.append("آخر تحديث: %s" % stamp)
     lines += ["", "اختار المادة:"]
     rows = []
-    for section in LIB["sections"]:
+    sections = visible_sections(user_record(user_id)) if user_id else LIB["sections"]
+    for section in sections:
         label = "%s %s — %d ملف" % (section["emoji"], section["n"], section["nf"])
         if section["nv"]:
             label += " · %d فيديو" % section["nv"]
@@ -1286,8 +1288,11 @@ def library_section_view(key, user_id):
     if section["nv"]:
         rows.append([{"text": "▶️ فيديوهات المادة (%d)" % section["nv"],
                       "callback_data": "lbv:" + key}])
+    rows.append([{"text": "⚙️ تخصيص المادة", "callback_data": "cust:" + key}])
     many_groups = len({item["group"] for item in section["items"] if item["group"]}) > 1
-    for index, item in enumerate(section["items"]):
+    shown = ordered_items(section, record) if user_id else section["items"]
+    for item in shown:
+        index = section["items"].index(item)
         label = ("▶️ " if item["video"] else "")
         if many_groups and item["group"]:
             label += item["group"] + " — "
@@ -2206,7 +2211,7 @@ def quiz_start_mock(chat_id, user_id, count=30, minutes=30):
     send_question(chat_id, user_id)
 
 
-def quiz_start_subject_mixed(chat_id, user_id, subject):
+def quiz_start_subject_mixed(chat_id, user_id, subject, limit=None):
     """امتحان متنوع على المادة كلها بكل أنواع الأسئلة."""
     load_quizzes()
     load_types()
@@ -4650,6 +4655,102 @@ def weekly_digest_tick():
             print("digest loop error: %s" % type(exc).__name__, flush=True)
 
 
+
+# ------------------------------------------------------- subject customisation
+SUBJ_DEFAULTS = {"goal": 0, "level": "normal", "remind": True, "order": "default",
+                 "hidden": False}
+LEVEL_LABELS = {"easy": "سهل (٥ أسئلة)", "normal": "متوسط (١٠ أسئلة)", "hard": "صعب (١٥ سؤال)"}
+ORDER_LABELS = {"default": "ترتيب المكتبة", "short": "الأقصر الأول", "undone": "اللي لسه فاضل"}
+
+
+def subj_cfg(record, key):
+    all_cfg = record.get("subj_cfg")
+    if not isinstance(all_cfg, dict):
+        all_cfg = {}
+    cfg = dict(SUBJ_DEFAULTS)
+    stored = all_cfg.get(key)
+    if isinstance(stored, dict):
+        cfg.update({k: stored[k] for k in SUBJ_DEFAULTS if k in stored})
+    return cfg
+
+
+def set_subj_cfg(record, key, **changes):
+    all_cfg = record.get("subj_cfg")
+    if not isinstance(all_cfg, dict):
+        all_cfg = {}
+    cfg = subj_cfg(record, key)
+    cfg.update(changes)
+    all_cfg[key] = cfg
+    record["subj_cfg"] = all_cfg
+    save_progress()
+    return cfg
+
+
+def visible_sections(record):
+    return [section for section in LIB["sections"]
+            if not subj_cfg(record, section["k"]).get("hidden")]
+
+
+def ordered_items(section, record):
+    items = list(section["items"])
+    order = subj_cfg(record, section["k"]).get("order")
+    if order == "short":
+        items.sort(key=lambda item: int(item.get("p") or 999))
+    elif order == "undone":
+        items.sort(key=lambda item: lib_item_done(record, item))
+    return items
+
+
+def subj_quiz_count(record, key):
+    level = subj_cfg(record, key).get("level")
+    return {"easy": 5, "normal": 10, "hard": 15}.get(level, 10)
+
+
+def customize_screen(chat_id, message_id, user_id, key):
+    section = find_section(key)
+    if not section:
+        render_menu(chat_id, message_id)
+        return
+    record = user_record(user_id)
+    cfg = subj_cfg(record, key)
+    lines = ["⚙️ تخصيص %s" % section["n"], "",
+             "🎯 هدف المادة اليومي: %s" % ("%d XP" % int(cfg["goal"]) if cfg["goal"]
+                                            else "من غير هدف خاص"),
+             "📊 مستوى الصعوبة: %s" % LEVEL_LABELS.get(cfg["level"], cfg["level"]),
+             "🔔 تذكير المادة: %s" % ("شغال" if cfg["remind"] else "مقفول"),
+             "📑 ترتيب الملفات: %s" % ORDER_LABELS.get(cfg["order"], cfg["order"]),
+             "👁️ ظهورها في المكتبة: %s" % ("مخفية" if cfg["hidden"] else "ظاهرة")]
+    rows = [[{"text": "🎯 هدف المادة", "callback_data": "sg:" + key}],
+            [{"text": "📊 الصعوبة: " + cfg["level"].replace("easy", "سهل")
+                      .replace("normal", "متوسط").replace("hard", "صعب"),
+              "callback_data": "sl:" + key}],
+            [{"text": "🔔 التذكير: " + ("شغال" if cfg["remind"] else "مقفول"),
+              "callback_data": "sr:" + key}],
+            [{"text": "📑 الترتيب: " + ORDER_LABELS.get(cfg["order"], ""),
+              "callback_data": "so:" + key}],
+            [{"text": ("👁️ إظهار المادة" if cfg["hidden"] else "🙈 إخفاء المادة"),
+              "callback_data": "sh:" + key}],
+            [{"text": "📊 لوحة المادة", "callback_data": "sd:" + key},
+             {"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def subj_goal_screen(chat_id, message_id, user_id, key):
+    section = find_section(key)
+    cfg = subj_cfg(user_record(user_id), key)
+    lines = ["🎯 هدف %s" % ((section or {}).get("n", "")), "",
+             "الهدف الحالي: %s" % ("%d XP" % int(cfg["goal"]) if cfg["goal"] else "من غير هدف"),
+             "",
+             "الهدف بيتحسب من XP اللي بتكسبه في المادة دي (ملفاتها وامتحاناتها)."]
+    rows = [[{"text": "٢٠ XP", "callback_data": "sgv:%s:20" % key},
+             {"text": "٤٠ XP", "callback_data": "sgv:%s:40" % key}],
+            [{"text": "٦٠ XP", "callback_data": "sgv:%s:60" % key},
+             {"text": "١٠٠ XP", "callback_data": "sgv:%s:100" % key}],
+            [{"text": "🔕 من غير هدف", "callback_data": "sgv:%s:0" % key}],
+            [{"text": "🔙 تخصيص المادة", "callback_data": "cust:" + key}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
 # ----------------------------------------------------------------------- menus
 # ------------------------------------------------------------------- reminders
 def load_reminders():
@@ -4800,6 +4901,19 @@ def hours_keyboard(subject_id):
         rows.append(row)
     rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
+
+
+def reminder_subject_note(user_id):
+    record = PROGRESS.get(str(user_id)) or {}
+    names = []
+    for section in LIB["sections"]:
+        if subj_cfg(record, section["k"]).get("remind") and not subj_cfg(record, section["k"]).get("hidden"):
+            left = days_to_exam(record, section["k"])
+            if left is not None and 0 <= left <= 10:
+                names.append("%s (فاضل %d يوم)" % (section["n"], left))
+    if not names:
+        return ""
+    return "\n⏳ قريب: " + " · ".join(names[:3])
 
 
 def reminder_tick():
@@ -5278,6 +5392,56 @@ def handle_callback(cb):
         return
     if data == "chboard":
         challenges_board(chat_id, message_id, user_id)
+        return
+    if data.startswith("cust:"):
+        customize_screen(chat_id, message_id, user_id, data.split(":", 1)[1])
+        return
+    if data.startswith("sg:"):
+        subj_goal_screen(chat_id, message_id, user_id, data.split(":", 1)[1])
+        return
+    if data.startswith("sgv:"):
+        _, key, value = data.split(":")
+        set_subj_cfg(user_record(user_id), key, goal=int(value))
+        answer_cb(cb.get("id"), "الهدف اتظبط")
+        customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data.startswith("sl:"):
+        key = data.split(":", 1)[1]
+        record = user_record(user_id)
+        order = ["easy", "normal", "hard"]
+        current = subj_cfg(record, key).get("level")
+        nxt = order[(order.index(current) + 1) % 3] if current in order else "normal"
+        set_subj_cfg(record, key, level=nxt)
+        answer_cb(cb.get("id"), "الصعوبة: " + LEVEL_LABELS.get(nxt, nxt))
+        customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data.startswith("sr:"):
+        key = data.split(":", 1)[1]
+        record = user_record(user_id)
+        cfg = set_subj_cfg(record, key, remind=not subj_cfg(record, key)["remind"])
+        answer_cb(cb.get("id"), "التذكير: " + ("شغال" if cfg["remind"] else "مقفول"))
+        customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data.startswith("so:"):
+        key = data.split(":", 1)[1]
+        record = user_record(user_id)
+        order_list = ["default", "short", "undone"]
+        current = subj_cfg(record, key).get("order")
+        nxt = order_list[(order_list.index(current) + 1) % 3] if current in order_list else "default"
+        set_subj_cfg(record, key, order=nxt)
+        answer_cb(cb.get("id"), ORDER_LABELS.get(nxt, nxt))
+        customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data.startswith("sh:"):
+        key = data.split(":", 1)[1]
+        record = user_record(user_id)
+        cfg = set_subj_cfg(record, key, hidden=not subj_cfg(record, key)["hidden"])
+        answer_cb(cb.get("id"), "المادة اتخفت" if cfg["hidden"] else "المادة رجعت")
+        if cfg["hidden"]:
+            data_lib = library_menu(user_id)
+            edit(chat_id, message_id, with_footer(data_lib[0]), data_lib[1])
+        else:
+            customize_screen(chat_id, message_id, user_id, key)
         return
     if data == "room":
         room_screen(chat_id, message_id, user_id)
@@ -5760,14 +5924,13 @@ def handle_callback(cb):
         quiz_start_comprehensive(chat_id, user_id, subject)
         return
     if data == "links":
-        rows = [[{"text": LINKS[0][0], "url": LINKS[0][1]},
-                 {"text": LINKS[1][0], "url": LINKS[1][1]}],
-                [{"text": LINKS[2][0], "url": LINKS[2][1]},
-                 {"text": LINKS[3][0], "url": LINKS[3][1]}],
-                [{"text": "🏠 الرئيسية", "callback_data": "home"},
-                 {"text": "🔙 رجوع", "callback_data": "home"}]]
+        rows = []
+        for i in range(0, len(LINKS), 2):
+            pair = LINKS[i:i + 2]
+            rows.append([{"text": label, "url": url} for label, url in pair])
+        rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
         edit(chat_id, message_id,
-             with_footer("🔗 لينكاتي\n\nتابعني على كل المنصات 👇"), {"inline_keyboard": rows})
+             with_footer("🔗 روابطي\n\nكل حاجة رسمية هنا 👇"), {"inline_keyboard": rows})
         return
     if data == "search":
         _await[user_id] = time.time()
@@ -5908,7 +6071,7 @@ def handle_callback(cb):
         return
     if data == "lib":
         refresh_library()
-        body, keyboard = library_menu()
+        body, keyboard = library_menu(user_id)
         edit(chat_id, message_id, with_footer(body), keyboard)
         return
     if data.startswith("lbi:"):
@@ -6226,8 +6389,8 @@ def main():
     print("room thread started", flush=True)
     threading.Thread(target=weekly_digest_tick, daemon=True).start()
     print("digest thread started", flush=True)
-    threading.Thread(target=rss_loop, daemon=True).start()
-    print("rss thread started", flush=True)
+    # RSS بتاع يوتيوب اتوقف: القناة القديمة اتقفلت، والإشعار بقى من المكتبة
+    print("rss thread skipped (old channel closed)", flush=True)
     print("polling started", flush=True)
     offset = 0
     backoff = 3
