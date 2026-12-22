@@ -31,6 +31,8 @@ DEFAULT = {
     "exams": {},          # sid -> "YYYY-MM-DD"
     "remind": {"on": True, "time": "20:00"},
     "prefs": {},          # sid -> {"goal": n, "hide": bool, "order": n, "remind": bool, "diff": "normal"}
+    "notes": {},          # "sid::title" -> نص الملاحظة
+    "pending_note": None, # {"sid":.., "idx":..} لما البوت مستني ملاحظة
     "last_remind": "",
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
 }
@@ -727,6 +729,83 @@ def pref_kb(sid, st=None):
                {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
 
+# ------------------------------------------------------------------ ملاحظات على الملفات
+def add_note(sid, title, text):
+    st = load()
+    st.setdefault("notes", {})[key(sid, title)] = str(text or "").strip()[:600]
+    st["pending_note"] = None
+    save(st)
+    return st["notes"][key(sid, title)]
+
+
+def get_note(sid, title, st=None):
+    st = st or load()
+    return (st.get("notes") or {}).get(key(sid, title), "")
+
+
+def clear_note(sid, title):
+    st = load()
+    (st.get("notes") or {}).pop(key(sid, title), None)
+    save(st)
+
+
+def ask_note(sid, idx):
+    item = find_item(sid, idx)
+    if not item:
+        return None
+    st = load()
+    st["pending_note"] = {"sid": sid, "idx": int(idx)}
+    save(st)
+    s = section(sid)
+    old = get_note(sid, item.get("t"), st)
+    lines = ["📝 ملاحظة على: %s — %s" % ((s or {}).get("n") or sid, item.get("t") or "ملف"), ""]
+    if old:
+        lines.append("ملاحظتك الحالية: %s" % old)
+        lines.append("")
+    lines.append("اكتب الملاحظة في رسالة واحدة (أو /cancel للإلغاء).")
+    return "\n".join(lines)
+
+
+def pending_note():
+    return load().get("pending_note")
+
+
+def save_pending_note(text):
+    st = load()
+    pend = st.get("pending_note")
+    if not pend:
+        return None
+    item = find_item(pend["sid"], pend["idx"])
+    if not item:
+        st["pending_note"] = None
+        save(st)
+        return None
+    title = item.get("t") or "ملف"
+    add_note(pend["sid"], title, text)
+    return title
+
+
+def cancel_pending_note():
+    st = load()
+    st["pending_note"] = None
+    save(st)
+
+
+def notes_text(st=None):
+    st = st or load()
+    rows = []
+    for sid, idx, item in all_items():
+        note = get_note(sid, item.get("t"), st)
+        if note:
+            s = section(sid)
+            rows.append("%s — %s: %s" % ((s or {}).get("n") or sid, item.get("t"), note))
+    lines = ["📝 ملاحظاتي", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات. من أي ملف اضغط «📝 ملاحظة».")
+    else:
+        lines.extend("• " + r for r in rows[:15])
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ خطة الأسبوع
 def week_plan(days=7, st=None):
     """يوزّع الملفات المتبقية على الأيام الجاية حسب أقرب امتحان."""
@@ -873,7 +952,8 @@ def menu_rows():
          {"text": "⚙️ تخصيص", "callback_data": "p:prefs"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
-        [{"text": "🔗 روابطي", "callback_data": "p:links"}],
+        [{"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
+         {"text": "🔗 روابطي", "callback_data": "p:links"}],
     ]
 
 
@@ -888,6 +968,7 @@ def item_rows(sid, index, item, st=None):
             "undo" if done else "done", sid, index)},
         {"text": "⭐ متحفظ" if rec.get("saved") else "⭐ احفظ", "callback_data": "p:save:%s:%s" % (sid, index)},
     ])
+    rows.append([{"text": "📝 ملاحظة", "callback_data": "p:note:%s:%s" % (sid, index)}])
     if done:
         rows.append([{"text": "🔁 راجعته دلوقتي", "callback_data": "p:rev:%s:%s" % (sid, index)}])
     return rows
@@ -967,6 +1048,17 @@ def handle_callback(data, sections=None):
             [{"text": "🔙 رجوع", "callback_data": "home"}],
         ]
         return focus_text(), {"inline_keyboard": rows}, None
+    if head == "note":
+        sid, idx = parts[2], int(parts[3])
+        txt = ask_note(sid, idx)
+        if not txt:
+            return "الملف مش موجود.", {"inline_keyboard": [[{"text": "🏠", "callback_data": "home"}]]}, None
+        return txt, {"inline_keyboard": [[{"text": "❌ إلغاء", "callback_data": "p:notecancel"}]]}, None
+    if head == "notecancel":
+        cancel_pending_note()
+        return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
+    if head == "notes":
+        return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if head == "weekplan":
         return week_plan_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -1011,6 +1103,9 @@ def handle_callback(data, sections=None):
         cap = "%s\n%s" % ((s or {}).get("n") or sid, item.get("t") or "")
         if item.get("p"):
             cap += "\n%d صفحة" % item["p"]
+        note = get_note(sid, item.get("t"), st)
+        if note:
+            cap += "\n📝 ملاحظتك: %s" % note
         extra = item_rows(sid, idx, item, st)
         if item.get("video"):
             extra = [[{"text": "▶️ فيديو الشرح", "url": item["video"]}]] + extra
@@ -1082,6 +1177,8 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd == "/notes":
+        return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/weekplan", "/week"):
         return week_plan_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},

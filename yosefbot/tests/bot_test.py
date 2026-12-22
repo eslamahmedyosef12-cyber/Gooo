@@ -179,6 +179,23 @@ def main():
     bot.handle_callback(cb("p:focus"))
     check("زر التركيز", bool(EDITED) and "تركيز" in EDITED[-1][2])
 
+    # ملاحظات
+    EDITED.clear()
+    bot.handle_callback(cb("p:note:fiqh:0"))
+    check("طلب ملاحظة", bool(EDITED) and "ملاحظة" in EDITED[-1][2], EDITED[-1][2][:40] if EDITED else "")
+    check("البوت مستني ملاحظة", plus.pending_note() is not None)
+    SENT.clear()
+    bot.handle_message(msg("افتكر قاعدة الطهارة"))
+    check("الملاحظة اتحفظت", plus.get_note("fiqh", "مراجعة الفقه كاملة") == "افتكر قاعدة الطهارة",
+          plus.get_note("fiqh", "مراجعة الفقه كاملة"))
+    check("الانتظار اتفضى", plus.pending_note() is None)
+    DOCS.clear()
+    bot.send_item(OWNER, "fiqh", 0)
+    check("الملاحظة بتظهر مع الملف", any("افتكر قاعدة الطهارة" in str(d[1]) for d in DOCS), DOCS[:1])
+    SENT.clear()
+    bot.handle_message(msg("/notes"))
+    check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
+
     # خطة الأسبوع + تقرير صورة
     EDITED.clear()
     bot.handle_callback(cb("p:weekplan"))

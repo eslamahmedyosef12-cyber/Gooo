@@ -5,6 +5,7 @@
     python tests/plus_ui_test.py
 """
 import asyncio
+import datetime as dt
 import os
 import sys
 import tempfile
@@ -121,7 +122,7 @@ async def run():
         "px:srs", "px:srsnew", "px:srsskip", "px:freeze", "px:fbuy",
         "px:week", "px:league", "px:cert", "px:owner", "px:csv",
         "px:links", "px:prefs", "px:pref:3", "px:set:lv:3:diff:hard",
-        "px:invite", "px:goal", "px:goal:5", "px:code",
+        "px:invite", "px:goal", "px:goal:5", "px:code", "px:exam",
         "px:set:lv:3:hidden:1", "px:set:lv:3:hidden:0", "px:set:lv:3:pinned:1",
         "px:set:lv:3:goal:3", "px:set:lv:3:remind:0",
     ]
@@ -152,6 +153,20 @@ async def run():
           and any("facebook.com" in u for _l, u in plus.LINKS)
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+
+    # وضع الامتحان
+    future = (dt.date.today() + dt.timedelta(days=10)).isoformat()
+    plus.set_exam_date(UID, future)
+    check("تاريخ الامتحان اتحفظ", plus.exam_date(UID) is not None, plus.exam_date(UID))
+    check("عدّاد الأيام", plus.days_left(UID) == 10, plus.days_left(UID))
+    txt = plus.exam_text(UID)
+    check("نص الامتحان فيه خطة", "خطة الأيام" in txt, txt[:60])
+    check("الخطة فيها أيام", len(plus.sprint_plan(UID, 3)) >= 1)
+    check("زرار الامتحان بيعد", "10" in plus.exam_label(UID), plus.exam_label(UID))
+    check("تاريخ غلط بيترفض", plus.set_exam_date(UID, "31-12-2026") is None)
+    plus.set_exam_date(UID, (dt.date.today() + dt.timedelta(days=2)).isoformat())
+    check("خطة قريبة للامتحان", len(plus.sprint_plan(UID, 3)) == 2, plus.sprint_plan(UID, 3))
+    plus.set_exam_date(UID, (dt.date.today() + dt.timedelta(days=10)).isoformat())
 
     # إحالات
     other = 888
@@ -224,6 +239,7 @@ async def run():
         ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
         ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
         ("/invite", plus.cmd_invite), ("/goal", plus.cmd_goal), ("/code", plus.cmd_code),
+        ("/exam", plus.cmd_exam),
     ):
         upd = FakeUpdate()
         try:

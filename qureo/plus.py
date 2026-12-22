@@ -1204,6 +1204,108 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ وضع الامتحان
+def exam_date(uid):
+    raw = meta_get("exam:%d" % int(uid), "")
+    try:
+        return dt.date.fromisoformat(raw) if raw else None
+    except ValueError:
+        return None
+
+
+def set_exam_date(uid, value):
+    try:
+        d = dt.date.fromisoformat(str(value).strip())
+    except ValueError:
+        return None
+    meta_set("exam:%d" % int(uid), d.isoformat())
+    note_event(uid, "exam_date", d.isoformat())
+    return d
+
+
+def days_left(uid):
+    d = exam_date(uid)
+    if not d:
+        return None
+    return (d - today()).days
+
+
+def remaining_lessons(uid):
+    seen = db.lessons_seen_all(uid)
+    out = []
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        total = len(lv["lessons"])
+        done = seen.get(n, 0)
+        if done >= total:
+            continue
+        lessons = C.level(n)["lessons"]
+        for i in range(done + 1, total + 1):
+            out.append((n, i, lessons[i - 1].get("title", "")))
+    return out
+
+
+def sprint_plan(uid, days=3):
+    """خطة الأيام الجاية قبل الامتحان: كل يوم شوية دروس + مراجعة أخطاء."""
+    left = days_left(uid)
+    rem = remaining_lessons(uid)
+    if not rem:
+        return []
+    horizon = max(1, min(days, left if left and left > 0 else days))
+    per_day = max(1, -(-len(rem) // max(1, left if left and left > 0 else horizon)))
+    out = []
+    cursor = 0
+    for d in range(horizon):
+        chunk = rem[cursor:cursor + per_day]
+        cursor += per_day
+        out.append((d + 1, chunk))
+    return out
+
+
+def exam_text(uid):
+    d = exam_date(uid)
+    if not d:
+        return (
+            "⏳ <b>وضع الامتحان</b>\n\n"
+            "حدّد تاريخ امتحانك وأنا أعملك خطة مكثفة بالأيام الباقية:\n"
+            "<code>/exam 2026-12-31</code>"
+        )
+    left = days_left(uid)
+    rem = remaining_lessons(uid)
+    lines = [
+        "⏳ <b>وضع الامتحان</b>",
+        f"امتحانك: <b>{d.isoformat()}</b> — {('فاضل %d يوم' % left) if left > 0 else ('النهارده!' if left == 0 else 'عدّى')}",
+        f"فاضل <b>{len(rem)}</b> درس من المنهج.",
+    ]
+    if left is not None and left <= 0:
+        lines.append("")
+        lines.append("💡 ركّز على «راجع أخطائي» و«بطاقات المراجعة» النهارده.")
+        return "\n".join(lines)
+    plan = sprint_plan(uid, 3)
+    if plan:
+        lines.append("")
+        lines.append("🗓 <b>خطة الأيام الجاية:</b>")
+        for day, chunk in plan:
+            if not chunk:
+                continue
+            head = ", ".join("م%d درس %d" % (lv, ls) for lv, ls, _t in chunk[:3])
+            more = " +%d" % (len(chunk) - 3) if len(chunk) > 3 else ""
+            lines.append(f"• اليوم {day}: {head}{more}")
+    lines.append("")
+    lines.append("كل يوم كمان: تحدي اليوم + ١٠ بطاقات مراجعة.")
+    lines.append("غيّر التاريخ: /exam 2026-12-31")
+    return "\n".join(lines)
+
+
+def exam_kb(uid):
+    rows = []
+    if remaining_lessons(uid):
+        rows.append([InlineKeyboardButton("📖 كمّل من حيث وقفت", callback_data="resume")])
+    rows.append([InlineKeyboardButton("🎯 راجع أخطائي", callback_data="review"),
+                 InlineKeyboardButton("🃏 بطاقات", callback_data="px:srs")])
+    rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
 # ------------------------------------------------------------------ الإحالات
 BOT_USERNAME = os.getenv("BOT_USERNAME", "goo_qureo_bot")
 REF_INVITER_XP = 50
@@ -1763,6 +1865,17 @@ def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
 
 
+def exam_label(uid) -> str:
+    left = days_left(uid)
+    if left is None:
+        return "⏳ وضع الامتحان"
+    if left < 0:
+        return "⏳ الامتحان عدّى"
+    if left == 0:
+        return "⏳ الامتحان النهارده!"
+    return "⏳ فاضل %d يوم للامتحان" % left
+
+
 def home_rows(uid=0) -> list:
     """صفوف إضافية تتضاف لقائمة البوت الرئيسية (من غير uid بتظهر بلا أرقام)."""
     uid = int(uid or 0)
@@ -1781,8 +1894,9 @@ def home_rows(uid=0) -> list:
          InlineKeyboardButton("🔗 روابطي", callback_data="px:links")],
         [InlineKeyboardButton("🎯 هدف الأسبوع", callback_data="px:goal"),
          InlineKeyboardButton("⌨️ تحدي الكود", callback_data="px:code")],
-        [InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite"),
-         InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
+        [InlineKeyboardButton(exam_label(uid), callback_data="px:exam"),
+         InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
+        [InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
     if known and is_owner(uid):
         rows.append([InlineKeyboardButton("🛠 لوحة المالك", callback_data="px:owner")])
@@ -1922,6 +2036,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:exam":
+        text, kb = exam_text(u.id), exam_kb(u.id)
     elif key == "px:invite":
         text, kb = invite_text(u.id), invite_kb(u.id)
     elif key == "px:goal":
@@ -2139,6 +2255,19 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ اتفتح {target}.")
 
 
+async def cmd_exam(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = context.args or []
+    if args:
+        d = set_exam_date(uid, args[0])
+        if not d:
+            await update.message.reply_text("التاريخ لازم يكون بالشكل ده: 2026-12-31")
+            return
+    await update.message.reply_text(exam_text(uid), reply_markup=exam_kb(uid))
+
+
 async def cmd_invite(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -2177,6 +2306,7 @@ def command_handlers():
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
         CommandHandler("invite", cmd_invite),
+        CommandHandler("exam", cmd_exam),
         CommandHandler("goal", cmd_goal),
         CommandHandler("code", cmd_code),
     ]
@@ -2269,4 +2399,8 @@ def help_lines() -> str:
         "/week تقرير آخر ٧ أيام\n"
         "/league البطولة الأسبوعية\n"
         "/cert شهادات الإتمام\n"
+        "/exam 2026-12-31 وضع الامتحان وخطة الأيام الباقية\n"
+        "/invite لينك دعوة صحابك\n"
+        "/goal هدف الأسبوع\n"
+        "/code تحدي كود\n"
     )

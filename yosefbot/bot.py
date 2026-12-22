@@ -450,6 +450,12 @@ def send_item(chat_id, sid, index):
     caption = "%s\n%s" % (section["n"], item["t"])
     if item["p"]:
         caption += "\n%d صفحة" % item["p"]
+    try:
+        note = plus.get_note(sid, item["t"])
+        if note:
+            caption += "\n📝 ملاحظتك: %s" % note
+    except Exception:  # noqa: BLE001
+        pass
     if not item.get("pdf"):
         send(chat_id, caption + "\n\n\u25B6\uFE0F فيديو الشرح:", {"inline_keyboard": rows})
         return
@@ -523,6 +529,20 @@ def handle_message(msg):
     if text.startswith("/id"):
         send(chat_id, "ID: %s" % user_id)
         return
+    if text.startswith("/cancel"):
+        plus.cancel_pending_note()
+        send(chat_id, "اتلغت.", reply_to=msg.get("message_id"))
+        return
+    try:
+        pend = plus.pending_note()
+    except Exception:  # noqa: BLE001
+        pend = None
+    if pend and text:
+        title = plus.save_pending_note(text)
+        if title:
+            send(chat_id, "✅ حفظت ملاحظتك على «%s».\nهتظهر مع الملف في المرة الجاية." % title,
+                 reply_to=msg.get("message_id"))
+            return
     try:
         res = plus.handle_command(text, STATE["sections"])
     except Exception as exc:  # noqa: BLE001
