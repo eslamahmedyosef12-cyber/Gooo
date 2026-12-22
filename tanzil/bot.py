@@ -1393,6 +1393,19 @@ def safe_submit(fn, chat, *a):
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
            f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nدفعة روابط: /batch رابط رابط · تفاصيل آخر تنزيل: /last · إعادة تسمية: /rename الاسم\nتحميل تطبيق تنزيل (آخر نسخة): /app')
+LINKS_TXT = ('🔗 روابطي الرسمية\n\n'
+             'كل حساب هنا بتاعي ومتأكد منه، ولو اتغيّر هيتحدّث هنا.\n\n'
+             '• قناة التليجرام (المراجعات): https://t.me/AzharGoo2027\n'
+             '• تليجرام للتواصل: https://t.me/Gx_o5\n'
+             '• واتساب: https://wa.me/201144864084\n'
+             '• فيسبوك: https://www.facebook.com/profile.php?id=61597513671526\n'
+             '• الموقع: https://eslamahmedyosef12-cyber.github.io/Gooo/site/\n\n'
+             'المطوّر: المصري Goo')
+LINKS_KB = {'inline_keyboard': [
+    [{'text': '📢 قناة التليجرام', 'url': 'https://t.me/AzharGoo2027'}],
+    [{'text': '✈️ تليجرام للتواصل', 'url': 'https://t.me/Gx_o5'}, {'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}],
+    [{'text': '📘 فيسبوك', 'url': 'https://www.facebook.com/profile.php?id=61597513671526'},
+     {'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}]]}
 HELP_TXT = ('📖 دليل تنزيل بوت\n\n'
             '🎬 التنزيل\n'
             '• ابعت أي رابط: تيك توك، إنستجرام، فيسبوك، إكس\n'
@@ -1405,16 +1418,20 @@ HELP_TXT = ('📖 دليل تنزيل بوت\n\n'
             '⚙️ الحساب\n'
             '• /settings الجودة واللغة وطريقة الإرسال\n'
             '• /mystats إحصائياتك وشاراتك · /status حالة البوت · /queue الطابور\n'
-            '• /report مشكلة للمطوّر · /app تحميل التطبيق · /link ربط التطبيق\n\n'
+            '• /report مشكلة للمطوّر · /app تحميل التطبيق · /link ربط التطبيق\n'
+            '• /links كل روابطي الرسمية\n\n'
             'المطوّر: المصري Goo · /dev')
 APP_KB = {'inline_keyboard': [
     [{'text': '📥 حمّل تطبيق تنزيل', 'callback_data': 'g|app'}],
     [{'text': '🎧 احذف الموسيقى', 'callback_data': 'g|music'}],
     [{'text': '📜 تنزيلاتي', 'callback_data': 'g|hist'}, {'text': '📊 إحصائياتي', 'callback_data': 'g|stats'}],
+    [{'text': '🔗 روابطي', 'callback_data': 'g|links'}],
     [{'text': '🔗 ربط التطبيق', 'callback_data': 'g|link'}, {'text': '❓ مساعدة', 'callback_data': 'g|help'}],
     [{'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}, {'text': '👤 المطوّر', 'callback_data': 'g|dev'}]]}
 DEV_TXT = '👤 المطوّر\n\nالمصري Goo\nالمطوّر وصاحب المشروع\n\nمطوّر مصري بيحب التكنولوجيا والذكاء الاصطناعي، وصاحب مشروع «تنزيل». شغله كله على تطبيقات بسيطة وقوية تسهّل حياة الناس، وتجمع بين فكرة جديدة وسهولة في الاستخدام.\n\nصلِّ على النبي يا صاحبي 💚'
-DEV_KB = {'inline_keyboard': [[{'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}, {'text': '✈️ تليجرام', 'url': 'https://t.me/Gx_o5'}]]}
+DEV_KB = {'inline_keyboard': [[{'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}, {'text': '✈️ تليجرام', 'url': 'https://t.me/Gx_o5'}],
+                             [{'text': '📢 قناة التليجرام', 'url': 'https://t.me/AzharGoo2027'},
+                              {'text': '📘 فيسبوك', 'url': 'https://www.facebook.com/profile.php?id=61597513671526'}]]}
 START_TXT = ('ابعتلي أي رابط فيديو وأنا أجيبهولك 🎬\n\n🎵 تيك توك  ·  📸 إنستجرام  ·  📘 فيسبوك  ·  X إكس\n'
              '▶️ يوتيوب: بضغطة واحدة يفتح في التطبيق\n\nوالباقي من الأزرار اللي تحت 👇\n\n🌐 الموقع: eslamahmedyosef12-cyber.github.io/Gooo/site\nالمطوّر: المصري Goo · /dev\n\n⚙️ /settings للجودة واللغة · ⭐️ /saved محفوظاتك · 📊 /mystats إحصائياتك')
 
@@ -1658,7 +1675,7 @@ def vid_publish_msg(chat, m):
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
         '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
-        '/batch', '/last', '/rename', '/clear', '/report', '/again', '/pin', '/unpin')
+        '/batch', '/last', '/rename', '/clear', '/report', '/again', '/pin', '/unpin', '/links')
 
 
 def near_command(text):
@@ -1696,6 +1713,9 @@ def handle(u):
             return
         if len(parts) == 2 and parts[0] == 'm':
             safe_submit(music_run, q['message']['chat']['id'], parts[1])
+            return
+        if len(parts) == 2 and parts[0] == 'g' and parts[1] == 'links':
+            send(q['message']['chat']['id'], LINKS_TXT, LINKS_KB)
             return
         if len(parts) == 2 and parts[0] == 'g' and parts[1] in ('hist', 'stats', 'help', 'link', 'dev'):
             mm = q['message']
@@ -1866,6 +1886,9 @@ def handle(u):
             return
         PENDING.discard(chat)
         send(chat, f'تشرّفنا يا {nm} 💚' if set_user(chat, nm) else 'مقدرتش أحفظ الاسم دلوقتي، جرّب بعد شوية.')
+        return
+    if text.startswith('/links'):
+        send(chat, LINKS_TXT, LINKS_KB)
         return
     if text.startswith('/dev'):
         send(chat, DEV_TXT, DEV_KB)
