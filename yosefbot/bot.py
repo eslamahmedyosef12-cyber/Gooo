@@ -13,6 +13,8 @@ import time
 import urllib.error
 import urllib.request
 
+import plus
+
 TOKEN = os.environ.get("YOSEF_BOT_TOKEN") or ""
 OWNER_ID = int(os.environ.get("OWNER_ID") or "7664967160")
 BASE = "https://api.telegram.org/bot" + TOKEN
@@ -304,6 +306,7 @@ def apply_catalog(raw, source):
     if not sections:
         raise ValueError("empty catalog")
     STATE["sections"] = sections
+    plus.update_sections(sections)
     STATE["fetched_at"] = time.time()
     STATE["source"] = source
     STATE["updated"] = raw.get("updated") or ""
@@ -359,6 +362,14 @@ def menu_text():
     lines.append("%d مادة · %d ملف · %d فيديو" % (c.get("subjects", 0), c.get("files", 0), c.get("videos", 0)))
     if stamp:
         lines.append("آخر تحديث للمكتبة: %s" % stamp)
+    try:
+        st = plus.load()
+        done, total, pct = plus.overall(st)
+        if total:
+            lines.append("إنجازك: %s %d%% (%d/%d) · 🔥 %d يوم" % (
+                plus.bar(pct), pct, done, total, int(st.get("streak") or 0)))
+    except Exception as exc:  # noqa: BLE001
+        log("progress line failed: %s" % type(exc).__name__)
     lines.append("")
     lines.append("اختار مادة:")
     return "\n".join(lines)
@@ -366,6 +377,10 @@ def menu_text():
 
 def menu_keyboard():
     rows = []
+    try:
+        rows.extend(plus.menu_rows())
+    except Exception as exc:  # noqa: BLE001
+        log("plus menu failed: %s" % type(exc).__name__)
     for section in STATE["sections"]:
         label = ((section.get("emoji") or "") + " " + section["n"]).strip()
         rows.append([{"text": label, "callback_data": "s:" + section["k"]}])
@@ -394,15 +409,23 @@ def show_section(chat_id, message_id, sid):
         return
     rows = []
     multi_group = len({i["group"] for i in section["items"]}) > 1
+    try:
+        st = plus.load()
+    except Exception:  # noqa: BLE001
+        st = {"items": {}}
     for index, item in enumerate(section["items"]):
         mark = "\u25B6\uFE0F " if item["video"] else ""
+        if plus.is_done(sid, item["t"], st):
+            mark = "\u2705 " + mark
         pages = (" (%sص)" % item["p"]) if item["p"] else ""
         prefix = (item["group"] + " — ") if multi_group and item["group"] else ""
         label = "%s%s%s%s" % (mark, prefix, item["t"], pages)
         rows.append([{"text": clip(label), "callback_data": "f:%s:%d" % (sid, index)}])
     rows.append([{"text": "\U0001F519 رجوع", "callback_data": "home"}])
     title = ((section.get("emoji") or "") + " " + section["n"]).strip()
-    text = "%s\n\n%d عنصر. \u25B6\uFE0F يعني فيه فيديو شرح." % (title, len(section["items"]))
+    done_n = sum(1 for it in section["items"] if plus.is_done(sid, it["t"], st))
+    text = "%s\n\n%d عنصر · خلصت %d. \u2705 خلصته · \u25B6\uFE0F فيه فيديو شرح." % (
+        title, len(section["items"]), done_n)
     edit(chat_id, message_id, text, {"inline_keyboard": rows})
 
 
@@ -415,6 +438,10 @@ def send_item(chat_id, sid, index):
     rows = []
     if item.get("video"):
         rows.append([{"text": "\u25B6\uFE0F فيديو الشرح", "url": item["video"]}])
+    try:
+        rows.extend(plus.item_rows(sid, index, item))
+    except Exception as exc:  # noqa: BLE001
+        log("plus item rows failed: %s" % type(exc).__name__)
     rows.append([{"text": "\U0001F519 رجوع", "callback_data": "s:" + sid}])
     caption = "%s\n%s" % (section["n"], item["t"])
     if item["p"]:
@@ -492,6 +519,14 @@ def handle_message(msg):
     if text.startswith("/id"):
         send(chat_id, "ID: %s" % user_id)
         return
+    try:
+        res = plus.handle_command(text, STATE["sections"])
+    except Exception as exc:  # noqa: BLE001
+        log("plus command failed: %s" % type(exc).__name__)
+        res = None
+    if res:
+        _send_result(chat_id, res, reply_to=msg.get("message_id"))
+        return
     if text.startswith("/start") or text.startswith("/menu") or text.startswith("/update"):
         refresh(force=True)
     else:
@@ -511,6 +546,17 @@ def handle_callback(cb):
         answer_cb(cb.get("id"), "البوت ده خاص.")
         return
     answer_cb(cb.get("id"))
+    if data.startswith("p:"):
+        try:
+            res = plus.handle_callback(data, STATE["sections"])
+        except Exception as exc:  # noqa: BLE001
+            log("plus callback failed: %s" % type(exc).__name__)
+            res = None
+        if res:
+            _send_result(chat_id, res, message_id=message_id)
+        else:
+            send(chat_id, "الزر ده مش متاح دلوقتي.")
+        return
     if data == "home":
         refresh()
         show_menu(chat_id, message_id)
@@ -551,6 +597,53 @@ def refresh_loop():
         time.sleep(1)
 
 
+def _send_result(chat_id, res, message_id=None, reply_to=None):
+    """يبعت/يعدّل نتيجة جاهزة من plus: (نص، كيبورد، ملف)."""
+    text, keyboard, doc = res
+    if text is None:
+        send(chat_id, "مش فاهم الطلب.", None, reply_to)
+        return
+    if doc == "export":
+        try:
+            payload = plus.export_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "التصدير فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id, "caption": "\U0001F4C4 تقدمك في المكتبة"},
+               {"document": ("yosef-progress.csv", payload)})
+        return
+    if isinstance(doc, tuple):
+        sid, index = doc
+        section = find_section(sid)
+        if section and 0 <= index < len(section["items"]):
+            send_document(chat_id, section["items"][index], text, keyboard)
+            return
+    if message_id:
+        edit(chat_id, message_id, text, keyboard)
+    else:
+        send(chat_id, text, keyboard, reply_to)
+
+
+def plus_loop():
+    """تذكير المذاكرة اليومي + إشعار نهاية جلسة التركيز."""
+    while True:
+        try:
+            note = plus.reminder_due()
+            if note:
+                send(OWNER_ID, note, {"inline_keyboard": [[
+                    {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"},
+                    {"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
+            f = plus.focus_state()
+            if f and plus.focus_left() <= 0:
+                minutes = plus.focus_finish()
+                if minutes:
+                    send(OWNER_ID, "\u23F1 خلصت %d دقيقة تركيز! عاش \U0001F44F" % minutes,
+                         {"inline_keyboard": [[{"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
+        except Exception as exc:  # noqa: BLE001
+            log("plus loop error: %s" % type(exc).__name__)
+        time.sleep(30)
+
+
 def main():
     me = api("getMe")
     log("getMe ok: @%s id=%s" % ((me.get("result") or {}).get("username"),
@@ -561,6 +654,7 @@ def main():
     offset = load_offset()
     log("polling started")
     threading.Thread(target=refresh_loop, daemon=True).start()
+    threading.Thread(target=plus_loop, daemon=True).start()
     while True:
         try:
             resp = api("getUpdates", {"offset": offset, "timeout": 30,

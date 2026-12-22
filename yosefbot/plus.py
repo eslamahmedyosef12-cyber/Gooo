@@ -1,0 +1,749 @@
+# -*- coding: utf-8 -*-
+"""نظام قوي للبوت الخاص: تقدم، خطة يومية، امتحانات وعدّاد، تركيز (بومودورو)،
+بحث، محفوظات، مراجعة متباعدة، نقاط وسلسلة، تذكيرات، وإحصائيات — كله حقيقي
+ومحفوظ على القرص في DATA_DIR (وبيتزامن مع ريبو البيانات).
+
+الشكل: الدوال بترجّع (نص، كيبورد، ملف) عشان تتختبر من غير تيليجرام.
+"""
+import csv
+import datetime as dt
+import hashlib
+import io
+import json
+import os
+import time
+from pathlib import Path
+
+DATA_DIR = os.environ.get("DATA_DIR") or "/tmp/data"
+STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
+
+SECTIONS = []
+
+DEFAULT = {
+    "items": {},          # "sid::title" -> {"done": iso, "reviews": n, "next": iso, "saved": bool}
+    "xp": 0,
+    "streak": 0,
+    "best_streak": 0,
+    "last_active": "",
+    "minutes": 0,         # دقايق تركيز مسجلة
+    "focus": None,        # {"ends": ts, "minutes": n, "started": ts}
+    "exams": {},          # sid -> "YYYY-MM-DD"
+    "remind": {"on": True, "time": "20:00"},
+    "last_remind": "",
+    "history": [],        # [{"d": date, "k": kind, "n": 1}]
+}
+
+
+# ------------------------------------------------------------------ حالة
+def load() -> dict:
+    try:
+        with open(STATE_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if not isinstance(data, dict):
+            raise ValueError("bad state")
+    except Exception:  # noqa: BLE001
+        data = {}
+    out = json.loads(json.dumps(DEFAULT))
+    out.update({k: v for k, v in data.items() if k in DEFAULT})
+    out["remind"].update(data.get("remind") or {})
+    return out
+
+
+def save(state: dict) -> None:
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = STATE_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(state, fh, ensure_ascii=False)
+        os.replace(tmp, STATE_PATH)
+    except Exception as exc:  # noqa: BLE001
+        print("plus save failed: %s" % type(exc).__name__, flush=True)
+
+
+def today() -> str:
+    return dt.date.today().isoformat()
+
+
+def key(sid: str, title: str) -> str:
+    return "%s::%s" % (sid, (title or "").strip())
+
+
+def update_sections(sections) -> None:
+    global SECTIONS
+    SECTIONS = sections or []
+
+
+def section(sid):
+    for s in SECTIONS:
+        if s.get("k") == sid:
+            return s
+    return None
+
+
+def all_items():
+    """[(sid, index, item)] لكل الملفات الحالية."""
+    out = []
+    for s in SECTIONS:
+        for i, item in enumerate(s.get("items") or []):
+            out.append((s["k"], i, item))
+    return out
+
+
+def find_item(sid, index):
+    s = section(sid)
+    if not s:
+        return None
+    items = s.get("items") or []
+    if 0 <= int(index) < len(items):
+        return items[int(index)]
+    return None
+
+
+# ------------------------------------------------------------------ تقدم ونقاط
+def mark(sid, title, done=True):
+    st = load()
+    k = key(sid, title)
+    rec = st["items"].setdefault(k, {"done": "", "reviews": 0, "next": "", "saved": False})
+    if done:
+        if not rec.get("done"):
+            rec["done"] = today()
+            rec["next"] = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+            st["xp"] = int(st.get("xp") or 0) + 15
+        rec["done"] = today()
+    else:
+        rec["done"] = ""
+        rec["next"] = ""
+        st["xp"] = max(0, int(st.get("xp") or 0) - 15)
+    touch(st)
+    save(st)
+    return rec
+
+
+def toggle_saved(sid, title):
+    st = load()
+    k = key(sid, title)
+    rec = st["items"].setdefault(k, {"done": "", "reviews": 0, "next": "", "saved": False})
+    rec["saved"] = not rec.get("saved")
+    save(st)
+    return bool(rec["saved"])
+
+
+def touch(st):
+    """سلسلة الأيام: بترجع السلسلة الجديدة."""
+    last = st.get("last_active") or ""
+    if last == today():
+        return int(st.get("streak") or 0)
+    streak = int(st.get("streak") or 0)
+    if last:
+        try:
+            prev = dt.date.fromisoformat(last)
+            streak = streak + 1 if (dt.date.today() - prev).days == 1 else 1
+        except ValueError:
+            streak = 1
+    else:
+        streak = 1
+    st["streak"] = streak
+    st["best_streak"] = max(streak, int(st.get("best_streak") or 0))
+    st["last_active"] = today()
+    return streak
+
+
+def is_done(sid, title, st=None) -> bool:
+    st = st or load()
+    return bool((st["items"].get(key(sid, title)) or {}).get("done"))
+
+
+def subject_progress(st=None):
+    st = st or load()
+    rows = []
+    for s in SECTIONS:
+        items = s.get("items") or []
+        done = sum(1 for it in items if (st["items"].get(key(s["k"], it.get("t"))) or {}).get("done"))
+        total = len(items)
+        rows.append({
+            "k": s["k"], "n": s.get("n") or s["k"], "emoji": s.get("emoji") or "",
+            "done": done, "total": total, "pct": int(round(100 * done / total)) if total else 0,
+        })
+    return rows
+
+
+def overall(st=None):
+    st = st or load()
+    items = all_items()
+    done = sum(1 for sid, _idx, it in items if (st["items"].get(key(sid, it.get("t"))) or {}).get("done"))
+    total = len(items)
+    return done, total, (int(round(100 * done / total)) if total else 0)
+
+
+def bar(pct, width=10):
+    pct = max(0, min(100, int(pct)))
+    filled = int(round(width * pct / 100))
+    return "█" * filled + "░" * (width - filled)
+
+
+def rank(xp):
+    table = [(0, "🌱 مبتدئ"), (80, "📗 مجتهد"), (200, "📘 شاطر"), (400, "⚡ محترف"), (700, "💎 أسطورة")]
+    name = table[0][1]
+    for need, label in table:
+        if int(xp or 0) >= need:
+            name = label
+    return name
+
+
+# ------------------------------------------------------------------ امتحانات وخطة
+def set_exam(sid, date_str):
+    try:
+        d = dt.date.fromisoformat(date_str)
+    except ValueError:
+        return False
+    st = load()
+    st["exams"][sid] = d.isoformat()
+    save(st)
+    return True
+
+
+def exam_rows(st=None):
+    st = st or load()
+    rows = []
+    for sid, d in (st.get("exams") or {}).items():
+        try:
+            day = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        s = section(sid)
+        rows.append({
+            "k": sid,
+            "n": (s or {}).get("n") or sid,
+            "date": d,
+            "days": (day - dt.date.today()).days,
+        })
+    rows.sort(key=lambda r: r["date"])
+    return rows
+
+
+def plan_items(n=3, st=None):
+    """أهم الملفات النهارده: المواد اللي امتحانها قريب والأقل إنجازًا الأول."""
+    st = st or load()
+    exams = {r["k"]: r for r in exam_rows(st)}
+    progress = {r["k"]: r for r in subject_progress(st)}
+    order = sorted(
+        progress.values(),
+        key=lambda r: (
+            exams.get(r["k"], {}).get("days", 999),
+            -r["pct"],
+            r["k"],
+        ),
+    )
+    out = []
+    picked = set()
+    for _round in range(3):
+        for sub in order:
+            if len(out) >= n:
+                return out
+            s = section(sub["k"])
+            if not s:
+                continue
+            for i, item in enumerate(s.get("items") or []):
+                if is_done(s["k"], item.get("t"), st):
+                    continue
+                if (s["k"], i) in picked:
+                    continue
+                out.append((s["k"], i, item.get("t") or "ملف"))
+                picked.add((s["k"], i))
+                break
+    return out
+
+
+def plan_text(st=None):
+    st = st or load()
+    done, total, pct = overall(st)
+    items = plan_items(3, st)
+    exams = exam_rows(st)
+    lines = ["📅 خطة النهارده", ""]
+    lines.append("إنجازك الكلي: %s %d%% (%d/%d ملف)" % (bar(pct), pct, done, total))
+    if exams:
+        near = exams[0]
+        lines.append("⏳ أقرب امتحان: %s — %s" % (near["n"], _days_text(near["days"])))
+    lines.append("")
+    if items:
+        for n, (sid, idx, title) in enumerate(items, 1):
+            s = section(sid)
+            lines.append("%d. %s — %s" % (n, (s or {}).get("n") or sid, title))
+    else:
+        lines.append("كل الملفات خلصتها ✅ — راجع بقى من «🔁 مراجعة».")
+    lines.append("")
+    lines.append("سلسلتك: 🔥 %d يوم · نقاطك: %d XP" % (int(st.get("streak") or 0), int(st.get("xp") or 0)))
+    return "\n".join(lines)
+
+
+def _days_text(days):
+    if days < 0:
+        return "عدّى"
+    if days == 0:
+        return "النهارده!"
+    if days == 1:
+        return "بكرة"
+    return "فاضل %d يوم" % days
+
+
+def exams_text(st=None):
+    st = st or load()
+    rows = exam_rows(st)
+    lines = ["📝 امتحاناتي", ""]
+    if not rows:
+        lines.append("مفيش امتحانات متسجلة.")
+        lines.append("")
+        lines.append("سجّل امتحان: /exam <كود المادة> <التاريخ>")
+        lines.append("مثال: /exam fiqh 2027-01-05")
+        subs = [s["k"] for s in SECTIONS][:8]
+        if subs:
+            lines.append("أكواد المواد: " + ", ".join(subs))
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• %s — %s (%s)" % (r["n"], r["date"], _days_text(r["days"])))
+    lines.append("")
+    lines.append("التعديل: /exam <كود> <تاريخ> · المسح: /exam <كود> clear")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بحث ومحفوظات ومراجعة
+def find(query, limit=12):
+    q = (query or "").strip().lower()
+    if not q:
+        return []
+    out = []
+    for sid, idx, item in all_items():
+        title = item.get("t") or ""
+        s = section(sid)
+        hay = (title + " " + ((s or {}).get("n") or "")).lower()
+        if q in hay:
+            out.append((sid, idx, title))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def find_text(query):
+    rows = find(query)
+    lines = ["🔎 نتائج البحث عن: %s" % query, ""]
+    if not rows:
+        lines.append("مفيش نتائج. جرّب كلمة أقصر.")
+        return "\n".join(lines)
+    for sid, idx, title in rows:
+        s = section(sid)
+        lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
+    lines.append("")
+    lines.append("اضغط على النتيجة من الأزرار تحت.")
+    return "\n".join(lines)
+
+
+def saved_items(st=None):
+    st = st or load()
+    out = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if rec.get("saved"):
+            out.append((sid, idx, item.get("t") or "ملف"))
+    return out
+
+
+def saved_text(st=None):
+    rows = saved_items(st)
+    lines = ["⭐ المحفوظات", ""]
+    if not rows:
+        lines.append("مفيش حاجة محفوظة. من أي ملف اضغط «⭐ احفظ».")
+        return "\n".join(lines)
+    for sid, idx, title in rows:
+        s = section(sid)
+        lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
+    return "\n".join(lines)
+
+
+def review_items(limit=3, st=None):
+    """مراجعة متباعدة: ملفات خلصتها من ٣ أيام أو أكتر."""
+    st = st or load()
+    due = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if not rec.get("done"):
+            continue
+        nxt = rec.get("next") or ""
+        if not nxt or nxt <= today():
+            due.append((sid, idx, item.get("t") or "ملف", rec))
+    due.sort(key=lambda r: r[3].get("next") or "")
+    return due[:limit]
+
+
+def review_text(st=None):
+    st = st or load()
+    rows = review_items(3, st)
+    lines = ["🔁 مراجعة سريعة", ""]
+    if not rows:
+        lines.append("مفيش حاجة مستحقة للمراجعة النهارده ✅")
+        lines.append("كل ملف خلصته بيرجعلك للمراجعة بعد ٣ أيام، وبعدها الفترة تطول.")
+        return "\n".join(lines)
+    lines.append("راجع دول النهارده (٣ ملفات):")
+    for sid, idx, title, rec in rows:
+        s = section(sid)
+        lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
+    return "\n".join(lines)
+
+
+def mark_reviewed(sid, title):
+    st = load()
+    k = key(sid, title)
+    rec = st["items"].setdefault(k, {"done": today(), "reviews": 0, "next": "", "saved": False})
+    rec["reviews"] = int(rec.get("reviews") or 0) + 1
+    gap = min(30, 3 * (2 ** min(3, rec["reviews"] - 1)))
+    rec["next"] = (dt.date.today() + dt.timedelta(days=gap)).isoformat()
+    st["xp"] = int(st.get("xp") or 0) + 5
+    touch(st)
+    save(st)
+    return gap
+
+
+# ------------------------------------------------------------------ تركيز (بومودورو)
+FOCUS_PRESETS = [15, 25, 45]
+
+
+def focus_start(minutes):
+    st = load()
+    minutes = max(5, min(120, int(minutes or 25)))
+    st["focus"] = {
+        "started": int(time.time()),
+        "ends": int(time.time()) + minutes * 60,
+        "minutes": minutes,
+    }
+    save(st)
+    return st["focus"]
+
+
+def focus_state():
+    st = load()
+    return st.get("focus")
+
+
+def focus_left():
+    f = focus_state()
+    if not f:
+        return 0
+    return max(0, int(f.get("ends", 0) - time.time()))
+
+
+def focus_text():
+    f = focus_state()
+    if not f:
+        lines = ["⏱ جلسة تركيز", "", "اختار مدة، والبوت هيعد معاك ويقولك لما تخلص."]
+        return "\n".join(lines)
+    left = focus_left()
+    if left <= 0:
+        return "⏱ الجلسة خلصت! اضغط «خلصت» عشان نسجل الدقايق."
+    return "⏱ جلسة شغالة — فاضل %d:%02d من %d دقيقة." % (left // 60, left % 60, int(f.get("minutes") or 0))
+
+
+def focus_finish():
+    st = load()
+    f = st.get("focus")
+    if not f:
+        return 0
+    minutes = int(f.get("minutes") or 0)
+    st["minutes"] = int(st.get("minutes") or 0) + minutes
+    st["xp"] = int(st.get("xp") or 0) + minutes
+    st["focus"] = None
+    touch(st)
+    save(st)
+    return minutes
+
+
+def focus_cancel():
+    st = load()
+    st["focus"] = None
+    save(st)
+
+
+# ------------------------------------------------------------------ إحصائيات وتصدير
+def stats_text(st=None):
+    st = st or load()
+    done, total, pct = overall(st)
+    rows = subject_progress(st)
+    lines = [
+        "📊 إحصائياتي",
+        "",
+        "%s %d%% من المكتبة (%d/%d ملف)" % (bar(pct), pct, done, total),
+        "⚡ نقاط: %d XP · %s" % (int(st.get("xp") or 0), rank(st.get("xp"))),
+        "🔥 سلسلة: %d يوم (أفضل %d)" % (int(st.get("streak") or 0), int(st.get("best_streak") or 0)),
+        "⏱ دقايق تركيز: %d دقيقة" % int(st.get("minutes") or 0),
+    ]
+    exams = exam_rows(st)
+    if exams:
+        near = exams[0]
+        lines.append("⏳ أقرب امتحان: %s — %s" % (near["n"], _days_text(near["days"])))
+    lines.append("")
+    lines.append("بالمواد:")
+    for r in sorted(rows, key=lambda r: -r["pct"]):
+        if not r["total"]:
+            continue
+        lines.append("%s %s — %d%% (%d/%d)" % (bar(r["pct"], 6), (r["emoji"] + " " + r["n"]).strip(),
+                                               r["pct"], r["done"], r["total"]))
+    weak = [r for r in rows if r["total"] and r["pct"] < 40]
+    if weak:
+        lines.append("")
+        lines.append("💡 ابدأ بـ: " + "، ".join(w["n"] for w in weak[:3]))
+    return "\n".join(lines)
+
+
+def export_csv(st=None) -> bytes:
+    st = st or load()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "file", "pages", "done", "done_on", "reviews", "next_review", "saved"])
+    for sid, idx, item in all_items():
+        s = section(sid)
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        w.writerow([
+            (s or {}).get("n") or sid, item.get("t") or "", item.get("p") or 0,
+            "yes" if rec.get("done") else "no", rec.get("done") or "",
+            rec.get("reviews") or 0, rec.get("next") or "", "yes" if rec.get("saved") else "no",
+        ])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+# ------------------------------------------------------------------ تذكيرات
+def reminder_due(now=None):
+    """هل وقت التذكير اليومي جه؟ يرجّع نص التذكير أو None."""
+    st = load()
+    rem = st.get("remind") or {}
+    if not rem.get("on", True):
+        return None
+    now = now or dt.datetime.now()
+    target = rem.get("time") or "20:00"
+    if now.strftime("%H:%M") < target:
+        return None
+    if st.get("last_remind") == today():
+        return None
+    st["last_remind"] = today()
+    save(st)
+    text = plan_text(st)
+    exams = exam_rows(st)
+    if exams:
+        near = exams[0]
+        text += "\n\n⏳ %s: %s" % (near["n"], _days_text(near["days"]))
+    return "🔔 تذكير المذاكرة\n\n" + text
+
+
+def set_reminder(on=None, at=None):
+    st = load()
+    rem = st.setdefault("remind", {"on": True, "time": "20:00"})
+    if on is not None:
+        rem["on"] = bool(on)
+    if at:
+        rem["time"] = at
+    save(st)
+    return rem
+
+
+# ------------------------------------------------------------------ أزرار وواجهة
+def menu_rows():
+    """صفوف بتتضاف لفوق قائمة المواد."""
+    return [
+        [{"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+         {"text": "📊 تقدمي", "callback_data": "p:stats"}],
+        [{"text": "🔁 مراجعة", "callback_data": "p:review"},
+         {"text": "⭐ المحفوظات", "callback_data": "p:saved"}],
+        [{"text": "⏱ تركيز", "callback_data": "p:focus"},
+         {"text": "📝 امتحاناتي", "callback_data": "p:exams"}],
+        [{"text": "🔎 بحث", "callback_data": "p:findhint"}],
+    ]
+
+
+def item_rows(sid, index, item, st=None):
+    """أزرار تحت أي ملف: خلصته/رجّع، احفظ، راجع."""
+    st = st or load()
+    done = is_done(sid, item.get("t"), st)
+    rec = st["items"].get(key(sid, item.get("t"))) or {}
+    rows = []
+    rows.append([
+        {"text": "↩️ رجّع (متخلصش)" if done else "✅ خلصته", "callback_data": "p:%s:%s:%s" % (
+            "undo" if done else "done", sid, index)},
+        {"text": "⭐ متحفظ" if rec.get("saved") else "⭐ احفظ", "callback_data": "p:save:%s:%s" % (sid, index)},
+    ])
+    if done:
+        rows.append([{"text": "🔁 راجعته دلوقتي", "callback_data": "p:rev:%s:%s" % (sid, index)}])
+    return rows
+
+
+def _item_kb(sid, index, extra=None):
+    rows = []
+    if extra:
+        rows.extend(extra)
+    rows.append([{"text": "🔙 رجوع", "callback_data": "s:" + sid}])
+    return {"inline_keyboard": rows}
+
+
+def _list_kb(rows_src, prefix="p:item"):
+    kb = []
+    for sid, idx, title in rows_src:
+        kb.append([{"text": _clip(title), "callback_data": "%s:%s:%d" % (prefix, sid, idx)}])
+    kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
+
+def _clip(text, limit=58):
+    text = (text or "").strip()
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def handle_callback(data, sections=None):
+    """يرجّع (نص، كيبورد، ملف) — ملف = (sid, index) لو لازم نبعت PDF."""
+    if sections is not None:
+        update_sections(sections)
+    st = load()
+    parts = data.split(":")
+    head = parts[1] if len(parts) > 1 else ""
+
+    if head == "plan":
+        return plan_text(st), _list_kb(plan_items(3, st)), None
+    if head == "stats":
+        return stats_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "review":
+        rows = review_items(3, st)
+        kb = []
+        for sid, idx, title, rec in rows:
+            kb.append([
+                {"text": _clip(title), "callback_data": "p:item:%s:%d" % (sid, idx)},
+                {"text": "✅ راجعته", "callback_data": "p:rev:%s:%d" % (sid, idx)},
+            ])
+        kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+        return review_text(st), {"inline_keyboard": kb}, None
+    if head == "saved":
+        return saved_text(st), _list_kb(saved_items(st)), None
+    if head == "exams":
+        return exams_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "focus":
+        sub = parts[2] if len(parts) > 2 else ""
+        if sub == "start":
+            focus_start(parts[3] if len(parts) > 3 else 25)
+        elif sub == "done":
+            minutes = focus_finish()
+            if minutes:
+                st = load()
+                done, total, pct = overall(st)
+                note = ("🏁 سجلت %d دقيقة تركيز. عاش 👏\n\n%s %d%% · ⚡ %d XP · 🔥 %d يوم"
+                        % (minutes, bar(pct), pct, int(st.get("xp") or 0), int(st.get("streak") or 0)))
+            else:
+                note = "مفيش جلسة شغالة."
+            return (note, {"inline_keyboard": [[{"text": "⏱ جلسة جديدة", "callback_data": "p:focus"}],
+                                               [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        elif sub == "cancel":
+            focus_cancel()
+            return ("اتلغت الجلسة.", {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        rows = [
+            [{"text": "▶️ ١٥ دقيقة", "callback_data": "p:focus:start:15"},
+             {"text": "▶️ ٢٥ دقيقة", "callback_data": "p:focus:start:25"},
+             {"text": "▶️ ٤٥ دقيقة", "callback_data": "p:focus:start:45"}],
+            [{"text": "🏁 خلصت الجلسة", "callback_data": "p:focus:done"},
+             {"text": "❌ إلغاء", "callback_data": "p:focus:cancel"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}],
+        ]
+        return focus_text(), {"inline_keyboard": rows}, None
+    if head == "findhint":
+        return ("🔎 اكتب: /find كلمة\nمثال: /find فقه — هجيبلك كل ملف فيه الكلمة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "item":
+        sid, idx = parts[2], int(parts[3])
+        item = find_item(sid, idx)
+        if not item:
+            return "الملف مش موجود.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
+        s = section(sid)
+        cap = "%s\n%s" % ((s or {}).get("n") or sid, item.get("t") or "")
+        if item.get("p"):
+            cap += "\n%d صفحة" % item["p"]
+        extra = item_rows(sid, idx, item, st)
+        if item.get("video"):
+            extra = [[{"text": "▶️ فيديو الشرح", "url": item["video"]}]] + extra
+        return cap, _item_kb(sid, idx, extra), (sid, idx)
+    if head in ("done", "undo", "save", "rev"):
+        sid, idx = parts[2], int(parts[3])
+        item = find_item(sid, idx)
+        if not item:
+            return "الملف مش موجود.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
+        title = item.get("t") or "ملف"
+        if head == "save":
+            on = toggle_saved(sid, title)
+            note = "⭐ اتحفظ في المحفوظات." if on else "شيلته من المحفوظات."
+        elif head == "done":
+            mark(sid, title, True)
+            note = "✅ تمام، اتسجل إنك خلصت «%s».\nهيرجعلك للمراجعة بعد ٣ أيام." % _clip(title, 40)
+        elif head == "undo":
+            mark(sid, title, False)
+            note = "↩️ رجّعت «%s» لغير مكتمل." % _clip(title, 40)
+        else:
+            gap = mark_reviewed(sid, title)
+            note = "🔁 تسجيل مراجعة — هيرجعلك تاني بعد %d يوم." % gap
+        st = load()
+        done, total, pct = overall(st)
+        note += "\n\n%s %d%% (%d/%d) · ⚡ %d XP · 🔥 %d يوم" % (
+            bar(pct), pct, done, total, int(st.get("xp") or 0), int(st.get("streak") or 0))
+        extra = item_rows(sid, idx, item, st)
+        return note, _item_kb(sid, idx, extra), None
+    return None, None, None
+
+
+def handle_command(text, sections=None):
+    """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
+    if sections is not None:
+        update_sections(sections)
+    raw = (text or "").strip()
+    if not raw.startswith("/"):
+        return None
+    parts = raw.split()
+    cmd = parts[0].split("@")[0].lower()
+    args = parts[1:]
+    st = load()
+
+    if cmd in ("/plan", "/today"):
+        return plan_text(st), _list_kb(plan_items(3, st)), None
+    if cmd == "/stats":
+        return stats_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd == "/review":
+        return handle_callback("p:review")
+    if cmd == "/saved":
+        return handle_callback("p:saved")
+    if cmd == "/exams":
+        return handle_callback("p:exams")
+    if cmd == "/exam":
+        if len(args) < 2:
+            return ("سجّل امتحان كده: /exam fiqh 2027-01-05\nأو امسحه: /exam fiqh clear",
+                    {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        sid = args[0]
+        if args[1].lower() == "clear":
+            st["exams"].pop(sid, None)
+            save(st)
+            return "اتمسح.", {"inline_keyboard": [[{"text": "📝 امتحاناتي", "callback_data": "p:exams"}]]}, None
+        if not set_exam(sid, args[1]):
+            return "التاريخ لازم يكون بالشكل ده: 2027-01-05", None, None
+        return handle_callback("p:exams")
+    if cmd == "/find":
+        q = " ".join(args).strip()
+        if not q:
+            return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
+        rows = find(q)
+        return find_text(q), _list_kb(rows), None
+    if cmd == "/focus":
+        return handle_callback("p:focus")
+    if cmd == "/remind":
+        if not args:
+            rem = st.get("remind") or {}
+            return ("التذكير اليومي: %s الساعة %s\n/remind on | off | 21:30" % (
+                "شغال" if rem.get("on", True) else "متوقف", rem.get("time") or "20:00"), None, None)
+        a = args[0].lower()
+        if a in ("on", "off"):
+            rem = set_reminder(on=(a == "on"))
+            return "التذكير اليومي: %s" % ("شغال" if rem["on"] else "متوقف"), None, None
+        if ":" in a:
+            rem = set_reminder(at=a)
+            return "التذكير اليومي بقى الساعة %s." % rem["time"], None, None
+        return "استخدم: /remind on | off | 21:30", None, None
+    if cmd == "/export":
+        return ("📄 ملف تقدمك جاهز.", None, "export")
+    return None
