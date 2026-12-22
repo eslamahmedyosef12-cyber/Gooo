@@ -60,8 +60,21 @@ def save(state: dict) -> None:
         print("plus save failed: %s" % type(exc).__name__, flush=True)
 
 
+TZ_NAME = os.environ.get("TZ_NAME", "Africa/Cairo")
+
+
+def now_local() -> dt.datetime:
+    """الوقت بتوقيت القاهرة (السيرفر بيشتغل UTC)."""
+    try:
+        from zoneinfo import ZoneInfo
+
+        return dt.datetime.now(ZoneInfo(TZ_NAME)).replace(tzinfo=None)
+    except Exception:  # noqa: BLE001
+        return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=2)
+
+
 def today() -> str:
-    return dt.date.today().isoformat()
+    return now_local().date().isoformat()
 
 
 def key(sid: str, title: str) -> str:
@@ -107,7 +120,7 @@ def mark(sid, title, done=True):
     if done:
         if not rec.get("done"):
             rec["done"] = today()
-            rec["next"] = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+            rec["next"] = (now_local().date() + dt.timedelta(days=3)).isoformat()
             st["xp"] = int(st.get("xp") or 0) + 15
         rec["done"] = today()
     else:
@@ -137,7 +150,7 @@ def touch(st):
     if last:
         try:
             prev = dt.date.fromisoformat(last)
-            streak = streak + 1 if (dt.date.today() - prev).days == 1 else 1
+            streak = streak + 1 if (now_local().date() - prev).days == 1 else 1
         except ValueError:
             streak = 1
     else:
@@ -215,7 +228,7 @@ def exam_rows(st=None):
             "k": sid,
             "n": (s or {}).get("n") or sid,
             "date": d,
-            "days": (day - dt.date.today()).days,
+            "days": (day - now_local().date()).days,
         })
     rows.sort(key=lambda r: r["date"])
     return rows
@@ -395,7 +408,7 @@ def mark_reviewed(sid, title):
     rec = st["items"].setdefault(k, {"done": today(), "reviews": 0, "next": "", "saved": False})
     rec["reviews"] = int(rec.get("reviews") or 0) + 1
     gap = min(30, 3 * (2 ** min(3, rec["reviews"] - 1)))
-    rec["next"] = (dt.date.today() + dt.timedelta(days=gap)).isoformat()
+    rec["next"] = (now_local().date() + dt.timedelta(days=gap)).isoformat()
     st["xp"] = int(st.get("xp") or 0) + 5
     touch(st)
     save(st)
@@ -515,7 +528,7 @@ def reminder_due(now=None):
     rem = st.get("remind") or {}
     if not rem.get("on", True):
         return None
-    now = now or dt.datetime.now()
+    now = now or now_local()
     target = rem.get("time") or "20:00"
     if now.strftime("%H:%M") < target:
         return None

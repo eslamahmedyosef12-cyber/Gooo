@@ -144,7 +144,7 @@ def test_focus():
 
 def test_reminder():
     print("\n[6] التذكير")
-    recent = (dt.datetime.now() - dt.timedelta(minutes=5)).strftime("%H:%M")
+    recent = (plus.now_local() - dt.timedelta(minutes=5)).strftime("%H:%M")
     plus.set_reminder(on=True, at=recent)
     note = plus.reminder_due()
     check("تذكير جه", bool(note) and "تذكير" in note)
@@ -156,7 +156,9 @@ def test_reminder():
     st = plus.load()
     st["last_remind"] = ""
     plus.save(st)
-    check("تذكير قديم بقاله ساعات مبيتبعتش", plus.reminder_due(dt.datetime.now().replace(hour=23, minute=50)) is None)
+    check("تذكير قديم بقاله ساعات مبيتبعتش",
+          plus.reminder_due(plus.now_local().replace(hour=23, minute=50)) is None)
+    check("الوقت بتوقيت القاهرة", abs((plus.now_local() - dt.datetime.utcnow()).total_seconds() - 7200) < 7200)
 
 
 def test_ui():
