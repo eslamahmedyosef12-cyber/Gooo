@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""اختبار كل أزرار وأوامر النظام الجديد (plus) من غير تيليجرام ولا إنترنت.
+
+    python tests/plus_ui_test.py
+"""
+import asyncio
+import os
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+TMP = tempfile.mkdtemp(prefix="qureo-plusui-")
+os.environ["DB_PATH"] = str(Path(TMP) / "ui.db")
+os.environ["BOT_TOKEN"] = "123456:TESTTOKENabcdefghijklmnopqrstuvwxyz"
+os.environ["ADMIN_IDS"] = "777"
+os.environ["CERT_DIR"] = str(Path(TMP) / "certs")
+
+import content as C  # noqa: E402
+import bot  # noqa: E402
+import db  # noqa: E402
+import plus  # noqa: E402
+
+FAILS = []
+SEEN = []
+UID = 777
+
+
+class FakeQuery:
+    def __init__(self, data, uid=UID):
+        self.data = data
+        self.from_user = SimpleNamespace(id=uid, username="t", first_name="طالب", full_name="طالب")
+        self.message = SimpleNamespace(delete=self._noop, reply_text=self._noop)
+
+    async def _noop(self, *a, **k):
+        return None
+
+    async def answer(self, *a, **k):
+        return None
+
+    async def edit_message_text(self, text, reply_markup=None, **kw):
+        SEEN.append((self.data, text, reply_markup))
+
+
+class FakeMessage:
+    def __init__(self, text=""):
+        self.text = text
+        self.replies = []
+
+    async def reply_text(self, text, reply_markup=None, **kw):
+        self.replies.append((text, reply_markup))
+
+    async def delete(self):
+        return None
+
+    async def reply_document(self, *a, **k):
+        self.replies.append(("doc", None))
+
+
+class FakeUpdate:
+    def __init__(self, data=None, text=None):
+        self.callback_query = FakeQuery(data) if data is not None else None
+        self.message = FakeMessage(text or "")
+        self.effective_user = SimpleNamespace(id=UID, username="t", first_name="طالب", full_name="طالب")
+        self.effective_message = self.message
+
+
+class FakeBot:
+    def __init__(self):
+        self.sent = []
+
+    async def send_message(self, chat_id, text, reply_markup=None, **kw):
+        self.sent.append((chat_id, text))
+        return SimpleNamespace(message_id=1)
+
+    async def send_photo(self, chat_id, photo, caption=None, **kw):
+        self.sent.append((chat_id, caption or "photo"))
+        try:
+            photo.close()
+        except Exception:  # noqa: BLE001
+            pass
+        return SimpleNamespace(message_id=2)
+
+
+class FakeContext:
+    def __init__(self):
+        self.bot = FakeBot()
+        self.args = []
+        self.user_data = {}
+
+
+def check(name, cond, extra=""):
+    if cond:
+        print("  ok  %s" % name)
+    else:
+        print("  FAIL %s %s" % (name, extra))
+        FAILS.append(name)
+
+
+async def run():
+    db.init_db()
+    plus.ensure()
+    db.touch_student(UID, "t", "طالب")
+    db.register_user(UID, "يوسف تجربة", "g2", "")
+    db.set_pin(UID, "4321")
+
+    ctx = FakeContext()
+    keys = [
+        "px:daily", "px:da:0:0", "px:mock", "px:ma:0", "px:mend",
+        "px:srs", "px:srsnew", "px:srsskip", "px:freeze", "px:fbuy",
+        "px:week", "px:league", "px:cert", "px:owner", "px:csv",
+    ]
+    for key in keys:
+        SEEN.clear()
+        await plus.on_callback(FakeUpdate(data=key), ctx)
+        ok = bool(SEEN) and bool(SEEN[-1][1])
+        check("زر %s" % key, ok, SEEN[-1][1][:60] if SEEN else "مفيش رد")
+
+    # بطاقة مراجعة: نجاوب ونقيّم
+    plus.srs_seed(UID, 5)
+    due = plus.srs_due(UID)
+    if due:
+        row = due[0]
+        SEEN.clear()
+        await plus.on_callback(FakeUpdate(data="px:sa:%d:%d:0" % (row["level"], row["qidx"])), ctx)
+        check("زر إجابة البطاقة", bool(SEEN) and "بطاقة" in SEEN[-1][1] or "صح" in SEEN[-1][1])
+        SEEN.clear()
+        await plus.on_callback(FakeUpdate(data="px:sg:%d:%d:1" % (row["level"], row["qidx"])), ctx)
+        check("زر تقييم البطاقة", bool(SEEN))
+    else:
+        check("بطاقات مستحقة موجودة", False, "مفيش بطاقات")
+
+    # شهادة: نأهل المستوى 1 الأول
+    for lesson in C.level(1)["lessons"]:
+        db.mark_lesson(UID, 1, lesson["n"])
+    for i in range(len(C.level(1)["quiz"])):
+        db.record_answer(UID, 1, i, True)
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:cert:lv:1"), ctx)
+    check("زر شهادة المستوى", bool(SEEN) and ("شهادة" in SEEN[-1][1] or "وصلت" in SEEN[-1][1]))
+    check("الشهادة اتبعتت كصورة أو نص", bool(ctx.bot.sent), ctx.bot.sent[-1][1][:40] if ctx.bot.sent else "")
+
+    # أوامر
+    for name, fn in (
+        ("/daily", plus.cmd_daily), ("/mock", plus.cmd_mock), ("/cards", plus.cmd_cards),
+        ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
+        ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
+    ):
+        upd = FakeUpdate()
+        try:
+            await fn(upd, ctx)
+            ok = bool(upd.message.replies)
+        except Exception as exc:  # noqa: BLE001
+            ok = False
+            print("     استثناء في %s: %s" % (name, type(exc).__name__))
+        check("أمر %s" % name, ok)
+
+    # البث: تحضير ثم إرسال
+    ctx.args = ["اختبار", "البث"]
+    upd = FakeUpdate()
+    await plus.cmd_announce(upd, ctx)
+    check("تحضير البث", bool(upd.message.replies))
+    check("البث معلّق", plus.meta_get("announce_pending") != "")
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:ann:go"), ctx)
+    check("تأكيد البث", bool(SEEN) and "اتبعتت" in SEEN[-1][1], SEEN[-1][1] if SEEN else "")
+
+    # الحظر وفكه
+    ctx.args = ["555", "سبب"]
+    upd = FakeUpdate()
+    await plus.cmd_ban(upd, ctx)
+    check("حظر مستخدم", plus.flags(555).get("banned") == 1)
+    ctx.args = ["555"]
+    upd = FakeUpdate()
+    await plus.cmd_unban(upd, ctx)
+    check("فك الحظر", plus.flags(555).get("banned") == 0)
+
+    # الرئيسية فيها أزرار النظام الجديد
+    kb = bot.home_kb(UID)
+    datas = [b.callback_data for row in kb.inline_keyboard for b in row if getattr(b, "callback_data", None)]
+    check("أزرار الرئيسية فيها تحدي اليوم", "px:daily" in datas, datas)
+    check("أزرار الرئيسية فيها لوحة المالك", "px:owner" in datas)
+    check("عدد أزرار الرئيسية زاد", len(datas) >= 20, len(datas))
+
+
+def main():
+    asyncio.run(run())
+    print("\n%d فشل" % len(FAILS))
+    if FAILS:
+        for f in FAILS:
+            print(" - " + f)
+        return 1
+    print("كل أزرار وأوامر النظام الجديد شغالة ✅")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,1811 @@
+# -*- coding: utf-8 -*-
+"""طبقة "النظام القوي" في بوت QUREO: تحدي يومي، امتحان محاكاة بتوقيت،
+بطاقات مراجعة بالتكرار المتباعد، حماية السلسلة، شهادات، بطولة أسبوعية،
+تقرير أسبوعي، لوحة مالك متقدمة، حدود ومكافحة إساءة، وإشعارات ذكية.
+
+كل حاجة هنا حقيقية: كل زر بيشتغل على بيانات محفوظة في قاعدة البيانات،
+والوظائف النقية (توليد النص/الكيبورد) منفصلة عن الإرسال عشان تتختبر.
+"""
+import datetime as dt
+import html
+import json
+import os
+import random
+import re
+import time
+from pathlib import Path
+
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.constants import ParseMode
+from telegram.error import TelegramError
+from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
+
+import content as C
+import db
+
+ROOT = Path(__file__).resolve().parent
+ASSETS = ROOT / "assets"
+CERT_DIR = Path(os.getenv("CERT_DIR", "/tmp/qureo_certs"))
+TZ_NAME = os.getenv("TZ_NAME", "Africa/Cairo")
+OWNER_IDS = {int(x) for x in os.getenv("ADMIN_IDS", "").replace(" ", "").split(",") if x.isdigit()}
+
+# حدود الاستخدام: أكتر من RATE_MAX ضغطة في RATE_WINDOW ثانية = تهدئة
+RATE_MAX = 45
+RATE_WINDOW = 60
+MUTE_SECONDS = 180
+STRIKES_TO_BAN = 3
+BAN_SECONDS = 3600
+
+_hits = {}
+
+
+# ------------------------------------------------------------------ وقت وأدوات
+def now() -> dt.datetime:
+    try:
+        from zoneinfo import ZoneInfo
+
+        return dt.datetime.now(ZoneInfo(TZ_NAME))
+    except Exception:  # noqa: BLE001
+        return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) + dt.timedelta(hours=2)
+
+
+def today() -> dt.date:
+    return now().date()
+
+
+def week_key(day: dt.date = None) -> str:
+    day = day or today()
+    iso = day.isocalendar()
+    return f"{iso[0]}-W{iso[1]:02d}"
+
+
+def esc(s) -> str:
+    return html.escape(str(s or ""), quote=False)
+
+
+def bar(pct: int, width: int = 10) -> str:
+    pct = max(0, min(100, int(pct)))
+    filled = int(round(width * pct / 100))
+    return "█" * filled + "░" * (width - filled)
+
+
+def clip(s, n=42) -> str:
+    s = str(s or "").strip().replace("\n", " ")
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+RANKS = [
+    (0, "🌱 مبتدئ"),
+    (120, "📗 متعلم"),
+    (300, "📘 مبرمج صغير"),
+    (600, "🧠 محترف مبتدئ"),
+    (1000, "⚡ محترف"),
+    (1600, "🔥 خبير"),
+    (2400, "💎 أسطورة"),
+    (3500, "👑 ماستر"),
+]
+
+
+def rank_of(xp: int):
+    """(اسم الرتبة، أقل XP للرتبة الجاية أو None)."""
+    xp = int(xp or 0)
+    name, nxt = RANKS[0][1], None
+    for i, (need, label) in enumerate(RANKS):
+        if xp >= need:
+            name = label
+            nxt = RANKS[i + 1][0] if i + 1 < len(RANKS) else None
+    return name, nxt
+
+
+def is_owner(uid: int) -> bool:
+    return not OWNER_IDS or int(uid) in OWNER_IDS
+
+
+def registered(uid: int) -> bool:
+    return db.get_registration(uid) is not None
+
+
+# ------------------------------------------------------------------ قاعدة البيانات
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS px_daily(
+    user_id INTEGER NOT NULL, day TEXT NOT NULL, picked TEXT NOT NULL,
+    answers TEXT NOT NULL DEFAULT '[]', xp INTEGER DEFAULT 0, done TEXT,
+    PRIMARY KEY(user_id, day));
+CREATE TABLE IF NOT EXISTS px_srs(
+    user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
+    ease REAL DEFAULT 2.5, interval_days INTEGER DEFAULT 0, reps INTEGER DEFAULT 0,
+    lapses INTEGER DEFAULT 0, due TEXT, last TEXT,
+    PRIMARY KEY(user_id, level, qidx));
+CREATE TABLE IF NOT EXISTS px_league(
+    user_id INTEGER NOT NULL, week TEXT NOT NULL, points INTEGER DEFAULT 0,
+    PRIMARY KEY(user_id, week));
+CREATE TABLE IF NOT EXISTS px_freeze(
+    user_id INTEGER PRIMARY KEY, freezes INTEGER DEFAULT 0,
+    used INTEGER DEFAULT 0, last_gift TEXT);
+CREATE TABLE IF NOT EXISTS px_events(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, kind TEXT NOT NULL,
+    data TEXT DEFAULT '', ts TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_px_events_kind ON px_events(kind, ts);
+CREATE TABLE IF NOT EXISTS px_mock(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    picked TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}',
+    started TEXT NOT NULL, deadline TEXT NOT NULL, state TEXT DEFAULT 'live',
+    score INTEGER DEFAULT 0, total INTEGER DEFAULT 0, xp INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_px_mock_user ON px_mock(user_id, state);
+CREATE TABLE IF NOT EXISTS px_flags(
+    user_id INTEGER PRIMARY KEY, strikes INTEGER DEFAULT 0,
+    muted_until TEXT, banned INTEGER DEFAULT 0, reason TEXT DEFAULT '',
+    last_nudge TEXT);
+CREATE TABLE IF NOT EXISTS px_certs(
+    user_id INTEGER NOT NULL, kind TEXT NOT NULL, ref TEXT NOT NULL,
+    code TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id, kind, ref));
+CREATE TABLE IF NOT EXISTS px_meta(key TEXT PRIMARY KEY, value TEXT);
+"""
+
+
+_ENSURED = False
+
+
+def ensure():
+    """ينشئ جداول النظام الجديد (آمن يتكرر)."""
+    global _ENSURED
+    with db.connection() as c:
+        c.executescript(SCHEMA)
+    _ENSURED = True
+
+
+def _ready():
+    if not _ENSURED:
+        ensure()
+
+
+def _one(sql, args=()):
+    _ready()
+    with db.connection() as c:
+        row = c.execute(sql, args).fetchone()
+    return dict(row) if row is not None else None
+
+
+def _all(sql, args=()):
+    _ready()
+    with db.connection() as c:
+        return [dict(r) for r in c.execute(sql, args).fetchall()]
+
+
+def _exec(sql, args=()):
+    _ready()
+    with db.connection() as c:
+        c.execute(sql, args)
+
+
+def meta_get(key, default=""):
+    row = _one("SELECT value FROM px_meta WHERE key=?", (key,))
+    return row["value"] if row else default
+
+
+def meta_set(key, value):
+    _exec(
+        "INSERT INTO px_meta(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+        (key, str(value)),
+    )
+
+
+def note_event(uid, kind, data=""):
+    try:
+        _exec(
+            "INSERT INTO px_events(user_id,kind,data) VALUES(?,?,?)",
+            (int(uid or 0), kind, str(data or "")[:200]),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+
+# ------------------------------------------------------------------ حدود ومكافحة إساءة
+def flags(uid) -> dict:
+    row = _one("SELECT * FROM px_flags WHERE user_id=?", (int(uid),))
+    return row or {"user_id": int(uid), "strikes": 0, "muted_until": None, "banned": 0, "reason": ""}
+
+
+def blocked_reason(uid):
+    """None لو مسموح، أو سبب المنع (نص للمستخدم)."""
+    f = flags(uid)
+    if f.get("banned"):
+        return "🚫 حسابك موقوف. كلّم المشرف لو ده غلط."
+    until = f.get("muted_until")
+    if until:
+        try:
+            if dt.datetime.fromisoformat(until) > now():
+                left = int((dt.datetime.fromisoformat(until) - now()).total_seconds())
+                return f"⏳ استنى {max(1, left)} ثانية — ضغطت أزرار كتير بسرعة."
+        except ValueError:
+            pass
+    return None
+
+
+def guard(uid) -> bool:
+    """حد استخدام: بيرجّع True لو مسموح. بيوقف مؤقتًا عند الإفراط."""
+    uid = int(uid)
+    if blocked_reason(uid):
+        return False
+    t = time.time()
+    hits = [h for h in _hits.get(uid, []) if t - h < RATE_WINDOW]
+    hits.append(t)
+    _hits[uid] = hits
+    if len(hits) > RATE_MAX:
+        strikes = int(flags(uid).get("strikes") or 0) + 1
+        until = (now() + dt.timedelta(seconds=MUTE_SECONDS)).isoformat(timespec="seconds")
+        ban = 1 if strikes >= STRIKES_TO_BAN else 0
+        _exec(
+            "INSERT INTO px_flags(user_id,strikes,muted_until,banned,reason) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET strikes=excluded.strikes, "
+            "muted_until=excluded.muted_until, banned=MAX(banned, excluded.banned)",
+            (uid, strikes, until, ban, "rate"),
+        )
+        note_event(uid, "abuse", f"rate>{RATE_MAX}/min strikes={strikes}")
+        _hits[uid] = []
+        return False
+    return True
+
+
+def set_ban(uid, banned=True, reason="owner"):
+    _exec(
+        "INSERT INTO px_flags(user_id,banned,reason) VALUES(?,?,?) "
+        "ON CONFLICT(user_id) DO UPDATE SET banned=excluded.banned, reason=excluded.reason, muted_until=NULL",
+        (int(uid), 1 if banned else 0, reason),
+    )
+    note_event(uid, "ban" if banned else "unban", reason)
+
+
+def reset_strikes(uid):
+    _exec("UPDATE px_flags SET strikes=0, muted_until=NULL WHERE user_id=?", (int(uid),))
+
+
+# ------------------------------------------------------------------ نقاط وبطولة
+def award(uid, xp, kind, data=""):
+    """منح XP مرة واحدة لكل سبب: بيحدّث XP الكلي + نقاط الأسبوع + سجل."""
+    uid = int(uid)
+    xp = int(xp or 0)
+    if xp <= 0:
+        return 0
+    before = db.xp_of(uid)
+    db.add_xp(uid, xp)
+    _exec(
+        "INSERT INTO px_league(user_id,week,points) VALUES(?,?,?) "
+        "ON CONFLICT(user_id,week) DO UPDATE SET points=points+excluded.points",
+        (uid, week_key(), xp),
+    )
+    note_event(uid, "xp", f"{kind}:{xp}")
+    after = before + xp
+    if rank_of(before)[0] != rank_of(after)[0]:
+        note_event(uid, "rank_up", rank_of(after)[0])
+    return xp
+
+
+def league_points(uid, week=None) -> int:
+    row = _one(
+        "SELECT points FROM px_league WHERE user_id=? AND week=?",
+        (int(uid), week or week_key()),
+    )
+    return int(row["points"]) if row else 0
+
+
+LEAGUE_TIERS = [(0, "🥉 برونزي"), (60, "🥈 فضي"), (160, "🥇 ذهبي"), (360, "💎 بلاتيني")]
+
+
+def league_tier(points: int):
+    name, nxt = LEAGUE_TIERS[0][1], None
+    for i, (need, label) in enumerate(LEAGUE_TIERS):
+        if points >= need:
+            name = label
+            nxt = LEAGUE_TIERS[i + 1][0] if i + 1 < len(LEAGUE_TIERS) else None
+    return name, nxt
+
+
+def league_rows(limit=10):
+    return _all(
+        "SELECT l.user_id, l.points, r.name FROM px_league l "
+        "LEFT JOIN registrations r ON r.user_id=l.user_id "
+        "WHERE l.week=? ORDER BY l.points DESC LIMIT ?",
+        (week_key(), limit),
+    )
+
+
+def league_rank(uid) -> int:
+    pts = league_points(uid)
+    row = _one(
+        "SELECT COUNT(*) n FROM px_league WHERE week=? AND points>?",
+        (week_key(), pts),
+    )
+    return int(row["n"] if row else 0) + 1
+
+
+def league_text(uid) -> str:
+    pts = league_points(uid)
+    tier, nxt = league_tier(pts)
+    lines = [
+        "🏁 <b>البطولة الأسبوعية</b>",
+        f"أسبوع {week_key()} · نقاطك: <b>{pts}</b> · رتبتك: {tier}",
+    ]
+    if nxt:
+        lines.append(f"<i>فاضل {nxt - pts} نقطة تطلع للرتبة اللي بعدها.</i>")
+    lines.append(f"ترتيبك: #{league_rank(uid)}")
+    lines.append("")
+    rows = league_rows(10)
+    if rows:
+        for i, r in enumerate(rows, 1):
+            mark = " ←" if int(r["user_id"]) == int(uid) else ""
+            medal = {1: "🥇", 2: "🥈", 3: "🥉"}.get(i, f"{i}.")
+            lines.append(f"{medal} {esc(r['name'] or 'طالب')} — {r['points']} نقطة{mark}")
+    else:
+        lines.append("لسه محدش جمع نقاط الأسبوع ده — ابدأ انت 💪")
+    last = meta_get("league_last_winners")
+    if last:
+        try:
+            w = json.loads(last)
+            lines.append("")
+            lines.append(f"🏆 <b>فايزين الأسبوع اللي فات ({esc(w.get('week', ''))}):</b>")
+            for i, name in enumerate(w.get("top", [])[:3], 1):
+                lines.append(f"{i}. {esc(name)}")
+        except Exception:  # noqa: BLE001
+            pass
+    lines.append("")
+    lines.append("<i>نقاط الأسبوع بتتصفّر كل يوم أحد — اللي يجمع أكتر ياخد لقب الأسبوع.</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ السلسلة والتجميد
+FREEZE_COST = 60
+FREEZE_MAX = 2
+
+
+def freeze_row(uid) -> dict:
+    row = _one("SELECT * FROM px_freeze WHERE user_id=?", (int(uid),))
+    if not row:
+        _exec("INSERT OR IGNORE INTO px_freeze(user_id,freezes,used) VALUES(?,0,0)", (int(uid),))
+        row = _one("SELECT * FROM px_freeze WHERE user_id=?", (int(uid),))
+    return row or {"freezes": 0, "used": 0}
+
+
+def grant_freezes(uid, n=1):
+    freeze_row(uid)
+    _exec(
+        "UPDATE px_freeze SET freezes=MIN(?, freezes+?) WHERE user_id=?",
+        (FREEZE_MAX, int(n), int(uid)),
+    )
+
+
+def buy_freeze(uid):
+    """شراء تجميد سلسلة بـ XP. يرجّع (نجح؟، رسالة)."""
+    row = freeze_row(uid)
+    if int(row["freezes"] or 0) >= FREEZE_MAX:
+        return False, f"معاك {FREEZE_MAX} تجميد بالفعل — ده أقصى حد."
+    xp = db.xp_of(uid)
+    if xp < FREEZE_COST:
+        return False, f"محتاج {FREEZE_COST} XP. معاك {xp} — كمّل شوية وحاول تاني."
+    db.add_xp(uid, -FREEZE_COST)
+    _exec("UPDATE px_freeze SET freezes=freezes+1 WHERE user_id=?", (int(uid),))
+    note_event(uid, "freeze_buy", str(FREEZE_COST))
+    return True, f"🧊 اشتريت تجميد سلسلة بـ {FREEZE_COST} XP. عندك {int(row['freezes'] or 0) + 1}."
+
+
+def checkin(uid):
+    """تسجيل حضور اليوم مع استهلاك تجميد تلقائي لو الطالب غاب يوم كامل."""
+    uid = int(uid)
+    if not db.get_student(uid):
+        db.touch_student(uid)
+    st = db.get_student(uid) or {}
+    last = st.get("last_active")
+    used = False
+    if last:
+        try:
+            prev = dt.date.fromisoformat(str(last))
+        except ValueError:
+            prev = None
+        if prev and (today() - prev).days >= 2:
+            row = freeze_row(uid)
+            if int(row.get("freezes") or 0) > 0:
+                _exec("UPDATE px_freeze SET freezes=freezes-1, used=used+1 WHERE user_id=?", (uid,))
+                _exec(
+                    "UPDATE students SET last_active=? WHERE user_id=?",
+                    ((today() - dt.timedelta(days=1)).isoformat(), uid),
+                )
+                note_event(uid, "freeze_used", "")
+                used = True
+    streak = db.touch_activity(uid)
+    return int(streak or 0), used
+
+
+# ------------------------------------------------------------------ أسئلة
+def q_of(lv, qidx):
+    try:
+        data = C.level(int(lv))
+    except Exception:  # noqa: BLE001
+        return None
+    quiz = data.get("quiz") or []
+    if not (0 <= int(qidx) < len(quiz)):
+        return None
+    q = quiz[int(qidx)]
+    if q.get("t") != "mcq" or not q.get("options"):
+        return None
+    return q
+
+
+def mcq_pool(upto=None):
+    upto = min(int(upto or C.levels_count()), C.levels_count())
+    pool = []
+    for n in range(1, upto + 1):
+        try:
+            quiz = C.level(n).get("quiz") or []
+        except Exception:  # noqa: BLE001
+            continue
+        for i, q in enumerate(quiz):
+            if q.get("t") == "mcq" and q.get("options"):
+                pool.append((n, i))
+    return pool
+
+
+def pool_for(uid, need):
+    """مجموعة أسئلة كافية: من المستويات اللي الطالب وصلها، ولو مش كفاية نوسّع."""
+    pool = mcq_pool(max(reached_level(uid), 3))
+    if len(pool) < need:
+        pool = mcq_pool(C.levels_count())
+    return pool
+
+
+def reached_level(uid) -> int:
+    st = db.get_student(uid) or {}
+    try:
+        lv = int(st.get("last_level") or 1)
+    except (TypeError, ValueError):
+        lv = 1
+    return max(1, min(lv, C.levels_count()))
+
+
+# ------------------------------------------------------------------ تحدي اليوم
+DAILY_N = 5
+
+
+def daily_pick(uid, day=None):
+    day = day or today().isoformat()
+    pool = pool_for(uid, DAILY_N)
+    if not pool:
+        return []
+    rnd = random.Random(f"daily:{int(uid)}:{day}")
+    return [list(p) for p in rnd.sample(pool, min(DAILY_N, len(pool)))]
+
+
+def daily_row(uid, create=True):
+    day = today().isoformat()
+    row = _one("SELECT * FROM px_daily WHERE user_id=? AND day=?", (int(uid), day))
+    if row or not create:
+        return row
+    picked = daily_pick(uid, day)
+    if not picked:
+        return None
+    _exec(
+        "INSERT OR IGNORE INTO px_daily(user_id,day,picked,answers) VALUES(?,?,?, '[]')",
+        (int(uid), day, json.dumps(picked)),
+    )
+    return _one("SELECT * FROM px_daily WHERE user_id=? AND day=?", (int(uid), day))
+
+
+def _daily_progress(row):
+    picked = json.loads(row["picked"] or "[]")
+    answers = json.loads(row["answers"] or "[]")
+    return picked, answers
+
+
+def daily_status(uid) -> str:
+    """نص مختصر لحالة التحدي (لزرار الرئيسية)."""
+    row = daily_row(uid, create=False)
+    if not row:
+        return "🎯 تحدي اليوم"
+    picked, answers = _daily_progress(row)
+    if len(answers) >= len(picked):
+        ok = sum(1 for a in answers if a == 1)
+        return f"🎯 تحدي اليوم ✅ {ok}/{len(picked)}"
+    return f"🎯 تحدي اليوم ({len(answers)}/{len(picked)})"
+
+
+def daily_view(uid):
+    row = daily_row(uid)
+    if not row:
+        return "التحدي مش متاح دلوقتي — جرّب تاني بعد شوية.", _home_kb()
+    picked, answers = _daily_progress(row)
+    i = len(answers)
+    if i >= len(picked):
+        return daily_result_text(row), _daily_done_kb()
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    if not q:
+        _exec("UPDATE px_daily SET answers=? WHERE user_id=? AND day=?", (json.dumps(answers + [0]), uid, row["day"]))
+        return daily_view(uid)
+    lines = [
+        f"🎯 <b>تحدي اليوم</b> — سؤال {i + 1}/{len(picked)}",
+        f"<i>مستوى {lv}</i>",
+        "",
+        esc(q["q"]),
+    ]
+    kb = []
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton(f"{letters[oi]}) {clip(opt, 38)}", callback_data=f"px:da:{i}:{oi}")])
+    kb.append([InlineKeyboardButton("🔙 رجوع", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def daily_answer(uid, i, opt):
+    row = daily_row(uid)
+    if not row:
+        return "التحدي مش متاح.", _home_kb()
+    picked, answers = _daily_progress(row)
+    if i != len(answers):
+        return daily_view(uid)
+    if not (0 <= i < len(picked)):
+        return daily_view(uid)
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    if not q:
+        return daily_view(uid)
+    correct = int(q.get("answer", -1)) == int(opt)
+    answers.append(1 if correct else 0)
+    _exec(
+        "UPDATE px_daily SET answers=? WHERE user_id=? AND day=?",
+        (json.dumps(answers), int(uid), row["day"]),
+    )
+    note_event(uid, "daily_answer", f"lv{lv}:{'ok' if correct else 'no'}")
+    if len(answers) >= len(picked):
+        finish_daily(uid, row["day"])
+        return daily_result_text(daily_row(uid, create=False)), _daily_done_kb()
+    head = "✅ صح" if correct else "❌ غلط"
+    why = f"\n<i>{esc(q.get('why', ''))}</i>" if q.get("why") else ""
+    text, kb = daily_view(uid)
+    return head + why + "\n\n" + text, kb
+
+
+def finish_daily(uid, day):
+    row = _one("SELECT * FROM px_daily WHERE user_id=? AND day=?", (int(uid), day))
+    if not row or row.get("done"):
+        return 0
+    picked, answers = _daily_progress(row)
+    ok = sum(1 for a in answers if a == 1)
+    xp = ok * 10 + (30 if ok == len(picked) else 0)
+    _exec("UPDATE px_daily SET done=? , xp=? WHERE user_id=? AND day=?",
+          (now().isoformat(timespec="seconds"), xp, int(uid), day))
+    if xp:
+        award(uid, xp, "daily", f"{ok}/{len(picked)}")
+    note_event(uid, "daily_done", f"{ok}/{len(picked)}")
+    return xp
+
+
+def daily_result_text(row) -> str:
+    picked, answers = _daily_progress(row)
+    ok = sum(1 for a in answers if a == 1)
+    total = len(picked)
+    pct = int(round(100 * ok / total)) if total else 0
+    lines = [
+        "🎯 <b>نتيجة تحدي اليوم</b>",
+        f"<code>{bar(pct)}</code> {ok}/{total} صح",
+    ]
+    xp = int(row.get("xp") or 0)
+    if xp:
+        lines.append(f"⚡ كسبت <b>{xp} XP</b>")
+    if ok == total:
+        lines.append("🏆 كامل! تحدي بكرة هيكون جديد.")
+    elif ok >= 3:
+        lines.append("كويس — شوف غلطاتك في «راجع أخطائي» وارجع بكرة.")
+    else:
+        lines.append("مش مشكلة، التحدي بكرة فرصة جديدة 💪")
+    lines.append("")
+    lines.append(f"<i>تحدي جديد بكرة الساعة ١٠ صباحًا.</i>")
+    return "\n".join(lines)
+
+
+def _daily_done_kb():
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🎯 راجع أخطائي", callback_data="review")],
+            [InlineKeyboardButton("🏁 البطولة", callback_data="px:league"),
+             InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+
+
+# ------------------------------------------------------------------ امتحان محاكاة بتوقيت
+MOCK_N = 10
+MOCK_MINUTES = 10
+
+
+def _parse_ts(s):
+    try:
+        return dt.datetime.fromisoformat(str(s))
+    except (TypeError, ValueError):
+        return now()
+
+
+def mock_live(uid):
+    row = _one(
+        "SELECT * FROM px_mock WHERE user_id=? AND state='live' ORDER BY id DESC LIMIT 1",
+        (int(uid),),
+    )
+    return row
+
+
+def mock_pick(uid):
+    pool = pool_for(uid, MOCK_N)
+    if not pool:
+        return []
+    rnd = random.Random(f"mock:{int(uid)}:{time.time()}")
+    return [list(p) for p in rnd.sample(pool, min(MOCK_N, len(pool)))]
+
+
+def mock_start(uid):
+    uid = int(uid)
+    live = mock_live(uid)
+    if live:
+        if _parse_ts(live["deadline"]) <= now():
+            return mock_finish(uid, live)
+        return mock_view(uid)
+    picked = mock_pick(uid)
+    if not picked:
+        return "مفيش أسئلة متاحة.", _home_kb()
+    started = now()
+    deadline = started + dt.timedelta(minutes=MOCK_MINUTES)
+    _exec(
+        "INSERT INTO px_mock(user_id,picked,answers,started,deadline,state,total) "
+        "VALUES(?,?, '{}', ?, ?, 'live', ?)",
+        (uid, json.dumps(picked), started.isoformat(timespec="seconds"),
+         deadline.isoformat(timespec="seconds"), len(picked)),
+    )
+    note_event(uid, "mock_start", str(len(picked)))
+    return mock_view(uid)
+
+
+def mock_view(uid):
+    uid = int(uid)
+    row = mock_live(uid)
+    if not row:
+        return mock_start(uid)
+    if _parse_ts(row["deadline"]) <= now():
+        return mock_finish(uid, row)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    i = len(answers)
+    if i >= len(picked):
+        return mock_finish(uid, row)
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    if not q:
+        answers[str(i)] = -1
+        _exec("UPDATE px_mock SET answers=? WHERE id=?", (json.dumps(answers), row["id"]))
+        return mock_view(uid)
+    left = int((_parse_ts(row["deadline"]) - now()).total_seconds())
+    mins, secs = max(0, left) // 60, max(0, left) % 60
+    lines = [
+        "⏱ <b>امتحان محاكاة</b>",
+        f"سؤال {i + 1}/{len(picked)} · الباقي <b>{mins}:{secs:02d}</b>",
+        f"<i>مستوى {lv}</i>",
+        "",
+        esc(q["q"]),
+    ]
+    kb = []
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton(f"{letters[oi]}) {clip(opt, 38)}", callback_data=f"px:ma:{oi}")])
+    kb.append([InlineKeyboardButton("🛑 سلّم دلوقتي", callback_data="px:mend")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def mock_answer(uid, opt):
+    uid = int(uid)
+    row = mock_live(uid)
+    if not row:
+        return "الامتحان خلص.", _home_kb()
+    if _parse_ts(row["deadline"]) <= now():
+        return mock_finish(uid, row)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    i = len(answers)
+    if i >= len(picked):
+        return mock_finish(uid, row)
+    answers[str(i)] = int(opt)
+    _exec("UPDATE px_mock SET answers=? WHERE id=?", (json.dumps(answers), row["id"]))
+    return mock_view(uid)
+
+
+def mock_finish(uid, row=None):
+    uid = int(uid)
+    row = row or mock_live(uid)
+    if not row:
+        return "مفيش امتحان شغال.", _home_kb()
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    ok = 0
+    for i, (lv, qidx) in enumerate(picked):
+        q = q_of(lv, qidx)
+        if not q:
+            continue
+        chosen = answers.get(str(i))
+        if chosen is not None and int(chosen) == int(q.get("answer", -2)):
+            ok += 1
+    total = len(picked)
+    xp = ok * 5
+    _exec(
+        "UPDATE px_mock SET state='done', score=?, total=?, xp=? WHERE id=?",
+        (ok, total, xp, row["id"]),
+    )
+    db.save_exam(uid, "mock", ok, total)
+    if xp:
+        award(uid, xp, "mock", f"{ok}/{total}")
+    note_event(uid, "mock_done", f"{ok}/{total}")
+    pct = int(round(100 * ok / total)) if total else 0
+    best = _one(
+        "SELECT MAX(score*100.0/total) p FROM exam_results WHERE user_id=? AND kind='mock'",
+        (uid,),
+    )
+    best_pct = int(round(best["p"])) if best and best.get("p") else pct
+    lines = [
+        "⏱ <b>نتيجة امتحان المحاكاة</b>",
+        f"<code>{bar(pct)}</code> {ok}/{total} ({pct}%)",
+        f"⚡ كسبت <b>{xp} XP</b> · أفضل نتيجة ليك: {best_pct}%",
+    ]
+    if pct >= 80:
+        lines.append("🔥 جاهز — مستواك ثابت.")
+    elif pct >= 50:
+        lines.append("👍 نص الطريق، راجع الأخطاء وكرر.")
+    else:
+        lines.append("📚 راجع الدروس الأول وبعدين عيد الامتحان.")
+    lines.append("")
+    lines.append("<i>الامتحان ١٠ أسئلة في ١٠ دقايق — كل ما تخلص بدري، الوقت الباقي لصالحك.</i>")
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🎯 راجع أخطائي", callback_data="review")],
+            [InlineKeyboardButton("🔁 امتحان جديد", callback_data="px:mock"),
+             InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+    return "\n".join(lines), kb
+
+
+def mock_timeout_scan():
+    """الامتحانات اللي عدّى وقتها ولسه مفتوحة — بترجّع [(uid, نص, كيبورد)]."""
+    out = []
+    for row in _all("SELECT * FROM px_mock WHERE state='live'"):
+        if _parse_ts(row["deadline"]) > now():
+            continue
+        text, kb = mock_finish(int(row["user_id"]), row)
+        out.append((int(row["user_id"]), text, kb))
+    return out
+
+
+# ------------------------------------------------------------------ بطاقات مراجعة (تكرار متباعد)
+SRS_SEED_N = 12
+
+
+def srs_seed(uid, n=SRS_SEED_N):
+    uid = int(uid)
+    have = {(_r["level"], _r["qidx"]) for _r in _all(
+        "SELECT level,qidx FROM px_srs WHERE user_id=?", (uid,))}
+    picks = []
+    for lv, qidx in db.wrong_answers(uid, 40):
+        if (lv, qidx) not in have and q_of(lv, qidx):
+            picks.append((lv, qidx))
+        if len(picks) >= n:
+            break
+    if len(picks) < n:
+        pool = [p for p in mcq_pool(reached_level(uid)) if p not in have and p not in picks]
+        rnd = random.Random(f"srs:{uid}:{today().isoformat()}")
+        rnd.shuffle(pool)
+        picks.extend(pool[: n - len(picks)])
+    for lv, qidx in picks:
+        _exec(
+            "INSERT OR IGNORE INTO px_srs(user_id,level,qidx,ease,interval_days,reps,lapses,due) "
+            "VALUES(?,?,?,2.5,0,0,0,?)",
+            (uid, int(lv), int(qidx), today().isoformat()),
+        )
+    return len(picks)
+
+
+def srs_due(uid):
+    return _all(
+        "SELECT * FROM px_srs WHERE user_id=? AND due<=? ORDER BY due, level, qidx",
+        (int(uid), today().isoformat()),
+    )
+
+
+def srs_count(uid) -> int:
+    row = _one(
+        "SELECT COUNT(*) n FROM px_srs WHERE user_id=? AND due<=?",
+        (int(uid), today().isoformat()),
+    )
+    return int(row["n"]) if row else 0
+
+
+def srs_card(uid):
+    uid = int(uid)
+    due = srs_due(uid)
+    if not due:
+        if srs_count(uid) == 0:
+            added = srs_seed(uid)
+            due = srs_due(uid)
+            if due:
+                return _srs_view(uid, due[0], note=f"🗂 جهزتلك {added} بطاقة من الأسئلة اللي محتاجة تثبيت.")
+        if not due:
+            return _srs_empty(uid)
+    return _srs_view(uid, due[0])
+
+
+def _srs_empty(uid):
+    nxt = _one(
+        "SELECT MIN(due) d FROM px_srs WHERE user_id=? AND due>?",
+        (int(uid), today().isoformat()),
+    )
+    when = nxt["d"] if nxt and nxt.get("d") else ""
+    text = (
+        "🃏 <b>بطاقات المراجعة</b>\n\n"
+        "مفيش بطاقات مستحقة النهارده ✅\n"
+        + (f"أقرب مراجعة: <b>{esc(when)}</b>\n" if when else "")
+        + "\n<i>بطاقات المراجعة بتظهر لوحدها على فترات — كل ما تجاوب صح، الفترة تطول.</i>"
+    )
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("➕ هات بطاقات جديدة", callback_data="px:srsnew")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+    return text, kb
+
+
+def _srs_view(uid, row, note=""):
+    q = q_of(row["level"], row["qidx"])
+    if not q:
+        _exec("DELETE FROM px_srs WHERE user_id=? AND level=? AND qidx=?",
+              (int(uid), row["level"], row["qidx"]))
+        return srs_card(uid)
+    due_n = srs_count(uid)
+    lines = []
+    if note:
+        lines.append(note)
+        lines.append("")
+    lines += [
+        "🃏 <b>بطاقة مراجعة</b>",
+        f"<i>مستوى {row['level']} · مستحق النهارده: {due_n}</i>",
+        "",
+        esc(q["q"]),
+    ]
+    kb = []
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton(f"{letters[oi]}) {clip(opt, 38)}",
+                                       callback_data=f"px:sa:{row['level']}:{row['qidx']}:{oi}")])
+    kb.append([InlineKeyboardButton("⏭ بعدين", callback_data="px:srsskip"),
+               InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def srs_answer(uid, lv, qidx, opt):
+    q = q_of(lv, qidx)
+    if not q:
+        return srs_card(uid)
+    correct = int(q.get("answer", -1)) == int(opt)
+    why = f"\n<i>{esc(q.get('why', ''))}</i>" if q.get("why") else ""
+    head = "✅ صح — قيّم صعوبة البطاقة:" if correct else "❌ غلط — قيّم صعوبة البطاقة:"
+    text = head + why + "\n\n" + esc(q["q"])
+    kb = InlineKeyboardMarkup(
+        [
+            [
+                InlineKeyboardButton("😰 صعب", callback_data=f"px:sg:{lv}:{qidx}:0"),
+                InlineKeyboardButton("🙂 كويس", callback_data=f"px:sg:{lv}:{qidx}:1"),
+                InlineKeyboardButton("😎 سهل", callback_data=f"px:sg:{lv}:{qidx}:2"),
+            ]
+        ]
+    )
+    note_event(uid, "srs_answer", f"{'ok' if correct else 'no'}")
+    return text, kb
+
+
+def srs_grade(uid, lv, qidx, grade):
+    """SM-2 مبسط: 0 صعب / 1 كويس / 2 سهل."""
+    uid = int(uid)
+    row = _one("SELECT * FROM px_srs WHERE user_id=? AND level=? AND qidx=?",
+               (uid, int(lv), int(qidx)))
+    if not row:
+        return srs_card(uid)
+    ease = float(row["ease"] or 2.5)
+    interval = int(row["interval_days"] or 0)
+    reps = int(row["reps"] or 0)
+    lapses = int(row["lapses"] or 0)
+    grade = int(grade)
+    if grade == 0:
+        ease = max(1.3, ease - 0.25)
+        interval = 0
+        lapses += 1
+        due = today()
+    else:
+        if grade == 2:
+            ease = min(3.2, ease + 0.1)
+        factor = ease * (1.35 if grade == 2 else 1.0)
+        interval = 1 if reps == 0 else max(1, int(round(interval * factor)))
+        interval = min(interval, 120)
+        due = today() + dt.timedelta(days=interval)
+    _exec(
+        "UPDATE px_srs SET ease=?, interval_days=?, reps=reps+1, lapses=?, due=?, last=? "
+        "WHERE user_id=? AND level=? AND qidx=?",
+        (ease, interval, lapses, due.isoformat(), today().isoformat(), uid, int(lv), int(qidx)),
+    )
+    award(uid, 2, "srs", f"g{grade}")
+    note_event(uid, "srs_grade", f"g{grade}:{interval}d")
+    if interval == 0:
+        tail = "😰 تمام، هترجعلك النهارده تاني."
+    else:
+        tail = f"⏭ البطاقة دي هترجعلك بعد <b>{interval}</b> يوم."
+    text, kb = srs_card(uid)
+    return f"{tail}\n\n{text}", kb
+
+
+# ------------------------------------------------------------------ تقرير الأسبوع
+def week_stats(uid) -> dict:
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=6)).isoformat()
+    st = db.get_student(uid) or {}
+    lessons = _one(
+        "SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND date(seen_at)>=?",
+        (uid, since),
+    )
+    att = _one(
+        "SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+        "WHERE user_id=? AND date(created)>=?",
+        (uid, since),
+    )
+    exams = _one(
+        "SELECT COUNT(*) n, COALESCE(MAX(score*100.0/total),0) best FROM exam_results "
+        "WHERE user_id=? AND date(created)>=?",
+        (uid, since),
+    )
+    daily = _all(
+        "SELECT day, answers, xp FROM px_daily WHERE user_id=? AND day>=? ORDER BY day",
+        (uid, since),
+    )
+    daily_done = [d for d in daily if d.get("xp") is not None]
+    return {
+        "xp": league_points(uid),
+        "lessons": int(lessons["n"] if lessons else 0),
+        "answers": int(att["n"] if att else 0),
+        "correct": int(att["ok"] if att else 0),
+        "exams": int(exams["n"] if exams else 0),
+        "best_exam": int(round(exams["best"])) if exams and exams.get("best") else 0,
+        "daily_days": len(daily_done),
+        "streak": int(st.get("streak") or 0),
+        "best_streak": int(st.get("best_streak") or 0),
+        "due": srs_count(uid),
+        "league_rank": league_rank(uid),
+    }
+
+
+def week_text(uid) -> str:
+    s = week_stats(uid)
+    acc = int(round(100 * s["correct"] / s["answers"])) if s["answers"] else 0
+    rank, nxt = rank_of(db.xp_of(uid))
+    lines = [
+        "📈 <b>تقرير آخر ٧ أيام</b>",
+        "",
+        f"⚡ نقاط الأسبوع: <b>{s['xp']}</b> · ترتيبك في البطولة: #{s['league_rank']}",
+        f"📖 دروس جديدة: <b>{s['lessons']}</b>",
+        f"🧠 إجابات: <b>{s['answers']}</b> · دقة: <b>{acc}%</b>",
+        f"🎯 تحدي اليوم: <b>{s['daily_days']}/7</b> يوم",
+        f"⏱ امتحانات محاكاة: <b>{s['exams']}</b>" + (f" · أفضل {s['best_exam']}%" if s["exams"] else ""),
+        f"🔥 السلسلة: <b>{s['streak']}</b> يوم (أفضل {s['best_streak']})",
+        f"🃏 بطاقات مستحقة: <b>{s['due']}</b>",
+        f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
+    ]
+    lines.append("")
+    if s["answers"] and acc < 60:
+        lines.append("💡 نصيحة الأسبوع: ابدأ ببطاقات المراجعة قبل الاختبارات — دقتك هتطلع.")
+    elif s["due"] > 15:
+        lines.append("💡 نصيحة الأسبوع: عندك بطاقات كتير مستحقة — ٥ دقايق وهتخلصهم.")
+    elif s["daily_days"] < 3:
+        lines.append("💡 نصيحة الأسبوع: تحدي اليوم بياخد دقيقتين — حافظ على السلسلة.")
+    else:
+        lines.append("💡 نصيحة الأسبوع: جرّب امتحان محاكاة عشان تقيس استعدادك بجد.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ شهادات
+def level_done(uid, lv) -> bool:
+    data = C.level(int(lv))
+    seen = db.lessons_seen(uid, int(lv))
+    if len(seen) < len(data["lessons"]):
+        return False
+    n, ok = db.quiz_summary(uid, int(lv))
+    need = max(1, round(len(data["quiz"]) * 0.7)) if data["quiz"] else 0
+    return ok >= need
+
+
+def course_done(uid) -> bool:
+    return all(level_done(uid, lv) for lv in range(1, C.levels_count() + 1))
+
+
+def cert_list(uid):
+    rows = _all("SELECT kind, ref, code, created FROM px_certs WHERE user_id=? ORDER BY created DESC",
+                (int(uid),))
+    return rows
+
+
+def _cert_kb(uid):
+    rows = []
+    for lv in range(1, C.levels_count() + 1):
+        if level_done(uid, lv):
+            rows.append([InlineKeyboardButton(f"📜 شهادة المستوى {lv}", callback_data=f"px:cert:lv:{lv}")])
+    if course_done(uid):
+        rows.append([InlineKeyboardButton("🏆 شهادة الكورس كامل", callback_data="px:cert:all")])
+    rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
+
+def cert_menu(uid):
+    done = cert_list(uid)
+    lines = ["📜 <b>شهاداتي</b>", ""]
+    if done:
+        for r in done:
+            label = "الكورس كامل" if r["kind"] == "all" else f"المستوى {r['ref']}"
+            lines.append(f"• {label} — {esc(r['code'])} ({str(r['created'])[:10]})")
+        lines.append("")
+    else:
+        lines.append("لسه مفيش شهادات — خلّص مستوى (كل دروسه + اختباره) والشهادة تطلع.")
+        lines.append("")
+    lines.append("<i>اضغط على المستوى اللي خلّصته عشان تنزّل شهادتك PDF-صورة.</i>")
+    return "\n".join(lines), _cert_kb(uid)
+
+
+def _font(name, size):
+    """خط بيغطي العربي والإنجليزي. DejaVu موجود في الريبو وفي سيرفرات لينكس."""
+    from PIL import ImageFont
+
+    for candidate in (ASSETS / name, Path("/usr/share/fonts/truetype/dejavu") / name):
+        try:
+            if candidate.exists():
+                return ImageFont.truetype(str(candidate), size)
+        except Exception:  # noqa: BLE001
+            continue
+    return ImageFont.load_default()
+
+
+def _shape(text: str) -> str:
+    """لو Pillow مش مبني بـ raqm، نشكّل العربي بإيدنا عشان يطلع متصل صح."""
+    try:
+        from PIL import features
+
+        if features.check("raqm"):
+            return text
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        import arabic_reshaper
+        from bidi.algorithm import get_display
+
+        return get_display(arabic_reshaper.reshape(str(text)))
+    except Exception:  # noqa: BLE001
+        return text
+
+
+def make_cert_png(name, headline, body, date_str, code, path) -> bool:
+    """يرسم شهادة PNG. بيرجّع False لو مكتبة الرسم مش موجودة."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        W, H = 1400, 990
+        img = Image.new("RGB", (W, H), (252, 250, 245))
+        d = ImageDraw.Draw(img)
+        gold = (176, 138, 52)
+        ink = (30, 34, 40)
+        soft = (120, 118, 112)
+        d.rectangle([0, 0, W, 14], fill=gold)
+        d.rectangle([0, H - 14, W, H], fill=gold)
+        d.rectangle([56, 56, W - 56, H - 56], outline=gold, width=4)
+        d.rectangle([74, 74, W - 74, H - 74], outline=(214, 196, 152), width=1)
+
+        f_title = _font("DejaVuSans-Bold.ttf", 52)
+        f_head = _font("DejaVuSans.ttf", 36)
+        f_name = _font("DejaVuSans-Bold.ttf", 78)
+        f_body = _font("DejaVuSans.ttf", 34)
+        f_small = _font("DejaVuSans.ttf", 24)
+
+        def center(text, y, font, fill=ink):
+            t = _shape(text)
+            w = d.textlength(t, font=font)
+            d.text(((W - w) / 2, y), t, font=font, fill=fill)
+
+        center("شهادة إتمام", 130, f_title, gold)
+        d.line([W / 2 - 120, 210, W / 2 + 120, 210], fill=gold, width=3)
+        center(headline, 240, f_head)
+        center(name, 320, f_name)
+        center(body, 450, f_body)
+        center(date_str, 530, f_body)
+        center("بوت كوريو لمذاكرة جافاسكريبت", H - 190, f_small, soft)
+        center("رمز الشهادة", H - 150, f_small, soft)
+        center(code, H - 118, _font("DejaVuSans-Bold.ttf", 26), gold)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def issue_cert(uid, kind, ref=""):
+    """يرجّع (مسار الصورة أو None، كابشن)."""
+    uid = int(uid)
+    reg = db.get_registration(uid)
+    name = (reg["name"] if reg else "طالب").strip() or "طالب"
+    if kind == "all":
+        if not course_done(uid):
+            return {"image": None, "text": "شهادة الكورس محتاجة تخلص الـ17 مستوى (دروس + اختبار كل مستوى).", "caption": ""}
+        headline = "لإتمام كورس JavaScript كامل (١٧ مستوى)"
+        body = "أتممت جميع مستويات المنهج بنجاح"
+        key = ("all", "0")
+    else:
+        lv = int(ref or 1)
+        if not (1 <= lv <= C.levels_count()):
+            return {"image": None, "text": "المستوى غير موجود.", "caption": ""}
+        if not level_done(uid, lv):
+            return {"image": None, "text": f"شهادة المستوى {lv} محتاجة تخلص دروسه وتنجح في اختباره الأول.", "caption": ""}
+        headline = f"المستوى {lv} — {C.level_brief(lv)['title']}"
+        body = "أتممت دروس المستوى ونجحت في اختباره"
+        key = ("level", str(lv))
+    row = _one("SELECT * FROM px_certs WHERE user_id=? AND kind=? AND ref=?", (uid, key[0], key[1]))
+    if row:
+        code = row["code"]
+    else:
+        code = "QR-%s-%s" % (key[1], "".join(random.choice("ABCDEFGHJKLMNPQRSTUVWXYZ23456789") for _ in range(5)))
+        _exec(
+            "INSERT INTO px_certs(user_id,kind,ref,code) VALUES(?,?,?,?)",
+            (uid, key[0], key[1], code),
+        )
+        note_event(uid, "cert", f"{key[0]}:{key[1]}")
+    date_str = "بتاريخ " + today().strftime("%Y/%m/%d")
+    path = CERT_DIR / f"cert_{uid}_{key[0]}_{key[1]}.png"
+    ok = make_cert_png(name, headline, body, date_str, code, path)
+    caption = f"📜 شهادة {name} — {headline}\nرمز الشهادة: {code}"
+    if ok:
+        return {"image": str(path), "text": caption, "caption": caption}
+    text = (
+        "📜 <b>شهادة إتمام</b>\n\n"
+        f"الاسم: <b>{esc(name)}</b>\n"
+        f"{esc(headline)}\n"
+        f"{esc(body)}\n"
+        f"{esc(date_str)}\n"
+        f"رمز الشهادة: <code>{esc(code)}</code>"
+    )
+    return {"image": None, "text": text, "caption": caption}
+
+
+# ------------------------------------------------------------------ لوحة المالك
+def _scalar(sql, args=()):
+    row = _one(sql, args)
+    if not row:
+        return 0
+    v = list(row.values())[0]
+    return v or 0
+
+
+def owner_panel() -> str:
+    t = today()
+    d1 = (t - dt.timedelta(days=1)).isoformat()
+    d7 = (t - dt.timedelta(days=6)).isoformat()
+    d30 = (t - dt.timedelta(days=29)).isoformat()
+    students = _scalar("SELECT COUNT(*) FROM students")
+    regs = _scalar("SELECT COUNT(*) FROM registrations")
+    new_today = _scalar("SELECT COUNT(*) FROM registrations WHERE date(created)=?", (t.isoformat(),))
+    new7 = _scalar("SELECT COUNT(*) FROM registrations WHERE date(created)>=?", (d7,))
+    dau = _scalar("SELECT COUNT(*) FROM students WHERE last_active=?", (t.isoformat(),))
+    wau = _scalar("SELECT COUNT(*) FROM students WHERE last_active>=?", (d7,))
+    mau = _scalar("SELECT COUNT(*) FROM students WHERE last_active>=?", (d30,))
+    cohort = _scalar("SELECT COUNT(*) FROM registrations WHERE date(created) BETWEEN ? AND ?",
+                     ((t - dt.timedelta(days=13)).isoformat(), (t - dt.timedelta(days=7)).isoformat()))
+    retained = _scalar(
+        "SELECT COUNT(*) FROM students s JOIN registrations r ON r.user_id=s.user_id "
+        "WHERE date(r.created) BETWEEN ? AND ? AND s.last_active>=?",
+        ((t - dt.timedelta(days=13)).isoformat(), (t - dt.timedelta(days=7)).isoformat(), d7),
+    )
+    ret = int(round(100 * retained / cohort)) if cohort else 0
+    xp_week = _scalar("SELECT COALESCE(SUM(points),0) FROM px_league WHERE week=?", (week_key(),))
+    errors = _scalar(
+        "SELECT COUNT(*) FROM px_events WHERE kind='error' AND ts>=?",
+        ((now() - dt.timedelta(hours=24)).strftime("%Y-%m-%d %H:%M:%S"),),
+    )
+    live_mocks = _scalar("SELECT COUNT(*) FROM px_mock WHERE state='live'")
+    due_all = _scalar("SELECT COUNT(*) FROM px_srs WHERE due<=?", (t.isoformat(),))
+    hb = os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive")
+    hb_age = "—"
+    try:
+        age = int(time.time() - os.path.getmtime(hb))
+        hb_age = f"{age // 60} دقيقة"
+    except OSError:
+        hb_age = "مفيش"
+    dbsize = "—"
+    try:
+        dbsize = f"{db.DB_PATH.stat().st_size / 1024 / 1024:.1f} MB"
+    except OSError:
+        pass
+    lines = [
+        "🛠 <b>لوحة المالك</b>",
+        f"👥 طلاب: <b>{students}</b> · مسجلين: <b>{regs}</b>",
+        f"🆕 جديد: النهارده <b>{new_today}</b> · ٧ أيام <b>{new7}</b>",
+        f"📅 نشطين: النهارده <b>{dau}</b> · الأسبوع <b>{wau}</b> · الشهر <b>{mau}</b>",
+        f"🔁 احتفاظ الأسبوع (D7): <b>{ret}%</b> ({retained}/{cohort})",
+        f"⚡ نقاط الأسبوع: <b>{xp_week}</b> · امتحانات شغالة: <b>{live_mocks}</b>",
+        f"🃏 بطاقات مستحقة للكل: <b>{due_all}</b>",
+        "",
+        "🧩 <b>إنجاز المستويات:</b>",
+    ]
+    rows = _all(
+        "SELECT level, COUNT(*) n FROM ("
+        "  SELECT user_id, level, COUNT(*) c FROM lesson_progress GROUP BY user_id, level"
+        ") WHERE 1 GROUP BY level"
+    )
+    # عدد اللي خلّصوا كل مستوى (كل دروسه)
+    done_map = {}
+    for lv in range(1, C.levels_count() + 1):
+        total = len(C.level(lv)["lessons"])
+        done_map[lv] = _scalar(
+            "SELECT COUNT(*) FROM (SELECT user_id FROM lesson_progress WHERE level=? "
+            "GROUP BY user_id HAVING COUNT(*)>=?)",
+            (lv, total),
+        )
+    top = sorted(done_map.items(), key=lambda kv: -kv[1])[:5]
+    for lv, n in top:
+        lines.append(f"• مستوى {lv}: <b>{n}</b> طالب خلّصوه")
+    lines.append("")
+    lines.append("🩺 <b>صحة النظام:</b>")
+    lines.append(f"• آخر نبضة: {hb_age} · أخطاء ٢٤ ساعة: <b>{errors}</b> · الداتابيز: {dbsize}")
+    weekly = league_rows(5)
+    if weekly:
+        lines.append("")
+        lines.append("🏁 <b>أعلى ٥ في البطولة:</b>")
+        for i, r in enumerate(weekly, 1):
+            lines.append(f"{i}. {esc(r['name'] or 'طالب')} — {r['points']}")
+    lines.append("")
+    lines.append("<i>/export ملف CSV · /announce نص للبث · /ban رقم للإيقاف</i>")
+    return "\n".join(lines)
+
+
+def owner_kb():
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("🔄 تحديث", callback_data="px:owner"),
+             InlineKeyboardButton("📄 CSV", callback_data="px:csv")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+
+
+# ------------------------------------------------------------------ إشعارات ذكية
+def nudge_targets():
+    """[(uid, نص, كيبورد)] — تذكيرات حقيقية مبنية على حالة كل طالب."""
+    t = today()
+    hour = now().hour
+    out = []
+    rows = _all(
+        "SELECT s.user_id, s.last_active, s.streak, s.reminders, r.name "
+        "FROM students s JOIN registrations r ON r.user_id=s.user_id"
+    )
+    for r in rows:
+        uid = int(r["user_id"])
+        if int(r.get("reminders") or 0) == 0:
+            continue
+        if blocked_reason(uid):
+            continue
+        last = r.get("last_active") or ""
+        gap = None
+        if last:
+            try:
+                gap = (t - dt.date.fromisoformat(str(last))).days
+            except ValueError:
+                gap = None
+        if gap == 1 and hour >= 20:
+            out.append((
+                uid,
+                "🔥 سلسلتك على المحك!\n"
+                f"فاتك النهارده لسه — سؤال واحد من تحدي اليوم يكفي تحافظ على {int(r.get('streak') or 0)} يوم.",
+                InlineKeyboardMarkup([[InlineKeyboardButton("🎯 ابدأ التحدي", callback_data="px:daily")]]),
+            ))
+        elif gap is not None and gap >= 3:
+            seen = _one(
+                "SELECT value FROM px_meta WHERE key=?",
+                (f"nudge:{uid}",),
+            )
+            last_nudge = seen["value"] if seen else ""
+            if last_nudge == t.isoformat():
+                continue
+            meta_set(f"nudge:{uid}", t.isoformat())
+            out.append((
+                uid,
+                f"👋 وحشتنا يا {esc(r['name'] or 'بطل')}!\n"
+                f"بقالك {gap} يوم مفتحتش البوت. ٥ دقايق النهارده ترجّعك على الطريق.",
+                InlineKeyboardMarkup([[InlineKeyboardButton("▶️ كمّل من حيث وقفت", callback_data="resume")]]),
+            ))
+        elif gap == 0 and 10 <= hour <= 12:
+            row = daily_row(uid, create=False)
+            if not row or not row.get("done"):
+                out.append((
+                    uid,
+                    "🎯 تحدي النهارده نزل!\n٥ أسئلة سريعة و XP زيادة لو جاوبت كله صح.",
+                    InlineKeyboardMarkup([[InlineKeyboardButton("🎯 العب التحدي", callback_data="px:daily")]]),
+                ))
+    return out
+
+
+def weekly_report_targets():
+    out = []
+    for r in _all(
+        "SELECT s.user_id FROM students s JOIN registrations r ON r.user_id=s.user_id "
+        "WHERE s.reminders=1 AND s.last_active>=?",
+        ((today() - dt.timedelta(days=13)).isoformat(),),
+    ):
+        uid = int(r["user_id"])
+        if blocked_reason(uid):
+            continue
+        out.append((uid, week_text(uid)))
+    return out
+
+
+def rollover_league():
+    """يقفل أسبوع البطولة: يسجّل الفايزين ويمنح تجميد للثلاثة الأوائل."""
+    prev = week_key(today() - dt.timedelta(days=7))
+    rows = _all(
+        "SELECT l.user_id, l.points, r.name FROM px_league l "
+        "LEFT JOIN registrations r ON r.user_id=l.user_id "
+        "WHERE l.week=? ORDER BY l.points DESC LIMIT 3",
+        (prev,),
+    )
+    if not rows:
+        return None
+    names = [r["name"] or "طالب" for r in rows]
+    meta_set("league_last_winners", json.dumps({"week": prev, "top": names}, ensure_ascii=False))
+    for r in rows:
+        grant_freezes(int(r["user_id"]), 1)
+    note_event(0, "league_rollover", prev)
+    return prev, names
+
+
+# ------------------------------------------------------------------ أزرار الرئيسية
+def _home_kb():
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+
+
+def home_rows(uid=0) -> list:
+    """صفوف إضافية تتضاف لقائمة البوت الرئيسية (من غير uid بتظهر بلا أرقام)."""
+    uid = int(uid or 0)
+    known = uid > 0 and registered(uid)
+    due = srs_count(uid) if known else 0
+    fr = freeze_row(uid) if known else {"freezes": 0}
+    srs_label = f"🃏 بطاقات المراجعة ({due})" if due else "🃏 بطاقات المراجعة"
+    day_label = daily_status(uid) if known else "🎯 تحدي اليوم"
+    rows = [
+        [InlineKeyboardButton(day_label, callback_data="px:daily"), InlineKeyboardButton(srs_label, callback_data="px:srs")],
+        [InlineKeyboardButton("⏱ امتحان محاكاة", callback_data="px:mock"),
+         InlineKeyboardButton("🏁 البطولة الأسبوعية", callback_data="px:league")],
+        [InlineKeyboardButton(f"🧊 حماية السلسلة ({int(fr.get('freezes') or 0)})", callback_data="px:freeze"),
+         InlineKeyboardButton("📜 شهاداتي", callback_data="px:cert")],
+        [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week")],
+    ]
+    if known and is_owner(uid):
+        rows.append([InlineKeyboardButton("🛠 لوحة المالك", callback_data="px:owner")])
+    return rows
+
+
+# ------------------------------------------------------------------ معالجة الأزرار
+from telegram.error import BadRequest  # noqa: E402  (بعد تعريف الأدوات عشان الترتيب)
+
+
+async def _show(q, text, kb=None):
+    try:
+        await q.edit_message_text(text, reply_markup=kb)
+    except BadRequest as exc:
+        if "not modified" in str(exc).lower():
+            return
+        try:
+            await q.message.reply_text(text, reply_markup=kb)
+        except TelegramError:
+            pass
+
+
+async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    u = q.from_user
+    key = q.data or ""
+    try:
+        await q.answer()
+    except TelegramError:
+        pass
+    if not registered(u.id):
+        await _show(q, "سجّل الأول: /register", None)
+        return
+    reason = blocked_reason(u.id)
+    if reason:
+        await _show(q, reason, _home_kb())
+        return
+    if not guard(u.id):
+        await _show(q, "⏳ هدوء شوية — جرّب بعد لحظة.", _home_kb())
+        return
+    checkin(u.id)
+
+    if key == "px:daily":
+        text, kb = daily_view(u.id)
+    elif key.startswith("px:da:"):
+        parts = key.split(":")
+        try:
+            i, opt = int(parts[2]), int(parts[3])
+        except (IndexError, ValueError):
+            return
+        text, kb = daily_answer(u.id, i, opt)
+    elif key == "px:mock":
+        text, kb = mock_start(u.id)
+    elif key.startswith("px:ma:"):
+        try:
+            opt = int(key.split(":")[2])
+        except (IndexError, ValueError):
+            return
+        text, kb = mock_answer(u.id, opt)
+    elif key == "px:mend":
+        text, kb = mock_finish(u.id)
+    elif key == "px:srs":
+        text, kb = srs_card(u.id)
+    elif key == "px:srsnew":
+        added = srs_seed(u.id)
+        text, kb = srs_card(u.id)
+        if added:
+            text = f"➕ ضفت {added} بطاقة.\n\n{text}"
+    elif key == "px:srsskip":
+        due = srs_due(u.id)
+        if due:
+            row = due[0]
+            _exec(
+                "UPDATE px_srs SET due=? WHERE user_id=? AND level=? AND qidx=?",
+                ((today() + dt.timedelta(days=1)).isoformat(), u.id, row["level"], row["qidx"]),
+            )
+        text, kb = srs_card(u.id)
+    elif key.startswith("px:sa:"):
+        parts = key.split(":")
+        try:
+            lv, qidx, opt = int(parts[2]), int(parts[3]), int(parts[4])
+        except (IndexError, ValueError):
+            return
+        text, kb = srs_answer(u.id, lv, qidx, opt)
+    elif key.startswith("px:sg:"):
+        parts = key.split(":")
+        try:
+            lv, qidx, g = int(parts[2]), int(parts[3]), int(parts[4])
+        except (IndexError, ValueError):
+            return
+        text, kb = srs_grade(u.id, lv, qidx, g)
+    elif key == "px:freeze":
+        row = freeze_row(u.id)
+        streak = int((db.get_student(u.id) or {}).get("streak") or 0)
+        text = (
+            "🧊 <b>حماية السلسلة</b>\n\n"
+            f"سلسلتك الحالية: <b>{streak}</b> يوم\n"
+            f"التجميدات معاك: <b>{int(row.get('freezes') or 0)}</b> من {FREEZE_MAX}\n"
+            f"اتستهلك قبل كده: {int(row.get('used') or 0)}\n\n"
+            "لو غبت يوم كامل، التجميد بيتستهلك لوحده وتحافظ على سلسلتك.\n"
+            f"سعر التجميد: <b>{FREEZE_COST} XP</b> · رصيدك: <b>{db.xp_of(u.id)} XP</b>"
+        )
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton(f"🛒 اشتري تجميد ({FREEZE_COST} XP)", callback_data="px:fbuy")],
+                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+            ]
+        )
+    elif key == "px:fbuy":
+        ok, msg = buy_freeze(u.id)
+        text = ("✅ " if ok else "⚠️ ") + msg
+        kb = InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("🧊 حماية السلسلة", callback_data="px:freeze")],
+                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+            ]
+        )
+    elif key == "px:week":
+        text, kb = week_text(u.id), _home_kb()
+    elif key == "px:league":
+        text, kb = league_text(u.id), _home_kb()
+    elif key == "px:cert":
+        text, kb = cert_menu(u.id)
+    elif key.startswith("px:cert:"):
+        parts = key.split(":")
+        kind = "all" if parts[2] == "all" else "level"
+        ref = "" if kind == "all" else parts[3]
+        res = issue_cert(u.id, kind, ref)
+        if res.get("image"):
+            try:
+                await context.bot.send_photo(chat_id=u.id, photo=open(res["image"], "rb"),
+                                             caption=res["caption"])
+                text = "📜 الشهادة وصلت فوق 👆"
+            except TelegramError:
+                text = "الشهادة اتعملت بس الإرسال فشل — جرّب تاني."
+            kb = _home_kb()
+        else:
+            text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
+            kb = _home_kb()
+    elif key == "px:owner":
+        if not is_owner(u.id):
+            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+        else:
+            text, kb = owner_panel(), owner_kb()
+    elif key == "px:csv":
+        if not is_owner(u.id):
+            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+        else:
+            text, kb = "📄 استخدم /export", _home_kb()
+    elif key.startswith("px:ann:"):
+        if not is_owner(u.id):
+            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+        else:
+            text, kb = await _do_announce(context, key.endswith("go"))
+    else:
+        return
+    await _show(q, text, kb)
+
+
+async def _do_announce(context, go):
+    payload = meta_get("announce_pending", "")
+    if not go:
+        meta_set("announce_pending", "")
+        return "اتلغى.", _home_kb()
+    if not payload:
+        return "مفيش رسالة معلّقة.", _home_kb()
+    meta_set("announce_pending", "")
+    sent = 0
+    for r in _all("SELECT user_id FROM registrations"):
+        uid = int(r["user_id"])
+        if blocked_reason(uid):
+            continue
+        try:
+            await context.bot.send_message(uid, "📣 " + payload)
+            sent += 1
+        except TelegramError:
+            continue
+        await _sleep(0.05)
+    note_event(0, "announce", str(sent))
+    return f"📣 اتبعتت لـ {sent} طالب.", owner_kb()
+
+
+async def _sleep(seconds):
+    import asyncio
+
+    await asyncio.sleep(seconds)
+
+
+# ------------------------------------------------------------------ أوامر
+async def _cmd_guard(update, context) -> bool:
+    u = update.effective_user
+    if not u:
+        return False
+    db.touch_student(u.id, u.username or "", u.full_name or u.first_name or "")
+    if not registered(u.id):
+        await update.message.reply_text("سجّل الأول: /register")
+        return False
+    reason = blocked_reason(u.id)
+    if reason:
+        await update.message.reply_text(reason)
+        return False
+    if not guard(u.id):
+        await update.message.reply_text("⏳ هدوء شوية — جرّب بعد لحظة.")
+        return False
+    checkin(u.id)
+    return True
+
+
+async def cmd_daily(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = daily_view(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_mock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = mock_start(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_cards(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = srs_card(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_freeze(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    row = freeze_row(uid)
+    await update.message.reply_text(
+        f"🧊 التجميدات معاك: <b>{int(row.get('freezes') or 0)}</b>/{FREEZE_MAX} · "
+        f"رصيدك {db.xp_of(uid)} XP\nالشراء: /freeze buy",
+        reply_markup=_home_kb(),
+    )
+
+
+async def cmd_week(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(week_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_league(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(league_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_cert(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = cert_menu(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
+
+
+async def cmd_announce(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    text = " ".join(context.args or []).strip()
+    if not text:
+        await update.message.reply_text("اكتب: /announce نص الرسالة")
+        return
+    meta_set("announce_pending", text)
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("✅ ابعت للكل", callback_data="px:ann:go"),
+          InlineKeyboardButton("❌ إلغاء", callback_data="px:ann:no")]]
+    )
+    await update.message.reply_text(f"📣 هيتبعت للكل:\n\n{esc(text)}", reply_markup=kb)
+
+
+async def cmd_ban(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = context.args or []
+    if not args or not args[0].lstrip("-").isdigit():
+        await update.message.reply_text("اكتب: /ban رقم_المستخدم [السبب]")
+        return
+    target = int(args[0])
+    reason = " ".join(args[1:])[:80] or "owner"
+    set_ban(target, True, reason)
+    await update.message.reply_text(f"🚫 اتوقف {target}.")
+
+
+async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = context.args or []
+    if not args or not args[0].lstrip("-").isdigit():
+        await update.message.reply_text("اكتب: /unban رقم_المستخدم")
+        return
+    target = int(args[0])
+    set_ban(target, False, "owner")
+    reset_strikes(target)
+    await update.message.reply_text(f"✅ اتفتح {target}.")
+
+
+def command_handlers():
+    return [
+        CommandHandler("daily", cmd_daily),
+        CommandHandler("mock", cmd_mock),
+        CommandHandler("cards", cmd_cards),
+        CommandHandler("freeze", cmd_freeze),
+        CommandHandler("week", cmd_week),
+        CommandHandler("league", cmd_league),
+        CommandHandler("cert", cmd_cert),
+        CommandHandler("owner", cmd_owner),
+        CommandHandler("announce", cmd_announce),
+        CommandHandler("ban", cmd_ban),
+        CommandHandler("unban", cmd_unban),
+    ]
+
+
+def callback_handler():
+    return CallbackQueryHandler(on_callback, pattern=r"^px:")
+
+
+# ------------------------------------------------------------------ وظايف مجدولة
+def at_utc(hour: int, minute: int = 0) -> dt.time:
+    """ساعة محلية (القاهرة) → وقت UTC اللي تيليجرام بيستخدمه."""
+    try:
+        from zoneinfo import ZoneInfo
+
+        tz = ZoneInfo(TZ_NAME)
+        target = now().replace(hour=hour, minute=minute, second=0, microsecond=0)
+        return target.astimezone(dt.timezone.utc).time().replace(tzinfo=None)
+    except Exception:  # noqa: BLE001
+        return dt.time((hour - 2) % 24, minute)
+
+
+def schedule(app) -> None:
+    jq = getattr(app, "job_queue", None)
+    if jq is None:
+        return
+
+    async def mock_scan(ctx):
+        for uid, text, kb in mock_timeout_scan():
+            try:
+                await ctx.bot.send_message(uid, text, reply_markup=kb)
+            except TelegramError:
+                continue
+            await _sleep(0.05)
+
+    async def nudge_job(ctx):
+        for uid, text, kb in nudge_targets():
+            try:
+                await ctx.bot.send_message(uid, text, reply_markup=kb)
+            except TelegramError:
+                continue
+            await _sleep(0.05)
+
+    async def weekly_job(ctx):
+        sent = 0
+        for uid, text in weekly_report_targets():
+            try:
+                await ctx.bot.send_message(uid, text)
+                sent += 1
+            except TelegramError:
+                continue
+            await _sleep(0.05)
+        note_event(0, "weekly_report", str(sent))
+        for owner in OWNER_IDS:
+            try:
+                await ctx.bot.send_message(owner, f"📈 تقرير الأسبوع اتبعت لـ {sent} طالب.")
+            except TelegramError:
+                continue
+
+    async def rollover_job(ctx):
+        res = rollover_league()
+        if not res:
+            return
+        week, names = res
+        for owner in OWNER_IDS:
+            try:
+                await ctx.bot.send_message(
+                    owner,
+                    f"🏁 قفلنا أسبوع البطولة {week}.\nالفايزين: " + " · ".join(names),
+                )
+            except TelegramError:
+                continue
+
+    try:
+        jq.run_repeating(mock_scan, interval=120, first=45, name="px_mock_scan")
+        jq.run_repeating(nudge_job, interval=3600, first=150, name="px_nudges")
+        jq.run_daily(weekly_job, time=at_utc(20, 0), days=(6,), name="px_weekly")
+        jq.run_daily(rollover_job, time=at_utc(0, 5), days=(0,), name="px_league_roll")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def help_lines() -> str:
+    return (
+        "\n<b>الجديد:</b>\n"
+        "/daily تحدي اليوم (٥ أسئلة + XP)\n"
+        "/mock امتحان محاكاة ١٠ أسئلة في ١٠ دقايق\n"
+        "/cards بطاقات مراجعة بالتكرار المتباعد\n"
+        "/freeze حماية السلسلة (تجميد)\n"
+        "/week تقرير آخر ٧ أيام\n"
+        "/league البطولة الأسبوعية\n"
+        "/cert شهادات الإتمام\n"
+    )

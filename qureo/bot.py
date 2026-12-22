@@ -44,6 +44,7 @@ import assistant
 import codecheck
 import content as C
 import db
+import plus
 
 ROOT = Path(__file__).resolve().parent
 MAXLEN = 3600
@@ -120,7 +121,7 @@ def short(s, n=48) -> str:
 
 
 # ---------------------------------------------------------------- home / menus
-def home_kb() -> InlineKeyboardMarkup:
+def home_kb(uid: int = 0) -> InlineKeyboardMarkup:
     rows = []
     url = webapp_url()
     if url:
@@ -154,6 +155,7 @@ def home_kb() -> InlineKeyboardMarkup:
             InlineKeyboardButton("🤖 مساعد JavaScript", callback_data="assist"),
         ]
     )
+    rows.extend(plus.home_rows(uid))
     return InlineKeyboardMarkup(rows)
 
 
@@ -785,7 +787,7 @@ async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 qtext = f"سؤال {qidx + 1}"
             pct = int(round(100 * ok / tries)) if tries else 0
             out.append(f"• مستوى {lv} — {qtext} · {pct}% صح ({ok}/{tries})")
-    out.append("\nللتصدير: /export")
+    out.append("\nللتصدير: /export · اللوحة المتقدمة: /owner")
     await update.message.reply_text("\n".join(out), reply_markup=home_kb())
 
 
@@ -1252,7 +1254,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             ),
         )
         return
-    db.touch_activity(u.id)
+    plus.checkin(u.id)
     # الطالب المسجل بيدخل على المحتوى على طول — مفيش مقدمات ولا قوائم قبل الدرس.
     st = db.get_student(u.id)
     lv = st["last_level"] if st and st.get("last_level") else 1
@@ -1396,7 +1398,7 @@ async def cmd_help(update: Update, context: ContextTypes.DEFAULT_TYPE):
         "/plan خطة النهارده (٣ خطوات)\n"
         "/reminder on|off تشغيل/إيقاف التذكير اليومي\n"
         "🎯 راجع أخطائي: زر في القائمة الرئيسية، بيرجّعلك الأسئلة اللي غلطت فيها\n"
-        "/help المساعدة",
+        "/help المساعدة" + plus.help_lines(),
         reply_markup=back_kb(),
     )
 
@@ -1432,7 +1434,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     key = q.data or ""
     db.touch_student(u.id, u.username or "", u.full_name or u.first_name or "")
     if is_registered(u.id):
-        db.touch_activity(u.id)
+        plus.checkin(u.id)
     try:
         await q.answer()
     except TelegramError:
@@ -1533,7 +1535,7 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if key == "home":
-        await q.edit_message_text("القائمة الرئيسية:", reply_markup=home_kb())
+        await q.edit_message_text("القائمة الرئيسية:", reply_markup=home_kb(u.id))
         return
 
     if key == "levels":
@@ -2152,6 +2154,7 @@ async def on_error(update, context):
         where = f"{os.path.basename(frames[-1].filename)}:{frames[-1].lineno}" if frames else "?"
         uid = update.effective_user.id if isinstance(update, Update) and update.effective_user else 0
         note_activity(uid, "error", f"{type(err).__name__} @ {where}")
+        plus.note_event(uid, "error", f"{type(err).__name__} @ {where}")
     except Exception:
         pass
     try:
@@ -2179,6 +2182,9 @@ def daily_plan_time_utc(hour: int = 19, tz_name: str = ""):
 
 
 async def post_init(app):
+    plus.ensure()
+    plus.schedule(app)
+
     async def backup_job(ctx):
         try:
             db.backup_db()
@@ -2334,6 +2340,9 @@ def build_app():
     app.add_handler(CommandHandler("plan", cmd_plan))
     app.add_handler(CommandHandler("reminder", cmd_reminder))
     app.add_handler(CommandHandler("quick", cmd_quick))
+    for _h in plus.command_handlers():
+        app.add_handler(_h)
+    app.add_handler(plus.callback_handler())
     app.add_handler(CallbackQueryHandler(callback))
     app.add_error_handler(on_error)
     return app
@@ -2344,6 +2353,7 @@ def main():
         db.init_db()
         sys.exit(0 if check_token() else EXIT_CONFIG)
     db.init_db()
+    plus.ensure()
     if other_instance_running():
         log.error(
             "في نسخة تانية من البوت شغالة بنفس التوكن (Telegram Conflict).\n"
