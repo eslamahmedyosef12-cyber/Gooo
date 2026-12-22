@@ -144,12 +144,19 @@ def test_focus():
 
 def test_reminder():
     print("\n[6] التذكير")
-    plus.set_reminder(on=True, at="00:00")
+    recent = (dt.datetime.now() - dt.timedelta(minutes=5)).strftime("%H:%M")
+    plus.set_reminder(on=True, at=recent)
     note = plus.reminder_due()
     check("تذكير جه", bool(note) and "تذكير" in note)
     check("مش هيتكرر نفس اليوم", plus.reminder_due() is None)
     plus.set_reminder(on=False)
+    plus._state_forget = None
     check("مقفول", plus.reminder_due() is None)
+    plus.set_reminder(on=True, at="00:01")
+    st = plus.load()
+    st["last_remind"] = ""
+    plus.save(st)
+    check("تذكير قديم بقاله ساعات مبيتبعتش", plus.reminder_due(dt.datetime.now().replace(hour=23, minute=50)) is None)
 
 
 def test_ui():

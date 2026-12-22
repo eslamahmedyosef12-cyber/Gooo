@@ -519,6 +519,14 @@ def reminder_due(now=None):
     target = rem.get("time") or "20:00"
     if now.strftime("%H:%M") < target:
         return None
+    # متبعتش تذكير متأخر كتير (أكتر من ساعتين بعد المعاد) لو البوت كان واقف
+    try:
+        th, tm = [int(x) for x in target.split(":")[:2]]
+        late = (now.hour * 60 + now.minute) - (th * 60 + tm)
+        if late > 120:
+            return None
+    except (ValueError, AttributeError):
+        pass
     if st.get("last_remind") == today():
         return None
     st["last_remind"] = today()
