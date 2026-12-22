@@ -2125,7 +2125,7 @@ def quiz_start_whole(chat_id, user_id, limit=20, header=None):
                        where="%s — %s" % (subject.get("name", ""), lesson.get("title", "")))
                   for subject, lesson, quiz in pool[:limit]]
     _quiz_state[user_id] = {"subject": (SUBJECTS[0]["id"] if SUBJECTS else ""),
-                            "lesson": "__whole__", "title": "المنهج كله",
+                            "lesson": "__whole__", "title": "المنهج كله", "started": int(time.time()),
                             "questions": picked, "i": 0, "score": 0, "chat": chat_id}
     send(chat_id, header or
          ("\U0001F30D امتحان المنهج كله: %d سؤال من كل المواد، سؤال من كل درس."
@@ -2997,6 +2997,13 @@ def finish_quiz(chat_id, user_id):
         lines.append("مستواك: %s" % ("ممتاز 🎯 ابدأ بالامتحانات الشاملة"
                                      if score >= 8 else "كويس، ابدأ بأول درس وامشي بالترتيب 📚"))
     bump_day(record, quizzes=1)
+    started = int(state.get("started") or 0)
+    if started and score:
+        spent = max(1, int(time.time()) - started)
+        per_q = max(1, int(round(spent / max(score, 1))))
+        speeds = record.get("speeds") if isinstance(record.get("speeds"), list) else []
+        speeds.append(per_q)
+        record["speeds"] = speeds[-30:]
     check_quests(record, chat_id)
     if state.get("lesson") == "__whole__":
         mine = record.get("challenge_mine") or {}
@@ -3220,6 +3227,7 @@ def finish_timer(record, chat_id=None):
     add_xp(record, 10 + minutes // 5)
     bump_day(record, mins=minutes, xp=10 + minutes // 5)
     record["timer_done"] = int(record.get("timer_done") or 0) + 1
+    log_session(record, "جلسة مؤقت", minutes)
     check_quests(record, chat_id)
     save_progress()
     if chat_id:
@@ -3415,6 +3423,9 @@ def hub_screen(chat_id, message_id, user_id):
          {"text": "🏅 مكانك بين الطلبة", "callback_data": "cmp"}],
         [{"text": "🔔 الإشعارات", "callback_data": "nt"},
          {"text": "🤝 تحدياتك", "callback_data": "chboard"}],
+        [{"text": "👥 غرفة مذاكرة", "callback_data": "room"},
+         {"text": "🗂️ أرشيف جلساتي", "callback_data": "sess"}],
+        [{"text": "🏆 متصدرو المواد", "callback_data": "sb"}],
         [{"text": "🤝 تحدي صديق", "callback_data": "chal"},
          {"text": "🏆 متصدري الدعوات", "callback_data": "refs"}],
         [{"text": "📊 تقدمي", "callback_data": "prog"},
@@ -3915,6 +3926,9 @@ def records_text(record):
         lines.append("⭐ أحسن يوم: %s (%d XP)" % (best_day[1], best_day[0]))
     if top_subject:
         lines.append("📘 أكتر مادة بتذاكرها: %s" % top_subject)
+    speeds = record.get("speeds") if isinstance(record.get("speeds"), list) else []
+    if speeds:
+        lines.append("⚡ متوسط سرعتك: %d ثانية للسؤال" % int(sum(speeds) / len(speeds)))
     lines.append(trend_line(record))
     lines.append("🤝 أصحاب جابهم: %d" % int(record.get("invited") or 0))
     return "\n".join(lines)
@@ -4291,7 +4305,7 @@ def owner_funnel(users):
 
 
 # ------------------------------------------------- notifications + comparison
-DEFAULT_NOTIFY = {"streak": True, "comeback": True, "new": False}
+DEFAULT_NOTIFY = {"streak": True, "comeback": True, "new": False, "week": True}
 
 
 def notify_prefs(record):
@@ -4312,6 +4326,7 @@ def notify_screen(chat_id, message_id, user_id):
              "تنبيه الستريك آخر اليوم: %s" % ("شغال" if prefs["streak"] else "مقفول"),
              "تنبيه الرجوع بعد غياب: %s" % ("شغال" if prefs["comeback"] else "مقفول"),
              "محتوى جديد في المكتبة: %s" % ("شغال" if prefs["new"] else "مقفول"),
+             "الملخص الأسبوعي (الأحد ٨ ص): %s" % ("شغال" if prefs["week"] else "مقفول"),
              "",
              "الإشعارات دي بتوصل ليك انت بس، وبتتحسب على تقدمك."]
     rows = [[{"text": ("🔔 التذكير اليومي: " + ("شغال" if remind else "مقفول")),
@@ -4322,6 +4337,8 @@ def notify_screen(chat_id, message_id, user_id):
               "callback_data": "ntg:comeback"}],
             [{"text": ("📚 محتوى جديد: " + ("شغال" if prefs["new"] else "مقفول")),
               "callback_data": "ntg:new"}],
+            [{"text": ("📆 الملخص الأسبوعي: " + ("شغال" if prefs["week"] else "مقفول")),
+              "callback_data": "ntg:week"}],
             [{"text": "🎮 مركز التقدم", "callback_data": "hub"},
              {"text": "🏠 الرئيسية", "callback_data": "home"}]]
     edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
@@ -4444,6 +4461,193 @@ def challenges_board(chat_id, message_id, user_id):
             [{"text": "🎮 مركز التقدم", "callback_data": "hub"},
              {"text": "🏠 الرئيسية", "callback_data": "home"}]]
     edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+
+# ------------------------------------------------------- study room + sessions
+ROOM = {"end": 0, "mins": 0, "members": {}}
+
+
+def room_status():
+    left = int(ROOM.get("end") or 0) - int(time.time())
+    return left, int(ROOM.get("mins") or 0), dict(ROOM.get("members") or {})
+
+
+def room_screen(chat_id, message_id, user_id):
+    left, mins, members = room_status()
+    lines = ["👥 غرفة مذاكرة جماعية", ""]
+    if left > 0:
+        lines.append("الجلسة شغالة — %d دقيقة، فاضل %d:%02d." % (mins, left // 60, left % 60))
+        lines.append("اللي جوه: %d" % len(members))
+        names = list(members.values())[:8]
+        if names:
+            lines.append(" · ".join(names))
+        rows = [[{"text": "🚪 اخرج من الغرفة", "callback_data": "rmleave"}]]
+        if user_id not in members:
+            rows.insert(0, [{"text": "✅ ادخل الجلسة", "callback_data": "rmjoin"}])
+    else:
+        lines.append("مفيش جلسة شغالة. ابدأ واحدة وخلّي اللي معاك يذاكروا معاك في نفس الوقت.")
+        rows = [[{"text": "▶️ ابدأ ٢٥ دقيقة", "callback_data": "rmnew:25"},
+                 {"text": "▶️ ابدأ ٤٥ دقيقة", "callback_data": "rmnew:45"}]]
+    rows.append([{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def room_join(record, user_id):
+    left, mins, members = room_status()
+    if left <= 0:
+        return False, "مفيش جلسة شغالة — ابدأ واحدة."
+    members[str(user_id)] = record.get("name") or "طالب"
+    ROOM["members"] = members
+    return True, "دخلت الغرفة 👥"
+
+
+def room_leave(user_id):
+    members = dict(ROOM.get("members") or {})
+    members.pop(str(user_id), None)
+    ROOM["members"] = members
+    return True, "خرجت من الغرفة"
+
+
+def room_start(minutes):
+    ROOM["end"] = int(time.time()) + int(minutes) * 60
+    ROOM["mins"] = int(minutes)
+    ROOM["members"] = {}
+    return True
+
+
+def room_tick():
+    while True:
+        time.sleep(30)
+        try:
+            left = int(ROOM.get("end") or 0) - int(time.time())
+            if ROOM.get("end") and left <= 0:
+                minutes = int(ROOM.get("mins") or 25)
+                members = dict(ROOM.get("members") or {})
+                ROOM["end"] = 0
+                ROOM["mins"] = 0
+                ROOM["members"] = {}
+                if not members:
+                    continue
+                gained = 12 + minutes // 5
+                for key in members:
+                    try:
+                        record = user_record(int(key))
+                        add_xp(record, gained)
+                        bump_day(record, mins=minutes, xp=gained)
+                        record["timer_done"] = int(record.get("timer_done") or 0) + 1
+                        log_session(record, "غرفة جماعية", minutes)
+                        check_quests(record)
+                        send(int(key), "👥 خلصت جلسة الغرفة (%d دقيقة)! خد %d XP.\n%s"
+                             % (minutes, gained, level_line(record)))
+                    except Exception:
+                        pass
+                save_progress()
+        except Exception as exc:
+            print("room loop error: %s" % type(exc).__name__, flush=True)
+
+
+def log_session(record, label, minutes):
+    sessions = record.get("sessions")
+    if not isinstance(sessions, list):
+        sessions = []
+    sessions.append({"t": int(time.time()), "label": label, "m": int(minutes)})
+    record["sessions"] = sessions[-40:]
+
+
+def sessions_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    sessions = record.get("sessions") if isinstance(record.get("sessions"), list) else []
+    lines = ["🗂️ أرشيف جلساتك", ""]
+    if not sessions:
+        lines.append("لسه مفيش جلسات مسجلة. ابدأ من ⏱️ مؤقت المذاكرة أو 👥 الغرفة.")
+    else:
+        total = sum(int(row.get("m") or 0) for row in sessions)
+        lines.append("إجمالي %d دقيقة في %d جلسة." % (total, len(sessions)))
+        lines.append("")
+        for row in sessions[-10:][::-1]:
+            when = datetime.datetime.fromtimestamp(int(row.get("t") or 0), TZ)
+            lines.append("• %s — %s (%d د)" % (when.strftime("%m-%d %H:%M"),
+                                               row.get("label") or "مذاكرة",
+                                               int(row.get("m") or 0)))
+    rows = [[{"text": "⏱️ مؤقت مذاكرة", "callback_data": "tmr"},
+             {"text": "👥 غرفة جماعية", "callback_data": "room"}],
+            [{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+             {"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def subject_leaders(key, limit=3):
+    rows = []
+    for user_key, record in PROGRESS.items():
+        if not isinstance(record, dict):
+            continue
+        score = int((record.get("subj_xp") or {}).get(key) or 0)
+        if score:
+            rows.append((score, record.get("name") or user_key))
+    rows.sort(reverse=True)
+    return rows[:limit]
+
+
+def subject_board_screen(chat_id, message_id, user_id, key=None):
+    if not key:
+        key = LIB["sections"][0]["k"] if LIB["sections"] else ""
+    section = find_section(key)
+    if not section:
+        render_menu(chat_id, message_id)
+        return
+    rows_data = subject_leaders(key)
+    lines = ["🏆 متصدرو %s" % section["n"], ""]
+    if rows_data:
+        for i, (xp, name) in enumerate(rows_data, 1):
+            lines.append("%d. %s — %d XP" % (i, name, xp))
+    else:
+        lines.append("لسه محدش جمع XP في المادة دي. كن الأول 💪")
+    mine = int((user_record(user_id).get("subj_xp") or {}).get(key) or 0)
+    lines += ["", "XP بتاعك في المادة: %d" % mine]
+    rows = [[{"text": "📚 افتح المادة", "callback_data": "lb:" + key},
+             {"text": "📊 لوحة المادة", "callback_data": "sd:" + key}]]
+    others = [s for s in LIB["sections"] if s["k"] != key][:6]
+    for section_other in others:
+        rows.append([{"text": "🏆 " + _clip(section_other["n"], 30),
+                      "callback_data": "sb:" + section_other["k"]}])
+    rows.append([{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def weekly_digest_tick():
+    """ملخص أسبوعي تلقائي: كل يوم أحد ٨ م، للي مفعّل عنده الإشعار."""
+    while True:
+        time.sleep(600)
+        try:
+            now = datetime.datetime.now(TZ)
+            if now.weekday() != 6 or now.hour < 8:
+                continue
+            today = now.date().isoformat()
+            changed = False
+            for key, record in list(PROGRESS.items()):
+                if not isinstance(record, dict):
+                    continue
+                prefs = notify_prefs(record)
+                if not prefs.get("week") or record.get("digest_day") == today:
+                    continue
+                if not record.get("last"):
+                    continue
+                record["digest_day"] = today
+                changed = True
+                try:
+                    send(int(key), "📆 " + weekly_recap_text(record),
+                         {"inline_keyboard": [[{"text": "🎯 رشّحلي", "callback_data": "rec"}],
+                                              [{"text": "🗓️ خطتي الذكية",
+                                                "callback_data": "splan"}]]})
+                except Exception:
+                    pass
+            if changed:
+                save_progress()
+        except Exception as exc:
+            print("digest loop error: %s" % type(exc).__name__, flush=True)
 
 
 # ----------------------------------------------------------------------- menus
@@ -5074,6 +5278,38 @@ def handle_callback(cb):
         return
     if data == "chboard":
         challenges_board(chat_id, message_id, user_id)
+        return
+    if data == "room":
+        room_screen(chat_id, message_id, user_id)
+        return
+    if data == "rmjoin":
+        ok, msg_text = room_join(user_record(user_id), user_id)
+        answer_cb(cb.get("id"), msg_text)
+        room_screen(chat_id, message_id, user_id)
+        return
+    if data == "rmleave":
+        ok, msg_text = room_leave(user_id)
+        answer_cb(cb.get("id"), msg_text)
+        room_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("rmnew:"):
+        try:
+            minutes = int(data.split(":", 1)[1])
+        except ValueError:
+            minutes = 25
+        room_start(minutes)
+        room_join(user_record(user_id), user_id)
+        answer_cb(cb.get("id"), "الجلسة بدأت 👥")
+        room_screen(chat_id, message_id, user_id)
+        return
+    if data == "sess":
+        sessions_screen(chat_id, message_id, user_id)
+        return
+    if data == "sb":
+        subject_board_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("sb:"):
+        subject_board_screen(chat_id, message_id, user_id, data.split(":", 1)[1])
         return
     if data == "spr":
         sprint_picker(chat_id, message_id, user_id)
@@ -5986,6 +6222,10 @@ def main():
     print("timer thread started", flush=True)
     threading.Thread(target=smart_nudges_tick, daemon=True).start()
     print("nudge thread started", flush=True)
+    threading.Thread(target=room_tick, daemon=True).start()
+    print("room thread started", flush=True)
+    threading.Thread(target=weekly_digest_tick, daemon=True).start()
+    print("digest thread started", flush=True)
     threading.Thread(target=rss_loop, daemon=True).start()
     print("rss thread started", flush=True)
     print("polling started", flush=True)
