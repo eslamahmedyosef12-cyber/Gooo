@@ -369,6 +369,9 @@ CANCEL = {}              # chat -> time of the last cancel request
 REQ = {}                 # short ref -> url, for re-download buttons
 ERRORS = []              # recent errors, memory only (owner panel)
 CANCEL_ALL = {}          # chat -> time of the last 'cancel everything'
+ACTIVITY = []            # (ts, chat, ok, domain) recent events for the owner panel
+RATE = {}                # chat -> [timestamps] spam guard
+ALERT = {'t': 0}         # last owner alert about a failure spike
 
 
 def _day():
@@ -451,6 +454,9 @@ def mb_add(chat, size):
         d['mbday'] = _day()
         d['mb'] = 0
     d['mb'] = int(d.get('mb') or 0) + int(size or 0)
+    dd = d.setdefault('dd', {})
+    day = dd.setdefault(_day(), {'ok': 0, 'fail': 0, 'mb': 0})
+    day['mb'] = int(day.get('mb') or 0) + int(size or 0)
     save_state()
 
 
@@ -474,13 +480,29 @@ def met(ok, chat, url):
     today[k] = int(today.get(k) or 0) + 1
     for old in sorted(dd)[:-7]:
         dd.pop(old, None)
+    d0 = dom_of(url)
     if ok:
-        d = dom_of(url)
-        g.setdefault('dom', {})[d] = int(g['dom'].get(d) or 0) + 1
+        g.setdefault('dom', {})[d0] = int(g['dom'].get(d0) or 0) + 1
         u = str(chat)
         if u not in g.setdefault('users', []):
             g['users'].append(u)
             del g['users'][:-3000]
+    dd = st(chat).setdefault('dd', {})
+    day = dd.setdefault(_day(), {'ok': 0, 'fail': 0, 'mb': 0})
+    day[k] = int(day.get(k) or 0) + 1
+    for old in sorted(dd)[:-10]:
+        dd.pop(old, None)
+    ACTIVITY.append((time.time(), str(chat), bool(ok), d0))
+    del ACTIVITY[:-60]
+    if not ok and OWNER_ID:
+        recent = [a for a in ACTIVITY if not a[2] and time.time() - a[0] < 300]
+        if len(recent) >= 3 and time.time() - ALERT['t'] > 900:
+            ALERT['t'] = time.time()
+            try:
+                send(OWNER_ID, '⚠️ تنبيه تلقائي: ' + str(len(recent)) + ' أخطاء في آخر 5 دقايق.\nآخر المواقع: '
+                     + '، '.join(sorted({a[3] for a in recent}))[:200] + '\n/admin errors للتفاصيل')
+            except Exception:
+                pass
     save_state()
 
 
@@ -614,6 +636,15 @@ def users_list_text(n=15):
     return '\n'.join(lines)
 
 
+def admin_log_text(n=20):
+    if not ACTIVITY:
+        return 'مفيش نشاط متسجل في التشغيل الحالي.'
+    out = ['🧾 آخر %d حدث:' % min(n, len(ACTIVITY))]
+    for ts, ch, ok, dm in ACTIVITY[-n:]:
+        out.append(('%s ' % time.strftime('%H:%M', time.localtime(ts))) + ('✅' if ok else '⚠️') + f' {ch} · {dm}')
+    return '\n'.join(out)
+
+
 def admin_top_text(n=10):
     rows = [(k, v) for k, v in STATS.items() if k != '0' and isinstance(v, dict)]
     rows.sort(key=lambda kv: -int(kv[1].get('ok') or 0))
@@ -702,11 +733,21 @@ def mystats_text(chat):
     saved = len(d.get('saved') or [])
     left = quota_left(chat)
     rank = 1 + sum(1 for k, v in STATS.items() if k not in ('0', str(chat)) and int((v or {}).get('ok') or 0) > ok)
+    dd = st(chat).get('dd') or {}
+    wk = []
+    for i in range(6, -1, -1):
+        day = time.strftime('%Y-%m-%d', time.localtime(time.time() - i * 86400))
+        v = dd.get(day) or {}
+        n = int(v.get('ok') or 0)
+        wk.append(('▁▂▃▄▅▆▇█'[min(7, n)]) if n else '·')
+    week = ''.join(wk)
+    wtot = sum(int((dd.get(time.strftime('%Y-%m-%d', time.localtime(time.time() - i * 86400))) or {}).get('ok') or 0) for i in range(7))
     used = mb_used(chat)
     cap = ('بلا حد' if is_owner(chat) else f'{QUOTA_MB} ميجا')
     return tr(chat,
               f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n'
-              f'🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}\n📦 استهلكت النهاردة: {used // (1024 * 1024)} ميجا من {cap}',
+              f'🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}\n📦 استهلكت النهاردة: {used // (1024 * 1024)} ميجا من {cap}\n'
+              f'🗓 آخر 7 أيام: {week} ({wtot} تنزيل)',
               f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n'
               f'🎯 Left today: {"unlimited" if is_owner(chat) else left}\n📦 Used today: {used // (1024 * 1024)} MB of {cap}')
 
@@ -735,6 +776,7 @@ def admin_text():
             '/admin limit ID رقم — حد يومي مخصص\n'
             '/admin errors — آخر الأخطاء\n'
             '/admin top — أكثر المستخدمين تنزيلًا\n'
+            '/admin log — آخر الأحداث\n'
             '/admin broadcast نص — رسالة للكل (بتأكيد)')
 
 
@@ -1564,7 +1606,7 @@ def vid_publish_msg(chat, m):
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
         '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
-        '/batch', '/last', '/rename')
+        '/batch', '/last', '/rename', '/clear')
 
 
 def near_command(text):
@@ -1712,6 +1754,14 @@ def handle(u):
     if not chat:
         return
     group = (m.get('chat') or {}).get('type') in ('group', 'supergroup', 'channel')
+    now = time.time()
+    rq = [t for t in (RATE.get(chat) or []) if now - t < 60]
+    rq.append(now)
+    RATE[chat] = rq
+    if len(rq) > 20 and not is_owner(chat):
+        if len(rq) == 21:
+            send(chat, 'هدّي شوية يا صاحبي 🙏 ابعت طلباتك واحدة ورا التانية.')
+        return
     if not is_owner(chat) and st(chat).get('ban'):
         send(chat, 'تم إيقاف استخدامك للبوت. لو فيه لبس كلّم المطوّر: /dev')
         return
@@ -1864,6 +1914,11 @@ def handle(u):
     if text.startswith('/queue'):
         send(chat, qinfo_text(chat))
         return
+    if text.startswith('/clear'):
+        HIST[str(chat)] = []
+        save_state()
+        send(chat, tr(chat, 'تم مسح سجل التنزيلات. المحفوظات زي ما هي ⭐️', 'Download history cleared. Bookmarks are untouched ⭐️'))
+        return
     if text.startswith('/batch'):
         rest = text.split(None, 1)[1] if len(text.split(None, 1)) > 1 else ''
         us = list(dict.fromkeys(URL_RE.findall(rest)))[:5]
@@ -1970,6 +2025,9 @@ def handle(u):
             return
         if rest.startswith('top'):
             send(chat, admin_top_text())
+            return
+        if rest.startswith('log'):
+            send(chat, admin_log_text())
             return
         if rest.startswith('ban ') or rest.startswith('unban '):
             on = rest.startswith('ban ')
