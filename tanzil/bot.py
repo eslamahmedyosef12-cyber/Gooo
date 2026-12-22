@@ -829,20 +829,33 @@ def fetch(src, path, cb=None):
     return path
 
 
+DL_ARGS = ['--concurrent-fragments', '4', '--retries', '3', '--fragment-retries', '5']
+
+
 def do_download(url, o, d, cb=None, maxm=None):
     base = os.path.join(d, 'f')
     if o.get('src'):
         return fetch(o['src'], base + ('.mp3' if o['kind'] == 'audio' else '.mp4'), cb)
     if o['kind'] == 'audio':
-        rc, so = ytdlp_progress(['-x', '--audio-format', 'mp3', '--audio-quality', '5', '--max-filesize', maxm or LIMIT_M, '-o', base + '.%(ext)s', url], 600, cb or (lambda a, b: None))
+        args = ['-x', '--audio-format', 'mp3', '--audio-quality', '5', '--max-filesize', maxm or LIMIT_M, '-o', base + '.%(ext)s', url]
+        timeout = 600
     else:
         if o.get('fid'):
             sel = f"{o['fid']}+ba/{o['fid']}/b"
         else:
             h = o['h']
             sel = f'bv*[height<={h}]+ba/b[height<={h}]/b'
-        rc, so = ytdlp_progress(['-f', sel, '--merge-output-format', 'mp4', '--max-filesize', maxm or LIMIT_M, '-o', base + '.%(ext)s', url], 900, cb or (lambda a, b: None))
-    fs = [x for x in os.listdir(d) if x.startswith('f.')]
+        args = ['-f', sel, '--merge-output-format', 'mp4', '--max-filesize', maxm or LIMIT_M, '-o', base + '.%(ext)s', url]
+        timeout = 900
+    rc, so, fs = 1, '', []
+    for attempt in range(2):
+        rc, so = ytdlp_progress(DL_ARGS + args, timeout, cb or (lambda a, b: None))
+        fs = [x for x in os.listdir(d) if x.startswith('f.')]
+        if (rc == 0 and fs) or 'larger than' in so or 'max-filesize' in so:
+            break
+        if attempt == 0:
+            log('retry', str(rc))
+            time.sleep(2)
     if rc != 0 or not fs:
         if 'larger than' in so or 'max-filesize' in so:
             raise RuntimeError('toobig')
@@ -1245,7 +1258,7 @@ def handle_link(chat, url):
                                   [{'text': '⚡ فتح مباشر (يحتاج نسخة 1.53 أو أحدث)', 'url': deep}]]})
         return
     r = send(chat, 'جارٍ فحص الرابط ...')
-    mid = (r.get('result') or {}).get('message_id')
+    mid = ((r or {}).get('result') or {}).get('message_id')
     try:
         title, opts = probe(url)
     except RuntimeError as e:
@@ -1286,7 +1299,9 @@ def handle_link(chat, url):
     lines = [title] + ([' · '.join(info)] if info else []) + ['', f'اختار الجودة (حد تليجرام للبوتات {LIMIT_TXT}):']
     pk = (st(chat).get('pick') or {})
     top = max(pk, key=lambda x: pk[x]) if pk else None
+    hint = False
     if top and pk.get(top, 0) >= 3 and not st(chat).get('hinted') and pref(chat, 'q', 'ask') == 'ask':
+        hint = True
         lines.append(tr(chat, f'ملاحظة: بتختار {top} على طول. تحب يبقى الافتراضي؟ /settings',
                         f'Note: you always pick {top}. Want it as default? /settings'))
         st(chat)['hinted'] = True
@@ -1301,6 +1316,8 @@ def handle_link(chat, url):
     if fit:
         rows.append([{'text': '📄 إرسال كملف أصلي (بدون ضغط)', 'callback_data': f'f|{jid}|{best["key"]}'}])
     rows.append([{'text': '📲 أرسل للتطبيق (للملفات الكبيرة)', 'callback_data': f'a|{jid}'}])
+    if hint:
+        rows.append([{'text': '⚙️ خليها تلقائي (أعلى جودة تحت 40 ميجا)', 'callback_data': 's|q|auto'}])
     kb = {'inline_keyboard': rows}
     thumb = meta.get('thumb')
     sent = False
@@ -1606,7 +1623,7 @@ def vid_publish_msg(chat, m):
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
         '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
-        '/batch', '/last', '/rename', '/clear')
+        '/batch', '/last', '/rename', '/clear', '/report')
 
 
 def near_command(text):
@@ -1914,6 +1931,18 @@ def handle(u):
     if text.startswith('/queue'):
         send(chat, qinfo_text(chat))
         return
+    if text.startswith('/report'):
+        msg = text.split(None, 1)[1].strip()[:500] if len(text.split(None, 1)) > 1 else ''
+        if not msg:
+            send(chat, tr(chat, 'اكتب: /report المشكلة اللي قابلتك', 'Usage: /report what went wrong'))
+            return
+        if OWNER_ID:
+            try:
+                send(OWNER_ID, f'📨 رسالة من المستخدم {chat}' + (f' ({uname(chat)})' if uname(chat) else '') + f':\n{msg}')
+            except Exception:
+                pass
+        send(chat, tr(chat, 'وصلت للمطوّر ✅ هنشوفها في أقرب وقت.', 'Sent to the developer ✅'))
+        return
     if text.startswith('/clear'):
         HIST[str(chat)] = []
         save_state()
@@ -2057,7 +2086,7 @@ def handle(u):
         if guess:
             send(chat, f'قصدك {guess}؟ ابعت {guess} وهتلاقي اللي محتاجه.')
         elif not group:
-            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /last /status /stats /mystats /saved /settings /find /export /queue /batch /rename /cancel /mp3 /gif /trim /compress /sub /link /help')
+            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /last /status /stats /mystats /saved /settings /find /export /queue /batch /rename /cancel /mp3 /gif /trim /compress /sub /report /link /help')
         return
     if chat in PENDING and not group and text and not text.startswith('/') and not URL_RE.search(text):
         nm = ' '.join(text.split())[:30]
