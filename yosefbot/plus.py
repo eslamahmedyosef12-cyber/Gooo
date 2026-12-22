@@ -11,6 +11,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import time
 from pathlib import Path
 
@@ -726,6 +727,138 @@ def pref_kb(sid, st=None):
                {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
 
+# ------------------------------------------------------------------ خطة الأسبوع
+def week_plan(days=7, st=None):
+    """يوزّع الملفات المتبقية على الأيام الجاية حسب أقرب امتحان."""
+    st = st or load()
+    remaining = []
+    exams = {r["k"]: r for r in exam_rows(st)}
+    order = sorted(subject_progress(st), key=lambda r: (exams.get(r["k"], {}).get("days", 999), -r["pct"]))
+    for sub in order:
+        s = section(sub["k"])
+        if not s or (prefs(st).get(sub["k"]) or {}).get("hide"):
+            continue
+        for i, item in enumerate(s.get("items") or []):
+            if not is_done(sub["k"], item.get("t"), st):
+                remaining.append((sub["k"], i, item.get("t") or "ملف"))
+    if not remaining:
+        return []
+    per_day = max(1, -(-len(remaining) // days))
+    out = []
+    cursor = 0
+    base = now_local().date()
+    for d in range(days):
+        chunk = remaining[cursor:cursor + per_day]
+        cursor += per_day
+        out.append((base + dt.timedelta(days=d), chunk))
+    return out
+
+
+def week_plan_text(st=None):
+    st = st or load()
+    plan = week_plan(7, st)
+    lines = ["🗓 خطة الأسبوع", ""]
+    if not plan:
+        lines.append("كل حاجة خلصت ✅ — راجع من «🔁 مراجعة».")
+        return "\n".join(lines)
+    total = sum(len(c) for _d, c in plan)
+    lines.append("فاضل %d ملف — موزعين على ٧ أيام:" % total)
+    lines.append("")
+    names = ["النهارده", "بكرة", "بعد بكرة"]
+    for i, (day, chunk) in enumerate(plan):
+        label = names[i] if i < len(names) else day.strftime("%A %d/%m")
+        if not chunk:
+            lines.append("%s: راحة / مراجعة" % label)
+            continue
+        lines.append("%s (%s):" % (label, day.strftime("%d/%m")))
+        for sid, idx, title in chunk[:4]:
+            s = section(sid)
+            lines.append("  • %s — %s" % ((s or {}).get("n") or sid, title))
+        if len(chunk) > 4:
+            lines.append("  • +%d كمان" % (len(chunk) - 4))
+    lines.append("")
+    lines.append("الهدف اليومي بيتظبط من ⚙️ تخصيص.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تقرير صورة
+EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u2190-\u21FF]")
+
+
+def _plain(text) -> str:
+    """يشيل الإيموجي اللي الخط مش بيرسمه (بيطلع مربعات)."""
+    return EMOJI_RE.sub("", str(text or "")).strip()
+
+
+def report_png(path) -> bool:
+    """بطاقة تقدم PNG قابلة للمشاركة."""
+    try:
+        from PIL import Image, ImageDraw, ImageFont
+    except Exception:  # noqa: BLE001
+        return False
+    base = Path(__file__).resolve().parent / "assets"
+    fonts = {}
+    for name in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"):
+        f = base / name
+        if not f.exists():
+            f = Path("/usr/share/fonts/truetype/dejavu") / name
+        fonts[name] = str(f)
+    try:
+        st = load()
+        done, total, pct = overall(st)
+        W, H = 1000, 1200
+        img = Image.new("RGB", (W, H), (18, 22, 30))
+        d = ImageDraw.Draw(img)
+        gold = (222, 184, 92)
+        white = (240, 240, 245)
+        dim = (150, 155, 165)
+        d.rectangle([0, 0, W, 10], fill=gold)
+        f_title = ImageFont.truetype(fonts["DejaVuSans-Bold.ttf"], 52)
+        f_big = ImageFont.truetype(fonts["DejaVuSans-Bold.ttf"], 64)
+        f_mid = ImageFont.truetype(fonts["DejaVuSans.ttf"], 34)
+        f_small = ImageFont.truetype(fonts["DejaVuSans.ttf"], 26)
+
+        def center(text, y, font, fill=white):
+            w = d.textlength(str(text), font=font)
+            d.text(((W - w) / 2, y), str(text), font=font, fill=fill)
+
+        center("تقرير مذاكرتي", 60, f_title, gold)
+        center("%d%%" % pct, 150, f_big)
+        center("%d من %d ملف" % (done, total), 240, f_mid, dim)
+        # شريط التقدم
+        bar_x, bar_y, bar_w, bar_h = 120, 310, W - 240, 26
+        d.rounded_rectangle([bar_x, bar_y, bar_x + bar_w, bar_y + bar_h], 13, fill=(40, 46, 58))
+        if pct:
+            d.rounded_rectangle([bar_x, bar_y, bar_x + int(bar_w * pct / 100), bar_y + bar_h],
+                                13, fill=gold)
+        center("%d XP   |   سلسلة %d يوم   |   %d دقيقة تركيز" % (
+            int(st.get("xp") or 0), int(st.get("streak") or 0), int(st.get("minutes") or 0)),
+            370, f_mid)
+        y = 450
+        d.text((120, y), "بالمواد:", font=f_mid, fill=dim)
+        y += 55
+        rows = [r for r in sorted(subject_progress(st), key=lambda r: -r["pct"]) if r["total"]]
+        for r in rows[:10]:
+            d.text((120, y), _plain(r["n"])[:34], font=f_small, fill=white)
+            d.rounded_rectangle([640, y + 6, 880, y + 24], 9, fill=(40, 46, 58))
+            if r["pct"]:
+                d.rounded_rectangle([640, y + 6, 640 + int(240 * r["pct"] / 100), y + 24],
+                                    9, fill=gold)
+            d.text((900, y), "%d%%" % r["pct"], font=f_small, fill=dim)
+            y += 44
+        exams = exam_rows(st)
+        if exams:
+            near = exams[0]
+            d.text((120, H - 130), _plain("%s: %s" % (near["n"], _days_text(near["days"])))[:60],
+                   font=f_mid, fill=gold)
+        d.text((120, H - 70), "مكتبة يوسف — تقدمي", font=f_small, fill=dim)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception as exc:  # noqa: BLE001
+        print("report png failed: %s" % type(exc).__name__, flush=True)
+        return False
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -738,6 +871,8 @@ def menu_rows():
          {"text": "📝 امتحاناتي", "callback_data": "p:exams"}],
         [{"text": "🔎 بحث", "callback_data": "p:findhint"},
          {"text": "⚙️ تخصيص", "callback_data": "p:prefs"}],
+        [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
+         {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
         [{"text": "🔗 روابطي", "callback_data": "p:links"}],
     ]
 
@@ -832,6 +967,17 @@ def handle_callback(data, sections=None):
             [{"text": "🔙 رجوع", "callback_data": "home"}],
         ]
         return focus_text(), {"inline_keyboard": rows}, None
+    if head == "weekplan":
+        return week_plan_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "report":
+        path = os.path.join(DATA_DIR, "yosef_report.png")
+        if report_png(path):
+            return ("📤 تقريرك جاهز فوق 👆", {"inline_keyboard": [[
+                {"text": "📊 إحصائياتي", "callback_data": "p:stats"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, ("report", path))
+        return (stats_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "links":
         return links_text(), links_kb(), None
     if head == "prefs":
@@ -936,6 +1082,15 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/weekplan", "/week"):
+        return week_plan_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/report", "/share"):
+        path = os.path.join(DATA_DIR, "yosef_report.png")
+        if report_png(path):
+            return "📤 تقريرك جاهز.", None, ("report", path)
+        return stats_text(st), None, None
     if cmd == "/focus":
         return handle_callback("p:focus")
     if cmd == "/remind":

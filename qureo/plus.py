@@ -141,6 +141,8 @@ CREATE TABLE IF NOT EXISTS px_certs(
     code TEXT NOT NULL, created TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, kind, ref));
 CREATE TABLE IF NOT EXISTS px_meta(key TEXT PRIMARY KEY, value TEXT);
+CREATE TABLE IF NOT EXISTS px_ref(
+    inviter INTEGER NOT NULL, invited INTEGER PRIMARY KEY, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS px_prefs(
     user_id INTEGER NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT,
     PRIMARY KEY(user_id, scope, key));
@@ -416,6 +418,10 @@ def checkin(uid):
                 note_event(uid, "freeze_used", "")
                 used = True
     streak = db.touch_activity(uid)
+    try:
+        settle_pending_ref(uid)
+    except Exception:  # noqa: BLE001
+        pass
     return int(streak or 0), used
 
 
@@ -1013,6 +1019,7 @@ def week_text(uid) -> str:
         f"⏱ امتحانات محاكاة: <b>{s['exams']}</b>" + (f" · أفضل {s['best_exam']}%" if s["exams"] else ""),
         f"🔥 السلسلة: <b>{s['streak']}</b> يوم (أفضل {s['best_streak']})",
         f"🃏 بطاقات مستحقة: <b>{s['due']}</b>",
+        f"🎯 هدفك الأسبوعي: {s['lessons']}/{week_goal(uid)} درس",
         f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
     ]
     lines.append("")
@@ -1196,6 +1203,206 @@ def issue_cert(uid, kind, ref=""):
     )
     return {"image": None, "text": text, "caption": caption}
 
+
+# ------------------------------------------------------------------ الإحالات
+BOT_USERNAME = os.getenv("BOT_USERNAME", "goo_qureo_bot")
+REF_INVITER_XP = 50
+REF_INVITED_XP = 20
+
+
+def ref_code(uid) -> str:
+    return format(int(uid), "x")
+
+
+def invite_link(uid) -> str:
+    return "https://t.me/%s?start=ref_%s" % (BOT_USERNAME, ref_code(uid))
+
+
+def invite_count(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM px_ref WHERE inviter=?", (int(uid),))
+    return int(row["n"]) if row else 0
+
+
+def invite_text(uid) -> str:
+    n = invite_count(uid)
+    link = invite_link(uid)
+    return (
+        "🎁 <b>ادعُ صاحبك</b>\n\n"
+        f"لينكك: <code>{esc(link)}</code>\n\n"
+        f"دخلوا بيه: <b>{n}</b> صاحب\n"
+        f"كل صاحب يسجل بيه: +{REF_INVITER_XP} XP ليك و +{REF_INVITED_XP} XP ليه.\n\n"
+        "<i>ابعت اللينك لصحابك اللي بيذاكروا JavaScript.</i>"
+    )
+
+
+def invite_kb(uid):
+    link = invite_link(uid)
+    share = "https://t.me/share/url?url=%s&text=%s" % (
+        link.replace("&", "%26"), "%D8%A7%D8%AF%D8%AE%D9%84%20%D8%B0%D8%A7%D9%83%D8%B1%20%D9%85%D8%B9%D8%A7%D9%8A")
+    return InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("📤 شارك اللينك", url=share)],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+
+
+def set_pending_ref(uid, code):
+    if not code:
+        return
+    meta_set("ref:%d" % int(uid), str(code)[:16])
+
+
+def register_referral(new_uid, code) -> bool:
+    """يسجل إحالة لو الكود لطالب موجود ومختلف عن الجديد."""
+    try:
+        inviter = int(str(code), 16)
+    except (TypeError, ValueError):
+        return False
+    new_uid = int(new_uid)
+    if inviter == new_uid or not db.get_registration(inviter):
+        return False
+    if _one("SELECT 1 FROM px_ref WHERE invited=?", (new_uid,)):
+        return False
+    _exec("INSERT OR IGNORE INTO px_ref(inviter,invited) VALUES(?,?)", (inviter, new_uid))
+    award(inviter, REF_INVITER_XP, "ref_inviter", str(new_uid))
+    award(new_uid, REF_INVITED_XP, "ref_invited", str(inviter))
+    note_event(inviter, "ref_new", str(new_uid))
+    return True
+
+
+def settle_pending_ref(uid) -> bool:
+    """لو الطالب جه بلينك دعوة وسجل بعدها — نسجل الإحالة."""
+    key = "ref:%d" % int(uid)
+    code = meta_get(key, "")
+    if not code or not db.get_registration(uid):
+        return False
+    ok = register_referral(uid, code)
+    meta_set(key, "")
+    return ok
+
+
+# ------------------------------------------------------------------ الهدف الأسبوعي
+def week_goal(uid) -> int:
+    try:
+        return int(pref(uid, "global", "week_goal", 3) or 3)
+    except (TypeError, ValueError):
+        return 3
+
+
+def set_week_goal(uid, n):
+    n = max(1, min(30, int(n)))
+    set_pref(uid, "global", "week_goal", n)
+    return n
+
+
+def week_lessons(uid) -> int:
+    row = _one(
+        "SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND date(seen_at)>=?",
+        (int(uid), (today() - dt.timedelta(days=6)).isoformat()),
+    )
+    return int(row["n"]) if row else 0
+
+
+def goal_text(uid) -> str:
+    goal = week_goal(uid)
+    done = week_lessons(uid)
+    pct = int(round(100 * min(done, goal) / goal)) if goal else 0
+    lines = [
+        "🎯 <b>هدفك الأسبوعي</b>",
+        f"<code>{bar(pct)}</code> {done}/{goal} درس",
+    ]
+    if done >= goal:
+        lines.append("🏆 خلصت هدفك! زوّد الهدف أو خد راحة — إنت تمام.")
+    else:
+        lines.append(f"فاضل <b>{goal - done}</b> درس وتكون خلصت هدف الأسبوع.")
+    lines.append("")
+    lines.append("غيّر الهدف: /goal 5")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تحدي الكود
+def code_questions(upto=None):
+    upto = min(int(upto or C.levels_count()), C.levels_count())
+    out = []
+    for n in range(1, upto + 1):
+        try:
+            quiz = C.level(n).get("quiz") or []
+        except Exception:  # noqa: BLE001
+            continue
+        for i, q in enumerate(quiz):
+            if q.get("t") == "code" and q.get("answer"):
+                out.append((n, i))
+    return out
+
+
+def code_challenge(uid):
+    """يعرض سؤال كود ويحفظ إن الطالب في وضع إجابة."""
+    uid = int(uid)
+    hidden = hidden_levels(uid)
+    pool = [(lv, qi) for lv, qi in code_questions(reached_level(uid) + 1) if lv not in hidden]
+    if not pool:
+        pool = code_questions()
+    if not pool:
+        return "مفيش أسئلة كود متاحة.", _home_kb()
+    rnd = random.Random("code:%d:%s" % (uid, today().isoformat()))
+    lv, qi = rnd.choice(pool)
+    q = C.level(lv)["quiz"][qi]
+    meta_set("code:%d" % uid, json.dumps({"lv": lv, "q": qi}))
+    text = (
+        "⌨️ <b>تحدي الكود</b>\n\n"
+        f"<i>مستوى {lv}</i>\n\n{esc(q.get('q', ''))}\n\n"
+        "ابعت كودك في رسالة واحدة (نص عادي) وأنا هقارنه بالحل وأقولك أول اختلاف."
+    )
+    if q.get("hint"):
+        text += f"\n\n💡 <i>{esc(q['hint'])}</i>"
+    return text, InlineKeyboardMarkup(
+        [[InlineKeyboardButton("🙈 هات سؤال تاني", callback_data="px:code")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+
+
+def pending_code(uid):
+    raw = meta_get("code:%d" % int(uid), "")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def submit_code(uid, text):
+    """يقارن كود الطالب بالحل. يرجّع (نص، كيبورد) أو None لو مفيش سؤال مفتوح."""
+    uid = int(uid)
+    task = pending_code(uid)
+    if not task:
+        return None
+    import codecheck
+
+    q = C.level(task["lv"])["quiz"][task["q"]]
+    res = codecheck.compare(text, q.get("answer") or [])
+    meta_set("code:%d" % uid, "")
+    lines = []
+    if res["ok"]:
+        xp = award(uid, 20, "code_ok", "lv%s" % task["lv"])
+        lines.append("✅ <b>مطابق تمامًا!</b> كسبت %d XP." % xp)
+    else:
+        lines.append("❌ <b>مش مطابق للحل بعد.</b> (تشابه %d%%)" % res.get("score", 0))
+        if res.get("want"):
+            lines.append(f"متوقع: <code>{esc(res['want'])}</code>")
+        if res.get("got"):
+            lines.append(f"انت كتبت: <code>{esc(res['got'])}</code>")
+        for n in (res.get("notes") or [])[:3]:
+            lines.append("• " + esc(n))
+        lines.append("")
+        lines.append("عدّل وحاول تاني — أو اطلب سؤال تاني.")
+    note_event(uid, "code_submit", "ok" if res["ok"] else "no")
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("⌨️ سؤال تاني", callback_data="px:code")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+    return "\n".join(lines), kb
 
 # ------------------------------------------------------------------ روابطي
 LINKS = [
@@ -1572,7 +1779,10 @@ def home_rows(uid=0) -> list:
          InlineKeyboardButton("📜 شهاداتي", callback_data="px:cert")],
         [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week"),
          InlineKeyboardButton("🔗 روابطي", callback_data="px:links")],
-        [InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
+        [InlineKeyboardButton("🎯 هدف الأسبوع", callback_data="px:goal"),
+         InlineKeyboardButton("⌨️ تحدي الكود", callback_data="px:code")],
+        [InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite"),
+         InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
     if known and is_owner(uid):
         rows.append([InlineKeyboardButton("🛠 لوحة المالك", callback_data="px:owner")])
@@ -1712,6 +1922,19 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:invite":
+        text, kb = invite_text(u.id), invite_kb(u.id)
+    elif key == "px:goal":
+        text, kb = goal_text(u.id), InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🎯 ٣ دروس", callback_data="px:goal:3"),
+              InlineKeyboardButton("🎯 ٥ دروس", callback_data="px:goal:5")],
+             [InlineKeyboardButton("🎯 ٧ دروس", callback_data="px:goal:7"),
+              InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    elif key.startswith("px:goal:"):
+        set_week_goal(u.id, int(key.split(":")[2]))
+        text, kb = goal_text(u.id), _home_kb()
+    elif key == "px:code":
+        text, kb = code_challenge(u.id)
     elif key == "px:links":
         text, kb = links_text(), links_kb()
     elif key == "px:prefs":
@@ -1916,6 +2139,30 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ اتفتح {target}.")
 
 
+async def cmd_invite(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(invite_text(uid), reply_markup=invite_kb(uid))
+
+
+async def cmd_goal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = context.args or []
+    if args and str(args[0]).isdigit():
+        set_week_goal(uid, int(args[0]))
+    await update.message.reply_text(goal_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = code_challenge(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 def command_handlers():
     return [
         CommandHandler("daily", cmd_daily),
@@ -1929,6 +2176,9 @@ def command_handlers():
         CommandHandler("announce", cmd_announce),
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
+        CommandHandler("invite", cmd_invite),
+        CommandHandler("goal", cmd_goal),
+        CommandHandler("code", cmd_code),
     ]
 
 

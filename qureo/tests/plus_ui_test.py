@@ -121,6 +121,7 @@ async def run():
         "px:srs", "px:srsnew", "px:srsskip", "px:freeze", "px:fbuy",
         "px:week", "px:league", "px:cert", "px:owner", "px:csv",
         "px:links", "px:prefs", "px:pref:3", "px:set:lv:3:diff:hard",
+        "px:invite", "px:goal", "px:goal:5", "px:code",
         "px:set:lv:3:hidden:1", "px:set:lv:3:hidden:0", "px:set:lv:3:pinned:1",
         "px:set:lv:3:goal:3", "px:set:lv:3:remind:0",
     ]
@@ -151,6 +152,41 @@ async def run():
           and any("facebook.com" in u for _l, u in plus.LINKS)
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+
+    # إحالات
+    other = 888
+    db.touch_student(other, "x", "صاحب")
+    db.register_user(other, "صاحب يوسف", "g1", "")
+    plus.set_pending_ref(other, plus.ref_code(UID))
+    before = db.xp_of(UID)
+    ok = plus.settle_pending_ref(other)
+    check("الإحالة اتسجلت", ok, ok)
+    check("المدعو كسب XP", db.xp_of(other) > 0, db.xp_of(other))
+    check("الداعي كسب XP", db.xp_of(UID) > before, (before, db.xp_of(UID)))
+    check("مش هتتسجل تاني", plus.settle_pending_ref(other) is False)
+    check("اللينك فيه كود", "start=ref_" in plus.invite_link(UID), plus.invite_link(UID))
+    EDITED_TXT = plus.invite_text(UID)
+    check("نص الدعوة", "ادعُ صاحبك" in EDITED_TXT)
+
+    # الهدف الأسبوعي
+    plus.set_week_goal(UID, 4)
+    check("الهدف اتظبط", plus.week_goal(UID) == 4, plus.week_goal(UID))
+    check("نص الهدف", "هدفك الأسبوعي" in plus.goal_text(UID))
+
+    # تحدي الكود
+    text, kb = plus.code_challenge(UID)
+    check("سؤال كود ظهر", "تحدي الكود" in text, text[:40])
+    task = plus.pending_code(UID)
+    check("السؤال محفوظ", bool(task), task)
+    q = C.level(task["lv"])["quiz"][task["q"]]
+    good = "\n".join(q.get("answer") or [])
+    res = plus.submit_code(UID, good)
+    check("الحل الصح بيعدي", bool(res) and "مطابق" in res[0], res[0][:40] if res else "")
+    check("السؤال اتقفل", plus.pending_code(UID) is None)
+    check("مفيش سؤال مفتوح = None", plus.submit_code(UID, "console.log(1)") is None)
+    text, kb = plus.code_challenge(UID)
+    bad = plus.submit_code(UID, "console.log(\"غلط تماما\");")
+    check("الحل الغلط بيترفض", bool(bad) and "مش مطابق" in bad[0], bad[0][:40] if bad else "")
 
     # تصدير CSV حقيقي
     plus._exec("DELETE FROM px_certs WHERE 0")
@@ -187,6 +223,7 @@ async def run():
         ("/daily", plus.cmd_daily), ("/mock", plus.cmd_mock), ("/cards", plus.cmd_cards),
         ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
         ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
+        ("/invite", plus.cmd_invite), ("/goal", plus.cmd_goal), ("/code", plus.cmd_code),
     ):
         upd = FakeUpdate()
         try:

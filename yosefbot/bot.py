@@ -110,7 +110,7 @@ def answer_cb(cb_id, text=None):
     return api("answerCallbackQuery", params)
 
 
-def upload(method, fields, files):
+def upload(method, fields, files, mime="application/pdf"):
     boundary = "----yosef%d" % int(time.time() * 1000)
     body = b""
     for key, value in fields.items():
@@ -120,7 +120,7 @@ def upload(method, fields, files):
                  % (boundary, key, value)).encode("utf-8")
     for key, (filename, payload) in files.items():
         body += ("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\n"
-                 "Content-Type: application/pdf\r\n\r\n" % (boundary, key, filename)).encode("utf-8")
+                 "Content-Type: %s\r\n\r\n" % (boundary, key, filename, mime)).encode("utf-8")
         body += payload + b"\r\n"
     body += ("--%s--\r\n" % boundary).encode("utf-8")
     req = urllib.request.Request(BASE + "/" + method, data=body,
@@ -606,6 +606,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
     text, keyboard, doc = res
     if text is None:
         send(chat_id, "مش فاهم الطلب.", None, reply_to)
+        return
+    if isinstance(doc, tuple) and len(doc) == 2 and doc[0] == "report":
+        try:
+            with open(doc[1], "rb") as fh:
+                payload = fh.read()
+        except Exception:  # noqa: BLE001
+            send(chat_id, "التقرير اتعمل بس مش قادر أبعته — جرّب تاني.")
+            return
+        upload("sendPhoto", {"chat_id": chat_id, "caption": (text or "تقريري")[:900]},
+               {"photo": ("report.png", payload)}, mime="image/png")
         return
     if doc == "export":
         try:

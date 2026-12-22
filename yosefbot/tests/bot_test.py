@@ -47,8 +47,8 @@ def fake_answer(cb_id, text=None):
     return {"ok": True}
 
 
-def fake_upload(method, fields, files):
-    DOCS.append((fields.get("chat_id"), fields.get("caption"), list(files), None))
+def fake_upload(method, fields, files, mime="application/pdf"):
+    DOCS.append((fields.get("chat_id"), fields.get("caption"), list(files), mime))
     return {"ok": True}
 
 
@@ -178,6 +178,21 @@ def main():
     EDITED.clear()
     bot.handle_callback(cb("p:focus"))
     check("زر التركيز", bool(EDITED) and "تركيز" in EDITED[-1][2])
+
+    # خطة الأسبوع + تقرير صورة
+    EDITED.clear()
+    bot.handle_callback(cb("p:weekplan"))
+    check("زر خطة الأسبوع", bool(EDITED) and "خطة الأسبوع" in EDITED[-1][2], EDITED[-1][2][:40] if EDITED else "")
+    DOCS.clear()
+    bot.handle_callback(cb("p:report"))
+    check("زر التقرير المصور", bool(DOCS), DOCS[:1])
+    check("التقرير صورة", any(d[3] == "image/png" for d in DOCS), DOCS[:1])
+    SENT.clear()
+    bot.handle_message(msg("/weekplan"))
+    check("أمر /weekplan", bool(SENT) and "خطة الأسبوع" in SENT[-1][1])
+    DOCS.clear()
+    bot.handle_message(msg("/report"))
+    check("أمر /report", bool(DOCS))
 
     # أوامر
     for cmd, needle in (("/plan", "خطة"), ("/stats", "إحصائياتي"), ("/exams", "امتحاناتي"),

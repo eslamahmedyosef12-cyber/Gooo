@@ -1140,6 +1140,14 @@ def is_question(text: str) -> bool:
 
 async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
+    if u and is_registered(u.id) and (update.message.text or "").strip():
+        try:
+            res = plus.submit_code(u.id, update.message.text)
+        except Exception:  # noqa: BLE001
+            res = None
+        if res:
+            await update.message.reply_text(res[0], reply_markup=res[1])
+            return
     if u and not is_registered(u.id):
         # مستخدم مش مسجل بيبعت نص من غير ما يكون في نص التسجيل (مثلًا البوت اتقفل وفتح):
         # بدل السكوت، نرجّعه لبداية التسجيل.
@@ -1245,6 +1253,14 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     db.touch_student(u.id, u.username or "", u.full_name or u.first_name or "")
+    try:
+        payload = (context.args or [""])[0]
+        if payload.startswith("ref_"):
+            plus.set_pending_ref(u.id, payload[4:])
+            if is_registered(u.id):
+                plus.settle_pending_ref(u.id)
+    except Exception:  # noqa: BLE001
+        pass
     if not is_registered(u.id):
         await update.message.reply_text(
             "أهلًا بيك في <b>QUREO</b> 👋\n"
