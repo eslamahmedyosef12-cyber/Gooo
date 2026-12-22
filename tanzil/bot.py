@@ -356,6 +356,165 @@ META = {}        # url -> {'thumb','dur','by'}
 PCACHE = {}      # url -> (time, title, opts)
 STATS = {}       # chat -> {'ok': n, 'fail': n}
 
+# ---------- system layer: prefs, daily quota, owner panel, metrics ----------
+OWNER_ID = int(os.environ.get('OWNER_ID') or 0)
+QUOTA_FREE = 30          # downloads per user per day
+MAX_GLOBAL = 2           # downloads running at the same time for everyone
+COOLDOWN = 8             # seconds between two requests from one user
+DUP_WINDOW = 900         # same link twice inside this window gets a heads-up
+GLOBAL_SLOTS = threading.Semaphore(MAX_GLOBAL)
+CANCEL = {}              # chat -> time of the last cancel request
+REQ = {}                 # short ref -> url, for re-download buttons
+
+
+def _day():
+    return time.strftime('%Y-%m-%d')
+
+
+def is_owner(chat):
+    return bool(OWNER_ID) and str(chat) == str(OWNER_ID)
+
+
+def st(chat):
+    d = STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})
+    if 'prefs' not in d:
+        d['prefs'] = {'q': 'ask', 'doc': False, 'lang': 'ar'}
+    return d
+
+
+def pref(chat, k, default=None):
+    return (st(chat).get('prefs') or {}).get(k, default)
+
+
+def set_pref(chat, k, v):
+    st(chat).setdefault('prefs', {})[k] = v
+    save_state()
+
+
+def tr(chat, ar, en):
+    return en if pref(chat, 'lang', 'ar') == 'en' else ar
+
+
+def quota_left(chat):
+    if is_owner(chat):
+        return 10 ** 6
+    d = st(chat)
+    if d.get('day') != _day():
+        return QUOTA_FREE
+    return max(0, QUOTA_FREE - int(d.get('n') or 0))
+
+
+def quota_take(chat):
+    d = st(chat)
+    if d.get('day') != _day():
+        d['day'] = _day()
+        d['n'] = 0
+    d['n'] = int(d.get('n') or 0) + 1
+    save_state()
+
+
+def dom_of(u):
+    try:
+        return urllib.parse.urlparse(u).netloc.lower().replace('www.', '')[:40] or '?'
+    except Exception:
+        return '?'
+
+
+def gstats():
+    return STATS.setdefault('0', {'ok': 0, 'fail': 0, 'dom': {}, 'users': []})
+
+
+def met(ok, chat, url):
+    g = gstats()
+    k = 'ok' if ok else 'fail'
+    g[k] = int(g.get(k) or 0) + 1
+    if ok:
+        d = dom_of(url)
+        g.setdefault('dom', {})[d] = int(g['dom'].get(d) or 0) + 1
+        u = str(chat)
+        if u not in g.setdefault('users', []):
+            g['users'].append(u)
+            del g['users'][:-3000]
+    save_state()
+
+
+def ref(url):
+    k = uuid.uuid4().hex[:8]
+    REQ[k] = url
+    if len(REQ) > 800:
+        for x in list(REQ)[:300]:
+            REQ.pop(x, None)
+    return k
+
+
+def hist_page(chat, page=0, per=5):
+    h = list(reversed(HIST.get(str(chat)) or []))
+    pages = max(1, (len(h) + per - 1) // per)
+    page = max(0, min(page, pages - 1))
+    part = h[page * per:(page + 1) * per]
+    if not h:
+        return tr(chat, 'لسه ما نزّلتش حاجة. ابعتلي رابط.', 'Nothing downloaded yet. Send me a link.'), None
+    lines = [tr(chat, 'آخر ما نزّلته:', 'Your recent downloads:')]
+    rows = []
+    for i, x in enumerate(part):
+        lines.append(f'{page * per + i + 1}. {x["t"]}')
+        rows.append([{'text': f'🔁 {x["t"][:32]}', 'callback_data': 'r|' + ref(x['u'])}])
+    nav = []
+    if page > 0:
+        nav.append({'text': '◀️', 'callback_data': f'h|{page - 1}'})
+    if page < pages - 1:
+        nav.append({'text': '▶️', 'callback_data': f'h|{page + 1}'})
+    if nav:
+        rows.append(nav)
+    return '\n'.join(lines), {'inline_keyboard': rows}
+
+
+def settings_view(chat):
+    q = pref(chat, 'q', 'ask')
+    doc = bool(pref(chat, 'doc', False))
+    lang = pref(chat, 'lang', 'ar')
+    txt = tr(chat, '⚙️ إعداداتك\n\nالجودة الافتراضية والنظام وطريقة الإرسال واللغة. اختار من الأزرار:',
+             '⚙️ Your settings\n\nDefault quality, delivery and language. Tap a button:')
+    kb = {'inline_keyboard': [
+        [{'text': ('✅ ' if q == 'ask' else '') + tr(chat, 'اسألني كل مرة', 'Ask every time'), 'callback_data': 's|q|ask'}],
+        [{'text': ('✅ ' if q == 'best' else '') + tr(chat, 'أفضل جودة تلقائيًا', 'Best quality automatically'), 'callback_data': 's|q|best'},
+         {'text': ('✅ ' if q == 'small' else '') + tr(chat, 'أصغر حجم', 'Smallest size'), 'callback_data': 's|q|small'}],
+        [{'text': ('✅ ' if doc else '') + tr(chat, 'إرسال كملف أصلي دايمًا', 'Always send as a file'), 'callback_data': 's|doc|%d' % (0 if doc else 1)}],
+        [{'text': ('✅ ' if lang == 'ar' else '') + 'العربية', 'callback_data': 's|lang|ar'},
+         {'text': ('✅ ' if lang == 'en' else '') + 'English', 'callback_data': 's|lang|en'}]]}
+    return txt, kb
+
+
+def mystats_text(chat):
+    d = st(chat)
+    ok = int(d.get('ok') or 0)
+    fail = int(d.get('fail') or 0)
+    total = ok + fail
+    rate = (ok * 100 // total) if total else 0
+    saved = len(d.get('saved') or [])
+    left = quota_left(chat)
+    rank = 1 + sum(1 for k, v in STATS.items() if k not in ('0', str(chat)) and int((v or {}).get('ok') or 0) > ok)
+    return tr(chat,
+              f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}',
+              f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n🎯 Left today: {"unlimited" if is_owner(chat) else left}')
+
+
+def admin_text():
+    g = gstats()
+    doms = sorted((g.get('dom') or {}).items(), key=lambda x: -int(x[1] or 0))[:5]
+    up = int(time.time() - START)
+    busy = len(BUSY)
+    q = sum(QUEUED.values())
+    return ('🛠 لوحة المالك\n\n'
+            f'👥 مستخدمون: {len(g.get("users") or [])}\n'
+            f'✅ نجح: {int(g.get("ok") or 0)} · ⚠️ فشل: {int(g.get("fail") or 0)}\n'
+            f'⏱ مدة التشغيل: {up // 3600} س {up % 3600 // 60} د\n'
+            f'🔧 شغال دلوقتي: {busy} · في الطابور: {q} · سعة متوازية: {MAX_GLOBAL}\n'
+            f'🎯 حد المستخدم اليومي: {QUOTA_FREE} · تهدئة: {COOLDOWN} ثانية\n\n'
+            'أكثر المواقع:\n' + ('\n'.join(f'• {d}: {n}' for d, n in doms) if doms else '• لا يوجد بعد') + '\n\n'
+            'أوامر: /admin broadcast نص — رسالة لكل المستخدمين (بتأكيد)')
+
+
 
 def human_err(e):
     e = str(e)
@@ -437,8 +596,14 @@ def run_job(chat, mid, jid, key, as_doc=False):
         send(chat, 'عندك 3 تنزيلات في الطابور، استنى لما يخلصوا.')
         return
     QUEUED[chat] = QUEUED.get(chat, 0) + 1
-    if chat in BUSY:
-        edit(chat, mid, 'في الطابور ⏳ هيبدأ أول ما التنزيل الحالي يخلص')
+    qpos = QUEUED.get(chat, 1)
+    if qpos > 1 or chat in BUSY:
+        edit(chat, mid, tr(chat, f'في الطابور ⏳ أنت رقم {qpos} — هيبدأ أول ما اللي قبله يخلص',
+                           f'Queued ⏳ position {qpos} — starts when the previous one finishes'))
+    if not GLOBAL_SLOTS.acquire(timeout=240):
+        edit(chat, mid, tr(chat, 'السيرفر مشغول جدًا دلوقتي، جرّب بعد دقيقة.', 'The server is very busy, try again in a minute.'))
+        QUEUED[chat] = max(0, QUEUED.get(chat, 1) - 1)
+        return
     lk = CHAT_LOCKS.setdefault(chat, threading.Lock())
     lk.acquire()
     BUSY.add(chat)
@@ -460,6 +625,8 @@ def run_job(chat, mid, jid, key, as_doc=False):
             os.replace(path, nm)
             path = nm
         size = os.path.getsize(path)
+        if CANCEL.get(chat, 0) >= float((job or {}).get('t') or 0):
+            raise RuntimeError('cancelled')
         if size > LIMIT:
             raise RuntimeError('toobig')
         edit(chat, mid, f'جارٍ الرفع ({mb(size)}) ...')
@@ -474,6 +641,8 @@ def run_job(chat, mid, jid, key, as_doc=False):
         if r.get('ok'):
             log('job ok', o['kind'], mb(size))
             STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})['ok'] += 1
+            met(True, chat, job['url'])
+            quota_take(chat)
             edit(chat, mid, ('تم يا ' + uname(chat) + ' ✅ صلِّ على النبي') if uname(chat) else 'تم ✅ صلِّ على النبي')
             h = HIST.setdefault(str(chat), [])
             h.append({'t': job['title'][:60], 'u': job['url']})
@@ -484,6 +653,18 @@ def run_job(chat, mid, jid, key, as_doc=False):
     except RuntimeError as e:
         log('job fail', str(e))
         STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})['fail'] += 1
+        met(False, chat, (job or {}).get('url') or '')
+        if str(e) == 'cancelled':
+            edit(chat, mid, tr(chat, 'تم إلغاء التنزيل ✅', 'Download cancelled ✅'))
+            return
+        if str(e) == 'toobig':
+            alt = next((x for x in (job or {}).get('options', []) if x['key'] != o['key'] and x['kind'] == o['kind']
+                        and (x.get('size') or 0) and (x.get('size') or 0) < (o.get('size') or 10 ** 12)), None)
+            if alt:
+                edit(chat, mid, tr(chat, 'الملف كبير على تيليجرام، بجرّب %s ...' % alt['label'],
+                                   'That file is too big for Telegram, trying %s ...' % alt['label']))
+                safe_submit(run_job, chat, mid, jid, alt['key'], as_doc)
+                return
         m = {'toobig': f'الملف أكبر من حد تليجرام للبوتات ({LIMIT_TXT}). اختار جودة أقل، أو دوس زرار أرسل للتطبيق وانزّله من التطبيق مباشرة.', }.get(str(e), 'تعذر تنزيل الفيديو. جرّب جودة أخرى أو رابطًا آخر.')
         edit(chat, mid, m)
     except Exception as e:
@@ -492,7 +673,11 @@ def run_job(chat, mid, jid, key, as_doc=False):
     finally:
         BUSY.discard(chat)
         QUEUED[chat] = max(0, QUEUED.get(chat, 1) - 1)
-        lk.release()
+        try:
+            lk.release()
+        except Exception:
+            pass
+        GLOBAL_SLOTS.release()
         shutil.rmtree(d, ignore_errors=True)
         JOBS.pop(jid, None) if False else None
 
@@ -603,6 +788,20 @@ def send_app(chat):
 
 def handle_link(chat, url):
     now = time.time()
+    d0 = st(chat)
+    if not is_owner(chat) and now - float(d0.get('last') or 0) < COOLDOWN:
+        send(chat, tr(chat, 'استنى ثواني بين كل طلب والتاني 🙏', 'Please wait a few seconds between requests 🙏'))
+        return
+    d0['last'] = now
+    seen = d0.get('seen') or {}
+    if seen.get(url) and now - float(seen[url]) < DUP_WINDOW:
+        send(chat, tr(chat, 'الرابط ده بعتهولي قبل شوية، هجيبهولك تاني 👇', 'You sent this link a moment ago, fetching it again 👇'))
+    seen[url] = now
+    d0['seen'] = {k: v for k, v in list(seen.items())[-25:]}
+    if not is_owner(chat) and quota_left(chat) <= 0:
+        send(chat, tr(chat, 'وصلت لحد التنزيلات النهاردة (%d). الحد بيتجدد بعد نص الليل بتوقيت القاهرة.' % QUOTA_FREE,
+                      'You reached today\'s download limit (%d). It resets after midnight Cairo time.' % QUOTA_FREE))
+        return
     ts = [x for x in PROBES.get(chat, []) if now - x < 60]
     if len(ts) >= 8:
         send(chat, 'بتبعت روابط كتير بسرعة، استنى دقيقة وكمّل.')
@@ -611,7 +810,7 @@ def handle_link(chat, url):
     PROBES[chat] = ts
     if YT_RE.match(url):
         jid = uuid.uuid4().hex[:8]
-        JOBS[jid] = {'url': url, 'options': [{'label': 'YouTube', 'size': None, 'key': 'yt', 'kind': 'video'}], 'title': 'YouTube'}
+        JOBS[jid] = {'url': url, 't': time.time(), 'options': [{'label': 'YouTube', 'size': None, 'key': 'yt', 'kind': 'video'}], 'title': 'YouTube'}
         save_state()
         log('youtube', 'offer')
         deep = 'https://eslamahmedyosef12-cyber.github.io/Gooo/o.html#u=' + urllib.parse.quote(url, safe='')
@@ -639,13 +838,21 @@ def handle_link(chat, url):
         edit(chat, mid, 'مفيش جودات متاحة للتنزيل في الرابط ده.')
         return
     jid = uuid.uuid4().hex[:8]
-    JOBS[jid] = {'url': url, 'options': opts, 'title': title}
+    JOBS[jid] = {'url': url, 't': time.time(), 'options': opts, 'title': title}
     save_state()
     meta = META.get(url) or {}
     info = [x for x in (meta.get('by'), dur_txt(meta.get('dur'))) if x]
+    fit = [o for o in opts if o['kind'] == 'video' and (not o['size'] or o['size'] <= LIMIT)]
+    pq = pref(chat, 'q', 'ask')
+    if pq in ('best', 'small') and fit:
+        pick = fit[-1] if pq == 'best' else sorted(fit, key=lambda x: (x['size'] or 0))[0]
+        as_doc = bool(pref(chat, 'doc', False))
+        edit(chat, mid, tr(chat, 'بجيب %s تلقائيًا حسب إعداداتك (تقدر تغيّرها من /settings) ...' % pick['label'],
+                           'Fetching %s automatically per your settings (change it in /settings) ...' % pick['label']))
+        safe_submit(run_job, chat, mid, jid, pick['key'], as_doc)
+        return
     lines = [title] + ([' · '.join(info)] if info else []) + ['', f'اختار الجودة (حد تليجرام للبوتات {LIMIT_TXT}):']
     rows = []
-    fit = [o for o in opts if o['kind'] == 'video' and (not o['size'] or o['size'] <= LIMIT)]
     if fit:
         best = fit[-1] if all(o['size'] for o in fit) else fit[len(fit) - 1]
         rows.append([{'text': f'⚡ أفضل جودة تناسب تليجرام ({best["label"]})', 'callback_data': f'd|{jid}|{best["key"]}'}])
@@ -671,6 +878,29 @@ def handle_link(chat, url):
             JOBS.pop(k, None)
 
 
+BROADCAST = {}
+
+
+def broadcast_run(chat, msg):
+    if not is_owner(chat) or not msg:
+        return
+    users = list(gstats().get('users') or [])
+    sent = 0
+    failed = 0
+    for u in users:
+        try:
+            r = send(int(u), msg)
+            if r.get('ok'):
+                sent += 1
+            else:
+                failed += 1
+        except Exception:
+            failed += 1
+        time.sleep(0.05)
+    log('broadcast', sent, failed)
+    send(chat, f'تم الإرسال: {sent} وصلت، {failed} فشلت.')
+
+
 def safe_submit(fn, chat, *a):
     def run():
         try:
@@ -686,7 +916,7 @@ def safe_submit(fn, chat, *a):
 
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
-           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · حالة البوت: /status\nتحميل تطبيق تنزيل (آخر نسخة): /app')
+           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nتحميل تطبيق تنزيل (آخر نسخة): /app')
 APP_KB = {'inline_keyboard': [
     [{'text': '📥 حمّل تطبيق تنزيل', 'callback_data': 'g|app'}],
     [{'text': '🎧 احذف الموسيقى', 'callback_data': 'g|music'}],
@@ -696,7 +926,7 @@ APP_KB = {'inline_keyboard': [
 DEV_TXT = '👤 المطوّر\n\nالمصري Goo\nالمطوّر وصاحب المشروع\n\nمطوّر مصري بيحب التكنولوجيا والذكاء الاصطناعي، وصاحب مشروع «تنزيل». شغله كله على تطبيقات بسيطة وقوية تسهّل حياة الناس، وتجمع بين فكرة جديدة وسهولة في الاستخدام.\n\nصلِّ على النبي يا صاحبي 💚'
 DEV_KB = {'inline_keyboard': [[{'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}, {'text': '✈️ تليجرام', 'url': 'https://t.me/Gx_o5'}]]}
 START_TXT = ('ابعتلي أي رابط فيديو وأنا أجيبهولك 🎬\n\n🎵 تيك توك  ·  📸 إنستجرام  ·  📘 فيسبوك  ·  X إكس\n'
-             '▶️ يوتيوب: بضغطة واحدة يفتح في التطبيق\n\nوالباقي من الأزرار اللي تحت 👇\n\n🌐 الموقع: eslamahmedyosef12-cyber.github.io/Gooo/site\nالمطوّر: المصري Goo · /dev')
+             '▶️ يوتيوب: بضغطة واحدة يفتح في التطبيق\n\nوالباقي من الأزرار اللي تحت 👇\n\n🌐 الموقع: eslamahmedyosef12-cyber.github.io/Gooo/site\nالمطوّر: المصري Goo · /dev\n\n⚙️ /settings للجودة واللغة · ⭐️ /saved محفوظاتك · 📊 /mystats إحصائياتك')
 
 
 def send_to_app(chat, jid):
@@ -983,6 +1213,64 @@ def handle(u):
         if len(parts) == 2 and parts[0] == 'g' and parts[1] == 'app':
             safe_submit(send_app, q['message']['chat']['id'])
             return
+        if len(parts) == 3 and parts[0] == 's' and parts[1] == 'q':
+            set_pref(q['message']['chat']['id'], 'q', parts[2])
+            c = q['message']['chat']['id']
+            txt, kb = settings_view(c)
+            api('editMessageText', {'chat_id': c, 'message_id': q['message']['message_id'], 'text': txt, 'reply_markup': kb})
+            return
+        if len(parts) == 3 and parts[0] == 's' and parts[1] == 'doc':
+            c = q['message']['chat']['id']
+            set_pref(c, 'doc', parts[2] == '1')
+            txt, kb = settings_view(c)
+            api('editMessageText', {'chat_id': c, 'message_id': q['message']['message_id'], 'text': txt, 'reply_markup': kb})
+            return
+        if len(parts) == 3 and parts[0] == 's' and parts[1] == 'lang':
+            c = q['message']['chat']['id']
+            set_pref(c, 'lang', parts[2])
+            txt, kb = settings_view(c)
+            api('editMessageText', {'chat_id': c, 'message_id': q['message']['message_id'], 'text': txt, 'reply_markup': kb})
+            return
+        if len(parts) == 2 and parts[0] == 'h':
+            c = q['message']['chat']['id']
+            try:
+                page = int(parts[1])
+            except Exception:
+                page = 0
+            txt, kb = hist_page(c, page)
+            api('editMessageText', {'chat_id': c, 'message_id': q['message']['message_id'], 'text': txt, 'reply_markup': kb})
+            return
+        if len(parts) == 2 and parts[0] == 'r':
+            c = q['message']['chat']['id']
+            u2 = REQ.get(parts[1])
+            if not u2:
+                send(c, tr(c, 'الطلب ده قديم، ابعت الرابط تاني.', 'That request expired, send the link again.'))
+                return
+            send(c, tr(c, 'بجيب الرابط تاني ...', 'Fetching that link again ...'))
+            safe_submit(handle_link, c, u2)
+            return
+        if len(parts) == 2 and parts[0] == 'v':
+            c = q['message']['chat']['id']
+            h = HIST.get(str(c)) or []
+            if parts[1] == 'save' and h:
+                d = st(c)
+                sv = d.setdefault('saved', [])
+                last = h[-1]
+                if all(x.get('u') != last['u'] for x in sv):
+                    sv.append({'t': last['t'][:60], 'u': last['u']})
+                    del sv[:-20]
+                    save_state()
+                send(c, tr(c, 'تم الحفظ في محفوظاتك ⭐️ (/saved)', 'Saved to your bookmarks ⭐️ (/saved)'))
+            return
+        if len(parts) == 3 and parts[0] == 'x' and parts[1] == 'bcast':
+            c = q['message']['chat']['id']
+            if not is_owner(c):
+                return
+            if parts[2] != 'yes':
+                send(c, 'اتلغى الإرسال.')
+                return
+            safe_submit(broadcast_run, c, BROADCAST.get(c) or '')
+            return
         if len(parts) == 2 and parts[0] == 'a':
             send_to_app(q['message']['chat']['id'], parts[1])
             return
@@ -1054,8 +1342,8 @@ def handle(u):
         safe_submit(send_app, chat)
         return
     if text.startswith('/history'):
-        h = HIST.get(str(chat)) or []
-        send(chat, ('آخر ما نزّلته:\n\n' + '\n\n'.join(f'{i + 1}. {x["t"]}\n{x["u"]}' for i, x in enumerate(reversed(h)))) if h else 'لسه ما نزّلتش حاجة. ابعتلي رابط.')
+        txt, kb = hist_page(chat, 0)
+        send(chat, txt, kb)
         return
     if text.startswith('/status'):
         up = int(time.time() - START)
@@ -1063,8 +1351,8 @@ def handle(u):
         send(chat, f'البوت شغال ✅\nمنذ آخر إعادة تشغيل: {up // 3600} ساعة و{up % 3600 // 60} دقيقة\nنسخة المحرك: {v}\nالتنزيلات الجارية: {len(BUSY)}\nملحوظة: السيرفر المجاني بيعمل إعادة تشغيل أحيانًا، لو ماردش ابعت الرابط تاني بعد دقيقة.')
         return
     if text.startswith('/stats'):
-        st = STATS.get(str(chat)) or {'ok': 0, 'fail': 0}
-        send(chat, f'إحصائياتك في البوت:\nنجح: {st["ok"]}\nفشل: {st["fail"]}\nآخر تنزيلات: /history')
+        stx = STATS.get(str(chat)) or {'ok': 0, 'fail': 0}
+        send(chat, f'إحصائياتك في البوت:\nنجح: {stx["ok"]}\nفشل: {stx["fail"]}\nآخر تنزيلات: /history')
         return
     if text.startswith('/link') and group:
         send(chat, 'الربط بالتطبيق بيتم في المحادثة الخاصة مع البوت بس.')
@@ -1087,6 +1375,60 @@ def handle(u):
             send(chat, 'تم فك الربط وحذف أي روابط معلّقة.' if n else 'مفيش ربط حالي.')
         except RuntimeError:
             send(chat, 'مقدرتش أوصل للخدمة دلوقتي، جرّب بعد شوية.')
+        return
+    if text.startswith('/settings'):
+        txt, kb = settings_view(chat)
+        send(chat, txt, kb)
+        return
+    if text.startswith('/saved'):
+        d = st(chat)
+        sv = list(reversed(d.get('saved') or []))
+        if not sv:
+            send(chat, tr(chat, 'مفيش محفوظات لسه. بعد أي تنزيل ابعت /save عشان تحفظه ⭐️',
+                          'No bookmarks yet. Send /save after a download ⭐️'))
+            return
+        rows = [[{'text': f'🔁 {x["t"][:32]}', 'callback_data': 'r|' + ref(x['u'])}] for x in sv[:10]]
+        send(chat, tr(chat, '⭐️ محفوظاتك (اضغط عشان تنزّله تاني):', '⭐️ Your bookmarks (tap to download again):'), {'inline_keyboard': rows})
+        return
+    if text.startswith('/save'):
+        h = HIST.get(str(chat)) or []
+        if not h:
+            send(chat, tr(chat, 'لسه ما نزّلتش حاجة تحفظها.', 'Nothing downloaded yet to save.'))
+            return
+        d = st(chat)
+        sv = d.setdefault('saved', [])
+        last = h[-1]
+        if all(x.get('u') != last['u'] for x in sv):
+            sv.append({'t': last['t'][:60], 'u': last['u']})
+            del sv[:-20]
+            save_state()
+            send(chat, tr(chat, 'تم الحفظ ⭐️ /saved تشوفهم', 'Saved ⭐️ see /saved'))
+        else:
+            send(chat, tr(chat, 'ده محفوظ عندك بالفعل ⭐️', 'That one is already saved ⭐️'))
+        return
+    if text.startswith('/mystats'):
+        send(chat, mystats_text(chat))
+        return
+    if text.startswith('/cancel'):
+        CANCEL[chat] = time.time()
+        send(chat, tr(chat, 'تمام، هوقف التنزيل الحالي في أول فرصة ✅', 'Okay, stopping the current download at the next step ✅'))
+        return
+    if text.startswith('/admin'):
+        if not is_owner(chat):
+            send(chat, 'الأمر ده للمالك بس.')
+            return
+        rest = text.split(None, 1)[1].strip() if len(text.split(None, 1)) > 1 else ''
+        if rest.startswith('broadcast'):
+            msg = rest[len('broadcast'):].strip()
+            if not msg:
+                send(chat, 'اكتب: /admin broadcast النص')
+                return
+            BROADCAST[chat] = msg[:1500]
+            users = len(gstats().get('users') or [])
+            send(chat, f'هتبعت الرسالة دي لـ {users} مستخدم:\n\n{msg[:800]}',
+                 {'inline_keyboard': [[{'text': '✅ ابعتها', 'callback_data': 'x|bcast|yes'}, {'text': '❌ إلغاء', 'callback_data': 'x|bcast|no'}]]})
+            return
+        send(chat, admin_text())
         return
     if text.startswith('/') and not URL_RE.search(text):
         guess = near_command(text)
@@ -1238,7 +1580,7 @@ def main():
     else:
         threading.Thread(target=heartbeat, daemon=True).start()
         threading.Thread(target=web_worker, daemon=True).start()
-    api('setMyCommands', {'commands': [{'command': 'start', 'description': 'القائمة'}, {'command': 'app', 'description': 'حمّل تطبيق تنزيل'},
+    api('setMyCommands', {'commands': [{'command': 'start', 'description': 'القائمة'}, {'command': 'app', 'description': 'حمّل تطبيق تنزيل'}, {'command': 'settings', 'description': 'الإعدادات والجودة واللغة'}, {'command': 'saved', 'description': 'المحفوظات'}, {'command': 'mystats', 'description': 'إحصائياتي'}, {'command': 'cancel', 'description': 'إلغاء التنزيل الحالي'},
         {'command': 'history', 'description': 'تنزيلاتي'}, {'command': 'dev', 'description': 'المطوّر'}, {'command': 'link', 'description': 'ربط التطبيق'}, {'command': 'help', 'description': 'مساعدة'}]})
     me = api('getMe')
     log('bot', (me.get('result') or {}).get('username'))
