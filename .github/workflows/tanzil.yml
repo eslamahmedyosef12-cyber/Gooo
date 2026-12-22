@@ -70,6 +70,7 @@ jobs:
       - name: run bot
         env:
           TOKEN_FILE: /home/sandbox/.vault/t/token
+          OWNER_ID: '7664967160'
           RUN: ${{ inputs.run_seconds || 19800 }}
         run: |
           set -u
