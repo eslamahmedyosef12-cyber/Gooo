@@ -542,7 +542,26 @@ def saved_items_kb(chat, folder=None):
     sv = list(reversed(saved_of(chat)))
     if folder:
         sv = [x for x in sv if (x.get('g') or 'عام') == folder]
-    return [[{'text': f'🔁 {x["t"][:32]}', 'callback_data': 'r|' + ref(x['u'])}] for x in sv[:12]]
+    sv = [x for x in sv if x.get('p')] + [x for x in sv if not x.get('p')]
+    return [[{'text': ('📌 ' if x.get('p') else '🔁 ') + x['t'][:32], 'callback_data': 'r|' + ref(x['u'])}] for x in sv[:12]]
+
+
+BADGES = ((10, '🎬 محترف تنزيل'), (50, '🚀 ملك التنزيل'), (200, '👑 أسطورة تنزيل'))
+
+
+def badges_of(chat):
+    ok = int(st(chat).get('ok') or 0)
+    return [b for n, b in BADGES if ok >= n]
+
+
+def check_badge(chat):
+    ok = int(st(chat).get('ok') or 0)
+    got = st(chat).setdefault('badges', [])
+    for n, b in BADGES:
+        if ok >= n and b not in got:
+            got.append(b)
+            send(chat, f'🏅 شارة جديدة: {b}\nوصلت لـ {ok} تنزيل ناجح. صلِّ على النبي 💚')
+    save_state()
 
 
 def saved_view(chat):
@@ -747,7 +766,7 @@ def mystats_text(chat):
     return tr(chat,
               f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n'
               f'🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}\n📦 استهلكت النهاردة: {used // (1024 * 1024)} ميجا من {cap}\n'
-              f'🗓 آخر 7 أيام: {week} ({wtot} تنزيل)',
+              f'🗓 آخر 7 أيام: {week} ({wtot} تنزيل)\n🏅 شاراتك: {" · ".join(badges_of(chat)) if badges_of(chat) else "لسه بدري، كمّل تنزيل"}',
               f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n'
               f'🎯 Left today: {"unlimited" if is_owner(chat) else left}\n📦 Used today: {used // (1024 * 1024)} MB of {cap}')
 
@@ -777,6 +796,7 @@ def admin_text():
             '/admin errors — آخر الأخطاء\n'
             '/admin top — أكثر المستخدمين تنزيلًا\n'
             '/admin log — آخر الأحداث\n'
+            '/admin find ID — تفاصيل مستخدم\n'
             '/admin broadcast نص — رسالة للكل (بتأكيد)')
 
 
@@ -1083,6 +1103,7 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             h.append({'t': job['title'][:60], 'u': job['url'], 's': int(size), 'q': lab, 'd': _day()})
             del h[:-10]
             mb_add(chat, size)
+            check_badge(chat)
             save_state()
         else:
             edit(chat, mid, 'تعذر رفع الملف إلى تليجرام. جرّب جودة أقل.')
@@ -1372,6 +1393,20 @@ def safe_submit(fn, chat, *a):
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
            f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nدفعة روابط: /batch رابط رابط · تفاصيل آخر تنزيل: /last · إعادة تسمية: /rename الاسم\nتحميل تطبيق تنزيل (آخر نسخة): /app')
+HELP_TXT = ('📖 دليل تنزيل بوت\n\n'
+            '🎬 التنزيل\n'
+            '• ابعت أي رابط: تيك توك، إنستجرام، فيسبوك، إكس\n'
+            '• /batch رابط رابط — لحد 5 روابط مرة واحدة\n'
+            '• /mp3 · /gif · /trim · /compress · /sub — معالجة وتحويل\n'
+            '• /cancel أو /cancel all — إيقاف\n\n'
+            '⭐️ التنظيم\n'
+            '• /save اسم-مجلد · /saved · /find كلمة · /pin تثبيت\n'
+            '• /last · /rename · /export · /clear\n\n'
+            '⚙️ الحساب\n'
+            '• /settings الجودة واللغة وطريقة الإرسال\n'
+            '• /mystats إحصائياتك وشاراتك · /status حالة البوت · /queue الطابور\n'
+            '• /report مشكلة للمطوّر · /app تحميل التطبيق · /link ربط التطبيق\n\n'
+            'المطوّر: المصري Goo · /dev')
 APP_KB = {'inline_keyboard': [
     [{'text': '📥 حمّل تطبيق تنزيل', 'callback_data': 'g|app'}],
     [{'text': '🎧 احذف الموسيقى', 'callback_data': 'g|music'}],
@@ -1623,7 +1658,7 @@ def vid_publish_msg(chat, m):
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
         '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
-        '/batch', '/last', '/rename', '/clear', '/report')
+        '/batch', '/last', '/rename', '/clear', '/report', '/again', '/pin', '/unpin')
 
 
 def near_command(text):
@@ -1809,7 +1844,10 @@ def handle(u):
     if text.startswith('/start') or text.startswith('/help'):
         u = None if group else get_user(chat)
         if text.startswith('/help'):
-            send(chat, WELCOME, APP_KB)
+            send(chat, HELP_TXT, {'inline_keyboard': [
+                [{'text': '⚙️ إعداداتي', 'callback_data': 'g|help'}, {'text': '📜 تنزيلاتي', 'callback_data': 'g|hist'}],
+                [{'text': '📊 إحصائياتي', 'callback_data': 'g|stats'}, {'text': '📥 حمّل التطبيق', 'callback_data': 'g|app'}],
+                [{'text': '👤 المطوّر', 'callback_data': 'g|dev'}, {'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}]]})
         elif group:
             send(chat, 'صلِّ على النبي 💚\n\n' + START_TXT, APP_KB)
         elif u and u.get('name'):
@@ -1943,6 +1981,25 @@ def handle(u):
                 pass
         send(chat, tr(chat, 'وصلت للمطوّر ✅ هنشوفها في أقرب وقت.', 'Sent to the developer ✅'))
         return
+    if text.startswith('/again'):
+        h = HIST.get(str(chat)) or []
+        if not h:
+            send(chat, tr(chat, 'لسه ما نزّلتش حاجة أعيدها.', 'Nothing downloaded yet to repeat.'))
+            return
+        send(chat, tr(chat, f'بجيب آخر حاجة تاني: {h[-1]["t"][:40]}', f'Fetching your last one again: {h[-1]["t"][:40]}'))
+        safe_submit(quick_job, chat, h[-1]['u'], 'auto')
+        return
+    if text.startswith('/pin') or text.startswith('/unpin'):
+        sv = saved_of(chat)
+        if not sv:
+            send(chat, tr(chat, 'مفيش محفوظات تثبتها. احفظ الأول بـ /save', 'No bookmarks to pin. Save one with /save first.'))
+            return
+        on = text.startswith('/pin')
+        sv[-1]['p'] = on
+        save_state()
+        send(chat, tr(chat, ('📌 اتثبت في أول المحفوظات ✅' if on else 'اتشال التثبيت ✅'),
+                      ('📌 Pinned to the top of your bookmarks ✅' if on else 'Unpinned ✅')))
+        return
     if text.startswith('/clear'):
         HIST[str(chat)] = []
         save_state()
@@ -2055,6 +2112,26 @@ def handle(u):
         if rest.startswith('top'):
             send(chat, admin_top_text())
             return
+        if rest.startswith('find '):
+            tid = rest.split(None, 1)[1].strip()
+            if not re.fullmatch(r'-?\d{1,20}', tid):
+                send(chat, 'اكتب: /admin find ID')
+                return
+            d = STATS.get(tid) or {}
+            if not d:
+                send(chat, f'مفيش بيانات للمستخدم {tid}.')
+                return
+            nm = ''
+            try:
+                nm = uname(int(tid)) or ''
+            except Exception:
+                nm = ''
+            send(chat, f'🔎 المستخدم {tid} {nm}\n'
+                       f'✅ {int(d.get("ok") or 0)} · ⚠️ {int(d.get("fail") or 0)}\n'
+                       f'📦 النهاردة: {int(d.get("mb") or 0) // (1024 * 1024)} ميجا · نزل {int(d.get("n") or 0)} مرة\n'
+                       f'⭐️ محفوظات: {len(d.get("saved") or [])} · ⚡ كاش: {len(d.get("fc") or {})}\n'
+                       f'🚫 محظور: {"نعم" if d.get("ban") else "لا"} · 🎯 حد مخصص: {d.get("lim") or "الافتراضي"}')
+            return
         if rest.startswith('log'):
             send(chat, admin_log_text())
             return
@@ -2086,7 +2163,7 @@ def handle(u):
         if guess:
             send(chat, f'قصدك {guess}؟ ابعت {guess} وهتلاقي اللي محتاجه.')
         elif not group:
-            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /last /status /stats /mystats /saved /settings /find /export /queue /batch /rename /cancel /mp3 /gif /trim /compress /sub /report /link /help')
+            send(chat, 'الأمر ده مش معروف. /help فيه كل الأوامر مرتّبة.')
         return
     if chat in PENDING and not group and text and not text.startswith('/') and not URL_RE.search(text):
         nm = ' '.join(text.split())[:30]
