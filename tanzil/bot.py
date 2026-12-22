@@ -813,7 +813,7 @@ def human_err(e):
 
 def probe(url):
     c = PCACHE.get(url)
-    if c and time.time() - c[0] < 600:
+    if c and time.time() - c[0] < 1800:
         return c[1], c[2]
     t, o = _probe(url)
     PCACHE[url] = (time.time(), t, o)
@@ -1038,6 +1038,7 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
     BUSY.add(chat)
     d = os.path.join(WORK, uuid.uuid4().hex)
     os.makedirs(d)
+    t0 = time.time()
     try:
         edit(chat, mid, f'جارٍ التنزيل: {o["label"]} ...')
         last = [0.0]
@@ -1091,7 +1092,8 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
             STATS.setdefault(str(chat), {'ok': 0, 'fail': 0})['ok'] += 1
             met(True, chat, job['url'])
             quota_take(chat)
-            edit(chat, mid, (('تم يا ' + uname(chat) + ' ✅ صلِّ على النبي') if uname(chat) else 'تم ✅ صلِّ على النبي'), done_kb(job['url']))
+            took = int(time.time() - t0)
+            edit(chat, mid, (('تم يا ' + uname(chat)) if uname(chat) else 'تم') + f' ✅ في {took} ثانية · {mb(size)} · صلِّ على النبي', done_kb(job['url']))
             pk = st(chat).setdefault('pick', {})
             lab = str(o.get('label') or '')
             if lab:
@@ -1122,6 +1124,11 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
                                    'That file is too big for Telegram, trying %s ...' % alt['label']))
                 safe_submit(run_job, chat, mid, jid, alt['key'], as_doc)
                 return
+        why = ''
+        try:
+            why = str(e)
+        except Exception:
+            why = ''
         m = {'toobig': f'الملف أكبر من حد تليجرام للبوتات ({LIMIT_TXT}). اختار جودة أقل، أو دوس زرار أرسل للتطبيق وانزّله من التطبيق مباشرة.',
              'mbquota': f'وصلت لحد الحجم اليومي ({QUOTA_MB} ميجا). الحد بيتجدد بكرة، وتقدر تكمل من التطبيق.'}.get(str(e), 'تعذر تنزيل الفيديو. جرّب جودة أخرى أو رابطًا آخر.')
         edit(chat, mid, m)
@@ -2306,6 +2313,29 @@ def web_worker():
 STANDBY = os.environ.get('STANDBY') == '1'   # backup instance (GitHub Actions): polls only while the primary heartbeat is stale
 
 
+def janitor():
+    while True:
+        time.sleep(600)
+        try:
+            now = time.time()
+            for jid in [k for k, v in JOBS.items() if now - float((v or {}).get('t') or 0) > 3600]:
+                JOBS.pop(jid, None)
+            for u in [k for k, v in PCACHE.items() if now - (v or (0,))[0] > 1800]:
+                PCACHE.pop(u, None)
+            for c in [k for k, v in RATE.items() if not v or now - v[-1] > 300]:
+                RATE.pop(c, None)
+            for c in [k for k, v in CANCEL.items() if now - float(v or 0) > 3600]:
+                CANCEL.pop(c, None)
+            for c in [k for k, v in CANCEL_ALL.items() if now - float(v or 0) > 3600]:
+                CANCEL_ALL.pop(c, None)
+            if len(REQ) > 600:
+                for k in list(REQ)[:300]:
+                    REQ.pop(k, None)
+            log('janitor', len(JOBS), len(PCACHE))
+        except Exception:
+            pass
+
+
 def heartbeat():
     while True:
         try:
@@ -2330,9 +2360,29 @@ def main():
         threading.Thread(target=standby_web, daemon=True).start()
     else:
         threading.Thread(target=heartbeat, daemon=True).start()
+        threading.Thread(target=janitor, daemon=True).start()
         threading.Thread(target=web_worker, daemon=True).start()
-    api('setMyCommands', {'commands': [{'command': 'start', 'description': 'القائمة'}, {'command': 'app', 'description': 'حمّل تطبيق تنزيل'}, {'command': 'settings', 'description': 'الإعدادات والجودة واللغة'}, {'command': 'saved', 'description': 'المحفوظات'}, {'command': 'mystats', 'description': 'إحصائياتي'}, {'command': 'cancel', 'description': 'إلغاء التنزيل الحالي'},
-        {'command': 'history', 'description': 'تنزيلاتي'}, {'command': 'dev', 'description': 'المطوّر'}, {'command': 'link', 'description': 'ربط التطبيق'}, {'command': 'help', 'description': 'مساعدة'}]})
+    api('setMyCommands', {'commands': [
+        {'command': 'start', 'description': 'القائمة الرئيسية'},
+        {'command': 'app', 'description': 'حمّل تطبيق تنزيل'},
+        {'command': 'settings', 'description': 'الإعدادات والجودة واللغة'},
+        {'command': 'saved', 'description': 'المحفوظات والمجلدات'},
+        {'command': 'history', 'description': 'آخر تنزيلاتي'},
+        {'command': 'mystats', 'description': 'إحصائياتي وشاراتي'},
+        {'command': 'mp3', 'description': 'صوت MP3 من رابط'},
+        {'command': 'gif', 'description': 'تحويل مقطع إلى GIF'},
+        {'command': 'trim', 'description': 'قص مقطع من فيديو'},
+        {'command': 'compress', 'description': 'ضغط فيديو لحد تليجرام'},
+        {'command': 'sub', 'description': 'تنزيل الترجمة'},
+        {'command': 'batch', 'description': 'عدة روابط مرة واحدة'},
+        {'command': 'find', 'description': 'بحث في تنزيلاتي'},
+        {'command': 'queue', 'description': 'حالة الطابور'},
+        {'command': 'cancel', 'description': 'إلغاء التنزيل'},
+        {'command': 'links', 'description': 'روابطي الرسمية'},
+        {'command': 'report', 'description': 'بلّغ المطوّر'},
+        {'command': 'status', 'description': 'حالة البوت'},
+        {'command': 'dev', 'description': 'المطوّر'},
+        {'command': 'help', 'description': 'كل الأوامر'}]})
     me = api('getMe')
     log('bot', (me.get('result') or {}).get('username'))
     off = 0
@@ -2352,8 +2402,13 @@ def main():
             continue
         r = api('getUpdates', {'offset': off, 'timeout': 30, 'allowed_updates': ['message', 'callback_query']}, 45)
         if not r.get('ok'):
-            time.sleep(3)
+            fails = globals().get('_fails', 0) + 1
+            globals()['_fails'] = fails
+            if fails in (5, 20, 60):
+                log('poll fail', fails, (r.get('description') or '')[:60])
+            time.sleep(min(30, 3 * min(fails, 10)))
             continue
+        globals()['_fails'] = 0
         for u in r['result']:
             off = u['update_id'] + 1
             if STANDBY and (u.get('message') or {}).get('date', 1e12) < since:
