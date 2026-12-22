@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <rect width="192" height="192" rx="42" fill="#0b1220"/>
+  <circle cx="96" cy="96" r="62" fill="none" stroke="#2dd4bf" stroke-width="6"/>
+  <line x1="26" y1="96" x2="166" y2="96" stroke="#9fb3d1" stroke-width="3" opacity=".6"/>
+  <line x1="96" y1="26" x2="96" y2="166" stroke="#9fb3d1" stroke-width="3" opacity=".6"/>
+  <line x1="96" y1="96" x2="149" y2="53" stroke="#38bdf8" stroke-width="6" stroke-linecap="round"/>
+  <circle cx="149" cy="53" r="9" fill="#f59e0b"/>
+  <text x="96" y="182" font-family="Tahoma,sans-serif" font-size="26" fill="#2dd4bf" text-anchor="middle">جا</text>
+</svg>
