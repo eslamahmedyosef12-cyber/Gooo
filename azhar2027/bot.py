@@ -139,6 +139,7 @@ _cards = {}
 _redo = {}
 _fb = {}
 _note_await = {}
+_date_await = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -1657,7 +1658,8 @@ def subjects_keyboard():
     rows.append([{"text": "🌍 امتحان المنهج كله (٢٠ سؤال)", "callback_data": "bigx"}])
     rows.append([{"text": "🏆 لوحة الشرف", "callback_data": "board"},
                  {"text": "📊 تقدمي", "callback_data": "prog"}])
-    rows.append([{"text": "🎮 مركز التقدم — مستويات وهدف يومي", "callback_data": "hub"}])
+    rows.append([{"text": "🎯 رشّحلي أذاكر إيه", "callback_data": "rec"},
+                 {"text": "🎮 مركز التقدم", "callback_data": "hub"}])
     rows.append([{"text": "🎴 فلاش كاردز", "callback_data": "cards:" + first},
                  {"text": "📕 نوتة الأخطاء", "callback_data": "errors"}])
     rows.append([{"text": "🗓️ عدّاد الامتحان", "callback_data": "count"},
@@ -3347,6 +3349,11 @@ def hub_screen(chat_id, message_id, user_id):
          {"text": "❄️ تجميد الستريك", "callback_data": "frz"}],
         [{"text": "📆 تقرير أسبوعي", "callback_data": "recap"},
          {"text": "🏅 خزنة الشارات", "callback_data": "bgx"}],
+        [{"text": "🎯 رشّحلي أذاكر إيه", "callback_data": "rec"},
+         {"text": "🔬 تشخيصي", "callback_data": "diag"}],
+        [{"text": "🗓️ خطتي الذكية", "callback_data": "splan"},
+         {"text": "📅 تواريخ الامتحانات", "callback_data": "xdates"}],
+        [{"text": "📈 أرقامي", "callback_data": "records"}],
         [{"text": "🤝 تحدي صديق", "callback_data": "chal"},
          {"text": "🏆 متصدري الدعوات", "callback_data": "refs"}],
         [{"text": "📊 تقدمي", "callback_data": "prog"},
@@ -3526,6 +3533,498 @@ def report_challenge(user_id, score, total):
                 else "اعمل انت كمان امتحان المنهج كله واعرف مين أحسن."))
     except Exception:
         pass
+
+
+
+# ------------------------------------------------------- smart study engine 2
+SMART_DEFAULT_MINUTES = 45
+
+
+def exam_dates(record):
+    dates = record.get("exam_dates")
+    if not isinstance(dates, dict):
+        dates = {}
+    return dates
+
+
+def subject_exam_date(record, key):
+    raw = exam_dates(record).get(key)
+    if raw:
+        try:
+            return datetime.date.fromisoformat(str(raw))
+        except Exception:
+            pass
+    return exam_date()
+
+
+def days_to_exam(record, key):
+    date = subject_exam_date(record, key)
+    if not date:
+        return None
+    return (date - datetime.datetime.now(TZ).date()).days
+
+
+def subject_accuracy(record, key):
+    """متوسط درجات الطالب في دروس المادة (٪) أو None لو ماامتحنش."""
+    lessons = record.get("lessons") or {}
+    rows = [entry for entry in lessons.values()
+            if isinstance(entry, dict) and entry.get("subject") == key and entry.get("best")]
+    if not rows:
+        return None
+    total = sum(int(entry.get("total") or 10) for entry in rows)
+    got = sum(int(entry.get("best") or 0) for entry in rows)
+    return int(round(got * 100.0 / max(total, 1)))
+
+
+def section_progress(record, section):
+    done = sum(1 for item in section["items"] if lib_item_done(record, item))
+    return done, max(section["nf"] or len(section["items"]), 1)
+
+
+def item_minutes(item):
+    mins = int(item.get("p") or 0) * 2
+    if item.get("dur"):
+        mins += max(1, int(item["dur"]) // 60)
+    return max(5, min(90, mins or 10))
+
+
+def urgency_score(record, section):
+    """درجة استحقاق المادة للمذاكرة: الامتحان القريب + ضعف النتايج + اللي فاضل."""
+    key = section["k"]
+    left = days_to_exam(record, key)
+    urgency = 0 if left is None else max(0, 30 - left) * 2
+    accuracy = subject_accuracy(record, key)
+    weakness = (100 - accuracy) if accuracy is not None else 55
+    done, total = section_progress(record, section)
+    remaining = (total - done) * 100.0 / total
+    return urgency + weakness * 1.5 + remaining * 0.8, left, accuracy, done, total
+
+
+def recommend_tasks(record, limit=3):
+    ranked = []
+    for section in LIB["sections"]:
+        score, left, accuracy, done, total = urgency_score(record, section)
+        ranked.append((score, section, left, accuracy, done, total))
+    ranked.sort(key=lambda row: -row[0])
+    tasks = []
+    for score, section, left, accuracy, done, total in ranked:
+        if len(tasks) >= limit:
+            break
+        nxt = next((item for item in section["items"] if not lib_item_done(record, item)), None)
+        if not nxt:
+            continue
+        reasons = []
+        if left is not None and left >= 0:
+            reasons.append("فاضل %d يوم للامتحان" % left)
+        if accuracy is not None and accuracy < 75:
+            reasons.append("متوسطك %d%% في المادة" % accuracy)
+        if done == 0:
+            reasons.append("لسه مفتحتش المادة")
+        if not reasons:
+            reasons.append("فاضل %d من %d ملف" % (total - done, total))
+        tasks.append({"section": section, "item": nxt, "why": " · ".join(reasons),
+                      "mins": item_minutes(nxt)})
+    weak = weak_lessons(record, limit=1)
+    if weak:
+        row = weak[0]
+        subject = find_subject(row["subject"])
+        lessons = (subject or {}).get("lessons") or []
+        index = next((i for i, item in enumerate(lessons) if item.get("id") == row["id"]), None)
+        if subject is not None and index is not None and len(tasks) < limit + 1:
+            tasks.append({"lesson": (subject, index), "row": row,
+                          "why": "أضعف نتيجة عندك: %d من %d" % (row["best"], row["total"]),
+                          "mins": 15})
+    return tasks[:limit]
+
+
+def recommend_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    tasks = recommend_tasks(record, limit=3)
+    lines = ["🎯 رشّحلي أذاكر إيه", ""]
+    rows = []
+    if not tasks:
+        lines.append("مفيش حاجة مطلوبة منك دلوقتي — المكتبة كلها خلصتها 👏")
+    for i, task in enumerate(tasks, 1):
+        if "section" in task:
+            section, item = task["section"], task["item"]
+            lines.append("%d) %s — %s" % (i, section["n"], item["t"][:60]))
+            lines.append("   %s · حوالي %d دقيقة" % (task["why"], task["mins"]))
+            index = section["items"].index(item)
+            rows.append([{"text": "%d) افتح: %s" % (i, _clip(item["t"], 45)),
+                          "callback_data": "lbi:%s:%d" % (section["k"], index)}])
+        else:
+            subject, index = task["lesson"]
+            row = task["row"]
+            lines.append("%d) امتحان سريع: %s" % (i, row["title"][:50]))
+            lines.append("   %s · ١٠ أسئلة" % task["why"])
+            rows.append([{"text": "%d) امتحن: %s" % (i, _clip(row["title"], 40)),
+                          "callback_data": "q:%s:%d" % (subject["id"], index)}])
+    total_mins = sum(task["mins"] for task in tasks)
+    if tasks:
+        lines += ["", "الوقت المتوقع: حوالي %d دقيقة." % total_mins]
+    rows.append([{"text": "🔬 تشخيصي", "callback_data": "diag"},
+                 {"text": "🗓️ خطتي الذكية", "callback_data": "splan"}])
+    rows.append([{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def diagnosis_text(record):
+    lines = ["🔬 تشخيص مستواك", ""]
+    rows = []
+    for section in LIB["sections"]:
+        done, total = section_progress(record, section)
+        accuracy = subject_accuracy(record, section["k"])
+        left = days_to_exam(record, section["k"])
+        if not done and accuracy is None and left is None:
+            continue
+        bits = ["%d/%d ملف" % (done, total)]
+        if accuracy is not None:
+            bits.append("متوسط %d%%" % accuracy)
+        if left is not None:
+            bits.append("فاضل %d يوم" % left if left >= 0 else "الامتحان عدّى")
+        verdict = "ممتاز" if (accuracy or 0) >= 85 else (
+            "محتاج مراجعة" if accuracy is not None else "لسه ماامتحنتش")
+        lines.append("%s %s — %s (%s)" % (section["emoji"], section["n"],
+                                           " · ".join(bits), verdict))
+        rows.append([{"text": "📊 " + _clip(section["n"], 28),
+                      "callback_data": "sd:" + section["k"]}])
+    weak = weak_lessons(record, limit=3)
+    if weak:
+        lines += ["", "أضعف ٣ دروس:"]
+        for row in weak:
+            lines.append("• %s — %d/%d" % (row["title"][:45], row["best"], row["total"]))
+    kinds = record.get("kinds") or {}
+    if kinds:
+        names = {"mcq": "اختيار من متعدد", "tf": "صح/غلط", "fill": "أكمل", "match": "توصيل"}
+        top = sorted(((int(v), k) for k, v in kinds.items()), reverse=True)[:2]
+        lines += ["", "أكتر أنواع أسئلة بتغلط فيها:"]
+        for count, kind in top:
+            lines.append("• %s — %d غلطة" % (names.get(kind, kind), count))
+    if len(lines) == 2:
+        lines.append("لسه مفيش بيانات كفاية — ابدأ بملف أو امتحان وأنا هحللك.")
+    rows.append([{"text": "🎯 رشّحلي", "callback_data": "rec"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def plan_minutes(record):
+    return max(10, min(240, int(record.get("minutes") or SMART_DEFAULT_MINUTES)))
+
+
+def build_smart_plan(record):
+    """خطة ٧ أيام من تواريخ الامتحانات + الملفات الفاضلة + الوقت المتاح يوميًا."""
+    budget = plan_minutes(record)
+    pool = []
+    for section in LIB["sections"]:
+        score, left, accuracy, done, total = urgency_score(record, section)
+        for item in section["items"]:
+            if lib_item_done(record, item):
+                continue
+            pool.append((score, section, item))
+    pool.sort(key=lambda row: -row[0])
+    days = []
+    today = datetime.datetime.now(TZ).date()
+    cursor = 0
+    for offset in range(7):
+        day = today + datetime.timedelta(days=offset)
+        items, used, per_subject = [], 0, {}
+        while cursor < len(pool) and used < budget:
+            score, section, item = pool[cursor]
+            mins = item_minutes(item)
+            if per_subject.get(section["k"], 0) >= 2:
+                cursor += 1
+                continue
+            if items and used + mins > budget + 15:
+                break
+            items.append({"day": day.isoformat(), "key": section["k"], "name": section["n"],
+                          "index": section["items"].index(item), "title": item["t"],
+                          "mins": mins, "done": False})
+            per_subject[section["k"]] = per_subject.get(section["k"], 0) + 1
+            used += mins
+            cursor += 1
+        if items:
+            days.append({"date": day.isoformat(), "items": items, "mins": used})
+    record["plan2"] = {"built": today_str(), "budget": budget, "days": days}
+    save_progress()
+    return record["plan2"]
+
+
+def plan_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    plan = record.get("plan2")
+    if not isinstance(plan, dict) or plan.get("built") != today_str() or not plan.get("days"):
+        plan = build_smart_plan(record)
+    lines = ["🗓️ خطتي الذكية", "",
+             "الوقت المتاح يوميًا: %d دقيقة." % plan_minutes(record), ""]
+    rows = []
+    today = today_str()
+    for day in plan.get("days", [])[:7]:
+        try:
+            date = datetime.date.fromisoformat(day["date"])
+            label = "%s %d/%d" % (AR_DAYS[date.weekday()], date.day, date.month)
+        except Exception:
+            label = day["date"]
+        lines.append("%s — %d دقيقة" % (label, day["mins"]))
+        for item in day["items"]:
+            lines.append("  • %s — %s (%d د)" % (item["name"], item["title"][:40], item["mins"]))
+            if day["date"] == today:
+                rows.append([{"text": "▶️ " + _clip(item["title"], 45),
+                              "callback_data": "lbi:%s:%d" % (item["key"], item["index"])}])
+    if not rows:
+        lines.append("")
+        lines.append("مفيش مهام النهاردة — كمّل من خطة بكرة أو رشحلي.")
+    rows.append([{"text": "🔄 اعمل خطة جديدة", "callback_data": "splannew"},
+                 {"text": "⏱️ عدّل وقتي", "callback_data": "splanmin"}])
+    rows.append([{"text": "🎯 رشّحلي", "callback_data": "rec"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def minutes_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    lines = ["⏱️ وقتك اليومي", "",
+             "بتحسب الخطة على %d دقيقة مذاكرة في اليوم." % plan_minutes(record),
+             "اختار الأنسب ليك:"]
+    rows = [[{"text": "٣٠ دقيقة", "callback_data": "smin:30"},
+             {"text": "٤٥ دقيقة", "callback_data": "smin:45"}],
+            [{"text": "٦٠ دقيقة", "callback_data": "smin:60"},
+             {"text": "٩٠ دقيقة", "callback_data": "smin:90"}],
+            [{"text": "١٢٠ دقيقة", "callback_data": "smin:120"}],
+            [{"text": "🗓️ خطتي الذكية", "callback_data": "splan"},
+             {"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def exam_dates_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    dates = exam_dates(record)
+    lines = ["📅 تواريخ امتحاناتك", ""]
+    if not dates:
+        lines.append("لسه مفيش تواريخ. حدد تاريخ كل مادة وأنا أبني الخطة على أساسه.")
+    rows = []
+    for section in LIB["sections"][:12]:
+        raw = dates.get(section["k"])
+        lines.append("%s %s — %s" % (section["emoji"], section["n"],
+                                     raw or "مش محدد"))
+        rows.append([{"text": "%s: %s" % (_clip(section["n"], 22), raw or "حدد"),
+                      "callback_data": "xdate:" + section["k"]}])
+    rows.append([{"text": "🗓️ خطتي الذكية", "callback_data": "splan"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def records_text(record):
+    days = record.get("days") if isinstance(record.get("days"), dict) else {}
+    total_minutes = sum(int((b or {}).get("mins") or 0) for b in days.values())
+    best_day = max(((int((b or {}).get("xp") or 0), d) for d, b in days.items()),
+                   default=(0, ""))
+    lessons = record.get("lessons") or {}
+    done = sum(1 for entry in lessons.values() if entry.get("done"))
+    best_score = 0
+    best_title = ""
+    for entry in lessons.values():
+        if int(entry.get("best") or 0) > best_score:
+            best_score = int(entry.get("best") or 0)
+            best_title = entry.get("title") or ""
+    subj_minutes = record.get("subj_minutes") or {}
+    top_subject = ""
+    if subj_minutes:
+        key, mins = max(subj_minutes.items(), key=lambda pair: int(pair[1] or 0))
+        section = find_section(key)
+        top_subject = "%s — %d دقيقة" % ((section or {}).get("n", key), int(mins))
+    lines = ["📈 أرقامي", "",
+             level_line(record),
+             "🔥 أطول ستريك: %d يوم · الحالي: %d" % (int(record.get("best_streak") or 0),
+                                                     int(record.get("streak") or 0)),
+             "📚 ملفات خلصتها: %d · 📝 امتحانات: %d" % (done, len(record.get("history") or [])),
+             "⏱️ إجمالي دقايق المذاكرة: %d" % total_minutes,
+             "🏅 أحسن نتيجة درس: %d/%d%s" % (best_score,
+                                              int(next((e.get("total") for e in lessons.values()
+                                                        if int(e.get("best") or 0) == best_score), 10) or 10),
+                                              (" — " + best_title[:35]) if best_title else "")]
+    if best_day[0]:
+        lines.append("⭐ أحسن يوم: %s (%d XP)" % (best_day[1], best_day[0]))
+    if top_subject:
+        lines.append("📘 أكتر مادة بتذاكرها: %s" % top_subject)
+    lines.append("🤝 أصحاب جابهم: %d" % int(record.get("invited") or 0))
+    return "\n".join(lines)
+
+
+INTENT_MAP = [
+    (("ذاكر", "رشح", "مذاكره"), "rec"),
+    (("ضعف", "ضعيف", "تشخيص", "مستوا"), "diag"),
+    (("خطه", "خطتي", "جدول", "نظم"), "splan"),
+    (("امتي", "باقي", "عداد"), "count"),
+    (("ارقام", "ريكورد"), "records"),
+    (("تقدمي", "نتايجي"), "prog"),
+    (("كمل", "اكمل", "فين وقفت"), "resume"),
+    (("تواريخ", "تاريخ الامتحان"), "xdates"),
+]
+
+
+def route_text(text):
+    """يفهم كلام الطالب العادي ويوديه للشاشة المناسبة."""
+    low = norm(text or "")
+    if not low:
+        return None
+    for words, target in INTENT_MAP:
+        if any(norm(word) in low for word in words):
+            return INTENT_ROUTES.get(target)
+    return None
+
+
+def _open_screen(data):
+    def handler(chat_id, user_id):
+        handle_callback({"id": "route", "data": data,
+                         "message": {"chat": {"id": chat_id}, "message_id": None},
+                         "from": {"id": user_id}})
+    return handler
+
+
+INTENT_ROUTES = {key: _open_screen(key) for key in
+                 ("rec", "diag", "splan", "count", "records", "prog", "resume", "xdates")}
+
+def _recommend_body(user_id):
+    record = user_record(user_id)
+    tasks = recommend_tasks(record, limit=3)
+    lines = ["🎯 رشّحلي أذاكر إيه", ""]
+    rows = []
+    for i, task in enumerate(tasks, 1):
+        if "section" in task:
+            section, item = task["section"], task["item"]
+            lines.append("%d) %s — %s" % (i, section["n"], item["t"][:60]))
+            lines.append("   %s · حوالي %d دقيقة" % (task["why"], task["mins"]))
+            index = section["items"].index(item)
+            rows.append([{"text": "%d) افتح: %s" % (i, _clip(item["t"], 45)),
+                          "callback_data": "lbi:%s:%d" % (section["k"], index)}])
+        else:
+            subject, index = task["lesson"]
+            row = task["row"]
+            lines.append("%d) امتحان سريع: %s" % (i, row["title"][:50]))
+            lines.append("   %s" % task["why"])
+            rows.append([{"text": "%d) امتحن: %s" % (i, _clip(row["title"], 40)),
+                          "callback_data": "q:%s:%d" % (subject["id"], index)}])
+    if not tasks:
+        lines.append("مفيش حاجة مطلوبة — خلصت المكتبة كلها 👏")
+    rows.append([{"text": "🔬 تشخيصي", "callback_data": "diag"},
+                 {"text": "🗓️ خطتي الذكية", "callback_data": "splan"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def _plan_body(user_id):
+    record = user_record(user_id)
+    plan = record.get("plan2")
+    if not isinstance(plan, dict) or plan.get("built") != today_str() or not plan.get("days"):
+        plan = build_smart_plan(record)
+    lines = ["🗓️ خطتي الذكية", "", "الوقت المتاح يوميًا: %d دقيقة." % plan_minutes(record), ""]
+    rows = []
+    today = today_str()
+    for day in plan.get("days", [])[:7]:
+        try:
+            date = datetime.date.fromisoformat(day["date"])
+            label = "%s %d/%d" % (AR_DAYS[date.weekday()], date.day, date.month)
+        except Exception:
+            label = day["date"]
+        lines.append("%s — %d دقيقة" % (label, day["mins"]))
+        for item in day["items"]:
+            lines.append("  • %s — %s (%d د)" % (item["name"], item["title"][:40], item["mins"]))
+            if day["date"] == today:
+                rows.append([{"text": "▶️ " + _clip(item["title"], 45),
+                              "callback_data": "lbi:%s:%d" % (item["key"], item["index"])}])
+    if not rows:
+        lines.append("")
+        lines.append("مفيش مهام النهاردة — اعمل خطة جديدة.")
+    rows.append([{"text": "🔄 خطة جديدة", "callback_data": "splannew"},
+                 {"text": "⏱️ عدّل وقتي", "callback_data": "splanmin"}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def _dates_body(user_id):
+    record = user_record(user_id)
+    dates = exam_dates(record)
+    lines = ["📅 تواريخ امتحاناتك", ""]
+    rows = []
+    for section in LIB["sections"][:12]:
+        raw = dates.get(section["k"])
+        lines.append("%s %s — %s" % (section["emoji"], section["n"], raw or "مش محدد"))
+        rows.append([{"text": "%s: %s" % (_clip(section["n"], 22), raw or "حدد"),
+                      "callback_data": "xdate:" + section["k"]}])
+    rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+def parse_date_text(text):
+    raw = (text or "").strip().replace("/", "-").replace(".", "-")
+    raw = raw.translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789"))
+    parts = raw.split("-")
+    try:
+        if len(parts) == 3 and len(parts[0]) == 4:
+            return datetime.date(int(parts[0]), int(parts[1]), int(parts[2]))
+        if len(parts) == 3:
+            return datetime.date(int(parts[2]), int(parts[1]), int(parts[0]))
+        if len(parts) == 2:
+            year = datetime.datetime.now(TZ).year
+            return datetime.date(year, int(parts[1]), int(parts[0]))
+    except Exception:
+        return None
+    return None
+
+
+def smart_nudges_tick():
+    """تنبيهات ذكية: رجوع بعد غياب، وستريك على وشك ينكسر. لكل طالب لوحده."""
+    while True:
+        time.sleep(300)
+        try:
+            now = datetime.datetime.now(TZ)
+            today = now.date().isoformat()
+            changed = False
+            for key, record in list(PROGRESS.items()):
+                if not isinstance(record, dict):
+                    continue
+                last = int(record.get("last") or record.get("seen") or 0)
+                if not last:
+                    continue
+                gap_days = (now - datetime.datetime.fromtimestamp(last, TZ)).days
+                if gap_days >= 2 and record.get("nudge_comeback") != today:
+                    record["nudge_comeback"] = today
+                    changed = True
+                    try:
+                        tasks = recommend_tasks(record, limit=1)
+                        hint = ""
+                        if tasks:
+                            task = tasks[0]
+                            if "section" in task:
+                                hint = "\nابدأ بـ: %s — %s" % (task["section"]["n"],
+                                                              task["item"]["t"][:50])
+                        send(int(key), "وحشتنا يا %s 👋\nفاضل %d يوم على الامتحان، "
+                                       "وتلاقي خطة سريعة جاهزة.%s"
+                             % (record.get("name") or "صاحبي", max(days_left() or 0, 0), hint),
+                             {"inline_keyboard": [[{"text": "🎯 رشّحلي", "callback_data": "rec"}],
+                                                  [{"text": "📌 خطة النهاردة",
+                                                    "callback_data": "today"}]]})
+                    except Exception:
+                        pass
+                streak = int(record.get("streak") or 0)
+                if (streak >= 2 and record.get("last_day") != today
+                        and now.hour >= 20 and record.get("nudge_streak") != today):
+                    record["nudge_streak"] = today
+                    changed = True
+                    try:
+                        send(int(key), "🔥 ستريكك %d يوم على وشك ينكسر! اعمل أي حاجة صغيرة "
+                                       "النهاردة (امتحان سريع أو ملف) وسيبه شغال."
+                             % streak,
+                             {"inline_keyboard": [[{"text": "⚡ امتحان سريع (٥ أسئلة)",
+                                                    "callback_data": "fast"}],
+                                                  [{"text": "🎯 رشّحلي", "callback_data": "rec"}]]})
+                    except Exception:
+                        pass
+            if changed:
+                save_progress()
+        except Exception as exc:
+            print("nudge loop error: %s" % type(exc).__name__, flush=True)
 
 
 # ----------------------------------------------------------------------- menus
@@ -4081,6 +4580,8 @@ def handle_callback(cb):
         _await.pop(user_id, None)
     if not data.startswith("ln:"):
         _note_await.pop(user_id, None)
+    if not data.startswith("xdate:"):
+        _date_await.pop(user_id, None)
     if data != "fb":
         _fb.pop(user_id, None)
     if data.startswith("a:"):
@@ -4127,6 +4628,71 @@ def handle_callback(cb):
         return
     if data == "hub":
         hub_screen(chat_id, message_id, user_id)
+        return
+    if data == "rec":
+        if message_id:
+            recommend_screen(chat_id, message_id, user_id)
+        else:
+            body, keyboard = _recommend_body(user_id)
+            send(chat_id, with_footer(body), keyboard)
+        return
+    if data == "diag":
+        body, keyboard = diagnosis_text(user_record(user_id))
+        if message_id:
+            edit(chat_id, message_id, with_footer(body), keyboard)
+        else:
+            send(chat_id, with_footer(body), keyboard)
+        return
+    if data == "splan":
+        if message_id:
+            plan_screen(chat_id, message_id, user_id)
+        else:
+            body, keyboard = _plan_body(user_id)
+            send(chat_id, with_footer(body), keyboard)
+        return
+    if data == "splannew":
+        build_smart_plan(user_record(user_id))
+        answer_cb(cb.get("id"), "عملت خطة جديدة 🗓️")
+        plan_screen(chat_id, message_id, user_id)
+        return
+    if data == "splanmin":
+        minutes_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("smin:"):
+        try:
+            mins = int(data.split(":", 1)[1])
+        except ValueError:
+            mins = SMART_DEFAULT_MINUTES
+        record = user_record(user_id)
+        record["minutes"] = max(10, min(240, mins))
+        build_smart_plan(record)
+        answer_cb(cb.get("id"), "تمام، الخطة اتظبطت")
+        plan_screen(chat_id, message_id, user_id)
+        return
+    if data == "xdates":
+        if message_id:
+            exam_dates_screen(chat_id, message_id, user_id)
+        else:
+            body, keyboard = _dates_body(user_id)
+            send(chat_id, with_footer(body), keyboard)
+        return
+    if data.startswith("xdate:"):
+        record = user_record(user_id)
+        _date_await[user_id] = {"key": data.split(":", 1)[1], "ts": time.time()}
+        section = find_section(data.split(":", 1)[1])
+        send(chat_id, "📅 اكتب تاريخ امتحان «%s» بالشكل ده: 2026-01-05"
+             % (section or {}).get("n", ""), back_keyboard("hub"))
+        return
+    if data == "records":
+        body = records_text(user_record(user_id))
+        if message_id:
+            edit(chat_id, message_id, with_footer(body),
+                 {"inline_keyboard": [[{"text": "🎯 رشّحلي", "callback_data": "rec"},
+                                       {"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        else:
+            send(chat_id, with_footer(body),
+                 {"inline_keyboard": [[{"text": "🎯 رشّحلي", "callback_data": "rec"},
+                                       {"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "goal":
         goal_screen(chat_id, message_id, user_id)
@@ -4863,6 +5429,25 @@ def handle_message(msg):
     if not record.get("seen"):
         record["seen"] = int(time.time())
         save_progress()
+    if _date_await.get(user_id) and text and not text.startswith("/"):
+        target = _date_await.pop(user_id)
+        date = parse_date_text(text)
+        record = user_record(user_id)
+        if date:
+            dates = exam_dates(record)
+            dates[target["key"]] = date.isoformat()
+            record["exam_dates"] = dates
+            build_smart_plan(record)
+            left = (date - datetime.datetime.now(TZ).date()).days
+            send(chat_id, "📅 اتسجل: %s — فاضل %d يوم. عملتلك خطة جديدة على الأساس ده."
+                 % (date.isoformat(), left),
+                 {"inline_keyboard": [[{"text": "🗓️ خطتي الذكية", "callback_data": "splan"}],
+                                      [{"text": "🏠 الرئيسية", "callback_data": "home"}]]},
+                 reply_to=msg.get("message_id"))
+            return
+        send(chat_id, "مش فاهم التاريخ. اكتبه بالشكل ده: 2026-01-05",
+             reply_to=msg.get("message_id"))
+        return
     if _note_await.get(user_id) and text and not text.startswith("/"):
         saved = save_note(user_id, text)
         if saved:
@@ -4894,6 +5479,11 @@ def handle_message(msg):
         return
     if command == "/progress":
         send(chat_id, progress_text(user_id), back_keyboard(), reply_to=msg.get("message_id"))
+        return
+    routed = route_text(text)
+    if routed and chat_id:
+        typing(chat_id)
+        routed(chat_id, user_id)
         return
     send(chat_id, with_footer(CONFIRM), reply_to=msg.get("message_id"))
 
@@ -4940,6 +5530,8 @@ def main():
     print("reminder thread started", flush=True)
     threading.Thread(target=timer_tick, daemon=True).start()
     print("timer thread started", flush=True)
+    threading.Thread(target=smart_nudges_tick, daemon=True).start()
+    print("nudge thread started", flush=True)
     threading.Thread(target=rss_loop, daemon=True).start()
     print("rss thread started", flush=True)
     print("polling started", flush=True)
