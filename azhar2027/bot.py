@@ -1135,6 +1135,22 @@ def sync_exam_lessons():
     VIDEO_EXTRA[:] = []
 
 
+PREV_IDS = {}
+
+
+def catalog_new_items(sections):
+    fresh = {}
+    for section in sections:
+        old = PREV_IDS.get(section["k"])
+        if old is None:
+            continue
+        for item in section["items"]:
+            item_id = item["id"] or ""
+            if item_id and item_id not in old:
+                fresh.setdefault(section["k"], []).append(item["t"])
+    return fresh
+
+
 def apply_catalog(raw, source):
     sections = build_library(raw)
     if not sections:
@@ -1152,6 +1168,15 @@ def apply_catalog(raw, source):
         "pages": int(counts.get("pages") or 0),
     }
     sync_exam_lessons()
+    fresh = catalog_new_items(sections)
+    PREV_IDS.clear()
+    for section in sections:
+        PREV_IDS[section["k"]] = {item["id"] or "" for item in section["items"]}
+    if fresh and source == "live":
+        try:
+            notify_new_content(fresh)
+        except Exception as exc:
+            lib_log("new content notify failed: %s" % type(exc).__name__)
     lib_log("library loaded from %s: %d subjects, %d files, %d videos"
             % (source, LIB["counts"]["subjects"], LIB["counts"]["files"],
                LIB["counts"]["videos"]))
@@ -3386,7 +3411,10 @@ def hub_screen(chat_id, message_id, user_id):
         [{"text": "🔬 تشخيصي", "callback_data": "diag"}],
         [{"text": "🗓️ خطتي الذكية", "callback_data": "splan"},
          {"text": "📅 تواريخ الامتحانات", "callback_data": "xdates"}],
-        [{"text": "📈 أرقامي", "callback_data": "records"}],
+        [{"text": "📈 أرقامي", "callback_data": "records"},
+         {"text": "🏅 مكانك بين الطلبة", "callback_data": "cmp"}],
+        [{"text": "🔔 الإشعارات", "callback_data": "nt"},
+         {"text": "🤝 تحدياتك", "callback_data": "chboard"}],
         [{"text": "🤝 تحدي صديق", "callback_data": "chal"},
          {"text": "🏆 متصدري الدعوات", "callback_data": "refs"}],
         [{"text": "📊 تقدمي", "callback_data": "prog"},
@@ -3554,6 +3582,13 @@ def report_challenge(user_id, score, total):
     challenge["total"] = total
     record["challenge"] = challenge
     save_progress()
+    inviter_record_pre = user_record(int(challenge.get("from") or 0))
+    results = inviter_record_pre.get("challenge_results")
+    if not isinstance(results, list):
+        results = []
+    results.append({"name": record.get("name") or "صاحبك", "score": score,
+                    "total": total, "ts": int(time.time())})
+    inviter_record_pre["challenge_results"] = results[-20:]
     if not inviter:
         return
     name = record.get("name") or "صاحبك"
@@ -3880,6 +3915,7 @@ def records_text(record):
         lines.append("⭐ أحسن يوم: %s (%d XP)" % (best_day[1], best_day[0]))
     if top_subject:
         lines.append("📘 أكتر مادة بتذاكرها: %s" % top_subject)
+    lines.append(trend_line(record))
     lines.append("🤝 أصحاب جابهم: %d" % int(record.get("invited") or 0))
     return "\n".join(lines)
 
@@ -4021,7 +4057,9 @@ def smart_nudges_tick():
                 if not last:
                     continue
                 gap_days = (now - datetime.datetime.fromtimestamp(last, TZ)).days
-                if gap_days >= 2 and record.get("nudge_comeback") != today:
+                prefs = notify_prefs(record)
+                if (gap_days >= 2 and record.get("nudge_comeback") != today
+                        and prefs.get("comeback")):
                     record["nudge_comeback"] = today
                     changed = True
                     try:
@@ -4042,7 +4080,8 @@ def smart_nudges_tick():
                         pass
                 streak = int(record.get("streak") or 0)
                 if (streak >= 2 and record.get("last_day") != today
-                        and now.hour >= 20 and record.get("nudge_streak") != today):
+                        and now.hour >= 20 and record.get("nudge_streak") != today
+                        and prefs.get("streak")):
                     record["nudge_streak"] = today
                     changed = True
                     try:
@@ -4248,6 +4287,163 @@ def owner_funnel(users):
              "• عملوا خطة/حددوا تواريخ: %d" % used_rec,
              "• نشطين آخر ٧ أيام: %d" % retained]
     return lines
+
+
+
+# ------------------------------------------------- notifications + comparison
+DEFAULT_NOTIFY = {"streak": True, "comeback": True, "new": False}
+
+
+def notify_prefs(record):
+    prefs = record.get("notify")
+    if not isinstance(prefs, dict):
+        prefs = {}
+    out = dict(DEFAULT_NOTIFY)
+    out.update({key: bool(value) for key, value in prefs.items() if key in out})
+    return out
+
+
+def notify_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    prefs = notify_prefs(record)
+    remind = record.get("remind") is not False
+    lines = ["🔔 الإشعارات", "",
+             "التذكير اليومي: %s" % ("شغال" if remind else "مقفول"),
+             "تنبيه الستريك آخر اليوم: %s" % ("شغال" if prefs["streak"] else "مقفول"),
+             "تنبيه الرجوع بعد غياب: %s" % ("شغال" if prefs["comeback"] else "مقفول"),
+             "محتوى جديد في المكتبة: %s" % ("شغال" if prefs["new"] else "مقفول"),
+             "",
+             "الإشعارات دي بتوصل ليك انت بس، وبتتحسب على تقدمك."]
+    rows = [[{"text": ("🔔 التذكير اليومي: " + ("شغال" if remind else "مقفول")),
+              "callback_data": "ntg:remind"}],
+            [{"text": ("🔥 تنبيه الستريك: " + ("شغال" if prefs["streak"] else "مقفول")),
+              "callback_data": "ntg:streak"}],
+            [{"text": ("👋 تنبيه الرجوع: " + ("شغال" if prefs["comeback"] else "مقفول")),
+              "callback_data": "ntg:comeback"}],
+            [{"text": ("📚 محتوى جديد: " + ("شغال" if prefs["new"] else "مقفول")),
+              "callback_data": "ntg:new"}],
+            [{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+             {"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+def toggle_notify(record, key):
+    if key == "remind":
+        record["remind"] = not (record.get("remind") is not False)
+        return "التذكير اليومي", record.get("remind") is not False
+    prefs = notify_prefs(record)
+    if key not in prefs:
+        return None, None
+    prefs[key] = not prefs[key]
+    record["notify"] = prefs
+    return key, prefs[key]
+
+
+def xp_rank(user_id):
+    rows = [(xp_of(record), key) for key, record in PROGRESS.items()
+            if isinstance(record, dict)]
+    rows.sort(reverse=True)
+    if not rows:
+        return None
+    mine = xp_of(user_record(user_id))
+    better = sum(1 for value, _ in rows if value > mine)
+    total = len(rows)
+    pct = int(round((total - better) * 100.0 / max(total, 1)))
+    return better + 1, total, pct
+
+
+def compare_text(user_id):
+    record = user_record(user_id)
+    info = xp_rank(user_id)
+    lines = ["🏅 مكانك بين الطلبة", ""]
+    if info:
+        rank, total, pct = info
+        lines.append("ترتيبك: %d من %d" % (rank, total))
+        lines.append("أنت أعلى من %d%% من الطلبة في النقاط." % pct)
+    lines.append(level_line(record))
+    streak = int(record.get("streak") or 0)
+    if streak:
+        lines.append("🔥 ستريكك %d يوم — %s" % (
+            streak, "كمّل كده" if streak < 7 else "ده رقم جامد"))
+    done = sum(1 for entry in (record.get("lessons") or {}).values() if entry.get("done"))
+    lines.append("📚 خلصت %d درس و%d ملف." % (done,
+                sum(1 for section in LIB["sections"] for item in section["items"]
+                    if lib_item_done(record, item))))
+    return "\n".join(lines)
+
+
+def trend_line(record, days=7):
+    buckets = record.get("days") if isinstance(record.get("days"), dict) else {}
+    today = datetime.datetime.now(TZ).date()
+    values = []
+    for offset in range(days - 1, -1, -1):
+        day = (today - datetime.timedelta(days=offset)).isoformat()
+        values.append(int((buckets.get(day) or {}).get("xp") or 0))
+    top = max(values) or 1
+    bars = "".join("▁▂▃▄▅▆▇█"[min(7, int(round(value * 7.0 / top)))] for value in values)
+    return "📈 XP آخر ٧ أيام: %s  (المجموع %d)" % (bars, sum(values))
+
+
+def notify_new_content(sections_new):
+    """إشعار اختياري للمستخدمين اللي فعّلوا «محتوى جديد» — رسالة واحدة في اليوم."""
+    if not sections_new:
+        return 0
+    today = today_str()
+    sent = 0
+    for key, record in list(PROGRESS.items()):
+        if not isinstance(record, dict):
+            continue
+        prefs = notify_prefs(record)
+        if not prefs.get("new"):
+            continue
+        if record.get("notified_day") == today:
+            continue
+        touched = set()
+        for entry in (record.get("lessons") or {}).values():
+            if isinstance(entry, dict) and entry.get("subject"):
+                touched.add(entry["subject"])
+        lines = []
+        for section_key, titles in sections_new.items():
+            section = find_section(section_key)
+            if not section:
+                continue
+            if touched and section_key not in touched:
+                continue
+            lines.append("%s %s:" % (section["emoji"], section["n"]))
+            for title in titles[:3]:
+                lines.append("• %s" % title[:60])
+        if not lines:
+            continue
+        record["notified_day"] = today
+        sent += 1
+        try:
+            send(int(key), "📚 نزل جديد في المكتبة:\n\n" + "\n".join(lines[:12]),
+                 {"inline_keyboard": [[{"text": "📚 افتح المكتبة", "callback_data": "lib"}],
+                                      [{"text": "🔕 اقفل الإشعار ده",
+                                        "callback_data": "ntg:new"}]]})
+        except Exception:
+            pass
+    if sent:
+        save_progress()
+    return sent
+
+
+def challenges_board(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    results = record.get("challenge_results") if isinstance(record.get("challenge_results"), list) else []
+    lines = ["🤝 تحدياتك", ""]
+    if not results:
+        lines.append("لسه محدش خلّص تحديك. ابعت اللينك من «🤝 تحدي صديق».")
+    else:
+        lines.append("نتايج اللي قبلوا تحديك:")
+        for row in results[-10:][::-1]:
+            lines.append("• %s — %d/%d" % (row.get("name") or "صاحبك",
+                                            int(row.get("score") or 0),
+                                            int(row.get("total") or 10)))
+    rows = [[{"text": "🤝 ابعت تحدي جديد", "callback_data": "chal"}],
+            [{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+             {"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
 
 
 # ----------------------------------------------------------------------- menus
@@ -4857,6 +5053,27 @@ def handle_callback(cb):
         return
     if data == "quests":
         quests_screen(chat_id, message_id, user_id)
+        return
+    if data == "nt":
+        notify_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("ntg:"):
+        record = user_record(user_id)
+        label, value = toggle_notify(record, data.split(":", 1)[1])
+        save_progress()
+        answer_cb(cb.get("id"), ("%s: %s" % (label, "شغال" if value else "مقفول"))
+                  if label else "مش متاح")
+        notify_screen(chat_id, message_id, user_id)
+        return
+    if data == "cmp":
+        body = compare_text(user_id) + "\n" + trend_line(user_record(user_id))
+        edit(chat_id, message_id, with_footer(body),
+             {"inline_keyboard": [[{"text": "🏆 لوحة الشرف", "callback_data": "board"},
+                                   {"text": "🎮 مركز التقدم", "callback_data": "hub"}],
+                                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "chboard":
+        challenges_board(chat_id, message_id, user_id)
         return
     if data == "spr":
         sprint_picker(chat_id, message_id, user_id)
