@@ -1240,11 +1240,6 @@ def owner_panel() -> str:
         "",
         "🧩 <b>إنجاز المستويات:</b>",
     ]
-    rows = _all(
-        "SELECT level, COUNT(*) n FROM ("
-        "  SELECT user_id, level, COUNT(*) c FROM lesson_progress GROUP BY user_id, level"
-        ") WHERE 1 GROUP BY level"
-    )
     # عدد اللي خلّصوا كل مستوى (كل دروسه)
     done_map = {}
     for lv in range(1, C.levels_count() + 1):
@@ -1269,6 +1264,31 @@ def owner_panel() -> str:
     lines.append("")
     lines.append("<i>/export ملف CSV · /announce نص للبث · /ban رقم للإيقاف</i>")
     return "\n".join(lines)
+
+
+def export_csv_bytes() -> bytes:
+    """تصدير كل الطلاب وتقدمهم CSV (للمالك)."""
+    import csv
+    import io as _io
+
+    buf = _io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["user_id", "name", "grade", "school", "registered", "xp", "level",
+                "league_points", "streak", "best_streak", "lessons_done", "last_active",
+                "daily_done", "due_cards", "certs"])
+    for r in db.list_registrations(2000):
+        uid = int(r["user_id"])
+        st = db.get_student(uid) or {}
+        lessons = _scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (uid,))
+        daily = _scalar("SELECT COUNT(*) FROM px_daily WHERE user_id=? AND done IS NOT NULL", (uid,))
+        certs = _scalar("SELECT COUNT(*) FROM px_certs WHERE user_id=?", (uid,))
+        w.writerow([
+            uid, r["name"], r["grade"], r["school"], r["created"], st.get("xp") or 0,
+            st.get("last_level") or 1, league_points(uid), st.get("streak") or 0,
+            st.get("best_streak") or 0, lessons, st.get("last_active") or "",
+            daily, srs_count(uid), certs,
+        ])
+    return buf.getvalue().encode("utf-8-sig")
 
 
 def owner_kb():
@@ -1538,7 +1558,18 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if not is_owner(u.id):
             text, kb = "الأمر ده للمشرف فقط.", _home_kb()
         else:
-            text, kb = "📄 استخدم /export", _home_kb()
+            import io as _io
+
+            data = export_csv_bytes()
+            try:
+                await context.bot.send_document(
+                    chat_id=u.id, document=_io.BytesIO(data),
+                    filename="qureo_students.csv",
+                    caption="📄 كل الطلاب وتقدمهم (%d صف)" % max(0, data.count(b"\n") - 1),
+                )
+                text, kb = "📄 الملف وصل فوق 👆", owner_kb()
+            except TelegramError:
+                text, kb = "التصدير اتعمل بس الإرسال فشل — جرّب تاني.", owner_kb()
     elif key.startswith("px:ann:"):
         if not is_owner(u.id):
             text, kb = "الأمر ده للمشرف فقط.", _home_kb()

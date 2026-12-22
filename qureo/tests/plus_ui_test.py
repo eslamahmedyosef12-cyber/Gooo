@@ -76,6 +76,14 @@ class FakeBot:
         self.sent.append((chat_id, text))
         return SimpleNamespace(message_id=1)
 
+    async def send_document(self, chat_id, document, filename=None, caption=None, **kw):
+        try:
+            data = document.read()
+        except Exception:  # noqa: BLE001
+            data = b""
+        self.sent.append((chat_id, "%s (%d bytes)" % (filename or "doc", len(data))))
+        return SimpleNamespace(message_id=3)
+
     async def send_photo(self, chat_id, photo, caption=None, **kw):
         self.sent.append((chat_id, caption or "photo"))
         try:
@@ -118,6 +126,12 @@ async def run():
         await plus.on_callback(FakeUpdate(data=key), ctx)
         ok = bool(SEEN) and bool(SEEN[-1][1])
         check("زر %s" % key, ok, SEEN[-1][1][:60] if SEEN else "مفيش رد")
+
+    # تصدير CSV حقيقي
+    plus._exec("DELETE FROM px_certs WHERE 0")
+    csv_bytes = plus.export_csv_bytes()
+    check("CSV فيه هيدر", b"user_id,name" in csv_bytes[:40], csv_bytes[:40])
+    check("CSV فيه صفوف", csv_bytes.count(b"\n") >= 1, csv_bytes.count(b"\n"))
 
     # بطاقة مراجعة: نجاوب ونقيّم
     plus.srs_seed(UID, 5)
