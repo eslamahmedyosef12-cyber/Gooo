@@ -51,6 +51,7 @@ jobs:
           python3 -m pip install --quiet --upgrade yt-dlp
           python3 -c "import ast;ast.parse(open('/home/sandbox/tnzl-bot/bot.py').read());print('syntax ok')"
           yt-dlp --version
+          ffmpeg -version | head -1 || echo 'no-ffmpeg'
       - name: chain next run (early)
         if: always()
         env:
