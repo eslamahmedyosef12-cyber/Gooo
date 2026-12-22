@@ -746,7 +746,113 @@ def do_download(url, o, d, cb=None, maxm=None):
     return os.path.join(d, fs[0])
 
 
-def run_job(chat, mid, jid, key, as_doc=False):
+def ffmpeg(args, timeout=900):
+    try:
+        return subprocess.run(['ffmpeg', '-y', '-hide_banner', '-loglevel', 'error', *args],
+                              capture_output=True, text=True, timeout=timeout)
+    except Exception as e:
+        log('ffmpeg', type(e).__name__)
+        return None
+
+
+def parse_t(s):
+    s = str(s or '').strip()
+    try:
+        if ':' in s:
+            a, b = s.split(':', 1)
+            return int(a) * 60 + int(float(b))
+        return int(float(s))
+    except Exception:
+        return 0
+
+
+def apply_proc(path, proc):
+    mode = (proc or {}).get('mode')
+    d = os.path.dirname(path)
+    if not mode:
+        return path
+    if mode == 'mp3':
+        out = os.path.join(d, 'out.mp3')
+        ffmpeg(['-i', path, '-vn', '-acodec', 'libmp3lame', '-q:a', '4', out])
+        return out if os.path.exists(out) and os.path.getsize(out) > 0 else path
+    if mode == 'gif':
+        a = max(0, int(proc.get('a') or 0))
+        ln = min(10, max(1, int(proc.get('b') or 6)))
+        out = os.path.join(d, 'out.gif')
+        ffmpeg(['-ss', str(a), '-t', str(ln), '-i', path, '-vf', 'fps=12,scale=480:-1:flags=lanczos', '-loop', '0', out])
+        return out if os.path.exists(out) and os.path.getsize(out) > 0 else path
+    if mode == 'trim':
+        a = max(0, int(proc.get('a') or 0))
+        b = max(a + 1, int(proc.get('b') or (a + 30)))
+        out = os.path.join(d, 'out.mp4')
+        ffmpeg(['-ss', str(a), '-to', str(b), '-i', path, '-c', 'copy', '-movflags', '+faststart', out])
+        if not (os.path.exists(out) and os.path.getsize(out) > 0):
+            ffmpeg(['-ss', str(a), '-to', str(b), '-i', path, '-c:v', 'libx264', '-preset', 'veryfast', '-c:a', 'aac', out])
+        return out if os.path.exists(out) and os.path.getsize(out) > 0 else path
+    if mode == 'compress':
+        dur = float(proc.get('dur') or 0) or 60.0
+        target = 42.0 * 1024 * 1024
+        kbps = int((target * 8 / max(1.0, dur)) / 1000) - 96
+        kbps = max(220, min(2600, kbps))
+        out = os.path.join(d, 'out.mp4')
+        ffmpeg(['-i', path, '-c:v', 'libx264', '-preset', 'veryfast', '-b:v', f'{kbps}k',
+                '-maxrate', f'{kbps}k', '-bufsize', f'{kbps * 2}k', '-c:a', 'aac', '-b:a', '96k',
+                '-movflags', '+faststart', out])
+        return out if os.path.exists(out) and os.path.getsize(out) > 0 else path
+    return path
+
+
+def sub_job(chat, url):
+    d = os.path.join(WORK, uuid.uuid4().hex)
+    os.makedirs(d)
+    try:
+        send(chat, tr(chat, 'بجيب الترجمة ...', 'Fetching subtitles ...'))
+        ytdlp(['--skip-download', '--write-subs', '--write-auto-subs', '--sub-langs', 'ar.*,en.*,ar,en',
+               '--convert-subs', 'srt', '-o', os.path.join(d, 's.%(ext)s'), url], 240)
+        fs = [f for f in os.listdir(d) if f.endswith('.srt')]
+        if not fs:
+            send(chat, tr(chat, 'الفيديو ده مفيش له ترجمة متاحة.', 'No subtitles are available for that video.'))
+            return
+        p = os.path.join(d, fs[0])
+        r = upload('sendDocument', 'document', chat, p, {'caption': tr(chat, '💬 الترجمة', '💬 Subtitles')})
+        if not r.get('ok'):
+            send(chat, tr(chat, 'مقدرتش أبعت ملف الترجمة.', 'Could not send the subtitle file.'))
+    except Exception as e:
+        log('sub', type(e).__name__)
+        send(chat, tr(chat, 'حصل خطأ وأنا بجيب الترجمة.', 'Something went wrong fetching subtitles.'))
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def quick_job(chat, url, mode, a=None, b=None):
+    if not is_owner(chat) and quota_left(chat) <= 0:
+        send(chat, tr(chat, 'وصلت لحدك اليومي. الحد بيتجدد بكرة، أو تقدر تتابع من التطبيق.', 'You reached your daily limit. It resets tomorrow.'))
+        return
+    r = send(chat, tr(chat, 'جارٍ فحص الرابط ...', 'Checking the link ...'))
+    mid = ((r or {}).get('result') or {}).get('message_id')
+    try:
+        title, opts = probe(url)
+    except Exception as e:
+        send(chat, human_err(str(e)))
+        return
+    if mode == 'mp3':
+        o = next((x for x in opts if x['kind'] == 'audio'), None) or \
+            {'key': 'au', 'kind': 'audio', 'label': 'MP3', 'size': 0, 'h': None, 'fid': None, 'src': None}
+    else:
+        vids = [x for x in opts if x['kind'] == 'video' and (not x['size'] or x['size'] <= LIMIT)]
+        if not vids:
+            edit(chat, mid, tr(chat, 'مفيش نسخة من الرابط ده تناسب حد تليجرام.', 'No version of that link fits the Telegram limit.'))
+            return
+        o = vids[-1]
+    jid = uuid.uuid4().hex[:10]
+    JOBS[jid] = {'url': url, 'options': [o], 'chat': chat, 'title': title, 't': time.time()}
+    proc = {'mode': mode, 'a': a, 'b': b}
+    if mode == 'compress':
+        proc['dur'] = (META.get(url) or {}).get('dur') or 0
+    safe_submit(run_job, chat, mid, jid, o['key'], False, proc)
+
+
+def run_job(chat, mid, jid, key, as_doc=False, proc=None):
     job = JOBS.get(jid)
     o = next((x for x in (job or {}).get('options', []) if x['key'] == key), None)
     if not job or not o:
@@ -756,10 +862,11 @@ def run_job(chat, mid, jid, key, as_doc=False):
     if CANCEL_ALL.get(chat, 0) >= float((job or {}).get('t') or 0):
         edit(chat, mid, tr(chat, 'اتلغى كل اللي في الطابور ✅', 'Everything queued was cancelled ✅'))
         return
-    c = fc_get(chat, job['url'], key, as_doc)
+    pkey = key + ('|%s:%s:%s' % ((proc or {}).get('mode'), (proc or {}).get('a'), (proc or {}).get('b')) if proc else '')
+    c = fc_get(chat, job['url'], pkey, as_doc)
     if c and c.get('fid'):
-        kk = c.get('k') if c.get('k') in ('video', 'audio', 'document') else 'document'
-        meth = {'video': 'sendVideo', 'audio': 'sendAudio', 'document': 'sendDocument'}[kk]
+        kk = c.get('k') if c.get('k') in ('video', 'audio', 'document', 'animation') else 'document'
+        meth = {'video': 'sendVideo', 'audio': 'sendAudio', 'document': 'sendDocument', 'animation': 'sendAnimation'}[kk]
         p = {'chat_id': chat, kk: c['fid'], 'caption': job.get('title') or ''}
         if kk == 'video':
             p['supports_streaming'] = 'true'
@@ -775,7 +882,7 @@ def run_job(chat, mid, jid, key, as_doc=False):
             del h[:-10]
             save_state()
             return
-        fc_del(chat, job['url'], key, as_doc)
+        fc_del(chat, job['url'], pkey, as_doc)
     if QUEUED.get(chat, 0) >= 3:
         send(chat, 'عندك 3 تنزيلات في الطابور، استنى لما يخلصوا.')
         return
@@ -805,6 +912,9 @@ def run_job(chat, mid, jid, key, as_doc=False):
             pct = f' {done * 100 // total}%' if total else ''
             edit(chat, mid, f'جارٍ التنزيل: {o["label"]}{pct} ({mb(done)}' + (f' من {mb(total)})' if total else ')'))
         path = do_download(job['url'], o, d, cb)
+        if proc:
+            edit(chat, mid, tr(chat, 'بجهّز الملف ...', 'Processing the file ...'))
+            path = apply_proc(path, proc)
         nm = os.path.join(d, safe_name(job['title']) + os.path.splitext(path)[1])
         if nm != path:
             os.replace(path, nm)
@@ -815,8 +925,13 @@ def run_job(chat, mid, jid, key, as_doc=False):
         if size > LIMIT:
             raise RuntimeError('toobig')
         edit(chat, mid, f'جارٍ الرفع ({mb(size)}) ...')
+        pk = (proc or {}).get('mode')
         if as_doc:
             r = upload('sendDocument', 'document', chat, path, {'caption': job['title']})
+        elif pk == 'gif':
+            r = upload('sendAnimation', 'animation', chat, path, {'caption': job['title']})
+        elif pk == 'mp3':
+            r = upload('sendAudio', 'audio', chat, path, {'title': job['title']})
         elif o['kind'] == 'audio':
             r = upload('sendAudio', 'audio', chat, path, {'title': job['title']})
         else:
@@ -826,10 +941,10 @@ def run_job(chat, mid, jid, key, as_doc=False):
         if r.get('ok'):
             try:
                 res = r.get('result') or {}
-                for kk in ('video', 'audio', 'document'):
+                for kk in ('video', 'audio', 'document', 'animation'):
                     v = res.get(kk)
                     if isinstance(v, dict) and v.get('file_id'):
-                        fc_put(chat, job['url'], key, as_doc, kk, v['file_id'], job.get('title'), size)
+                        fc_put(chat, job['url'], pkey, as_doc, kk, v['file_id'], job.get('title'), size)
                         break
             except Exception:
                 pass
@@ -1112,7 +1227,7 @@ def safe_submit(fn, chat, *a):
 
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
-           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nتحميل تطبيق تنزيل (آخر نسخة): /app')
+           f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nتحميل تطبيق تنزيل (آخر نسخة): /app')
 APP_KB = {'inline_keyboard': [
     [{'text': '📥 حمّل تطبيق تنزيل', 'callback_data': 'g|app'}],
     [{'text': '🎧 احذف الموسيقى', 'callback_data': 'g|music'}],
@@ -1362,7 +1477,8 @@ def vid_publish_msg(chat, m):
 
 
 
-CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music')
+CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
+        '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub')
 
 
 def near_command(text):
@@ -1637,6 +1753,33 @@ def handle(u):
     if text.startswith('/queue'):
         send(chat, qinfo_text(chat))
         return
+    if re.match(r'^/(mp3|gif|trim|compress|sub)(@|\s|$)', text):
+        cmd = re.match(r'^/(\w+)', text).group(1)
+        rest = text.split(None, 1)[1].strip() if len(text.split(None, 1)) > 1 else ''
+        us = URL_RE.findall(rest)
+        if not us:
+            hint = {'mp3': '/mp3 الرابط', 'gif': '/gif الرابط [من ثانية] [مدة]', 'trim': '/trim الرابط من إلى (ثواني أو د:ث)',
+                    'compress': '/compress الرابط', 'sub': '/sub الرابط'}[cmd]
+            send(chat, tr(chat, 'اكتب كده: ' + hint, 'Usage: ' + hint))
+            return
+        url = us[0]
+        if cmd == 'sub':
+            safe_submit(sub_job, chat, url)
+            return
+        nums = [parse_t(x) for x in re.findall(r'\b(\d{1,2}:\d{2}|\d{1,4})\b', rest.replace(url, ' ', 1))][:2]
+        if cmd == 'gif':
+            safe_submit(quick_job, chat, url, 'gif', nums[0] if nums else 0, nums[1] if len(nums) > 1 else 6)
+        elif cmd == 'trim':
+            if len(nums) < 2:
+                send(chat, tr(chat, 'اكتب: /trim الرابط من إلى — مثال: /trim ' + url + ' 10 25',
+                              'Usage: /trim link from to — e.g. /trim ' + url + ' 10 25'))
+                return
+            safe_submit(quick_job, chat, url, 'trim', nums[0], nums[1])
+        elif cmd == 'compress':
+            safe_submit(quick_job, chat, url, 'compress')
+        else:
+            safe_submit(quick_job, chat, url, 'mp3')
+        return
     if text.startswith('/mystats'):
         send(chat, mystats_text(chat))
         return
@@ -1699,7 +1842,7 @@ def handle(u):
         if guess:
             send(chat, f'قصدك {guess}؟ ابعت {guess} وهتلاقي اللي محتاجه.')
         elif not group:
-            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /status /stats /mystats /saved /settings /find /export /queue /cancel /link /help')
+            send(chat, 'الأمر ده مش معروف. الأوامر: /start /app /history /status /stats /mystats /saved /settings /find /export /queue /cancel /mp3 /gif /trim /compress /sub /link /help')
         return
     if chat in PENDING and not group and text and not text.startswith('/') and not URL_RE.search(text):
         nm = ' '.join(text.split())[:30]
