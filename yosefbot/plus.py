@@ -860,6 +860,66 @@ def week_plan_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ مراجعة قبل الامتحان
+def sprint_items(days=3, st=None):
+    """أقرب امتحان: الملفات المتبقية في مادته + المراجعات الشاملة، موزعة على الأيام."""
+    st = st or load()
+    exams = exam_rows(st)
+    if not exams:
+        return []
+    near = exams[0]
+    sid = near["k"]
+    sec = section(sid)
+    if not sec:
+        return []
+    items = []
+    for i, item in enumerate(sec.get("items") or []):
+        if is_done(sid, item.get("t"), st):
+            continue
+        title = item.get("t") or "ملف"
+        score = 0
+        if "مراجعة" in title or "شامل" in title:
+            score = -1
+        items.append((score, i, title))
+    items.sort(key=lambda r: (r[0], r[1]))
+    picked = [(sid, i, t) for _s, i, t in items]
+    if not picked:
+        return []
+    per_day = max(1, -(-len(picked) // max(1, days)))
+    out = []
+    cursor = 0
+    for d in range(days):
+        chunk = picked[cursor:cursor + per_day]
+        cursor += per_day
+        if not chunk:
+            break
+        out.append((d + 1, chunk))
+    return out
+
+
+def sprint_text(st=None):
+    st = st or load()
+    exams = exam_rows(st)
+    if not exams:
+        return ("🔥 مراجعة قبل الامتحان\n\nسجّل امتحاناتك الأول:\n/exam fiqh 2027-01-05")
+    near = exams[0]
+    plan = sprint_items(3, st)
+    lines = ["🔥 مراجعة قبل الامتحان", ""]
+    lines.append("أقرب امتحان: %s — %s" % (near["n"], _days_text(near["days"])))
+    lines.append("")
+    if not plan:
+        lines.append("كل ملفات المادة خلصت ✅ — راجع المراجعة الشاملة والملاحظات.")
+        return "\n".join(lines)
+    for day, chunk in plan:
+        lines.append("اليوم %d:" % day)
+        for sid, idx, title in chunk[:4]:
+            lines.append("  • " + title)
+        if len(chunk) > 4:
+            lines.append("  • +%d كمان" % (len(chunk) - 4))
+    lines.append("")
+    lines.append("كل يوم كمان: ٣ ملفات من «🔁 مراجعة».")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ تقرير صورة
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u2190-\u21FF]")
 
@@ -950,6 +1010,7 @@ def menu_rows():
          {"text": "📝 امتحاناتي", "callback_data": "p:exams"}],
         [{"text": "🔎 بحث", "callback_data": "p:findhint"},
          {"text": "⚙️ تخصيص", "callback_data": "p:prefs"}],
+        [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
         [{"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
@@ -1059,6 +1120,15 @@ def handle_callback(data, sections=None):
         return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
     if head == "notes":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "sprint":
+        rows = sprint_items(3, st)
+        kb = []
+        for day, chunk in rows[:3]:
+            for sid, idx, title in chunk[:2]:
+                kb.append([{"text": "%d. %s" % (day, _clip(title, 40)),
+                            "callback_data": "p:item:%s:%d" % (sid, idx)}])
+        kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+        return sprint_text(st), {"inline_keyboard": kb}, None
     if head == "weekplan":
         return week_plan_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -1177,6 +1247,8 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/sprint", "/before"):
+        return handle_callback("p:sprint")
     if cmd == "/notes":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/weekplan", "/week"):

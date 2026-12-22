@@ -154,6 +154,31 @@ async def run():
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
+    # بطاقة المشاركة + مراجعة غلطات التحدي + إشعار الترقية
+    ctx.bot.sent.clear()
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:share"), ctx)
+    check("زر مشاركة الإنجاز", bool(SEEN) and bool(ctx.bot.sent), SEEN[-1][1][:40] if SEEN else "")
+    share_path = plus.CERT_DIR / ("share_%d.png" % UID)
+    check("صورة البطاقة اتولدت", share_path.exists() and share_path.stat().st_size > 8000,
+          share_path.stat().st_size if share_path.exists() else "missing")
+    print("     صورة البطاقة: %s" % share_path)
+
+    row = plus.daily_row(UID, create=False)
+    if row:
+        plus._exec("UPDATE px_daily SET answers=? WHERE user_id=? AND day=?",
+                   ('[1, 0, 0, 1, 1]', UID, row["day"]))
+        rev = plus.daily_review(plus.daily_row(UID, create=False))
+        check("مراجعة الغلطات بتطلع", len(rev) == 2, len(rev))
+        check("فيها الإجابة الصح", bool(rev[0][1]))
+
+    plus.award(UID, 3000, "test_rank")
+    notices = plus.pending_rank_notices()
+    check("إشعار ترقية متسجل", len(notices) >= 1, notices[:2])
+    check("مش بيتكرر", plus.pending_rank_notices() == [])
+    if notices:
+        check("نص التهنئة", "مبروك" in plus.rank_message(notices[0][1], UID))
+
     # وضع الامتحان
     future = (dt.date.today() + dt.timedelta(days=10)).isoformat()
     plus.set_exam_date(UID, future)

@@ -196,6 +196,27 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # مراجعة قبل الامتحان
+    import datetime as _dt
+    plus.set_exam("fiqh", (_dt.date.today() + _dt.timedelta(days=5)).isoformat())
+    EDITED.clear()
+    bot.handle_callback(cb("p:sprint"))
+    check("زر مراجعة قبل الامتحان", bool(EDITED) and "مراجعة قبل الامتحان" in EDITED[-1][2],
+          EDITED[-1][2][:40] if EDITED else "")
+    check("خطة السباق فيها أيام", len(plus.sprint_items(3)) >= 1)
+
+    # كاش file_id (سرعة الإرسال)
+    calls = []
+    bot.api = lambda method, params=None, timeout=65: (
+        calls.append((method, params)), {"ok": True, "result": {"document": {"file_id": "FID-1"}}})[1]
+    bot.remember_file_id("algebra::x.pdf", {"ok": True, "result": {"document": {"file_id": "FID-1"}}})
+    ids = bot.load_fileids()
+    check("file_id اتخزن", ids.get("algebra::x.pdf") == "FID-1", ids)
+    calls.clear()
+    resp = bot.send_by_file_id(OWNER, "FID-1", "كابشن")
+    check("الإرسال بـfile_id", resp.get("ok") and any((pr or {}).get("document") == "FID-1"
+                                                       for _m, pr in calls), calls[:1])
+
     # خطة الأسبوع + تقرير صورة
     EDITED.clear()
     bot.handle_callback(cb("p:weekplan"))

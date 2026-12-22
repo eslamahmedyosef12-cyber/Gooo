@@ -601,6 +601,25 @@ def finish_daily(uid, day):
     return xp
 
 
+def daily_review(row) -> list:
+    """الأسئلة اللي غلط فيها في تحدي اليوم + الإجابة الصح."""
+    picked, answers = _daily_progress(row)
+    out = []
+    for i, ok in enumerate(answers):
+        if ok or i >= len(picked):
+            continue
+        lv, qidx = picked[i]
+        q = q_of(lv, qidx)
+        if not q:
+            continue
+        try:
+            right = q["options"][int(q.get("answer", 0))]
+        except (IndexError, TypeError, ValueError):
+            right = "—"
+        out.append((q.get("q", ""), right, q.get("why", "")))
+    return out
+
+
 def daily_result_text(row) -> str:
     picked, answers = _daily_progress(row)
     ok = sum(1 for a in answers if a == 1)
@@ -619,8 +638,17 @@ def daily_result_text(row) -> str:
         lines.append("كويس — شوف غلطاتك في «راجع أخطائي» وارجع بكرة.")
     else:
         lines.append("مش مشكلة، التحدي بكرة فرصة جديدة 💪")
+    wrongs = daily_review(row)
+    if wrongs:
+        lines.append("")
+        lines.append("📝 <b>راجع غلطاتك:</b>")
+        for q, right, why in wrongs[:4]:
+            lines.append("• " + esc(clip(q, 70)))
+            lines.append("  الصح: <b>" + esc(clip(right, 40)) + "</b>")
+            if why:
+                lines.append("  <i>" + esc(clip(why, 90)) + "</i>")
     lines.append("")
-    lines.append(f"<i>تحدي جديد بكرة الساعة ١٠ صباحًا.</i>")
+    lines.append("<i>تحدي جديد بكرة الساعة ١٠ صباحاً.</i>")
     return "\n".join(lines)
 
 
@@ -1203,6 +1231,117 @@ def issue_cert(uid, kind, ref=""):
     )
     return {"image": None, "text": text, "caption": caption}
 
+
+# ------------------------------------------------------------------ بطاقة إنجاز قابلة للمشاركة
+EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u2190-\u21FF]")
+
+
+def _plain(text) -> str:
+    """يشيل الإيموجي اللي الخط مش بيرسمه."""
+    return EMOJI_RE.sub("", str(text or "")).strip()
+
+
+def share_card(uid, path) -> bool:
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        uid = int(uid)
+        st = db.get_student(uid) or {}
+        reg = db.get_registration(uid)
+        name = (reg["name"] if reg else "طالب") or "طالب"
+        seen = db.lessons_seen_all(uid)
+        levels = C.index()["levels"]
+        total_lessons = sum(len(lv["lessons"]) for lv in levels)
+        done_lessons = sum(seen.values())
+        passed = 0
+        for lv in levels:
+            n, ok = db.quiz_summary(uid, lv["n"])
+            if lv["quiz_count"] and ok >= max(1, round(lv["quiz_count"] * 0.7)):
+                passed += 1
+        pct = int(round(100 * (0.7 * done_lessons / max(1, total_lessons) + 0.3 * passed / max(1, C.levels_count()))))
+        xp = int(st.get("xp") or 0)
+        streak = int(st.get("streak") or 0)
+        rank_name, nxt = rank_of(xp)
+        W, H = 1000, 1000
+        img = Image.new("RGB", (W, H), (16, 20, 28))
+        d = ImageDraw.Draw(img)
+        gold = (222, 184, 92)
+        white = (240, 242, 248)
+        dim = (150, 156, 168)
+
+        def font(name, size):
+            for cand in (ASSETS / name, Path("/usr/share/fonts/truetype/dejavu") / name):
+                if cand.exists():
+                    return _font_file(str(cand), size)
+            return _font_file(str(ASSETS / "DejaVuSans.ttf"), size)
+
+        f_title = font("DejaVuSans-Bold.ttf", 46)
+        f_big = font("DejaVuSans-Bold.ttf", 88)
+        f_mid = font("DejaVuSans.ttf", 32)
+        f_small = font("DejaVuSans.ttf", 24)
+
+        def center(text, y, f, fill=white):
+            t = str(text)
+            w = d.textlength(t, font=f)
+            d.text(((W - w) / 2, y), t, font=f, fill=fill)
+
+        d.rectangle([0, 0, W, 12], fill=gold)
+        center("إنجازي في كوريو", 60, f_title, gold)
+        center(name[:28], 130, f_mid, dim)
+        center("%d%%" % pct, 190, f_big)
+        center("من كورس JavaScript", 300, f_mid, dim)
+        # شريط
+        bx, by, bw, bh = 110, 360, W - 220, 26
+        d.rounded_rectangle([bx, by, bx + bw, by + bh], 13, fill=(38, 44, 56))
+        if pct:
+            d.rounded_rectangle([bx, by, bx + int(bw * pct / 100), by + bh], 13, fill=gold)
+        center("%d XP   |   سلسلة %d يوم   |   %d/%d درس   |   %d/%d مستوى" % (
+            xp, streak, done_lessons, total_lessons, passed, C.levels_count()), 420, f_mid)
+        center("الرتبة: %s" % _plain(rank_name), 480, f_mid, gold)
+        if nxt:
+            center("فاضل %d XP للرتبة اللي بعدها" % max(0, nxt - xp), 530, f_small, dim)
+        # أعلى المستويات
+        y = 600
+        d.text((110, y), "أقوى مستوياتي:", font=f_mid, fill=dim)
+        y += 52
+        best = []
+        for lv in levels:
+            n = lv["n"]
+            done = seen.get(n, 0)
+            if not done:
+                continue
+            total = len(lv["lessons"])
+            best.append((int(100 * done / max(1, total)), n, lv["title"], done, total))
+        best.sort(reverse=True)
+        for pct_l, n, title, done, total in best[:4]:
+            d.text((110, y), _plain("%d. %s" % (n, title))[:34], font=f_small, fill=white)
+            d.rounded_rectangle([620, y + 6, 860, y + 24], 9, fill=(38, 44, 56))
+            if pct_l:
+                d.rounded_rectangle([620, y + 6, 620 + int(240 * pct_l / 100), y + 24], 9, fill=gold)
+            d.text((880, y), "%d%%" % pct_l, font=f_small, fill=dim)
+            y += 44
+        d.text((110, H - 60), "QUREO EXAM BOT — t.me/goo_qureo_bot", font=f_small, fill=dim)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log_soft("share card failed: %s" % type(exc).__name__)
+        return False
+
+
+def _font_file(path, size):
+    from PIL import ImageFont
+
+    return ImageFont.truetype(path, size)
+
+
+def log_soft(msg):
+    try:
+        print(msg, flush=True)
+    except Exception:  # noqa: BLE001
+        pass
 
 # ------------------------------------------------------------------ وضع الامتحان
 def exam_date(uid):
@@ -1896,7 +2035,8 @@ def home_rows(uid=0) -> list:
          InlineKeyboardButton("⌨️ تحدي الكود", callback_data="px:code")],
         [InlineKeyboardButton(exam_label(uid), callback_data="px:exam"),
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
-        [InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
+        [InlineKeyboardButton("📤 شارك إنجازك", callback_data="px:share"),
+         InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
     if known and is_owner(uid):
         rows.append([InlineKeyboardButton("🛠 لوحة المالك", callback_data="px:owner")])
@@ -2036,6 +2176,17 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:share":
+        path = str(CERT_DIR / ("share_%d.png" % u.id))
+        if share_card(u.id, path):
+            try:
+                await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
+                                             caption="📤 بطاقة إنجازك — شاركها مع صحابك!")
+                text, kb = "📤 البطاقة فوق 👆", _home_kb()
+            except TelegramError:
+                text, kb = "البطاقة اتعملت بس الإرسال فشل — جرّب تاني.", _home_kb()
+        else:
+            text, kb = "مش قادر أعمل البطاقة دلوقتي.", _home_kb()
     elif key == "px:exam":
         text, kb = exam_text(u.id), exam_kb(u.id)
     elif key == "px:invite":
@@ -2316,6 +2467,29 @@ def callback_handler():
     return CallbackQueryHandler(on_callback, pattern=r"^px:")
 
 
+# ------------------------------------------------------------------ إشعار الترقية
+def pending_rank_notices():
+    """ترقيات رتب حصلت ولسه مبلّغناش الطالب."""
+    last = int(meta_get("rank_seen_id", "0") or 0)
+    rows = _all("SELECT id, user_id, data FROM px_events WHERE kind='rank_up' AND id>? ORDER BY id",
+                (last,))
+    out = []
+    for r in rows:
+        last = max(last, int(r["id"]))
+        out.append((int(r["user_id"]), r["data"]))
+    if out:
+        meta_set("rank_seen_id", str(last))
+    return out
+
+
+def rank_message(rank_name, uid) -> str:
+    nxt = rank_of(db.xp_of(uid))[1]
+    lines = [f"🎉 <b>مبروك! وصلت رتبة {esc(rank_name)}</b>"]
+    if nxt:
+        lines.append(f"فاضل {max(0, nxt - db.xp_of(uid))} XP للرتبة اللي بعدها.")
+    lines.append("كمّل بنفس الروح 💪")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ وظايف مجدولة
 def at_utc(hour: int, minute: int = 0) -> dt.time:
     """ساعة محلية (القاهرة) → وقت UTC اللي تيليجرام بيستخدمه."""
@@ -2383,6 +2557,16 @@ def schedule(app) -> None:
     try:
         jq.run_repeating(mock_scan, interval=120, first=45, name="px_mock_scan")
         jq.run_repeating(nudge_job, interval=3600, first=150, name="px_nudges")
+
+        async def rank_job(ctx):
+            for uid, rank_name in pending_rank_notices():
+                try:
+                    await ctx.bot.send_message(uid, rank_message(rank_name, uid))
+                except TelegramError:
+                    continue
+                await _sleep(0.05)
+
+        jq.run_repeating(rank_job, interval=900, first=200, name="px_rank")
         jq.run_daily(weekly_job, time=at_utc(20, 0), days=(6,), name="px_weekly")
         jq.run_daily(rollover_job, time=at_utc(0, 5), days=(0,), name="px_league_roll")
     except Exception:  # noqa: BLE001

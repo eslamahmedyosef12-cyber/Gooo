@@ -132,9 +132,61 @@ def upload(method, fields, files, mime="application/pdf"):
         return {"ok": False, "description": type(exc).__name__}
 
 
+FILEIDS_PATH = os.path.join(DATA_DIR, "fileids.json")
+
+
+def load_fileids():
+    try:
+        with open(FILEIDS_PATH, encoding="utf-8") as fh:
+            return json.load(fh) or {}
+    except Exception:
+        return {}
+
+
+def save_fileids(data):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = FILEIDS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, ensure_ascii=False)
+        os.replace(tmp, FILEIDS_PATH)
+    except Exception as exc:  # noqa: BLE001
+        log("fileids save failed: %s" % type(exc).__name__)
+
+
+def send_by_file_id(chat_id, file_id, caption, keyboard=None):
+    params = {"chat_id": chat_id, "document": file_id, "caption": caption}
+    if keyboard:
+        params["reply_markup"] = keyboard
+    return api("sendDocument", params, timeout=120)
+
+
+def remember_file_id(key, resp):
+    try:
+        doc = ((resp or {}).get("result") or {}).get("document") or {}
+        fid = doc.get("file_id")
+        if not fid:
+            return
+        data = load_fileids()
+        if data.get(key) != fid:
+            data[key] = fid
+            if len(data) > 400:
+                data = dict(list(data.items())[-400:])
+            save_fileids(data)
+    except Exception as exc:  # noqa: BLE001
+        log("remember file id failed: %s" % type(exc).__name__)
+
+
 def send_document(chat_id, item, caption, keyboard=None):
     """Send the item's PDF. Remote items are handed to Telegram as a URL;
-    local items are uploaded from this repo."""
+    local items are uploaded from this repo. نفس الملف بعد كده بيتبعت بـfile_id
+    (أسرع بكتير من رفع الملف تاني)."""
+    key = item.get("pdf") or item.get("t") or ""
+    cached = load_fileids().get(key)
+    if cached:
+        resp = send_by_file_id(chat_id, cached, caption, keyboard)
+        if resp.get("ok"):
+            return resp
     if item.get("local"):
         path = item["pdf"] if os.path.isabs(item["pdf"]) else os.path.join(ROOT, item["pdf"])
         try:
@@ -145,13 +197,16 @@ def send_document(chat_id, item, caption, keyboard=None):
         fields = {"chat_id": chat_id, "caption": caption}
         if keyboard:
             fields["reply_markup"] = keyboard
-        return upload("sendDocument", fields,
+        resp = upload("sendDocument", fields,
                       {"document": (os.path.basename(path), payload)})
+        remember_file_id(key, resp)
+        return resp
     params = {"chat_id": chat_id, "caption": caption, "document": item["pdf"]}
     if keyboard:
         params["reply_markup"] = keyboard
     resp = api("sendDocument", params, timeout=180)
     if resp.get("ok"):
+        remember_file_id(key, resp)
         return resp
     # Telegram could not fetch the URL itself: download and upload the bytes.
     try:
@@ -163,8 +218,10 @@ def send_document(chat_id, item, caption, keyboard=None):
     fields = {"chat_id": chat_id, "caption": caption}
     if keyboard:
         fields["reply_markup"] = keyboard
-    return upload("sendDocument", fields,
+    resp = upload("sendDocument", fields,
                   {"document": (item["pdf"].rsplit("/", 1)[-1] or "file.pdf", payload)})
+    remember_file_id(key, resp)
+    return resp
 
 
 def load_cache():
