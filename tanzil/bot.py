@@ -487,6 +487,21 @@ def met(ok, chat, url):
         if u not in g.setdefault('users', []):
             g['users'].append(u)
             del g['users'][:-3000]
+    if ok:
+        sd = st(chat).setdefault('dom', {})
+        sd[d0] = int(sd.get(d0) or 0) + 1
+        rp = st(chat).setdefault('rep', {})
+        rk = ck(url or '', '', False)
+        rp[rk] = int(rp.get(rk) or 0) + 1
+        if rp[rk] == 3:
+            try:
+                send(chat, tr(chat, 'نزّلت الرابط ده 3 مرات. تحب أحفظه في المحفوظات؟ /save',
+                              'You downloaded that link 3 times. Want it in your bookmarks? /save'))
+            except Exception:
+                pass
+        if len(rp) > 50:
+            for k4 in list(rp)[:20]:
+                rp.pop(k4, None)
     dd = st(chat).setdefault('dd', {})
     day = dd.setdefault(_day(), {'ok': 0, 'fail': 0, 'mb': 0})
     day[k] = int(day.get(k) or 0) + 1
@@ -750,7 +765,8 @@ def hist_page(chat, page=0, per=5):
     rows = []
     for i, x in enumerate(part):
         lines.append(f'{page * per + i + 1}. {x["t"]}')
-        rows.append([{'text': f'🔁 {x["t"][:32]}', 'callback_data': 'r|' + ref(x['u'])}])
+        rows.append([{'text': f'🔁 {x["t"][:32]}', 'callback_data': 'r|' + ref(x['u'])},
+                     {'text': '🎛', 'callback_data': 'pm|' + ref(x['u'])}])
     nav = []
     if page > 0:
         nav.append({'text': '◀️', 'callback_data': f'h|{page - 1}'})
@@ -801,7 +817,8 @@ def mystats_text(chat):
     return tr(chat,
               f'📊 إحصائياتك\n\n✅ نجح: {ok}\n⚠️ فشل: {fail}\n📈 نسبة النجاح: {rate}%\n🏅 ترتيبك بين المستخدمين: {rank}\n⭐️ محفوظاتك: {saved}\n'
               f'🎯 باقي لك النهاردة: {"بلا حد" if is_owner(chat) else left}\n📦 استهلكت النهاردة: {used // (1024 * 1024)} ميجا من {cap}\n'
-              f'🗓 آخر 7 أيام: {week} ({wtot} تنزيل)\n🏅 شاراتك: {" · ".join(badges_of(chat)) if badges_of(chat) else "لسه بدري، كمّل تنزيل"}',
+              f'🗓 آخر 7 أيام: {week} ({wtot} تنزيل)\n🏅 شاراتك: {" · ".join(badges_of(chat)) if badges_of(chat) else "لسه بدري، كمّل تنزيل"}\n'
+              f'🌐 أكثر مواقعك: {" · ".join(f"{d} {n}" for d, n in sorted((st(chat).get("dom") or {}).items(), key=lambda x: -int(x[1] or 0))[:3]) or "لسه مفيش"}',
               f'📊 Your stats\n\n✅ Success: {ok}\n⚠️ Failed: {fail}\n📈 Success rate: {rate}%\n🏅 Rank: {rank}\n⭐️ Saved: {saved}\n'
               f'🎯 Left today: {"unlimited" if is_owner(chat) else left}\n📦 Used today: {used // (1024 * 1024)} MB of {cap}')
 
@@ -1826,6 +1843,20 @@ def handle(u):
                 return
             safe_submit(broadcast_run, c, BROADCAST.get(c) or '')
             return
+        if len(parts) == 2 and parts[0] == 'pm':
+            c = q['message']['chat']['id']
+            u2 = REQ.get(parts[1])
+            if not u2:
+                send(c, tr(c, 'الطلب ده قديم، ابعت الرابط تاني.', 'That request expired, send the link again.'))
+                return
+            api('editMessageText', {'chat_id': c, 'message_id': q['message']['message_id'],
+                                    'text': tr(c, '🎛 اختار المعالجة اللي تحبها للرابط ده:', '🎛 Pick what to do with that link:'),
+                                    'reply_markup': {'inline_keyboard': [
+                                        [{'text': '🎧 صوت MP3', 'callback_data': 'q|mp3|' + parts[1]},
+                                         {'text': '🎬 GIF', 'callback_data': 'q|gif|' + parts[1]}],
+                                        [{'text': '✂️ أول 30 ثانية', 'callback_data': 'q|t30|' + parts[1]},
+                                         {'text': '🗜 ضغط لحجم مناسب', 'callback_data': 'q|comp|' + parts[1]}]]}})
+            return
         if len(parts) == 3 and parts[0] == 'q':
             c = q['message']['chat']['id']
             u2 = REQ.get(parts[2])
@@ -1834,6 +1865,8 @@ def handle(u):
                 return
             if parts[1] == 't30':
                 safe_submit(quick_job, c, u2, 'trim', 0, 30)
+            elif parts[1] == 'comp':
+                safe_submit(quick_job, c, u2, 'compress')
             elif parts[1] in ('mp3', 'gif'):
                 safe_submit(quick_job, c, u2, parts[1])
             return
