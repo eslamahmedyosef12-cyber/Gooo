@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>الدوال المثلثية — الدرس الثالث · حساب المثلثات · أولى ثانوي أزهري</title>
-<meta name="description" content="شرح تفاعلي للدرس الثالث في حساب المثلثات: الدوال المثلثية من المثلث القائم ودائرة الوحدة، المقلوبات، إشارات الدوال في الأرباع، الزوايا الخاصة، أمثلة محلولة وامتحان بدرجة.">
+<title>الزوايا المنتسبة والقياس الدائري — الدرس الثالث · حساب المثلثات · أولى ثانوي أزهري</title>
+<meta name="description" content="شرح تفاعلي لدرس حساب المثلثات الثالث: إشارات الدوال في الأرباع، الزوايا المنتسبة والمتكافئة، القياس الستيني والدائري وطول القوس، بأمثلة السبورة نفسها وامتحان بدرجة.">
 <meta name="theme-color" content="#0b1220">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -75,6 +75,9 @@ a{color:var(--accent2)}
 .btn:active{transform:scale(.97)}
 .btn.primary{background:linear-gradient(135deg,var(--accent),var(--accent2));color:#04121c;border:none}
 html[data-theme="light"] .btn.primary{color:#fff}
+html[data-theme="dark"] #themeBtn .sun{display:none}
+html[data-theme="light"] #themeBtn .moon{display:none}
+.iconbtn svg{display:block}
 .btn.ghost{background:transparent}
 /* ===== cards & sections ===== */
 .card{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px 18px;margin:16px 0;box-shadow:var(--shadow)}
@@ -145,9 +148,9 @@ html[data-theme="light"] .chip[aria-pressed="true"]{color:#fff}
 .ro .val{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
 @media(max-width:560px){.readout{grid-template-columns:1fr 1fr}.ro.wide{grid-column:1/-1}}
 /* table */
-.tblwrap{overflow-x:auto;border:1px solid var(--line);border-radius:16px;margin:12px 0}
-table{border-collapse:collapse;width:100%;font-size:16px;min-width:420px}
-th,td{padding:11px 10px;text-align:center;border-bottom:1px solid var(--line)}
+.tblwrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid var(--line);border-radius:16px;margin:12px 0}
+table{border-collapse:collapse;width:100%;font-size:15.5px;min-width:0}
+th,td{padding:10px 6px;text-align:center;border-bottom:1px solid var(--line)}
 thead th{background:var(--card2);font-size:14px;color:var(--muted);font-weight:700}
 tbody tr:last-child td{border-bottom:none}
 td.a{font-weight:800}
@@ -207,63 +210,97 @@ html[data-theme="light"] .steps li::before{color:#fff}
 .toast .btn{padding:8px 14px;min-height:40px;font-size:14px}
 footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10px;border-top:1px solid var(--line);margin-top:36px}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
+
+.m{direction:ltr;unicode-bidi:isolate;display:inline-block}
+.frac .n,.frac .d{direction:ltr;unicode-bidi:isolate}
+
+/* ===== new: converter + related angles ===== */
+.conv{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+@media(max-width:560px){.conv{grid-template-columns:1fr}}
+.field{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:4px}
+.field input{
+  width:100%;background:transparent;border:none;border-bottom:1.5px dashed var(--line);
+  color:var(--text);font-family:inherit;font-size:20px;font-weight:800;padding:4px 0;outline:none;
+  direction:ltr;text-align:center
+}
+.field input:focus{border-bottom-color:var(--accent)}
+.field .unit{font-size:13px;color:var(--muted);text-align:center;margin-top:2px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;font-size:14px}
+.legend span{display:inline-flex;align-items:center;gap:6px;background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:4px 10px}
+.legend i{width:10px;height:10px;border-radius:50%;display:inline-block}
+.relout{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:10px}
+@media(max-width:560px){.relout{grid-template-columns:1fr}}
+.relout .r{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:15px;text-align:center}
+.relout .r b{color:var(--accent)}
 </style>
 </head>
 <body>
 <div class="topbar">
   <div class="inner">
-    <button class="iconbtn" id="themeBtn" aria-label="تبديل الوضع الليلي والنهاري">🌙</button>
+    <button class="iconbtn" id="themeBtn" aria-label="تبديل الوضع الليلي والنهاري">
+      <svg class="ic moon" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+      <svg class="ic sun" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+    </button>
     <button class="iconbtn txt" id="fontBtn" aria-label="تكبير الخط">A+</button>
-    <div class="ttl">الدوال المثلثية · الدرس ٣</div>
-    <a class="iconbtn" href="#quiz" aria-label="روح للامتحان">✎</a>
+    <div class="ttl">الزوايا المنتسبة والقياس الدائري · الدرس <bdi class="m">٣</bdi></div>
+    <a class="iconbtn" href="#quiz" aria-label="روح للامتحان">
+      <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+    </a>
   </div>
   <div class="progress"><i id="progress"></i></div>
 </div>
 <div class="wrap">
+
 <header class="hero">
   <div class="badges">
     <span class="badge hi">رياضيات</span>
     <span class="badge">أولى ثانوي أزهري</span>
     <span class="badge">الترم الأول</span>
-    <span class="badge">الوحدة الرابعة · حساب المثلثات</span>
+    <span class="badge">حساب المثلثات · الدرس الثالث</span>
   </div>
-  <h1>الدوال المثلثية</h1>
-  <p class="sub">الدرس الثالث في حساب المثلثات — من المثلث القائم لدائرة الوحدة، وبعدها الإشارات والزوايا الخاصة</p>
+  <h1>الزوايا المنتسبة<br>والقياس الدائري</h1>
+  <p class="sub">إشارات الدوال في الأرباع · الزوايا المنتسبة والمتكافئة · القياس الستيني والدائري وطول القوس</p>
   <div class="acts">
     <a class="btn primary" href="#s1">يلا نبدأ من الصفر</a>
-    <a class="btn ghost" href="#quiz">امتحن نفسك (١٢ سؤال)</a>
+    <a class="btn ghost" href="#quiz">امتحن نفسك <bdi class="m">(١٤</bdi> سؤال)</a>
   </div>
 </header>
 
 <nav class="road" aria-label="خريطة الدرس">
-  <a href="#s1"><b>١</b>من المثلث القائم</a>
-  <a href="#s2"><b>٢</b>دائرة الوحدة</a>
-  <a href="#s3"><b>٣</b>المقلوبات</a>
-  <a href="#s4"><b>٤</b>الإشارات في الأرباع</a>
-  <a href="#s5"><b>٥</b>الزوايا الخاصة</a>
-  <a href="#s6"><b>٦</b>بطاقات الحفظ</a>
-  <a href="#s7"><b>٧</b>أمثلة محلولة</a>
-  <a href="#s8"><b>٨</b>أخطاء شائعة</a>
-  <a href="#quiz"><b>٩</b>الامتحان</a>
+  <a href="#s1"><b><bdi class="m">١</bdi></b>الأساس</a>
+  <a href="#s2"><b><bdi class="m">٢</bdi></b>إشارات الأرباع</a>
+  <a href="#s3"><b><bdi class="m">٣</bdi></b>الزوايا المنتسبة</a>
+  <a href="#s4"><b><bdi class="m">٤</bdi></b>الضلع النهائي</a>
+  <a href="#s5"><b><bdi class="m">٥</bdi></b>الستيني والدائري</a>
+  <a href="#s6"><b><bdi class="m">٦</bdi></b>زوايا المثلث</a>
+  <a href="#s7"><b><bdi class="m">٧</bdi></b>بطاقات الحفظ</a>
+  <a href="#s8"><b><bdi class="m">٨</bdi></b>أمثلة محلولة</a>
+  <a href="#quiz"><b><bdi class="m">٩</bdi></b>الامتحان</a>
 </nav>
 
 <div class="card tight">
-  <p style="margin:0"><b>الدرس ده في الكتاب:</b> درس «الدوال المثلثية» — الوحدة الرابعة، صفحات الكتاب المطبوعة <b>٩٥ إلى ١٠١</b>. كل قاعدة هنا مربوطة برقم صفحتها. الدرس اللي قبله الزاوية الموجهة والقياس الستيني والدائري، واللي بعده الزوايا المنتسبة (ص١٠٣) وده مش داخل هنا.</p>
+  <p style="margin:0"><b>الدرس ده في الكتاب:</b> الوحدة الرابعة — الزاوية الموجهة (ص<bdi class="m">٨٣)</bdi>، القياس الستيني والدائري (ص<bdi class="m">٩٠)</bdi>، الدوال المثلثية وإشاراتها (ص<bdi class="m">٩٥</bdi>–<bdi class="m">٩٧)</bdi>، الزوايا المنتسبة (ص<bdi class="m">١٠٣)</bdi>. وكل مثال هنا مربوط بالسبورة اللي أخدتوها النهاردة وبصفحة الكتاب.</p>
 </div>
 
 <!-- ================= 1 ================= -->
 <section id="s1">
-  <div class="sechead"><span class="num">١</span><h2>الدوال من المثلث القائم</h2><span class="pg">ص ٩٥</span></div>
-  <p class="lead">قبل أي حاجة: النسبة المثلثية للزاوية الحادة <b>نسبة ثابتة</b>. مثلث صغير ومثلث كبير بنفس الزاوية؟ النسبة واحدة. بتتغير بس لو الزاوية نفسها اتغيرت.</p>
+  <div class="sechead"><span class="num"><bdi class="m">١</bdi></span><h2>الأساس: الزاوية والدوال الستة</h2><span class="pg">ص <bdi class="m">٨٣</bdi> · <bdi class="m">٩٥</bdi> · <bdi class="m">٩٦</bdi></span></div>
+  <p class="lead">قبل الإشارات والزوايا المنتسبة، محتاجين تلات حاجات بس: إزاي الزاوية بتترسم، وإزاي الدالة بتتقرا من مثلث، وإزاي بتتقرا من دائرة.</p>
 
   <div class="card">
-    <p style="margin-top:0">في مثلث قائم، خد الزاوية <b>θ</b>. كل ضلع له اسم بالنسبة للزاوية دي:</p>
-    <div class="grid3">
-      <div class="fcard"><div class="fn k-sin">المقابل</div><div class="fd">الضلع اللي قدام الزاوية، مش لامسها</div></div>
-      <div class="fcard"><div class="fn k-cos">المجاور</div><div class="fd">الضلع اللي لامس الزاوية (غير الوتر)</div></div>
-      <div class="fcard"><div class="fn k-acc">الوتر</div><div class="fd">الضلع اللي قدام الزاوية القائمة، وهو الأطول دايمًا</div></div>
+    <h3 style="font-size:19px;margin-top:0">الزاوية في الوضع القياسي</h3>
+    <p style="margin-top:6px">الزاوية الموجهة زوج مرتب من شعاعين لهما نقطة بداية واحدة. الشعاع الأول اسمه <b>الضلع الابتدائي</b> والتاني <b>الضلع النهائي</b>.</p>
+    <div class="grid2">
+      <div class="fcard" style="text-align:right"><div class="fn k-acc" style="font-size:17px">الوضع القياسي</div><div class="fd" style="font-size:15.5px">الرأس في نقطة الأصل، والضلع الابتدائي على الجزء الموجب لمحور السينات</div></div>
+      <div class="fcard" style="text-align:right"><div class="fn k-acc" style="font-size:17px">إشارة القياس</div><div class="fd" style="font-size:15.5px">موجب لو الدوران عكس عقارب الساعة، وسالب لو مع عقارب الساعة</div></div>
     </div>
+    <div class="note warn"><b>خد بالك</b>الزاوية السالبة مش «زاوية غلط». هي نفس الدوران بس في الاتجاه التاني، وده اللي هنستخدمه في الزوايا المتكافئة بعد شوية.</div>
+  </div>
 
+  <div class="card">
+    <h3 style="font-size:19px;margin-top:0">الدوال من المثلث القائم</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:4px">النسبة المثلثية للزاوية الحادة نسبة ثابتة، مش بتتغير بحجم المثلث، بتتغير بس لو الزاوية اتغيرت (ص<bdi class="m">٩٥)</bdi>.</p>
     <div class="stage">
       <svg id="tri" viewBox="0 0 360 250" role="img" aria-label="مثلث قائم يتغير بتغير الزاوية">
         <defs>
@@ -273,7 +310,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
         </defs>
         <polygon id="triShape" points="40,210 300,210 300,90" fill="url(#tg)" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round"/>
         <path id="triArc" d="" fill="none" stroke="var(--warn)" stroke-width="2"/>
-        <text id="triAngTxt" x="78" y="196" font-size="15" fill="var(--warn)" font-weight="700">θ</text>
+        <text id="triAngTxt" x="78" y="196" font-size="15" fill="var(--warn)" font-weight="700"><bdi class="m">θ</bdi></text>
         <rect id="triRight" x="284" y="194" width="16" height="16" fill="none" stroke="var(--muted)" stroke-width="1.6"/>
         <text id="lblOpp" x="310" y="150" font-size="13" fill="var(--sin)" font-weight="700">المقابل</text>
         <text id="lblAdj" x="160" y="232" font-size="13" fill="var(--cos)" font-weight="700">المجاور</text>
@@ -282,40 +319,27 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
       <div class="ctrl">
         <span style="font-size:14px;color:var(--muted)">حرّك الزاوية</span>
         <input type="range" id="triSlider" min="10" max="80" value="35" step="1" aria-label="زاوية المثلث">
-        <b id="triDeg" style="min-width:56px;text-align:center">٣٥°</b>
+        <b id="triDeg" style="min-width:56px;text-align:center"><bdi class="m">٣٥°</bdi></b>
       </div>
       <div class="readout">
-        <div class="ro"><div class="lbl">الوتر</div><div class="val" id="tHyp">٥</div></div>
+        <div class="ro"><div class="lbl">الوتر</div><div class="val" id="tHyp"><bdi class="m">٥</bdi></div></div>
         <div class="ro"><div class="lbl k-sin">المقابل</div><div class="val" id="tOpp">—</div></div>
         <div class="ro"><div class="lbl k-cos">المجاور</div><div class="val" id="tAdj">—</div></div>
       </div>
     </div>
-
-    <p style="margin-bottom:6px">والنسب التلاتة اللي بتحسبها من نفس المثلث:</p>
-    <div class="formula"><span class="k-sin">جا θ</span> = <span class="frac"><span class="n">المقابل</span><span class="d">الوتر</span></span> = <b id="tSin" style="color:var(--sin)">—</b></div>
-    <div class="formula"><span class="k-cos">جتا θ</span> = <span class="frac"><span class="n">المجاور</span><span class="d">الوتر</span></span> = <b id="tCos" style="color:var(--cos)">—</b></div>
-    <div class="formula"><span class="k-tan">ظا θ</span> = <span class="frac"><span class="n">المقابل</span><span class="d">المجاور</span></span> = <b id="tTan" style="color:var(--tan)">—</b></div>
-
-    <div class="note tip"><b>حيلة الحفظ</b>الوتر هو اللي تحت في جا وجتا (الوتر في المقام)، وظا هي الوحيدة اللي ملهاش وتر: مقابل على مجاور.</div>
-    <div class="note warn"><b>خد بالك</b>الوتر أطول ضلع دايمًا، فقيمة جا وجتا للزاوية الحادة لازم تطلع <b>أقل من ١</b>. لو طلعت أكبر من ١ يبقى إنت قاسم على حاجة غلط.</div>
+    <div class="formula"><span class="k-sin">جا <bdi class="m">θ</bdi></span> = <span class="frac"><span class="n">المقابل</span><span class="d">الوتر</span></span> = <b id="tSin" style="color:var(--sin)">—</b></div>
+    <div class="formula"><span class="k-cos">جتا <bdi class="m">θ</bdi></span> = <span class="frac"><span class="n">المجاور</span><span class="d">الوتر</span></span> = <b id="tCos" style="color:var(--cos)">—</b></div>
+    <div class="formula"><span class="k-tan">ظا <bdi class="m">θ</bdi></span> = <span class="frac"><span class="n">المقابل</span><span class="d">المجاور</span></span> = <b id="tTan" style="color:var(--tan)">—</b></div>
   </div>
-</section>
-
-<!-- ================= 2 ================= -->
-<section id="s2">
-  <div class="sechead"><span class="num">٢</span><h2>دائرة الوحدة — قلب الدرس</h2><span class="pg">ص ٩٦</span></div>
-  <p class="lead">المثلث القائم شغال لحد ٩٠° بس. عشان نطلع لأي زاوية، الكتاب بيحوّل الحكاية لدائرة.</p>
 
   <div class="card">
-    <p style="margin-top:0"><b>دائرة الوحدة:</b> الدائرة اللي مركزها نقطة الأصل وطول نصف قطرها ١. معادلتها:</p>
-    <div class="formula"><b class="k-acc">س² + ص² = ١</b> &nbsp;حيث س و ص محصورتين بين −١ و ١</div>
-    <p>لو الضلع النهائي للزاوية قطع الدائرة في النقطة <b>ب(س، ص)</b>، يبقى من غير أي حساب:</p>
+    <h3 style="font-size:19px;margin-top:0">دائرة الوحدة — المفاتيح الستة</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:4px">دائرة مركزها نقطة الأصل ونصف قطرها <bdi class="m">١</bdi>، معادلتها س² + ص² = <bdi class="m">١ (</bdi>ص<bdi class="m">٩٦)</bdi>. لو الضلع النهائي قطعها في النقطة ب(س، ص):</p>
     <div class="grid3">
-      <div class="fcard"><div class="fn k-cos">جتا θ = س</div><div class="fd">الإحداثي السيني</div></div>
-      <div class="fcard"><div class="fn k-sin">جا θ = ص</div><div class="fd">الإحداثي الصادي</div></div>
-      <div class="fcard"><div class="fn k-tan">ظا θ = ص ÷ س</div><div class="fd">الصادي على السيني</div></div>
+      <div class="fcard"><div class="fn k-cos">جتا <bdi class="m">θ</bdi> = س</div><div class="fd">الإحداثي السيني</div></div>
+      <div class="fcard"><div class="fn k-sin">جا <bdi class="m">θ</bdi> = ص</div><div class="fd">الإحداثي الصادي</div></div>
+      <div class="fcard"><div class="fn k-tan">ظا <bdi class="m">θ</bdi> = ص ÷ س</div><div class="fd">الصادي على السيني</div></div>
     </div>
-
     <div class="stage">
       <svg id="circle" viewBox="0 0 400 400" role="img" aria-label="دائرة الوحدة التفاعلية">
         <circle cx="200" cy="200" r="140" fill="none" stroke="var(--line)" stroke-width="2"/>
@@ -323,15 +347,14 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
         <line x1="200" y1="40" x2="200" y2="360" stroke="var(--muted)" stroke-width="1.4" opacity=".7"/>
         <text x="352" y="192" font-size="13" fill="var(--muted)">س</text>
         <text x="208" y="52" font-size="13" fill="var(--muted)">ص</text>
-        <text x="205" y="196" font-size="12" fill="var(--muted)">٠</text>
-        <text x="330" y="220" font-size="12" fill="var(--muted)">٠°</text>
-        <text x="206" y="70" font-size="12" fill="var(--muted)">٩٠°</text>
-        <text x="52" y="220" font-size="12" fill="var(--muted)">١٨٠°</text>
-        <text x="196" y="345" font-size="12" fill="var(--muted)">٢٧٠°</text>
-        <text x="290" y="120" font-size="12" fill="var(--accent)" opacity=".75">الربع الأول</text>
-        <text x="80" y="120" font-size="12" fill="var(--accent)" opacity=".75">الثاني</text>
-        <text x="80" y="296" font-size="12" fill="var(--accent)" opacity=".75">الثالث</text>
-        <text x="290" y="296" font-size="12" fill="var(--accent)" opacity=".75">الرابع</text>
+        <text x="330" y="220" font-size="12" fill="var(--muted)"><bdi class="m">٠°</bdi></text>
+        <text x="206" y="70" font-size="12" fill="var(--muted)"><bdi class="m">٩٠°</bdi></text>
+        <text x="52" y="220" font-size="12" fill="var(--muted)"><bdi class="m">١٨٠°</bdi></text>
+        <text x="196" y="345" font-size="12" fill="var(--muted)"><bdi class="m">٢٧٠°</bdi></text>
+        <text x="286" y="118" font-size="12" fill="var(--accent)" opacity=".75">الأول</text>
+        <text x="88" y="118" font-size="12" fill="var(--accent)" opacity=".75">الثاني</text>
+        <text x="88" y="296" font-size="12" fill="var(--accent)" opacity=".75">الثالث</text>
+        <text x="286" y="296" font-size="12" fill="var(--accent)" opacity=".75">الرابع</text>
         <path id="arc" d="" fill="none" stroke="var(--warn)" stroke-width="2.4"/>
         <line id="rad" x1="200" y1="200" x2="340" y2="200" stroke="var(--accent)" stroke-width="3" stroke-linecap="round"/>
         <line id="projS" x1="340" y1="200" x2="200" y2="200" stroke="var(--sin)" stroke-width="2.4" stroke-dasharray="5 4" opacity="0"/>
@@ -342,54 +365,43 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
       <div class="ctrl">
         <span style="font-size:14px;color:var(--muted)">لف الضلع</span>
         <input type="range" id="angSlider" min="0" max="360" value="35" step="1" aria-label="قياس الزاوية">
-        <b id="angDeg" style="min-width:62px;text-align:center">٣٥°</b>
+        <b id="angDeg" style="min-width:62px;text-align:center"><bdi class="m">٣٥°</bdi></b>
       </div>
       <div class="chips" id="angleChips">
-        <button class="chip" data-ang="0">٠°</button>
-        <button class="chip" data-ang="30">٣٠°</button>
-        <button class="chip" data-ang="45">٤٥°</button>
-        <button class="chip" data-ang="60">٦٠°</button>
-        <button class="chip" data-ang="90">٩٠°</button>
-        <button class="chip" data-ang="120">١٢٠°</button>
-        <button class="chip" data-ang="135">١٣٥°</button>
-        <button class="chip" data-ang="150">١٥٠°</button>
-        <button class="chip" data-ang="180">١٨٠°</button>
-        <button class="chip" data-ang="270">٢٧٠°</button>
-        <button class="chip" data-ang="330">٣٣٠°</button>
+        <button class="chip" data-ang="0"><bdi class="m">٠°</bdi></button>
+        <button class="chip" data-ang="30"><bdi class="m">٣٠°</bdi></button>
+        <button class="chip" data-ang="45"><bdi class="m">٤٥°</bdi></button>
+        <button class="chip" data-ang="60"><bdi class="m">٦٠°</bdi></button>
+        <button class="chip" data-ang="90"><bdi class="m">٩٠°</bdi></button>
+        <button class="chip" data-ang="135"><bdi class="m">١٣٥°</bdi></button>
+        <button class="chip" data-ang="150"><bdi class="m">١٥٠°</bdi></button>
+        <button class="chip" data-ang="180"><bdi class="m">١٨٠°</bdi></button>
+        <button class="chip" data-ang="215"><bdi class="m">٢١٥°</bdi></button>
+        <button class="chip" data-ang="270"><bdi class="m">٢٧٠°</bdi></button>
+        <button class="chip" data-ang="340"><bdi class="m">٣٤٠°</bdi></button>
       </div>
       <div class="readout">
-        <div class="ro"><div class="lbl k-sin">جا θ = ص</div><div class="val" id="cSin">—</div></div>
-        <div class="ro"><div class="lbl k-cos">جتا θ = س</div><div class="val" id="cCos">—</div></div>
-        <div class="ro"><div class="lbl k-tan">ظا θ</div><div class="val" id="cTan">—</div></div>
+        <div class="ro"><div class="lbl k-sin">جا <bdi class="m">θ</bdi> = ص</div><div class="val" id="cSin">—</div></div>
+        <div class="ro"><div class="lbl k-cos">جتا <bdi class="m">θ</bdi> = س</div><div class="val" id="cCos">—</div></div>
+        <div class="ro"><div class="lbl k-tan">ظا <bdi class="m">θ</bdi></div><div class="val" id="cTan">—</div></div>
         <div class="ro wide"><div class="lbl">النقطة على الدائرة</div><div class="val" id="cPoint">—</div></div>
         <div class="ro wide"><div class="lbl">الربع</div><div class="val" id="cQuad" style="font-size:17px">—</div></div>
       </div>
     </div>
-
-    <div class="note ok"><b>ليه جتا = س و جا = ص؟</b>لأن النقطة ب على دائرة نصف قطرها ١. لو رسمت من ب عمود على محور السينات، هتطلع مثلث قائم وتره ١، المجاور فيه = س، والمقابل = ص. ومن قانون المثلث القائم: جتا = المجاور ÷ الوتر = س ÷ ١ = س، وجا = المقابل ÷ الوتر = ص ÷ ١ = ص.</div>
-    <div class="note bad"><b>غلطة شائعة</b>جا هو <b>الصادي</b> وجتا هو <b>السيني</b>. اللي بيقلبهم بيقلب إجابته كلها. خزّنها: <b>جا = ص</b> (حرف الصاد في الاتنين).</div>
-  </div>
-</section>
-
-<!-- ================= 3 ================= -->
-<section id="s3">
-  <div class="sechead"><span class="num">٣</span><h2>المقلوبات: قا، قتا، ظتا</h2><span class="pg">ص ٩٦</span></div>
-  <p class="lead">تلات دوال زيادة، بس مش جداد: دول مقلوب التلاتة اللي فاتوا. يعني لو عارف جا وجتا وظا، إنت عارف الستة كلهم.</p>
-  <div class="card">
-    <div class="grid3">
-      <div class="fcard"><div class="fn k-cos">قا θ = ١ ÷ جتا θ</div><div class="fd">القاطع — مقلوب جيب التمام</div></div>
-      <div class="fcard"><div class="fn k-sin">قتا θ = ١ ÷ جا θ</div><div class="fd">قاطع التمام — مقلوب الجيب</div></div>
-      <div class="fcard"><div class="fn k-tan">ظتا θ = ١ ÷ ظا θ = س ÷ ص</div><div class="fd">ظل التمام — مقلوب الظل</div></div>
+    <div class="note ok"><b>ليه جتا = س و جا = ص؟</b>لأن نصف القطر <bdi class="m">١</bdi>. ارسم من النقطة عمود على محور السينات، هيطلع مثلث قائم وتره <bdi class="m">١</bdi>، مجاوره س ومقابله ص. يبقى جتا = س <bdi class="m">÷ ١</bdi> = س، وجا = ص <bdi class="m">÷ ١</bdi> = ص.</div>
+    <div class="grid3" style="margin-top:10px">
+      <div class="fcard"><div class="fn k-cos">قا <bdi class="m">θ</bdi> = <bdi class="m">١ ÷</bdi> جتا <bdi class="m">θ</bdi></div><div class="fd">القاطع</div></div>
+      <div class="fcard"><div class="fn k-sin">قتا <bdi class="m">θ</bdi> = <bdi class="m">١ ÷</bdi> جا <bdi class="m">θ</bdi></div><div class="fd">قاطع التمام</div></div>
+      <div class="fcard"><div class="fn k-tan">ظتا <bdi class="m">θ</bdi> = <bdi class="m">١ ÷</bdi> ظا <bdi class="m">θ</bdi> = س ÷ ص</div><div class="fd">ظل التمام</div></div>
     </div>
-    <div class="note tip"><b>حيلة الحفظ</b>الاسم بيقول لك: «قا» مع «جتا» (الاتنين فيهم جيم وتاء)، و«قتا» مع «جا». والزوجين دول عمرهم ما بيتنقلوا على بعض.</div>
-    <div class="note warn"><b>خد بالك</b>مقلوب الدالة بياخد <b>نفس إشارتها</b>. جتا سالب؟ يبقى قا سالب. جا موجب؟ يبقى قتا موجب.</div>
+    <div class="note tip"><b>حيلة الحفظ</b>«قا» مع «جتا»، و«قتا» مع «جا». والمقلوب بياخد إشارة أصله: جتا سالب يبقى قا سالب.</div>
   </div>
 </section>
 
-<!-- ================= 4 ================= -->
-<section id="s4">
-  <div class="sechead"><span class="num">٤</span><h2>إشارات الدوال في الأرباع</h2><span class="pg">ص ٩٧</span></div>
-  <p class="lead">دلوقتي بقى عندنا زوايا أكبر من ٩٠°. السؤال مش «كام؟» — السؤال الأول: <b>موجبة ولا سالبة؟</b> والإجابة بتتحدد من الربع.</p>
+<!-- ================= 2 ================= -->
+<section id="s2">
+  <div class="sechead"><span class="num"><bdi class="m">٢</bdi></span><h2>إشارات الدوال في الأرباع</h2><span class="pg">ص <bdi class="m">٩٧</bdi></span></div>
+  <p class="lead">أول سؤال في أي مسألة: الزاوية في أي ربع؟ الربع هو اللي بيحدد إشارة الدالة قبل ما تحسب قيمتها.</p>
 
   <div class="card">
     <div class="stage">
@@ -400,21 +412,21 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
         <rect x="200" y="200" width="180" height="180" fill="var(--card2)" stroke="var(--line)" stroke-width="1.4" rx="10"/>
         <line x1="200" y1="12" x2="200" y2="388" stroke="var(--muted)" stroke-width="1.6"/>
         <line x1="12" y1="200" x2="388" y2="200" stroke="var(--muted)" stroke-width="1.6"/>
-        <text x="290" y="58" font-size="15" fill="var(--text)" font-weight="800">الربع الأول</text>
-        <text x="255" y="86" font-size="13" fill="var(--ok)">كل الدوال موجبة</text>
-        <text x="66" y="58" font-size="15" fill="var(--text)" font-weight="800">الربع الثاني</text>
-        <text x="42" y="86" font-size="13" fill="var(--sin)">جا · قتا موجبة</text>
-        <text x="66" y="330" font-size="15" fill="var(--text)" font-weight="800">الربع الثالث</text>
-        <text x="46" y="358" font-size="13" fill="var(--tan)">ظا · ظتا موجبة</text>
-        <text x="290" y="330" font-size="15" fill="var(--text)" font-weight="800">الربع الرابع</text>
+        <text x="286" y="58" font-size="15" fill="var(--text)" font-weight="800">الربع الأول</text>
+        <text x="258" y="86" font-size="13" fill="var(--ok)">كل الدوال موجبة</text>
+        <text x="70" y="58" font-size="15" fill="var(--text)" font-weight="800">الربع الثاني</text>
+        <text x="44" y="86" font-size="13" fill="var(--sin)">جا · قتا موجبة</text>
+        <text x="70" y="330" font-size="15" fill="var(--text)" font-weight="800">الربع الثالث</text>
+        <text x="48" y="358" font-size="13" fill="var(--tan)">ظا · ظتا موجبة</text>
+        <text x="286" y="330" font-size="15" fill="var(--text)" font-weight="800">الربع الرابع</text>
         <text x="258" y="358" font-size="13" fill="var(--cos)">جتا · قا موجبة</text>
         <g id="quadDot"></g>
       </svg>
       <div class="chips" id="quadChips">
-        <button class="chip" data-q="1">جرّب ربع أول (٤٥°)</button>
-        <button class="chip" data-q="2">ربع تاني (١٣٥°)</button>
-        <button class="chip" data-q="3">ربع تالت (٢٢٥°)</button>
-        <button class="chip" data-q="4">ربع رابع (٣١٥°)</button>
+        <button class="chip" data-q="1">ربع أول <bdi class="m">(٤٥°)</bdi></button>
+        <button class="chip" data-q="2">ربع تاني <bdi class="m">(١٣٥°)</bdi></button>
+        <button class="chip" data-q="3">ربع تالت <bdi class="m">(٢١٥°)</bdi></button>
+        <button class="chip" data-q="4">ربع رابع <bdi class="m">(٣٤٠°)</bdi></button>
       </div>
     </div>
 
@@ -431,141 +443,276 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
     </div>
 
     <div class="grid2">
-      <div class="note ok" style="margin:6px 0"><b>CAST — من الربع الرابع لفوق</b>C: جيب التمام (جتا/قا) · A: الكل · S: الجيب (جا/قتا) · T: الظل (ظا/ظتا). كل ربع بياخد الموجب بتاعه، والباقي سالب.</div>
-      <div class="note tip" style="margin:6px 0"><b>حيلة أسهل لو مش فاكر</b>افتكر الدالة من الدائرة نفسها: جا = ص. فوق المحور الصادي؟ ص موجب. تحت؟ ص سالب. ونفس الكلام مع جتا = س (يمين موجب، شمال سالب).</div>
+      <div class="note ok" style="margin:6px 0"><b>CAST</b>C: جيب التمام · A: الكل · S: الجيب · T: الظل. كل ربع بياخد الموجب بتاعه والباقي سالب.</div>
+      <div class="note tip" style="margin:6px 0"><b>لو نسيت</b>ارجع للدائرة: جا = ص (فوق موجب وتحت سالب)، جتا = س (يمين موجب وشمال سالب).</div>
     </div>
-    <div class="note bad"><b>غلطة شائعة</b>تحفظ «جا موجب في الأول والتاني» وخلاص، وتنسى إن ظا سالب في التاني. القاعدة: إشارة كل دالة لوحدها من الربع، مش إشارة واحدة للكل.</div>
+
+    <h3 style="font-size:18.5px">مثال السبورة — عين الربع</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">عين الربع الذي تقع فيه كل من الزوايا: <bdi class="m">٧٢°</bdi> · <bdi class="m">٢١٥°</bdi> · <bdi class="m">١٣٥°</bdi> · <bdi class="m">٣٤٠°</bdi></p>
+    <ol class="steps">
+      <li><b><bdi class="m">٧٢°</bdi></b> بين <bdi class="m">٠</bdi> و<bdi class="m">٩٠</bdi> → <b>الربع الأول</b>، وكل الدوال فيها موجبة.</li>
+      <li><b><bdi class="m">٢١٥°</bdi></b> بين <bdi class="m">١٨٠</bdi> و<bdi class="m">٢٧٠</bdi> → <b>الربع الثالث</b>، الموجب فيه الظل وظتا بس.</li>
+      <li><b><bdi class="m">١٣٥°</bdi></b> بين <bdi class="m">٩٠</bdi> و<bdi class="m">١٨٠</bdi> → <b>الربع الثاني</b>، الموجب فيه الجيب وقتا.</li>
+      <li><b><bdi class="m">٣٤٠°</bdi></b> بين <bdi class="m">٢٧٠</bdi> و<bdi class="m">٣٦٠</bdi> → <b>الربع الرابع</b>، الموجب فيه جيب التمام وقا.</li>
+      <li>وإشارة الدوال عند <bdi class="m">٢١٥°</bdi>: جا سالب، جتا سالب، ظا موجب. <span class="why">مش محتاج تحسب قيمة — الربع كفاية.</span></li>
+    </ol>
+    <div class="note bad"><b>غلطة شائعة</b>تحفظ «جا موجب في الأول والتاني» وتنسى إن ظا سالب في التاني. إشارة كل دالة لوحدها من الربع.</div>
   </div>
 </section>
-<!-- ================= 5 ================= -->
-<section id="s5">
-  <div class="sechead"><span class="num">٥</span><h2>الزوايا الخاصة وقيمها</h2><span class="pg">ص ٩٩–١٠٠</span></div>
-  <p class="lead">خمس زوايا بس لازم تبقى في جيبك من غير آلة حاسبة: ٠ و٣٠ و٤٥ و٦٠ و٩٠. الباقي كله بيتبني عليهم.</p>
+<!-- ================= 3 ================= -->
+<section id="s3">
+  <div class="sechead"><span class="num"><bdi class="m">٣</bdi></span><h2>الزوايا المنتسبة</h2><span class="pg">ص <bdi class="m">١٠٣</bdi></span></div>
+  <p class="lead">ده قلب الدرس. الزوايا الكبيرة مش محتاجة آلة حاسبة — كلها بترجع لزاوية حادة صغيرة إنت عارف قيمتها.</p>
 
   <div class="card">
+    <p style="margin-top:0"><b>تعريف (ص<bdi class="m">١٠٣)</bdi>:</b> الزاويتان المنتسبتان زاويتان مجموع قياسيهما أو الفرق بينهما يساوي عددًا صحيحًا من القوائم، أي عددًا صحيحًا مضروبًا في <bdi class="m">٩٠°</bdi>.</p>
+    <div class="note ok"><b>القاعدة العامة — الجملة اللي بتحل كل مسألة</b><b style="display:inline"><bdi class="m">١)</bdi></b> حدّد إشارة الدالة من <b>ربع الزاوية الجديدة</b>. <b style="display:inline"><bdi class="m">٢)</bdi></b> خد القيمة المطلقة للزاوية الأصلية (الزاوية الحادة). <span style="display:block;margin-top:4px">يعني: الإشارة من الربع، والقيمة من الزاوية الحادة.</span></div>
+
     <div class="tblwrap">
       <table>
-        <thead><tr><th>الزاوية</th><th class="k-sin">جا θ</th><th class="k-cos">جتا θ</th><th class="k-tan">ظا θ</th></tr></thead>
+        <thead><tr><th>العلاقة</th><th class="k-sin">جا</th><th class="k-cos">جتا</th><th class="k-tan">ظا</th></tr></thead>
         <tbody>
-          <tr><td class="a">٠°</td><td>٠</td><td>١</td><td>٠</td></tr>
-          <tr><td class="a">٣٠°</td><td><span class="frac"><span class="n">١</span><span class="d">٢</span></span></td><td><span class="frac"><span class="n">√٣</span><span class="d">٢</span></span></td><td><span class="frac"><span class="n">١</span><span class="d">√٣</span></span></td></tr>
-          <tr><td class="a">٤٥°</td><td><span class="frac"><span class="n">١</span><span class="d">√٢</span></span></td><td><span class="frac"><span class="n">١</span><span class="d">√٢</span></span></td><td>١</td></tr>
-          <tr><td class="a">٦٠°</td><td><span class="frac"><span class="n">√٣</span><span class="d">٢</span></span></td><td><span class="frac"><span class="n">١</span><span class="d">٢</span></span></td><td>√٣</td></tr>
-          <tr><td class="a">٩٠°</td><td>١</td><td>٠</td><td style="color:var(--bad)">غير معرف</td></tr>
+          <tr><td class="a"><bdi class="m">١٨٠° − θ</bdi></td><td>جا <bdi class="m">θ</bdi></td><td>−جتا <bdi class="m">θ</bdi></td><td>−ظا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">١٨٠° + θ</bdi></td><td>−جا <bdi class="m">θ</bdi></td><td>−جتا <bdi class="m">θ</bdi></td><td>ظا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٣٦٠° − θ</bdi></td><td>−جا <bdi class="m">θ</bdi></td><td>جتا <bdi class="m">θ</bdi></td><td>−ظا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٩٠° − θ</bdi></td><td>جتا <bdi class="m">θ</bdi></td><td>جا <bdi class="m">θ</bdi></td><td>ظتا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٩٠° + θ</bdi></td><td>جتا <bdi class="m">θ</bdi></td><td>−جا <bdi class="m">θ</bdi></td><td>−ظتا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٢٧٠° − θ</bdi></td><td>−جتا <bdi class="m">θ</bdi></td><td>−جا <bdi class="m">θ</bdi></td><td>ظتا <bdi class="m">θ</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٢٧٠° + θ</bdi></td><td>−جتا <bdi class="m">θ</bdi></td><td>جا <bdi class="m">θ</bdi></td><td>−ظتا <bdi class="m">θ</bdi></td></tr>
         </tbody>
       </table>
     </div>
+    <div class="note warn"><b>خد بالك</b>مقلوبات الدوال (قا، قتا، ظتا) بتاخد <b>نفس إشارة</b> الدالة المناظرة لها في كل حالة. ومتحفظش الجدول كله بالقلب — اشتغل بالقاعدة وهتلاقي نفسك حفظته من كتر الاستخدام.</div>
 
-    <div class="note tip"><b>حيلة الحفظ — سلّم الجذر</b>جا من ٠ لـ٩٠ بالترتيب: <span class="frac"><span class="n">√٠</span><span class="d">٢</span></span> ثم <span class="frac"><span class="n">√١</span><span class="d">٢</span></span> ثم <span class="frac"><span class="n">√٢</span><span class="d">٢</span></span> ثم <span class="frac"><span class="n">√٣</span><span class="d">٢</span></span> ثم <span class="frac"><span class="n">√٤</span><span class="d">٢</span></span> — يعني ٠، ½، √٢/٢، √٣/٢، ١. وجتا هو نفس السلّم <b>بالعكس</b>.</div>
-    <div class="note ok"><b>ليه ظا ٩٠ غير معرف؟</b>لأن ظا = ص ÷ س، وعند ٩٠° النقطة بتبقى (٠، ١) — يعني س = ٠. والقسمة على صفر مرفوضة. فالظل غير معرف عند ٩٠° و٢٧٠° تحديدًا.</div>
+    <h3 style="font-size:18.5px">شوفها بعينك</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">حرّك الزاوية الحادة <bdi class="m">θ</bdi>، وشوف الزوايا الأربعة المنتسبة لها بتقع فين وإشارة كل دالة في كل واحدة.</p>
+    <div class="stage">
+      <svg id="rel" viewBox="0 0 400 400" role="img" aria-label="الزوايا المنتسبة على دائرة الوحدة">
+        <circle cx="200" cy="200" r="140" fill="none" stroke="var(--line)" stroke-width="2"/>
+        <line x1="40" y1="200" x2="360" y2="200" stroke="var(--muted)" stroke-width="1.4" opacity=".7"/>
+        <line x1="200" y1="40" x2="200" y2="360" stroke="var(--muted)" stroke-width="1.4" opacity=".7"/>
+        <g id="relRays"></g>
+      </svg>
+      <div class="ctrl">
+        <span style="font-size:14px;color:var(--muted)">الزاوية <bdi class="m">θ</bdi></span>
+        <input type="range" id="relSlider" min="10" max="80" value="30" step="5" aria-label="الزاوية الحادة">
+        <b id="relDeg" style="min-width:56px;text-align:center"><bdi class="m">٣٠°</bdi></b>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--accent)"></i><bdi class="m">θ</bdi></span>
+        <span><i style="background:var(--sin)"></i><bdi class="m">١٨٠° − θ</bdi></span>
+        <span><i style="background:var(--tan)"></i><bdi class="m">١٨٠° + θ</bdi></span>
+        <span><i style="background:var(--cos)"></i><bdi class="m">٣٦٠° − θ</bdi></span>
+      </div>
+      <div class="relout" id="relOut"></div>
+    </div>
+
+    <h3 style="font-size:18.5px">أمثلة من السبورة</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">الزوايا اللي أخدتوها: <bdi class="m">١٥٠°</bdi> · <bdi class="m">٢١٠°</bdi> · <bdi class="m">١٣٥°</bdi> · <bdi class="m">٢١٥°</bdi> · <bdi class="m">٣٤٠°</bdi></p>
+    <ol class="steps">
+      <li><b>جا <bdi class="m">١٥٠°</bdi></b> = جا <bdi class="m">(١٨٠ − ٣٠)</bdi> = <b class="k-sin">جا <bdi class="m">٣٠</bdi> = <bdi class="m">١/٢</bdi></b> <span class="why"><bdi class="m">١٥٠</bdi> في الربع الثاني، والجيب موجب هناك، فالإشارة موجبة.</span></li>
+      <li><b>جتا <bdi class="m">١٥٠°</bdi></b> = جتا <bdi class="m">(١٨٠ − ٣٠)</bdi> = <b class="k-cos">−جتا <bdi class="m">٣٠</bdi> = <bdi class="m">−√٣ ÷ ٢</bdi></b> <span class="why">جيب التمام سالب في الربع الثاني.</span></li>
+      <li><b>جا <bdi class="m">٢١٠°</bdi></b> = جا <bdi class="m">(١٨٠ + ٣٠)</bdi> = <b class="k-sin">−جا <bdi class="m">٣٠</bdi> = <bdi class="m">−١/٢</bdi></b> <span class="why"><bdi class="m">٢١٠</bdi> في الربع الثالث، والجيب سالب هناك.</span></li>
+      <li><b>ظا <bdi class="m">٢١٠°</bdi></b> = ظا <bdi class="m">(١٨٠ + ٣٠)</bdi> = <b class="k-tan">ظا <bdi class="m">٣٠</bdi> = <bdi class="m">١ ÷ √٣</bdi></b> <span class="why">الظل موجب في الربع الثالث.</span></li>
+      <li><b>جا <bdi class="m">١٣٥°</bdi></b> = جا <bdi class="m">(١٨٠ − ٤٥)</bdi> = <b class="k-sin">جا <bdi class="m">٤٥</bdi> = <bdi class="m">١ ÷ √٢</bdi></b> · و<b>جتا <bdi class="m">١٣٥°</bdi></b> = <b class="k-cos"><bdi class="m">−١ ÷ √٢</bdi></b> · و<b>ظا <bdi class="m">١٣٥°</bdi></b> = <b class="k-tan"><bdi class="m">−١</bdi></b></li>
+      <li><b>جا <bdi class="m">٢١٥°</bdi></b> = جا <bdi class="m">(١٨٠ + ٣٥)</bdi> = <b class="k-sin">−جا <bdi class="m">٣٥</bdi></b> <span class="why"><bdi class="m">٣٥</bdi> مش زاوية شهيرة، فبنسيبها كده أو نجيب قيمتها بالآلة.</span></li>
+      <li><b>جتا <bdi class="m">٣٤٠°</bdi></b> = جتا <bdi class="m">(٣٦٠ − ٢٠)</bdi> = <b class="k-cos">جتا <bdi class="m">٢٠</bdi></b> · و<b>جا <bdi class="m">٣٤٠°</bdi></b> = <b class="k-sin">−جا <bdi class="m">٢٠</bdi></b> · و<b>ظا <bdi class="m">٣٤٠°</bdi></b> = <b class="k-tan">−ظا <bdi class="m">٢٠</bdi></b> <span class="why"><bdi class="m">٣٤٠</bdi> في الربع الرابع: جتا موجب، جا وظا سالب.</span></li>
+    </ol>
+    <div class="note tip"><b>حيلة الاختيار</b>شوف الزاوية قريبة من مين: قريبة من <bdi class="m">١٨٠</bdi>؟ استخدم <bdi class="m">١٨٠ ± θ</bdi>. قريبة من <bdi class="m">٣٦٠</bdi>؟ استخدم <bdi class="m">٣٦٠ − θ</bdi>. قريبة من <bdi class="m">٩٠</bdi> أو <bdi class="m">٢٧٠</bdi>؟ هناك الدالة بتتحول لمقلوبها (جا ↔ جتا).</div>
   </div>
+</section>
+
+<!-- ================= 4 ================= -->
+<section id="s4">
+  <div class="sechead"><span class="num"><bdi class="m">٤</bdi></span><h2>الضلع النهائي والزوايا المتكافئة</h2><span class="pg">ص <bdi class="m">٨٦</bdi>–<bdi class="m">٨٧</bdi></span></div>
+  <p class="lead">زوايا كتير مختلفة في القياس، بس بتقف على نفس الشعاع. دول بيبقى ليهم نفس قيم الدوال بالظبط.</p>
 
   <div class="card">
-    <h3 style="font-size:19px;margin-top:0">قيم الزوايا الربعية الباقية</h3>
-    <p style="margin-top:6px">من الكتاب ص١٠٠، وبنجيبها من الدائرة مباشرة (النقطة على المحاور):</p>
+    <p style="margin-top:0"><b>تعريف:</b> الزاويتان متكافئتان إذا كان لهما الضلع النهائي نفسه. وكل زاوية تكافئ الزاوية <b class="m"><bdi class="m">θ +</bdi> 360 × ن</b>، حيث ن عدد صحيح (ص<bdi class="m">٨٧)</bdi>.</p>
     <div class="grid2">
-      <div class="fcard" style="text-align:right">
-        <div style="font-size:17px">عند <b>١٨٠°</b> — النقطة (−١، ٠)</div>
-        <div class="fd" style="font-size:16px;margin-top:6px">جا ١٨٠ = ٠ · جتا ١٨٠ = −١ · ظا ١٨٠ = ٠</div>
+      <div class="fcard"><div class="fn k-acc" style="font-size:17px">القياس الموجب</div><div class="fd" style="font-size:16px"><bdi class="m">θ + ٣٦٠°</bdi></div></div>
+      <div class="fcard"><div class="fn k-acc" style="font-size:17px">القياس السالب</div><div class="fd" style="font-size:16px"><bdi class="m">θ − ٣٦٠°</bdi></div></div>
+    </div>
+
+    <h3 style="font-size:18.5px">مثال السبورة — <bdi class="m">١٥٠°</bdi></h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">عين الربع الذي تقع فيه الزاوية <bdi class="m">١٥٠°</bdi>، ثم أوجد زاويتين إحداهما بقياس موجب والأخرى بقياس سالب مشتركتين في الضلع النهائي لها.</p>
+    <ol class="steps">
+      <li><bdi class="m">١٥٠°</bdi> بين <bdi class="m">٩٠</bdi> و<bdi class="m">١٨٠</bdi> → <b>الربع الثاني</b>.</li>
+      <li>القياس الموجب = <bdi class="m">٣٦٠ + ١٥٠</bdi> = <b><bdi class="m">٥١٠°</bdi></b></li>
+      <li>القياس السالب = <bdi class="m">١٥٠ − ٣٦٠</bdi> = <b><bdi class="m">−٢١٠°</bdi></b></li>
+      <li>تشيك: <bdi class="m">٥١٠ − ٣٦٠</bdi> = <bdi class="m">١٥٠</bdi> ✓ و <bdi class="m">−٢١٠ + ٣٦٠</bdi> = <bdi class="m">١٥٠</bdi> ✓ <span class="why">الزاويتين بترجعوا لنفس الزاوية لما تزوّد أو تطرح <bdi class="m">٣٦٠</bdi>.</span></li>
+    </ol>
+
+    <h3 style="font-size:18.5px">ومثال تاني — <bdi class="m">٢١٠°</bdi></h3>
+    <ol class="steps">
+      <li><bdi class="m">٢١٠°</bdi> بين <bdi class="m">١٨٠</bdi> و<bdi class="m">٢٧٠</bdi> → <b>الربع الثالث</b>.</li>
+      <li>القياس الموجب = <bdi class="m">٣٦٠ + ٢١٠</bdi> = <b><bdi class="m">٥٧٠°</bdi></b></li>
+      <li>القياس السالب = <bdi class="m">٢١٠ − ٣٦٠</bdi> = <b><bdi class="m">−١٥٠°</bdi></b></li>
+    </ol>
+    <div class="note ok"><b>وليه ده مهم؟</b>لأن جا <bdi class="m">٥١٠°</bdi> = جا <bdi class="m">١٥٠°</bdi> = <bdi class="m">١/٢</bdi>، وجا <bdi class="m">(−٢١٠°)</bdi> = جا <bdi class="m">١٥٠°</bdi> برضه. الضلع النهائي واحد يبقى الدوال واحدة.</div>
+    <div class="note warn"><b>خد بالك</b>لو الزاوية أكبر من <bdi class="m">٣٦٠</bdi> أو سالبة، أول خطوة: زوّد أو اطرح <bdi class="m">٣٦٠</bdi> لحد ما تدخل بين <bdi class="m">٠</bdi> و<bdi class="m">٣٦٠</bdi>، وبعدين كمل بالزوايا المنتسبة.</div>
+  </div>
+</section>
+
+<!-- ================= 5 ================= -->
+<section id="s5">
+  <div class="sechead"><span class="num"><bdi class="m">٥</bdi></span><h2>القياس الستيني والدائري وطول القوس</h2><span class="pg">ص <bdi class="m">٩٠</bdi>–<bdi class="m">٩٢</bdi></span></div>
+  <p class="lead">الدرجة مش الوحيدة. فيه الراديان، والعلاقة بينهم سطر واحد، ومنها طول القوس.</p>
+
+  <div class="card">
+    <div class="grid2">
+      <div class="fcard" style="text-align:right"><div class="fn k-acc" style="font-size:17px">الستيني</div><div class="fd" style="font-size:15.5px">الدرجة = <bdi class="m">٦٠</bdi> دقيقة، والدقيقة = <bdi class="m">٦٠</bdi> ثانية</div></div>
+      <div class="fcard" style="text-align:right"><div class="fn k-acc" style="font-size:17px">الدائري (الراديان)</div><div class="fd" style="font-size:15.5px">الزاوية المركزية اللي بتحصر قوسًا طوله يساوي نصف القطر، وقياسها <bdi class="m">١</bdi> راديان</div></div>
+    </div>
+
+    <div class="formula"><b class="k-acc"><bdi class="m">θ</bdi> (راديان) = ل ÷ نق</b> &nbsp;·&nbsp; <b class="k-acc">ل = <bdi class="m">θ ×</bdi> نق</b></div>
+    <p style="text-align:center;color:var(--muted);font-size:15.5px">ل = طول القوس · نق = نصف القطر</p>
+
+    <div class="formula"><b class="k-acc"><bdi class="m">π</bdi> راديان = <bdi class="m">١٨٠°</bdi></b> &nbsp;·&nbsp; <b class="k-acc"><bdi class="m">٢π</bdi> راديان = <bdi class="m">٣٦٠°</bdi></b></div>
+    <div class="grid2">
+      <div class="fcard"><div class="fn k-cos" style="font-size:17px">من درجات لراديان</div><div class="fd" style="font-size:16px">اضرب في <bdi class="m">π ÷ ١٨٠</bdi></div></div>
+      <div class="fcard"><div class="fn k-sin" style="font-size:17px">من راديان لدرجات</div><div class="fd" style="font-size:16px">اضرب في <bdi class="m">١٨٠ ÷ π</bdi></div></div>
+    </div>
+
+    <h3 style="font-size:18.5px">جرّب بنفسك</h3>
+    <div class="stage">
+      <div class="conv">
+        <div class="field"><label>بالدرجات</label><input id="inDeg" type="text" inputmode="decimal" value="٦٠"><div class="unit">درجة °</div></div>
+        <div class="field"><label>بالراديان (بدلالة <bdi class="m">π</bdi>)</label><input id="inRad" type="text" inputmode="decimal" value="π/٣"><div class="unit">راديان</div></div>
       </div>
-      <div class="fcard" style="text-align:right">
-        <div style="font-size:17px">عند <b>٢٧٠°</b> — النقطة (٠، −١)</div>
-        <div class="fd" style="font-size:16px;margin-top:6px">جا ٢٧٠ = −١ · جتا ٢٧٠ = ٠ · ظا ٢٧٠ غير معرف</div>
+      <div class="conv">
+        <div class="field"><label>نصف القطر نق</label><input id="inR" type="text" inputmode="decimal" value="١٠"><div class="unit">سم</div></div>
+        <div class="field"><label>طول القوس ل</label><input id="inL" type="text" inputmode="decimal" value="١٦"><div class="unit">سم</div></div>
+      </div>
+      <div class="readout">
+        <div class="ro wide"><div class="lbl">الزاوية المركزية من القوس</div><div class="val" id="arcTheta">—</div></div>
+        <div class="ro wide"><div class="lbl">وبالدرجات</div><div class="val" id="arcDeg">—</div></div>
       </div>
     </div>
-    <div class="note warn"><b>لاحظ النمط</b>عند ٠ و١٨٠ الظل = ٠ (لأن ص = ٠)، وعند ٩٠ و٢٧٠ الظل غير معرف (لأن س = ٠). القاعدة دي تغنيك عن الحفظ.</div>
+
+    <h3 style="font-size:18.5px">مثال السبورة <bdi class="m">١</bdi></h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">أوجد القياس الستيني والقياس الدائري للزاوية المركزية التي تحصر قوسًا طوله <bdi class="m">١٦</bdi> سم في دائرة نصف قطرها <bdi class="m">١٠</bdi> سم.</p>
+    <ol class="steps">
+      <li>ل = <bdi class="m">١٦</bdi> سم، نق = <bdi class="m">١٠</bdi> سم</li>
+      <li><bdi class="m">θ</bdi> = ل ÷ نق = <bdi class="m">١٦ ÷ ١٠</bdi> = <b class="k-acc"><bdi class="m">١٫٦</bdi> راديان</b></li>
+      <li>وبالستيني: س = <bdi class="m">θ × ١٨٠ ÷ π</bdi> = <bdi class="m">١٫٦ × ١٨٠ ÷ π</bdi> = <b><bdi class="m">٢٨٨ ÷ π</bdi></b></li>
+      <li>≈ <b><bdi class="m">٩١° ٤٠</bdi>′</b> <span class="why"><bdi class="m">١٫٦ × ٥٧٫٣</bdi> ≈ <bdi class="m">٩١٫٦٧°</bdi>، يعني <bdi class="m">٩١</bdi> درجة و<bdi class="m">٤٠</bdi> دقيقة تقريبًا.</span></li>
+    </ol>
+
+    <h3 style="font-size:18.5px">مثال السبورة <bdi class="m">٢</bdi></h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">أوجد القياس الستيني والقياس الدائري للزاوية المركزية التي تحصر قوسًا طوله <bdi class="m">١٤</bdi> سم في دائرة نصف قطرها <bdi class="m">١٠</bdi> سم.</p>
+    <ol class="steps">
+      <li><bdi class="m">θ</bdi> = ل ÷ نق = <bdi class="m">١٤ ÷ ١٠</bdi> = <b class="k-acc"><bdi class="m">١٫٤</bdi> راديان</b></li>
+      <li>وبالستيني: <bdi class="m">١٫٤ × ١٨٠ ÷ π</bdi> = <b><bdi class="m">٢٥٢ ÷ π</bdi></b> ≈ <b><bdi class="m">٨٠° ١٣</bdi>′</b></li>
+    </ol>
+    <div class="note warn"><b>خد بالك</b>متحطش درجات وجنبه راديان في نفس الحسبة من غير تحويل. ده أكتر سبب لخسارة الدرجات في الدرس ده.</div>
   </div>
 </section>
 
 <!-- ================= 6 ================= -->
 <section id="s6">
-  <div class="sechead"><span class="num">٦</span><h2>بطاقات الحفظ</h2><span class="pg">دوس على البطاقة</span></div>
-  <p class="lead">اقرا السؤال، جاوب في دماغك، وبعدين اقلب البطاقة. لو عرفت ١٠ من ١٢ يبقى إنت جاهز للامتحان.</p>
+  <div class="sechead"><span class="num"><bdi class="m">٦</bdi></span><h2>تطبيق: زوايا المثلث</h2><span class="pg">السبورة</span></div>
+  <p class="lead">مجموع زوايا المثلث <bdi class="m">١٨٠°</bdi> دايمًا. خلط الستيني بالدائري في نفس المسألة هو الاختبار الحقيقي للدرس.</p>
+
   <div class="card">
+    <h3 style="font-size:18.5px;margin-top:0">مثال <bdi class="m">١</bdi></h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">مثلث قياس إحدى زواياه <bdi class="m">٦٠°</bdi> وقياس زاوية أخرى منه يساوي <bdi class="m">π ÷ ٤</bdi>. أوجد القياس الستيني والقياس الدائري للزاوية الثالثة.</p>
+    <ol class="steps">
+      <li>الزاوية الأولى = <bdi class="m">٦٠°</bdi></li>
+      <li>الزاوية الثانية = <bdi class="m">π ÷ ٤</bdi> = <bdi class="m">٤٥°</bdi> <span class="why"><bdi class="m">π ÷ ٤ × ١٨٠ ÷ π</bdi> = <bdi class="m">١٨٠ ÷ ٤</bdi> = <bdi class="m">٤٥</bdi>.</span></li>
+      <li>الزاوية الثالثة = <bdi class="m">١٨٠ − (٦٠ + ٤٥)</bdi> = <b><bdi class="m">٧٥°</bdi></b></li>
+      <li>وبالراديان: <bdi class="m">٧٥ × π ÷ ١٨٠</bdi> = <bdi class="m">٧٥π ÷ ١٨٠</bdi> = <b class="k-acc"><bdi class="m">٥π ÷ ١٢</bdi></b> <span class="why">اقسم <bdi class="m">٧٥</bdi> و<bdi class="m">١٨٠</bdi> على <bdi class="m">١٥</bdi>.</span></li>
+    </ol>
+
+    <h3 style="font-size:18.5px">مثال <bdi class="m">٢</bdi></h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">مثلث قياس إحدى زواياه <bdi class="m">٧٠°</bdi> وقياس زاوية أخرى منه يساوي <bdi class="m">π ÷ ٤</bdi>. أوجد القياسين للزاوية الثالثة.</p>
+    <ol class="steps">
+      <li>الزاوية الثالثة = <bdi class="m">١٨٠ − (٧٠ + ٤٥)</bdi> = <b><bdi class="m">٦٥°</bdi></b></li>
+      <li>وبالراديان: <bdi class="m">٦٥ × π ÷ ١٨٠</bdi> = <bdi class="m">٦٥π ÷ ١٨٠</bdi> = <b class="k-acc"><bdi class="m">١٣π ÷ ٣٦</bdi></b> <span class="why">اقسم <bdi class="m">٦٥</bdi> و<bdi class="m">١٨٠</bdi> على <bdi class="m">٥</bdi>.</span></li>
+    </ol>
+    <div class="note tip"><b>حيلة</b>أي زاوية بالدرجات عايزها بالراديان: اضرب في <bdi class="m">π ÷ ١٨٠</bdi> واختصر الكسر. <bdi class="m">٧٥ ÷ ١٨٠</bdi> = <bdi class="m">٥ ÷ ١٢</bdi>، و<bdi class="m">٦٥ ÷ ١٨٠</bdi> = <bdi class="m">١٣ ÷ ٣٦</bdi>.</div>
+  </div>
+</section>
+<!-- ================= 7 ================= -->
+<section id="s7">
+  <div class="sechead"><span class="num"><bdi class="m">٧</bdi></span><h2>الزوايا الخاصة وبطاقات الحفظ</h2><span class="pg">ص <bdi class="m">٩٩</bdi></span></div>
+  <p class="lead">الزوايا المنتسبة كلها بترجع لخمس زوايا. لو عرفتهم، عرفت تحسب أي زاوية في الدائرة.</p>
+
+  <div class="card">
+    <div class="tblwrap">
+      <table>
+        <thead><tr><th>الزاوية</th><th class="k-sin">جا <bdi class="m">θ</bdi></th><th class="k-cos">جتا <bdi class="m">θ</bdi></th><th class="k-tan">ظا <bdi class="m">θ</bdi></th></tr></thead>
+        <tbody>
+          <tr><td class="a"><bdi class="m">٠°</bdi></td><td><bdi class="m">٠</bdi></td><td><bdi class="m">١</bdi></td><td><bdi class="m">٠</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٣٠°</bdi></td><td><span class="frac"><span class="n"><bdi class="m">١</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span></td><td><span class="frac"><span class="n"><bdi class="m">√٣</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span></td><td><span class="frac"><span class="n"><bdi class="m">١</bdi></span><span class="d"><bdi class="m">√٣</bdi></span></span></td></tr>
+          <tr><td class="a"><bdi class="m">٤٥°</bdi></td><td><span class="frac"><span class="n"><bdi class="m">١</bdi></span><span class="d"><bdi class="m">√٢</bdi></span></span></td><td><span class="frac"><span class="n"><bdi class="m">١</bdi></span><span class="d"><bdi class="m">√٢</bdi></span></span></td><td><bdi class="m">١</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٦٠°</bdi></td><td><span class="frac"><span class="n"><bdi class="m">√٣</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span></td><td><span class="frac"><span class="n"><bdi class="m">١</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span></td><td><bdi class="m">√٣</bdi></td></tr>
+          <tr><td class="a"><bdi class="m">٩٠°</bdi></td><td><bdi class="m">١</bdi></td><td><bdi class="m">٠</bdi></td><td style="color:var(--bad)">غير معرف</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="note tip"><b>حيلة الحفظ — سلّم الجذر</b>جا من <bdi class="m">٠</bdi> لـ<bdi class="m">٩٠</bdi>: <span class="frac"><span class="n"><bdi class="m">√٠</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span> ثم <span class="frac"><span class="n"><bdi class="m">√١</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span> ثم <span class="frac"><span class="n"><bdi class="m">√٢</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span> ثم <span class="frac"><span class="n"><bdi class="m">√٣</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span> ثم <span class="frac"><span class="n"><bdi class="m">√٤</bdi></span><span class="d"><bdi class="m">٢</bdi></span></span> — يعني <bdi class="m">٠</bdi>، <bdi class="m">١/٢</bdi>، <bdi class="m">١/√٢</bdi>، <bdi class="m">√٣/٢</bdi>، <bdi class="m">١</bdi>. وجتا نفس السلّم بالعكس.</div>
+
+    <h3 style="font-size:18.5px">بطاقات الحفظ</h3>
     <div class="ctrl">
-      <button class="btn" id="cardShuffle">🔀 خلط البطاقات</button>
+      <button class="btn" id="cardShuffle">🔀 خلط</button>
       <button class="btn ghost" id="cardReset">إعادة من الأول</button>
-      <span style="margin-inline-start:auto;font-size:15px;color:var(--muted)"><b id="cardKnown">٠</b> / <span id="cardTotal">١٢</span> عرفتهم</span>
+      <span style="margin-inline-start:auto;font-size:15px;color:var(--muted)"><b id="cardKnown"><bdi class="m">٠</bdi></b> / <span id="cardTotal"><bdi class="m">١٦</bdi></span></span>
     </div>
     <div class="deck" id="deck"></div>
   </div>
 </section>
 
-<!-- ================= 7 ================= -->
-<section id="s7">
-  <div class="sechead"><span class="num">٧</span><h2>أمثلة محلولة خطوة بخطوة</h2><span class="pg">ص ٩٩</span></div>
-  <p class="lead">الأول والثاني من الكتاب بنفس أرقامه، وبعدهم اتنين على نفس الطريقة عشان تتأكد إنك فهمت مش حفظت.</p>
-
-  <div class="card">
-    <h3 style="font-size:18.5px;margin-top:0">مثال ١ — كل الدوال من نقطة واحدة</h3>
-    <p style="color:var(--muted);font-size:16px">إذا كان الضلع النهائي لزاوية في الوضع القياسي يقطع دائرة الوحدة في النقطة (−٣/٥ ، ٤/٥) فأوجد جميع النسب المثلثية.</p>
-    <ol class="steps">
-      <li>النقطة على دائرة الوحدة، يبقى س = −٣/٥ و ص = ٤/٥. <span class="why">مش محتاج فيثاغورس، الدائرة أدّتك الإحداثيات جاهزة.</span></li>
-      <li>جا = ص = <b class="k-sin">٤/٥</b> &nbsp;و&nbsp; جتا = س = <b class="k-cos">−٣/٥</b></li>
-      <li>ظا = ص ÷ س = (٤/٥) ÷ (−٣/٥) = <b class="k-tan">−٤/٣</b> <span class="why">الخمسات بتروح مع بعض، والإشارة سالبة لأن موجب ÷ سالب.</span></li>
-      <li>قا = ١ ÷ جتا = <b class="k-cos">−٥/٣</b> &nbsp;·&nbsp; قتا = ١ ÷ جا = <b class="k-sin">٥/٤</b></li>
-      <li>ظتا = ١ ÷ ظا = <b class="k-tan">−٣/٤</b></li>
-      <li>تشيك سريع: النقطة (−، +) في الربع التاني. هناك جا موجب، جتا سالب، ظا سالب — وده اللي طلع معانا. <span class="why">التحقق ده بيوفر عليك نص الدرجة في الامتحان.</span></li>
-    </ol>
-  </div>
-
-  <div class="card">
-    <h3 style="font-size:18.5px;margin-top:0">مثال ٢ — من جيب التمام إلى الجيب</h3>
-    <p style="color:var(--muted);font-size:16px">إذا كان جتا θ = ١٢/١٣ والزاوية θ في الربع الرابع، أوجد جا θ.</p>
-    <ol class="steps">
-      <li>من معادلة دائرة الوحدة: س² + ص² = ١، يبقى ص² = ١ − س² = ١ − (١٢/١٣)²</li>
-      <li>ص² = ١ − <span class="frac"><span class="n">١٤٤</span><span class="d">١٦٩</span></span> = <span class="frac"><span class="n">٢٥</span><span class="d">١٦٩</span></span></li>
-      <li>ص = ±<span class="frac"><span class="n">٥</span><span class="d">١٣</span></span> <span class="why">الجذر بيدّي إشارتين، ومش بنختار بالذوق.</span></li>
-      <li>الزاوية في الربع الرابع، وفي الربع الرابع جا (ص) سالب. يبقى جا θ = <b class="k-sin">−٥/١٣</b></li>
-      <li>ولو طلب منك ظا: ظا = ص ÷ س = (−٥/١٣) ÷ (١٢/١٣) = <b class="k-tan">−٥/١٢</b></li>
-    </ol>
-    <div class="note warn"><b>خد بالك</b>لو نسيت خطوة الإشارة، هتكتب ٥/١٣ وتخسر الدرجة. الربع مش معلومة زيادة، الربع هو اللي بيحدد الإشارة.</div>
-  </div>
-
-  <div class="card">
-    <h3 style="font-size:18.5px;margin-top:0">مثال ٣ — من الجيب للباقي</h3>
-    <p style="color:var(--muted);font-size:16px">إذا كان جا θ = ٣/٥ والزاوية θ في الربع الأول، أوجد جتا θ وظا θ.</p>
-    <ol class="steps">
-      <li>ص = ٣/٥، والمطلوب س.</li>
-      <li>س² = ١ − ص² = ١ − <span class="frac"><span class="n">٩</span><span class="d">٢٥</span></span> = <span class="frac"><span class="n">١٦</span><span class="d">٢٥</span></span></li>
-      <li>س = ±٤/٥، والربع الأول فجتا موجب: <b class="k-cos">جتا θ = ٤/٥</b></li>
-      <li>ظا = ص ÷ س = (٣/٥) ÷ (٤/٥) = <b class="k-tan">٣/٤</b></li>
-    </ol>
-  </div>
-
-  <div class="card">
-    <h3 style="font-size:18.5px;margin-top:0">مثال ٤ — نقطة في الربع الرابع</h3>
-    <p style="color:var(--muted);font-size:16px">النقطة (٥/١٣ ، −١٢/١٣) تقع على دائرة الوحدة. أوجد جا θ وجتا θ وظا θ.</p>
-    <ol class="steps">
-      <li>س = ٥/١٣ و ص = −١٢/١٣ <span class="why">تشيك: (٥/١٣)² + (١٢/١٣)² = (٢٥ + ١٤٤) ÷ ١٦٩ = ١ ✓ فالنقطة فعلًا على الدائرة.</span></li>
-      <li>جا θ = ص = <b class="k-sin">−١٢/١٣</b></li>
-      <li>جتا θ = س = <b class="k-cos">٥/١٣</b></li>
-      <li>ظا θ = ص ÷ س = <b class="k-tan">−١٢/٥</b></li>
-      <li>النقطة (+, −) في الربع الرابع: جتا موجب، جا وظا سالب ✓</li>
-    </ol>
-  </div>
-</section>
-
 <!-- ================= 8 ================= -->
 <section id="s8">
-  <div class="sechead"><span class="num">٨</span><h2>أخطاء شائعة</h2><span class="pg">اقراها مرة</span></div>
+  <div class="sechead"><span class="num"><bdi class="m">٨</bdi></span><h2>أمثلة محلولة من الكتاب</h2><span class="pg">ص <bdi class="m">٩٩</bdi></span></div>
+  <p class="lead">الاتنين دول من الكتاب بنفس أرقامه، وطريقتهم هي نفس طريقة السبورة بس بالعكس: من النقطة للدوال.</p>
+
   <div class="card">
-    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>قلب جا وجتا.</b> جا = الصادي، جتا = السيني. أي إجابة مبنية على القلب بتبقى غلط من أول سطر.</div></div>
-    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>نسيان الإشارة.</b> تطلع القيمة صح وتنسى السالب. الربع بيحدد الإشارة، والقيمة المطلقة لوحدها مش إجابة.</div></div>
-    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>ظا ٩٠ «معرفة».</b> لأ، غير معرفة، لأن س = ٠. ونفس الحكاية عند ٢٧٠°.</div></div>
-    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>الخلط بين المقابل والمجاور.</b> المقابل هو اللي قدام الزاوية اللي بتشتغل عليها، ومش ثابت — لو غيّرت الزاوية، بيتغيروا هما الاتنين.</div></div>
-    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>الاعتقاد إن حجم المثلث بيفرق.</b> النسبة ثابتة؛ الوتر ٥ أو ٥٠ مش فارق. اللي بيفرق الزاوية نفسها.</div></div>
+    <h3 style="font-size:18.5px;margin-top:0">مثال <bdi class="m">١</bdi> — كل الدوال من نقطة واحدة</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">إذا كان الضلع النهائي لزاوية في الوضع القياسي يقطع دائرة الوحدة في النقطة <bdi class="m">(−٣/٥</bdi> ، <bdi class="m">٤/٥)</bdi> فأوجد جميع النسب المثلثية.</p>
+    <ol class="steps">
+      <li>النقطة على دائرة الوحدة: س = <bdi class="m">−٣/٥</bdi> و ص = <bdi class="m">٤/٥</bdi>.</li>
+      <li>جا = ص = <b class="k-sin"><bdi class="m">٤/٥</bdi></b> · جتا = س = <b class="k-cos"><bdi class="m">−٣/٥</bdi></b></li>
+      <li>ظا = ص ÷ س = <b class="k-tan"><bdi class="m">−٤/٣</bdi></b></li>
+      <li>قا = <bdi class="m">−٥/٣</bdi> · قتا = <bdi class="m">٥/٤</bdi> · ظتا = <bdi class="m">−٣/٤</bdi></li>
+      <li>تشيك: النقطة (−، +) في الربع الثاني — جا موجب، جتا وظا سالبين ✓</li>
+    </ol>
+  </div>
+
+  <div class="card">
+    <h3 style="font-size:18.5px;margin-top:0">مثال <bdi class="m">٢</bdi> — من جيب التمام إلى الجيب</h3>
+    <p style="color:var(--muted);font-size:16px;margin-top:2px">إذا كان جتا <bdi class="m">θ</bdi> = <bdi class="m">١٢/١٣</bdi> والزاوية <bdi class="m">θ</bdi> في الربع الرابع، أوجد جا <bdi class="m">θ</bdi>.</p>
+    <ol class="steps">
+      <li>س² + ص² = <bdi class="m">١</bdi> ← ص² = <bdi class="m">١ − (١٢/١٣)</bdi>² = <bdi class="m">١ − ١٤٤/١٦٩</bdi> = <bdi class="m">٢٥/١٦٩</bdi></li>
+      <li>ص = <bdi class="m">±٥/١٣</bdi> <span class="why">الجذر بيدّي إشارتين، والإشارة بتيجي من الربع.</span></li>
+      <li>الربع الرابع ← الجيب سالب ← جا <bdi class="m">θ</bdi> = <b class="k-sin"><bdi class="m">−٥/١٣</bdi></b></li>
+      <li>وظا <bdi class="m">θ</bdi> = ص ÷ س = <b class="k-tan"><bdi class="m">−٥/١٢</bdi></b></li>
+    </ol>
   </div>
 </section>
 
 <!-- ================= 9 ================= -->
+<section id="s9">
+  <div class="sechead"><span class="num"><bdi class="m">٩</bdi></span><h2>أخطاء شائعة</h2><span class="pg">اقراها مرة</span></div>
+  <div class="card">
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>خلط الدرجات بالراديان.</b> تحسب <bdi class="m">٦٠°</bdi> وتضيفها على <bdi class="m">π ÷ ٤</bdi> من غير تحويل. حوّل الأول وبعدين اجمع.</div></div>
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>نسيان <bdi class="m">٣٦٠ ×</bdi> ن.</b> <bdi class="m">٥١٠</bdi> و<bdi class="m">١٥٠</bdi> و<bdi class="m">−٢١٠</bdi> كلهم نفس الضلع النهائي. أي واحدة فيهم إجابة صح لو السؤال عن الضلع.</div></div>
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>قلب جا وجتا.</b> جا = ص، جتا = س. أي إجابة مبنية على القلب غلط من أول سطر.</div></div>
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>إغفال الإشارة.</b> القيمة صح والإشارة ناقصة = نص إجابة. الربع بيحدد الإشارة.</div></div>
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>ظا <bdi class="m">٩٠</bdi> «معرفة».</b> غير معرفة لأن س = <bdi class="m">٠</bdi>، ونفس الكلام عند <bdi class="m">٢٧٠°</bdi>.</div></div>
+    <div class="sum"><span class="dot" style="background:var(--bad)"></span><div><b>الخوف من الزاوية السالبة.</b> الزاوية السالبة مجرد دوران في الاتجاه التاني، وبتتحول لموجبة بإضافة <bdi class="m">٣٦٠</bdi>.</div></div>
+  </div>
+</section>
+
+<!-- ================= 10 ================= -->
 <section id="quiz">
-  <div class="sechead"><span class="num">٩</span><h2>امتحان قصير</h2><span class="pg">١٢ سؤال · درجة</span></div>
-  <p class="lead">جاوب وهتعرف صح ولا غلط فورًا مع السبب. الدرجة بتظهر في الآخر، وتقدر تعيد.</p>
+  <div class="sechead"><span class="num"><bdi class="m">١٠</bdi></span><h2>امتحان قصير</h2><span class="pg"><bdi class="m">١٤</bdi> سؤال · درجة</span></div>
+  <p class="lead">جاوب وهتعرف صح ولا غلط فورًا مع السبب. الدرجة بتظهر في الآخر وتقدر تعيد.</p>
   <div class="card">
     <div id="quizBox"></div>
     <div class="scorebox" id="scoreBox" hidden>
-      <div class="big" id="scoreNum">٠ / ١٢</div>
+      <div class="big" id="scoreNum"><bdi class="m">٠ / ١٤</bdi></div>
       <div class="msg" id="scoreMsg"></div>
       <button class="btn primary" id="quizAgain" style="margin-top:12px">أعد الامتحان</button>
     </div>
@@ -574,26 +721,25 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
 
 <!-- ================= خلاصة ================= -->
 <section id="sum">
-  <div class="sechead"><span class="num">✓</span><h2>خلاصة الدرس في ٦ سطور</h2></div>
+  <div class="sechead"><span class="num">✓</span><h2>خلاصة الدرس في <bdi class="m">٧</bdi> سطور</h2></div>
   <div class="card">
-    <div class="sum"><span class="dot"></span><div>جا = المقابل ÷ الوتر · جتا = المجاور ÷ الوتر · ظا = المقابل ÷ المجاور</div></div>
-    <div class="sum"><span class="dot"></span><div>دائرة الوحدة: س² + ص² = ١، و جتا = س · جا = ص · ظا = ص ÷ س</div></div>
-    <div class="sum"><span class="dot"></span><div>قا = ١/جتا · قتا = ١/جا · ظتا = ١/ظا، وكل واحدة بإشارة أصلها</div></div>
+    <div class="sum"><span class="dot"></span><div>في دائرة الوحدة: جتا = س · جا = ص · ظا = ص ÷ س</div></div>
     <div class="sum"><span class="dot"></span><div>الإشارات: الأول كله موجب · التاني الجيب · التالت الظل · الرابع جيب التمام</div></div>
-    <div class="sum"><span class="dot"></span><div>الزوايا الخاصة ٠ · ٣٠ · ٤٥ · ٦٠ · ٩٠، وسلّم الجذر بيحفظك جا، وجتا بالعكس</div></div>
-    <div class="sum"><span class="dot"></span><div>ظا غير معرف عند ٩٠ و٢٧٠ (س = ٠)، وظا = ٠ عند ٠ و١٨٠ (ص = ٠)</div></div>
+    <div class="sum"><span class="dot"></span><div>الزوايا المنتسبة: الإشارة من ربع الزاوية الجديدة، والقيمة من الزاوية الحادة</div></div>
+    <div class="sum"><span class="dot"></span><div><bdi class="m">١٨٠ − θ</bdi> و<bdi class="m">١٨٠ + θ</bdi> و<bdi class="m">٣٦٠ − θ</bdi> و<bdi class="m">٩٠ ± θ</bdi> و<bdi class="m">٢٧٠ ± θ</bdi>، ومقلوبات الدوال بإشارة أصلها</div></div>
+    <div class="sum"><span class="dot"></span><div>الزوايا المتكافئة: <bdi class="m">θ + ٣٦٠ ×</bdi> ن — نفس الضلع النهائي ونفس قيم الدوال</div></div>
+    <div class="sum"><span class="dot"></span><div><bdi class="m">π</bdi> راديان = <bdi class="m">١٨٠°</bdi> · و <bdi class="m">θ</bdi> = ل ÷ نق · و ل = <bdi class="m">θ ×</bdi> نق</div></div>
+    <div class="sum"><span class="dot"></span><div>مجموع زوايا المثلث <bdi class="m">١٨٠°</bdi>، والتحويل بين الستيني والدائري قبل أي جمع</div></div>
   </div>
 
-  <div class="note ok" style="margin-top:18px"><b>الدرس الجاي</b>الزوايا المنتسبة (ص١٠٣). دلوقتي إنت عارف تقرا أي زاوية من الدائرة — في الدرس الجاي هتتعلم قواعد سريعة توصلك لقيم ١٥٠° و٢٢٥° من غير ما ترسم. جرّب في الدائرة فوق تشوف إشارات ١٥٠° بنفسك قبل ما تبدأه.</div>
-
   <div class="card tight" style="margin-top:14px">
-    <p style="margin:0;font-size:15px;color:var(--muted)"><b style="color:var(--text)">المصدر:</b> كتاب الرياضيات — الصف الأول الثانوي، الفصل الدراسي الأول، وزارة التربية والتعليم. درس «الدوال المثلثية» ص٩٥–١٠١ (دائرة الوحدة ص٩٦، المقلوبات ص٩٦، الإشارات ص٩٧، الزوايا الخاصة ص٩٩، الأمثلة ص٩٩). الأمثلة ١ و٢ من الكتاب، والأمثلة ٣ و٤ على نفس طريقة الكتاب.</p>
+    <p style="margin:0;font-size:15px;color:var(--muted)"><b style="color:var(--text)">المصادر:</b> كتاب الرياضيات — الصف الأول الثانوي، الفصل الدراسي الأول (وزارة التربية والتعليم): الزاوية الموجهة ص<bdi class="m">٨٣</bdi>–<bdi class="m">٨٧</bdi>، القياس الستيني والدائري ص<bdi class="m">٩٠</bdi>–<bdi class="m">٩٢</bdi>، الدوال المثلثية ص<bdi class="m">٩٥</bdi>–<bdi class="m">٩٩</bdi>، الزوايا المنتسبة ص<bdi class="m">١٠٣</bdi>–<bdi class="m">١٠٦</bdi>. والأمثلة المرقّمة «السبورة» هي مسائل حصة <bdi class="m">٢٢</bdi> ديسمبر <bdi class="m">٢٠٢٦</bdi>، والنتايج محسوبة ومتحققة خطوة بخطوة.</p>
   </div>
 </section>
 
 <footer>
   <div>اتعمل ليوسف إسلام · أولى ثانوي أزهري · الترم الأول</div>
-  <div style="margin-top:4px">الدرس الثالث — الدوال المثلثية · الوحدة الرابعة</div>
+  <div style="margin-top:4px">حساب المثلثات · الدرس الثالث</div>
 </footer>
 </div><!-- /wrap -->
 
@@ -607,6 +753,7 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:30px 10px 10p
 "use strict";
 var AR=['٠','١','٢','٣','٤','٥','٦','٧','٨','٩'];
 function ar(s){return String(s).replace(/[0-9]/g,function(d){return AR[+d];});}
+function toAscii(s){return String(s).replace(/[٠-٩]/g,function(d){return String(AR.indexOf(d));}).replace(/٫/g,'.');}
 function fmtNum(v){
   if(!isFinite(v)) return 'غير معرف';
   if(Math.abs(v)<0.0005) return '٠';
@@ -618,18 +765,16 @@ function fmtNum(v){
   return (neg?'−':'')+ar(s).replace('.','٫');
 }
 function $(id){return document.getElementById(id);}
+function frac(n,d){return '<span class="frac"><span class="n">'+n+'</span><span class="d">'+d+'</span></span>';}
 
 /* ---------- theme ---------- */
-var root=document.documentElement, themeBtn=$('themeBtn');
+var root=document.documentElement;
 var savedTheme=localStorage.getItem('trig-theme');
 if(savedTheme){root.setAttribute('data-theme',savedTheme);}
-function paintTheme(){themeBtn.textContent=root.getAttribute('data-theme')==='dark'?'🌙':'☀️';}
-paintTheme();
-themeBtn.addEventListener('click',function(){
+$('themeBtn').addEventListener('click',function(){
   var next=root.getAttribute('data-theme')==='dark'?'light':'dark';
   root.setAttribute('data-theme',next);
   localStorage.setItem('trig-theme',next);
-  paintTheme();
 });
 
 /* ---------- font size ---------- */
@@ -642,7 +787,7 @@ $('fontBtn').addEventListener('click',function(){
   fsIdx=(fsIdx+1)%4; localStorage.setItem('trig-fs',fsIdx); paintFs();
 });
 
-/* ---------- scroll progress + resume ---------- */
+/* ---------- progress + resume ---------- */
 var progress=$('progress'), lastSave=0;
 function onScroll(){
   var h=document.documentElement;
@@ -655,17 +800,11 @@ function onScroll(){
 window.addEventListener('scroll',onScroll,{passive:true});
 onScroll();
 var toast=$('toast'), savedPos=+(localStorage.getItem('trig-pos')||0);
-if(savedPos>700){
-  setTimeout(function(){toast.classList.add('show');},900);
-}
-$('resumeBtn').addEventListener('click',function(){
-  toast.classList.remove('show');
-  window.scrollTo({top:savedPos,behavior:'smooth'});
-});
+if(savedPos>700){setTimeout(function(){toast.classList.add('show');},900);}
+$('resumeBtn').addEventListener('click',function(){toast.classList.remove('show');window.scrollTo({top:savedPos,behavior:'smooth'});});
 $('toastX').addEventListener('click',function(){toast.classList.remove('show');});
 
 /* ---------- right triangle ---------- */
-var triSvg=$('tri');
 function drawTri(deg){
   var hypPx=220, rad=deg*Math.PI/180;
   var adj=hypPx*Math.cos(rad), opp=hypPx*Math.sin(rad);
@@ -695,17 +834,26 @@ drawTri(35);
 /* ---------- unit circle ---------- */
 var EXACT={
   0:{s:'٠',c:'١',t:'٠'},
-  30:{s:'<span class="frac"><span class="n">١</span><span class="d">٢</span></span>',c:'<span class="frac"><span class="n">√٣</span><span class="d">٢</span></span>',t:'<span class="frac"><span class="n">١</span><span class="d">√٣</span></span>'},
-  45:{s:'<span class="frac"><span class="n">١</span><span class="d">√٢</span></span>',c:'<span class="frac"><span class="n">١</span><span class="d">√٢</span></span>',t:'١'},
-  60:{s:'<span class="frac"><span class="n">√٣</span><span class="d">٢</span></span>',c:'<span class="frac"><span class="n">١</span><span class="d">٢</span></span>',t:'√٣'},
+  30:{s:frac('١','٢'),c:frac('√٣','٢'),t:frac('١','√٣')},
+  45:{s:frac('١','√٢'),c:frac('١','√٢'),t:'١'},
+  60:{s:frac('√٣','٢'),c:frac('١','٢'),t:'√٣'},
   90:{s:'١',c:'٠',t:'غير معرف'},
+  120:{s:frac('√٣','٢'),c:'−'+frac('١','٢'),t:'−√٣'},
+  135:{s:frac('١','√٢'),c:'−'+frac('١','√٢'),t:'−١'},
+  150:{s:frac('١','٢'),c:'−'+frac('√٣','٢'),t:'−'+frac('١','√٣')},
   180:{s:'٠',c:'−١',t:'٠'},
+  210:{s:'−'+frac('١','٢'),c:'−'+frac('√٣','٢'),t:frac('١','√٣')},
+  225:{s:'−'+frac('١','√٢'),c:'−'+frac('١','√٢'),t:'١'},
+  240:{s:'−'+frac('√٣','٢'),c:'−'+frac('١','٢'),t:'√٣'},
   270:{s:'−١',c:'٠',t:'غير معرف'},
+  300:{s:'−'+frac('√٣','٢'),c:frac('١','٢'),t:'−√٣'},
+  315:{s:'−'+frac('١','√٢'),c:frac('١','√٢'),t:'−١'},
+  330:{s:'−'+frac('١','٢'),c:frac('√٣','٢'),t:'−'+frac('١','√٣')},
   360:{s:'٠',c:'١',t:'٠'}
 };
 function quadName(deg){
   var d=((deg%360)+360)%360;
-  if(d===0||d===90||d===180||d===270) return 'زاوية ربعية (الضلع على أحد المحورين)';
+  if(d===0||d===90||d===180||d===270) return 'زاوية ربعية';
   if(d<90) return 'الربع الأول';
   if(d<180) return 'الربع الثاني';
   if(d<270) return 'الربع الثالث';
@@ -721,38 +869,33 @@ function drawCircle(deg){
   pc.setAttribute('x1',px.toFixed(2)); pc.setAttribute('y1',py.toFixed(2));
   pc.setAttribute('x2',px.toFixed(2)); pc.setAttribute('y2','200'); pc.setAttribute('opacity','1');
   $('pt').setAttribute('cx',px.toFixed(2)); $('pt').setAttribute('cy',py.toFixed(2));
-  var big=deg>180?1:0;
-  var ar2=58;
+  var big=deg>180?1:0, ar2=58;
   var bx=200+ar2*Math.cos(rad), by=200-ar2*Math.sin(rad);
   $('arc').setAttribute('d','M'+(200+ar2)+',200 A'+ar2+','+ar2+' 0 '+big+' 0 '+bx.toFixed(2)+','+by.toFixed(2));
-  $('ptLbl').setAttribute('x',Math.min(Math.max(px-30,20),330)); $('ptLbl').setAttribute('y',Math.min(Math.max(py-14,24),382));
+  $('ptLbl').setAttribute('x',Math.min(Math.max(px-34,18),320)); $('ptLbl').setAttribute('y',Math.min(Math.max(py-14,24),382));
   $('ptLbl').textContent='ب('+fmtNum(Math.cos(rad))+', '+fmtNum(Math.sin(rad))+')';
   $('angDeg').textContent=ar(deg)+'°';
-  var e=EXACT[deg%360===0?0:deg];
-  var sVal,cVal,tVal;
+  var e=EXACT[deg%360===0?0:deg], sVal,cVal,tVal;
   if(e){sVal=e.s;cVal=e.c;tVal=e.t;}
   else{
     sVal=fmtNum(Math.sin(rad)); cVal=fmtNum(Math.cos(rad));
     tVal=(Math.abs(Math.cos(rad))<0.0001)?'غير معرف':fmtNum(Math.tan(rad));
   }
   $('cSin').innerHTML=sVal; $('cCos').innerHTML=cVal; $('cTan').innerHTML=tVal;
-  $('cPoint').textContent='('+fmtNum(Math.cos(rad))+' ، '+fmtNum(Math.sin(rad))+')';
+  $('cPoint').innerHTML='<bdi class="m">('+fmtNum(Math.cos(rad))+' , '+fmtNum(Math.sin(rad))+')</bdi>';
   $('cQuad').textContent=quadName(deg);
-  var chips=document.querySelectorAll('#angleChips .chip');
-  for(var i=0;i<chips.length;i++){
-    chips[i].setAttribute('aria-pressed',(+chips[i].dataset.ang===deg)?'true':'false');
-  }
+  document.querySelectorAll('#angleChips .chip').forEach(function(c){
+    c.setAttribute('aria-pressed',(+c.dataset.ang===deg)?'true':'false');
+  });
 }
 $('angSlider').addEventListener('input',function(){drawCircle(+this.value);});
 document.querySelectorAll('#angleChips .chip').forEach(function(b){
-  b.addEventListener('click',function(){
-    var d=+b.dataset.ang; $('angSlider').value=d; drawCircle(d);
-  });
+  b.addEventListener('click',function(){var d=+b.dataset.ang;$('angSlider').value=d;drawCircle(d);});
 });
 drawCircle(35);
 
 /* ---------- quadrant signs ---------- */
-var QANGLES={1:45,2:135,3:225,4:315};
+var QANGLES={1:45,2:135,3:215,4:340};
 function showQuad(q){
   var deg=QANGLES[q], rad=deg*Math.PI/180, r=120;
   var px=200+r*Math.cos(rad), py=200-r*Math.sin(rad);
@@ -766,22 +909,118 @@ function showQuad(q){
 document.querySelectorAll('#quadChips .chip').forEach(function(b){
   b.addEventListener('click',function(){showQuad(+b.dataset.q);});
 });
-showQuad(1);
+showQuad(3);
+
+/* ---------- related angles ---------- */
+function signOf(fn,deg){
+  var rad=deg*Math.PI/180, v;
+  if(fn==='s') v=Math.sin(rad);
+  else if(fn==='c') v=Math.cos(rad);
+  else v=Math.tan(rad);
+  if(Math.abs(v)<0.0001) return '٠';
+  return v>0?'+':'−';
+}
+function signChip(fn,deg){
+  var v=signOf(fn,deg);
+  var cls=v==='+'?'var(--ok)':(v==='−'?'var(--bad)':'var(--muted)');
+  return '<span style="color:'+cls+';font-weight:800">'+v+'</span>';
+}
+function drawRel(deg){
+  var cx=200, cy=200, R=140;
+  var items=[
+    {a:deg,        col:'var(--accent)', nm:'θ'},
+    {a:180-deg,    col:'var(--sin)',    nm:'١٨٠−θ'},
+    {a:180+deg,    col:'var(--tan)',    nm:'١٨٠+θ'},
+    {a:360-deg,    col:'var(--cos)',    nm:'٣٦٠−θ'}
+  ];
+  var svg='';
+  items.forEach(function(it){
+    var rad=it.a*Math.PI/180;
+    var px=cx+R*Math.cos(rad), py=cy-R*Math.sin(rad);
+    svg+='<line x1="'+cx+'" y1="'+cy+'" x2="'+px.toFixed(2)+'" y2="'+py.toFixed(2)+'" stroke="'+it.col+'" stroke-width="3" stroke-linecap="round"/>';
+    svg+='<circle cx="'+px.toFixed(2)+'" cy="'+py.toFixed(2)+'" r="6.5" fill="'+it.col+'"/>';
+  });
+  $('relRays').innerHTML=svg;
+  $('relDeg').textContent=ar(deg)+'°';
+  var out='';
+  items.forEach(function(it){
+    out+='<div class="r"><b><bdi class="m">'+it.nm+' = '+ar(it.a)+'°</bdi></b><br>'+quadName(it.a)+
+      '<br>جا '+signChip('s',it.a)+' · جتا '+signChip('c',it.a)+' · ظا '+signChip('t',it.a)+'</div>';
+  });
+  $('relOut').innerHTML=out;
+}
+$('relSlider').addEventListener('input',function(){drawRel(+this.value);});
+drawRel(30);
+
+/* ---------- converter + arc ---------- */
+function gcd(a,b){a=Math.abs(a);b=Math.abs(b);while(b){var t=b;b=a%b;a=t;}return a;}
+function degToRadStr(d){
+  if(!isFinite(d)) return '';
+  if(Math.abs(d)<0.0001) return '٠';
+  var g=gcd(Math.round(d*1000),180000);
+  var num=Math.round(d*1000)/g, den=180000/g;
+  if(den<=40 && Math.abs(num-Math.round(num))<0.001){
+    num=Math.round(num);
+    if(den===1) return (num===1?'π':ar(num)+'π');
+    if(num===1) return 'π/'+ar(den);
+    return ar(num)+'π/'+ar(den);
+  }
+  return fmtNum(d*Math.PI/180);
+}
+function parseRad(s){
+  s=toAscii(s).trim().replace(/\s+/g,'').replace(/pi/gi,'π').replace(/\\pi/g,'π');
+  if(!s) return NaN;
+  var m=s.match(/^([-+]?\d*\.?\d*)?π(?:\/([-+]?\d*\.?\d+))?$/);
+  if(m){
+    var k=(!m[1]||m[1]==='+')?1:(m[1]==='-'?-1:parseFloat(m[1]));
+    var den=m[2]?parseFloat(m[2]):1;
+    return k*Math.PI/den;
+  }
+  return parseFloat(s);
+}
+function updateFromDeg(){
+  var d=parseFloat(toAscii($('inDeg').value));
+  if(!isFinite(d)){$('inRad').value='';return;}
+  $('inRad').value=degToRadStr(d);
+}
+function updateFromRad(){
+  var r=parseRad($('inRad').value);
+  if(!isFinite(r)){$('inDeg').value='';return;}
+  $('inDeg').value=ar((r*180/Math.PI).toFixed(2).replace(/\.00$/,'').replace(/(\.\d)0$/,'$1'));
+}
+function updateArc(){
+  var r=parseFloat(toAscii($('inR').value)), l=parseFloat(toAscii($('inL').value));
+  if(!isFinite(r)||!isFinite(l)||r<=0){$('arcTheta').textContent='—';$('arcDeg').textContent='—';return;}
+  var th=l/r, dg=th*180/Math.PI;
+  $('arcTheta').innerHTML='<bdi class="m">θ = '+fmtNum(th)+'</bdi> راديان';
+  var deg=Math.floor(dg), mins=Math.round((dg-deg)*60);
+  if(mins===60){deg++;mins=0;}
+  $('arcDeg').innerHTML='≈ <bdi class="m">'+ar(deg)+'° '+ar(mins)+'′</bdi> <span style="font-size:14px;color:var(--muted)">(<bdi class="m">'+fmtNum(dg)+'°</bdi>)</span>';
+}
+$('inDeg').addEventListener('input',function(){updateFromDeg();});
+$('inRad').addEventListener('input',function(){updateFromRad();});
+$('inR').addEventListener('input',updateArc);
+$('inL').addEventListener('input',updateArc);
+updateArc();
 
 /* ---------- flashcards ---------- */
 var CARDS=[
   {q:'جا ٣٠° = ؟',a:'١/٢'},
   {q:'جتا ٣٠° = ؟',a:'√٣ ÷ ٢'},
-  {q:'ظا ٣٠° = ؟',a:'١ ÷ √٣'},
-  {q:'جا ٤٥° = ؟',a:'١ ÷ √٢'},
   {q:'ظا ٤٥° = ؟',a:'١'},
   {q:'جا ٦٠° = ؟',a:'√٣ ÷ ٢'},
-  {q:'جتا ٦٠° = ؟',a:'١/٢'},
-  {q:'جا ٩٠° = ؟',a:'١'},
   {q:'ظا ٩٠° = ؟',a:'غير معرف (س = ٠)'},
-  {q:'جتا ١٨٠° = ؟',a:'−١'},
-  {q:'في الربع التالت، إيه الموجب؟',a:'الظل وظتا'},
-  {q:'قا θ = ؟',a:'١ ÷ جتا θ'}
+  {q:'في الربع التاني إيه الموجب؟',a:'جا وقتا'},
+  {q:'في الربع التالت إيه الموجب؟',a:'ظا وظتا'},
+  {q:'في الربع الرابع إيه الموجب؟',a:'جتا وقا'},
+  {q:'جا ١٥٠° = ؟',a:'١/٢'},
+  {q:'جتا ١٥٠° = ؟',a:'−√٣ ÷ ٢'},
+  {q:'جا ٢١٠° = ؟',a:'−١/٢'},
+  {q:'جتا ٣٤٠° = ؟',a:'جتا ٢٠'},
+  {q:'π راديان = كام درجة؟',a:'١٨٠°'},
+  {q:'٧٥° بالراديان = ؟',a:'٥π ÷ ١٢'},
+  {q:'π ÷ ٤ بالدرجات = ؟',a:'٤٥°'},
+  {q:'قانون طول القوس؟',a:'θ = ل ÷ نق'}
 ];
 var deck=$('deck'), known=0, flipped={};
 function renderDeck(){
@@ -808,18 +1047,20 @@ renderDeck();
 
 /* ---------- quiz ---------- */
 var QUIZ=[
-  {q:'جا θ في المثلث القائم يساوي:',o:['المقابل ÷ الوتر','المجاور ÷ الوتر','المقابل ÷ المجاور','الوتر ÷ المقابل'],a:0,e:'جا = المقابل ÷ الوتر، وجتا = المجاور ÷ الوتر، وظا = المقابل ÷ المجاور (ص٩٥).'},
-  {q:'في دائرة الوحدة، جتا θ هو:',o:['الإحداثي السيني للنقطة','الإحداثي الصادي للنقطة','ص ÷ س','س ÷ ص'],a:0,e:'جتا = س (السيني) وجا = ص (الصادي)، وظا = ص ÷ س (ص٩٦).'},
-  {q:'ظا ٤٥° = ؟',o:['١','١/٢','√٣','غير معرف'],a:0,e:'جا ٤٥ = جتا ٤٥ = ١/√٢، والقسمة بينتج عنها ١ (ص٩٩).'},
-  {q:'الزاوية ٢١٠° في الربع الثالث. إشارة جا ٢١٠ سالبة ولا موجبة؟',o:['سالبة','موجبة','صفر','غير معرفة'],a:0,e:'جا = ص، وفي الربع الثالث ص تحت المحور يعني سالب. في الربع الثالث الموجب هو الظل وظتا بس (ص٩٧).'},
-  {q:'جتا ٩٠° = ؟',o:['٠','١','−١','غير معرف'],a:0,e:'عند ٩٠° النقطة (٠، ١)، فجتا = س = ٠ (ص١٠٠).'},
-  {q:'ظا ٩٠° = ؟',o:['غير معرف','٠','١','−١'],a:0,e:'ظا = ص ÷ س، وعند ٩٠° س = ٠. القسمة على صفر مرفوضة، فالظل غير معرف (ص١٠٠).'},
-  {q:'نقطة على دائرة الوحدة إحداثياتها (٠٫٦ ، ٠٫٨). جا θ = ؟',o:['٠٫٨','٠٫٦','٠٫٧٥','١٫٤'],a:0,e:'جا = ص = ٠٫٨، وجتا = س = ٠٫٦ (ص٩٦).'},
-  {q:'قتا θ = ؟',o:['١ ÷ جا θ','١ ÷ جتا θ','١ ÷ ظا θ','جا θ ÷ جتا θ'],a:0,e:'قتا مقلوب الجيب: قتا = ١ ÷ جا. وقا = ١ ÷ جتا، وظتا = ١ ÷ ظا (ص٩٦).'},
-  {q:'في الربع الرابع، الدالة الموجبة هي:',o:['جيب التمام ومقلوبه','الجيب ومقلوبه','الظل ومقلوبه','كل الدوال'],a:0,e:'الرابع: جتا وقا موجبان، والباقي سالب (ص٩٧).'},
-  {q:'جتا θ = ١٢/١٣ والزاوية θ في الربع الرابع. جا θ = ؟',o:['−٥/١٣','٥/١٣','−١٢/٥','١٣/٥'],a:0,e:'ص² = ١ − ١٤٤/١٦٩ = ٢٥/١٦٩، فص = ±٥/١٣، وفي الربع الرابع الجيب سالب (ص٩٩).'},
-  {q:'جا ٦٠° = ؟',o:['√٣ ÷ ٢','١/٢','١ ÷ √٢','√٣'],a:0,e:'سلّم الجذر: جا ٠ و٣٠ و٤٥ و٦٠ و٩٠ = ٠، ١/٢، √٢/٢، √٣/٢، ١ (ص٩٩).'},
-  {q:'إشارة ظتا θ في الربع الثاني:',o:['سالبة','موجبة','صفر','غير معرفة'],a:0,e:'ظتا بتاخد إشارة ظا، وظا سالب في الربع الثاني، يبقى ظتا سالبة (ص٩٧).'}
+  {q:'الزاوية ٢١٥° تقع في:',o:['الربع الثالث','الربع الثاني','الربع الرابع','الربع الأول'],a:0,e:'٢١٥ بين ١٨٠ و٢٧٠، يعني الربع الثالث. وفي الربع الثالث الموجب هو الظل وظتا بس (ص٩٧).'},
+  {q:'إشارة جتا ١٣٥° هي:',o:['سالبة','موجبة','صفر','غير معرفة'],a:0,e:'١٣٥ في الربع الثاني، وجيب التمام سالب هناك (ص٩٧).'},
+  {q:'جا ١٥٠° = ؟',o:['١/٢','−١/٢','√٣ ÷ ٢','−√٣ ÷ ٢'],a:0,e:'جا ١٥٠ = جا (١٨٠ − ٣٠) = جا ٣٠ = ١/٢، والجيب موجب في الربع الثاني (ص١٠٣).'},
+  {q:'جتا ١٥٠° = ؟',o:['−√٣ ÷ ٢','√٣ ÷ ٢','−١/٢','١/٢'],a:0,e:'جتا (١٨٠ − ٣٠) = −جتا ٣٠ = −√٣/٢، لأن جيب التمام سالب في الربع الثاني.'},
+  {q:'جا ٢١٠° = ؟',o:['−١/٢','١/٢','√٣ ÷ ٢','−√٣ ÷ ٢'],a:0,e:'جا (١٨٠ + ٣٠) = −جا ٣٠ = −١/٢، والجيب سالب في الربع الثالث.'},
+  {q:'ظا ٢١٠° = ؟',o:['١ ÷ √٣','−١ ÷ √٣','√٣','−√٣'],a:0,e:'ظا (١٨٠ + ٣٠) = ظا ٣٠ = ١/√٣، والظل موجب في الربع الثالث.'},
+  {q:'جتا ٣٤٠° يساوي:',o:['جتا ٢٠','−جتا ٢٠','جا ٢٠','−جا ٢٠'],a:0,e:'جتا (٣٦٠ − ٢٠) = جتا ٢٠، لأن جيب التمام موجب في الربع الرابع.'},
+  {q:'زاوية بقياس موجب مشتركة في الضلع النهائي مع ١٥٠°:',o:['٥١٠°','٢١٠°','٣٣٠°','−٢١٠°'],a:0,e:'٣٦٠ + ١٥٠ = ٥١٠°. وأي ١٥٠ + ٣٦٠ن تصلح (ص٨٧).'},
+  {q:'وزاوية بقياس سالب لنفس الضلع النهائي:',o:['−٢١٠°','−٥١٠°','−١٥٠°','−٣٣٠°'],a:0,e:'١٥٠ − ٣٦٠ = −٢١٠°. و−٢١٠ + ٣٦٠ = ١٥٠ ✓'},
+  {q:'π راديان تساوي:',o:['١٨٠°','٩٠°','٣٦٠°','٢٧٠°'],a:0,e:'π راديان = ١٨٠°، و٢π = ٣٦٠° (ص٩١).'},
+  {q:'قوس طوله ١٦ سم في دائرة نصف قطرها ١٠ سم. قياس الزاوية المركزية بالراديان:',o:['١٫٦','١٦٠','٠٫٦٢٥','١٠'],a:0,e:'θ = ل ÷ نق = ١٦ ÷ ١٠ = ١٫٦ راديان، وبالدرجات ≈ ٩١° ٤٠′.'},
+  {q:'٧٥° بالراديان تساوي:',o:['٥π ÷ ١٢','٧٥π','π ÷ ٤','١٢π ÷ ٥'],a:0,e:'٧٥ × π ÷ ١٨٠ = ٧٥π/١٨٠، وبالاختصار ٥π/١٢.'},
+  {q:'مثلث فيه زاوية ٦٠° وزاوية π ÷ ٤. الزاوية الثالثة بالدرجات:',o:['٧٥°','٨٥°','٦٥°','١٢٠°'],a:0,e:'π/٤ = ٤٥°، والثالثة = ١٨٠ − (٦٠ + ٤٥) = ٧٥°، وبالراديان ٥π/١٢.'},
+  {q:'إشارة ظا ٢١٥° هي:',o:['موجبة','سالبة','صفر','غير معرفة'],a:0,e:'٢١٥ في الربع الثالث، والظل موجب هناك (ص٩٧).'}
 ];
 var answered=0, correct=0;
 function renderQuiz(){
@@ -843,10 +1084,7 @@ function renderQuiz(){
       q.dataset.done='1';
       q.querySelectorAll('.opt').forEach(function(b){b.disabled=true;});
       if(oi===item.a){btn.classList.add('correct');correct++;}
-      else{
-        btn.classList.add('wrong');
-        q.querySelectorAll('.opt')[item.a].classList.add('correct');
-      }
+      else{btn.classList.add('wrong');q.querySelectorAll('.opt')[item.a].classList.add('correct');}
       $('exp'+qi).classList.add('show');
       answered++;
       if(answered===QUIZ.length){
@@ -854,9 +1092,9 @@ function renderQuiz(){
         $('scoreNum').textContent=ar(correct)+' / '+ar(QUIZ.length);
         var pct=correct/QUIZ.length, msg;
         if(correct===QUIZ.length) msg='كامل من غير غلطة. إنت فهمت الدرس مش حفظته.';
-        else if(pct>=0.85) msg='جمدان. راجع السؤال اللي غلطت فيه بس، وبعدين عد الامتحان واقفلها ١٢/١٢.';
-        else if(pct>=0.6) msg='كويس. نص الدرس واقف. شوف الشرح بتاع السؤال اللي غلطت فيه فوق، وبعدين عيد.';
-        else msg='لسه محتاج جولة تانية. اقرا الدرس من فوق مرة واحدة بتركيز، وخصوصًا دائرة الوحدة والإشارات، وبعدين ارجع للامتحان.';
+        else if(pct>=0.85) msg='جمدان. راجع السؤال اللي غلطت فيه بس، وبعدين عد واقفلها كلها.';
+        else if(pct>=0.6) msg='كويس. شوف شرح السؤال اللي غلطت فيه فوق، وبعدين عيد.';
+        else msg='محتاج جولة تانية. اقرا الدرس من فوق بتركيز، وبالذات الزوايا المنتسبة وقانون طول القوس، وبعدين ارجع.';
         $('scoreMsg').textContent=msg;
         $('scoreBox').scrollIntoView({behavior:'smooth',block:'center'});
       }
@@ -868,9 +1106,7 @@ renderQuiz();
 
 /* ---------- offline ---------- */
 if('serviceWorker' in navigator){
-  window.addEventListener('load',function(){
-    navigator.serviceWorker.register('sw.js').catch(function(){});
-  });
+  window.addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){});});
 }
 })();
 </script>
