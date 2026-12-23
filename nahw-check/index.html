@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="فهرس النحو التفاعلي — علّم على الدروس اللي خلصتها">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1220'/%3E%3Cpath d='M9 17l5 5 9-11' fill='none' stroke='%2334d399' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<title>فهرس النحو التفاعلي · أولى ثانوي أزهري</title>
+<style>
+  :root{
+    --bg:#0b1220;
+    --bg2:#0f1a2e;
+    --card:#131f36;
+    --card2:#17253f;
+    --line:#26375a;
+    --line2:#33456b;
+    --text:#eaf2ff;
+    --muted:#9fb3d1;
+    --dim:#6f83a6;
+    --cyan:#38bdf8;
+    --teal:#2dd4bf;
+    --violet:#a78bfa;
+    --ok:#34d399;
+    --shadow:0 10px 30px rgba(0,0,0,.35);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    min-height:100dvh;
+    background:
+      radial-gradient(900px 480px at 88% -8%, #1d2d52 0%, rgba(29,45,82,0) 62%),
+      radial-gradient(700px 420px at -10% 8%, #17263f 0%, rgba(23,38,63,0) 60%),
+      var(--bg);
+    color:var(--text);
+    font-family:"Segoe UI","Noto Naskh Arabic","Noto Sans Arabic",Tahoma,system-ui,-apple-system,sans-serif;
+    font-size:17px;
+    line-height:1.6;
+    padding-bottom:calc(28px + env(safe-area-inset-bottom));
+  }
+
+  /* ===== شريط التقدم الثابت ===== */
+  .top{
+    position:sticky; top:0; z-index:20;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 12px;
+    background:linear-gradient(180deg, rgba(11,18,32,.97) 0%, rgba(11,18,32,.92) 70%, rgba(11,18,32,0) 100%);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+  }
+  .bar{
+    max-width:640px; margin:0 auto;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:10px 14px 12px;
+    box-shadow:var(--shadow);
+  }
+  .bar-top{
+    display:flex; align-items:center; justify-content:space-between;
+    gap:10px; margin-bottom:9px;
+  }
+  .bar-label{
+    font-size:15.5px; font-weight:700; letter-spacing:.2px;
+    color:var(--text);
+  }
+  .bar-label b{color:var(--teal); font-size:17px}
+  .bar-pct{
+    font-size:13px; color:var(--muted);
+    background:var(--card2); border:1px solid var(--line);
+    padding:1px 9px; border-radius:999px; min-width:46px; text-align:center;
+  }
+  .track{
+    height:11px; border-radius:999px;
+    background:var(--card2);
+    border:1px solid var(--line);
+    overflow:hidden;
+  }
+  .fill{
+    height:100%; width:0%;
+    border-radius:999px;
+    background:linear-gradient(90deg,var(--teal),var(--cyan) 55%,var(--violet));
+    transition:width .38s cubic-bezier(.2,.8,.2,1);
+    box-shadow:0 0 14px rgba(56,189,248,.45);
+  }
+
+  /* ===== الغلاف ===== */
+  header.head{
+    max-width:640px; margin:6px auto 0; padding:6px 16px 18px;
+    text-align:center;
+  }
+  .kicker{
+    display:inline-flex; align-items:center; gap:7px;
+    font-size:12.5px; color:var(--muted);
+    background:var(--card2); border:1px solid var(--line);
+    padding:4px 12px; border-radius:999px; margin-bottom:12px;
+  }
+  .kicker i{
+    width:7px; height:7px; border-radius:50%;
+    background:linear-gradient(135deg,var(--teal),var(--violet));
+    display:inline-block;
+  }
+  h1{
+    margin:0 0 6px;
+    font-size:clamp(28px,8.4vw,40px);
+    line-height:1.25;
+    font-weight:800;
+    letter-spacing:.3px;
+    background:linear-gradient(100deg,var(--cyan) 0%,var(--violet) 88%);
+    -webkit-background-clip:text; background-clip:text;
+    color:transparent;
+    -webkit-text-fill-color:transparent;
+  }
+  .sub{
+    margin:0; color:var(--muted); font-size:14.5px;
+  }
+  .sub span{color:var(--dim); font-size:13px; display:block; margin-top:4px}
+
+  /* ===== الفهرس ===== */
+  main{max-width:640px; margin:0 auto; padding:0 14px}
+  .sheet{
+    background:linear-gradient(180deg, rgba(23,37,63,.55), rgba(19,31,54,.25));
+    border:1px solid var(--line);
+    border-radius:22px;
+    padding:12px 10px 14px;
+    box-shadow:var(--shadow);
+  }
+  ol.list{list-style:none; margin:0; padding:0}
+  li{margin:0}
+
+  .row{
+    display:flex; align-items:center; gap:12px;
+    width:100%;
+    text-align:right;
+    font:inherit; color:inherit;
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:15px;
+    padding:13px 13px;
+    margin-bottom:9px;
+    cursor:pointer;
+    transition:background .18s ease, border-color .18s ease, transform .12s ease;
+    position:relative;
+    overflow:hidden;
+    user-select:none;-webkit-user-select:none;
+  }
+  li:last-child .row{margin-bottom:0}
+  .row:active{transform:scale(.988)}
+  .row:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+
+  .num{
+    flex:0 0 auto;
+    width:36px; height:36px; border-radius:11px;
+    display:grid; place-items:center;
+    background:var(--card2);
+    border:1px solid var(--line2);
+    color:var(--muted);
+    font-size:15px; font-weight:800;
+    font-variant-numeric:tabular-nums;
+    transition:all .18s ease;
+  }
+  .name{
+    flex:1 1 auto;
+    font-size:16.5px; font-weight:600; line-height:1.45;
+    transition:color .18s ease;
+  }
+  .box{
+    flex:0 0 auto;
+    width:28px; height:28px;
+    border-radius:9px;
+    border:2px solid #3a4e77;
+    background:rgba(11,18,32,.5);
+    position:relative;
+    transition:all .18s ease;
+  }
+  .box::after{
+    content:"";
+    position:absolute; inset:0;
+    margin:auto;
+    width:9px; height:15px;
+    border:solid #04121c;
+    border-width:0 3px 3px 0;
+    transform:rotate(45deg) translate(-1px,-2px) scale(.4);
+    opacity:0;
+    transition:opacity .16s ease, transform .2s cubic-bezier(.2,1.4,.4,1);
+  }
+
+  /* الحالة: متعلم عليه */
+  .row.done{
+    background:linear-gradient(90deg, rgba(52,211,153,.13), var(--card) 62%);
+    border-color:rgba(52,211,153,.42);
+  }
+  .row.done .num{
+    background:linear-gradient(135deg, var(--teal), var(--cyan));
+    border-color:transparent;
+    color:#04121c;
+  }
+  .row.done .name{color:#c6d6ee}
+  .row.done .box{
+    background:var(--ok);
+    border-color:var(--ok);
+    box-shadow:0 0 0 4px rgba(52,211,153,.14);
+  }
+  .row.done .box::after{opacity:1; transform:rotate(45deg) translate(-1px,-2px) scale(1)}
+
+  /* ===== خلصت كله ===== */
+  .cheer{
+    max-width:640px; margin:14px auto 0;
+    display:none;
+    align-items:center; gap:10px;
+    padding:13px 16px;
+    border-radius:16px;
+    background:linear-gradient(100deg, rgba(52,211,153,.16), rgba(167,139,250,.16));
+    border:1px solid rgba(52,211,153,.4);
+    font-size:15px; font-weight:700;
+  }
+  .cheer.on{display:flex}
+  .cheer em{font-style:normal; font-size:20px}
+
+  /* ===== الأزرار ===== */
+  .actions{
+    max-width:640px; margin:18px auto 0;
+    display:flex; gap:10px; align-items:center; justify-content:center;
+  }
+  .btn{
+    flex:0 1 auto; min-width:190px;
+    font:inherit; font-weight:700; font-size:15.5px;
+    padding:13px 16px;
+    border-radius:14px;
+    border:1px solid var(--line2);
+    background:var(--card);
+    color:var(--text);
+    cursor:pointer;
+    transition:all .18s ease;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn:focus-visible{outline:2px solid var(--cyan); outline-offset:2px}
+  .btn.reset{color:#ffb4b4; border-color:#4a2b39; background:rgba(90,48,64,.16); font-size:15px; padding:11px 18px}
+  .btn.reset.armed{
+    color:#04121c; border-color:transparent;
+    background:linear-gradient(135deg,#fb7185,#f87171);
+    font-weight:800;
+  }
+  .btn.ghost{flex:0 0 auto; color:var(--muted); background:transparent}
+
+  footer{
+    max-width:640px; margin:22px auto 0; padding:0 18px;
+    text-align:center; color:var(--dim); font-size:12.5px; line-height:1.8;
+  }
+  footer b{color:var(--muted); font-weight:600}
+
+  @media (min-width:520px){
+    body{font-size:18px}
+    .name{font-size:17.5px}
+    .sheet{padding:14px 12px 16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none !important; animation:none !important}
+  }
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="bar">
+    <div class="bar-top">
+      <div class="bar-label" id="label">خلصت <b>٠</b> من ١٤</div>
+      <div class="bar-pct" id="pct">٠٪</div>
+    </div>
+    <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="14" aria-valuenow="0" aria-label="تقدمك في فهرس النحو" id="track">
+      <div class="fill" id="fill"></div>
+    </div>
+  </div>
+</div>
+
+<header class="head">
+  <div class="kicker"><i></i> فهرس النحو · الترم الأول</div>
+  <h1>فهرس النحو التفاعلي</h1>
+  <p class="sub">دوس على الدرس اللي خلصته يتحط عليه ✓<span>أولى ثانوي أزهري · ١٤ درس · التقدم بيتحفظ لوحده</span></p>
+</header>
+
+<main>
+  <div class="sheet">
+    <ol class="list" id="list">
+      <li><button class="row" type="button" data-i="1" role="checkbox" aria-checked="false"><span class="num">١</span><span class="name">الكلام وما يتألف منه</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="2" role="checkbox" aria-checked="false"><span class="num">٢</span><span class="name">علامات الاسم</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="3" role="checkbox" aria-checked="false"><span class="num">٣</span><span class="name">علامات الفعل</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="4" role="checkbox" aria-checked="false"><span class="num">٤</span><span class="name">علامات الحرف وأقسامه</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="5" role="checkbox" aria-checked="false"><span class="num">٥</span><span class="name">المعرب والمبني</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="6" role="checkbox" aria-checked="false"><span class="num">٦</span><span class="name">الحروف كلها مبنية وأنواع البناء</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="7" role="checkbox" aria-checked="false"><span class="num">٧</span><span class="name">أنواع الإعراب وعلاماته</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="8" role="checkbox" aria-checked="false"><span class="num">٨</span><span class="name">إعراب الأسماء الستة</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="9" role="checkbox" aria-checked="false"><span class="num">٩</span><span class="name">إعراب المثنى وما ألحق به</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="10" role="checkbox" aria-checked="false"><span class="num">١٠</span><span class="name">جمع المذكر السالم وإعرابه</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="11" role="checkbox" aria-checked="false"><span class="num">١١</span><span class="name">جمع المؤنث السالم وإعرابه</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="12" role="checkbox" aria-checked="false"><span class="num">١٢</span><span class="name">إعراب الممنوع من الصرف</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="13" role="checkbox" aria-checked="false"><span class="num">١٣</span><span class="name">الأفعال الخمسة</span><span class="box" aria-hidden="true"></span></button></li>
+      <li><button class="row" type="button" data-i="14" role="checkbox" aria-checked="false"><span class="num">١٤</span><span class="name">إعراب المعتل من الأسماء والأفعال</span><span class="box" aria-hidden="true"></span></button></li>
+    </ol>
+  </div>
+
+  <div class="cheer" id="cheer"><em>🎉</em><span>خلّصت فهرس النحو كله — ١٤ من ١٤. راجع من الصفر قبل الامتحان.</span></div>
+
+  <div class="actions">
+    <button class="btn reset" id="reset" type="button">صفّر الكل</button>
+  </div>
+</main>
+
+<footer>
+  <b>فهرس النحو — أولى ثانوي أزهري</b><br>
+  التقدم محفوظ على جهازك في المتصفح، مش محتاج نت.
+</footer>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "nahw-check-v1";
+  var TOTAL = 14;
+  var AR = ["٠","١","٢","٣","٤","٥","٦","٧","٨","٩"];
+
+  function ar(n){
+    return String(n).replace(/\d/g, function(d){ return AR[+d]; });
+  }
+
+  var rows = Array.prototype.slice.call(document.querySelectorAll(".row"));
+  var fill = document.getElementById("fill");
+  var track = document.getElementById("track");
+  var label = document.getElementById("label");
+  var pctEl = document.getElementById("pct");
+  var cheer = document.getElementById("cheer");
+  var resetBtn = document.getElementById("reset");
+
+  var store = {
+    get: function(){
+      try {
+        var raw = localStorage.getItem(KEY);
+        if (!raw) return [];
+        var v = JSON.parse(raw);
+        return Array.isArray(v) ? v : [];
+      } catch(e){ return []; }
+    },
+    set: function(arr){
+      try { localStorage.setItem(KEY, JSON.stringify(arr)); } catch(e){}
+    }
+  };
+
+  var done = {};
+  store.get().forEach(function(i){
+    i = parseInt(i, 10);
+    if (i >= 1 && i <= TOTAL) done[i] = true;
+  });
+
+  function save(){
+    var arr = [];
+    for (var i = 1; i <= TOTAL; i++) if (done[i]) arr.push(i);
+    store.set(arr);
+    return arr.length;
+  }
+
+  function render(){
+    var count = 0;
+    rows.forEach(function(row){
+      var i = parseInt(row.getAttribute("data-i"), 10);
+      var on = !!done[i];
+      if (on) count++;
+      row.classList.toggle("done", on);
+      row.setAttribute("aria-checked", on ? "true" : "false");
+    });
+
+    var pct = Math.round(count / TOTAL * 100);
+    fill.style.width = pct + "%";
+    track.setAttribute("aria-valuenow", String(count));
+    label.innerHTML = "خلصت <b>" + ar(count) + "</b> من " + ar(TOTAL);
+    pctEl.textContent = ar(pct) + "٪";
+    cheer.classList.toggle("on", count === TOTAL);
+    return count;
+  }
+
+  rows.forEach(function(row){
+    row.addEventListener("click", function(){
+      var i = parseInt(row.getAttribute("data-i"), 10);
+      if (done[i]) delete done[i]; else done[i] = true;
+      save();
+      render();
+    });
+  });
+
+  // زر التصفير: ضغطة أولى تسأل، والتانية خلال ٤ ثواني تصفّر
+  var armed = null;
+  resetBtn.addEventListener("click", function(){
+    if (!armed){
+      resetBtn.classList.add("armed");
+      resetBtn.textContent = "متأكد؟ دوس تاني";
+      armed = setTimeout(function(){
+        armed = null;
+        resetBtn.classList.remove("armed");
+        resetBtn.textContent = "صفّر الكل";
+      }, 4000);
+      return;
+    }
+    clearTimeout(armed);
+    armed = null;
+    resetBtn.classList.remove("armed");
+    resetBtn.textContent = "صفّر الكل";
+    done = {};
+    save();
+    render();
+    window.scrollTo({top:0, behavior:"smooth"});
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
