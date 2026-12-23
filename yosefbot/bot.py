@@ -600,6 +600,7 @@ def restore_document(chat_id, document):
         return
     target = os.path.join(UPLOAD_DIR, "restore-%d.json" % int(time.time()))
     try:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
         download_file(remote, target)
         with open(target, "rb") as fh:
             payload = fh.read(MAX_RESTORE_BYTES + 1)
@@ -640,6 +641,7 @@ def handle_document(msg):
         return
     target = os.path.join(UPLOAD_DIR, "%s-%d.pdf" % (sid, int(time.time())))
     try:
+        os.makedirs(UPLOAD_DIR, exist_ok=True)
         download_file(remote, target)
     except Exception as exc:
         send(chat_id, "التحميل فشل: %s" % type(exc).__name__)

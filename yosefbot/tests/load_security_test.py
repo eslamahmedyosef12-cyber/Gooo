@@ -155,6 +155,24 @@ def main():
     check("ملف الحالة سليم بعد التزامن", isinstance(state, dict) and "items" in state, list(state)[:5])
     check("الحالة فيها الدرجات", bool(state.get("grades")), state.get("grades"))
 
+    # ٦ب) مسار الملف نفسه: تبعت JSON فيرجّع الحالة
+    payload = plus.backup_bytes()
+    bot.api = lambda *a, **k: {"ok": True, "result": {"file_path": "x.json"}}
+    def fake_download(remote, target):
+        with open(target, "wb") as fh:
+            fh.write(payload)
+    bot.download_file = fake_download
+    SENT.clear()
+    bot.handle_document({"chat": {"id": bot.OWNER_ID},
+                         "document": {"file_id": "f1", "file_name": "yosef-backup.json",
+                                      "file_size": len(payload)}})
+    check("ملف JSON بيرجّع النسخة", SENT and "رجّعت" in SENT[-1][1], SENT[-1][1][:50] if SENT else "")
+    SENT.clear()
+    bot.handle_document({"chat": {"id": bot.OWNER_ID},
+                         "document": {"file_id": "f2", "file_name": "huge.json",
+                                      "file_size": 9 * 1024 * 1024}})
+    check("ملف كبير مرفوض من البوت", SENT and "كبير" in SENT[-1][1], SENT[-1][1][:40] if SENT else "")
+
     # ٧) أوامر جديدة مربوطة
     plus.update_sections([
         {"k": "fiqh", "t": "الفقه", "items": [{"t": "درس ١"}, {"t": "درس ٢"}]},

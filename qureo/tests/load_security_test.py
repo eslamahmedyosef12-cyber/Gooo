@@ -128,6 +128,16 @@ async def main():
           "BOT_TOKEN" in open(ROOT / "bot.py", encoding="utf-8").read()
           and "123456:TESTTOKEN" not in open(ROOT / "plus.py", encoding="utf-8").read())
 
+    # ٥ب) لو حصل خطأ جوّه زر، الطالب بياخد رسالة مش صمت
+    db.touch_student(5000, "x", "طالب")
+    db.register_user(5000, "طالب ٥٠٠٠", "g2", "")
+    real = plus.mystats_text
+    plus.mystats_text = lambda uid: (_ for _ in ()).throw(RuntimeError("boom"))
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate("px:mystats", 5000), ctx)
+    plus.mystats_text = real
+    check("خطأ جوّه الزر بيتعالج", SEEN.get(5000, "") and "مشكلة" in SEEN[5000], SEEN.get(5000))
+
     # ٦) كل الأزرار الجديدة موجودة في الرئيسية
     datas = [b.callback_data for r in plus.home_rows(1) for b in r]
     for key in ("px:focus", "px:badges", "px:links"):
