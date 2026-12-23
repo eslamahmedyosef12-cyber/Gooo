@@ -19,6 +19,7 @@ sys.path.insert(0, str(ROOT))
 TMP = tempfile.mkdtemp(prefix="qureo-cb-")
 os.environ["DB_PATH"] = str(Path(TMP) / "cb.db")
 os.environ["BOT_TOKEN"] = "123456:TESTTOKENabcdefghijklmnopqrstuvwxyz"
+os.environ["ADMIN_IDS"] = "777"  # الاختبار بيلعب دور المشرف
 
 import content as C  # noqa: E402
 import bot  # noqa: E402
