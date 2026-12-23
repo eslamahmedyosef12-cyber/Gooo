@@ -50,6 +50,7 @@ DEFAULT = {
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
+    "exam_results": {},   # sid -> [{"d": تاريخ, "s": الدرجة, "m": من كام}]
 }
 
 
@@ -406,6 +407,7 @@ def exams_text(st=None):
         lines.append("• %s — %s (%s)" % (r["n"], r["date"], _days_text(r["days"])))
     lines.append("")
     lines.append("خطة الأيام قبل كل امتحان: /examplan أو /examplan fiqh")
+    lines.append("بعد ما تحل: /examresult fiqh 18/20")
     lines.append("التعديل: /exam <كود> <تاريخ> · المسح: /exam <كود> clear")
     return "\n".join(lines)
 
@@ -2829,6 +2831,129 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ نتيجة الامتحان وخطة التعويض
+def exam_results(sid=None, st=None):
+    st = st or load()
+    rows = st.get("exam_results") or {}
+    if sid:
+        return list(rows.get(sid) or [])
+    return rows
+
+
+def add_exam_result(sid, score, max_score, st=None):
+    """تسجيل درجة امتحان فعلي بعد ما تحله."""
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid
+    try:
+        sc = float(score)
+        mx = float(max_score)
+    except (TypeError, ValueError):
+        return False, "اكتب الدرجة كده: /examresult fiqh 18/20"
+    if mx <= 0 or sc < 0 or sc > mx:
+        return False, "الدرجة لازم تكون بين ٠ و%d." % int(mx)
+    rows = st.setdefault("exam_results", {}).setdefault(sid, [])
+    rows.append({"d": today(), "s": sc, "m": mx})
+    save(st)
+    pct = int(round(100.0 * sc / mx))
+    return True, "📝 سجلت %d%% في %s." % (pct, sec.get("n") or sid)
+
+
+def exam_result_text(sid=None, st=None):
+    st = st or load()
+    if sid:
+        sec = section(sid)
+        if not sec:
+            return "المادة «%s» مش موجودة." % sid
+        rows = exam_results(sid, st)
+        lines = ["📝 <b>نتايج %s</b>" % (sec.get("n") or sid), ""]
+        if not rows:
+            lines.append("مفيش نتايج مسجلة.")
+            lines.append("سجّل: <code>/examresult %s 18/20</code>" % sid)
+            return "\n".join(lines)
+        pcts = []
+        for r in rows[-6:]:
+            pct = int(round(100.0 * float(r.get("s") or 0) / float(r.get("m") or 1)))
+            pcts.append(pct)
+            lines.append("• %s — %d/%d (<b>%d%%</b>)" % (
+                str(r.get("d") or "")[5:], int(float(r.get("s") or 0)),
+                int(float(r.get("m") or 0)), pct))
+        if len(pcts) >= 2:
+            diff = pcts[-1] - pcts[0]
+            arrow = "⬆️" if diff > 0 else ("⬇️" if diff < 0 else "➡️")
+            lines.append("")
+            lines.append("%s الفرق من أول نتيجة: <b>%+d</b> نقطة." % (arrow, diff))
+        target = float((st.get("targets") or {}).get(sid) or 0)
+        if target and pcts:
+            gap = pcts[-1] - target
+            lines.append("هدفك %d%% — %s" % (
+                int(target), ("عدّيته بـ %d" % int(gap)) if gap >= 0 else ("ناقصك %d" % int(-gap))))
+        return "\n".join(lines)
+
+    all_rows = exam_results(None, st)
+    lines = ["📝 <b>نتايج امتحاناتك</b>", ""]
+    if not all_rows:
+        lines.append("مفيش نتايج مسجلة لسه.")
+        lines.append("سجّل: <code>/examresult fiqh 18/20</code>")
+        return "\n".join(lines)
+    for k, rows in all_rows.items():
+        if not rows:
+            continue
+        last = rows[-1]
+        pct = int(round(100.0 * float(last.get("s") or 0) / float(last.get("m") or 1)))
+        lines.append("• <b>%s</b>: %d%% (آخر امتحان %s) — %d نتيجة" % (
+            (section(k) or {}).get("n") or k, pct, str(last.get("d") or "")[5:], len(rows)))
+    lines.append("")
+    lines.append("تفاصيل مادة: <code>/examresult fiqh</code>")
+    return "\n".join(lines)
+
+
+def catchup_plan(days=7, st=None):
+    """توزيع المتأخرات على الأيام الجاية — [(تاريخ, [(sid, title, متأخر من)])]."""
+    st = st or load()
+    rows = overdue_items(st)
+    if not rows:
+        return []
+    per_day = max(1, -(-len(rows) // max(1, days)))
+    start = now_local().date()
+    out = []
+    cursor = 0
+    i = 0
+    while cursor < len(rows):
+        chunk = rows[cursor:cursor + per_day]
+        cursor += per_day
+        out.append(((start + dt.timedelta(days=i)).isoformat(), chunk))
+        i += 1
+        if i > 60:
+            break
+    return out
+
+
+def catchup_text(days=7, st=None):
+    st = st or load()
+    rows = overdue_items(st)
+    lines = ["🔁 <b>خطة التعويض</b>", ""]
+    if not rows:
+        lines.append("✅ مفيش متأخرات — إنت ماشي مع الخطة.")
+        return "\n".join(lines)
+    plan = catchup_plan(days, st)
+    per_day = len(plan[0][1]) if plan else 0
+    lines.append("عندك <b>%d</b> ملف متأخر." % len(rows))
+    lines.append("لو عملت <b>%d</b> في اليوم تخلصهم في <b>%d</b> يوم." % (per_day, len(plan)))
+    lines.append("")
+    for day, chunk in plan[:7]:
+        label = day[5:]
+        names = "، ".join(_clip(t, 22) for _s, _i, t, _d in chunk[:3])
+        more = (" +%d" % (len(chunk) - 3)) if len(chunk) > 3 else ""
+        lines.append("<b>%s</b> — %s%s" % (label, names, more))
+    if len(plan) > 7:
+        lines.append("<i>وفاضل %d يوم كمان.</i>" % (len(plan) - 7))
+    lines.append("")
+    lines.append("ابدأ بأقدم واحد: /overdue")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ الالتزام بالخطة وتقدير المادة
 def adherence_stats(st=None):
     """نسبة اللي خلّصته في يومه المخطط مقابل اللي اتأخر."""
@@ -4144,6 +4269,27 @@ def handle_command(text, sections=None):
                 {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
                 {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         return (finish_estimate_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examresult", "/نتيجة"):
+        if not args:
+            return (exam_result_text(None, st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        sid = args[0].strip()
+        if len(args) >= 2:
+            spec = args[1]
+            if "/" in spec:
+                a, b = spec.split("/", 1)
+            else:
+                a, b = spec, "20"
+            ok, msg = add_exam_result(sid, a, b, st)
+            return (msg, {"inline_keyboard": [[
+                {"text": "📝 نتايجي", "callback_data": "p:exams"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (exam_result_text(sid, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/catchup", "/تعويض"):
+        return (catchup_text(7, st), {"inline_keyboard": [[
+            {"text": "⏳ المتأخرات", "callback_data": "p:overdue"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/adherence", "/التزامي"):
         return (adherence_text(st), {"inline_keyboard": [[

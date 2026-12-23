@@ -2867,6 +2867,85 @@ def quality_text(limit=7):
                 int(r["level"]), int(r["u"]), int(r["h"])))
     return "\n".join(lines)
 
+
+def assignment_reminders():
+    """[(uid, نص)] — تذكير بالواجب قبل التسليم بيوم، يوم التسليم، وبعد ما يعدّي."""
+    out = []
+    rows = list_assignments(active_only=False)
+    if not rows:
+        return out
+    t = today()
+    for a in rows:
+        due = str(a["due"] or "")
+        if not due:
+            continue
+        try:
+            d = dt.date.fromisoformat(due)
+        except ValueError:
+            continue
+        left = (d - t).days
+        if left not in (1, 0, -1):
+            continue
+        key = "assignrem:%d:%s:%d" % (int(a["id"]), due, left)
+        if meta_get(key, ""):
+            continue
+        meta_set(key, "1")
+        if left > 0:
+            head = "⏳ <b>فاضل يوم على تسليم الواجب</b>"
+        elif left == 0:
+            head = "⏳ <b>النهارده آخر يوم في الواجب</b>"
+        else:
+            head = "⚠️ <b>واجبك عدّى معاده</b> — كمّله عشان متتأخرش"
+        for srow in _all("SELECT user_id FROM students"):
+            uid = int(srow["user_id"])
+            done, total = assignment_progress(uid, a)
+            if total and done >= total:
+                continue
+            text = ("%s\n\nمستوى %d — دروس %d→%d\nعملت <b>%d</b> من <b>%d</b>.\n\n"
+                    "افتح /homework وتعالى نخلّصه." % (
+                        head, int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]),
+                        done, total))
+            out.append((uid, text))
+    return out
+
+
+def assignment_detail_text(aid):
+    """تفاصيل واجب واحد: كل طالب وعمل كام من كام."""
+    rows = [r for r in list_assignments(active_only=False) if int(r["id"]) == int(aid)]
+    if not rows:
+        return "مفيش واجب بالرقم ده — /assign يعرض كل الواجبات."
+    a = rows[0]
+    lines = ["📋 <b>واجب #%d</b> — مستوى %d دروس %d→%d" % (
+        int(a["id"]), int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"])), ""]
+    if a["due"]:
+        lines.append("التسليم: <b>%s</b>" % a["due"])
+    if a["note"]:
+        lines.append("ملاحظة: <i>%s</i>" % esc(str(a["note"])[:90]))
+    students = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name "
+        "FROM students s")
+    data = []
+    for srow in students:
+        done, total = assignment_progress(int(srow["user_id"]), a)
+        data.append((done, total, str(srow["name"] or "طالب"), int(srow["user_id"])))
+    if not data:
+        lines.append("")
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    data.sort(key=lambda x: (x[0] - x[1], x[2]))
+    finished = sum(1 for d in data if d[1] and d[0] >= d[1])
+    lines.append("")
+    lines.append("خلّصوا: <b>%d</b> من <b>%d</b> طالب." % (finished, len(data)))
+    lines.append("")
+    for done, total, name, _uid in data[:15]:
+        mark = "✅" if total and done >= total else ("🟡" if done else "⚪")
+        lines.append("%s %s — %d/%d" % (mark, esc(name), done, total))
+    if len(data) > 15:
+        lines.append("<i>و%d طالب كمان.</i>" % (len(data) - 15))
+    lines.append("")
+    lines.append("تشجيع لمتأخر: <code>/nudge رقم_الطالب</code>")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ طلاب محتاجين متابعة
 NUDGE_COOLDOWN_H = 12
 
@@ -6503,6 +6582,9 @@ async def cmd_assign(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not args:
         await update.message.reply_text(assign_report_text(), reply_markup=owner_kb())
         return
+    if args[0].lower() in ("show", "عرض") and len(args) > 1 and str(args[1]).isdigit():
+        await update.message.reply_text(assignment_detail_text(args[1]), reply_markup=owner_kb())
+        return
     if args[0].lower() in ("del", "delete", "امسح") and len(args) > 1 and str(args[1]).isdigit():
         await update.message.reply_text(close_assignment(args[1]), reply_markup=owner_kb())
         return
@@ -7169,6 +7251,14 @@ def schedule(app) -> None:
             except (TelegramError, OSError):
                 continue
 
+    async def assign_job(ctx):
+        for uid, text in assignment_reminders():
+            try:
+                await ctx.bot.send_message(uid, text)
+            except TelegramError:
+                continue
+            await _sleep(0.05)
+
     async def exam_alert_job(ctx):
         for uid, _left, text in exam_alerts_pending():
             if in_quiet(uid) or blocked_reason(uid):
@@ -7230,6 +7320,7 @@ def schedule(app) -> None:
 
         jq.run_repeating(rank_job, interval=900, first=200, name="px_rank")
         jq.run_repeating(exam_alert_job, interval=3600, first=260, name="px_exam_alerts")
+        jq.run_repeating(assign_job, interval=3600, first=420, name="px_assign_rem")
         jq.run_daily(weekly_job, time=at_utc(20, 0), days=(6,), name="px_weekly")
         jq.run_daily(rollover_job, time=at_utc(0, 5), days=(0,), name="px_league_roll")
     except Exception:  # noqa: BLE001
