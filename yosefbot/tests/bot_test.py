@@ -4,6 +4,7 @@
 
     python yosefbot/tests/bot_test.py
 """
+import datetime as _dt
 import os
 import sys
 import tempfile
@@ -196,8 +197,23 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # النهارده (كل حاجة في رسالة) + تذكير الصباح
+    EDITED.clear()
+    bot.handle_callback(cb("p:today"))
+    check("زر النهارده", bool(EDITED) and "النهارده" in EDITED[-1][2], EDITED[-1][2][:40] if EDITED else "")
+    SENT.clear()
+    bot.handle_message(msg("/today"))
+    check("أمر /today", bool(SENT) and "النهارده" in SENT[-1][1])
+    plus.set_reminder(on=True, morning=(plus.now_local() - _dt.timedelta(minutes=5)).strftime("%H:%M"))
+    st_ = plus.load()
+    st_["last_morning"] = ""
+    st_["last_remind"] = plus.today()
+    plus.save(st_)
+    note = plus.reminder_due()
+    check("تذكير الصباح بيوصل", bool(note) and "صباح" in note, (note or "")[:40])
+    check("مش بيتكرر", plus.reminder_due() is None)
+
     # مراجعة قبل الامتحان
-    import datetime as _dt
     plus.set_exam("fiqh", (_dt.date.today() + _dt.timedelta(days=5)).isoformat())
     EDITED.clear()
     bot.handle_callback(cb("p:sprint"))

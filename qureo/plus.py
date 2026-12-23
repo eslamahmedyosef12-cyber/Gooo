@@ -1232,6 +1232,179 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ تحليل الضعف + تدريب مركّز
+def weak_levels(uid, limit=3):
+    rows = _all(
+        "SELECT level, COUNT(*) n FROM quiz_answers WHERE user_id=? AND correct=0 "
+        "GROUP BY level ORDER BY n DESC LIMIT ?",
+        (int(uid), int(limit)),
+    )
+    return [(int(r["level"]), int(r["n"])) for r in rows]
+
+
+def weak_text(uid):
+    uid = int(uid)
+    rows = weak_levels(uid, 3)
+    lines = ["🧩 <b>تحليل أخطائك</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مسجلة 👏 — جرّب تحدي أو امتحان محاكاة عشان نحلل مستواك.")
+        return "\n".join(lines)
+    total = sum(n for _lv, n in rows)
+    lines.append("أكتر مستويات بتغلط فيها:")
+    for lv, n in rows:
+        try:
+            title = C.level_brief(lv).get("title", "")
+        except Exception:  # noqa: BLE001
+            title = ""
+        lines.append("• مستوى %d — %s · <b>%d</b> غلطة" % (lv, esc(clip(title, 24)), n))
+    lines.append("")
+    lines.append("أضعف مستوى: <b>%d</b> — اضغط «درّبني» وهجيبلك ٥ أسئلة منه." % rows[0][0])
+    lines.append("<i>إجمالي الغلطات في القائمة: %d</i>" % total)
+    return "\n".join(lines)
+
+
+def weak_kb(uid):
+    rows = weak_levels(uid, 3)
+    kb = []
+    if rows:
+        kb.append([InlineKeyboardButton("🎯 درّبني على مستوى %d" % rows[0][0], callback_data="px:drill")])
+        for lv, n in rows[1:]:
+            kb.append([InlineKeyboardButton("📖 مستوى %d (%d غلطة)" % (lv, n), callback_data="lv:%d" % lv)])
+    kb.append([InlineKeyboardButton("🎯 راجع أخطائي", callback_data="review"),
+               InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
+
+def drill_start(uid):
+    """تدريب مركّز: ٥ أسئلة من أضعف مستوى."""
+    uid = int(uid)
+    rows = weak_levels(uid, 1)
+    if not rows:
+        return ("مفيش أخطاء مسجلة — جرّب تحدي أو امتحان الأول.", _home_kb())
+    lv = rows[0][0]
+    pool = [(l, i) for l, i in mcq_pool(lv) if l == lv]
+    if not pool:
+        return ("المستوى ده مفيهوش أسئلة اختيار من متعدد.", _home_kb())
+    rnd = random.Random("drill:%d:%d" % (uid, time.time()))
+    picked = [list(x) for x in rnd.sample(pool, min(5, len(pool)))]
+    meta_set("drill:%d" % uid, json.dumps({"picked": picked, "answers": [], "lv": lv}))
+    return drill_view(uid)
+
+
+def _drill_row(uid):
+    raw = meta_get("drill:%d" % int(uid), "")
+    if not raw:
+        return None
+    try:
+        return json.loads(raw)
+    except ValueError:
+        return None
+
+
+def drill_view(uid):
+    uid = int(uid)
+    row = _drill_row(uid)
+    if not row:
+        return drill_start(uid)
+    picked = row["picked"]
+    answers = row["answers"]
+    i = len(answers)
+    if i >= len(picked):
+        ok = sum(1 for a in answers if a)
+        meta_set("drill:%d" % uid, "")
+        award(uid, ok * 5, "drill", "%d/%d" % (ok, len(picked)))
+        note_event(uid, "drill_done", "%d/%d" % (ok, len(picked)))
+        text = (
+            "🏁 <b>خلص التدريب</b>\n\n"
+            "نتيجتك: <b>%d/%d</b> · كسبت %d XP\n\n"
+            "%s" % (ok, len(picked), ok * 5,
+                    "ممتاز! المستوى ده بقى أحسن." if ok >= 4 else "كرر التدريب شوية وهتلاقيه سهل.")
+        )
+        kb = InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🔁 درّبني تاني", callback_data="px:drill")],
+             [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
+              InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+        )
+        return text, kb
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    if not q:
+        answers.append(0)
+        meta_set("drill:%d" % uid, json.dumps(row))
+        return drill_view(uid)
+    lines = [
+        "🎯 <b>تدريب مركّز</b> — مستوى %d" % row.get("lv", lv),
+        "سؤال %d/%d" % (i + 1, len(picked)),
+        "",
+        esc(q["q"]),
+    ]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    kb = []
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton("%s) %s" % (letters[oi], clip(opt, 38)),
+                                       callback_data="px:dr:%d" % oi)])
+    kb.append([InlineKeyboardButton("🛑 وقّف التدريب", callback_data="px:weak")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def drill_answer(uid, opt):
+    uid = int(uid)
+    row = _drill_row(uid)
+    if not row:
+        return drill_view(uid)
+    picked = row["picked"]
+    answers = row["answers"]
+    i = len(answers)
+    if i >= len(picked):
+        return drill_view(uid)
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    correct = bool(q) and int(q.get("answer", -1)) == int(opt)
+    answers.append(1 if correct else 0)
+    meta_set("drill:%d" % uid, json.dumps(row))
+    text, kb = drill_view(uid)
+    head = "✅ صح\n\n" if correct else "❌ غلط — " + ("الصح: %s\n\n" % esc(clip(
+        q["options"][int(q.get("answer", 0))], 40)) if q else "")
+    return head + text, kb
+
+
+# ------------------------------------------------------------------ ساعات الهدوء
+def quiet_range(uid):
+    raw = pref(uid, "global", "quiet", "23:00-08:00")
+    if not raw or raw == "off":
+        return None
+    try:
+        a, b = raw.split("-")
+        return a.strip(), b.strip()
+    except ValueError:
+        return None
+
+
+def in_quiet(uid, when=None) -> bool:
+    rng = quiet_range(uid)
+    if not rng:
+        return False
+    now_hm = (when or now()).strftime("%H:%M")
+    start, end = rng
+    if start <= end:
+        return start <= now_hm < end
+    return now_hm >= start or now_hm < end
+
+
+def set_quiet(uid, value):
+    set_pref(uid, "global", "quiet", value or "off")
+    return quiet_range(uid)
+
+
+def quiet_text(uid) -> str:
+    rng = quiet_range(uid)
+    if not rng:
+        return ("🌙 <b>ساعات الهدوء</b>\n\nمقفولة — الإشعارات بتوصل في أي وقت.\n"
+                "شغّلها: /quiet 23:00-08:00")
+    return ("🌙 <b>ساعات الهدوء</b>\n\nمن <b>%s</b> لـ <b>%s</b> مفيش إشعارات (تذكيرات/تهاني/تقارير).\n"
+            "الحالة دلوقتي: %s\n\nغيّرها: /quiet 22:30-07:00 · اقفلها: /quiet off"
+            % (rng[0], rng[1], "🌙 هدوء" if in_quiet(uid) else "☀️ عادي"))
+
 # ------------------------------------------------------------------ بطاقة إنجاز قابلة للمشاركة
 EMOJI_RE = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\uFE0F\u2190-\u21FF]")
 
@@ -1926,6 +2099,8 @@ def nudge_targets():
             continue
         if blocked_reason(uid):
             continue
+        if in_quiet(uid):
+            continue
         last = r.get("last_active") or ""
         gap = None
         if last:
@@ -2035,6 +2210,8 @@ def home_rows(uid=0) -> list:
          InlineKeyboardButton("⌨️ تحدي الكود", callback_data="px:code")],
         [InlineKeyboardButton(exam_label(uid), callback_data="px:exam"),
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
+        [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
+         InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
         [InlineKeyboardButton("📤 شارك إنجازك", callback_data="px:share"),
          InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
@@ -2176,6 +2353,25 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:weak":
+        text, kb = weak_text(u.id), weak_kb(u.id)
+    elif key == "px:drill":
+        text, kb = drill_start(u.id)
+    elif key.startswith("px:dr:"):
+        try:
+            opt = int(key.split(":")[2])
+        except (IndexError, ValueError):
+            return
+        text, kb = drill_answer(u.id, opt)
+    elif key == "px:quiet":
+        text, kb = quiet_text(u.id), InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🌙 23:00-08:00", callback_data="px:quiet:23:00-08:00"),
+              InlineKeyboardButton("🌙 22:00-07:00", callback_data="px:quiet:22:00-07:00")],
+             [InlineKeyboardButton("☀️ اقفلها", callback_data="px:quiet:off"),
+              InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    elif key.startswith("px:quiet:"):
+        set_quiet(u.id, key.split(":", 2)[2])
+        text, kb = quiet_text(u.id), _home_kb()
     elif key == "px:share":
         path = str(CERT_DIR / ("share_%d.png" % u.id))
         if share_card(u.id, path):
@@ -2406,6 +2602,23 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ اتفتح {target}.")
 
 
+async def cmd_weak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(weak_text(uid), reply_markup=weak_kb(uid))
+
+
+async def cmd_quiet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = context.args or []
+    if args:
+        set_quiet(uid, args[0])
+    await update.message.reply_text(quiet_text(uid), reply_markup=_home_kb())
+
+
 async def cmd_exam(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -2458,6 +2671,8 @@ def command_handlers():
         CommandHandler("unban", cmd_unban),
         CommandHandler("invite", cmd_invite),
         CommandHandler("exam", cmd_exam),
+        CommandHandler("weak", cmd_weak),
+        CommandHandler("quiet", cmd_quiet),
         CommandHandler("goal", cmd_goal),
         CommandHandler("code", cmd_code),
     ]
@@ -2560,6 +2775,8 @@ def schedule(app) -> None:
 
         async def rank_job(ctx):
             for uid, rank_name in pending_rank_notices():
+                if in_quiet(uid):
+                    continue
                 try:
                     await ctx.bot.send_message(uid, rank_message(rank_name, uid))
                 except TelegramError:
@@ -2587,4 +2804,6 @@ def help_lines() -> str:
         "/invite لينك دعوة صحابك\n"
         "/goal هدف الأسبوع\n"
         "/code تحدي كود\n"
+        "/weak تحليل أخطائك وتدريب مركّز\n"
+        "/quiet 23:00-08:00 ساعات هدوء من غير إشعارات\n"
     )

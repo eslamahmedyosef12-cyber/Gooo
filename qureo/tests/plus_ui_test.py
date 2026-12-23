@@ -123,6 +123,7 @@ async def run():
         "px:week", "px:league", "px:cert", "px:owner", "px:csv",
         "px:links", "px:prefs", "px:pref:3", "px:set:lv:3:diff:hard",
         "px:invite", "px:goal", "px:goal:5", "px:code", "px:exam",
+        "px:weak", "px:quiet", "px:quiet:off", "px:quiet:23:00-08:00",
         "px:set:lv:3:hidden:1", "px:set:lv:3:hidden:0", "px:set:lv:3:pinned:1",
         "px:set:lv:3:goal:3", "px:set:lv:3:remind:0",
     ]
@@ -153,6 +154,31 @@ async def run():
           and any("facebook.com" in u for _l, u in plus.LINKS)
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+
+    # تحليل الضعف + التدريب المركّز + ساعات الهدوء
+    for i in range(3):
+        db.record_answer(UID, 4, i, False)
+    check("أضعف مستوى اتحدد", plus.weak_levels(UID)[0][0] == 4, plus.weak_levels(UID))
+    check("نص تحليل الأخطاء", "تحليل أخطائك" in plus.weak_text(UID))
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:weak"), ctx)
+    check("زر تحليل الأخطاء", bool(SEEN))
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:drill"), ctx)
+    check("زر التدريب المركّز", bool(SEEN) and "تدريب" in SEEN[-1][1], SEEN[-1][1][:40] if SEEN else "")
+    xp_before = db.xp_of(UID)
+    for _ in range(6):
+        SEEN.clear()
+        await plus.on_callback(FakeUpdate(data="px:dr:0"), ctx)
+        if SEEN and "خلص التدريب" in SEEN[-1][1]:
+            break
+    check("التدريب خلص وادّى XP", db.xp_of(UID) >= xp_before, (xp_before, db.xp_of(UID)))
+    check("هدوء بالليل", plus.in_quiet(UID, plus.now().replace(hour=23, minute=30)) is True)
+    check("مش هدوء بالنهار", plus.in_quiet(UID, plus.now().replace(hour=12, minute=0)) is False)
+    plus.set_quiet(UID, "off")
+    check("إلغاء الهدوء", plus.in_quiet(UID, plus.now().replace(hour=23, minute=30)) is False)
+    plus.set_quiet(UID, "23:00-08:00")
+    check("نص ساعات الهدوء", "ساعات الهدوء" in plus.quiet_text(UID))
 
     # بطاقة المشاركة + مراجعة غلطات التحدي + إشعار الترقية
     ctx.bot.sent.clear()
@@ -264,7 +290,7 @@ async def run():
         ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
         ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
         ("/invite", plus.cmd_invite), ("/goal", plus.cmd_goal), ("/code", plus.cmd_code),
-        ("/exam", plus.cmd_exam),
+        ("/exam", plus.cmd_exam), ("/weak", plus.cmd_weak), ("/quiet", plus.cmd_quiet),
     ):
         upd = FakeUpdate()
         try:
@@ -276,6 +302,9 @@ async def run():
         check("أمر %s" % name, ok)
 
     # البث: تحضير ثم إرسال
+    plus.reset_strikes(UID)
+    plus._exec("UPDATE px_flags SET muted_until=NULL WHERE user_id=?", (UID,))
+    plus._hits.clear()
     ctx.args = ["اختبار", "البث"]
     upd = FakeUpdate()
     await plus.cmd_announce(upd, ctx)

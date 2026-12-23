@@ -29,11 +29,13 @@ DEFAULT = {
     "minutes": 0,         # دقايق تركيز مسجلة
     "focus": None,        # {"ends": ts, "minutes": n, "started": ts}
     "exams": {},          # sid -> "YYYY-MM-DD"
-    "remind": {"on": True, "time": "20:00"},
+    "remind": {"on": True, "time": "20:00", "morning": "08:00", "morning_on": True,
+               "last_morning": ""},
     "prefs": {},          # sid -> {"goal": n, "hide": bool, "order": n, "remind": bool, "diff": "normal"}
     "notes": {},          # "sid::title" -> نص الملاحظة
     "pending_note": None, # {"sid":.., "idx":..} لما البوت مستني ملاحظة
     "last_remind": "",
+    "last_morning": "",
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
 }
 
@@ -538,43 +540,69 @@ def export_csv(st=None) -> bytes:
 
 
 # ------------------------------------------------------------------ تذكيرات
+def _slot_due(now, target, done_flag, st_key, st):
+    """هل وقت التذكير ده جه النهارده؟ (بحد أقصى ساعتين تأخير)."""
+    if not target:
+        return False
+    if now.strftime("%H:%M") < target:
+        return False
+    try:
+        th, tm = [int(x) for x in target.split(":")[:2]]
+        late = (now.hour * 60 + now.minute) - (th * 60 + tm)
+        if late > 120:
+            return False
+    except (ValueError, AttributeError):
+        return False
+    return st.get(st_key) != today()
+
+
 def reminder_due(now=None):
-    """هل وقت التذكير اليومي جه؟ يرجّع نص التذكير أو None."""
+    """تذكير صباحي (بداية اليوم) وتذكير مسائي (خطة النهارده)."""
     st = load()
     rem = st.get("remind") or {}
     if not rem.get("on", True):
         return None
     now = now or now_local()
-    target = rem.get("time") or "20:00"
-    if now.strftime("%H:%M") < target:
-        return None
-    # متبعتش تذكير متأخر كتير (أكتر من ساعتين بعد المعاد) لو البوت كان واقف
-    try:
-        th, tm = [int(x) for x in target.split(":")[:2]]
-        late = (now.hour * 60 + now.minute) - (th * 60 + tm)
-        if late > 120:
-            return None
-    except (ValueError, AttributeError):
-        pass
-    if st.get("last_remind") == today():
-        return None
-    st["last_remind"] = today()
-    save(st)
-    text = plan_text(st)
-    exams = exam_rows(st)
-    if exams:
-        near = exams[0]
-        text += "\n\n⏳ %s: %s" % (near["n"], _days_text(near["days"]))
-    return "🔔 تذكير المذاكرة\n\n" + text
+    if rem.get("morning_on", True) and _slot_due(now, rem.get("morning") or "08:00",
+                                                 None, "last_morning", st):
+        st["last_morning"] = today()
+        save(st)
+        items = plan_items(2, st)
+        lines = ["☀️ صباح الخير — خطة سريعة لليوم:", ""]
+        if items:
+            for sid, idx, title in items:
+                s = section(sid)
+                lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
+        else:
+            lines.append("كل الملفات خلصت — يوم مراجعة خفيف.")
+        exams = exam_rows(st)
+        if exams:
+            near = exams[0]
+            lines.append("")
+            lines.append("⏳ %s: %s" % (near["n"], _days_text(near["days"])))
+        return "\n".join(lines)
+    if _slot_due(now, rem.get("time") or "20:00", None, "last_remind", st):
+        st["last_remind"] = today()
+        save(st)
+        text = plan_text(st)
+        exams = exam_rows(st)
+        if exams:
+            near = exams[0]
+            text += "\n\n⏳ %s: %s" % (near["n"], _days_text(near["days"]))
+        return "🔔 تذكير المذاكرة\n\n" + text
+    return None
 
 
-def set_reminder(on=None, at=None):
+def set_reminder(on=None, at=None, morning=None):
     st = load()
     rem = st.setdefault("remind", {"on": True, "time": "20:00"})
     if on is not None:
         rem["on"] = bool(on)
     if at:
         rem["time"] = at
+    if morning:
+        rem["morning"] = morning
+        rem["morning_on"] = True
     save(st)
     return rem
 
@@ -860,6 +888,45 @@ def week_plan_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ النهارده (كل حاجة في رسالة)
+def today_text(st=None):
+    st = st or load()
+    done, total, pct = overall(st)
+    exams = exam_rows(st)
+    plan = plan_items(3, st)
+    review = review_items(3, st)
+    lines = ["📌 النهارده", ""]
+    lines.append("%s %d%% (%d/%d) · ⚡ %d XP · 🔥 %d يوم" % (
+        bar(pct), pct, done, total, int(st.get("xp") or 0), int(st.get("streak") or 0)))
+    if exams:
+        near = exams[0]
+        lines.append("⏳ أقرب امتحان: %s — %s" % (near["n"], _days_text(near["days"])))
+    lines.append("")
+    lines.append("📅 الخطة:")
+    if plan:
+        for sid, idx, title in plan:
+            s = section(sid)
+            lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
+    else:
+        lines.append("• كل الملفات خلصت ✅")
+    if review:
+        lines.append("")
+        lines.append("🔁 راجع كمان:")
+        for sid, idx, title, rec in review:
+            lines.append("• " + title)
+    return "\n".join(lines)
+
+
+def today_kb(st=None):
+    st = st or load()
+    kb = []
+    for sid, idx, title in plan_items(3, st):
+        kb.append([{"text": "📖 " + _clip(title, 46), "callback_data": "p:item:%s:%d" % (sid, idx)}])
+    kb.append([{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
+               {"text": "🔥 قبل الامتحان", "callback_data": "p:sprint"}])
+    kb.append([{"text": "🏠 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
 # ------------------------------------------------------------------ مراجعة قبل الامتحان
 def sprint_items(days=3, st=None):
     """أقرب امتحان: الملفات المتبقية في مادته + المراجعات الشاملة، موزعة على الأيام."""
@@ -1002,6 +1069,7 @@ def report_png(path) -> bool:
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
     return [
+        [{"text": "📌 النهارده (كل حاجة)", "callback_data": "p:today"}],
         [{"text": "📅 خطة النهارده", "callback_data": "p:plan"},
          {"text": "📊 تقدمي", "callback_data": "p:stats"}],
         [{"text": "🔁 مراجعة", "callback_data": "p:review"},
@@ -1120,6 +1188,8 @@ def handle_callback(data, sections=None):
         return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
     if head == "notes":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "today":
+        return today_text(st), today_kb(st), None
     if head == "sprint":
         rows = sprint_items(3, st)
         kb = []
@@ -1247,6 +1317,8 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/today", "/now"):
+        return today_text(st), today_kb(st), None
     if cmd in ("/sprint", "/before"):
         return handle_callback("p:sprint")
     if cmd == "/notes":
@@ -1271,6 +1343,9 @@ def handle_command(text, sections=None):
         if a in ("on", "off"):
             rem = set_reminder(on=(a == "on"))
             return "التذكير اليومي: %s" % ("شغال" if rem["on"] else "متوقف"), None, None
+        if a.startswith("m") and ":" in a:
+            rem = set_reminder(morning=a[1:])
+            return "تذكير الصباح بقى الساعة %s." % rem.get("morning"), None, None
         if ":" in a:
             rem = set_reminder(at=a)
             return "التذكير اليومي بقى الساعة %s." % rem["time"], None, None
