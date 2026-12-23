@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """تنزيل بوت: Telegram long-polling bot. Stdlib only. Token read from TOKEN_FILE, never printed."""
 import uuid
-import tempfile, json, os, re, subprocess, sys, threading, time, uuid, urllib.parse, urllib.request, urllib.error, mimetypes, shutil
+import tempfile, json, os, re, subprocess, sys, threading, time, uuid, hashlib, ipaddress, socket, urllib.parse, urllib.request, urllib.error, mimetypes, shutil
 from concurrent.futures import ThreadPoolExecutor
 
 TOKEN = open(os.environ['TOKEN_FILE']).read().strip()
@@ -387,6 +387,8 @@ def _probe(url):
 
 # ---------- download ----------
 def fetch(src, path, cb=None):
+    if not safe_host(src):
+        raise RuntimeError('blocked')
     req = urllib.request.Request(src, headers={'User-Agent': UA})
     n = 0
     with urllib.request.urlopen(req, timeout=40) as r, open(path, 'wb') as f:
@@ -950,8 +952,82 @@ def storage(method, path, data=None, ctype=None):
         return f.read()
 
 
+
+# ---------- SSRF guard for the public web relay (same rules as tanzil/bot.py) ----------
+WEB_ALLOW = ('tiktok.com', 'instagram.com', 'facebook.com', 'fb.watch', 'x.com', 'twitter.com',
+             'youtu.be', 'youtube.com', 'reddit.com')
+WEB_RATE = {'n': 0, 't': 0.0}
+WEB_RATE_MAX = 30
+
+
+def safe_host(u):
+    """SSRF guard: http(s), no credentials, no IP literals, resolves to public addresses only."""
+    if not isinstance(u, str) or len(u) > 2048:
+        return False
+    try:
+        p = urllib.parse.urlparse(u)
+    except Exception:
+        return False
+    if p.scheme not in ('http', 'https') or not p.hostname:
+        return False
+    if p.username or p.password:
+        return False
+    h = p.hostname.lower().rstrip('.')
+    if h.replace('.', '').isdigit() or ':' in h:
+        return False
+    try:
+        infos = socket.getaddrinfo(h, None)
+    except Exception:
+        return False
+    if not infos:
+        return False
+    for fam, _, _, _, sa in infos:
+        try:
+            ip = ipaddress.ip_address(sa[0])
+        except Exception:
+            return False
+        if (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved
+                or ip.is_multicast or ip.is_unspecified):
+            return False
+    return True
+
+
+def safe_url(u):
+    """Public web relay: safe_host plus the platform allowlist."""
+    if not safe_host(u):
+        return False
+    h = urllib.parse.urlparse(u).hostname.lower().rstrip('.')
+    return any(h == d or h.endswith('.' + d) for d in WEB_ALLOW)
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_SAFE_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def web_job(j):
     code, url = j['code'], j['url']
+    if not safe_url(url):
+        log('web', 'blocked url')
+        try:
+            sb('tnzl_web_fail', p_bot=SB_BOT, p_code=code, p_err='unsupported')
+        except Exception:
+            pass
+        return
+    now = time.time()
+    if now - WEB_RATE['t'] > 60:
+        WEB_RATE['t'], WEB_RATE['n'] = now, 0
+    WEB_RATE['n'] += 1
+    if WEB_RATE['n'] > WEB_RATE_MAX:
+        log('web', 'rate limited')
+        try:
+            sb('tnzl_web_fail', p_bot=SB_BOT, p_code=code, p_err='busy')
+        except Exception:
+            pass
+        return
     if YT_RE.match(url):
         sb('tnzl_web_fail', p_bot=SB_BOT, p_code=code, p_err='yt')
         return
