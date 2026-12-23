@@ -149,11 +149,16 @@ async def run():
     kb = bot.levels_kb({}, {}, UID)
     labels = [b.text for row in kb.inline_keyboard for b in row]
     check("المستوى المثبت الأول", labels and labels[0].startswith("📌") or "2" in labels[0], labels[:2])
+    import links as L
     check("الروابط فيها قناة وفيسبوك وواتساب",
-          any("t.me/AzharGoo2027" in u for _l, u in plus.LINKS)
-          and any("facebook.com" in u for _l, u in plus.LINKS)
-          and any("wa.me" in u for _l, u in plus.LINKS))
-    check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+          any("t.me/AzharGoo2027" in u for _l, u in L.all_links())
+          and any("facebook.com" in u for _l, u in L.all_links())
+          and any("wa.me" in u for _l, u in L.all_links()))
+    check("روابط صاحب البوت الأربعة",
+          all(any(part in u for _l, u in L.all_links())
+              for part in ("t.me/Gx_o5", "wa.me/201144864084", "facebook.com", "goo-hub.surge.sh")),
+          L.all_links())
+    check("مفيش يوتيوب قديم", not any("youtube" in u or "youtu.be" in u for _l, u in L.all_links()))
 
     # أرقامي + كاش الرئيسية
     txt = plus.mystats_text(UID)

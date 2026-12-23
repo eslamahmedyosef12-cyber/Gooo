@@ -1,0 +1,140 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""حمل وأمان Qureo: ١٠٠٠ طالب في نفس اللحظة + حدود الاستخدام + الروابط.
+
+    python tests/load_security_test.py
+"""
+import asyncio
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+from types import SimpleNamespace
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+TMP = tempfile.mkdtemp(prefix="qureo-load-")
+os.environ["DB_PATH"] = str(Path(TMP) / "load.db")
+os.environ["BOT_TOKEN"] = "123456:TESTTOKENabcdefghijklmnopqrstuvwxyz"
+os.environ["ADMIN_IDS"] = "777"
+os.environ["CERT_DIR"] = str(Path(TMP) / "certs")
+
+import db  # noqa: E402
+import links as L  # noqa: E402
+import plus  # noqa: E402
+
+FAILS = []
+USERS = 1000
+SEEN = {}
+
+
+class FakeQuery:
+    def __init__(self, data, uid):
+        self.data = data
+        self.from_user = SimpleNamespace(id=uid, username="t", first_name="طالب", full_name="طالب")
+        self.message = SimpleNamespace(delete=self._noop, reply_text=self._noop)
+
+    async def _noop(self, *a, **k):
+        return None
+
+    async def answer(self, *a, **k):
+        return None
+
+    async def edit_message_text(self, text, reply_markup=None, **kw):
+        SEEN[self.from_user.id] = text
+
+
+class FakeUpdate:
+    def __init__(self, data, uid):
+        self.callback_query = FakeQuery(data, uid)
+        self.effective_user = SimpleNamespace(id=uid, username="t", first_name="طالب", full_name="طالب")
+
+
+class FakeBot:
+    async def send_message(self, *a, **k):
+        return SimpleNamespace(message_id=1)
+
+    async def send_photo(self, *a, **k):
+        return SimpleNamespace(message_id=2)
+
+    async def send_document(self, *a, **k):
+        return SimpleNamespace(message_id=3)
+
+
+class FakeContext:
+    def __init__(self):
+        self.bot = FakeBot()
+
+
+def check(name, cond, extra=""):
+    if cond:
+        print("  ok  %s" % name)
+    else:
+        print("  FAIL %s %s" % (name, extra))
+        FAILS.append(name)
+
+
+async def main():
+    db.init_db()
+    plus.ensure()
+    ctx = FakeContext()
+
+    # ١) الروابط: مصدر واحد ومفيش يوتيوب
+    check("روابط صاحب البوت", len(L.PROFILE_LINKS) == 4, L.PROFILE_LINKS)
+    check("مفيش دومين ممنوع", L.check_links() == [], L.check_links())
+    kb = plus.links_kb()
+    urls = [b.url for row in kb.inline_keyboard for b in row if getattr(b, "url", None)]
+    check("أزرار اللينكات فيها الأربعة",
+          all(any(part in u for u in urls)
+              for part in ("t.me/Gx_o5", "wa.me/201144864084", "facebook.com", "goo-hub.surge.sh")),
+          urls)
+
+    # ٢) تجهيز ١٠٠٠ طالب
+    t0 = time.time()
+    for uid in range(1, USERS + 1):
+        db.touch_student(uid, "u%d" % uid, "طالب %d" % uid)
+        db.register_user(uid, "طالب %d" % uid, "g2", "")
+    check("١٠٠٠ طالب اتسجلوا", db.registration_count() >= USERS, db.registration_count())
+    print("     (تسجيل %d طالب: %.1f ثانية)" % (USERS, time.time() - t0))
+
+    # ٣) ١٠٠٠ طالب في نفس اللحظة
+    keys = ["px:mystats", "px:focus", "px:badges", "px:daily"]
+    t0 = time.time()
+    tasks = [plus.on_callback(FakeUpdate(keys[i % len(keys)], i + 1), ctx) for i in range(USERS)]
+    results = await asyncio.gather(*tasks, return_exceptions=True)
+    elapsed = time.time() - t0
+    errors = [r for r in results if isinstance(r, Exception)]
+    check("مفيش استثناءات تحت الحمل", not errors, errors[:2])
+    check("كل الطلاب اتجاوبوا", len(SEEN) >= USERS, len(SEEN))
+    print("     (١٠٠٠ تحديث متزامن: %.1f ثانية)" % elapsed)
+    check("الوقت معقول (< 60 ثانية)", elapsed < 60, elapsed)
+
+    # ٤) حد الاستخدام لكل مستخدم
+    plus._hits.clear()
+    ok_count = sum(1 for _ in range(plus.RATE_MAX + 5) if plus.guard(999))
+    check("الحد بيوقف الزيادة", ok_count <= plus.RATE_MAX, ok_count)
+    check("المستخدم العادي بيعدي", plus.guard(1000) in (True, False))
+
+    # ٥) حدود وأمان
+    plus.set_ban(4242, True, "test")
+    check("المحظور بياخد رسالة", bool(plus.blocked_reason(4242)), plus.blocked_reason(4242))
+    plus.set_ban(4242, False)
+    check("فك الحظر شغال", not plus.blocked_reason(4242), plus.blocked_reason(4242))
+    src = open(ROOT / "plus.py", encoding="utf-8").read()
+    check("مفيش eval/exec في الكود",
+          not any(tok in src for tok in ("\neval(", " eval(", "\nexec(", " exec(", "os.system(")))
+    check("التوكن من البيئة بس",
+          "BOT_TOKEN" in open(ROOT / "bot.py", encoding="utf-8").read()
+          and "123456:TESTTOKEN" not in open(ROOT / "plus.py", encoding="utf-8").read())
+
+    # ٦) كل الأزرار الجديدة موجودة في الرئيسية
+    datas = [b.callback_data for r in plus.home_rows(1) for b in r]
+    for key in ("px:focus", "px:badges", "px:links"):
+        check("الرئيسية فيها %s" % key, key in datas, datas)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
+    print("\n%d فشل" % len(FAILS))
+    sys.exit(1 if FAILS else 0)

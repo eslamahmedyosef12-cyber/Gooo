@@ -22,6 +22,7 @@ from telegram.ext import CallbackQueryHandler, CommandHandler, ContextTypes
 
 import content as C
 import db
+import links as L
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"
@@ -146,6 +147,14 @@ CREATE TABLE IF NOT EXISTS px_ref(
 CREATE TABLE IF NOT EXISTS px_prefs(
     user_id INTEGER NOT NULL, scope TEXT NOT NULL, key TEXT NOT NULL, value TEXT,
     PRIMARY KEY(user_id, scope, key));
+CREATE TABLE IF NOT EXISTS px_focus(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    minutes INTEGER NOT NULL, started TEXT NOT NULL, ends TEXT NOT NULL,
+    state TEXT DEFAULT 'live', xp INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_px_focus_live ON px_focus(state, ends);
+CREATE TABLE IF NOT EXISTS px_badges(
+    user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id, code));
 """
 
 
@@ -285,6 +294,10 @@ def award(uid, xp, kind, data=""):
     _HOME_CACHE.pop(int(uid), None)
     if rank_of(before)[0] != rank_of(after)[0]:
         note_event(uid, "rank_up", rank_of(after)[0])
+    try:
+        badges_check(uid)
+    except Exception:  # noqa: BLE001
+        pass
     return xp
 
 
@@ -395,9 +408,23 @@ def buy_freeze(uid):
     return True, f"🧊 اشتريت تجميد سلسلة بـ {FREEZE_COST} XP. عندك {int(row['freezes'] or 0) + 1}."
 
 
+_CHECKIN_CACHE = {}
+CHECKIN_TTL = 60
+
+
 def checkin(uid):
-    """تسجيل حضور اليوم مع استهلاك تجميد تلقائي لو الطالب غاب يوم كامل."""
+    """تسجيل حضور اليوم مع استهلاك تجميد تلقائي لو الطالب غاب يوم كامل.
+
+    محدود لكل طالب مرة كل CHECKIN_TTL ثانية عشان الكتابة ما تبقاش على كل ضغطة.
+    """
     uid = int(uid)
+    stamp = _CHECKIN_CACHE.get(uid)
+    if stamp and time.time() - stamp < CHECKIN_TTL:
+        return False
+    _CHECKIN_CACHE[uid] = time.time()
+    if len(_CHECKIN_CACHE) > 5000:
+        for k in list(_CHECKIN_CACHE)[:1000]:
+            _CHECKIN_CACHE.pop(k, None)
     if not db.get_student(uid):
         db.touch_student(uid)
     st = db.get_student(uid) or {}
@@ -2097,23 +2124,13 @@ def submit_code(uid, text):
     return "\n".join(lines), kb
 
 # ------------------------------------------------------------------ روابطي
-LINKS = [
-    ("📣 قناة تليجرام", "https://t.me/AzharGoo2027"),
-    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
-    ("💬 واتساب", "https://wa.me/201144864084"),
-    ("🤖 بوت المراجعات", "https://t.me/AzharGoo2027Bot"),
-]
-
-
 def links_text() -> str:
-    return (
-        "🔗 <b>روابطي</b>\n\n"
-        "كل حساباتي في مكان واحد — اضغط على أي زر:"
-    )
+    """كل الروابط من links.py — مصدر واحد، مفيش لينكات مكتوبة هنا."""
+    return "<b>%s</b>\n\nكل حساباتي في مكان واحد — اضغط على أي زر:" % L.OWNER_LABEL
 
 
 def links_kb():
-    rows = [[InlineKeyboardButton(label, url=url)] for label, url in LINKS]
+    rows = [[InlineKeyboardButton(label, url=url)] for label, url in L.all_links()]
     rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
     return InlineKeyboardMarkup(rows)
 
@@ -2193,7 +2210,7 @@ def prefs_menu(uid):
             marks.append("🔕")
         label = "%s %d — %s" % ("".join(marks), n, clip(lv["title"], 18))
         rows.append([InlineKeyboardButton(label, callback_data="px:pref:%d" % n)])
-    rows.append([InlineKeyboardButton("🔗 روابطي", callback_data="px:links"),
+    rows.append([InlineKeyboardButton(L.OWNER_LABEL, callback_data="px:links"),
                  InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
     text = (
         "⚙️ <b>تخصيص المستويات</b>\n\n"
@@ -2460,6 +2477,286 @@ def rollover_league():
     return prev, names
 
 
+
+# ------------------------------------------------------------------ جلسة مذاكرة (مؤقت)
+FOCUS_CHOICES = [25, 45, 60]
+FOCUS_XP = {25: 15, 45: 27, 60: 36}
+
+
+def focus_row(uid):
+    return _one(
+        "SELECT * FROM px_focus WHERE user_id=? AND state='live' ORDER BY id DESC LIMIT 1",
+        (int(uid),),
+    )
+
+
+def focus_left(uid) -> int:
+    row = focus_row(uid)
+    if not row:
+        return 0
+    end = _parse_ts(row.get("ends"))
+    if not end:
+        return 0
+    return max(0, int((end - now()).total_seconds() // 60) + 1)
+
+
+def focus_stats(uid) -> dict:
+    uid = int(uid)
+    day = today().isoformat()
+    week = (today() - dt.timedelta(days=6)).isoformat()
+    d = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) n FROM px_focus "
+             "WHERE user_id=? AND state='done' AND substr(started,1,10)=?", (uid, day)) or {}
+    w = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? AND state='done' "
+             "AND substr(started,1,10)>=?", (uid, week)) or {}
+    a = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) n FROM px_focus "
+             "WHERE user_id=? AND state='done'", (uid,)) or {}
+    return {
+        "today": int(d.get("m") or 0),
+        "sessions_today": int(d.get("n") or 0),
+        "week": int(w.get("m") or 0),
+        "total": int(a.get("m") or 0),
+        "sessions": int(a.get("n") or 0),
+    }
+
+
+def focus_start(uid, minutes=25):
+    uid = int(uid)
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        minutes = 25
+    if minutes not in FOCUS_CHOICES:
+        minutes = 25
+    old = focus_row(uid)
+    if old:
+        _exec("UPDATE px_focus SET state='cancelled' WHERE id=?", (int(old["id"]),))
+    start = now()
+    end = start + dt.timedelta(minutes=minutes)
+    _exec(
+        "INSERT INTO px_focus(user_id,minutes,started,ends,state) VALUES(?,?,?,?, 'live')",
+        (uid, minutes, start.isoformat(timespec="seconds"), end.isoformat(timespec="seconds")),
+    )
+    _HOME_CACHE.pop(uid, None)
+    note_event(uid, "focus_start", str(minutes))
+    text = (
+        "⏱ <b>جلسة مذاكرة %d دقيقة بدأت</b>\n\n"
+        "سيب الموبايل بعيد وركّز في درس واحد بس.\n"
+        "هبعتلك أول ما الوقت يخلص، وتاخد <b>%d XP</b>.\n\n"
+        "لو قفلتها بدري مفيش نقاط."
+    ) % (minutes, FOCUS_XP[minutes])
+    kb = InlineKeyboardMarkup(
+        [
+            [InlineKeyboardButton("❌ إلغاء الجلسة", callback_data="px:focus:off")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ]
+    )
+    return text, kb
+
+
+def focus_cancel(uid):
+    uid = int(uid)
+    row = focus_row(uid)
+    if not row:
+        return "مفيش جلسة شغالة دلوقتي.", _home_kb()
+    _exec("UPDATE px_focus SET state='cancelled' WHERE id=?", (int(row["id"]),))
+    note_event(uid, "focus_cancel", str(row.get("minutes")))
+    return (
+        "❌ قفلت جلسة %d دقيقة من غير نقاط.\nجرّب تاني لما تكون فاضي تمامًا." % int(row["minutes"]),
+        InlineKeyboardMarkup(
+            [
+                [InlineKeyboardButton("⏱ جلسة جديدة", callback_data="px:focus")],
+                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+            ]
+        ),
+    )
+
+
+def focus_text(uid):
+    uid = int(uid)
+    s = focus_stats(uid)
+    live = focus_row(uid)
+    lines = ["⏱ <b>جلسة مذاكرة</b>"]
+    if live:
+        lines.append(
+            "\nشغالة دلوقتي: <b>%d دقيقة</b> — فاضل <b>%d دقيقة</b>."
+            % (int(live["minutes"]), focus_left(uid))
+        )
+    else:
+        lines.append("\nاختار المدة، وأنا هحاسبك على التركيز.")
+    lines.append("\nالنهارده: <b>%d دقيقة</b> في %d جلسة" % (s["today"], s["sessions_today"]))
+    lines.append("الأسبوع: <b>%d دقيقة</b> · الإجمالي: <b>%d دقيقة</b> في %d جلسة"
+                 % (s["week"], s["total"], s["sessions"]))
+    lines.append("\n٢٥ دقيقة = ١٥ XP · ٤٥ = ٢٧ XP · ٦٠ = ٣٦ XP")
+    rows = [[
+        InlineKeyboardButton("⏱ ٢٥ دقيقة", callback_data="px:focus:25"),
+        InlineKeyboardButton("⏱ ٤٥ دقيقة", callback_data="px:focus:45"),
+    ], [
+        InlineKeyboardButton("⏱ ٦٠ دقيقة", callback_data="px:focus:60"),
+        InlineKeyboardButton("🏠 الرئيسية", callback_data="home"),
+    ]]
+    if live:
+        rows.insert(0, [InlineKeyboardButton("❌ إلغاء الجلسة", callback_data="px:focus:off")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+def focus_scan():
+    """بيقفل الجلسات اللي وقتها خلص ويرجّع رسالة لكل طالب (مرة واحدة).
+
+    لو الطالب في ساعات هدوء، النقاط بتتحسب والرسالة بتتأجل لحد ما الهدوء يخلص.
+    """
+    due = _all(
+        "SELECT * FROM px_focus WHERE state='live' AND ends<=? ORDER BY id",
+        (now().isoformat(timespec="seconds"),),
+    )
+    for row in due:
+        uid = int(row["user_id"])
+        minutes = int(row["minutes"] or 25)
+        xp = FOCUS_XP.get(minutes, 15)
+        _exec("UPDATE px_focus SET state='done', xp=?, notified=0 WHERE id=?", (xp, int(row["id"])))
+        award(uid, xp, "focus", str(minutes))
+        badges_check(uid)
+        _HOME_CACHE.pop(uid, None)
+
+    out = []
+    for row in _all("SELECT * FROM px_focus WHERE state='done' AND notified=0 ORDER BY id LIMIT 50"):
+        uid = int(row["user_id"])
+        if in_quiet(uid) or blocked_reason(uid):
+            continue
+        minutes = int(row["minutes"] or 25)
+        xp = int(row["xp"] or FOCUS_XP.get(minutes, 15))
+        _exec("UPDATE px_focus SET notified=1 WHERE id=?", (int(row["id"]),))
+        st = focus_stats(uid)
+        text = (
+            "✅ <b>خلصت %d دقيقة مذاكرة</b>\n\n+%d XP\n"
+            "النهارده: <b>%d دقيقة</b> · الأسبوع: <b>%d دقيقة</b>"
+        ) % (minutes, xp, st["today"], st["week"])
+        out.append((uid, text, InlineKeyboardMarkup(
+            [[InlineKeyboardButton("⏱ جلسة تانية", callback_data="px:focus")],
+             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])))
+    return out
+
+
+# ------------------------------------------------------------------ أوسمة
+BADGES = [
+    ("first_lesson", "🎓 أول درس", lambda d: d["lessons"], 1),
+    ("lessons10", "📚 ١٠ دروس", lambda d: d["lessons"], 10),
+    ("lessons25", "📚 ٢٥ درس", lambda d: d["lessons"], 25),
+    ("streak3", "🔥 سلسلة ٣ أيام", lambda d: d["best"], 3),
+    ("streak7", "🔥 سلسلة ٧ أيام", lambda d: d["best"], 7),
+    ("streak30", "🔥🔥 سلسلة ٣٠ يوم", lambda d: d["best"], 30),
+    ("xp100", "⭐ ١٠٠ XP", lambda d: d["xp"], 100),
+    ("xp500", "🌟 ٥٠٠ XP", lambda d: d["xp"], 500),
+    ("lvl3", "📘 وصلت مستوى ٣", lambda d: d["level"], 3),
+    ("lvl5", "📗 وصلت مستوى ٥", lambda d: d["level"], 5),
+    ("srs20", "🃏 ٢٠ مراجعة", lambda d: d["srs"], 20),
+    ("mock3", "⏱ ٣ امتحانات محاكاة", lambda d: d["mocks"], 3),
+    ("focus60", "🧠 ساعة مذاكرة", lambda d: d["focus"], 60),
+    ("daily5", "🎯 ٥ أيام تحدي", lambda d: d["dailies"], 5),
+    ("invite1", "🎁 دعوت صاحبك", lambda d: d["invites"], 1),
+]
+
+
+def _badge_data(uid) -> dict:
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    seen = db.lessons_seen_all(uid) or {}
+    srs = _one("SELECT COUNT(*) n FROM px_srs WHERE user_id=? AND reps>0", (uid,)) or {}
+    mocks = _one("SELECT COUNT(*) n FROM px_mock WHERE user_id=? AND state='done'", (uid,)) or {}
+    dailies = _one("SELECT COUNT(*) n FROM px_daily WHERE user_id=? AND done IS NOT NULL", (uid,)) or {}
+    focus = _one("SELECT COALESCE(SUM(minutes),0) n FROM px_focus WHERE user_id=? AND state='done'",
+                 (uid,)) or {}
+    return {
+        "xp": int(db.xp_of(uid) or 0),
+        "best": int(st.get("best_streak") or st.get("streak") or 0),
+        "streak": int(st.get("streak") or 0),
+        "lessons": sum(int(v or 0) for v in seen.values()),
+        "level": int(reached_level(uid) or 1),
+        "srs": int(srs.get("n") or 0),
+        "mocks": int(mocks.get("n") or 0),
+        "dailies": int(dailies.get("n") or 0),
+        "focus": int(focus.get("n") or 0),
+        "invites": int(invite_count(uid) or 0),
+    }
+
+
+def badges_progress(uid) -> list:
+    uid = int(uid)
+    data = _badge_data(uid)
+    got = {r["code"] for r in _all("SELECT code FROM px_badges WHERE user_id=?", (uid,))}
+    out = []
+    for code, title, fn, target in BADGES:
+        try:
+            cur = int(fn(data) or 0)
+        except Exception:  # noqa: BLE001
+            cur = 0
+        out.append({
+            "code": code, "title": title, "target": int(target),
+            "real": cur, "cur": min(cur, int(target)), "got": code in got,
+        })
+    return out
+
+
+_BADGE_CACHE = {}
+BADGE_TTL = 15
+
+
+def badges_check(uid, force=False) -> list:
+    """بيمنح الأوسمة اللي اتحققت شروطها ويرجّع الجديد (مرة كل BADGE_TTL ثانية)."""
+    uid = int(uid)
+    stamp = _BADGE_CACHE.get(uid)
+    if not force and stamp and time.time() - stamp < BADGE_TTL:
+        return []
+    _BADGE_CACHE[uid] = time.time()
+    if len(_BADGE_CACHE) > 5000:
+        for k in list(_BADGE_CACHE)[:1000]:
+            _BADGE_CACHE.pop(k, None)
+    new = []
+    for b in badges_progress(uid):
+        if b["got"] or b["cur"] < b["target"]:
+            continue
+        _exec("INSERT OR IGNORE INTO px_badges(user_id,code) VALUES(?,?)", (uid, b["code"]))
+        note_event(uid, "badge", b["code"])
+        new.append((b["code"], b["title"]))
+    return new
+
+
+def badges_text(uid):
+    rows = badges_progress(uid)
+    got = [b for b in rows if b["got"]]
+    left = sorted([b for b in rows if not b["got"]], key=lambda b: b["target"] - b["cur"])
+    lines = ["🏅 <b>أوسمتي</b> — %d من %d" % (len(got), len(rows))]
+    if got:
+        lines.append("\n<b>اللي كسبته:</b>")
+        lines.extend("• " + b["title"] for b in got)
+    if left:
+        lines.append("\n<b>اللي جاي:</b>")
+        for b in left[:4]:
+            pct = int(round(100.0 * b["cur"] / max(1, b["target"])))
+            lines.append("• %s — %d/%d %s" % (b["title"], b["cur"], b["target"], bar(pct, 6)))
+    lines.append("\nكل وسام بيتفتح لوحده أول ما توصل الرقم.")
+    return "\n".join(lines), _home_kb()
+
+
+def pending_badge_notices():
+    last = int(meta_get("badge_seen_id", "0") or 0)
+    rows = _all("SELECT id, user_id, data FROM px_events WHERE kind='badge' AND id>? ORDER BY id",
+                (last,))
+    titles = {code: title for code, title, _fn, _t in BADGES}
+    out, order = {}, []
+    for r in rows:
+        last = max(last, int(r["id"]))
+        uid = int(r["user_id"])
+        if uid not in out:
+            out[uid] = []
+            order.append(uid)
+        title = titles.get(r["data"], r["data"])
+        if title not in out[uid]:
+            out[uid].append(title)
+    if rows:
+        meta_set("badge_seen_id", str(last))
+    return [(uid, out[uid]) for uid in order]
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -2510,13 +2807,15 @@ def _home_rows_build(uid=0) -> list:
         [InlineKeyboardButton(f"🧊 حماية السلسلة ({int(fr.get('freezes') or 0)})", callback_data="px:freeze"),
          InlineKeyboardButton("📜 شهاداتي", callback_data="px:cert")],
         [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week"),
-         InlineKeyboardButton("🔗 روابطي", callback_data="px:links")],
+         InlineKeyboardButton(L.OWNER_LABEL, callback_data="px:links")],
         [InlineKeyboardButton("🎯 هدف الأسبوع", callback_data="px:goal"),
          InlineKeyboardButton("⌨️ تحدي الكود", callback_data="px:code")],
         [InlineKeyboardButton(exam_label(uid), callback_data="px:exam"),
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("⏱ جلسة مذاكرة", callback_data="px:focus"),
+         InlineKeyboardButton("🏅 أوسمتي", callback_data="px:badges")],
         [InlineKeyboardButton("📤 شارك إنجازك", callback_data="px:share"),
          InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs")],
     ]
@@ -2561,212 +2860,229 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     checkin(u.id)
 
-    if key == "px:daily":
-        text, kb = daily_view(u.id)
-    elif key.startswith("px:da:"):
-        parts = key.split(":")
-        try:
-            i, opt = int(parts[2]), int(parts[3])
-        except (IndexError, ValueError):
-            return
-        text, kb = daily_answer(u.id, i, opt)
-    elif key == "px:mock":
-        text, kb = mock_start(u.id)
-    elif key.startswith("px:ma:"):
-        try:
-            opt = int(key.split(":")[2])
-        except (IndexError, ValueError):
-            return
-        text, kb = mock_answer(u.id, opt)
-    elif key == "px:mend":
-        text, kb = mock_finish(u.id)
-    elif key == "px:srs":
-        text, kb = srs_card(u.id)
-    elif key == "px:srsnew":
-        added = srs_seed(u.id)
-        text, kb = srs_card(u.id)
-        if added:
-            text = f"➕ ضفت {added} بطاقة.\n\n{text}"
-    elif key == "px:srsskip":
-        due = srs_due(u.id)
-        if due:
-            row = due[0]
-            _exec(
-                "UPDATE px_srs SET due=? WHERE user_id=? AND level=? AND qidx=?",
-                ((today() + dt.timedelta(days=1)).isoformat(), u.id, row["level"], row["qidx"]),
-            )
-        text, kb = srs_card(u.id)
-    elif key.startswith("px:sa:"):
-        parts = key.split(":")
-        try:
-            lv, qidx, opt = int(parts[2]), int(parts[3]), int(parts[4])
-        except (IndexError, ValueError):
-            return
-        text, kb = srs_answer(u.id, lv, qidx, opt)
-    elif key.startswith("px:sg:"):
-        parts = key.split(":")
-        try:
-            lv, qidx, g = int(parts[2]), int(parts[3]), int(parts[4])
-        except (IndexError, ValueError):
-            return
-        text, kb = srs_grade(u.id, lv, qidx, g)
-    elif key == "px:freeze":
-        row = freeze_row(u.id)
-        streak = int((db.get_student(u.id) or {}).get("streak") or 0)
-        text = (
-            "🧊 <b>حماية السلسلة</b>\n\n"
-            f"سلسلتك الحالية: <b>{streak}</b> يوم\n"
-            f"التجميدات معاك: <b>{int(row.get('freezes') or 0)}</b> من {FREEZE_MAX}\n"
-            f"اتستهلك قبل كده: {int(row.get('used') or 0)}\n\n"
-            "لو غبت يوم كامل، التجميد بيتستهلك لوحده وتحافظ على سلسلتك.\n"
-            f"سعر التجميد: <b>{FREEZE_COST} XP</b> · رصيدك: <b>{db.xp_of(u.id)} XP</b>"
-        )
-        kb = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton(f"🛒 اشتري تجميد ({FREEZE_COST} XP)", callback_data="px:fbuy")],
-                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
-            ]
-        )
-    elif key == "px:fbuy":
-        ok, msg = buy_freeze(u.id)
-        text = ("✅ " if ok else "⚠️ ") + msg
-        kb = InlineKeyboardMarkup(
-            [
-                [InlineKeyboardButton("🧊 حماية السلسلة", callback_data="px:freeze")],
-                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
-            ]
-        )
-    elif key == "px:week":
-        text, kb = week_text(u.id), _home_kb()
-    elif key == "px:league":
-        text, kb = league_text(u.id), _home_kb()
-    elif key == "px:cert":
-        text, kb = cert_menu(u.id)
-    elif key.startswith("px:cert:"):
-        parts = key.split(":")
-        kind = "all" if parts[2] == "all" else "level"
-        ref = "" if kind == "all" else parts[3]
-        res = issue_cert(u.id, kind, ref)
-        if res.get("image"):
+    try:
+        if key == "px:daily":
+            text, kb = daily_view(u.id)
+        elif key.startswith("px:da:"):
+            parts = key.split(":")
             try:
-                await context.bot.send_photo(chat_id=u.id, photo=open(res["image"], "rb"),
-                                             caption=res["caption"])
-                text = "📜 الشهادة وصلت فوق 👆"
-            except TelegramError:
-                text = "الشهادة اتعملت بس الإرسال فشل — جرّب تاني."
-            kb = _home_kb()
-        else:
-            text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
-            kb = _home_kb()
-    elif key == "px:dash":
-        if not is_owner(u.id):
-            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
-        else:
-            path = str(CERT_DIR / "owner_dash.png")
-            if owner_dashboard_png(path):
+                i, opt = int(parts[2]), int(parts[3])
+            except (IndexError, ValueError):
+                return
+            text, kb = daily_answer(u.id, i, opt)
+        elif key == "px:mock":
+            text, kb = mock_start(u.id)
+        elif key.startswith("px:ma:"):
+            try:
+                opt = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                return
+            text, kb = mock_answer(u.id, opt)
+        elif key == "px:mend":
+            text, kb = mock_finish(u.id)
+        elif key == "px:srs":
+            text, kb = srs_card(u.id)
+        elif key == "px:srsnew":
+            added = srs_seed(u.id)
+            text, kb = srs_card(u.id)
+            if added:
+                text = f"➕ ضفت {added} بطاقة.\n\n{text}"
+        elif key == "px:srsskip":
+            due = srs_due(u.id)
+            if due:
+                row = due[0]
+                _exec(
+                    "UPDATE px_srs SET due=? WHERE user_id=? AND level=? AND qidx=?",
+                    ((today() + dt.timedelta(days=1)).isoformat(), u.id, row["level"], row["qidx"]),
+                )
+            text, kb = srs_card(u.id)
+        elif key.startswith("px:sa:"):
+            parts = key.split(":")
+            try:
+                lv, qidx, opt = int(parts[2]), int(parts[3]), int(parts[4])
+            except (IndexError, ValueError):
+                return
+            text, kb = srs_answer(u.id, lv, qidx, opt)
+        elif key.startswith("px:sg:"):
+            parts = key.split(":")
+            try:
+                lv, qidx, g = int(parts[2]), int(parts[3]), int(parts[4])
+            except (IndexError, ValueError):
+                return
+            text, kb = srs_grade(u.id, lv, qidx, g)
+        elif key == "px:freeze":
+            row = freeze_row(u.id)
+            streak = int((db.get_student(u.id) or {}).get("streak") or 0)
+            text = (
+                "🧊 <b>حماية السلسلة</b>\n\n"
+                f"سلسلتك الحالية: <b>{streak}</b> يوم\n"
+                f"التجميدات معاك: <b>{int(row.get('freezes') or 0)}</b> من {FREEZE_MAX}\n"
+                f"اتستهلك قبل كده: {int(row.get('used') or 0)}\n\n"
+                "لو غبت يوم كامل، التجميد بيتستهلك لوحده وتحافظ على سلسلتك.\n"
+                f"سعر التجميد: <b>{FREEZE_COST} XP</b> · رصيدك: <b>{db.xp_of(u.id)} XP</b>"
+            )
+            kb = InlineKeyboardMarkup(
+                [
+                    [InlineKeyboardButton(f"🛒 اشتري تجميد ({FREEZE_COST} XP)", callback_data="px:fbuy")],
+                    [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+                ]
+            )
+        elif key == "px:fbuy":
+            ok, msg = buy_freeze(u.id)
+            text = ("✅ " if ok else "⚠️ ") + msg
+            kb = InlineKeyboardMarkup(
+                [
+                    [InlineKeyboardButton("🧊 حماية السلسلة", callback_data="px:freeze")],
+                    [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+                ]
+            )
+        elif key == "px:focus":
+            text, kb = focus_text(u.id)
+        elif key.startswith("px:focus:"):
+            arg = key.split(":", 2)[2]
+            if arg == "off":
+                text, kb = focus_cancel(u.id)
+            else:
+                text, kb = focus_start(u.id, arg)
+        elif key == "px:badges":
+            text, kb = badges_text(u.id)
+        elif key == "px:week":
+            text, kb = week_text(u.id), _home_kb()
+        elif key == "px:league":
+            text, kb = league_text(u.id), _home_kb()
+        elif key == "px:cert":
+            text, kb = cert_menu(u.id)
+        elif key.startswith("px:cert:"):
+            parts = key.split(":")
+            kind = "all" if parts[2] == "all" else "level"
+            ref = "" if kind == "all" else parts[3]
+            res = issue_cert(u.id, kind, ref)
+            if res.get("image"):
+                try:
+                    await context.bot.send_photo(chat_id=u.id, photo=open(res["image"], "rb"),
+                                                 caption=res["caption"])
+                    text = "📜 الشهادة وصلت فوق 👆"
+                except TelegramError:
+                    text = "الشهادة اتعملت بس الإرسال فشل — جرّب تاني."
+                kb = _home_kb()
+            else:
+                text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
+                kb = _home_kb()
+        elif key == "px:dash":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                path = str(CERT_DIR / "owner_dash.png")
+                if owner_dashboard_png(path):
+                    try:
+                        await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
+                                                     caption="📊 لوحة الإحصائيات — %s" % today().isoformat())
+                        text, kb = "📊 اللوحة فوق 👆", owner_kb()
+                    except TelegramError:
+                        text, kb = "اللوحة اتعملت بس الإرسال فشل.", owner_kb()
+                else:
+                    text, kb = "مش قادر أرسم اللوحة دلوقتي.", owner_kb()
+        elif key == "px:mystats":
+            text, kb = mystats_text(u.id), _home_kb()
+        elif key == "px:almost":
+            text, kb = almost_text(u.id), almost_kb(u.id)
+        elif key == "px:weak":
+            text, kb = weak_text(u.id), weak_kb(u.id)
+        elif key == "px:drill":
+            text, kb = drill_start(u.id)
+        elif key.startswith("px:dr:"):
+            try:
+                opt = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                return
+            text, kb = drill_answer(u.id, opt)
+        elif key == "px:quiet":
+            text, kb = quiet_text(u.id), InlineKeyboardMarkup(
+                [[InlineKeyboardButton("🌙 23:00-08:00", callback_data="px:quiet:23:00-08:00"),
+                  InlineKeyboardButton("🌙 22:00-07:00", callback_data="px:quiet:22:00-07:00")],
+                 [InlineKeyboardButton("☀️ اقفلها", callback_data="px:quiet:off"),
+                  InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        elif key.startswith("px:quiet:"):
+            set_quiet(u.id, key.split(":", 2)[2])
+            text, kb = quiet_text(u.id), _home_kb()
+        elif key == "px:share":
+            path = str(CERT_DIR / ("share_%d.png" % u.id))
+            if share_card(u.id, path):
                 try:
                     await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
-                                                 caption="📊 لوحة الإحصائيات — %s" % today().isoformat())
-                    text, kb = "📊 اللوحة فوق 👆", owner_kb()
+                                                 caption="📤 بطاقة إنجازك — شاركها مع صحابك!")
+                    text, kb = "📤 البطاقة فوق 👆", _home_kb()
                 except TelegramError:
-                    text, kb = "اللوحة اتعملت بس الإرسال فشل.", owner_kb()
+                    text, kb = "البطاقة اتعملت بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
-                text, kb = "مش قادر أرسم اللوحة دلوقتي.", owner_kb()
-    elif key == "px:mystats":
-        text, kb = mystats_text(u.id), _home_kb()
-    elif key == "px:almost":
-        text, kb = almost_text(u.id), almost_kb(u.id)
-    elif key == "px:weak":
-        text, kb = weak_text(u.id), weak_kb(u.id)
-    elif key == "px:drill":
-        text, kb = drill_start(u.id)
-    elif key.startswith("px:dr:"):
-        try:
-            opt = int(key.split(":")[2])
-        except (IndexError, ValueError):
-            return
-        text, kb = drill_answer(u.id, opt)
-    elif key == "px:quiet":
-        text, kb = quiet_text(u.id), InlineKeyboardMarkup(
-            [[InlineKeyboardButton("🌙 23:00-08:00", callback_data="px:quiet:23:00-08:00"),
-              InlineKeyboardButton("🌙 22:00-07:00", callback_data="px:quiet:22:00-07:00")],
-             [InlineKeyboardButton("☀️ اقفلها", callback_data="px:quiet:off"),
-              InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
-    elif key.startswith("px:quiet:"):
-        set_quiet(u.id, key.split(":", 2)[2])
-        text, kb = quiet_text(u.id), _home_kb()
-    elif key == "px:share":
-        path = str(CERT_DIR / ("share_%d.png" % u.id))
-        if share_card(u.id, path):
+                text, kb = "مش قادر أعمل البطاقة دلوقتي.", _home_kb()
+        elif key == "px:exam":
+            text, kb = exam_text(u.id), exam_kb(u.id)
+        elif key == "px:invite":
+            text, kb = invite_text(u.id), invite_kb(u.id)
+        elif key == "px:goal":
+            text, kb = goal_text(u.id), InlineKeyboardMarkup(
+                [[InlineKeyboardButton("🎯 ٣ دروس", callback_data="px:goal:3"),
+                  InlineKeyboardButton("🎯 ٥ دروس", callback_data="px:goal:5")],
+                 [InlineKeyboardButton("🎯 ٧ دروس", callback_data="px:goal:7"),
+                  InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        elif key.startswith("px:goal:"):
+            set_week_goal(u.id, int(key.split(":")[2]))
+            text, kb = goal_text(u.id), _home_kb()
+        elif key == "px:code":
+            text, kb = code_challenge(u.id)
+        elif key == "px:links":
+            text, kb = links_text(), links_kb()
+        elif key == "px:prefs":
+            text, kb = prefs_menu(u.id)
+        elif key.startswith("px:pref:"):
             try:
-                await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
-                                             caption="📤 بطاقة إنجازك — شاركها مع صحابك!")
-                text, kb = "📤 البطاقة فوق 👆", _home_kb()
-            except TelegramError:
-                text, kb = "البطاقة اتعملت بس الإرسال فشل — جرّب تاني.", _home_kb()
-        else:
-            text, kb = "مش قادر أعمل البطاقة دلوقتي.", _home_kb()
-    elif key == "px:exam":
-        text, kb = exam_text(u.id), exam_kb(u.id)
-    elif key == "px:invite":
-        text, kb = invite_text(u.id), invite_kb(u.id)
-    elif key == "px:goal":
-        text, kb = goal_text(u.id), InlineKeyboardMarkup(
-            [[InlineKeyboardButton("🎯 ٣ دروس", callback_data="px:goal:3"),
-              InlineKeyboardButton("🎯 ٥ دروس", callback_data="px:goal:5")],
-             [InlineKeyboardButton("🎯 ٧ دروس", callback_data="px:goal:7"),
-              InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
-    elif key.startswith("px:goal:"):
-        set_week_goal(u.id, int(key.split(":")[2]))
-        text, kb = goal_text(u.id), _home_kb()
-    elif key == "px:code":
-        text, kb = code_challenge(u.id)
-    elif key == "px:links":
-        text, kb = links_text(), links_kb()
-    elif key == "px:prefs":
-        text, kb = prefs_menu(u.id)
-    elif key.startswith("px:pref:"):
-        try:
-            lv = int(key.split(":")[2])
-        except (IndexError, ValueError):
-            return
-        text, kb = pref_menu(u.id, lv)
-    elif key.startswith("px:set:"):
-        parts = key.split(":")
-        if len(parts) < 6:
-            return
-        _, _, scope, num, pkey, pval = parts[:6]
-        set_pref(u.id, "%s:%s" % (scope, num), pkey, pval)
-        text, kb = pref_menu(u.id, int(num))
-    elif key == "px:owner":
-        if not is_owner(u.id):
-            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
-        else:
-            text, kb = owner_panel(), owner_kb()
-    elif key == "px:csv":
-        if not is_owner(u.id):
-            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
-        else:
-            import io as _io
+                lv = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                return
+            text, kb = pref_menu(u.id, lv)
+        elif key.startswith("px:set:"):
+            parts = key.split(":")
+            if len(parts) < 6:
+                return
+            _, _, scope, num, pkey, pval = parts[:6]
+            set_pref(u.id, "%s:%s" % (scope, num), pkey, pval)
+            text, kb = pref_menu(u.id, int(num))
+        elif key == "px:owner":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = owner_panel(), owner_kb()
+        elif key == "px:csv":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                import io as _io
 
-            data = export_csv_bytes()
-            try:
-                await context.bot.send_document(
-                    chat_id=u.id, document=_io.BytesIO(data),
-                    filename="qureo_students.csv",
-                    caption="📄 كل الطلاب وتقدمهم (%d صف)" % max(0, data.count(b"\n") - 1),
-                )
-                text, kb = "📄 الملف وصل فوق 👆", owner_kb()
-            except TelegramError:
-                text, kb = "التصدير اتعمل بس الإرسال فشل — جرّب تاني.", owner_kb()
-    elif key.startswith("px:ann:"):
-        if not is_owner(u.id):
-            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+                data = export_csv_bytes()
+                try:
+                    await context.bot.send_document(
+                        chat_id=u.id, document=_io.BytesIO(data),
+                        filename="qureo_students.csv",
+                        caption="📄 كل الطلاب وتقدمهم (%d صف)" % max(0, data.count(b"\n") - 1),
+                    )
+                    text, kb = "📄 الملف وصل فوق 👆", owner_kb()
+                except TelegramError:
+                    text, kb = "التصدير اتعمل بس الإرسال فشل — جرّب تاني.", owner_kb()
+        elif key.startswith("px:ann:"):
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = await _do_announce(context, key.endswith("go"))
         else:
-            text, kb = await _do_announce(context, key.endswith("go"))
-    else:
-        return
-    await _show(q, text, kb)
+            return
+        await _show(q, text, kb)
+    except Exception as exc:  # noqa: BLE001
+        log_soft("callback %s: %s" % (key, type(exc).__name__))
+        try:
+            await _show(q, "حصلت مشكلة صغيرة — جرّب تاني بعد لحظة.", _home_kb())
+        except TelegramError:
+            pass
 
 
 async def _do_announce(context, go):
@@ -2790,6 +3106,19 @@ async def _do_announce(context, go):
         await _sleep(0.05)
     note_event(0, "announce", str(sent))
     return f"📣 اتبعتت لـ {sent} طالب.", owner_kb()
+
+
+async def _send(bot, chat_id, text, kb=None, tries=2):
+    """إرسال مع إعادة محاولة قصيرة — طلب فاشل ما يوقفش باقي الطلاب."""
+    for attempt in range(max(1, tries)):
+        try:
+            await bot.send_message(chat_id, text, reply_markup=kb)
+            return True
+        except TelegramError:
+            if attempt + 1 >= tries:
+                return False
+            await _sleep(0.6 * (attempt + 1))
+    return False
 
 
 async def _sleep(seconds):
@@ -2931,6 +3260,20 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_focus(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = focus_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_badges(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = badges_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     db.touch_student(u.id, u.username or "", u.full_name or "")
@@ -3016,6 +3359,8 @@ def command_handlers():
         CommandHandler("weak", cmd_weak),
         CommandHandler("search", cmd_search),
         CommandHandler("mystats", cmd_mystats),
+        CommandHandler("focus", cmd_focus),
+        CommandHandler("badges", cmd_badges),
         CommandHandler("quiet", cmd_quiet),
         CommandHandler("goal", cmd_goal),
         CommandHandler("code", cmd_code),
@@ -3130,8 +3475,23 @@ def schedule(app) -> None:
             except TelegramError:
                 continue
 
+    async def focus_job(ctx):
+        for uid, text, kb in focus_scan():
+            await _send(ctx.bot, uid, text, kb)
+            await _sleep(0.05)
+
+    async def badge_job(ctx):
+        for uid, titles in pending_badge_notices():
+            if in_quiet(uid) or blocked_reason(uid):
+                continue
+            await _send(ctx.bot, uid,
+                        "🏅 <b>وسام جديد!</b>\n" + " · ".join(titles) + "\n\nشوف أوسمتك: /badges")
+            await _sleep(0.05)
+
     try:
         jq.run_repeating(mock_scan, interval=120, first=45, name="px_mock_scan")
+        jq.run_repeating(focus_job, interval=60, first=70, name="px_focus")
+        jq.run_repeating(badge_job, interval=300, first=320, name="px_badges")
         jq.run_repeating(nudge_job, interval=3600, first=150, name="px_nudges")
 
         async def rank_job(ctx):
@@ -3170,4 +3530,6 @@ def help_lines() -> str:
         "/search كلمة بحث في كل الدروس\n"
         "/mystats كل أرقامك في رسالة واحدة\n"
         "/quiet 23:00-08:00 ساعات هدوء من غير إشعارات\n"
+        "/focus جلسة مذاكرة بمؤقت (٢٥/٤٥/٦٠ دقيقة + XP)\n"
+        "/badges أوسمتك اللي كسبتها\n"
     )

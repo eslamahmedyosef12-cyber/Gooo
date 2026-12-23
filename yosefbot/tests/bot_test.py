@@ -17,6 +17,7 @@ TMP = tempfile.mkdtemp(prefix="yosef-bot-")
 os.environ["DATA_DIR"] = TMP
 os.environ["YOSEF_BOT_TOKEN"] = "123456:TESTTOKENabcdefghijklmnopqrstuvwxyz"
 os.environ["OWNER_ID"] = "7664967160"
+os.environ["RATE_MAX"] = "100000"
 
 import bot  # noqa: E402
 import plus  # noqa: E402
@@ -127,14 +128,19 @@ def main():
     check("زر احفظ موجود", any("احفظ" in t for t in labels), labels)
 
     # روابطي + تخصيص
+    import links as L
     check("الروابط فيها قناة وفيسبوك وواتساب",
-          any("t.me/AzharGoo2027" in u for _l, u in plus.LINKS)
-          and any("facebook.com" in u for _l, u in plus.LINKS)
-          and any("wa.me" in u for _l, u in plus.LINKS))
-    check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
+          any("t.me/AzharGoo2027" in u for _l, u in L.all_links())
+          and any("facebook.com" in u for _l, u in L.all_links())
+          and any("wa.me" in u for _l, u in L.all_links()))
+    check("روابط صاحب البوت الأربعة",
+          all(any(part in u for _l, u in L.all_links())
+              for part in ("t.me/Gx_o5", "wa.me/201144864084", "facebook.com", "goo-hub.surge.sh")),
+          L.all_links())
+    check("مفيش يوتيوب قديم", not any("youtube" in u or "youtu.be" in u for _l, u in L.all_links()))
     EDITED.clear()
     bot.handle_callback(cb("p:links"))
-    check("زر روابطي", bool(EDITED) and "روابطي" in EDITED[-1][2])
+    check("زر روابطي", bool(EDITED) and "المصري Goo" in EDITED[-1][2], EDITED[-1][2][:40] if EDITED else "")
     links_kb = EDITED[-1][3]["inline_keyboard"]
     check("أزرار اللينكات URLs", all("url" in b for row in links_kb[:-1] for b in row),
           links_kb[:2])

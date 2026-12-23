@@ -12,6 +12,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 import plus
 
@@ -26,6 +27,20 @@ SECTION_ORDER = ["algebra", "geometry", "trig", "fiqh"]
 
 CATALOG_URL = os.environ.get("CATALOG_URL") or "https://goo-library.surge.sh/app/catalog.json"
 REFRESH_SECONDS = int(os.environ.get("REFRESH_SECONDS") or "1800")
+# حمل وحماية: كام تحديث في نفس الوقت، حدود لكل مستخدم، وأقصى حجم لملف الاسترجاع
+WORKERS = int(os.getenv("WORKERS") or "8")
+RATE_MAX = int(os.getenv("RATE_MAX") or "30")
+RATE_WINDOW = float(os.getenv("RATE_WINDOW") or "10")
+MAX_TEXT = 4096
+MAX_RESTORE_BYTES = 5 * 1024 * 1024
+NET_TRIES = 3
+
+_hits = {}
+_hits_lock = threading.Lock()
+_chat_locks = {}
+_chat_locks_lock = threading.Lock()
+_pool = ThreadPoolExecutor(max_workers=WORKERS, thread_name_prefix="upd")
+
 OFFSET_PATH = os.path.join(DATA_DIR, "yosef_offset.json")
 CACHE_PATH = os.path.join(DATA_DIR, "catalog_cache.json")
 UPLOADS_PATH = os.path.join(DATA_DIR, "yosef_uploads.json")
@@ -66,7 +81,7 @@ def log(*parts):
     print(*parts, flush=True)
 
 
-def api(method, params=None, timeout=65):
+def api(method, params=None, timeout=65, tries=NET_TRIES):
     url = BASE + "/" + method
     data = None
     headers = {}
@@ -74,16 +89,47 @@ def api(method, params=None, timeout=65):
         data = json.dumps(params, ensure_ascii=False).encode("utf-8")
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers)
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
+    for attempt in range(max(1, tries)):
         try:
-            return json.loads(exc.read().decode("utf-8"))
-        except Exception:
-            return {"ok": False, "description": "http %s" % exc.code}
-    except Exception as exc:
-        return {"ok": False, "description": type(exc).__name__}
+            with urllib.request.urlopen(req, timeout=timeout) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:
+            try:
+                body = json.loads(exc.read().decode("utf-8"))
+            except Exception:
+                body = {"ok": False, "description": "http %s" % exc.code}
+            # 429 و5xx بيستاهلوا محاولة تانية، والباقي رد نهائي
+            if exc.code != 429 and exc.code < 500:
+                return body
+            if attempt + 1 >= tries:
+                return body
+            time.sleep(0.5 * (attempt + 1))
+        except Exception as exc:  # noqa: BLE001
+            if attempt + 1 >= tries:
+                return {"ok": False, "description": type(exc).__name__}
+            time.sleep(0.4 * (attempt + 1))
+    return {"ok": False, "description": "network"}
+
+
+def rate_ok(user_id):
+    """حد استخدام لكل مستخدم: RATE_MAX تحديث في RATE_WINDOW ثانية."""
+    now = time.time()
+    with _hits_lock:
+        arr = [t for t in _hits.get(user_id, []) if now - t < RATE_WINDOW]
+        arr.append(now)
+        _hits[user_id] = arr
+        if len(_hits) > 5000:
+            for k in list(_hits)[:1000]:
+                _hits.pop(k, None)
+        return len(arr) <= RATE_MAX
+
+
+def chat_lock(chat_id):
+    with _chat_locks_lock:
+        lock = _chat_locks.get(chat_id)
+        if lock is None:
+            lock = _chat_locks[chat_id] = threading.Lock()
+        return lock
 
 
 def send(chat_id, text, keyboard=None, reply_to=None):
@@ -541,10 +587,44 @@ def download_file(remote_path, target):
         out.write(resp.read())
 
 
+def restore_document(chat_id, document):
+    """يرجّع نسخة احتياطية من ملف JSON اللي /backup بيبعته."""
+    size = int(document.get("file_size") or 0)
+    if size and size > MAX_RESTORE_BYTES:
+        send(chat_id, "الملف كبير أوي — النسخة الاحتياطية بتاعتنا أصغر من كده بكتير.")
+        return
+    info = api("getFile", {"file_id": document.get("file_id")})
+    remote = ((info.get("result") or {}).get("file_path")) if info.get("ok") else None
+    if not remote:
+        send(chat_id, "مقدرتش أنزّل الملف، ابعته تاني.")
+        return
+    target = os.path.join(UPLOAD_DIR, "restore-%d.json" % int(time.time()))
+    try:
+        download_file(remote, target)
+        with open(target, "rb") as fh:
+            payload = fh.read(MAX_RESTORE_BYTES + 1)
+    except Exception as exc:  # noqa: BLE001
+        send(chat_id, "التحميل فشل: %s" % type(exc).__name__)
+        return
+    if len(payload) > MAX_RESTORE_BYTES:
+        send(chat_id, "الملف كبير أوي.")
+        return
+    ok, message = plus.restore_bytes(payload)
+    send(chat_id, message, {"inline_keyboard": [[
+        {"text": "📊 تقدمي", "callback_data": "p:stats"},
+        {"text": "🏠 الرئيسية", "callback_data": "home"}]]} if ok else None)
+    refresh(force=True)
+
+
 def handle_document(msg):
     chat_id = (msg.get("chat") or {}).get("id")
     document = msg.get("document") or {}
     caption = (msg.get("caption") or "").strip()
+    name = (document.get("file_name") or "").lower()
+    mime = (document.get("mime_type") or "").lower()
+    if name.endswith(".json") or mime == "application/json" or caption.startswith("استرجاع"):
+        restore_document(chat_id, document)
+        return
     if "|" not in caption:
         send(chat_id, "اكتب الكابشن كده: معرف_المادة | اسم الملف\nمثال: fiqh | مراجعة الفقه كاملة")
         return
@@ -581,6 +661,11 @@ def handle_message(msg):
     if int(user_id or 0) != OWNER_ID:
         log_reject(user_id, user.get("username"), user.get("first_name"))
         send(chat_id, "⛔ البوت ده خاص بصاحبه بس.")
+        return
+    if not rate_ok(user_id):
+        return
+    if len(text) > MAX_TEXT:
+        send(chat_id, "الرسالة طويلة أوي — اختصرها شوية.")
         return
     if msg.get("document"):
         handle_document(msg)
@@ -627,6 +712,12 @@ def handle_callback(cb):
     if int(user.get("id") or 0) != OWNER_ID:
         log_reject(user.get("id"), user.get("username"), user.get("first_name"))
         answer_cb(cb.get("id"), "البوت ده خاص.")
+        return
+    if not rate_ok(user.get("id")):
+        answer_cb(cb.get("id"), "استنى شوية.")
+        return
+    if len(data) > 64:
+        answer_cb(cb.get("id"), "الزر غلط.")
         return
     answer_cb(cb.get("id"))
     if data.startswith("p:"):
@@ -762,6 +853,29 @@ def plus_loop():
         time.sleep(30)
 
 
+def _run_update(update):
+    """معالجة تحديث واحد في العامل بتاعه، بترتيب لكل شات."""
+    try:
+        msg = update.get("message")
+        cb = update.get("callback_query")
+        chat_id = ((msg or {}).get("chat") or (cb or {}).get("message", {}).get("chat") or {}).get("id")
+        with chat_lock(chat_id):
+            if msg:
+                handle_message(msg)
+            elif cb:
+                handle_callback(cb)
+    except Exception as exc:  # noqa: BLE001
+        log("handler error: %s" % type(exc).__name__)
+
+
+def _dispatch(update):
+    """مش بنستنى المعالجة: السحب بيكمل والردود بتتبعت من العمال."""
+    try:
+        _pool.submit(_run_update, update)
+    except Exception as exc:  # noqa: BLE001
+        log("dispatch error: %s" % type(exc).__name__)
+
+
 def main():
     me = api("getMe")
     log("getMe ok: @%s id=%s" % ((me.get("result") or {}).get("username"),
@@ -782,14 +896,10 @@ def main():
             time.sleep(3)
             continue
         for update in resp.get("result") or []:
+            if not isinstance(update, dict):
+                continue
             offset = int(update.get("update_id") or 0) + 1
-            try:
-                if update.get("message"):
-                    handle_message(update["message"])
-                elif update.get("callback_query"):
-                    handle_callback(update["callback_query"])
-            except Exception as exc:
-                log("handler error: %s" % type(exc).__name__)
+            _dispatch(update)
         save_offset(offset)
 
 

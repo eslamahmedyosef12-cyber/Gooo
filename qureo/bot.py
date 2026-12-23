@@ -48,6 +48,11 @@ import plus
 
 ROOT = Path(__file__).resolve().parent
 MAXLEN = 3600
+
+# حمل: كام تحديث يتعالج في نفس الوقت، وحدود الشبكة (ثواني) عشان طلب بطيء ما يعلّقش البوت
+CONCURRENT_UPDATES = int(os.getenv("CONCURRENT_UPDATES", "48"))
+POOL_SIZE = int(os.getenv("POOL_SIZE", "256"))
+NET_TIMEOUT = float(os.getenv("NET_TIMEOUT", "20"))
 EXIT_CONFIG = 78
 
 logging.basicConfig(
@@ -2316,6 +2321,13 @@ def build_app():
     app = (
         Application.builder()
         .token(TOKEN)
+        .concurrent_updates(CONCURRENT_UPDATES)
+        .connection_pool_size(POOL_SIZE)
+        .pool_timeout(NET_TIMEOUT)
+        .read_timeout(NET_TIMEOUT)
+        .write_timeout(NET_TIMEOUT)
+        .connect_timeout(10.0)
+        .get_updates_read_timeout(NET_TIMEOUT)
         .persistence(PicklePersistence(STATE_PATH))
         .defaults(
             Defaults(

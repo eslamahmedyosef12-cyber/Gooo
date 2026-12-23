@@ -14,6 +14,8 @@ import re
 import time
 from pathlib import Path
 
+import links as L
+
 DATA_DIR = os.environ.get("DATA_DIR") or "/tmp/data"
 STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 
@@ -38,6 +40,7 @@ DEFAULT = {
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
     "minutes_by_day": {}, # "YYYY-MM-DD" -> دقايق تركيز
     "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
+    "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
 }
 
 
@@ -56,13 +59,17 @@ def load() -> dict:
     return out
 
 
+_SAVE_LOCK = __import__("threading").Lock()
+
+
 def save(state: dict) -> None:
     try:
-        os.makedirs(DATA_DIR, exist_ok=True)
-        tmp = STATE_PATH + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(state, fh, ensure_ascii=False)
-        os.replace(tmp, STATE_PATH)
+        with _SAVE_LOCK:
+            os.makedirs(DATA_DIR, exist_ok=True)
+            tmp = STATE_PATH + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as fh:
+                json.dump(state, fh, ensure_ascii=False)
+            os.replace(tmp, STATE_PATH)
     except Exception as exc:  # noqa: BLE001
         print("plus save failed: %s" % type(exc).__name__, flush=True)
 
@@ -620,22 +627,13 @@ def set_reminder(on=None, at=None, morning=None):
 
 
 # ------------------------------------------------------------------ روابطي
-LINKS = [
-    ("📣 قناة تليجرام", "https://t.me/AzharGoo2027"),
-    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
-    ("💬 واتساب", "https://wa.me/201144864084"),
-    ("🤖 بوت المراجعات", "https://t.me/AzharGoo2027Bot"),
-]
-
-
 def links_text():
-    return "🔗 روابطي\n\nكل حساباتي في مكان واحد:"
+    """كل الروابط من links.py — مصدر واحد، مفيش لينكات مكتوبة هنا."""
+    return L.links_text()
 
 
 def links_kb():
-    rows = [[{"text": label, "url": url}] for label, url in LINKS]
-    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
-    return {"inline_keyboard": rows}
+    return {"inline_keyboard": L.links_rows()}
 
 
 # ------------------------------------------------------------------ تخصيص لكل مادة
@@ -725,7 +723,7 @@ def prefs_kb(st=None):
         entry = prefs(st).get(s["k"]) or {}
         mark = ("🙈 " if entry.get("hide") else "") + ("🔕 " if entry.get("remind") is False else "")
         kb.append([{"text": (mark + (s.get("n") or s["k"]))[:56], "callback_data": "p:pref:" + s["k"]}])
-    kb.append([{"text": "🔗 روابطي", "callback_data": "p:links"},
+    kb.append([{"text": L.OWNER_LABEL, "callback_data": "p:links"},
                {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
 
@@ -1227,6 +1225,178 @@ def report_png(path) -> bool:
         print("report png failed: %s" % type(exc).__name__, flush=True)
         return False
 
+
+# ------------------------------------------------------------------ استرجاع النسخة الاحتياطية
+BACKUP_KEYS = {
+    "progress": "items",
+    "items": "items",
+    "notes": "notes",
+    "exams": "exams",
+    "prefs": "prefs",
+    "xp": "xp",
+    "streak": "streak",
+    "best_streak": "best_streak",
+    "minutes": "minutes",
+    "minutes_by_day": "minutes_by_day",
+    "remind": "remind",
+    "grades": "grades",
+}
+
+
+def restore_bytes(payload: bytes):
+    """يستورد ملف /backup: (نجح؟، رسالة). النسخة القديمة بتتحفظ قبل الاستبدال."""
+    try:
+        data = json.loads((payload or b"").decode("utf-8"))
+    except Exception:  # noqa: BLE001
+        return False, "الملف مش JSON صالح — ابعت ملف النسخة الاحتياطية زي ما هو."
+    if not isinstance(data, dict):
+        return False, "شكل الملف غلط."
+    incoming = {}
+    for src, dest in BACKUP_KEYS.items():
+        if src in data:
+            incoming[dest] = data[src]
+    if not incoming:
+        return False, "الملف ده مش نسخة من البوت."
+    cur = load()
+    merged = json.loads(json.dumps(cur))
+    for dest, value in incoming.items():
+        want = DEFAULT.get(dest)
+        if isinstance(want, dict):
+            if not isinstance(value, dict):
+                continue
+            merged[dest] = value
+        elif isinstance(want, list):
+            if isinstance(value, list):
+                merged[dest] = value
+        elif isinstance(want, int):
+            try:
+                merged[dest] = int(value or 0)
+            except (TypeError, ValueError):
+                continue
+        else:
+            merged[dest] = value
+    merged["remind"] = dict(DEFAULT["remind"])
+    merged["remind"].update((cur.get("remind") or {}))
+    merged["remind"].update((incoming.get("remind") or {}))
+    merged["pending_note"] = None
+    merged["focus"] = None
+    merged["restored_at"] = now_local().isoformat(timespec="seconds")
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(STATE_PATH + ".before_restore.json", "w", encoding="utf-8") as fh:
+            json.dump(cur, fh, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+    save(merged)
+    items = merged.get("items") or {}
+    done = len([1 for v in items.values() if isinstance(v, dict) and v.get("done")])
+    return True, (
+        "✅ رجّعت النسخة الاحتياطية\n\n"
+        "📚 %d عنصر · ✅ %d خلصتهم\n📝 %d ملاحظة · 📅 %d امتحان\n"
+        "⚡ %d XP · 🔥 %d يوم\n\nالنسخة اللي كانت معاك اتحفظت كـ before_restore."
+        % (len(items), done, len(merged.get("notes") or {}), len(merged.get("exams") or {}),
+           int(merged.get("xp") or 0), int(merged.get("streak") or 0))
+    )
+
+
+# ------------------------------------------------------------------ حاسبة الدرجات
+GRADE_TABLE = [(90, "ممتاز"), (80, "جيد جدًا"), (65, "جيد"), (50, "مقبول")]
+GRADE_RE = re.compile(r"^(\d+(?:\.\d+)?)\s*/\s*(\d+(?:\.\d+)?)(?:\*(\d+(?:\.\d+)?))?$")
+
+
+def grade_label(pct):
+    for cut, name in GRADE_TABLE:
+        if pct >= cut:
+            return name
+    return "ضعيف"
+
+
+def grade_stats(sid, st=None) -> dict:
+    st = st or load()
+    rows = (st.get("grades") or {}).get(sid) or []
+    rows = [r for r in rows if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+    if not rows:
+        return {"n": 0, "pct": None, "best": None, "worst": None}
+    pcts = [100.0 * float(r["s"]) / float(r["m"]) for r in rows]
+    weighted = [r for r in rows if float(r.get("w") or 0) > 0]
+    if weighted and len(weighted) == len(rows):
+        total_w = sum(float(r["w"]) for r in weighted)
+        pct = sum(100.0 * float(r["s"]) / float(r["m"]) * float(r["w"]) for r in weighted) / total_w
+    else:
+        pct = sum(pcts) / len(pcts)
+    return {"n": len(rows), "pct": pct, "best": max(pcts), "worst": min(pcts)}
+
+
+def add_grade(sid, spec, name="", st=None):
+    """يسجل درجة زي 18/20 أو 18/20*40 (وزن)."""
+    st = st or load()
+    raw = (spec or "").strip().replace("٪", "").replace("%", "").replace(" ", "")
+    m = GRADE_RE.match(raw)
+    if not m:
+        return False, "اكتب الدرجة كده: /grade fiqh 18/20 — ولو ليها وزن: /grade fiqh 18/20*40"
+    score, total = float(m.group(1)), float(m.group(2))
+    weight = float(m.group(3)) if m.group(3) else 0.0
+    if total <= 0 or score < 0 or score > total:
+        return False, "الدرجة لازم تكون بين ٠ والمجموع."
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = st.setdefault("grades", {}).setdefault(sid, [])
+    rows.append({
+        "s": score, "m": total, "w": weight,
+        "t": (name or "").strip()[:20], "d": today(),
+    })
+    save(st)
+    return True, "✅ اتسجلت: %s %g/%g (%d%%)" % (
+        (name or sec.get("t") or sid), score, total, int(round(100.0 * score / total)))
+
+
+def grades_detail_text(sid, st=None) -> str:
+    st = st or load()
+    sec = section(sid) or {"t": sid}
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+    lines = ["🧮 <b>%s</b>" % (sec.get("t") or sid)]
+    if not rows:
+        lines.append("\nمفيش درجات مسجلة.\nسجّل كده: <code>/grade %s 18/20</code>" % sid)
+        return "\n".join(lines)
+    for r in rows[-10:]:
+        pct = int(round(100.0 * float(r["s"]) / max(1.0, float(r["m"]))))
+        name = (" — %s" % r["t"]) if r.get("t") else ""
+        lines.append("• %g/%g (%d%%)%s" % (float(r["s"]), float(r["m"]), pct, name))
+    g = grade_stats(sid, st)
+    if g["pct"] is not None:
+        lines.append("\nالمتوسط: <b>%d%%</b> — %s" % (int(round(g["pct"])), grade_label(g["pct"])))
+    return "\n".join(lines)
+
+
+def grades_text(st=None):
+    st = st or load()
+    grades = st.get("grades") or {}
+    subjects = [sid for sid in grades if (grades.get(sid) or [])]
+    if not subjects:
+        return (
+            "🧮 <b>حاسبة الدرجات</b>\n\nمفيش درجات مسجلة لسه.\n"
+            "سجّل درجة أي مادة كده:\n<code>/grade fiqh 18/20</code>\n"
+            "ولو ليها وزن: <code>/grade fiqh 18/20*40</code>\n\n"
+            "وأنا أحسبلك النسبة والتقدير والمتوسط."
+        )
+    lines = ["🧮 <b>درجاتي</b>"]
+    total = []
+    for sid in subjects:
+        sec = section(sid) or {"t": sid}
+        g = grade_stats(sid, st)
+        if g["pct"] is None:
+            continue
+        total.append(g["pct"])
+        lines.append("• %s — <b>%d%%</b> %s (%d درجة)" % (
+            sec.get("t") or sid, int(round(g["pct"])), grade_label(g["pct"]), g["n"]))
+    if total:
+        avg = sum(total) / len(total)
+        lines.append("\nالمتوسط العام: <b>%d%%</b> — %s" % (int(round(avg)), grade_label(avg)))
+    lines.append("\nزوّد درجة: <code>/grade %s 18/20</code>" % subjects[0])
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1244,8 +1414,10 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "🧮 درجاتي", "callback_data": "p:grades"},
+         {"text": "💾 نسخة احتياطية", "callback_data": "p:backup"}],
         [{"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
-         {"text": "🔗 روابطي", "callback_data": "p:links"}],
+         {"text": L.OWNER_LABEL, "callback_data": "p:links"}],
     ]
 
 
@@ -1311,6 +1483,16 @@ def handle_callback(data, sections=None):
         return review_text(st), {"inline_keyboard": kb}, None
     if head == "saved":
         return saved_text(st), _list_kb(saved_items(st)), None
+    if head == "grades":
+        if len(parts) > 2:
+            return (grades_detail_text(parts[2], st), {"inline_keyboard": [[
+                {"text": "🧮 كل الدرجات", "callback_data": "p:grades"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (grades_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "backup":
+        return ("💾 نسخة احتياطية من كل تقدمك — احتفظ بالملف ده", {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, "backup")
     if head == "exams":
         return exams_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if head == "focus":
@@ -1487,6 +1669,22 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/grade", "/grades", "/marks"):
+        if cmd == "/grade":
+            if len(args) < 2:
+                return ("سجّل درجة كده: /grade fiqh 18/20\n"
+                        "ولو ليها وزن: /grade fiqh 18/20*40", None, None)
+            ok, msg = add_grade(args[0], args[1], " ".join(args[2:]), st)
+            if not ok:
+                return msg, None, None
+            return (msg + "\n\n" + grades_detail_text(args[0], load()),
+                    {"inline_keyboard": [[{"text": "🧮 كل الدرجات", "callback_data": "p:grades"},
+                                          {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (grades_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/restore", "/استرجاع"):
+        return ("📥 ابعت ملف النسخة الاحتياطية (yosef-backup.json) وأنا أرجّع كل حاجة.",
+                None, None)
     if cmd in ("/backup", "/save"):
         return ("💾 نسخة احتياطية من كل تقدمك جاهزة.", None, "backup")
     if cmd in ("/subject", "/sub"):

@@ -2,6 +2,7 @@
 """قاعدة البيانات: SQLite مع WAL، ترحيل تلقائي للأعمدة، ونسخ احتياطي."""
 import os
 import sqlite3
+import threading
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -13,23 +14,32 @@ def _ensure_dir():
     DB_PATH.parent.mkdir(parents=True, exist_ok=True)
 
 
+_LOCAL = threading.local()
+
+
 @contextmanager
 def connection():
+    """اتصال واحد لكل ثريد بيتعاد استخدامه — أسرع بكتير تحت الحمل.
+
+    WAL + busy_timeout عشان طلبات كتير تكتب في نفس الوقت من غير ما تفشل.
+    """
     _ensure_dir()
-    c = sqlite3.connect(str(DB_PATH), timeout=30)
-    c.row_factory = sqlite3.Row
-    c.execute("PRAGMA foreign_keys=ON")
-    c.execute("PRAGMA journal_mode=WAL")
-    c.execute("PRAGMA synchronous=NORMAL")
-    c.execute("PRAGMA busy_timeout=30000")
+    c = getattr(_LOCAL, "conn", None)
+    if c is None:
+        c = sqlite3.connect(str(DB_PATH), timeout=30, check_same_thread=False)
+        c.row_factory = sqlite3.Row
+        c.execute("PRAGMA foreign_keys=ON")
+        c.execute("PRAGMA journal_mode=WAL")
+        c.execute("PRAGMA synchronous=NORMAL")
+        c.execute("PRAGMA busy_timeout=30000")
+        c.execute("PRAGMA temp_store=MEMORY")
+        _LOCAL.conn = c
     try:
         yield c
         c.commit()
     except Exception:
         c.rollback()
         raise
-    finally:
-        c.close()
 
 
 def _columns(c, table):
