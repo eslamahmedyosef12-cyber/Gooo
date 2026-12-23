@@ -576,6 +576,12 @@ def reminder_due(now=None):
         save(st)
         items = plan_items(2, st)
         lines = ["☀️ صباح الخير — خطة سريعة لليوم:", ""]
+        last = st.get("last_active") or ""
+        if last and last < today():
+            gap = (now_local().date() - dt.date.fromisoformat(last)).days
+            if gap >= 2:
+                lines.append("⚠️ بقالك %d يوم مفتحتش — النهارده خطوة صغيرة أحسن من ولا حاجة." % gap)
+                lines.append("")
         if items:
             for sid, idx, title in items:
                 s = section(sid)

@@ -486,8 +486,9 @@ def show_section(chat_id, message_id, sid):
     rows.append([{"text": "\U0001F519 رجوع", "callback_data": "home"}])
     title = ((section.get("emoji") or "") + " " + section["n"]).strip()
     done_n = sum(1 for it in section["items"] if plus.is_done(sid, it["t"], st))
-    text = "%s\n\n%d عنصر · خلصت %d. \u2705 خلصته · \u25B6\uFE0F فيه فيديو شرح." % (
-        title, len(section["items"]), done_n)
+    pct = int(round(100 * done_n / len(section["items"]))) if section["items"] else 0
+    text = "%s\n\n%d عنصر · خلصت %d (%d%%). \u2705 خلصته · \u25B6\uFE0F فيه فيديو شرح." % (
+        title, len(section["items"]), done_n, pct)
     edit(chat_id, message_id, text, {"inline_keyboard": rows})
 
 

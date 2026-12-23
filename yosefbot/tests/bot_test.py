@@ -197,6 +197,21 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # نسبة المادة في القسم + تحذير الغياب في تذكير الصباح
+    EDITED.clear()
+    bot.show_section(OWNER, 9, "fiqh")
+    check("نسبة المادة في القسم", "%" in EDITED[-1][2] and "خلصت" in EDITED[-1][2],
+          EDITED[-1][2][:60])
+    st_ = plus.load()
+    st_["last_active"] = (plus.now_local().date() - _dt.timedelta(days=3)).isoformat()
+    st_["remind"] = {"on": True, "time": "23:59",
+                     "morning": (plus.now_local() - _dt.timedelta(minutes=5)).strftime("%H:%M"),
+                     "morning_on": True, "last_morning": ""}
+    st_["last_morning"] = ""
+    plus.save(st_)
+    note = plus.reminder_due()
+    check("تحذير الغياب في الصباح", bool(note) and "بقالك" in note, (note or "")[:60])
+
     # ملخص المادة + تنبيه الامتحان
     info = plus.subject_summary("fiqh")
     check("ملخص المادة", bool(info) and info["total"] >= 1, info)

@@ -155,6 +155,21 @@ async def run():
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
+    # قريب تخلص + المتوقفين
+    data = C.level(2)
+    for lesson in data["lessons"][:-1]:
+        db.mark_lesson(UID, 2, lesson["n"])
+    almost = plus.almost_levels(UID)
+    check("مستوى قريب من الإكمال", any(n == 2 for n, _l, _t, _tot in almost), almost)
+    check("نص قريب تخلص", "قريب تخلص" in plus.almost_text(UID))
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:almost"), ctx)
+    check("زر قريب تخلص", bool(SEEN) and "قريب" in SEEN[-1][1], SEEN[-1][1][:30] if SEEN else "")
+    plus._exec("UPDATE students SET last_active=? WHERE user_id=?", ("2026-01-01", UID))
+    check("المتوقفين بيظهروا", any(int(r["user_id"]) == UID for r in plus.stalled_students(3)),
+          plus.stalled_students(3))
+    plus._exec("UPDATE students SET last_active=? WHERE user_id=?", (plus.today().isoformat(), UID))
+
     # تنبيهات الامتحان
     plus.set_exam_date(UID, (dt.date.today() + dt.timedelta(days=3)).isoformat())
     alerts = plus.exam_alerts_pending()

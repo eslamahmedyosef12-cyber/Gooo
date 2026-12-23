@@ -1232,6 +1232,62 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ فاضل درس وتخلص
+def almost_levels(uid, max_left=2):
+    """مستويات فاضل فيها درس أو درسين وتخلص."""
+    seen = db.lessons_seen_all(int(uid))
+    out = []
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        total = len(lv["lessons"])
+        done = seen.get(n, 0)
+        left = total - done
+        if 0 < left <= max_left:
+            out.append((n, left, lv["title"], total))
+    return out
+
+
+def almost_text(uid):
+    rows = almost_levels(uid)
+    lines = ["🏁 <b>قريب تخلص</b>", ""]
+    if not rows:
+        lines.append("مفيش مستوى قريب من الإكمال دلوقتي — كمّل اللي إنت فيه.")
+        return "\n".join(lines)
+    for n, left, title, total in rows:
+        lines.append("• مستوى %d — %s · فاضل <b>%d</b> من %d درس" % (n, esc(clip(title, 22)), left, total))
+    lines.append("")
+    lines.append("<i>خلّصهم وتبقى مستوى كامل — وبعدها شهادة المستوى تفتح.</i>")
+    return "\n".join(lines)
+
+
+def almost_kb(uid):
+    rows = almost_levels(uid)
+    kb = []
+    for n, left, title, total in rows:
+        seen = db.lessons_seen(int(uid), n)
+        nxt = 1
+        for i in range(1, total + 1):
+            if i not in seen:
+                nxt = i
+                break
+        kb.append([InlineKeyboardButton("📖 كمّل مستوى %d (درس %d)" % (n, nxt),
+                                       callback_data="ls:%d:%d:0" % (n, nxt))])
+    kb.append([InlineKeyboardButton("📊 تقدمي", callback_data="progress"),
+               InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
+
+def stalled_students(days=3, limit=8):
+    """طلاب مسجلين ما فتحوش البوت من فترة (للمالك)."""
+    since = (today() - dt.timedelta(days=days)).isoformat()
+    rows = _all(
+        "SELECT s.user_id, r.name, s.last_active FROM students s "
+        "JOIN registrations r ON r.user_id=s.user_id "
+        "WHERE COALESCE(s.last_active,'') < ? ORDER BY COALESCE(s.last_active,'') ASC LIMIT ?",
+        (since, int(limit)),
+    )
+    return rows
+
 # ------------------------------------------------------------------ تنبيهات الامتحان
 EXAM_ALERTS = [7, 3, 1, 0]
 
@@ -1498,7 +1554,8 @@ def drill_view(uid):
         )
         kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton("🔁 درّبني تاني", callback_data="px:drill")],
-             [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
+             [InlineKeyboardButton("🏁 قريب تخلص", callback_data="px:almost"),
+         InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
               InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
         )
         return text, kb
@@ -2213,6 +2270,12 @@ def owner_panel() -> str:
     lines.append("")
     lines.append("🩺 <b>صحة النظام:</b>")
     lines.append(f"• آخر نبضة: {hb_age} · أخطاء ٢٤ ساعة: <b>{errors}</b> · الداتابيز: {dbsize}")
+    stalled = stalled_students(3, 6)
+    if stalled:
+        lines.append("")
+        lines.append("😴 <b>متوقفين ٣ أيام أو أكتر:</b>")
+        for r in stalled:
+            lines.append("• %s — آخر نشاط: %s" % (esc(r["name"] or "طالب"), (r["last_active"] or "—")))
     weekly = league_rows(5)
     if weekly:
         lines.append("")
@@ -2544,6 +2607,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "اللوحة اتعملت بس الإرسال فشل.", owner_kb()
             else:
                 text, kb = "مش قادر أرسم اللوحة دلوقتي.", owner_kb()
+    elif key == "px:almost":
+        text, kb = almost_text(u.id), almost_kb(u.id)
     elif key == "px:weak":
         text, kb = weak_text(u.id), weak_kb(u.id)
     elif key == "px:drill":
