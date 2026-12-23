@@ -17,6 +17,7 @@ import re
 import sys
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 import unicodedata
 import urllib.error
 import urllib.parse
@@ -101,12 +102,21 @@ _await = {}
 ADMIN_IDS = {int(x) for x in (os.environ.get("ADMIN_IDS") or "").replace(" ", "").split(",")
              if x.isdigit()}
 
+GOO = {
+    "telegram": "https://t.me/Gx_o5",
+    "whatsapp": "https://wa.me/201144864084",
+    "facebook": "https://www.facebook.com/profile.php?id=61597513671526",
+    "hub": "https://goo-hub.surge.sh",
+    "channel": CHANNEL_URL,
+    "bot": "https://t.me/AzharGoo2027Bot",
+}
 LINKS = [
-    ("📣 قناة المراجعات", CHANNEL_URL),
-    ("📘 فيسبوك — Yosef Eslam", "https://www.facebook.com/profile.php?id=61597513671526"),
-    ("💬 واتساب", "https://wa.me/201144864084"),
-    ("🤖 البوت", "https://t.me/AzharGoo2027Bot"),
-    ("🎵 تيك توك — tmr.goo", "https://vm.tiktok.com/ZS95CeRwNayQ1-HaJGq/"),
+    ("👤 تليجرام — المصري Goo", GOO["telegram"]),
+    ("💬 واتساب", GOO["whatsapp"]),
+    ("📘 فيسبوك — Yosef Eslam", GOO["facebook"]),
+    ("🌐 GOO Hub", GOO["hub"]),
+    ("📣 قناة المراجعات", GOO["channel"]),
+    ("🤖 البوت", GOO["bot"]),
 ]
 YOUTUBE_HANDLE = "ElMasryGoo"
 ASSETS = os.path.join(HERE, "assets")
@@ -118,7 +128,7 @@ VIDEO_MAP = {}
 VIDEO_LIB_PATH = os.path.join(HERE, "videos_map.json")
 VIDEO_LIB = {}
 VIDEO_EXTRA = []
-FOOTER = "📣 t.me/AzharGoo2027  •  📘 facebook.com/YosefEslam"
+FOOTER = "📣 t.me/AzharGoo2027  •  🌐 goo-hub.surge.sh"
 POINTS_MIN = 6
 FEATURES = (
     "المميزات مستنياك 👇\n"
@@ -298,7 +308,10 @@ def load_progress():
         print("progress: starting empty", flush=True)
 
 
-def save_progress():
+def save_progress(full=False):
+    if not full:
+        _SAVE_EVENT.set()
+        return
     if DB_MODE:
         users, progress = [], []
         for key, record in PROGRESS.items():
@@ -334,6 +347,7 @@ def user_record(user_id):
         record = {"lessons": {}}
         PROGRESS[key] = record
     record.setdefault("lessons", {})
+    mark_dirty(user_id)
     return record
 
 
@@ -1721,7 +1735,7 @@ def more_keyboard():
         [{"text": "📑 دوّر جوه الملازم", "callback_data": "msearch"}],
         [{"text": "🎬 فيديوهات الشرح", "callback_data": "vids"},
          {"text": "📚 المكتبة (كل المواد)", "callback_data": "lib"}],
-        [{"text": "🔗 لينكاتي", "callback_data": "links"},
+        [{"text": "👤 المصري Goo", "callback_data": "links"},
          {"text": "⏰ تذكير يومي", "callback_data": "rem"}],
         [{"text": "📤 تقرير ولي أمري", "callback_data": "wrep"},
          {"text": "📌 المفضلة", "callback_data": "favs"}],
@@ -3276,7 +3290,7 @@ def timer_tick():
                 except Exception:
                     pass
             if changed:
-                save_progress()
+                save_progress(full=True)
         except Exception as exc:
             print("timer loop error: %s" % type(exc).__name__, flush=True)
 
@@ -4121,7 +4135,7 @@ def smart_nudges_tick():
                     except Exception:
                         pass
             if changed:
-                save_progress()
+                save_progress(full=True)
         except Exception as exc:
             print("nudge loop error: %s" % type(exc).__name__, flush=True)
 
@@ -4454,7 +4468,7 @@ def notify_new_content(sections_new):
         except Exception:
             pass
     if sent:
-        save_progress()
+        save_progress(full=True)
     return sent
 
 
@@ -4556,7 +4570,7 @@ def room_tick():
                              % (minutes, gained, level_line(record)))
                     except Exception:
                         pass
-                save_progress()
+                save_progress(full=True)
         except Exception as exc:
             print("room loop error: %s" % type(exc).__name__, flush=True)
 
@@ -4658,7 +4672,7 @@ def weekly_digest_tick():
                 except Exception:
                     pass
             if changed:
-                save_progress()
+                save_progress(full=True)
         except Exception as exc:
             print("digest loop error: %s" % type(exc).__name__, flush=True)
 
@@ -5066,6 +5080,166 @@ def memo_search_screen(chat_id, user_id, query):
     rows.append([{"text": "🔎 بحث تاني", "callback_data": "msearch"},
                  {"text": "🏠 الرئيسية", "callback_data": "home"}])
     send(chat_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
+
+
+
+# ------------------------------------------------------- scale + safety layer
+MAX_TEXT = 4000
+RATE_WINDOW = 60
+RATE_MAX = 30
+_DIRTY = set()
+_DIRTY_LOCK = threading.Lock()
+_SAVE_EVENT = threading.Event()
+_USER_LOCKS = {}
+_USER_LOCKS_LOCK = threading.Lock()
+_RATE = {}
+_RATE_LOCK = threading.Lock()
+_API_SLOTS = threading.BoundedSemaphore(32)
+_RATE_NOTICE = {}
+
+
+def user_lock(user_id):
+    with _USER_LOCKS_LOCK:
+        lock = _USER_LOCKS.get(user_id)
+        if lock is None:
+            lock = threading.Lock()
+            _USER_LOCKS[user_id] = lock
+        if len(_USER_LOCKS) > 5000:
+            for key in list(_USER_LOCKS)[:1000]:
+                if not _USER_LOCKS[key].locked():
+                    _USER_LOCKS.pop(key, None)
+        return lock
+
+
+def mark_dirty(user_id):
+    with _DIRTY_LOCK:
+        _DIRTY.add(str(user_id))
+
+
+def rate_limited(user_id):
+    """حد بسيط لكل مستخدم: ٣٠ فعل في الدقيقة."""
+    now = time.time()
+    with _RATE_LOCK:
+        stamps = _RATE.get(user_id) or []
+        stamps = [stamp for stamp in stamps if now - stamp < RATE_WINDOW]
+        if len(stamps) >= RATE_MAX:
+            _RATE[user_id] = stamps
+            return True
+        stamps.append(now)
+        _RATE[user_id] = stamps
+        if len(_RATE) > 20000:
+            for key in [k for k, v in _RATE.items() if not v][:5000]:
+                _RATE.pop(key, None)
+        return False
+
+
+def rate_notice(chat_id, user_id):
+    now = time.time()
+    if now - float(_RATE_NOTICE.get(user_id) or 0) < 15:
+        return
+    _RATE_NOTICE[user_id] = now
+    try:
+        send(chat_id, "⏳ استنى شوية — بعت أوامر كتير في وقت قصير. جرّب تاني بعد دقيقة.")
+    except Exception:
+        pass
+
+
+def valid_callback(data):
+    if not isinstance(data, str) or not data:
+        return False
+    if len(data) > 64:
+        return False
+    return bool(re.fullmatch(r"[A-Za-z0-9_:.\-]+", data))
+
+
+def save_flusher():
+    """بيكتب بس المستخدمين اللي اتغيروا، على دفعات، بعيد عن مسار الرد."""
+    while True:
+        _SAVE_EVENT.wait(timeout=2.0)
+        _SAVE_EVENT.clear()
+        time.sleep(0.5)
+        flush_dirty()
+
+
+def flush_dirty():
+    with _DIRTY_LOCK:
+        pending = list(_DIRTY)
+        _DIRTY.clear()
+    if not pending:
+        return 0
+    if DB_MODE:
+        chunk = []
+        for key in pending:
+            record = PROGRESS.get(key)
+            if not isinstance(record, dict):
+                continue
+            try:
+                chunk.append((db_row(key, record), {"user_id": int(key),
+                                                    "done": record.get("lessons") or {}}))
+            except Exception:
+                continue
+        for start in range(0, len(chunk), 100):
+            part = chunk[start:start + 100]
+            sb_request("POST", "azhar_users", [row for row, _ in part],
+                       "resolution=merge-duplicates,return=minimal")
+            sb_request("POST", "azhar_progress", [row for _, row in part],
+                       "resolution=merge-duplicates,return=minimal")
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = PROGRESS_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(PROGRESS, fh, ensure_ascii=False)
+        os.replace(tmp, PROGRESS_PATH)
+    except Exception as exc:
+        print("progress save failed: %s" % type(exc).__name__, flush=True)
+    print("db: flushed %d users" % len(pending), flush=True)
+    return len(pending)
+
+
+def api_retry(method, params=None, timeout=30, attempts=3):
+    """نداء تيليجرام مع إعادة محاولة واحترام 429، وبحد أقصى للنداءات المتزامنة."""
+    delay = 1.0
+    last = None
+    for attempt in range(attempts):
+        with _API_SLOTS:
+            try:
+                return api(method, params, timeout=timeout)
+            except urllib.error.HTTPError as exc:
+                last = exc
+                if exc.code == 429:
+                    wait = delay
+                    try:
+                        payload = json.loads(exc.read().decode("utf-8", "ignore"))
+                        wait = float((payload.get("parameters") or {}).get("retry_after") or delay)
+                    except Exception:
+                        pass
+                    time.sleep(min(wait, 10))
+                elif 500 <= exc.code < 600:
+                    time.sleep(delay)
+                else:
+                    raise
+            except Exception as exc:
+                last = exc
+                time.sleep(delay)
+        delay = min(delay * 2, 8)
+    if last:
+        raise last
+    return None
+
+
+def safe_handle(update):
+    try:
+        if not isinstance(update, dict):
+            return
+        payload = update.get("callback_query") or update.get("message") or {}
+        sender = (payload.get("from") or {}).get("id")
+        if sender:
+            with user_lock(sender):
+                handle(update)
+        else:
+            handle(update)
+    except Exception as exc:
+        print("handler error: %s" % type(exc).__name__, flush=True)
 
 
 # ----------------------------------------------------------------------- menus
@@ -6259,7 +6433,8 @@ def handle_callback(cb):
             rows.append([{"text": label, "url": url} for label, url in pair])
         rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"}])
         edit(chat_id, message_id,
-             with_footer("🔗 روابطي\n\nكل حاجة رسمية هنا 👇"), {"inline_keyboard": rows})
+             with_footer("👤 المصري Goo — يوسف إسلام\n\nكل اللينكات الرسمية هنا 👇"),
+             {"inline_keyboard": rows})
         return
     if data == "search":
         _await[user_id] = time.time()
@@ -6676,12 +6851,35 @@ def handle_message(msg):
 
 
 def handle(update):
+    if not isinstance(update, dict):
+        return
     if update.get("callback_query"):
-        handle_callback(update["callback_query"])
+        cb = update["callback_query"]
+        user_id = (cb.get("from") or {}).get("id")
+        chat_id = ((cb.get("message") or {}).get("chat") or {}).get("id")
+        if not valid_callback(cb.get("data") or ""):
+            answer_cb(cb.get("id"))
+            return
+        if user_id and rate_limited(user_id):
+            if chat_id:
+                rate_notice(chat_id, user_id)
+            answer_cb(cb.get("id"), "استنى شوية ⏳")
+            return
+        handle_callback(cb)
         return
     msg = update.get("message") or update.get("edited_message")
-    if msg:
-        handle_message(msg)
+    if not isinstance(msg, dict):
+        return
+    text = msg.get("text") or ""
+    if isinstance(text, str) and len(text) > MAX_TEXT:
+        msg["text"] = text[:MAX_TEXT]
+    user_id = (msg.get("from") or {}).get("id")
+    chat_id = (msg.get("chat") or {}).get("id")
+    if user_id and rate_limited(user_id):
+        if chat_id:
+            rate_notice(chat_id, user_id)
+        return
+    handle_message(msg)
 
 
 def main():
@@ -6729,7 +6927,10 @@ def main():
     print("memo index thread started", flush=True)
     # RSS بتاع يوتيوب اتوقف: القناة القديمة اتقفلت، والإشعار بقى من المكتبة
     print("rss thread skipped (old channel closed)", flush=True)
-    print("polling started", flush=True)
+    pool = ThreadPoolExecutor(max_workers=32)
+    threading.Thread(target=save_flusher, daemon=True).start()
+    print("save flusher started", flush=True)
+    print("polling started (pool=32)", flush=True)
     offset = 0
     backoff = 3
     while True:
@@ -6746,10 +6947,9 @@ def main():
             backoff = 3
             for update in res.get("result", []):
                 offset = update["update_id"] + 1
-                try:
-                    handle(update)
-                except Exception as exc:
-                    print("handler error: %s" % type(exc).__name__, flush=True)
+                if not isinstance(update, dict):
+                    continue
+                pool.submit(safe_handle, update)
         except urllib.error.HTTPError as exc:
             print("getUpdates HTTP %s" % exc.code, flush=True)
             time.sleep(backoff)
