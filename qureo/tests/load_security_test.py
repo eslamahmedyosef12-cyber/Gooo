@@ -109,6 +109,18 @@ async def main():
     check("مفيش استثناءات تحت الحمل", not errors, errors[:2])
     check("كل الطلاب اتجاوبوا", len(SEEN) >= USERS, len(SEEN))
     per_update = elapsed / USERS
+    SEEN.clear()
+    plus._hits.clear()  # نفس الطلاب بس بحد استخدام فاضي (الحالة الواقعية)
+    t1 = time.time()
+    tasks2 = [plus.on_callback(FakeUpdate(keys[i % len(keys)], i + 1), ctx) for i in range(USERS)]
+    res2 = await asyncio.gather(*tasks2, return_exceptions=True)
+    warm = time.time() - t1
+    errs2 = [r for r in res2 if isinstance(r, Exception)]
+    check("الموجة التانية بلا أخطاء", not errs2, errs2[:2])
+    check("كل الطلاب اتجاوبوا (تاني)", len(SEEN) >= USERS, len(SEEN))
+    print("     (موجة تانية — نفس الطلاب: %.1f ثانية — %.0f مللي لكل تحديث)"
+          % (warm, warm / USERS * 1000))
+    check("متوسط الحالة المستقرة < 40 مللي", warm / USERS < 0.04, warm / USERS)
     print("     (١٠٠٠ تحديث متزامن: %.1f ثانية — %.0f مللي لكل تحديث)"
           % (elapsed, per_update * 1000))
     check("متوسط التحديث < 100 مللي", per_update < 0.1, per_update)

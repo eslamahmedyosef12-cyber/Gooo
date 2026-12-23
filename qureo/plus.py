@@ -103,8 +103,24 @@ def is_owner(uid: int) -> bool:
     return bool(OWNER_IDS) and int(uid) in OWNER_IDS
 
 
+_REG_CACHE = {}
+REG_TTL = 120
+
+
 def registered(uid: int) -> bool:
-    return db.get_registration(uid) is not None
+    """مسجل ولا لأ. بنكاش النتيجة الموجبة بس (عشان التسجيل الجديد يبان فورًا)."""
+    uid = int(uid)
+    stamp = _REG_CACHE.get(uid)
+    if stamp and time.time() - stamp < REG_TTL:
+        return True
+    if db.get_registration(uid) is None:
+        _REG_CACHE.pop(uid, None)
+        return False
+    _REG_CACHE[uid] = time.time()
+    if len(_REG_CACHE) > 20000:
+        for k in list(_REG_CACHE)[:5000]:
+            _REG_CACHE.pop(k, None)
+    return True
 
 
 # ------------------------------------------------------------------ قاعدة البيانات
@@ -153,6 +169,10 @@ CREATE TABLE IF NOT EXISTS px_focus(
     minutes INTEGER NOT NULL, started TEXT NOT NULL, ends TEXT NOT NULL,
     state TEXT DEFAULT 'live', xp INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_px_focus_live ON px_focus(state, ends);
+CREATE TABLE IF NOT EXISTS px_feedback(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP, seen INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_px_feedback_ts ON px_feedback(seen, id);
 CREATE TABLE IF NOT EXISTS px_duel(
     code TEXT PRIMARY KEY, host INTEGER NOT NULL, guest INTEGER DEFAULT 0,
     picked TEXT NOT NULL, host_answers TEXT DEFAULT '{}', guest_answers TEXT DEFAULT '{}',
@@ -276,6 +296,40 @@ def guard(uid) -> bool:
         _hits[uid] = []
         return False
     return True
+
+
+def admit(uid):
+    """فحص واحد للفلاجز + حد الاستخدام. يرجّع (مسموح؟، سبب المنع)."""
+    uid = int(uid)
+    f = flags(uid)
+    if f.get("banned"):
+        return False, "🚫 حسابك موقوف. كلّم المشرف لو ده غلط."
+    until = f.get("muted_until")
+    if until:
+        try:
+            left = int((dt.datetime.fromisoformat(until) - now()).total_seconds())
+            if left > 0:
+                return False, f"⏳ استنى {max(1, left)} ثانية — ضغطت أزرار كتير بسرعة."
+        except ValueError:
+            pass
+    t = time.time()
+    hits = [h for h in _hits.get(uid, []) if t - h < RATE_WINDOW]
+    hits.append(t)
+    _hits[uid] = hits
+    if len(hits) > RATE_MAX:
+        strikes = int(f.get("strikes") or 0) + 1
+        mute_until = (now() + dt.timedelta(seconds=MUTE_SECONDS)).isoformat(timespec="seconds")
+        ban = 1 if strikes >= STRIKES_TO_BAN else 0
+        _exec(
+            "INSERT INTO px_flags(user_id,strikes,muted_until,banned,reason) VALUES(?,?,?,?,?) "
+            "ON CONFLICT(user_id) DO UPDATE SET strikes=excluded.strikes, "
+            "muted_until=excluded.muted_until, banned=MAX(banned, excluded.banned)",
+            (uid, strikes, mute_until, ban, "rate"),
+        )
+        note_event(uid, "abuse", f"rate>{RATE_MAX}/min strikes={strikes}")
+        _hits[uid] = []
+        return False, "⏳ هدوء شوية — جرّب بعد لحظة."
+    return True, ""
 
 
 def set_ban(uid, banned=True, reason="owner"):
@@ -2396,7 +2450,8 @@ def owner_kb():
         [
             [InlineKeyboardButton("🔄 تحديث", callback_data="px:owner"),
              InlineKeyboardButton("📄 CSV", callback_data="px:csv")],
-            [InlineKeyboardButton("📊 لوحة كصورة", callback_data="px:dash")],
+            [InlineKeyboardButton("📊 لوحة كصورة", callback_data="px:dash"),
+             InlineKeyboardButton("📮 الاقتراحات", callback_data="px:inbox")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
@@ -3838,6 +3893,69 @@ def levels_index_kb(uid, per_row=3):
     return InlineKeyboardMarkup(rows)
 
 
+
+# ------------------------------------------------------------------ اقتراحاتي للمشرف
+FEEDBACK_MAX = 500
+FEEDBACK_PER_DAY = 3
+
+
+def feedback_today(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM px_feedback WHERE user_id=? AND substr(ts,1,10)=?",
+               (int(uid), today().isoformat())) or {}
+    return int(row.get("n") or 0)
+
+
+def add_feedback(uid, body):
+    uid = int(uid)
+    text = (body or "").strip()
+    if len(text) < 5:
+        return False, "اكتب اقتراحك في ٥ حروف على الأقل."
+    if len(text) > FEEDBACK_MAX:
+        return False, "الاقتراح طويل أوي — اختصره لـ%d حرف." % FEEDBACK_MAX
+    if feedback_today(uid) >= FEEDBACK_PER_DAY:
+        return False, "وصلت الحد (%d اقتراحات في اليوم) — ابعت بكرة." % FEEDBACK_PER_DAY
+    _exec("INSERT INTO px_feedback(user_id,body) VALUES(?,?)", (uid, text))
+    note_event(uid, "feedback", text[:60])
+    return True, "📮 وصلني اقتراحك — شكرًا! المشرف هيشوفه."
+
+
+def feedback_text(uid):
+    uid = int(uid)
+    rows = _all("SELECT body, ts, seen FROM px_feedback WHERE user_id=? ORDER BY id DESC LIMIT 5",
+                (uid,))
+    lines = ["📮 <b>اقتراحاتي</b>", ""]
+    lines.append("عندك اقتراح أو ملاحظة على البوت؟ اكتب:")
+    lines.append("<code>/suggest عايز قسم للمراجعة السريعة</code>")
+    lines.append("")
+    lines.append("الحد: %d اقتراح في اليوم." % FEEDBACK_PER_DAY)
+    if rows:
+        lines.append("")
+        lines.append("<b>اللي بعته قبل كده:</b>")
+        for r in rows:
+            mark = "✅" if int(r["seen"] or 0) else "⏳"
+            lines.append("%s %s — %s" % (mark, str(r["ts"])[:10], esc(clip(r["body"], 50))))
+    return "\n".join(lines)
+
+
+def feedback_inbox(limit=15):
+    rows = _all("SELECT f.id, f.user_id, f.body, f.ts, r.name FROM px_feedback f "
+                "LEFT JOIN registrations r ON r.user_id=f.user_id "
+                "ORDER BY f.id DESC LIMIT ?", (int(limit),))
+    return rows
+
+
+def feedback_panel():
+    rows = feedback_inbox()
+    if not rows:
+        return "📮 <b>الاقتراحات</b>\n\nمفيش اقتراحات لسه."
+    lines = ["📮 <b>الاقتراحات</b> — آخر %d" % len(rows), ""]
+    for r in rows:
+        lines.append("• <b>%s</b> (%s)\n  %s" % (esc(clip(r.get("name") or "طالب", 20)),
+                                                str(r["ts"])[:10], esc(clip(r["body"], 70))))
+    _exec("UPDATE px_feedback SET seen=1 WHERE seen=0")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3895,6 +4013,7 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
         [InlineKeyboardButton("⚔️ تحدي صديق", callback_data="px:duelnew"),
          InlineKeyboardButton("📚 فهرس المستويات", callback_data="px:levels")],
         [InlineKeyboardButton("🗺 خريطة مذاكرتي", callback_data="px:map"),
@@ -3948,12 +4067,9 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not registered(u.id):
         await _show(q, "سجّل الأول: /register", None)
         return
-    reason = blocked_reason(u.id)
-    if reason:
+    allowed, reason = admit(u.id)
+    if not allowed:
         await _show(q, reason, _home_kb())
-        return
-    if not guard(u.id):
-        await _show(q, "⏳ هدوء شوية — جرّب بعد لحظة.", _home_kb())
         return
     checkin(u.id)
 
@@ -4033,6 +4149,13 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:feedback":
+            text, kb = feedback_text(u.id), _home_kb()
+        elif key == "px:inbox":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = feedback_panel(), owner_kb()
         elif key == "px:duelnew":
             text, kb = duel_create(u.id)
         elif key == "px:duelgo":
@@ -4313,12 +4436,9 @@ async def _cmd_guard(update, context) -> bool:
     if not registered(u.id):
         await update.message.reply_text("سجّل الأول: /register")
         return False
-    reason = blocked_reason(u.id)
-    if reason:
+    allowed, reason = admit(u.id)
+    if not allowed:
         await update.message.reply_text(reason)
-        return False
-    if not guard(u.id):
-        await update.message.reply_text("⏳ هدوء شوية — جرّب بعد لحظة.")
         return False
     checkin(u.id)
     return True
@@ -4447,6 +4567,17 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         text, kb = duel_create(uid)
     await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_suggest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if not args:
+        await update.message.reply_text(feedback_text(update.effective_user.id), reply_markup=_home_kb())
+        return
+    ok, msg = add_feedback(update.effective_user.id, " ".join(args))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
 async def cmd_levels(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -4700,6 +4831,7 @@ def command_handlers():
         CommandHandler("map", cmd_map),
         CommandHandler("duel", cmd_duel),
         CommandHandler("levels", cmd_levels),
+        CommandHandler("suggest", cmd_suggest),
         CommandHandler("ranks", cmd_ranks),
         CommandHandler("ready", cmd_ready),
         CommandHandler("report", cmd_report),
@@ -4896,6 +5028,7 @@ def help_lines() -> str:
         "/map خريطة مذاكرتك آخر ٤ أسابيع\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
+        "/suggest اقتراحك للمشرف\n"
         "/ranks رتبتك ومسار الرتب\n"
         "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"

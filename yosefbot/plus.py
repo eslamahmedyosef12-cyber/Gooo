@@ -680,9 +680,22 @@ def visible_sections(st=None):
             order = int(entry.get("order", 999))
         except (TypeError, ValueError):
             order = 999
-        return (order, SECTIONS.index(s))
+        pinned = 0 if entry.get("pin") else 1
+        return (pinned, order, SECTIONS.index(s))
     out.sort(key=rank)
     return out
+
+
+def subject_pinned(sid, st=None) -> bool:
+    return bool(get_pref(sid, "pin", 0, st))
+
+
+def toggle_pin(sid, st=None):
+    st = st or load()
+    now_pin = 0 if subject_pinned(sid, st) else 1
+    st.setdefault("prefs", {}).setdefault(sid, {})["pin"] = now_pin
+    save(st)
+    return bool(now_pin)
 
 
 def subject_goal(sid, st=None):
@@ -768,6 +781,8 @@ def pref_kb(sid, st=None):
     order = entry.get("order")
     kb.append([{"text": "⬆️ فوق", "callback_data": "p:set:%s:order:%d" % (sid, max(0, int(order or 9) - 1))},
                {"text": "⬇️ تحت", "callback_data": "p:set:%s:order:%d" % (sid, int(order or 0) + 1)}])
+    kb.append([{"text": ("📌 شيل التثبيت" if subject_pinned(sid, st) else "📌 ثبّت المادة"),
+                "callback_data": "p:pin:%s" % sid}])
     kb.append([{"text": "⬅️ كل المواد", "callback_data": "p:prefs"},
                {"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
@@ -966,6 +981,17 @@ def subject_summary_text(sid, st=None):
     exams = [r for r in exam_rows(st) if r["k"] == sid]
     if exams:
         lines.append("⏳ الامتحان: %s (%s)" % (exams[0]["date"], _days_text(exams[0]["days"])))
+    grades = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+    if grades:
+        g = grade_stats(sid, st)
+        if g["pct"] is not None:
+            lines.append("🧮 درجاتي: <b>%d%%</b> %s (%d درجة)" % (
+                int(round(g["pct"])), grade_label(g["pct"]), g["n"]))
+    target = (st.get("targets") or {}).get(sid)
+    if target:
+        lines.append("🎯 هدفي: <b>%d%%</b>" % int(target))
+    if subject_pinned(sid, st):
+        lines.append("📌 مادة مثبتة في أول القائمة")
     quick = subject_notes(sid, st)
     if quick:
         lines.append("")
@@ -2267,6 +2293,15 @@ def handle_callback(data, sections=None):
     if head == "gradescsv":
         return ("📄 ملف درجاتك جاهز — احتفظ بيه", {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, "grades")
+    if head == "pin":
+        sid = parts[2] if len(parts) > 2 else ""
+        if not section(sid):
+            return ("المادة مش موجودة.", None, None)
+        on = toggle_pin(sid)
+        return ("📌 %s اتثبتت في أول القائمة." % ((section(sid) or {}).get("n") or sid) if on
+                else "📌 شيلنا التثبيت من %s." % ((section(sid) or {}).get("n") or sid),
+                {"inline_keyboard": [[{"text": "📚 المادة", "callback_data": "p:subj:%s" % sid},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "dgoal":
         if len(parts) > 2:
             ok, msg = set_daily_goal_files(parts[2], load())
