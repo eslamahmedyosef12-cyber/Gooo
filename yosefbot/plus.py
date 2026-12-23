@@ -1781,6 +1781,94 @@ def share_plan_url(st=None):
     return "https://wa.me/?text=" + quote(body, safe=""), body
 
 
+
+# ------------------------------------------------------------------ لوحة المواد
+def subjects_board_text(st=None):
+    """كل المواد في نظرة واحدة: نسبة الإنجاز واللي فاضل في كل واحدة."""
+    st = st or load()
+    rows = [r for r in subject_progress(st) if r["total"]]
+    if not rows:
+        return "📚 <b>موادي</b>\n\nمفيش مواد متاحة دلوقتي."
+    rows.sort(key=lambda r: (-r["pct"], r["n"]))
+    done, total, pct = overall(st)
+    lines = ["📚 <b>موادي</b> — %s %d%% (%d/%d)" % (bar(pct), pct, done, total), ""]
+    for r in rows:
+        lines.append("%s%s %s %d%% (%d/%d)" % (
+            (r.get("emoji") or ""), r["n"], bar(r["pct"], 8), r["pct"], r["done"], r["total"]))
+    finished = [r for r in rows if r["pct"] >= 100]
+    behind = [r for r in rows if r["pct"] < 50]
+    lines.append("")
+    if finished:
+        lines.append("✅ خلّصت: " + "، ".join(r["n"] for r in finished))
+    if behind:
+        lines.append("⏳ محتاجة شغل: " + "، ".join("%s (%d%%)" % (r["n"], r["pct"]) for r in behind[:4]))
+    elif not finished:
+        lines.append("👌 كل المواد فوق النص — كمّل.")
+    return "\n".join(lines)
+
+
+def subjects_board_kb(st=None):
+    st = st or load()
+    rows = []
+    line = []
+    for r in [x for x in subject_progress(st) if x["total"]][:8]:
+        line.append({"text": "%s %d%%" % (r["n"][:12], r["pct"]),
+                     "callback_data": "p:subj:%s" % r["k"]})
+        if len(line) == 2:
+            rows.append(line)
+            line = []
+    if line:
+        rows.append(line)
+    rows.append([{"text": "📊 تقدمي", "callback_data": "p:stats"},
+                 {"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+# ------------------------------------------------------------------ أسبوعين ورا بعض
+def _range_done(st, start, end):
+    """عدد الملفات اللي خلصت في فترة + دقايق التركيز فيها."""
+    done = 0
+    for _sid, _idx, item in all_items():
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        raw = str(rec.get("done") or "")[:10]
+        if raw and start <= raw <= end:
+            done += 1
+    minutes = sum(int(v or 0) for d, v in (st.get("minutes_by_day") or {}).items()
+                  if start <= d <= end)
+    return done, minutes
+
+
+def two_weeks_text(st=None):
+    st = st or load()
+    today_d = now_local().date()
+    this_end = today_d.isoformat()
+    this_start = (today_d - dt.timedelta(days=6)).isoformat()
+    last_end = (today_d - dt.timedelta(days=7)).isoformat()
+    last_start = (today_d - dt.timedelta(days=13)).isoformat()
+    d1, m1 = _range_done(st, this_start, this_end)
+    d2, m2 = _range_done(st, last_start, last_end)
+    # كل ملف خلصته = 15 XP، وكل دقيقة تركيز = 1 XP (نفس حساب البوت)
+    xp1, xp2 = d1 * 15 + m1, d2 * 15 + m2
+    lines = ["⚖️ <b>الأسبوع ده مقابل اللي فات</b>", ""]
+
+    def line(label, now_v, old_v, unit=""):
+        diff = now_v - old_v
+        arrow = "⬆️ +%d" % diff if diff > 0 else ("⬇️ %d" % diff if diff < 0 else "➖ زي ما هو")
+        return "%s: <b>%d%s</b> (كان %d) — %s" % (label, now_v, unit, old_v, arrow)
+
+    lines.append(line("📚 ملفات خلصتها", d1, d2))
+    lines.append(line("⏱ دقايق تركيز", m1, m2, " دقيقة"))
+    lines.append(line("⚡ XP", xp1, xp2))
+    lines.append("")
+    if d1 > d2 or m1 > m2:
+        lines.append("🏆 الأسبوع ده أحسن — كمّل بنفس الروتين.")
+    elif d1 < d2 and m1 < m2:
+        lines.append("💪 الأسبوع ده أهدى — ابدأ بملف واحد النهارده.")
+    else:
+        lines.append("↔️ نفس المستوى تقريبًا — زوّد ملف واحد بس وهتفرق.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1798,6 +1886,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "📚 لوحة المواد", "callback_data": "p:board"},
+         {"text": "⚖️ مقارنة الأسبوعين", "callback_data": "p:twoweeks"}],
         [{"text": "📤 ابعتها واتساب", "callback_data": "p:shareplan"},
          {"text": "🗓 تقويم الشهر", "callback_data": "p:cal"},
          {"text": "📝 ملاحظة سريعة", "callback_data": "p:quicknote"}],
@@ -1883,6 +1973,12 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "board":
+        return (subjects_board_text(st), subjects_board_kb(st), None)
+    if head == "twoweeks":
+        return (two_weeks_text(st), {"inline_keyboard": [[
+            {"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "focuslog":
         return (focus_log_text(st), {"inline_keyboard": [[
             {"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
@@ -2095,6 +2191,11 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/board", "/subjects"):
+        return (subjects_board_text(st), subjects_board_kb(st), None)
+    if cmd in ("/compare", "/weeks"):
+        return (two_weeks_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/share", "/wa"):
         url, body = share_plan_url(st)
         return ("📤 <b>خطة النهارده جاهزة</b>\n\n<pre>%s</pre>" % body,

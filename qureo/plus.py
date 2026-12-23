@@ -3321,6 +3321,97 @@ def delete_level_note(uid, level):
     return True, "اتمسحت ملاحظات المستوى %d." % level
 
 
+
+# ------------------------------------------------------------------ ترتيب النهارده
+def day_xp_rows(limit=10):
+    """أعلى XP النهارده لكل طالب (من سجل الأحداث الحقيقي)."""
+    day = today().isoformat()
+    totals = {}
+    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND substr(ts,1,10)=?",
+                    (day,)):
+        uid = int(row["user_id"] or 0)
+        if uid <= 0:
+            continue
+        try:
+            totals[uid] = totals.get(uid, 0) + int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    regs = {int(r["user_id"]): r["name"] for r in db.list_registrations(2000)}
+    rows = [(uid, xp, regs.get(uid) or "طالب") for uid, xp in totals.items() if xp > 0]
+    rows.sort(key=lambda r: (-r[1], r[0]))
+    return rows[:limit]
+
+
+def day_board_text(uid):
+    uid = int(uid)
+    rows = day_xp_rows(10)
+    mine = None
+    for i, (u, xp, name) in enumerate(day_xp_rows(2000), 1):
+        if u == uid:
+            mine = (i, xp)
+            break
+    lines = ["🏆 <b>ترتيب النهارده</b>", ""]
+    if not rows:
+        lines.append("محدش خد نقاط النهارده لسه — كن أول واحد 💪")
+        lines.append("\nافتح «🎯 تحدي اليوم» وخد أول نقاط.")
+        return "\n".join(lines)
+    medals = ["🥇", "🥈", "🥉"]
+    for i, (u, xp, name) in enumerate(rows, 1):
+        head = medals[i - 1] if i <= 3 else "%d." % i
+        me = " ← إنت" if u == uid else ""
+        lines.append("%s %s — <b>%d XP</b>%s" % (head, esc(clip(name, 22)), xp, me))
+    lines.append("")
+    if mine:
+        lines.append("مكانك: <b>#%d</b> بـ<b>%d XP</b> النهارده." % mine)
+        if mine[0] > 1:
+            gap = rows[0][1] - mine[1] + 1
+            lines.append("فاضل <b>%d XP</b> تبقى الأول." % max(1, gap))
+    else:
+        lines.append("إنت مش في القايمة النهارده — خد نقاط وهتلاقي نفسك هنا.")
+    lines.append("\nالترتيب بيتصفّر كل يوم الساعة ١٢ بالليل.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ كشف نقاطي لكل مستوى
+def level_report_rows(uid):
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                "WHERE user_id=? GROUP BY level ORDER BY level", (uid,))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        c = int(r["c"] or 0)
+        out.append({"level": int(r["level"]), "n": n, "c": c,
+                    "acc": int(round(100.0 * c / n)) if n else 0})
+    return out
+
+
+def level_report_text(uid):
+    rows = level_report_rows(uid)
+    if not rows:
+        return ("🧾 <b>كشف نقاطي</b>\n\nلسه مجاوبتش أسئلة — ابدأ بتحدي اليوم "
+                "وهتشوف هنا دقتك في كل مستوى.")
+    total_n = sum(r["n"] for r in rows)
+    total_c = sum(r["c"] for r in rows)
+    acc = int(round(100.0 * total_c / total_n)) if total_n else 0
+    lines = ["🧾 <b>كشف نقاطي لكل مستوى</b>", ""]
+    lines.append("الإجمالي: <b>%d</b> سؤال · صح <b>%d</b> · دقة <b>%d%%</b>"
+                 % (total_n, total_c, acc))
+    lines.append("")
+    for r in rows:
+        lines.append("م%d: %s %d%% (%d/%d)" % (r["level"], bar(r["acc"], 8), r["acc"], r["c"], r["n"]))
+    weak = sorted([r for r in rows if r["n"] >= 2], key=lambda r: r["acc"])[:2]
+    if weak:
+        lines.append("")
+        lines.append("🔎 أضعف مستوياتك: " + " · ".join("م%d (%d%%)" % (r["level"], r["acc"])
+                                                      for r in weak))
+        lines.append("افتح «🧩 تحليل أخطائي» وهتلاقي تدريب عليهم.")
+    strong = sorted([r for r in rows if r["n"] >= 2], key=lambda r: -r["acc"])[:1]
+    if strong:
+        lines.append("💪 أقوى مستوى: م%d بدقة %d%%" % (strong[0]["level"], strong[0]["acc"]))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3378,6 +3469,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("🏆 ترتيب النهارده", callback_data="px:board"),
+         InlineKeyboardButton("🧾 كشف نقاطي", callback_data="px:report")],
         [InlineKeyboardButton("⚡ تحدي الستين ثانية", callback_data="px:sprint"),
          InlineKeyboardButton("📌 ملاحظاتي", callback_data="px:notes")],
         [InlineKeyboardButton("👨‍👩‍👦 تقرير لولي الأمر", callback_data="px:parent"),
@@ -3508,6 +3601,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:board":
+            text, kb = day_board_text(u.id), _home_kb()
+        elif key == "px:report":
+            text, kb = level_report_text(u.id), _home_kb()
         elif key == "px:sprint":
             text, kb = sprint_start(u.id)
         elif key == "px:spstop":
@@ -3883,6 +3980,18 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_board(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(day_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_report(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(level_report_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_sprint(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -4080,6 +4189,8 @@ def command_handlers():
         CommandHandler("compare", cmd_compare),
         CommandHandler("parent", cmd_parent),
         CommandHandler("sprint", cmd_sprint),
+        CommandHandler("board", cmd_board),
+        CommandHandler("report", cmd_report),
         CommandHandler("note", cmd_note),
         CommandHandler("notedel", cmd_notedel),
         CommandHandler("myexport", cmd_myexport),
@@ -4267,6 +4378,8 @@ def help_lines() -> str:
         "/chart تقدمك آخر ٧ أيام في صورة\n"
         "/compare الأسبوع ده مقابل اللي فات\n"
         "/sprint تحدي الستين ثانية (أسئلة سريعة)\n"
+        "/board ترتيب الطلاب النهارده\n"
+        "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"
         "/parent تقرير جاهز تبعته لأهلك\n"
         "/myexport ملف JSON بكل تقدمك\n"
