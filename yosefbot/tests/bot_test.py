@@ -197,6 +197,18 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # إحصاء الأسبوع + بحث في الملاحظات
+    plus.add_note("algebra", "الجبر ١ — الأعداد", "كلمة سر البحث: تفاضل")
+    check("البحث بيلاقي في الملاحظات", any("الجبر ١" in t for _s, _i, t in plus.find("تفاضل")),
+          plus.find("تفاضل"))
+    EDITED.clear()
+    bot.handle_callback(cb("p:weekstats"))
+    check("زر آخر ٧ أيام", bool(EDITED) and "آخر ٧ أيام" in EDITED[-1][2],
+          EDITED[-1][2][:40] if EDITED else "")
+    SENT.clear()
+    bot.handle_message(msg("/weekstats"))
+    check("أمر /weekstats", bool(SENT) and "آخر ٧ أيام" in SENT[-1][1])
+
     # النهارده (كل حاجة في رسالة) + تذكير الصباح
     EDITED.clear()
     bot.handle_callback(cb("p:today"))

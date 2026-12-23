@@ -155,6 +155,19 @@ async def run():
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
+    # بحث في المحتوى + لوحة المالك كصورة
+    rows = plus.search_content("console")
+    check("البحث بيرجع نتايج", len(rows) >= 1, rows[:2])
+    check("نص البحث", "بحث في الدروس" in plus.search_text("console"))
+    check("بحث قصير جدًا مفيش نتايج", plus.search_content("a") == [])
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:dash"), ctx)
+    check("زر لوحة كصورة", bool(SEEN) and bool(ctx.bot.sent), SEEN[-1][1][:30] if SEEN else "")
+    dash = plus.CERT_DIR / "owner_dash.png"
+    check("اللوحة اتولدت", dash.exists() and dash.stat().st_size > 8000,
+          dash.stat().st_size if dash.exists() else "missing")
+    print("     لوحة المالك: %s" % dash)
+
     # تحليل الضعف + التدريب المركّز + ساعات الهدوء
     for i in range(3):
         db.record_answer(UID, 4, i, False)
@@ -290,7 +303,7 @@ async def run():
         ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
         ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
         ("/invite", plus.cmd_invite), ("/goal", plus.cmd_goal), ("/code", plus.cmd_code),
-        ("/exam", plus.cmd_exam), ("/weak", plus.cmd_weak), ("/quiet", plus.cmd_quiet),
+        ("/exam", plus.cmd_exam), ("/weak", plus.cmd_weak), ("/quiet", plus.cmd_quiet), ("/search", plus.cmd_search),
     ):
         upd = FakeUpdate()
         try:

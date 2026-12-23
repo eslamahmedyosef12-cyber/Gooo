@@ -37,6 +37,7 @@ DEFAULT = {
     "last_remind": "",
     "last_morning": "",
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
+    "minutes_by_day": {}, # "YYYY-MM-DD" -> دقايق تركيز
 }
 
 
@@ -333,15 +334,18 @@ def exams_text(st=None):
 
 
 # ------------------------------------------------------------------ بحث ومحفوظات ومراجعة
-def find(query, limit=12):
+def find(query, limit=12, st=None):
+    """بحث في عناوين الملفات وأسماء المواد وكمان الملاحظات."""
     q = (query or "").strip().lower()
     if not q:
         return []
+    st = st or load()
     out = []
     for sid, idx, item in all_items():
         title = item.get("t") or ""
         s = section(sid)
-        hay = (title + " " + ((s or {}).get("n") or "")).lower()
+        note = get_note(sid, title, st)
+        hay = (title + " " + ((s or {}).get("n") or "") + " " + note).lower()
         if q in hay:
             out.append((sid, idx, title))
         if len(out) >= limit:
@@ -479,6 +483,8 @@ def focus_finish():
         return 0
     minutes = int(f.get("minutes") or 0)
     st["minutes"] = int(st.get("minutes") or 0) + minutes
+    by_day = st.setdefault("minutes_by_day", {})
+    by_day[today()] = int(by_day.get(today()) or 0) + minutes
     st["xp"] = int(st.get("xp") or 0) + minutes
     st["focus"] = None
     touch(st)
@@ -888,6 +894,51 @@ def week_plan_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ إحصاء الأسبوع
+def week_stats(st=None):
+    st = st or load()
+    since = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    done_now = 0
+    done_by_subject = {}
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        done = rec.get("done") or ""
+        if done and done >= since:
+            done_now += 1
+            done_by_subject[sid] = done_by_subject.get(sid, 0) + 1
+    reviews = sum(int((rec or {}).get("reviews") or 0)
+                  for rec in (st.get("items") or {}).values())
+    minutes = sum(v for d, v in (st.get("minutes_by_day") or {}).items() if d >= since)
+    active_days = len([d for d in (st.get("minutes_by_day") or {}) if d >= since])
+    top = None
+    if done_by_subject:
+        sid = max(done_by_subject, key=lambda k: done_by_subject[k])
+        top = (section(sid) or {}).get("n") or sid
+    return {
+        "done": done_now, "reviews": reviews, "minutes": minutes,
+        "active_days": active_days, "top": top,
+        "streak": int(st.get("streak") or 0),
+    }
+
+
+def week_stats_text(st=None):
+    st = st or load()
+    w = week_stats(st)
+    done, total, pct = overall(st)
+    lines = ["📈 آخر ٧ أيام", ""]
+    lines.append("ملفات خلصتها: <b>%d</b>" % w["done"])
+    lines.append("دقايق تركيز: <b>%d</b> دقيقة" % w["minutes"])
+    lines.append("أيام فيها تركيز: <b>%d</b>/7" % w["active_days"])
+    lines.append("مراجعات مسجلة: <b>%d</b>" % w["reviews"])
+    if w["top"]:
+        lines.append("أكتر مادة اشتغلت عليها: <b>%s</b>" % w["top"])
+    lines.append("")
+    lines.append("الإجمالي: %s %d%% (%d/%d) · 🔥 %d يوم" % (bar(pct), pct, done, total, w["streak"]))
+    if w["done"] == 0:
+        lines.append("")
+        lines.append("💡 ابدأ بملف واحد النهارده — «📌 النهارده» بتقولك تبدأ منين.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ النهارده (كل حاجة في رسالة)
 def today_text(st=None):
     st = st or load()
@@ -1070,6 +1121,7 @@ def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
     return [
         [{"text": "📌 النهارده (كل حاجة)", "callback_data": "p:today"}],
+        [{"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"}],
         [{"text": "📅 خطة النهارده", "callback_data": "p:plan"},
          {"text": "📊 تقدمي", "callback_data": "p:stats"}],
         [{"text": "🔁 مراجعة", "callback_data": "p:review"},
@@ -1188,6 +1240,10 @@ def handle_callback(data, sections=None):
         return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
     if head == "notes":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "weekstats":
+        return week_stats_text(st), {"inline_keyboard": [[
+            {"text": "📊 إحصائياتي", "callback_data": "p:stats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if head == "today":
         return today_text(st), today_kb(st), None
     if head == "sprint":
@@ -1317,6 +1373,10 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/weekstats", "/w"):
+        return week_stats_text(st), {"inline_keyboard": [[
+            {"text": "📊 إحصائياتي", "callback_data": "p:stats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/today", "/now"):
         return today_text(st), today_kb(st), None
     if cmd in ("/sprint", "/before"):

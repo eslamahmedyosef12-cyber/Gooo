@@ -1232,6 +1232,149 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ بحث في المحتوى
+SEARCH_INDEX = {"data": None}
+
+
+def build_search_index():
+    """فهرس نصي خفيف لكل الدروس (مرة واحدة، وبعدها في الذاكرة)."""
+    if SEARCH_INDEX["data"] is not None:
+        return SEARCH_INDEX["data"]
+    rows = []
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        try:
+            data = C.level(n)
+        except Exception:  # noqa: BLE001
+            continue
+        for lesson in data.get("lessons") or []:
+            parts = [lesson.get("title") or ""]
+            parts.extend(lesson.get("learn") or [])
+            parts.extend(lesson.get("summary") or [])
+            for b in lesson.get("blocks") or []:
+                if b.get("t") == "say" and b.get("text"):
+                    parts.append(b["text"])
+                elif b.get("t") == "ex":
+                    parts.extend(b.get("prompt") or [])
+            text = " ".join(str(x) for x in parts)
+            rows.append((n, lesson.get("n"), (lesson.get("title") or ""), text.lower()))
+    SEARCH_INDEX["data"] = rows
+    return rows
+
+
+def search_content(query, limit=8):
+    q = (query or "").strip().lower()
+    if len(q) < 2:
+        return []
+    out = []
+    for lv, ls, title, text in build_search_index():
+        if q in text or q in (title or "").lower():
+            out.append((lv, ls, title))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def search_text(query):
+    q = (query or "").strip()
+    rows = search_content(q)
+    lines = ["🔎 <b>بحث في الدروس</b>", ""]
+    if not rows:
+        lines.append("مفيش نتائج لـ «%s»." % esc(q))
+        lines.append("جرّب كلمة أقصر أو بالإنجليزي (مثال: while، array).")
+        return "\n".join(lines)
+    for lv, ls, title in rows:
+        lines.append("• مستوى %d · درس %d — %s" % (lv, ls, esc(clip(title, 40))))
+    return "\n".join(lines)
+
+
+def search_kb(query):
+    rows = search_content(query)
+    kb = [[InlineKeyboardButton("📖 %d.%d — %s" % (lv, ls, clip(title, 28)),
+                               callback_data="ls:%d:%d:0" % (lv, ls))] for lv, ls, title in rows]
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
+
+# ------------------------------------------------------------------ لوحة المالك كصورة
+def owner_dashboard_png(path) -> bool:
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        t = today()
+        d7 = (t - dt.timedelta(days=6)).isoformat()
+        students = _scalar("SELECT COUNT(*) FROM students")
+        regs = _scalar("SELECT COUNT(*) FROM registrations")
+        dau = _scalar("SELECT COUNT(*) FROM students WHERE last_active=?", (t.isoformat(),))
+        wau = _scalar("SELECT COUNT(*) FROM students WHERE last_active>=?", (d7,))
+        new7 = _scalar("SELECT COUNT(*) FROM registrations WHERE date(created)>=?", (d7,))
+        xp_week = _scalar("SELECT COALESCE(SUM(points),0) FROM px_league WHERE week=?", (week_key(),))
+        answers = _scalar("SELECT COUNT(*) FROM attempts")
+        correct = _scalar("SELECT COALESCE(SUM(correct),0) FROM attempts")
+        acc = int(round(100 * correct / answers)) if answers else 0
+        W, H = 1100, 760
+        img = Image.new("RGB", (W, H), (16, 20, 28))
+        d = ImageDraw.Draw(img)
+        gold = (222, 184, 92)
+        white = (240, 242, 248)
+        dim = (150, 156, 168)
+
+        def font(name, size):
+            for cand in (ASSETS / name, Path("/usr/share/fonts/truetype/dejavu") / name):
+                if cand.exists():
+                    return _font_file(str(cand), size)
+            return _font_file(str(ASSETS / "DejaVuSans.ttf"), size)
+
+        f_title = font("DejaVuSans-Bold.ttf", 40)
+        f_num = font("DejaVuSans-Bold.ttf", 54)
+        f_mid = font("DejaVuSans.ttf", 28)
+        f_small = font("DejaVuSans.ttf", 22)
+
+        d.rectangle([0, 0, W, 10], fill=gold)
+        title = "لوحة كوريو — %s" % t.isoformat()
+        d.text((40, 30), title, font=f_title, fill=gold)
+        cards = [
+            ("طلاب", students), ("مسجلين", regs), ("جديد ٧ أيام", new7),
+            ("نشطين النهارده", dau), ("نشطين الأسبوع", wau),
+            ("نقاط الأسبوع", xp_week), ("دقة الإجابات", "%d%%" % acc),
+        ]
+        x, y = 40, 110
+        for i, (label, value) in enumerate(cards):
+            col = i % 4
+            row = i // 4
+            cx = 40 + col * 265
+            cy = 110 + row * 150
+            d.rounded_rectangle([cx, cy, cx + 245, cy + 130], 14, fill=(28, 34, 44))
+            d.text((cx + 18, cy + 14), label, font=f_small, fill=dim)
+            d.text((cx + 18, cy + 50), str(value), font=f_num, fill=white)
+        y = 430
+        d.text((40, y), "إنجاز المستويات (عدد الطلاب اللي خلّصوا كل مستوى):", font=f_mid, fill=dim)
+        y += 45
+        maxv = 1
+        vals = []
+        for lv in range(1, C.levels_count() + 1):
+            total = len(C.level(lv)["lessons"])
+            n = _scalar("SELECT COUNT(*) FROM (SELECT user_id FROM lesson_progress WHERE level=? "
+                        "GROUP BY user_id HAVING COUNT(*)>=?)", (lv, total))
+            vals.append((lv, n))
+            maxv = max(maxv, n)
+        bw = (W - 120) / max(1, len(vals))
+        for i, (lv, n) in enumerate(vals):
+            h = int(160 * n / maxv)
+            x0 = 60 + i * bw
+            d.rectangle([x0, 660 - h, x0 + bw * 0.6, 660], fill=gold if n else (40, 46, 58))
+            d.text((x0, 668), str(lv), font=f_small, fill=dim)
+            if n:
+                d.text((x0, 640 - h), str(n), font=f_small, fill=white)
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception as exc:  # noqa: BLE001
+        log_soft("dashboard png failed: %s" % type(exc).__name__)
+        return False
+
 # ------------------------------------------------------------------ تحليل الضعف + تدريب مركّز
 def weak_levels(uid, limit=3):
     rows = _all(
@@ -2078,6 +2221,7 @@ def owner_kb():
         [
             [InlineKeyboardButton("🔄 تحديث", callback_data="px:owner"),
              InlineKeyboardButton("📄 CSV", callback_data="px:csv")],
+            [InlineKeyboardButton("📊 لوحة كصورة", callback_data="px:dash")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
@@ -2353,6 +2497,20 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             text = res.get("text") or "مش قادر أعمل الشهادة دلوقتي."
             kb = _home_kb()
+    elif key == "px:dash":
+        if not is_owner(u.id):
+            text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+        else:
+            path = str(CERT_DIR / "owner_dash.png")
+            if owner_dashboard_png(path):
+                try:
+                    await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
+                                                 caption="📊 لوحة الإحصائيات — %s" % today().isoformat())
+                    text, kb = "📊 اللوحة فوق 👆", owner_kb()
+                except TelegramError:
+                    text, kb = "اللوحة اتعملت بس الإرسال فشل.", owner_kb()
+            else:
+                text, kb = "مش قادر أرسم اللوحة دلوقتي.", owner_kb()
     elif key == "px:weak":
         text, kb = weak_text(u.id), weak_kb(u.id)
     elif key == "px:drill":
@@ -2602,6 +2760,19 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ اتفتح {target}.")
 
 
+async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    db.touch_student(u.id, u.username or "", u.full_name or "")
+    if not registered(u.id):
+        await update.message.reply_text("سجّل الأول: /register")
+        return
+    q = " ".join(context.args or []).strip()
+    if not q:
+        await update.message.reply_text("اكتب كلمة بعد الأمر: /search while")
+        return
+    await update.message.reply_text(search_text(q), reply_markup=search_kb(q))
+
+
 async def cmd_weak(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -2672,6 +2843,7 @@ def command_handlers():
         CommandHandler("invite", cmd_invite),
         CommandHandler("exam", cmd_exam),
         CommandHandler("weak", cmd_weak),
+        CommandHandler("search", cmd_search),
         CommandHandler("quiet", cmd_quiet),
         CommandHandler("goal", cmd_goal),
         CommandHandler("code", cmd_code),
@@ -2805,5 +2977,6 @@ def help_lines() -> str:
         "/goal هدف الأسبوع\n"
         "/code تحدي كود\n"
         "/weak تحليل أخطائك وتدريب مركّز\n"
+        "/search كلمة بحث في كل الدروس\n"
         "/quiet 23:00-08:00 ساعات هدوء من غير إشعارات\n"
     )
