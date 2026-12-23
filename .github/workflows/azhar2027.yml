@@ -46,8 +46,20 @@ jobs:
           SB_URL: https://dinlporwlqeoyvllhapo.supabase.co
         run: |
           set -u
+          sync_data() {
+            cd /tmp/data || return 0
+            git add -A >/dev/null 2>&1
+            git diff --cached --quiet && return 0
+            git commit -q -m "$1 $(date -u +%FT%TZ)" >/dev/null 2>&1
+            for i in 1 2 3 4; do
+              git pull --rebase --quiet origin main >/dev/null 2>&1
+              git push -q origin main >/dev/null 2>&1 && return 0
+              sleep 4
+            done
+            return 0
+          }
           ( while true; do
-              cd /tmp/data && git add -A >/dev/null 2>&1 && git commit -q -m "progress $(date -u +%FT%TZ)" >/dev/null 2>&1 && git push -q origin main >/dev/null 2>&1
+              sync_data progress
               sleep 120
             done ) &
           end=$((SECONDS+${{ inputs.run_seconds || 19800 }}))
@@ -56,7 +68,7 @@ jobs:
             echo "bot exited, restarting in 15s"
             sleep 15
           done
-          cd /tmp/data && git add -A >/dev/null 2>&1 && git commit -q -m "final progress" >/dev/null 2>&1 && git push -q origin main >/dev/null 2>&1 || true
+          sync_data final || true
           echo "run finished"
       - name: chain next run
         if: always()
