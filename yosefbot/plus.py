@@ -42,6 +42,7 @@ DEFAULT = {
     "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
     "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
     "focus_sessions": 0,  # عدد جلسات التركيز اللي خلصت
+    "sessions_log": [],   # سجل الجلسات: [{"ts": iso, "min": n}]
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
@@ -411,7 +412,7 @@ def review_items(limit=3, st=None):
         nxt = rec.get("next") or ""
         if not nxt or nxt <= today():
             due.append((sid, idx, item.get("t") or "ملف", rec))
-    due.sort(key=lambda r: r[3].get("next") or "")
+    due.sort(key=lambda r: (0 if r[3].get("hard") else 1, r[3].get("next") or ""))
     return due[:limit]
 
 
@@ -498,6 +499,12 @@ def focus_finish():
     by_day = st.setdefault("minutes_by_day", {})
     by_day[today()] = int(by_day.get(today()) or 0) + minutes
     st["xp"] = int(st.get("xp") or 0) + minutes
+    log = st.setdefault("sessions_log", [])
+    if not isinstance(log, list):
+        log = []
+        st["sessions_log"] = log
+    log.append({"ts": now_local().isoformat(timespec="minutes"), "min": int(minutes)})
+    del log[:-SESSION_MAX]
     st["focus"] = None
     touch(st)
     save(st)
@@ -1784,7 +1791,8 @@ def focus_kb(st=None):
     f = st.get("focus")
     if f:
         rows.insert(0, [{"text": "✅ خلصت / إلغاء", "callback_data": "p:focus:done"}])
-    rows.append([{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"}])
+    rows.append([{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"},
+                 {"text": "📋 سجل الجلسات", "callback_data": "p:sessions"}])
     rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
@@ -2432,6 +2440,111 @@ def week_ics(st=None):
     return ("\r\n".join(out) + "\r\n").encode("utf-8")
 
 
+
+# ------------------------------------------------------------------ سجل الجلسات
+SESSION_MAX = 300
+
+
+def session_log(st=None):
+    """آخر الجلسات: [{"ts": iso, "min": n}] — الأحدث الأول."""
+    st = st or load()
+    rows = st.get("sessions_log") or []
+    return list(reversed(rows)) if isinstance(rows, list) else []
+
+
+def sessions_today(st=None):
+    st = st or load()
+    day = today()
+    return [r for r in (st.get("sessions_log") or [])
+            if str(r.get("ts") or "")[:10] == day]
+
+
+def sessions_text(st=None):
+    st = st or load()
+    rows = session_log(st)
+    lines = ["📈 <b>سجل الجلسات</b>", ""]
+    if not rows:
+        lines.append("مفيش جلسات مسجلة لسه.")
+        lines.append("من «⏱ تركيز» ابدأ جلسة، وأول ما تخلصها هتتسجل هنا بالوقت والمدة.")
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    today_rows = sessions_today(st)
+    total_today = sum(int(r.get("min") or 0) for r in today_rows)
+    total_all = sum(int(r.get("min") or 0) for r in rows)
+    lines.append("النهارده: <b>%d جلسة</b> — %d دقيقة." % (len(today_rows), total_today))
+    lines.append("الإجمالي المسجل: <b>%d جلسة</b> — %d دقيقة." % (len(rows), total_all))
+    lines.append("")
+    lines.append("<b>آخر الجلسات:</b>")
+    for r in rows[:10]:
+        ts = str(r.get("ts") or "")
+        when = ts[11:16] if len(ts) >= 16 else ts
+        day = ts[:10]
+        label = "النهارده" if day == today() else day[5:]
+        lines.append("• %s %s — <b>%d دقيقة</b>" % (label, when, int(r.get("min") or 0)))
+    if len(rows) > 10:
+        lines.append("<i>و%d جلسة قبل كده.</i>" % (len(rows) - 10))
+    lines.append("")
+    lines.append("<i>المتوسط: %d دقيقة للجلسة.</i>" % int(round(float(total_all) / len(rows))))
+    return "\n".join(lines), {"inline_keyboard": [
+        [{"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
+         {"text": "📈 سجل التركيز", "callback_data": "p:focuslog"}],
+        [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+
+
+# ------------------------------------------------------------------ الملفات الصعبة
+def toggle_hard(sid, title, st=None):
+    """يعلّم الملف كصعب أو يشيل العلامة — بيرجّع الحالة الجديدة."""
+    st = st or load()
+    k = key(sid, title)
+    rec = st["items"].setdefault(k, {"done": "", "reviews": 0, "next": "", "saved": False})
+    rec["hard"] = not bool(rec.get("hard"))
+    touch(st)
+    save(st)
+    return bool(rec["hard"])
+
+
+def is_hard(sid, title, st=None):
+    st = st or load()
+    return bool((st["items"].get(key(sid, title)) or {}).get("hard"))
+
+
+def hard_items(st=None):
+    """الملفات المعلّمة صعبة — اللي لسه ما خلصتش الأول."""
+    st = st or load()
+    out = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if rec.get("hard"):
+            out.append((sid, idx, item.get("t") or "ملف", bool(rec.get("done"))))
+    out.sort(key=lambda r: r[3])
+    return out
+
+
+def hard_text(st=None):
+    st = st or load()
+    rows = hard_items(st)
+    lines = ["🔥 <b>الملفات الصعبة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات معلّمة صعبة.")
+        lines.append("من أي ملف اضغط «🔥 صعب» عشان يرجعلك في المراجعة الأول.")
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "🔁 مراجعة", "callback_data": "p:review"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    open_rows = [r for r in rows if not r[3]]
+    lines.append("عندك <b>%d</b> ملف صعب — %d منهم لسه ما خلصوش." % (len(rows), len(open_rows)))
+    lines.append("")
+    for sid, idx, title, done in rows[:8]:
+        sec = section(sid) or {}
+        mark = "✅" if done else "▫️"
+        lines.append("%s %s — %s" % (mark, sec.get("n") or sid, title))
+    kb = [[{"text": "🔥 %s · %s" % ((section(sid) or {}).get("n") or sid, _clip(title, 26)),
+            "callback_data": "p:item:%s:%d" % (sid, idx)}] for sid, idx, title, done in rows[:6]]
+    kb.append([{"text": "🔁 مراجعة", "callback_data": "p:review"},
+               {"text": "🔙 رجوع", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": kb}
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2453,6 +2566,8 @@ def menu_rows():
          {"text": "⏱ خطة اليوم بالساعات", "callback_data": "p:hours"}],
         [{"text": "📅 صدّر التقويم ICS", "callback_data": "p:ics"},
          {"text": "📊 تقرير الشهر", "callback_data": "p:month"}],
+        [{"text": "📈 سجل الجلسات", "callback_data": "p:sessions"},
+         {"text": "🔥 الملفات الصعبة", "callback_data": "p:hard"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
@@ -2486,7 +2601,9 @@ def item_rows(sid, index, item, st=None):
             "undo" if done else "done", sid, index)},
         {"text": "⭐ متحفظ" if rec.get("saved") else "⭐ احفظ", "callback_data": "p:save:%s:%s" % (sid, index)},
     ])
-    rows.append([{"text": "📝 ملاحظة", "callback_data": "p:note:%s:%s" % (sid, index)}])
+    rows.append([{"text": "📝 ملاحظة", "callback_data": "p:note:%s:%s" % (sid, index)},
+                 {"text": ("🔥 صعب ✓" if rec.get("hard") else "🔥 صعب"),
+                  "callback_data": "p:hard:%s:%s" % (sid, index)}])
     if done:
         rows.append([{"text": "🔁 راجعته دلوقتي", "callback_data": "p:rev:%s:%s" % (sid, index)}])
     return rows
@@ -2546,6 +2663,28 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "sessions":
+        text, kb = sessions_text(st)
+        return (text, kb, None)
+    if head == "hard":
+        if len(parts) > 3:
+            sid = parts[2]
+            try:
+                idx = int(parts[3])
+            except ValueError:
+                idx = -1
+            item = find_item(sid, idx)
+            if item:
+                on = toggle_hard(sid, item.get("t") or "", st)
+                st = load()
+                done, total, pct = overall(st)
+                note = ("🔥 علّمته صعب — هيرجعلك في المراجعة الأول." if on
+                        else "شلت علامة الصعب.")
+                note += chr(10) + chr(10) + "%s %d%% (%d/%d)" % (bar(pct), pct, done, total)
+                extra = item_rows(sid, idx, item, st)
+                return note, _item_kb(sid, idx, extra), None
+        text, kb = hard_text(st)
+        return (text, kb, None)
     if head == "hours":
         text, kb = day_hours_text(st)
         return (text, kb, None)
@@ -2825,6 +2964,12 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/sessions", "/جلساتي"):
+        text, kb = sessions_text(st)
+        return (text, kb, None)
+    if cmd in ("/hard", "/صعب"):
+        text, kb = hard_text(st)
+        return (text, kb, None)
     if cmd in ("/hours", "/ساعاتي"):
         text, kb = day_hours_text(st)
         return (text, kb, None)

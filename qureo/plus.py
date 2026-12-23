@@ -4237,6 +4237,10 @@ def class_text(uid):
             lines.append("فاضل <b>%d XP</b> تبقى الأول." % max(1, pos["top"] - pos["mine"] + 1))
     else:
         lines.append("إنت مش في القايمة — خد نقاط الأسبوع ده وهتلاقي نفسك هنا.")
+    prog = class_goal_progress()
+    lines.append("")
+    lines.append("🏆 هدف الفصل: %d/%d XP — <code>%s</code> %d%%"
+                 % (prog["total"], prog["target"], bar(prog["pct"]), prog["pct"]))
     lines.append("")
     lines.append("الترتيب بيتحسب من نقاط الأسبوع الحقيقي، مش تقديرات.")
     return "\n".join(lines)
@@ -4465,6 +4469,159 @@ def best_hour_text(uid):
     return "\n".join(lines), kb
 
 
+
+# ------------------------------------------------------------------ تحدي الفصل الجماعي
+def class_week_total():
+    """إجمالي نقاط الفصل الأسبوع ده + عدد اللاعبين."""
+    totals = class_week_xp()
+    active = {u: v for u, v in totals.items() if v > 0}
+    return sum(active.values()), len(active)
+
+
+def class_goal_target(players=None):
+    """هدف الفصل: ١٠٠ XP لكل طالب نشط، بحد أدنى ٢٠٠."""
+    if players is None:
+        _total, players = class_week_total()
+    return max(200, int(players) * 100)
+
+
+def class_goal_progress():
+    total, players = class_week_total()
+    target = class_goal_target(players)
+    pct = int(round(100.0 * total / target)) if target else 0
+    return {"total": total, "players": players, "target": target,
+            "pct": min(100, pct), "left": max(0, target - total)}
+
+
+def week_days_left() -> int:
+    """كام يوم فاضل في الأسبوع (الجمعة آخر يوم في مصر)."""
+    day = today()
+    # weekday: الاثنين 0 … الأحد 6 — الأسبوع بيبدأ السبت عندنا
+    offset = (day.weekday() + 2) % 7  # السبت = 0
+    return 6 - offset
+
+
+def class_challenge_text(uid=None):
+    prog = class_goal_progress()
+    lines = ["🏆 <b>تحدي الفصل الجماعي</b>", ""]
+    lines.append("هدف الأسبوع: <b>%d XP</b> للفصل كله." % prog["target"])
+    lines.append("<code>%s</code> %d%%" % (bar(prog["pct"]), prog["pct"]))
+    lines.append("جمعنا <b>%d XP</b> من %d طالب نشط." % (prog["total"], prog["players"]))
+    left_days = week_days_left()
+    lines.append("فاضل <b>%d يوم</b> على آخر الأسبوع." % left_days)
+    lines.append("")
+    if prog["left"] == 0:
+        lines.append("🎉 الفصل وصل الهدف! كل واحد خد شارة «فصل الشهر».")
+    else:
+        per = -(-prog["left"] // max(1, prog["players"])) if prog["players"] else prog["left"]
+        lines.append("محتاجين <b>%d XP</b> كمان — يعني حوالي <b>%d XP</b> لكل طالب."
+                     % (prog["left"], per))
+    if uid:
+        mine = int(class_week_xp().get(int(uid), 0))
+        if mine:
+            share = int(round(100.0 * mine / max(1, prog["total"])))
+            lines.append("")
+            lines.append("نصيبك: <b>%d XP</b> (%d%% من مجهود الفصل)." % (mine, share))
+            if share >= 30:
+                lines.append("إنت ساند الفصل لوحدك تقريبًا 💪")
+        else:
+            lines.append("")
+            lines.append("إنت لسه ما ساهمتش الأسبوع ده — أول تحدي يخليك في الحسبة.")
+    tops = sorted(((u, v) for u, v in class_week_xp().items() if v > 0),
+                  key=lambda kv: kv[1], reverse=True)[:3]
+    if tops:
+        lines.append("")
+        lines.append("<b>أكتر ٣ ساهموا:</b>")
+        medals = ["🥇", "🥈", "🥉"]
+        for i, (u, v) in enumerate(tops):
+            st_row = db.get_student(u) or {}
+            name = st_row.get("full_name") or st_row.get("username") or ""
+            label = name or ("طالب #%d" % int(u))
+            if uid and int(u) == int(uid):
+                label = "إنت"
+            lines.append("%s %s — %d XP" % (medals[i], esc(clip(label, 22)), v))
+    rows = [[InlineKeyboardButton("📊 مكاني في الفصل", callback_data="px:class"),
+             InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ هدف الأسبوع الشخصي
+WEEK_GOAL_CHOICES = [100, 200, 300, 500]
+
+
+def week_xp(uid) -> int:
+    return int(class_week_xp().get(int(uid), 0))
+
+
+def week_goal(uid) -> int:
+    try:
+        return int(pref(uid, "global", "week_goal", 0) or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_week_goal(uid, value) -> int:
+    try:
+        value = int(value)
+    except (TypeError, ValueError):
+        return 0
+    value = max(0, min(5000, value))
+    set_pref(uid, "global", "week_goal", str(value))
+    return value
+
+
+def week_goal_hit(uid) -> bool:
+    """الهدف اتحقق الأسبوع ده؟ (مرة واحدة لكل أسبوع)."""
+    goal = week_goal(uid)
+    if goal <= 0:
+        return False
+    if week_xp(uid) < goal:
+        return False
+    key = "goal_hit:%d:%s" % (int(uid), week_key())
+    if meta_get(key, ""):
+        return False
+    meta_set(key, today().isoformat())
+    return True
+
+
+def week_goal_text(uid):
+    goal = week_goal(uid)
+    mine = week_xp(uid)
+    lines = ["🎯 <b>هدفي الأسبوع</b>", ""]
+    if goal <= 0:
+        lines.append("لسه ما حددتش هدف. اختار هدف واقعي وأنا أتابعه معاك.")
+        lines.append("")
+        lines.append("<i>الهدف بيتقاس بنقاط XP الحقيقية اللي كسبتها الأسبوع ده.</i>")
+    else:
+        pct = int(round(100.0 * mine / goal)) if goal else 0
+        pct = min(100, pct)
+        lines.append("الهدف: <b>%d XP</b> — عندك <b>%d XP</b>." % (goal, mine))
+        lines.append("<code>%s</code> %d%%" % (bar(pct), pct))
+        left = max(0, goal - mine)
+        days = week_days_left()
+        if left == 0:
+            lines.append("✅ خلّصت هدف الأسبوع! لو عايز تحدّي أكبر كبّر الهدف.")
+        elif days <= 0:
+            lines.append("آخر يوم في الأسبوع — فاضل <b>%d XP</b>، شد حيلك." % left)
+        else:
+            lines.append("فاضل <b>%d XP</b> في <b>%d يوم</b> — يعني <b>%d XP</b> في اليوم."
+                         % (left, days, -(-left // max(1, days))))
+    rows = []
+    row = []
+    for n in WEEK_GOAL_CHOICES:
+        row.append(InlineKeyboardButton("🎯 %d XP" % n, callback_data="px:wgoal:%d" % n))
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    if goal:
+        rows.append([InlineKeyboardButton("🔕 شيل الهدف", callback_data="px:wgoal:0")])
+    rows.append([InlineKeyboardButton("🏆 تحدي الفصل", callback_data="px:classgoal"),
+                 InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -4527,6 +4684,10 @@ def _home_rows_build(uid=0) -> list:
         [InlineKeyboardButton("📕 كراسة أخطائي%s" % ((" (%d)" % mistakes_count(uid)) if mistakes_count(uid) else ""),
                               callback_data="px:mistakes"),
          InlineKeyboardButton("🕐 أحسن وقت ليّا", callback_data="px:besthour")],
+        [InlineKeyboardButton("🎯 هدفي الأسبوع%s" % ((" · %d%%" % min(100, int(round(100.0 * week_xp(uid) / week_goal(uid)))))
+                                                     if week_goal(uid) else ""),
+                              callback_data="px:wgoal"),
+         InlineKeyboardButton("🏆 تحدي الفصل", callback_data="px:classgoal")],
         [InlineKeyboardButton("🎯 تحديد مستواي", callback_data="px:place"),
          InlineKeyboardButton("📅 تقرير الشهر", callback_data="px:month")],
         [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
@@ -4665,6 +4826,26 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:classgoal":
+            text, kb = class_challenge_text(u.id)
+        elif key == "px:wgoal":
+            text, kb = week_goal_text(u.id)
+        elif key.startswith("px:wgoal:"):
+            try:
+                val = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                val = -1
+            if val == 0:
+                set_week_goal(u.id, 0)
+                text, kb = week_goal_text(u.id)
+            elif val > 0:
+                set_week_goal(u.id, val)
+                text, kb = week_goal_text(u.id)
+                if week_goal_hit(u.id):
+                    text = "🏅 <b>هدف الأسبوع اتحقق!</b>" + chr(10) + chr(10) + text
+                    award(u.id, 50, "week_goal:%s" % week_key())
+            else:
+                text, kb = week_goal_text(u.id)
         elif key == "px:mistakes":
             text, kb = mistakes_text(u.id)
         elif key.startswith("px:mis:"):
@@ -5139,6 +5320,20 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_classgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = class_challenge_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_weekgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = week_goal_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_mistakes(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -5446,6 +5641,8 @@ def command_handlers():
         CommandHandler("next", cmd_next),
         CommandHandler("mistakes", cmd_mistakes),
         CommandHandler("mistake", cmd_mistakes),
+        CommandHandler("classgoal", cmd_classgoal),
+        CommandHandler("weekgoal", cmd_weekgoal),
         CommandHandler("besthour", cmd_besthour),
         CommandHandler("besttime", cmd_besthour),
         CommandHandler("class", cmd_class),
