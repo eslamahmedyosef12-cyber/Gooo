@@ -136,8 +136,15 @@ def safe_name(t):
     return t or 'video'
 
 
+def _scrub(s):
+    try:
+        return str(s).replace(TOKEN, '***')
+    except Exception:
+        return str(s)
+
+
 def log(*a):
-    print(time.strftime('%H:%M:%S'), *a, flush=True)
+    print(time.strftime('%H:%M:%S'), *[_scrub(x) for x in a], flush=True)
 
 
 def api(method, params=None, timeout=60):
@@ -1468,19 +1475,26 @@ def safe_submit(fn, chat, *a):
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
            '• تيك توك: بدون علامة مائية\n• إنستجرام (منشورات وريلز عامة) وفيسبوك وإكس (تويتر)\n• يوتيوب: بيتحوّل للتطبيق بزرار واحد (السيرفر محظور منه) · ريديت غير متاح حاليًا\n• كل رابط: فيديو بجودات أو صوت MP3 فقط\n• المنشورات العامة فقط، وأي منصة ممكن تتغير وتتوقف مؤقتًا\n\n'
            f'حد تليجرام للبوتات {LIMIT_TXT}، فهوريك الأحجام قبل التنزيل.\n\n• روابط متعددة (حتى 3) في رسالة واحدة · ⚡ أفضل جودة تلقائيًا · شغال في المجموعات كمان\n\nلربط البوت بالتطبيق: /link الكود (من إعدادات التطبيق). لفك الربط: /unlink\nآخر تنزيلاتك: /history · إعداداتك: /settings · محفوظاتك: /saved · إحصائياتك: /mystats · إيقاف: /cancel\nمجلدات: /save اسم-المجلد · بحث في تنزيلاتك: /find كلمة · نسخة من بياناتك: /export · حالة الطابور: /queue\nمعالجة: /mp3 الرابط · /gif الرابط [من] [مدة] · /trim الرابط من إلى · /compress الرابط · /sub الرابط\nدفعة روابط: /batch رابط رابط · تفاصيل آخر تنزيل: /last · إعادة تسمية: /rename الاسم\nتحميل تطبيق تنزيل (آخر نسخة): /app')
-LINKS_TXT = ('🔗 روابطي الرسمية\n\n'
-             'كل حساب هنا بتاعي ومتأكد منه، ولو اتغيّر هيتحدّث هنا.\n\n'
-             '• قناة التليجرام (المراجعات): https://t.me/AzharGoo2027\n'
-             '• تليجرام للتواصل: https://t.me/Gx_o5\n'
-             '• واتساب: https://wa.me/201144864084\n'
-             '• فيسبوك: https://www.facebook.com/profile.php?id=61597513671526\n'
-             '• الموقع: https://eslamahmedyosef12-cyber.github.io/Gooo/site/\n\n'
-             'المطوّر: المصري Goo')
+LINKS = {
+    'tg': 'https://t.me/Gx_o5',
+    'wa': 'https://wa.me/201144864084',
+    'fb': 'https://www.facebook.com/profile.php?id=61597513671526',
+    'hub': 'https://goo-hub.surge.sh',
+    'channel': 'https://t.me/AzharGoo2027',
+    'site': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/',
+}
+LINKS_TXT = ('👤 المصري Goo\n\n'
+             'كل حساب هنا رسمي ومتأكد منه، ولو اتغيّر بيتحدّث من مكان واحد.\n\n'
+             f'• تليجرام: {LINKS["tg"]}\n'
+             f'• واتساب: {LINKS["wa"]}\n'
+             f'• فيسبوك: {LINKS["fb"]}\n'
+             f'• GOO Hub: {LINKS["hub"]}\n'
+             f'• قناة المراجعات: {LINKS["channel"]}\n'
+             f'• الموقع: {LINKS["site"]}')
 LINKS_KB = {'inline_keyboard': [
-    [{'text': '📢 قناة التليجرام', 'url': 'https://t.me/AzharGoo2027'}],
-    [{'text': '✈️ تليجرام للتواصل', 'url': 'https://t.me/Gx_o5'}, {'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}],
-    [{'text': '📘 فيسبوك', 'url': 'https://www.facebook.com/profile.php?id=61597513671526'},
-     {'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}]]}
+    [{'text': '✈️ تليجرام', 'url': LINKS['tg']}, {'text': '💬 واتساب', 'url': LINKS['wa']}],
+    [{'text': '📘 فيسبوك', 'url': LINKS['fb']}, {'text': '🧩 GOO Hub', 'url': LINKS['hub']}],
+    [{'text': '📢 قناة المراجعات', 'url': LINKS['channel']}, {'text': '🌐 الموقع', 'url': LINKS['site']}]]}
 HELP_TXT = ('📖 دليل تنزيل بوت\n\n'
             '🎬 التنزيل\n'
             '• ابعت أي رابط: تيك توك، إنستجرام، فيسبوك، إكس\n'
@@ -1502,13 +1516,11 @@ APP_KB = {'inline_keyboard': [
     [{'text': '📜 تنزيلاتي', 'callback_data': 'g|hist'}, {'text': '📊 إحصائياتي', 'callback_data': 'g|stats'}],
     [{'text': '🔗 روابطي', 'callback_data': 'g|links'}],
     [{'text': '🔗 ربط التطبيق', 'callback_data': 'g|link'}, {'text': '❓ مساعدة', 'callback_data': 'g|help'}],
-    [{'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}, {'text': '👤 المطوّر', 'callback_data': 'g|dev'}]]}
+    [{'text': '🧩 GOO Hub', 'url': LINKS['hub']}, {'text': '👤 المصري Goo', 'callback_data': 'g|dev'}]]}
 DEV_TXT = '👤 المطوّر\n\nالمصري Goo\nالمطوّر وصاحب المشروع\n\nمطوّر مصري بيحب التكنولوجيا والذكاء الاصطناعي، وصاحب مشروع «تنزيل». شغله كله على تطبيقات بسيطة وقوية تسهّل حياة الناس، وتجمع بين فكرة جديدة وسهولة في الاستخدام.\n\nصلِّ على النبي يا صاحبي 💚'
-DEV_KB = {'inline_keyboard': [[{'text': '💬 واتساب', 'url': 'https://wa.me/201144864084'}, {'text': '✈️ تليجرام', 'url': 'https://t.me/Gx_o5'}],
-                             [{'text': '📢 قناة التليجرام', 'url': 'https://t.me/AzharGoo2027'},
-                              {'text': '📘 فيسبوك', 'url': 'https://www.facebook.com/profile.php?id=61597513671526'}]]}
+DEV_KB = LINKS_KB
 START_TXT = ('ابعتلي أي رابط فيديو وأنا أجيبهولك 🎬\n\n🎵 تيك توك  ·  📸 إنستجرام  ·  📘 فيسبوك  ·  X إكس\n'
-             '▶️ يوتيوب: بضغطة واحدة يفتح في التطبيق\n\nوالباقي من الأزرار اللي تحت 👇\n\n🌐 الموقع: eslamahmedyosef12-cyber.github.io/Gooo/site\nالمطوّر: المصري Goo · /dev\n\n⚙️ /settings للجودة واللغة · ⭐️ /saved محفوظاتك · 📊 /mystats إحصائياتك')
+             '▶️ يوتيوب: بضغطة واحدة يفتح في التطبيق\n\nوالباقي من الأزرار اللي تحت 👇\n\n👤 المصري Goo · /dev أو /links\n\n⚙️ /settings للجودة واللغة · ⭐️ /saved محفوظاتك · 📊 /mystats إحصائياتك')
 
 
 def send_to_app(chat, jid):
@@ -1768,6 +1780,53 @@ def near_command(text):
     return None
 
 
+UPD_POOL = ThreadPoolExecutor(max_workers=32)
+UPD_LOCK = {}
+UPD_OPEN = {'n': 0}
+MAX_OPEN_UPDATES = 800
+
+
+def _chat_lock(c):
+    lk = UPD_LOCK.get(c)
+    if lk is None:
+        lk = UPD_LOCK[c] = threading.Lock()
+        if len(UPD_LOCK) > 5000:
+            for k in list(UPD_LOCK)[:1000]:
+                if k != c:
+                    UPD_LOCK.pop(k, None)
+    return lk
+
+
+def submit_update(u):
+    """Run one Telegram update on a worker so a slow reply never blocks the polling loop."""
+    if UPD_OPEN['n'] >= MAX_OPEN_UPDATES:
+        return
+    UPD_OPEN['n'] += 1
+
+    def run():
+        c = ((u.get('message') or {}).get('chat') or {}).get('id') or \
+            (((u.get('callback_query') or {}).get('message') or {}).get('chat') or {}).get('id')
+        lk = _chat_lock(c) if c else None
+        ok = False
+        try:
+            if lk is not None:
+                ok = lk.acquire(timeout=10)
+            handle(u)
+        except Exception as e:
+            log('handle error', type(e).__name__)
+        finally:
+            if lk is not None and ok:
+                try:
+                    lk.release()
+                except Exception:
+                    pass
+            UPD_OPEN['n'] -= 1
+    try:
+        UPD_POOL.submit(run)
+    except Exception:
+        UPD_OPEN['n'] -= 1
+
+
 def handle(u):
     k = 'cb' if 'callback_query' in u else 'msg'
     c = ((u.get('message') or {}).get('chat') or {}).get('id') or ((u.get('callback_query') or {}).get('message') or {}).get('chat', {}).get('id')
@@ -1775,8 +1834,17 @@ def handle(u):
     log('update', k, 'chat', c, 'cmd', t.split()[0][:12] if t.startswith('/') else ('url' if URL_RE.search(t) else 'text'))
     if 'callback_query' in u:
         q = u['callback_query']
+        if not isinstance(q.get('id'), str) or not isinstance(q.get('message'), dict):
+            return
+        data = q.get('data') or ''
+        if not isinstance(data, str) or len(data) > 64 or '|' not in data and data not in ('n|skip',):
+            try:
+                api('answerCallbackQuery', {'callback_query_id': q['id'], 'text': 'زر غير معروف'})
+            except Exception:
+                pass
+            return
         api('answerCallbackQuery', {'callback_query_id': q['id']})
-        parts = (q.get('data') or '').split('|')
+        parts = data.split('|')
         if len(parts) == 2 and parts[0] == 'n' and parts[1] == 'skip':
             cid = q['message']['chat']['id']
             PENDING.discard(cid)
@@ -1912,8 +1980,15 @@ def handle(u):
             safe_submit(run_job, m['chat']['id'], m['message_id'], parts[1], parts[2])
         return
     m = u.get('message') or {}
+    if not isinstance(m, dict):
+        return
     chat = (m.get('chat') or {}).get('id')
-    text = re.sub(r'^(/\w+)@\w+', r'\1', m.get('text') or '')
+    if not isinstance(chat, int):
+        return
+    raw = m.get('text')
+    if raw is not None and (not isinstance(raw, str) or len(raw) > 4096):
+        return
+    text = re.sub(r'^(/\w+)@\w+', r'\1', raw or '')
     if not chat:
         return
     group = (m.get('chat') or {}).get('type') in ('group', 'supergroup', 'channel')
@@ -1958,7 +2033,7 @@ def handle(u):
             send(chat, HELP_TXT, {'inline_keyboard': [
                 [{'text': '⚙️ إعداداتي', 'callback_data': 'g|help'}, {'text': '📜 تنزيلاتي', 'callback_data': 'g|hist'}],
                 [{'text': '📊 إحصائياتي', 'callback_data': 'g|stats'}, {'text': '📥 حمّل التطبيق', 'callback_data': 'g|app'}],
-                [{'text': '👤 المطوّر', 'callback_data': 'g|dev'}, {'text': '🌐 الموقع', 'url': 'https://eslamahmedyosef12-cyber.github.io/Gooo/site/'}]]})
+                [{'text': '👤 المصري Goo', 'callback_data': 'g|dev'}, {'text': '🧩 GOO Hub', 'url': LINKS['hub']}]]})
         elif group:
             send(chat, 'صلِّ على النبي 💚\n\n' + START_TXT, APP_KB)
         elif u and u.get('name'):
@@ -2515,10 +2590,7 @@ def main():
             off = u['update_id'] + 1
             if STANDBY and (u.get('message') or {}).get('date', 1e12) < since:
                 continue      # already answered by the primary before it went down
-            try:
-                handle(u)
-            except Exception as e:
-                log('handle error', type(e).__name__)
+            submit_update(u)
 
 
 if __name__ == '__main__':
