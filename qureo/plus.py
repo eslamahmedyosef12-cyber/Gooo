@@ -3042,6 +3042,89 @@ def compare_text(uid):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ تصدير تقدم الطالب
+def student_export_bytes(uid) -> bytes:
+    """ملف JSON فيه كل تقدم الطالب — بياخده معاه أو يبعته لأهله."""
+    uid = int(uid)
+    st = dict(db.get_student(uid) or {})
+    reg = dict(db.get_registration(uid) or {})
+    xp = db.xp_of(uid)
+    seen = db.lessons_seen_all(uid) or {}
+    payload = {
+        "exported_at": now().isoformat(timespec="seconds"),
+        "name": reg.get("name") or st.get("full_name") or "",
+        "grade": reg.get("grade") or "",
+        "xp": xp,
+        "rank": rank_of(xp)[0],
+        "level": reached_level(uid),
+        "streak": int(st.get("streak") or 0),
+        "best_streak": int(st.get("best_streak") or 0),
+        "lessons_by_level": {str(k): int(v) for k, v in seen.items()},
+        "lessons_total": sum(int(v or 0) for v in seen.values()),
+        "week": week_stats(uid),
+        "focus": focus_stats(uid),
+        "badges": [b["code"] for b in badges_progress(uid) if b["got"]],
+        "certs": [{"kind": r["kind"], "ref": r["ref"], "code": r["code"]} for r in cert_list(uid)],
+        "due_cards": srs_count(uid),
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8")
+
+
+# ------------------------------------------------------------------ تقرير لولي الأمر
+def parent_report_text(uid) -> str:
+    """تقرير قصير الطالب يبعته لأهله — كله من بياناته الحقيقية."""
+    uid = int(uid)
+    st = dict(db.get_student(uid) or {})
+    reg = dict(db.get_registration(uid) or {})
+    name = reg.get("name") or st.get("full_name") or "الطالب"
+    xp = db.xp_of(uid)
+    seen = db.lessons_seen_all(uid) or {}
+    done = sum(int(v or 0) for v in seen.values())
+    rem = len(remaining_lessons(uid))
+    wk = week_stats(uid)
+    acc = int(round(100.0 * wk["correct"] / wk["answers"])) if wk["answers"] else 0
+    fs = focus_stats(uid)
+    lines = [
+        "👨‍👩‍👦 <b>تقرير لولي الأمر</b>",
+        "",
+        "الطالب: <b>%s</b>" % esc(name),
+        "المستوى الحالي: <b>%d</b> · الرتبة: <b>%s</b>" % (reached_level(uid), rank_of(xp)[0]),
+        "الدروس اللي خلّصها: <b>%d</b> · فاضل: <b>%d</b>" % (done, rem),
+        "",
+        "<b>آخر ٧ أيام:</b>",
+        "• دروس جديدة: <b>%d</b>" % wk["lessons"],
+        "• نقاط: <b>%d</b> · أيام تحدي: <b>%d/7</b>" % (wk["xp"], wk["daily_days"]),
+        "• إجابات: <b>%d</b> · دقة: <b>%d%%</b>" % (wk["answers"], acc),
+        "• دقايق مذاكرة بالتركيز: <b>%d</b>" % fs["week"],
+        "• السلسلة: <b>%d</b> يوم (أفضل %d)" % (wk["streak"], wk["best_streak"]),
+        "",
+    ]
+    if rem and wk["lessons"] == 0:
+        lines.append("💡 الخطة: يبدأ بدرس واحد النهارده — تحدي اليوم بياخد دقيقتين.")
+    elif acc and acc < 60:
+        lines.append("💡 الخطة: يبدأ ببطاقات المراجعة قبل الأسئلة الجديدة، دقته هتطلع.")
+    elif rem:
+        lines.append("💡 الخطة: يكمل درس كل يوم — فاضل %d درس بس." % rem)
+    else:
+        lines.append("💡 الخطة: خلّص المنهج — يراجع ببطاقات المراجعة وامتحان محاكاة.")
+    lines.append("")
+    lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
+    return "\n".join(lines)
+
+
+def parent_report_kb(uid):
+    share = "https://t.me/share/url?url=%s&text=%s" % (
+        "https://t.me/goo_qureo_bot",
+        html.escape("تقرير تقدمي في بوت QUREO"),
+    )
+    return InlineKeyboardMarkup(
+        [[InlineKeyboardButton("📤 ابعته لولي أمرك", url=share)],
+         [InlineKeyboardButton("📈 تقرير الأسبوع", callback_data="px:week"),
+          InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3099,6 +3182,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("👨‍👩‍👦 تقرير لولي الأمر", callback_data="px:parent"),
+         InlineKeyboardButton("📤 صدّر تقدمي", callback_data="px:export")],
         [InlineKeyboardButton("⚖️ مقارنة الأسبوع", callback_data="px:compare"),
          InlineKeyboardButton("⏰ تذكيري", callback_data="px:remind")],
         [InlineKeyboardButton("🗓️ خطة الأسبوع", callback_data="px:weekplan"),
@@ -3225,6 +3310,21 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:parent":
+            text, kb = parent_report_text(u.id), parent_report_kb(u.id)
+        elif key == "px:export":
+            import io as _io
+
+            data = student_export_bytes(u.id)
+            try:
+                await context.bot.send_document(
+                    chat_id=u.id, document=_io.BytesIO(data),
+                    filename="qureo-progress.json",
+                    caption="📤 ملف تقدمك كامل — احتفظ بيه",
+                )
+                text, kb = "📤 الملف وصل فوق 👆", _home_kb()
+            except TelegramError:
+                text, kb = "التصدير اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
         elif key == "px:compare":
             text, kb = compare_text(u.id), _home_kb()
         elif key == "px:remind":
@@ -3570,6 +3670,29 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_parent(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(parent_report_text(uid), reply_markup=parent_report_kb(uid))
+
+
+async def cmd_myexport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    import io as _io
+
+    uid = update.effective_user.id
+    try:
+        await update.message.reply_document(
+            document=_io.BytesIO(student_export_bytes(uid)),
+            filename="qureo-progress.json",
+            caption="📤 ملف تقدمك كامل",
+        )
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.")
+
+
 async def cmd_compare(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -3713,6 +3836,8 @@ def command_handlers():
         CommandHandler("focus", cmd_focus),
         CommandHandler("weekplan", cmd_weekplan),
         CommandHandler("compare", cmd_compare),
+        CommandHandler("parent", cmd_parent),
+        CommandHandler("myexport", cmd_myexport),
         CommandHandler("remindme", cmd_remindme),
         CommandHandler("chart", cmd_chart),
         CommandHandler("badges", cmd_badges),
@@ -3896,5 +4021,7 @@ def help_lines() -> str:
         "/weekplan خطة الأسبوع بالأيام\n"
         "/chart تقدمك آخر ٧ أيام في صورة\n"
         "/compare الأسبوع ده مقابل اللي فات\n"
+        "/parent تقرير جاهز تبعته لأهلك\n"
+        "/myexport ملف JSON بكل تقدمك\n"
         "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"
     )

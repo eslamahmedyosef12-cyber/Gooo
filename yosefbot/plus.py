@@ -965,6 +965,11 @@ def subject_summary_text(sid, st=None):
     exams = [r for r in exam_rows(st) if r["k"] == sid]
     if exams:
         lines.append("⏳ الامتحان: %s (%s)" % (exams[0]["date"], _days_text(exams[0]["days"])))
+    quick = subject_notes(sid, st)
+    if quick:
+        lines.append("")
+        lines.append("📝 ملاحظات سريعة:")
+        lines.extend("• " + ln for ln in quick[-3:])
     if info["next"]:
         lines.append("")
         lines.append("الجاي:")
@@ -1626,6 +1631,100 @@ def archive_text(st=None):
     return "\n".join(lines).strip()
 
 
+
+# ------------------------------------------------------------------ تقويم الشهر
+MONTHS_AR = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو",
+             "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+DAY_LETTERS = ["ح", "ن", "ث", "ر", "خ", "ج", "س"]
+
+
+def month_calendar(st=None, when=None):
+    """تقويم الشهر الحالي: أيام فيه امتحان أو تذكير أو مذاكرة."""
+    st = st or load()
+    today_d = now_local().date()
+    when = when or today_d
+    first = when.replace(day=1)
+    days_in_month = ((first.replace(day=28) + dt.timedelta(days=4)).replace(day=1)
+                     - dt.timedelta(days=1)).day
+    exams = {}
+    for row in exam_rows(st):
+        try:
+            d = dt.date.fromisoformat(row["date"])
+        except (TypeError, ValueError):
+            continue
+        if d.year == first.year and d.month == first.month:
+            sec = section(row["k"]) or {}
+            exams.setdefault(d.day, []).append(sec.get("t") or row["n"])
+    done_days = set()
+    for k, v in (st.get("items") or {}).items():
+        if isinstance(v, dict) and v.get("done"):
+            raw = str(v["done"])[:10]
+            if raw[:7] == first.isoformat()[:7]:
+                try:
+                    done_days.add(int(raw[8:10]))
+                except ValueError:
+                    continue
+    return {
+        "year": first.year, "month": first.month, "days": days_in_month,
+        # التقويم بيبدأ بالسبت: Python بيعد من الاثنين (0)، فبنزح ٢
+        "start_weekday": (first.weekday() + 1) % 7, "exams": exams,
+        "done_days": done_days, "today": today_d.day if today_d.month == first.month else None,
+    }
+
+
+def calendar_text(st=None, when=None):
+    cal = month_calendar(st, when)
+    lines = ["🗓 <b>%s %d</b>" % (MONTHS_AR[cal["month"] - 1], cal["year"]), ""]
+    lines.append(" ".join(DAY_LETTERS))
+    row = ["  "] * cal["start_weekday"]
+    for day in range(1, cal["days"] + 1):
+        mark = "%2d" % day
+        if day in cal["exams"]:
+            mark = "%2d❗" % day
+        elif day in cal["done_days"]:
+            mark = "%2d✓" % day
+        row.append(mark)
+        if len(row) == 7:
+            lines.append(" ".join(row))
+            row = []
+    if row:
+        lines.append(" ".join(row))
+    lines.append("")
+    if cal["exams"]:
+        lines.append("<b>امتحانات الشهر:</b>")
+        for day in sorted(cal["exams"]):
+            lines.append("• %d — %s" % (day, "، ".join(cal["exams"][day])))
+    else:
+        lines.append("مفيش امتحانات متسجلة الشهر ده — سجّل: /exam fiqh 2027-01-05")
+    if cal["done_days"]:
+        lines.append("")
+        lines.append("✓ أيام ذاكرت فيها: <b>%d</b> يوم" % len(cal["done_days"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملاحظة سريعة على مادة
+def add_quick_note(sid, text, st=None):
+    st = st or load()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    body = (text or "").strip()[:500]
+    if not body:
+        return False, "اكتب الملاحظة: /note fiqh راجع الباب التاني"
+    key_sid = "%s::*" % sid
+    notes = st.setdefault("notes", {})
+    old = notes.get(key_sid) or ""
+    line = "[%s] %s" % (today()[5:], body)
+    notes[key_sid] = (old + "\n" + line).strip()
+    save(st)
+    return True, "📝 اتحفظت على %s" % ((section(sid) or {}).get("t") or sid)
+
+
+def subject_notes(sid, st=None):
+    st = st or load()
+    raw = (st.get("notes") or {}).get("%s::*" % sid) or ""
+    return [ln for ln in raw.split("\n") if ln.strip()]
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1643,6 +1742,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "🗓 تقويم الشهر", "callback_data": "p:cal"},
+         {"text": "📝 ملاحظة سريعة", "callback_data": "p:quicknote"}],
         [{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"},
          {"text": "🗂 أرشيفي", "callback_data": "p:archive"}],
         [{"text": "🎯 أهدافي", "callback_data": "p:targets"},
@@ -1716,6 +1817,15 @@ def handle_callback(data, sections=None):
         return review_text(st), {"inline_keyboard": kb}, None
     if head == "saved":
         return saved_text(st), _list_kb(saved_items(st)), None
+    if head == "cal":
+        return (calendar_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "quicknote":
+        subs = [s["k"] for s in SECTIONS][:8]
+        return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
+                % (subs[0] if subs else "fiqh", ", ".join(subs)),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "focuslog":
         return (focus_log_text(st), {"inline_keyboard": [[
             {"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
@@ -1916,6 +2026,15 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/cal", "/calendar"):
+        return (calendar_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/note", "/n"):
+        if len(args) < 2:
+            return ("اكتب: /note fiqh راجع الباب التاني", None, None)
+        ok, msg = add_quick_note(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[{"text": "📚 المادة", "callback_data": "p:subj:%s" % args[0]},
+                                           {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/focuslog", "/log"):
         return (focus_log_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)

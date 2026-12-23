@@ -144,6 +144,9 @@ def test_focus():
 
 def test_reminder():
     print("\n[6] التذكير")
+    st = plus.load()
+    st["remind"]["morning_on"] = False  # نقفل تذكير الصبح عشان نختبر المسائي
+    plus.save(st)
     recent = (plus.now_local() - dt.timedelta(minutes=5)).strftime("%H:%M")
     plus.set_reminder(on=True, at=recent)
     note = plus.reminder_due()
