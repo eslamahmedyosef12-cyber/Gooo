@@ -5120,6 +5120,125 @@ def family_weekly_targets():
         out.append(uid)
     return out
 
+
+# ------------------------------------------------------------------ دقتي مقابل مستواي
+def peer_accuracy(uid):
+    """دقتي مقابل متوسط دقة طلاب نفس المستوى."""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    lv = int(st.get("last_level") or 1)
+    rows = _all(
+        "SELECT q.user_id uid, COUNT(*) n, COALESCE(SUM(q.correct),0) c "
+        "FROM quiz_answers q JOIN students s ON s.user_id=q.user_id "
+        "WHERE s.last_level=? GROUP BY q.user_id", (lv,))
+    mine = {"n": 0, "c": 0, "acc": 0}
+    peers = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        c = int(r["c"] or 0)
+        acc = int(round(100.0 * c / n)) if n else 0
+        if int(r["uid"]) == uid:
+            mine = {"n": n, "c": c, "acc": acc}
+        elif n >= 3:
+            peers.append(acc)
+    avg = int(round(sum(peers) / len(peers))) if peers else 0
+    better = sum(1 for a in peers if a > mine["acc"])
+    return {"level": lv, "mine": mine, "avg": avg, "peers": len(peers),
+            "better": better, "gap": mine["acc"] - avg}
+
+
+def peer_accuracy_text(uid):
+    d = peer_accuracy(uid)
+    lines = ["📊 <b>دقتي مقابل مستواي</b>", ""]
+    lines.append("إنت في المستوى <b>%d</b>." % d["level"])
+    lines.append("")
+    if not d["mine"]["n"]:
+        lines.append("لسه ما جاوبتش أسئلة — جاوب شوية وأنا أقارنك بزمايلك.")
+        return "\n".join(lines), InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily")],
+             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    lines.append("دقتك: <b>%d%%</b> (%d سؤال)." % (d["mine"]["acc"], d["mine"]["n"]))
+    if d["peers"] < 1:
+        lines.append("مفيش زمايل في مستواك جاوبوا كفاية للمقارنة لسه.")
+    else:
+        lines.append("متوسط مستواك: <b>%d%%</b> (%d زميل)." % (d["avg"], d["peers"]))
+        lines.append("")
+        if d["gap"] > 0:
+            lines.append("✅ إنت أعلى من متوسط مستواك بـ<b>%d نقطة</b>." % d["gap"])
+        elif d["gap"] < 0:
+            lines.append("🎯 محتاج <b>%d نقطة</b> توصل لمتوسط مستواك." % abs(d["gap"]))
+        else:
+            lines.append("👌 إنت على متوسط مستواك بالظبط.")
+        if d["better"]:
+            lines.append("فيه <b>%d</b> زميل أعلى منك في الدقة — كمّل." % d["better"])
+        else:
+            lines.append("🥇 أعلى دقة في مستواك.")
+    rows = [[InlineKeyboardButton("📝 درّبني على أخطائي", callback_data="px:drill"),
+             InlineKeyboardButton("📊 دقتي كصورة", callback_data="px:lvlchart")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ خطة أسبوعية شخصية
+def personal_plan(uid):
+    """خطة ٧ أيام من بياناتك: مستحق مراجعة، أضعف مستوى، والدروس الجاية."""
+    uid = int(uid)
+    due = srs_count(uid)
+    weak = weak_levels(uid, 2)
+    rem = remaining_lessons(uid)
+    mistakes = mistakes_count(uid)
+    days = []
+    # يوم ١: المراجعة المستحقة
+    if due:
+        days.append(("راجع %d بطاقة مستحقة" % min(due, 20),
+                     "🃏 البطاقات اللي فات ميعادها", "px:srs"))
+    elif mistakes:
+        days.append(("درّب على %d سؤال غلط" % min(mistakes, 10),
+                     "📝 من كراسة أخطائك", "px:drill"))
+    else:
+        days.append(("تحدي اليوم", "🎯 ٥ أسئلة سريعة", "px:daily"))
+    # يوم ٢: أضعف مستوى
+    if weak:
+        lv, wrong = weak[0]
+        days.append(("تدريب مركّز على مستوى %d" % lv,
+                     "%d غلطة هناك" % wrong, "px:drill"))
+    else:
+        days.append(("تحدي اليوم التاني", "🎯 ٥ أسئلة تثبّت اللي فات", "px:daily"))
+    # يوم ٣-٤: درسين من الجاي
+    for i, (lv, lesson, title) in enumerate(rem[:2]):
+        days.append(("الدرس %d — م%d" % (lesson, lv), clip(title, 44), "lv:%d" % lv))
+    if len(rem) < 2:
+        days.append(("امتحان محاكاة", "⏱ جرّب نفسك", "px:mock"))
+    # يوم ٥: تحدي سرعة
+    days.append(("تحدي سرعة", "⏱ ٨ أسئلة في ٣ دقايق", "px:speed"))
+    # يوم ٦: مراجعة أخطاء أو تحدي
+    days.append(("امتحان محاكاة", "⏱ جرّب نفسك", "px:mock"))
+    # يوم ٧: راحة/مراجعة
+    days.append(("راجع أرقامك", "📊 شوف تقدمك وحدد هدف الأسبوع", "px:wgoal"))
+    out = []
+    base = today()
+    for i, (task, note, cb) in enumerate(days[:7]):
+        out.append((base + dt.timedelta(days=i), task, note, cb))
+    return out
+
+
+def personal_plan_text(uid):
+    plan = personal_plan(uid)
+    lines = ["🗓 <b>خطتي الأسبوع الجاي</b>", ""]
+    lines.append("مبنية على بياناتك: مراجعاتك المستحقة، أضعف مستوى، والدروس الجاية.")
+    lines.append("")
+    names = ["النهارده", "بكرة", "بعد بكرة"]
+    for i, (day, task, note, cb) in enumerate(plan):
+        label = names[i] if i < len(names) else WEEKDAYS_AR[day.weekday()]
+        lines.append("<b>%s</b> — %s" % (label, esc(task)))
+        if note:
+            lines.append("   <i>%s</i>" % esc(note))
+    rows = [[InlineKeyboardButton("💡 هبدأ بإيه دلوقتي؟", callback_data="px:next")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    if plan:
+        rows.insert(0, [InlineKeyboardButton("▶️ ابدأ مهمة النهارده", callback_data=plan[0][3])])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -5182,6 +5301,8 @@ def _home_rows_build(uid=0) -> list:
         [InlineKeyboardButton("📕 كراسة أخطائي%s" % ((" (%d)" % mistakes_count(uid)) if mistakes_count(uid) else ""),
                               callback_data="px:mistakes"),
          InlineKeyboardButton("🕐 أحسن وقت ليّا", callback_data="px:besthour")],
+        [InlineKeyboardButton("🗓 خطتي الأسبوع", callback_data="px:myplan"),
+         InlineKeyboardButton("📊 دقتي مقابل مستواي", callback_data="px:peeracc")],
         [InlineKeyboardButton("⏱ تحدي السرعة", callback_data="px:speed"),
          InlineKeyboardButton("👨‍👩‍👦 ورقة الأهل", callback_data="px:family")],
         [InlineKeyboardButton("🎯 هدفي الأسبوع%s" % ((" · %d%%" % min(100, int(round(100.0 * week_xp(uid) / week_goal(uid)))))
@@ -5507,6 +5628,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
                 text, kb = levels_chart_text(u.id), _home_kb()
+        elif key == "px:myplan":
+            text, kb = personal_plan_text(u.id)
+        elif key == "px:peeracc":
+            text, kb = peer_accuracy_text(u.id)
         elif key == "px:speed":
             text, kb = speed_start(u.id)
         elif key.startswith("px:sp:"):
@@ -5890,6 +6015,20 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_myplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = personal_plan_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_peeracc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = peer_accuracy_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -6267,6 +6406,8 @@ def command_handlers():
         CommandHandler("drill", cmd_drill),
         CommandHandler("lvlchart", cmd_lvlchart),
         CommandHandler("speed", cmd_speed),
+        CommandHandler("myplan", cmd_myplan),
+        CommandHandler("peeracc", cmd_peeracc),
         CommandHandler("family", cmd_family),
         CommandHandler("levelrank", cmd_lvlrank),
         CommandHandler("weekgoal", cmd_weekgoal),

@@ -517,13 +517,15 @@ def mark_reviewed(sid, title):
 FOCUS_PRESETS = [15, 25, 45, 60, 90]
 
 
-def focus_start(minutes):
+def focus_start(minutes, sid=None, title=None):
     st = load()
     minutes = max(5, min(120, int(minutes or 25)))
     st["focus"] = {
         "started": int(time.time()),
         "ends": int(time.time()) + minutes * 60,
         "minutes": minutes,
+        "sid": sid or "",
+        "title": (title or "")[:120],
     }
     save(st)
     return st["focus"]
@@ -567,7 +569,11 @@ def focus_finish():
     if not isinstance(log, list):
         log = []
         st["sessions_log"] = log
-    log.append({"ts": now_local().isoformat(timespec="minutes"), "min": int(minutes)})
+    entry = {"ts": now_local().isoformat(timespec="minutes"), "min": int(minutes)}
+    if f.get("title"):
+        entry["item"] = f.get("title")
+        entry["sid"] = f.get("sid") or ""
+    log.append(entry)
     del log[:-SESSION_MAX]
     st["focus"] = None
     touch(st)
@@ -657,6 +663,7 @@ def reminder_due(now=None):
         st["last_morning"] = today()
         save(st)
         items = plan_items(2, st)
+        over = overdue_items(st)
         lines = ["☀️ صباح الخير — خطة سريعة لليوم:", ""]
         last = st.get("last_active") or ""
         if last and last < today():
@@ -670,6 +677,10 @@ def reminder_due(now=None):
                 lines.append("• %s — %s" % ((s or {}).get("n") or sid, title))
         else:
             lines.append("كل الملفات خلصت — يوم مراجعة خفيف.")
+        if over:
+            lines.append("")
+            lines.append("⏳ عندك <b>%d</b> ملف فات من خطتك — أقدمهم: %s"
+                         % (len(over), _clip(over[0][2], 34)))
         exams = exam_rows(st)
         if exams:
             near = exams[0]
@@ -2547,7 +2558,9 @@ def sessions_text(st=None):
         when = ts[11:16] if len(ts) >= 16 else ts
         day = ts[:10]
         label = "النهارده" if day == today() else day[5:]
-        lines.append("• %s %s — <b>%d دقيقة</b>" % (label, when, int(r.get("min") or 0)))
+        item = str(r.get("item") or "")
+        suffix = (" — " + _clip(item, 28)) if item else ""
+        lines.append("• %s %s — <b>%d دقيقة</b>%s" % (label, when, int(r.get("min") or 0), suffix))
     if len(rows) > 10:
         lines.append("<i>و%d جلسة قبل كده.</i>" % (len(rows) - 10))
     lines.append("")
@@ -2963,6 +2976,28 @@ def weekly_due(now=None):
     save(st)
     return weekly_report_text(st)
 
+
+# ------------------------------------------------------------------ جلسة تركيز على ملف
+def item_focus_text(sid, index, st=None):
+    """شاشة بدء جلسة تركيز مربوطة بملف معين."""
+    st = st or load()
+    item = find_item(sid, index)
+    if not item:
+        return "الملف مش موجود.", {"inline_keyboard": [
+            [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}
+    sec = section(sid) or {}
+    title = item.get("t") or "ملف"
+    minutes = avg_session_minutes(st)
+    lines = ["⏱ <b>تركيز على ملف</b>", ""]
+    lines.append("📚 %s — %s" % (sec.get("n") or sid, title))
+    lines.append("")
+    lines.append("اختار مدة الجلسة، وأول ما تخلص هتتسجل في سجل الجلسات باسم الملف ده.")
+    rows = [[{"text": "▶️ %d دقيقة" % minutes, "callback_data": "p:fstart:%s:%d:%d" % (sid, index, minutes)},
+             {"text": "▶️ ٢٥ دقيقة", "callback_data": "p:fstart:%s:%d:25" % (sid, index)}],
+            [{"text": "▶️ ٤٥ دقيقة", "callback_data": "p:fstart:%s:%d:45" % (sid, index)},
+             {"text": "🔙 رجوع", "callback_data": "p:item:%s:%d" % (sid, index)}]]
+    return "\n".join(lines), {"inline_keyboard": rows}
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -3025,6 +3060,7 @@ def item_rows(sid, index, item, st=None):
             "undo" if done else "done", sid, index)},
         {"text": "⭐ متحفظ" if rec.get("saved") else "⭐ احفظ", "callback_data": "p:save:%s:%s" % (sid, index)},
     ])
+    rows.append([{"text": "⏱ تركيز على الملف", "callback_data": "p:fitem:%s:%s" % (sid, index)}])
     rows.append([{"text": "📝 ملاحظة", "callback_data": "p:note:%s:%s" % (sid, index)},
                  {"text": ("🔥 صعب ✓" if rec.get("hard") else "🔥 صعب"),
                   "callback_data": "p:hard:%s:%s" % (sid, index)}])
@@ -3127,6 +3163,32 @@ def handle_callback(data, sections=None):
     if head == "sessions":
         text, kb = sessions_text(st)
         return (text, kb, None)
+    if head == "fitem":
+        sid = parts[2] if len(parts) > 2 else ""
+        try:
+            idx = int(parts[3])
+        except (IndexError, ValueError):
+            idx = -1
+        text, kb = item_focus_text(sid, idx, st)
+        return (text, kb, None)
+    if head == "fstart":
+        sid = parts[2] if len(parts) > 2 else ""
+        try:
+            idx = int(parts[3])
+            minutes = int(parts[4]) if len(parts) > 4 else 25
+        except (IndexError, ValueError):
+            idx, minutes = -1, 25
+        item = find_item(sid, idx)
+        if not item:
+            return ("الملف مش موجود.", {"inline_keyboard": [
+                [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}, None)
+        focus_start(minutes, sid, item.get("t") or "ملف")
+        text = ("⏱ جلسة <b>%d دقيقة</b> بدأت على «%s»." % (minutes, _clip(item.get("t") or "", 40))
+                + chr(10) + chr(10) + "سيب الموبايل وركّز في الملف ده بس.")
+        return (text, {"inline_keyboard": [
+            [{"text": "🏁 خلصت", "callback_data": "p:focus:done"},
+             {"text": "❌ إلغاء", "callback_data": "p:focus:cancel"}],
+            [{"text": "🏠 الرئيسية", "callback_data": "home"}]]}, None)
     if head == "hardrev":
         text, kb = hard_review_text(st)
         return (text, kb, None)
