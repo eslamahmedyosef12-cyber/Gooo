@@ -99,7 +99,8 @@ def rank_of(xp: int):
 
 
 def is_owner(uid: int) -> bool:
-    return not OWNER_IDS or int(uid) in OWNER_IDS
+    """مقفولة على الفشل: لو ADMIN_IDS مش متظبط، مفيش حد أدمن (ولا المالك)."""
+    return bool(OWNER_IDS) and int(uid) in OWNER_IDS
 
 
 def registered(uid: int) -> bool:

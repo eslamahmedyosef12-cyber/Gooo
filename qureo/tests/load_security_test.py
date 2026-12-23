@@ -138,6 +138,23 @@ async def main():
     plus.mystats_text = real
     check("خطأ جوّه الزر بيتعالج", SEEN.get(5000, "") and "مشكلة" in SEEN[5000], SEEN.get(5000))
 
+    # ٥ج) الإدارة مقفولة على الفشل (ADMIN_IDS فاضي = مفيش أدمن)
+    real_owners = plus.OWNER_IDS
+    plus.OWNER_IDS = set()
+    check("ADMIN_IDS فاضي = مفيش أدمن", plus.is_owner(777) is False)
+    plus.OWNER_IDS = real_owners
+    check("المالك معروف", plus.is_owner(777) is True)
+    check("غير المالك مرفوض", plus.is_owner(424242) is False)
+    src_bot = open(ROOT / "bot.py", encoding="utf-8").read()
+    check("أوامر المشرف fail-closed",
+          src_bot.count("if not ADMIN_IDS or uid not in ADMIN_IDS:") == 2,
+          src_bot.count("if not ADMIN_IDS or uid not in ADMIN_IDS:"))
+    wf = open(ROOT.parent / ".github" / "workflows" / "qureo.yml", encoding="utf-8").read()
+    check("ADMIN_IDS متظبط في الوركفلو", "ADMIN_IDS: ${{ secrets.ADMIN_IDS }}" in wf)
+    check("التوكن مش في رابط الكلون", "x-access-token" not in wf)
+    wf2 = open(ROOT.parent / ".github" / "workflows" / "yosef-private.yml", encoding="utf-8").read()
+    check("البوت الخاص كمان بلا توكن في الرابط", "x-access-token" not in wf2)
+
     # ٦) كل الأزرار الجديدة موجودة في الرئيسية
     datas = [b.callback_data for r in plus.home_rows(1) for b in r]
     for key in ("px:focus", "px:badges", "px:links"):

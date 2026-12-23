@@ -771,7 +771,7 @@ async def cmd_profile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """لوحة المشرف: أرقام الكورس والطلاب وأصعب الأسئلة."""
     uid = update.effective_user.id
-    if ADMIN_IDS and uid not in ADMIN_IDS:
+    if not ADMIN_IDS or uid not in ADMIN_IDS:
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     s = db.site_stats()
@@ -803,7 +803,7 @@ async def cmd_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_export(update: Update, context: ContextTypes.DEFAULT_TYPE):
     """للمشرف فقط: تصدير المسجلين CSV."""
     uid = update.effective_user.id
-    if ADMIN_IDS and uid not in ADMIN_IDS:
+    if not ADMIN_IDS or uid not in ADMIN_IDS:
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     rows = db.list_registrations()

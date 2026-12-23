@@ -21,12 +21,18 @@ jobs:
           if [ -z "$TOKEN" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; echo "no token yet, skipping"; else echo "skip=0" >> "$GITHUB_OUTPUT"; fi
       - name: clone data
         if: steps.guard.outputs.skip == '0'
-        env:
-          DATA_TOKEN: ${{ secrets.AZHAR_DATA_TOKEN }}
+        uses: actions/checkout@v4
+        with:
+          repository: eslamahmedyosef12-cyber/azhar2027-data
+          token: ${{ secrets.AZHAR_DATA_TOKEN }}
+          path: data
+          fetch-depth: 1
+      - name: link data
+        if: steps.guard.outputs.skip == '0'
         run: |
           set -u
           rm -rf /tmp/data
-          git clone --quiet --depth 1 "https://x-access-token:$DATA_TOKEN@github.com/eslamahmedyosef12-cyber/azhar2027-data.git" /tmp/data
+          ln -s "$GITHUB_WORKSPACE/data" /tmp/data
           cd /tmp/data
           git config user.name "yosef-bot"
           git config user.email "yosef-bot@users.noreply.github.com"

@@ -23,17 +23,24 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: clone data
+        uses: actions/checkout@v4
+        with:
+          repository: eslamahmedyosef12-cyber/qureo-data
+          token: ${{ secrets.QUREO_DATA_TOKEN }}
+          path: data-repo
+          fetch-depth: 1
       - name: prepare
-        env:
-          DATA_TOKEN: ${{ secrets.QUREO_DATA_TOKEN }}
         run: |
           python3 -m pip install --quiet -r qureo/requirements.txt
-          git clone --quiet --depth 1 "https://x-access-token:$DATA_TOKEN@github.com/eslamahmedyosef12-cyber/qureo-data.git" /tmp/data-repo
+          rm -rf /tmp/data-repo
+          ln -s "$GITHUB_WORKSPACE/data-repo" /tmp/data-repo
           if [ -f /tmp/data-repo/live.db ]; then cp /tmp/data-repo/live.db /tmp/live.db; fi
           ls -l /tmp/live.db || echo "fresh db"
       - name: run bot
         env:
           QUREO_TOKEN: ${{ secrets.QUREO_TOKEN }}
+          ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
           DB_PATH: /tmp/live.db
           DATA_REPO: /tmp/data-repo
         run: |
@@ -42,7 +49,8 @@ jobs:
           cd qureo
           end=$((SECONDS+${{ inputs.run_seconds || 18000 }}))
           while [ $SECONDS -lt $end ]; do
-            DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" timeout 3600 python3 bot.py || true
+            DB_PATH=/tmp/live.db BOT_TOKEN="$QUREO_TOKEN" ADMIN_IDS="$ADMIN_IDS" \
+              timeout 3600 python3 bot.py || true
             echo "bot exited, restarting in 15s"
             sleep 15
           done
