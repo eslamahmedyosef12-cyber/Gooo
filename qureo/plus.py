@@ -4387,6 +4387,8 @@ def mistakes_text(uid):
         kb_rows.append([InlineKeyboardButton(
             "📖 م%d · %s" % (int(r["level"]), clip(q.get("q", "سؤال"), 28)),
             callback_data="px:mis:%d:%d" % (int(r["level"]), int(r["qidx"])))])
+    kb_rows.append([InlineKeyboardButton("📝 درّبني على أخطائي", callback_data="px:drill"),
+                    InlineKeyboardButton("📊 ترتيبي في مستواي", callback_data="px:lvlrank")])
     kb_rows.append([InlineKeyboardButton("📄 نزّل الكراسة CSV", callback_data="px:miscsv")])
     kb_rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
     return "\n".join(lines), InlineKeyboardMarkup(kb_rows)
@@ -4622,6 +4624,176 @@ def week_goal_text(uid):
     return "\n".join(lines), InlineKeyboardMarkup(rows)
 
 
+
+# ------------------------------------------------------------------ تدريب على أخطائي
+DRILL_SIZE = 5
+
+
+def drill_meta_key(uid) -> str:
+    return "drill:%d" % int(uid)
+
+
+def drill_state(uid):
+    raw = meta_get(drill_meta_key(uid), "")
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(data, dict) or not data.get("q"):
+        return None
+    return data
+
+
+def drill_pick(uid, n=DRILL_SIZE):
+    """أهم أسئلة الغلط: الأكتر تكرارًا الأول."""
+    rows = mistake_rows(uid, n)
+    return [[int(r["level"]), int(r["qidx"])] for r in rows]
+
+
+def drill_question(data):
+    """السؤال الحالي: (level, qidx, سؤال) أو None لو خلص."""
+    idx = int(data.get("i") or 0)
+    qs = data.get("q") or []
+    if idx >= len(qs):
+        return None
+    lv, qi = int(qs[idx][0]), int(qs[idx][1])
+    q = q_of(lv, qi)
+    if not q:
+        return None
+    return lv, qi, q
+
+
+def drill_start(uid):
+    uid = int(uid)
+    picked = drill_pick(uid)
+    if not picked:
+        text = ("📝 <b>تدريب على أخطائي</b>" + chr(10) + chr(10)
+                + "مفيش أخطاء متسجلة عندك — يعني إما ما جاوبتش لسه، يا إما قفلت كل حاجة ✅")
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return text, kb
+    meta_set(drill_meta_key(uid), json.dumps({"q": picked, "i": 0, "ok": 0}))
+    note_event(uid, "drill_start", str(len(picked)))
+    return drill_render(uid)
+
+
+def drill_render(uid):
+    data = drill_state(uid)
+    if not data:
+        return ("مفيش تدريب شغال. اضغط «📝 درّبني على أخطائي».", _home_kb())
+    cur = drill_question(data)
+    if cur is None:
+        return drill_finish(uid)
+    lv, qi, q = cur
+    i = int(data.get("i") or 0)
+    total = len(data.get("q") or [])
+    lines = ["📝 <b>تدريب على أخطائي</b> — سؤال %d من %d" % (i + 1, total), ""]
+    lines.append("مستوى %d" % lv)
+    lines.append("")
+    lines.append(esc(clip(q.get("q", ""), 400)))
+    lines.append("")
+    rows = []
+    for k, opt in enumerate((q.get("options") or [])[:6]):
+        rows.append([InlineKeyboardButton(clip(opt, 55), callback_data="px:dr:%d" % k)])
+    rows.append([InlineKeyboardButton("❌ وقّف التدريب", callback_data="px:dr:stop")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+def drill_answer(uid, choice):
+    """يجاوب على سؤال التدريب الحالي ويرجّع (نص، كيبورد)."""
+    uid = int(uid)
+    data = drill_state(uid)
+    if not data:
+        return "مفيش تدريب شغال.", _home_kb()
+    cur = drill_question(data)
+    if cur is None:
+        return drill_finish(uid)
+    lv, qi, q = cur
+    try:
+        right = int(q.get("answer", 0))
+    except (TypeError, ValueError):
+        right = 0
+    ok = int(choice) == right
+    db.record_answer(uid, lv, qi, ok, q.get("q", ""))
+    if ok:
+        data["ok"] = int(data.get("ok") or 0) + 1
+    data["i"] = int(data.get("i") or 0) + 1
+    meta_set(drill_meta_key(uid), json.dumps(data))
+    note_event(uid, "drill_answer", "1" if ok else "0")
+    head = "✅ صح" if ok else "❌ غلط — الصح: %s" % clip(
+        (q.get("options") or [""])[right] if (q.get("options") or []) else "", 60)
+    body, kb = drill_render(uid)
+    if data["i"] >= len(data.get("q") or []):
+        return drill_finish(uid)
+    return head + chr(10) + chr(10) + body, kb
+
+
+def drill_finish(uid):
+    uid = int(uid)
+    data = drill_state(uid) or {}
+    total = len(data.get("q") or [])
+    ok = int(data.get("ok") or 0)
+    meta_set(drill_meta_key(uid), "")
+    xp = ok * 10
+    if xp:
+        award(uid, xp, "drill", "%d/%d" % (ok, total))
+    left = mistakes_count(uid)
+    lines = ["🏁 <b>خلصت التدريب</b>", ""]
+    if total:
+        pct = int(round(100.0 * ok / total))
+        lines.append("<code>%s</code> %d/%d صح" % (bar(pct), ok, total))
+    if xp:
+        lines.append("⚡ كسبت <b>%d XP</b>" % xp)
+    lines.append("")
+    if left:
+        lines.append("فاضل <b>%d</b> سؤال في كراسة الأخطاء." % left)
+    else:
+        lines.append("كراسة أخطائك فاضية — شغل نظيف ✅")
+    rows = [[InlineKeyboardButton("📕 كراسة الأخطاء", callback_data="px:mistakes"),
+             InlineKeyboardButton("🔁 درّبني تاني", callback_data="px:drill")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ ترتيبي في مستواي
+def level_rank(uid):
+    """ترتيبي بين طلاب نفس المستوى بالـXP + الفرق لللي فوقي."""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    lv = int(st.get("last_level") or 1)
+    rows = _all("SELECT user_id, xp FROM students WHERE last_level=? ORDER BY xp DESC", (lv,))
+    my_xp = int(st.get("xp") or 0)
+    better = [int(r["xp"] or 0) for r in rows if int(r["user_id"]) != uid and int(r["xp"] or 0) > my_xp]
+    total = len(rows)
+    rank = len(better) + 1
+    gap = (min(better) - my_xp + 1) if better else 0
+    return {"level": lv, "rank": rank, "total": total, "xp": my_xp, "gap": gap,
+            "top": int(rows[0]["xp"] or 0) if rows else my_xp}
+
+
+def level_rank_text(uid):
+    r = level_rank(uid)
+    lines = ["📊 <b>ترتيبي في مستواي</b>", ""]
+    lines.append("إنت في المستوى <b>%d</b>." % r["level"])
+    lines.append("عندك <b>%d XP</b>." % r["xp"])
+    lines.append("")
+    if r["total"] <= 1:
+        lines.append("إنت أول واحد في المستوى ده — كن قدوة 💪")
+    else:
+        lines.append("مكانك <b>#%d</b> من <b>%d</b> طالب في نفس المستوى." % (r["rank"], r["total"]))
+        if r["rank"] == 1:
+            lines.append("🥇 إنت الأول في مستواك!")
+        else:
+            lines.append("فاضل <b>%d XP</b> تسبق اللي قبلك." % max(1, r["gap"]))
+    lines.append("")
+    lines.append("<i>الترتيب بين طلاب نفس المستوى بس، بالـXP الحقيقي.</i>")
+    rows = [[InlineKeyboardButton("📊 مكاني في الفصل", callback_data="px:class"),
+             InlineKeyboardButton("📈 تقدمي", callback_data="px:mystats")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -4826,6 +4998,24 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:drill":
+            text, kb = drill_start(u.id)
+        elif key.startswith("px:dr:"):
+            sub = key.split(":")[2]
+            if sub == "stop":
+                data = drill_state(u.id) or {}
+                meta_set(drill_meta_key(u.id), "")
+                done_n = int(data.get("i") or 0)
+                text, kb = ("❌ وقفت التدريب بعد %d سؤال." % done_n,
+                            InlineKeyboardMarkup([[InlineKeyboardButton("📕 كراسة الأخطاء", callback_data="px:mistakes")],
+                                                  [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]))
+            else:
+                try:
+                    text, kb = drill_answer(u.id, int(sub))
+                except (TypeError, ValueError):
+                    text, kb = drill_render(u.id)
+        elif key == "px:lvlrank":
+            text, kb = level_rank_text(u.id)
         elif key == "px:classgoal":
             text, kb = class_challenge_text(u.id)
         elif key == "px:wgoal":
@@ -5320,6 +5510,20 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_drill(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = drill_start(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_lvlrank(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = level_rank_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_classgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -5642,6 +5846,8 @@ def command_handlers():
         CommandHandler("mistakes", cmd_mistakes),
         CommandHandler("mistake", cmd_mistakes),
         CommandHandler("classgoal", cmd_classgoal),
+        CommandHandler("drill", cmd_drill),
+        CommandHandler("levelrank", cmd_lvlrank),
         CommandHandler("weekgoal", cmd_weekgoal),
         CommandHandler("besthour", cmd_besthour),
         CommandHandler("besttime", cmd_besthour),

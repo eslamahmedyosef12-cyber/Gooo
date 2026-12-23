@@ -25,6 +25,9 @@ import bot  # noqa: E402
 import db  # noqa: E402
 import plus  # noqa: E402
 
+# الاختبار ده بيضغط أزرار كتير ورا بعض — حد الاستخدام بيتغطى في load_security_test
+plus.RATE_MAX = 100000
+
 FAILS = []
 SEEN = []
 UID = 777

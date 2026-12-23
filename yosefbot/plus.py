@@ -43,6 +43,8 @@ DEFAULT = {
     "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
     "focus_sessions": 0,  # عدد جلسات التركيز اللي خلصت
     "sessions_log": [],   # سجل الجلسات: [{"ts": iso, "min": n}]
+    "focus_goal": 0,      # هدف التركيز اليومي بالدقايق
+    "plan_assigned": {},  # "sid::title" -> أول يوم ظهر في الخطة
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
@@ -1793,6 +1795,7 @@ def focus_kb(st=None):
         rows.insert(0, [{"text": "✅ خلصت / إلغاء", "callback_data": "p:focus:done"}])
     rows.append([{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"},
                  {"text": "📋 سجل الجلسات", "callback_data": "p:sessions"}])
+    rows.append([{"text": "🎯 هدف التركيز", "callback_data": "p:fgoal"}])
     rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": rows}
 
@@ -2545,6 +2548,159 @@ def hard_text(st=None):
     return "\n".join(lines), {"inline_keyboard": kb}
 
 
+
+# ------------------------------------------------------------------ اللي فات من خطتي
+def assign_plan_days(st=None):
+    """يحفظ أول يوم ظهر فيه كل ملف في الخطة — عشان نعرف المتأخرات."""
+    st = st or load()
+    assigned = st.get("plan_assigned")
+    if not isinstance(assigned, dict):
+        assigned = {}
+        st["plan_assigned"] = assigned
+    changed = False
+    for sid, idx, item in all_items():
+        k = key(sid, item.get("t"))
+        rec = st["items"].get(k) or {}
+        if rec.get("done"):
+            continue
+        if k not in assigned:
+            assigned[k] = today()
+            changed = True
+    if changed:
+        save(st)
+    return assigned
+
+
+def overdue_items(st=None):
+    """ملفات كانت في خطتك في يوم فات ولسه ما خلصتش."""
+    st = st or load()
+    assigned = assign_plan_days(st)
+    out = []
+    for sid, idx, item in all_items():
+        k = key(sid, item.get("t"))
+        rec = st["items"].get(k) or {}
+        if rec.get("done"):
+            continue
+        day = str(assigned.get(k) or "")
+        if day and day < today():
+            out.append((sid, idx, item.get("t") or "ملف", day))
+    out.sort(key=lambda r: r[3])
+    return out
+
+
+def overdue_text(st=None):
+    st = st or load()
+    rows = overdue_items(st)
+    lines = ["⏳ <b>اللي فات من خطتي</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة متأخرة — إنت ماشي على الخطة ✅")
+        lines.append("أي ملف يظهر في خطتك ومخلصش في يومه، هتلاقيه هنا.")
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "📅 خطة الأسبوع", "callback_data": "p:weekplan"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    lines.append("عندك <b>%d</b> ملف كان في خطتك ولسه ما خلصش." % len(rows))
+    lines.append("")
+    for sid, idx, title, day in rows[:8]:
+        sec = section(sid) or {}
+        lines.append("• %s — %s <i>(من %s)</i>" % (sec.get("n") or sid, title, day[5:]))
+    if len(rows) > 8:
+        lines.append("<i>و%d كمان.</i>" % (len(rows) - 8))
+    lines.append("")
+    lines.append("ابدأ بالأقدم — دول اللي بيوقفوا الخطة.")
+    kb = [[{"text": "⏳ %s · %s" % ((section(sid) or {}).get("n") or sid, _clip(title, 26)),
+            "callback_data": "p:item:%s:%d" % (sid, idx)}] for sid, idx, title, day in rows[:5]]
+    kb.append([{"text": "⏱ خطة اليوم بالساعات", "callback_data": "p:hours"}])
+    kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": kb}
+
+
+# ------------------------------------------------------------------ هدف التركيز اليومي
+FOCUS_GOALS = [30, 60, 90, 120]
+
+
+def focus_goal(st=None) -> int:
+    st = st or load()
+    try:
+        return int(st.get("focus_goal") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_focus_goal(minutes, st=None):
+    st = st or load()
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        minutes = 0
+    st["focus_goal"] = max(0, min(480, minutes))
+    touch(st)
+    save(st)
+    return st["focus_goal"]
+
+
+def focus_minutes_today(st=None) -> int:
+    st = st or load()
+    return int((st.get("minutes_by_day") or {}).get(today()) or 0)
+
+
+def focus_goal_streak(st=None):
+    """أيام ورا بعض وصلت فيها هدف التركيز."""
+    st = st or load()
+    goal = focus_goal(st)
+    if goal <= 0:
+        return 0
+    by_day = st.get("minutes_by_day") or {}
+    day = now_local().date()
+    if int(by_day.get(day.isoformat()) or 0) < goal:
+        day = day - dt.timedelta(days=1)
+    streak = 0
+    while streak < 365:
+        if int(by_day.get(day.isoformat()) or 0) >= goal:
+            streak += 1
+            day = day - dt.timedelta(days=1)
+        else:
+            break
+    return streak
+
+
+def focus_goal_text(st=None):
+    st = st or load()
+    goal = focus_goal(st)
+    today_min = focus_minutes_today(st)
+    lines = ["🎯 <b>هدف التركيز اليومي</b>", ""]
+    if goal <= 0:
+        lines.append("مفيش هدف متظبط. اختار هدف وأنا أتابعه معاك يوم بيوم.")
+    else:
+        pct = min(100, int(round(100.0 * today_min / goal)))
+        lines.append("هدفك: <b>%d دقيقة</b> في اليوم." % goal)
+        lines.append("النهارده: <b>%d دقيقة</b>" % today_min)
+        lines.append("<code>%s</code> %d%%" % (bar(pct), pct))
+        left = max(0, goal - today_min)
+        if left == 0:
+            lines.append("✅ وصلت هدف النهارده — عاش 👏")
+        else:
+            lines.append("فاضل <b>%d دقيقة</b> — يعني جلسة %s." % (
+                left, "قصيرة" if left <= 25 else "طويلة"))
+        streak = focus_goal_streak(st)
+        if streak:
+            lines.append("🔥 سلسلة أيام الهدف: <b>%d يوم</b>" % streak)
+    rows = []
+    row = []
+    for n in FOCUS_GOALS:
+        row.append({"text": "🎯 %d د" % n, "callback_data": "p:fgoal:%d" % n})
+        if len(row) == 2:
+            rows.append(row)
+            row = []
+    if row:
+        rows.append(row)
+    if goal:
+        rows.append([{"text": "🔕 شيل الهدف", "callback_data": "p:fgoal:0"}])
+    rows.append([{"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+                 {"text": "📈 سجل التركيز", "callback_data": "p:focuslog"}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2568,6 +2724,8 @@ def menu_rows():
          {"text": "📊 تقرير الشهر", "callback_data": "p:month"}],
         [{"text": "📈 سجل الجلسات", "callback_data": "p:sessions"},
          {"text": "🔥 الملفات الصعبة", "callback_data": "p:hard"}],
+        [{"text": "⏳ اللي فات من خطتي", "callback_data": "p:overdue"},
+         {"text": "🎯 هدف التركيز", "callback_data": "p:fgoal"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
@@ -2663,6 +2821,18 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "overdue":
+        text, kb = overdue_text(st)
+        return (text, kb, None)
+    if head == "fgoal":
+        if len(parts) > 2:
+            try:
+                set_focus_goal(int(parts[2]))
+            except ValueError:
+                pass
+            st = load()
+        text, kb = focus_goal_text(st)
+        return (text, kb, None)
     if head == "sessions":
         text, kb = sessions_text(st)
         return (text, kb, None)
@@ -2964,6 +3134,12 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/overdue", "/متأخراتي"):
+        text, kb = overdue_text(st)
+        return (text, kb, None)
+    if cmd in ("/fgoal", "/هدف_التركيز"):
+        text, kb = focus_goal_text(st)
+        return (text, kb, None)
     if cmd in ("/sessions", "/جلساتي"):
         text, kb = sessions_text(st)
         return (text, kb, None)
