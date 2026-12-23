@@ -197,6 +197,14 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # نسخة احتياطية
+    payload = plus.backup_bytes()
+    check("النسخة الاحتياطية JSON", b"progress" in payload and b"notes" in payload, payload[:40])
+    DOCS.clear()
+    bot.handle_message(msg("/backup"))
+    check("أمر /backup بيبعت ملف", bool(DOCS), DOCS[:1])
+    check("الملف json", any(d[3] == "application/json" for d in DOCS), DOCS[:1])
+
     # نسبة المادة في القسم + تحذير الغياب في تذكير الصباح
     EDITED.clear()
     bot.show_section(OWNER, 9, "fiqh")

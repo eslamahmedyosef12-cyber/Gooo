@@ -7,7 +7,6 @@
 """
 import csv
 import datetime as dt
-import hashlib
 import io
 import json
 import os
@@ -986,6 +985,26 @@ def subject_summary_kb(sid, st=None):
     kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
 
+# ------------------------------------------------------------------ نسخة احتياطية
+def backup_bytes():
+    """ملف JSON فيه كل تقدمه (ملفات، ملاحظات، امتحانات، إعدادات)."""
+    st = load()
+    payload = {
+        "version": 1,
+        "exported_at": now_local().isoformat(timespec="seconds"),
+        "progress": st.get("items") or {},
+        "notes": st.get("notes") or {},
+        "exams": st.get("exams") or {},
+        "prefs": st.get("prefs") or {},
+        "xp": st.get("xp") or 0,
+        "streak": st.get("streak") or 0,
+        "best_streak": st.get("best_streak") or 0,
+        "minutes": st.get("minutes") or 0,
+        "minutes_by_day": st.get("minutes_by_day") or {},
+        "remind": st.get("remind") or {},
+    }
+    return json.dumps(payload, ensure_ascii=False, indent=1).encode("utf-8")
+
 # ------------------------------------------------------------------ إحصاء الأسبوع
 def week_stats(st=None):
     st = st or load()
@@ -1468,6 +1487,8 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/backup", "/save"):
+        return ("💾 نسخة احتياطية من كل تقدمك جاهزة.", None, "backup")
     if cmd in ("/subject", "/sub"):
         sid = args[0] if args else ""
         return subject_summary_text(sid, st), subject_summary_kb(sid, st), None

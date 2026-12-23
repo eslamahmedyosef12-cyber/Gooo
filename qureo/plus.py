@@ -282,6 +282,7 @@ def award(uid, xp, kind, data=""):
     )
     note_event(uid, "xp", f"{kind}:{xp}")
     after = before + xp
+    _HOME_CACHE.pop(int(uid), None)
     if rank_of(before)[0] != rank_of(after)[0]:
         note_event(uid, "rank_up", rank_of(after)[0])
     return xp
@@ -1232,6 +1233,49 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ أرقامي في رسالة
+def mystats_text(uid):
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    xp = int(st.get("xp") or 0)
+    rank, nxt = rank_of(xp)
+    seen = db.lessons_seen_all(uid)
+    total_lessons = sum(len(lv["lessons"]) for lv in C.index()["levels"])
+    lessons = sum(seen.values())
+    passed = 0
+    for lv in C.index()["levels"]:
+        _n, ok = db.quiz_summary(uid, lv["n"])
+        if lv["quiz_count"] and ok >= max(1, round(lv["quiz_count"] * 0.7)):
+            passed += 1
+    due = srs_count(uid)
+    daily = daily_row(uid, create=False)
+    daily_line = "—"
+    if daily:
+        picked, answers = _daily_progress(daily)
+        if daily.get("done"):
+            daily_line = "خلصت ✅ %d XP" % int(daily.get("xp") or 0)
+        else:
+            daily_line = "%d/%d" % (len(answers), len(picked))
+    left = days_left(uid)
+    exam_line = "مش محدد (/exam 2026-12-31)" if left is None else (
+        "النهارده!" if left == 0 else ("عدّى" if left < 0 else "فاضل %d يوم" % left))
+    certs = _scalar("SELECT COUNT(*) FROM px_certs WHERE user_id=?", (uid,))
+    fr = freeze_row(uid)
+    lines = [
+        "📊 <b>أرقامي</b>",
+        "",
+        f"⚡ XP: <b>{xp}</b> · {rank}" + (f" (فاضل {max(0, nxt - xp)})" if nxt else ""),
+        f"🔥 سلسلة: <b>{int(st.get('streak') or 0)}</b> يوم · أفضل {int(st.get('best_streak') or 0)}",
+        f"📖 دروس: <b>{lessons}</b>/{total_lessons} · 🧠 مستويات ناجحة: <b>{passed}</b>/{C.levels_count()}",
+        f"🎯 تحدي اليوم: {daily_line}",
+        f"🃏 بطاقات مستحقة: <b>{due}</b>",
+        f"🧊 تجميد: {int(fr.get('freezes') or 0)}",
+        f"📜 شهادات: <b>{certs}</b>",
+        f"⏳ الامتحان: {exam_line}",
+        f"🏁 نقاط الأسبوع: <b>{league_points(uid)}</b> · ترتيب #{league_rank(uid)}",
+    ]
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فاضل درس وتخلص
 def almost_levels(uid, max_left=2):
     """مستويات فاضل فيها درس أو درسين وتخلص."""
@@ -1554,7 +1598,8 @@ def drill_view(uid):
         )
         kb = InlineKeyboardMarkup(
             [[InlineKeyboardButton("🔁 درّبني تاني", callback_data="px:drill")],
-             [InlineKeyboardButton("🏁 قريب تخلص", callback_data="px:almost"),
+             [InlineKeyboardButton("📊 أرقامي", callback_data="px:mystats"),
+         InlineKeyboardButton("🏁 قريب تخلص", callback_data="px:almost"),
          InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
               InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
         )
@@ -2098,6 +2143,7 @@ def set_pref(uid, scope, key, value):
         "ON CONFLICT(user_id,scope,key) DO UPDATE SET value=excluded.value",
         (int(uid), str(scope), str(key), str(value)),
     )
+    _HOME_CACHE.pop(int(uid), None)
     note_event(uid, "pref", "%s:%s=%s" % (scope, key, value))
 
 
@@ -2430,7 +2476,26 @@ def exam_label(uid) -> str:
     return "⏳ فاضل %d يوم للامتحان" % left
 
 
+_HOME_CACHE = {}
+HOME_TTL = 15
+
+
 def home_rows(uid=0) -> list:
+    uid_i = int(uid or 0)
+    if uid_i > 0:
+        cached = _HOME_CACHE.get(uid_i)
+        if cached and time.time() - cached[0] < HOME_TTL:
+            return cached[1]
+    rows = _home_rows_build(uid)
+    if uid_i > 0:
+        _HOME_CACHE[uid_i] = (time.time(), rows)
+        if len(_HOME_CACHE) > 500:
+            for k in list(_HOME_CACHE)[:100]:
+                _HOME_CACHE.pop(k, None)
+    return rows
+
+
+def _home_rows_build(uid=0) -> list:
     """صفوف إضافية تتضاف لقائمة البوت الرئيسية (من غير uid بتظهر بلا أرقام)."""
     uid = int(uid or 0)
     known = uid > 0 and registered(uid)
@@ -2607,6 +2672,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "اللوحة اتعملت بس الإرسال فشل.", owner_kb()
             else:
                 text, kb = "مش قادر أرسم اللوحة دلوقتي.", owner_kb()
+    elif key == "px:mystats":
+        text, kb = mystats_text(u.id), _home_kb()
     elif key == "px:almost":
         text, kb = almost_text(u.id), almost_kb(u.id)
     elif key == "px:weak":
@@ -2858,6 +2925,12 @@ async def cmd_unban(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(f"✅ اتفتح {target}.")
 
 
+async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_search(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     db.touch_student(u.id, u.username or "", u.full_name or "")
@@ -2942,6 +3015,7 @@ def command_handlers():
         CommandHandler("exam", cmd_exam),
         CommandHandler("weak", cmd_weak),
         CommandHandler("search", cmd_search),
+        CommandHandler("mystats", cmd_mystats),
         CommandHandler("quiet", cmd_quiet),
         CommandHandler("goal", cmd_goal),
         CommandHandler("code", cmd_code),
@@ -3094,5 +3168,6 @@ def help_lines() -> str:
         "/code تحدي كود\n"
         "/weak تحليل أخطائك وتدريب مركّز\n"
         "/search كلمة بحث في كل الدروس\n"
+        "/mystats كل أرقامك في رسالة واحدة\n"
         "/quiet 23:00-08:00 ساعات هدوء من غير إشعارات\n"
     )

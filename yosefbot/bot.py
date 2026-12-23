@@ -696,6 +696,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
         upload("sendPhoto", {"chat_id": chat_id, "caption": (text or "تقريري")[:900]},
                {"photo": ("report.png", payload)}, mime="image/png")
         return
+    if doc == "backup":
+        try:
+            payload = plus.backup_bytes()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "النسخة الاحتياطية فشلت: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4BE نسخة احتياطية من تقدمك — احتفظ بالملف ده"},
+               {"document": ("yosef-backup.json", payload)}, mime="application/json")
+        return
     if doc == "export":
         try:
             payload = plus.export_csv()

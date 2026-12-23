@@ -155,6 +155,18 @@ async def run():
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
+    # أرقامي + كاش الرئيسية
+    txt = plus.mystats_text(UID)
+    check("أرقامي فيها XP", "XP" in txt and "سلسلة" in txt, txt[:60])
+    SEEN.clear()
+    await plus.on_callback(FakeUpdate(data="px:mystats"), ctx)
+    check("زر أرقامي", bool(SEEN) and "أرقامي" in SEEN[-1][1])
+    r1 = plus.home_rows(UID)
+    r2 = plus.home_rows(UID)
+    check("كاش الرئيسية شغال", r1 is r2)
+    plus.award(UID, 10, "cache_test")
+    check("الكاش بيتفضى بعد XP", plus.home_rows(UID) is not r1)
+
     # قريب تخلص + المتوقفين
     data = C.level(2)
     for lesson in data["lessons"][:-1]:
@@ -316,6 +328,9 @@ async def run():
         db.mark_lesson(UID, 1, lesson["n"])
     for i in range(len(C.level(1)["quiz"])):
         db.record_answer(UID, 1, i, True)
+    plus.reset_strikes(UID)
+    plus._exec("UPDATE px_flags SET muted_until=NULL WHERE user_id=?", (UID,))
+    plus._hits.clear()
     SEEN.clear()
     await plus.on_callback(FakeUpdate(data="px:cert:lv:1"), ctx)
     check("زر شهادة المستوى", bool(SEEN) and ("شهادة" in SEEN[-1][1] or "وصلت" in SEEN[-1][1]))
@@ -327,7 +342,7 @@ async def run():
         ("/freeze", plus.cmd_freeze), ("/week", plus.cmd_week), ("/league", plus.cmd_league),
         ("/cert", plus.cmd_cert), ("/owner", plus.cmd_owner),
         ("/invite", plus.cmd_invite), ("/goal", plus.cmd_goal), ("/code", plus.cmd_code),
-        ("/exam", plus.cmd_exam), ("/weak", plus.cmd_weak), ("/quiet", plus.cmd_quiet), ("/search", plus.cmd_search),
+        ("/exam", plus.cmd_exam), ("/weak", plus.cmd_weak), ("/quiet", plus.cmd_quiet), ("/search", plus.cmd_search), ("/mystats", plus.cmd_mystats),
     ):
         upd = FakeUpdate()
         try:
