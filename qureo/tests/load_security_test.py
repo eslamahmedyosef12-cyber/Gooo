@@ -20,6 +20,7 @@ os.environ["BOT_TOKEN"] = "123456:TESTTOKENabcdefghijklmnopqrstuvwxyz"
 os.environ["ADMIN_IDS"] = "777"
 os.environ["CERT_DIR"] = str(Path(TMP) / "certs")
 
+import bot  # noqa: E402
 import db  # noqa: E402
 import links as L  # noqa: E402
 import plus  # noqa: E402
@@ -154,6 +155,34 @@ async def main():
     check("التوكن مش في رابط الكلون", "x-access-token" not in wf)
     wf2 = open(ROOT.parent / ".github" / "workflows" / "yosef-private.yml", encoding="utf-8").read()
     check("البوت الخاص كمان بلا توكن في الرابط", "x-access-token" not in wf2)
+
+    # ٥د) أوامر المشرف فعليًا بترفض غير الأدمن لما ADMIN_IDS فاضي
+    replies = []
+
+    class _Msg:
+        text = "/export"
+
+        async def reply_text(self, text, **kw):
+            replies.append(text)
+
+        async def reply_document(self, *a, **kw):
+            replies.append("doc")
+
+    upd = SimpleNamespace(effective_user=SimpleNamespace(id=777, username="t", first_name="ط"),
+                          message=_Msg())
+    bot.ADMIN_IDS = set()
+    replies.clear()
+    await bot.cmd_export(upd, None)
+    check("تصدير المسجلين مرفوض لغير الأدمن", bool(replies) and "فقط" in replies[-1],
+          replies[-1] if replies else None)
+    replies.clear()
+    await bot.cmd_admin(upd, None)
+    check("لوحة المشرف مرفوضة لغير الأدمن", bool(replies) and "فقط" in replies[-1],
+          replies[-1] if replies else None)
+    bot.ADMIN_IDS = {777}
+    replies.clear()
+    await bot.cmd_export(upd, None)
+    check("المالك بيعدي", not any("للمشرف فقط" in r for r in replies), replies[:1])
 
     # ٦) كل الأزرار الجديدة موجودة في الرئيسية
     datas = [b.callback_data for r in plus.home_rows(1) for b in r]
