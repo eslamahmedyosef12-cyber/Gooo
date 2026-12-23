@@ -1528,7 +1528,49 @@ def _valid_time(value):
     return "%02d:%s" % (int(m.group(1)), m.group(2)) if m else None
 
 
-def add_reminder(text, at, st=None):
+DAYS_AR = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الأحد"]
+DAY_TOKENS = {
+    "mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4, "sat": 5, "sun": 6,
+    "monday": 0, "tuesday": 1, "wednesday": 2, "thursday": 3,
+    "friday": 4, "saturday": 5, "sunday": 6,
+    "الاتنين": 0, "الاثنين": 0, "اتنين": 0, "اثنين": 0,
+    "التلات": 1, "الثلاثاء": 1, "تلات": 1, "ثلاثاء": 1,
+    "الأربع": 2, "الاربع": 2, "الأربعاء": 2, "الاربعاء": 2, "اربع": 2,
+    "الخميس": 3, "خميس": 3,
+    "الجمعة": 4, "جمعة": 4,
+    "السبت": 5, "سبت": 5,
+    "الأحد": 6, "الاحد": 6, "حد": 6,
+}
+EVERY_DAY_TOKENS = ("كل", "يومي", "كل_يوم", "daily", "everyday", "every", "all")
+
+
+def parse_days(value):
+    """'sun,tue' أو 'الأحد,الثلاثاء' أو 'daily' -> (أيام أسبوع بأرقام الاتنين=0, رسالة خطأ)."""
+    raw = (value or "").strip().lower()
+    if not raw or raw in EVERY_DAY_TOKENS:
+        return [], None
+    out = []
+    for token in re.split(r"[,\s/|]+", raw):
+        token = token.strip()
+        if not token:
+            continue
+        if token in EVERY_DAY_TOKENS:
+            return [], None
+        if token not in DAY_TOKENS:
+            return None, "مش فاهم اليوم «%s» — اكتب زي sun,tue أو الأحد,الثلاثاء." % token
+        idx = DAY_TOKENS[token]
+        if idx not in out:
+            out.append(idx)
+    return sorted(out), None
+
+
+def days_label(days):
+    if not days:
+        return "كل يوم"
+    return " · ".join(DAYS_AR[d] for d in days if 0 <= d < 7)
+
+
+def add_reminder(text, at, st=None, days=None):
     st = st or load()
     hhmm = _valid_time(at)
     if not hhmm:
@@ -1539,9 +1581,50 @@ def add_reminder(text, at, st=None):
     rows = st.setdefault("reminders", [])
     if len(rows) >= MAX_REMINDERS:
         return False, "عندك %d تذكير — امسح واحد الأول." % MAX_REMINDERS
-    rows.append({"at": hhmm, "t": body, "on": True, "last": ""})
+    rows.append({"at": hhmm, "t": body, "on": True, "last": "", "days": list(days or [])})
     save(st)
-    return True, "⏰ هفكّرك: %s الساعة %s" % (body, hhmm)
+    return True, "⏰ هفكّرك: %s الساعة %s — %s" % (body, hhmm, days_label(days))
+
+
+def set_reminder_days(index, value, st=None):
+    """تحديد أيام تذكير موجود: /remind days 1 sun,wed"""
+    st = st or load()
+    rows = st.get("reminders") or []
+    try:
+        i = int(index) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم التذكير: /remind days 1 sun,wed"
+    if i < 0 or i >= len(rows):
+        return False, "مفيش تذكير بالرقم ده."
+    days, err = parse_days(value)
+    if err:
+        return False, err
+    rows[i]["days"] = days
+    rows[i].pop("snooze", None)
+    save(st)
+    return True, "⏰ «%s» بقى: %s" % (rows[i].get("t"), days_label(days))
+
+
+def snooze_reminder(index, minutes=30, st=None):
+    """تأجيل تذكير لمدة دقايق: /remind snooze 1 30"""
+    st = st or load()
+    rows = st.get("reminders") or []
+    try:
+        i = int(index) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب كده: /remind snooze 1 30"
+    if i < 0 or i >= len(rows):
+        return False, "مفيش تذكير بالرقم ده."
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        minutes = 30
+    minutes = max(5, min(600, minutes))
+    when = now_local() + dt.timedelta(minutes=minutes)
+    rows[i]["snooze"] = when.isoformat(timespec="minutes")
+    rows[i]["on"] = True
+    save(st)
+    return True, "⏰ «%s» اتأجل لـ %s" % (rows[i].get("t"), when.strftime("%H:%M"))
 
 
 def del_reminder(index, st=None):
@@ -1566,8 +1649,12 @@ def reminders_text(st=None):
                 "زوّد واحد كده: <code>/remind add 18:30 فقه</code>")
     lines = ["⏰ <b>تذكيراتي</b>"]
     for i, r in enumerate(rows, 1):
-        lines.append("%d. %s — %s" % (i, r.get("at"), r.get("t")))
-    lines.append("\nامسح واحد: <code>/remind del 1</code>")
+        days = r.get("days") or []
+        extra = "" if not days else " (%s)" % days_label(days)
+        lines.append("%d. %s — %s%s" % (i, r.get("at"), r.get("t"), extra))
+    lines.append("\nأيام تذكير: <code>/remind days 1 sun,wed</code>")
+    lines.append("تأجيل: <code>/remind snooze 1 30</code>")
+    lines.append("امسح واحد: <code>/remind del 1</code>")
     return "\n".join(lines)
 
 
@@ -1581,6 +1668,25 @@ def due_reminders(now=None, st=None):
     changed = False
     for r in st.get("reminders") or []:
         if not r.get("on", True):
+            continue
+        sn = r.get("snooze")
+        if sn:
+            try:
+                when = dt.datetime.fromisoformat(sn)
+            except (TypeError, ValueError):
+                r.pop("snooze", None)
+                changed = True
+                when = None
+            if when is not None:
+                if now < when:
+                    continue
+                r.pop("snooze", None)
+                r["last"] = day
+                changed = True
+                out.append("⏰ (بعد التأجيل) %s" % r.get("t"))
+                continue
+        days = r.get("days") or []
+        if days and now.date().weekday() not in days:
             continue
         if r.get("last") == day:
             continue
@@ -3662,13 +3768,32 @@ def handle_command(text, sections=None):
     if cmd == "/remind":
         if args and args[0].lower() == "add":
             if len(args) < 3:
-                return ("اكتب كده: /remind add 18:30 فقه", None, None)
-            ok, msg = add_reminder(" ".join(args[2:]), args[1], st)
+                return ("اكتب كده: /remind add 18:30 فقه\n"
+                        "أو بأيام محددة: /remind add 18:30 فقه sun,tue", None, None)
+            days, _derr = ([], None)
+            body_args = list(args[2:])
+            if len(body_args) >= 2:
+                maybe, err = parse_days(body_args[-1])
+                if not err and maybe is not None:
+                    days = maybe
+                    body_args = body_args[:-1]
+            ok, msg = add_reminder(" ".join(body_args), args[1], st, days=days)
             return (msg, {"inline_keyboard": [[{"text": "⏰ تذكيراتي", "callback_data": "p:reminders"},
                                                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         if args and args[0].lower() in ("list", "ls"):
             return (reminders_text(st), {"inline_keyboard": [[
                 {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if args and args[0].lower() == "days":
+            if len(args) < 3:
+                return ("اكتب كده: /remind days 1 sun,wed\n"
+                        "أو كل يوم: /remind days 1 daily", None, None)
+            ok, msg = set_reminder_days(args[1], " ".join(args[2:]), st)
+            return (msg, {"inline_keyboard": [[{"text": "⏰ تذكيراتي", "callback_data": "p:reminders"}]]}, None)
+        if args and args[0].lower() == "snooze":
+            if len(args) < 2:
+                return ("اكتب كده: /remind snooze 1 30", None, None)
+            ok, msg = snooze_reminder(args[1], args[2] if len(args) > 2 else 30, st)
+            return (msg, None, None)
         if args and args[0].lower() == "del":
             ok, msg = del_reminder(args[1] if len(args) > 1 else "", st)
             return (msg, None, None)
