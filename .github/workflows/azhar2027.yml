@@ -26,20 +26,22 @@ jobs:
       - name: install pdf reader
         run: pip install --quiet pypdf
       - name: prepare data repo
-        env:
-          DATA_TOKEN: ${{ secrets.AZHAR_DATA_TOKEN }}
+        uses: actions/checkout@v4
+        with:
+          repository: eslamahmedyosef12-cyber/azhar2027-data
+          token: ${{ secrets.AZHAR_DATA_TOKEN }}
+          path: data
+          fetch-depth: 1
+      - name: tag data repo commits
         run: |
-          set -u
-          rm -rf /tmp/data
-          git clone --quiet --depth 1 "https://x-access-token:$DATA_TOKEN@github.com/eslamahmedyosef12-cyber/azhar2027-data.git" /tmp/data
-          cd /tmp/data
+          cd "$GITHUB_WORKSPACE/data"
           git config user.name "azhar-bot"
           git config user.email "azhar-bot@users.noreply.github.com"
-          ls -l /tmp/data
+          ls -l .
       - name: run bot
         env:
           BOT_TOKEN: ${{ secrets.AZHAR_BOT_TOKEN }}
-          DATA_DIR: /tmp/data
+          DATA_DIR: ${{ github.workspace }}/data
           ADMIN_IDS: ${{ secrets.ADMIN_IDS }}
           CATALOG_REFRESH: '600'
           SB_SERVICE: ${{ secrets.SB_SERVICE }}
@@ -47,7 +49,7 @@ jobs:
         run: |
           set -u
           sync_data() {
-            cd /tmp/data || return 0
+            cd "$GITHUB_WORKSPACE/data" || return 0
             git add -A >/dev/null 2>&1
             git diff --cached --quiet && return 0
             git commit -q -m "$1 $(date -u +%FT%TZ)" >/dev/null 2>&1
