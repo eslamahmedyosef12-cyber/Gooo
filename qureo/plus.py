@@ -150,6 +150,10 @@ CREATE TABLE IF NOT EXISTS px_mock(
     started TEXT NOT NULL, deadline TEXT NOT NULL, state TEXT DEFAULT 'live',
     score INTEGER DEFAULT 0, total INTEGER DEFAULT 0, xp INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_px_mock_user ON px_mock(user_id, state);
+CREATE TABLE IF NOT EXISTS mistakes(
+    user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
+    hits INTEGER DEFAULT 1, mastered INTEGER DEFAULT 0, seen_at TEXT,
+    PRIMARY KEY(user_id, level, qidx));
 CREATE TABLE IF NOT EXISTS px_flags(
     user_id INTEGER PRIMARY KEY, strikes INTEGER DEFAULT 0,
     muted_until TEXT, banned INTEGER DEFAULT 0, reason TEXT DEFAULT '',
@@ -2428,6 +2432,9 @@ def owner_panel() -> str:
     return "\n".join(lines)
 
 
+import io as _io_mod
+
+
 def export_csv_bytes() -> bytes:
     """تصدير كل الطلاب وتقدمهم CSV (للمالك)."""
     import csv
@@ -3023,6 +3030,7 @@ def reminder_text(uid):
     rows = [[InlineKeyboardButton("⏰ %s" % t, callback_data="px:remind:%s" % t) for t in REMIND_TIMES[:2]],
             [InlineKeyboardButton("⏰ %s" % REMIND_TIMES[2], callback_data="px:remind:%s" % REMIND_TIMES[2]),
              InlineKeyboardButton("🔕 اقفله", callback_data="px:remind:off")],
+            [InlineKeyboardButton("🕐 أحسن وقت ليّا", callback_data="px:besthour")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
     return head, InlineKeyboardMarkup(rows)
 
@@ -4279,6 +4287,184 @@ def next_step_text(uid):
     return "💡 <b>هبدأ بإيه؟</b>\n\n" + body, kb
 
 
+
+# ------------------------------------------------------------------ كراسة الأخطاء
+def mistake_rows(uid, limit=12):
+    """أخطاء الطالب اللي لسه ما اتقفلتش، الأكتر تكرارًا الأول."""
+    return _all(
+        "SELECT level, qidx, hits, seen_at FROM mistakes "
+        "WHERE user_id=? AND mastered=0 ORDER BY hits DESC, seen_at DESC LIMIT ?",
+        (int(uid), int(limit)),
+    )
+
+
+def mistakes_count(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND mastered=0", (int(uid),))
+    return int(row["n"]) if row else 0
+
+
+def mistakes_total(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=?", (int(uid),))
+    return int(row["n"]) if row else 0
+
+
+def master_mistake(uid, lv, qidx) -> bool:
+    """يقفل السؤال بعد ما الطالب يفهمه."""
+    try:
+        _exec("UPDATE mistakes SET mastered=1 WHERE user_id=? AND level=? AND qidx=?",
+              (int(uid), int(lv), int(qidx)))
+        note_event(uid, "mistake_fixed", "%s:%s" % (lv, qidx))
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def mistake_detail_text(uid, lv, qidx):
+    """السؤال كامل + الصح + ليه + عدد مرات الغلط."""
+    q = q_of(lv, qidx)
+    if not q:
+        return "السؤال ده مش موجود في المنهج الحالي.", _home_kb()
+    row = _one("SELECT hits, mastered FROM mistakes WHERE user_id=? AND level=? AND qidx=?",
+               (int(uid), int(lv), int(qidx))) or {}
+    hits = int(row.get("hits") or 0)
+    lines = ["📕 <b>كراسة الأخطاء</b> — مستوى %d" % int(lv), ""]
+    lines.append(esc(clip(q.get("q", ""), 400)))
+    lines.append("")
+    opts = q.get("options") or []
+    try:
+        right = int(q.get("answer", 0))
+    except (TypeError, ValueError):
+        right = 0
+    for i, opt in enumerate(opts):
+        mark = "✅" if i == right else "▫️"
+        lines.append("%s %s" % (mark, esc(clip(opt, 90))))
+    why = q.get("why") or ""
+    if why:
+        lines.append("")
+        lines.append("💡 " + esc(clip(why, 300)))
+    if hits:
+        lines.append("")
+        lines.append("<i>غلطت فيها %d مرة.</i>" % hits)
+    if row.get("mastered"):
+        lines.append("✅ السؤال ده متقفل في كراستك.")
+        rows = [[InlineKeyboardButton("📕 كراسة الأخطاء", callback_data="px:mistakes")],
+                [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    else:
+        rows = [[InlineKeyboardButton("✅ فهمتها — شيلها", callback_data="px:misok:%d:%d" % (int(lv), int(qidx)))],
+                [InlineKeyboardButton("📕 كراسة الأخطاء", callback_data="px:mistakes"),
+                 InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+def mistakes_text(uid):
+    rows = mistake_rows(uid, 10)
+    total = mistakes_count(uid)
+    fixed = mistakes_total(uid) - total
+    lines = ["📕 <b>كراسة أخطائي</b>", ""]
+    if not total:
+        lines.append("مفيش أخطاء مفتوحة — يا إما لسه ما جاوبتش، يا إما فهمت كل حاجة ✅")
+        if fixed:
+            lines.append("<i>قفلت %d سؤال قبل كده 👏</i>" % fixed)
+        return "\n".join(lines), InlineKeyboardMarkup(
+            [[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    lines.append("عندك <b>%d</b> سؤال غلط لسه محتاج مراجعة." % total)
+    if fixed:
+        lines.append("<i>قفلت %d قبل كده 👏</i>" % fixed)
+    lines.append("")
+    for i, r in enumerate(rows, 1):
+        q = q_of(r["level"], r["qidx"]) or {}
+        lines.append("%d) م%d — %s" % (i, int(r["level"]), esc(clip(q.get("q", "سؤال"), 60))))
+        lines.append("   <i>%d غلطة</i>" % int(r["hits"] or 1))
+    lines.append("")
+    lines.append("اضغط على السؤال تشوف الإجابة الصح وتقفله.")
+    kb_rows = []
+    for r in rows[:6]:
+        q = q_of(r["level"], r["qidx"]) or {}
+        kb_rows.append([InlineKeyboardButton(
+            "📖 م%d · %s" % (int(r["level"]), clip(q.get("q", "سؤال"), 28)),
+            callback_data="px:mis:%d:%d" % (int(r["level"]), int(r["qidx"])))])
+    kb_rows.append([InlineKeyboardButton("📄 نزّل الكراسة CSV", callback_data="px:miscsv")])
+    kb_rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb_rows)
+
+
+def mistakes_csv(uid) -> bytes:
+    """كل الأخطاء (المفتوحة والمقفولة) في CSV."""
+    import csv
+    import io as _io
+
+    buf = _io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "question", "correct_answer", "why", "hits", "mastered"])
+    for r in _all("SELECT level, qidx, hits, mastered FROM mistakes WHERE user_id=? "
+                  "ORDER BY mastered ASC, hits DESC", (int(uid),)):
+        q = q_of(r["level"], r["qidx"]) or {}
+        try:
+            right = (q.get("options") or [])[int(q.get("answer", 0))]
+        except (IndexError, TypeError, ValueError):
+            right = ""
+        w.writerow([int(r["level"]), q.get("q", ""), right, q.get("why", ""),
+                    int(r["hits"] or 0), "yes" if r["mastered"] else "no"])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+# ------------------------------------------------------------------ أحسن وقت مذاكرة
+def hour_histogram(uid, days=21):
+    """عدد أنشطة الطالب في كل ساعة من اليوم (بالتوقيت المحلي)."""
+    uid = int(uid)
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    hist = {h: 0 for h in range(24)}
+    tz = now().tzinfo or dt.timezone.utc
+    for row in _all("SELECT ts FROM px_events WHERE user_id=? AND substr(ts,1,10)>=?",
+                    (uid, start)):
+        ts = str(row.get("ts") or "").replace("Z", "")
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        hist[when.astimezone(tz).hour] += 1
+    return hist
+
+
+def best_hour(uid):
+    """(الساعة، عدد الأنشطة، إجمالي الأنشطة) — أو (None, 0, 0) لو مفيش داتا."""
+    hist = hour_histogram(uid)
+    total = sum(hist.values())
+    if not total:
+        return None, 0, 0
+    hour = max(hist, key=lambda h: (hist[h], -h))
+    return hour, hist[hour], total
+
+
+def best_hour_text(uid):
+    hour, hits, total = best_hour(uid)
+    cur = reminder_at(uid)
+    lines = ["🕐 <b>أحسن وقت مذاكرة ليك</b>", ""]
+    if hour is None:
+        lines.append("لسه مفيش نشاط كفاية عشان أعرف وقتك المفضل.")
+        lines.append("ذاكر شوية وأنا أحسبهالك من نشاطك الحقيقي.")
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
+    lines.append("أكتر وقت بتشتغل فيه: <b>%02d:00 — %02d:00</b>" % (hour, (hour + 1) % 24))
+    lines.append("ده %d%% من نشاطك في آخر ٢١ يوم (%d نشاط من %d)."
+                 % (int(round(100.0 * hits / max(1, total))), hits, total))
+    lines.append("")
+    if cur and cur != "off":
+        lines.append("تذكيرك اليومي دلوقتي الساعة <b>%s</b>." % cur)
+    else:
+        lines.append("تذكيرك اليومي مش متظبط.")
+    lines.append("")
+    lines.append("تحب أظبط التذكير على أحسن وقت؟")
+    kb = InlineKeyboardMarkup([
+        [InlineKeyboardButton("🕐 ظبّطه على %02d:00" % hour, callback_data="px:sethour:%d" % hour)],
+        [InlineKeyboardButton("⏰ إعدادات التذكير", callback_data="px:remind"),
+         InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+    ])
+    return "\n".join(lines), kb
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -4338,6 +4524,9 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
         [InlineKeyboardButton("💡 هبدأ بإيه؟", callback_data="px:next"),
          InlineKeyboardButton("📊 مكاني في الفصل", callback_data="px:class")],
+        [InlineKeyboardButton("📕 كراسة أخطائي%s" % ((" (%d)" % mistakes_count(uid)) if mistakes_count(uid) else ""),
+                              callback_data="px:mistakes"),
+         InlineKeyboardButton("🕐 أحسن وقت ليّا", callback_data="px:besthour")],
         [InlineKeyboardButton("🎯 تحديد مستواي", callback_data="px:place"),
          InlineKeyboardButton("📅 تقرير الشهر", callback_data="px:month")],
         [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
@@ -4476,6 +4665,47 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:mistakes":
+            text, kb = mistakes_text(u.id)
+        elif key.startswith("px:mis:"):
+            bits = key.split(":")
+            try:
+                text, kb = mistake_detail_text(u.id, int(bits[2]), int(bits[3]))
+            except (IndexError, ValueError):
+                text, kb = "السؤال ده مش متاح.", _home_kb()
+        elif key.startswith("px:misok:"):
+            bits = key.split(":")
+            try:
+                lv, qi = int(bits[2]), int(bits[3])
+            except (IndexError, ValueError):
+                lv, qi = 0, 0
+            if lv:
+                master_mistake(u.id, lv, qi)
+            text, kb = mistakes_text(u.id)
+        elif key == "px:miscsv":
+            data = mistakes_csv(u.id)
+            try:
+                await context.bot.send_document(
+                    chat_id=u.id, document=_io_mod.BytesIO(data),
+                    filename="qureo-mistakes.csv",
+                    caption="📄 كراسة أخطائك (%d سؤال)" % mistakes_total(u.id),
+                )
+                text, kb = "📄 الملف وصل فوق 👆", _home_kb()
+            except TelegramError:
+                text, kb = "التصدير اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
+        elif key == "px:besthour":
+            text, kb = best_hour_text(u.id)
+        elif key.startswith("px:sethour:"):
+            try:
+                hour = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                hour = -1
+            if 0 <= hour <= 23:
+                set_reminder_at(u.id, "%02d:00" % hour)
+                text, kb = ("✅ ظبطت تذكيرك اليومي على <b>%02d:00</b> — ده أحسن وقت ليك."
+                            % hour, _home_kb())
+            else:
+                text, kb = "الساعة مش مفهومة.", _home_kb()
         elif key == "px:next":
             text, kb = next_step_text(u.id)
         elif key == "px:class":
@@ -4909,6 +5139,20 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_mistakes(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = mistakes_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_besthour(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = best_hour_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_next(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -5200,6 +5444,10 @@ def command_handlers():
         CommandHandler("suggest", cmd_suggest),
         CommandHandler("place", cmd_place),
         CommandHandler("next", cmd_next),
+        CommandHandler("mistakes", cmd_mistakes),
+        CommandHandler("mistake", cmd_mistakes),
+        CommandHandler("besthour", cmd_besthour),
+        CommandHandler("besttime", cmd_besthour),
         CommandHandler("class", cmd_class),
         CommandHandler("month", cmd_month),
         CommandHandler("ranks", cmd_ranks),

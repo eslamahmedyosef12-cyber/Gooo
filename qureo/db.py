@@ -71,6 +71,8 @@ def init_db():
         _add_column(c, "students", "best_streak", "INTEGER DEFAULT 0")
         _add_column(c, "students", "last_active", "TEXT")
         _add_column(c, "students", "reminders", "INTEGER DEFAULT 1")
+        for _stmt in [x.strip() for x in _MISTAKES_DDL.split(";") if x.strip()]:
+            c.execute(_stmt)
         c.execute(
             """CREATE TABLE IF NOT EXISTS lesson_progress(
                 user_id INTEGER NOT NULL,
@@ -442,6 +444,14 @@ def lessons_seen_all(user_id):
     return {r["level"]: r["n"] for r in rows}
 
 
+_MISTAKES_DDL = """
+CREATE TABLE IF NOT EXISTS mistakes(
+    user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
+    hits INTEGER DEFAULT 1, mastered INTEGER DEFAULT 0, seen_at TEXT,
+    PRIMARY KEY(user_id, level, qidx));
+"""
+
+
 def record_answer(user_id, level, qidx, correct, question=""):
     """يسجّل إجابة السؤال، ويحفظ الأفضل (لو جاوب صح قبل كده يفضل صح)."""
     with connection() as c:
@@ -465,6 +475,23 @@ def record_answer(user_id, level, qidx, correct, question=""):
             "INSERT INTO attempts(user_id,level,question,correct) VALUES(?,?,?,?)",
             (user_id, level, (question or "")[:300], int(bool(correct))),
         )
+        # كراسة الأخطاء: كل غلطة بتتسجل، والإجابة الصح بعد الغلط بتقفل السؤال
+        try:
+            if correct:
+                c.execute(
+                    "UPDATE mistakes SET mastered=1 WHERE user_id=? AND level=? AND qidx=?",
+                    (user_id, level, qidx),
+                )
+            else:
+                c.execute(
+                    "INSERT INTO mistakes(user_id,level,qidx,hits,mastered,seen_at) "
+                    "VALUES(?,?,?,1,0,CURRENT_TIMESTAMP) "
+                    "ON CONFLICT(user_id,level,qidx) DO UPDATE SET "
+                    "hits=mistakes.hits+1, mastered=0, seen_at=CURRENT_TIMESTAMP",
+                    (user_id, level, qidx),
+                )
+        except Exception:  # noqa: BLE001
+            pass
         if correct and first_time:
             c.execute("UPDATE students SET score=score+10 WHERE user_id=?", (user_id,))
         c.execute("UPDATE students SET answered=answered+1 WHERE user_id=?", (user_id,))

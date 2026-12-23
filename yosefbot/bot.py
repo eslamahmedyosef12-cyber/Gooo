@@ -823,6 +823,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C4 ملاحظاتك في ملف — %d ملاحظة" % n},
                {"document": ("yosef-notes.csv", payload)})
         return
+    if doc == "ics":
+        try:
+            payload = plus.week_ics()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير التقويم فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C5 خطة الأسبوع ومواعيد الامتحانات — افتحه في جوجل كالندر"},
+               {"document": ("yosef-plan.ics", payload)}, mime="text/calendar")
+        return
     if doc == "export":
         try:
             payload = plus.export_csv()

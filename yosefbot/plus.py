@@ -2323,6 +2323,115 @@ def finish_estimate_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ خطة اليوم بالساعات
+def avg_session_minutes(st=None):
+    """متوسط جلسة التركيز الحقيقية، وإلا ٢٥ دقيقة."""
+    st = st or load()
+    sessions = int(st.get("focus_sessions") or 0)
+    minutes = int(st.get("minutes") or 0)
+    if sessions <= 0 or minutes <= 0:
+        return 25
+    return max(10, min(60, int(round(float(minutes) / sessions))))
+
+
+def day_plan_blocks(st=None, start=None):
+    """يوزّع ملفات النهارده على ساعات: [(بداية، نهاية، sid، العنوان)]."""
+    st = st or load()
+    items = plan_items(3, st)
+    if not items:
+        return []
+    block = avg_session_minutes(st)
+    base = start or now_local()
+    # نبدأ من أقرب ٥ دقايق جاية
+    base = base.replace(second=0, microsecond=0)
+    if base.minute % 5:
+        base = base + dt.timedelta(minutes=5 - base.minute % 5)
+    out = []
+    cursor = base
+    for sid, idx, title in items:
+        end = cursor + dt.timedelta(minutes=block)
+        out.append((cursor, end, sid, title))
+        cursor = end + dt.timedelta(minutes=5)  # راحة قصيرة
+    return out
+
+
+def day_hours_text(st=None):
+    st = st or load()
+    blocks = day_plan_blocks(st)
+    block = avg_session_minutes(st)
+    lines = ["⏱ <b>خطة اليوم بالساعات</b>", ""]
+    if not blocks:
+        lines.append("مفيش ملفات فاضلة — كل حاجة خلصت ✅")
+        lines.append("استخدم الوقت في مراجعة: «🔁 مراجعة».")
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "🔁 مراجعة", "callback_data": "p:review"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    total = block * len(blocks) + 5 * (len(blocks) - 1)
+    lines.append("مبني على متوسط جلساتك: <b>%d دقيقة</b> لكل ملف." % block)
+    lines.append("")
+    for start, end, sid, title in blocks:
+        sec = section(sid) or {}
+        lines.append("🕐 <b>%s — %s</b>" % (start.strftime("%H:%M"), end.strftime("%H:%M")))
+        lines.append("   %s — %s" % (sec.get("n") or sid, title))
+    lines.append("")
+    lines.append("تبدأ دلوقتي وتخلص حوالي <b>%s</b> (%d دقيقة مذاكرة)."
+                 % (blocks[-1][1].strftime("%H:%M"), total))
+    rows = [[{"text": "▶️ ابدأ %d دقيقة" % block, "callback_data": "p:focus:start:%d" % block}],
+            [{"text": "📅 خطة الأسبوع", "callback_data": "p:weekplan"},
+             {"text": "🔙 رجوع", "callback_data": "home"}]]
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+# ------------------------------------------------------------------ تصدير خطة الأسبوع (ICS)
+def _ics_escape(text):
+    return (str(text or "").replace("\\", "\\\\").replace(";", "\\;")
+            .replace(",", "\\,").replace("\n", "\\n"))
+
+
+def week_ics(st=None):
+    """ملف تقويم (.ics) فيه مواعيد الامتحانات وخطة الأسبوع — يفتح في جوجل كالندر."""
+    st = st or load()
+    stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Yosef Study Bot//AR//EN",
+           "CALSCALE:GREGORIAN", "METHOD:PUBLISH", "X-WR-CALNAME:خطة يوسف"]
+    seq = 0
+    for row in exam_rows(st):
+        seq += 1
+        day = str(row["date"]).replace("-", "")
+        nxt = (dt.date.fromisoformat(str(row["date"])) + dt.timedelta(days=1)).strftime("%Y%m%d")
+        out += ["BEGIN:VEVENT",
+                "UID:exam-%s-%d@yosef-bot" % (row["k"], seq),
+                "DTSTAMP:" + stamp,
+                "DTSTART;VALUE=DATE:" + day,
+                "DTEND;VALUE=DATE:" + nxt,
+                "SUMMARY:" + _ics_escape("امتحان " + str(row["n"])),
+                "DESCRIPTION:" + _ics_escape("امتحان %s — جاهز؟" % row["n"]),
+                "BEGIN:VALARM", "TRIGGER:-P1D", "ACTION:DISPLAY",
+                "DESCRIPTION:" + _ics_escape("امتحان بكرة: " + str(row["n"])),
+                "END:VALARM", "END:VEVENT"]
+    for day, chunk in week_plan(7, st):
+        if not chunk:
+            continue
+        seq += 1
+        names = []
+        for sid, idx, title in chunk:
+            sec = section(sid) or {}
+            names.append("%s — %s" % (sec.get("n") or sid, title))
+        d1 = day.strftime("%Y%m%d")
+        d2 = (day + dt.timedelta(days=1)).strftime("%Y%m%d")
+        out += ["BEGIN:VEVENT",
+                "UID:plan-%s-%d@yosef-bot" % (d1, seq),
+                "DTSTAMP:" + stamp,
+                "DTSTART;VALUE=DATE:" + d1,
+                "DTEND;VALUE=DATE:" + d2,
+                "SUMMARY:" + _ics_escape("مذاكرة: %d ملف" % len(chunk)),
+                "DESCRIPTION:" + _ics_escape("\n".join(names)),
+                "END:VEVENT"]
+    out.append("END:VCALENDAR")
+    return ("\r\n".join(out) + "\r\n").encode("utf-8")
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2341,6 +2450,8 @@ def menu_rows():
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
         [{"text": "📈 متوقع أخلص امتى", "callback_data": "p:eta"},
+         {"text": "⏱ خطة اليوم بالساعات", "callback_data": "p:hours"}],
+        [{"text": "📅 صدّر التقويم ICS", "callback_data": "p:ics"},
          {"text": "📊 تقرير الشهر", "callback_data": "p:month"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
@@ -2435,6 +2546,12 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "hours":
+        text, kb = day_hours_text(st)
+        return (text, kb, None)
+    if head == "ics":
+        return ("📅 ملف التقويم جاهز — نزّله وافتحه في جوجل كالندر", {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, "ics")
     if head == "eta":
         return (finish_estimate_text(st), {"inline_keyboard": [[
             {"text": "📌 النهارده", "callback_data": "p:today"},
@@ -2708,6 +2825,11 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/hours", "/ساعاتي"):
+        text, kb = day_hours_text(st)
+        return (text, kb, None)
+    if cmd in ("/ics", "/تقويمي"):
+        return ("📅 ملف التقويم جاهز", None, "ics")
     if cmd in ("/eta", "/متوقع"):
         return (finish_estimate_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
