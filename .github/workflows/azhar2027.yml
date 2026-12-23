@@ -23,6 +23,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - name: install pdf reader
+        run: pip install --quiet pypdf
       - name: prepare data repo
         env:
           DATA_TOKEN: ${{ secrets.AZHAR_DATA_TOKEN }}

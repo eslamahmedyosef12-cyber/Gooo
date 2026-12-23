@@ -17,6 +17,7 @@ import re
 import sys
 import threading
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -141,6 +142,7 @@ _redo = {}
 _fb = {}
 _note_await = {}
 _date_await = {}
+_memo_await = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -1716,6 +1718,7 @@ def more_keyboard():
          {"text": "🔁 مراجعة الحفظ", "callback_data": "mrev"}],
         [{"text": "📖 قاموس المصطلحات", "callback_data": "dict"},
          {"text": "🔎 بحث", "callback_data": "search"}],
+        [{"text": "📑 دوّر جوه الملازم", "callback_data": "msearch"}],
         [{"text": "🎬 فيديوهات الشرح", "callback_data": "vids"},
          {"text": "📚 المكتبة (كل المواد)", "callback_data": "lib"}],
         [{"text": "🔗 لينكاتي", "callback_data": "links"},
@@ -1873,6 +1876,8 @@ def stats_text():
         for ts, name in recent:
             when = datetime.datetime.fromtimestamp(ts, TZ).strftime("%m-%d %H:%M") if ts else "-"
             lines.append("• %s — %s" % (name, when))
+    done_idx, total_idx = memo_index_progress()
+    lines += ["", "📑 فهرس الملازم: %d من %d ملزمة" % (done_idx, total_idx)]
     lines += owner_funnel(users)
     lines += ["", "🎯 مهام اتحققت النهاردة: %d مستخدم"
               % sum(1 for r in users.values()
@@ -4875,10 +4880,192 @@ def tools_index(chat_id, message_id, user_id):
              {"text": "👥 غرفة جماعية", "callback_data": "room"}],
             [{"text": "🏅 مكانك بين الطلبة", "callback_data": "cmp"},
              {"text": "📈 أرقامي", "callback_data": "records"}],
-            [{"text": "🔔 الإشعارات", "callback_data": "nt"},
-             {"text": "🔗 روابطي", "callback_data": "links"}],
+            [{"text": "📑 دوّر جوه الملازم", "callback_data": "msearch"},
+             {"text": "🔔 الإشعارات", "callback_data": "nt"}],
+            [{"text": "🔗 روابطي", "callback_data": "links"}],
             [{"text": "🏠 الرئيسية", "callback_data": "home"}]]
     edit(chat_id, message_id, with_footer(text), {"inline_keyboard": rows})
+
+
+
+# ------------------------------------------------------- search inside memos
+MEMO_INDEX_PATH = os.path.join(DATA_DIR, "memo_index.json")
+MEMO_INDEX = {"items": {}, "cursor": 0, "built_at": ""}
+_MEMO_READY = {"ok": False}
+
+
+def memo_norm(text):
+    s = unicodedata.normalize("NFKC", text or "")
+    s = re.sub(r"[ـ]+", "", s)
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ى", "ي"), ("ة", "ه"),
+                 ("ؤ", "و"), ("ئ", "ي")):
+        s = s.replace(a, b)
+    s = " ".join(reversed(s.split()))
+    return " ".join(s.split())
+
+
+def load_memo_index():
+    global MEMO_INDEX
+    try:
+        with open(MEMO_INDEX_PATH, encoding="utf-8") as fh:
+            data = json.load(fh)
+        if isinstance(data, dict) and isinstance(data.get("items"), dict):
+            MEMO_INDEX = data
+    except Exception:
+        MEMO_INDEX = {"items": {}, "cursor": 0, "built_at": ""}
+    return MEMO_INDEX
+
+
+def save_memo_index():
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        tmp = MEMO_INDEX_PATH + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(MEMO_INDEX, fh, ensure_ascii=False)
+        os.replace(tmp, MEMO_INDEX_PATH)
+    except Exception as exc:
+        print("memo index save failed: %s" % type(exc).__name__, flush=True)
+
+
+def pdf_pages_text(url, max_pages=30):
+    try:
+        from pypdf import PdfReader
+    except Exception:
+        return None
+    try:
+        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=45) as resp:
+            blob = resp.read()
+    except Exception:
+        return None
+    try:
+        import io
+        reader = PdfReader(io.BytesIO(blob))
+        pages = []
+        for page in reader.pages[:max_pages]:
+            try:
+                raw = page.extract_text() or ""
+            except Exception:
+                raw = ""
+            lines = [memo_norm(line) for line in raw.splitlines()]
+            text = " ".join(line for line in lines if len(line) > 3)
+            pages.append(text[:1500])
+        return pages
+    except Exception:
+        return None
+
+
+def memo_index_progress():
+    total = sum(section["nf"] for section in LIB["sections"])
+    done = len(MEMO_INDEX.get("items") or {})
+    return done, total
+
+
+def index_next_memos(count=3):
+    try:
+        import pypdf  # noqa: F401
+    except Exception:
+        return 0
+    if not _MEMO_READY["ok"]:
+        load_memo_index()
+        _MEMO_READY["ok"] = True
+    items = MEMO_INDEX.setdefault("items", {})
+    flat = []
+    for section in LIB["sections"]:
+        for item in section["items"]:
+            if item["pdf"]:
+                flat.append((section, item))
+    if not flat:
+        return 0
+    cursor = int(MEMO_INDEX.get("cursor") or 0) % max(len(flat), 1)
+    added = 0
+    scanned = 0
+    while scanned < len(flat) and added < count:
+        section, item = flat[cursor % len(flat)]
+        cursor += 1
+        scanned += 1
+        key = item["id"] or ("%s-%d" % (section["k"], flat.index((section, item))))
+        if key in items:
+            continue
+        pages = pdf_pages_text(item["pdf"])
+        if pages is None:
+            continue
+        if True:
+            items[key] = {"t": item["t"], "pdf": item["pdf"], "n": section["n"],
+                          "pages": pages}
+        added += 1
+    MEMO_INDEX["cursor"] = cursor
+    MEMO_INDEX["built_at"] = today_str()
+    if added:
+        save_memo_index()
+    return added
+
+
+def memo_index_loop():
+    while True:
+        time.sleep(40)
+        try:
+            done, total = memo_index_progress()
+            if done >= total:
+                time.sleep(1800)
+                continue
+            index_next_memos(3)
+        except Exception as exc:
+            print("memo index loop error: %s" % type(exc).__name__, flush=True)
+
+
+def memo_search(query, limit=5):
+    if not _MEMO_READY["ok"]:
+        load_memo_index()
+        _MEMO_READY["ok"] = True
+    needle = memo_norm(query)
+    if len(needle) < 3:
+        return []
+    hits = []
+    for key, entry in (MEMO_INDEX.get("items") or {}).items():
+        if not isinstance(entry, dict):
+            continue
+        pages = entry.get("pages") or []
+        found = []
+        for number, text in enumerate(pages, 1):
+            if needle and needle in text:
+                pos = text.find(needle)
+                snippet = text[max(0, pos - 40):pos + 90]
+                found.append((number, snippet))
+        if found:
+            hits.append({"key": key, "title": entry.get("t") or key,
+                         "pdf": entry.get("pdf") or "", "n": entry.get("n") or "",
+                         "hits": found})
+    hits.sort(key=lambda row: -len(row["hits"]))
+    return hits[:limit]
+
+
+def memo_search_screen(chat_id, user_id, query):
+    hits = memo_search(query, limit=5)
+    done, total = memo_index_progress()
+    if not hits:
+        text = ("🔎 بحثت جوه %d ملزمة من %d ومفيش نتيجة لـ «%s».\n\n"
+                "جرّب كلمة أقصر، أو استنى شوية لو الفهرس لسه بيتعمل." % (done, total, query))
+        send(chat_id, with_footer(text),
+             {"inline_keyboard": [[{"text": "🔎 بحث تاني", "callback_data": "msearch"}],
+                                  [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    lines = ["🔎 نتايج جوه الملازم لـ «%s»" % query, ""]
+    rows = []
+    for hit in hits[:4]:
+        pages = ", ".join(str(page) for page, _ in hit["hits"][:4])
+        lines.append("📄 %s" % hit["title"][:55])
+        lines.append("   صفحة %s%s" % (pages, (" · " + hit["n"]) if hit["n"] else ""))
+        snippet = hit["hits"][0][1].strip()
+        if snippet:
+            lines.append("   …%s…" % snippet[:90])
+        page = hit["hits"][0][0]
+        url = hit["pdf"] + ("#page=%d" % page if page else "")
+        rows.append([{"text": "📄 " + _clip(hit["title"], 40), "url": url}])
+    lines += ["", "من %d ملزمة مفهرسة." % done]
+    rows.append([{"text": "🔎 بحث تاني", "callback_data": "msearch"},
+                 {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    send(chat_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
 
 
 # ----------------------------------------------------------------------- menus
@@ -5356,6 +5543,7 @@ def do_search(chat_id, message_id, query):
         lines.append("• %s — %s" % (item["t"], section["n"]))
         rows.append([{"text": _clip(item["t"], 44),
                       "callback_data": "lbi:%s:%d" % (section["k"], index)}])
+    rows.append([{"text": "🔎 دوّر جوه الملازم", "callback_data": "msearch"}])
     rows.append([{"text": "🏠 الرئيسية", "callback_data": "home"},
                  {"text": "🔙 رجوع", "callback_data": "home"}])
     text = with_footer("\n".join(lines))
@@ -5449,6 +5637,8 @@ def handle_callback(cb):
         _note_await.pop(user_id, None)
     if not data.startswith("xdate:"):
         _date_await.pop(user_id, None)
+    if data != "msearch":
+        _memo_await.pop(user_id, None)
     if data != "fb":
         _fb.pop(user_id, None)
     if data.startswith("a:"):
@@ -5572,6 +5762,12 @@ def handle_callback(cb):
             edit(chat_id, message_id, with_footer(data_lib[0]), data_lib[1])
         else:
             customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data == "msearch":
+        _memo_await[user_id] = time.time()
+        edit(chat_id, message_id,
+             with_footer("🔎 اكتب كلمة أو جملة وأنا أدوّر جوه كل الملازم وأقولك الصفحة."),
+             {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "tools":
         tools_index(chat_id, message_id, user_id)
@@ -6444,6 +6640,11 @@ def handle_message(msg):
                                        {"text": "🏠 الرئيسية", "callback_data": "home"}]]},
                  reply_to=msg.get("message_id"))
             return
+    if _memo_await.get(user_id) and text and not text.startswith("/"):
+        _memo_await.pop(user_id, None)
+        typing(chat_id)
+        memo_search_screen(chat_id, user_id, text[:120])
+        return
     awaiting = _await.get(user_id)
     if awaiting and time.time() - awaiting < 600:
         do_search(chat_id, None, text)
@@ -6524,6 +6725,8 @@ def main():
     print("digest thread started", flush=True)
     threading.Thread(target=owner_digest_tick, daemon=True).start()
     print("owner digest thread started", flush=True)
+    threading.Thread(target=memo_index_loop, daemon=True).start()
+    print("memo index thread started", flush=True)
     # RSS بتاع يوتيوب اتوقف: القناة القديمة اتقفلت، والإشعار بقى من المكتبة
     print("rss thread skipped (old channel closed)", flush=True)
     print("polling started", flush=True)
