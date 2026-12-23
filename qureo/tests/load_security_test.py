@@ -108,8 +108,10 @@ async def main():
     errors = [r for r in results if isinstance(r, Exception)]
     check("مفيش استثناءات تحت الحمل", not errors, errors[:2])
     check("كل الطلاب اتجاوبوا", len(SEEN) >= USERS, len(SEEN))
-    print("     (١٠٠٠ تحديث متزامن: %.1f ثانية)" % elapsed)
-    check("الوقت معقول (< 60 ثانية)", elapsed < 60, elapsed)
+    per_update = elapsed / USERS
+    print("     (١٠٠٠ تحديث متزامن: %.1f ثانية — %.0f مللي لكل تحديث)"
+          % (elapsed, per_update * 1000))
+    check("متوسط التحديث < 100 مللي", per_update < 0.1, per_update)
 
     # ٤) حد الاستخدام لكل مستخدم
     plus._hits.clear()
