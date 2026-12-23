@@ -405,6 +405,7 @@ def exams_text(st=None):
     for r in rows:
         lines.append("• %s — %s (%s)" % (r["n"], r["date"], _days_text(r["days"])))
     lines.append("")
+    lines.append("خطة الأيام قبل كل امتحان: /examplan أو /examplan fiqh")
     lines.append("التعديل: /exam <كود> <تاريخ> · المسح: /exam <كود> clear")
     return "\n".join(lines)
 
@@ -2428,6 +2429,152 @@ def gpa_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ خطة المادة قبل امتحانها
+def subject_remaining(sid, st=None):
+    """ملفات المادة اللي لسه ما خلصتش — (index, title)."""
+    st = st or load()
+    s = section_full(sid) or {}
+    out = []
+    for i, item in enumerate(s.get("items") or []):
+        if is_done(sid, item.get("t"), st):
+            continue
+        out.append((i, item.get("t") or "ملف"))
+    return out
+
+
+def subject_rate(sid, st=None, days=14):
+    """معدلك في المادة دي: ملف/يوم على آخر N يوم."""
+    st = st or load()
+    today_d = now_local().date()
+    start = (today_d - dt.timedelta(days=days - 1)).isoformat()
+    n = 0
+    for _sid, _idx, item in all_items():
+        if _sid != sid:
+            continue
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day and day >= start:
+            n += 1
+    return n / float(days)
+
+
+def exam_plan_subject(sid, st=None):
+    """حسابات الخطة لمادة واحدة: فاضل كام، لازم كام في اليوم، وهل أنت على المسار."""
+    st = st or load()
+    exams = {r["k"]: r for r in exam_rows(st)}
+    ex = exams.get(sid)
+    sec = section(sid) or {"k": sid, "n": sid}
+    rem = subject_remaining(sid, st)
+    rate = subject_rate(sid, st)
+    out = {"sid": sid, "name": sec.get("n") or sid, "left": len(rem), "remaining": rem,
+           "rate": rate, "exam": None, "days": None, "need": None, "on_track": None,
+           "finish": None, "late_days": None}
+    if not ex:
+        return out
+    days = int(ex.get("days"))
+    out["exam"] = ex.get("date")
+    out["days"] = days
+    if days <= 0:
+        out["need"] = out["left"]
+        out["on_track"] = out["left"] == 0
+        return out
+    out["need"] = int(-(-len(rem) // days)) if rem else 0
+    if not rem:
+        out["on_track"] = True
+        out["finish"] = now_local().date()
+        out["late_days"] = 0
+        return out
+    if rate > 0:
+        need_days = int(-(-len(rem) / rate))
+        finish = now_local().date() + dt.timedelta(days=need_days)
+        out["finish"] = finish
+        out["late_days"] = max(0, (finish - now_local().date()).days - days)
+        out["on_track"] = out["late_days"] == 0
+    else:
+        out["on_track"] = False
+    return out
+
+
+def examplan_text(sid=None, st=None):
+    """خطة الأيام قبل الامتحان: لمادة واحدة لو اتبعت sid، أو جدول لكل المواد."""
+    st = st or load()
+    if sid:
+        sec = section(sid)
+        if not sec:
+            return ("المادة «%s» مش موجودة — /board يشوف أكواد المواد." % sid)
+        p = exam_plan_subject(sid, st)
+        lines = ["🗓 <b>خطة %s قبل الامتحان</b>" % (sec.get("n") or sid), ""]
+        if not p["exam"]:
+            lines.append("مفيش امتحان متسجل للمادة دي.")
+            lines.append("سجّله: <code>/exam %s 2027-01-05</code>" % sid)
+            lines.append("")
+            lines.append("فاضل في المادة: <b>%d</b> ملف." % p["left"])
+            return "\n".join(lines)
+        left_days = p["days"]
+        if left_days > 0:
+            lines.append("امتحانك: <b>%s</b> — فاضل <b>%d</b> يوم." % (p["exam"], left_days))
+        elif left_days == 0:
+            lines.append("امتحانك <b>النهارده</b> (%s)." % p["exam"])
+        else:
+            lines.append("امتحانك كان <b>%s</b> — عدّى." % p["exam"])
+        lines.append("فاضل في المادة: <b>%d</b> ملف." % p["left"])
+        if p["left"] == 0:
+            lines.append("")
+            lines.append("✅ خلّصت كل ملفات المادة — راجع ملاحظاتك والصعب.")
+            return "\n".join(lines)
+        if left_days > 0:
+            lines.append("لازم تعمل: <b>%d</b> ملف في اليوم عشان تخلص قبل الامتحان." % p["need"])
+        lines.append("معدلك الحالي: <b>%.1f</b> ملف/يوم." % p["rate"])
+        if p["finish"] and p["late_days"]:
+            lines.append("⚠️ بالمعدل ده هتخلص <b>%s</b> — متأخر <b>%d</b> يوم عن الامتحان."
+                         % (p["finish"].isoformat(), p["late_days"]))
+        elif p["finish"] and left_days >= 0:
+            lines.append("✅ بالمعدل ده هتخلص <b>%s</b> — على المسار." % p["finish"].isoformat())
+        elif p["rate"] <= 0:
+            lines.append("⚠️ مفيش إنجاز في المادة دي آخر ١٤ يوم.")
+        lines.append("")
+        lines.append("<b>النهارده:</b>")
+        take = max(1, p["need"] or 1)
+        for i, (idx, title) in enumerate(p["remaining"][:take], 1):
+            lines.append("  %d. %s" % (i, _clip(title, 50)))
+        if len(p["remaining"]) > take:
+            lines.append("  <i>وفاضل %d ملف بعدهم.</i>" % (len(p["remaining"]) - take))
+        lines.append("")
+        lines.append("خطط كل المواد: <code>/examplan</code>")
+        return "\n".join(lines)
+
+    rows = exam_rows(st)
+    lines = ["🗓 <b>خطط المواد قبل الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات متسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    late = 0
+    for r in rows:
+        p = exam_plan_subject(r["k"], st)
+        flag = ""
+        if p["left"] == 0:
+            flag = "✅ خلصت"
+        elif p["on_track"]:
+            flag = "✅ على المسار"
+        elif p["late_days"]:
+            flag = "⚠️ متأخر %d يوم" % p["late_days"]
+            late += 1
+        else:
+            flag = "⚠️ مش ماشي في المادة"
+            late += 1
+        lines.append("• <b>%s</b> — %s · فاضل %d · لازم %s/يوم · معدلك %.1f — %s" % (
+            r["n"], _days_text(r["days"]), p["left"],
+            (str(p["need"]) if p["need"] is not None else "—"), p["rate"], flag))
+    lines.append("")
+    if late:
+        lines.append("⚠️ <b>%d</b> مادة محتاجة تسريع — افتحها: <code>/examplan fiqh</code>" % late)
+    else:
+        lines.append("✅ كل موادك على المسار.")
+    lines.append("تفاصيل مادة: <code>/examplan fiqh</code>")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ مشاركة تقرير الشهر
 def month_share_url(st=None):
     st = st or load()
@@ -3581,6 +3728,14 @@ def handle_command(text, sections=None):
         return handle_callback("p:saved")
     if cmd == "/exams":
         return handle_callback("p:exams")
+    if cmd == "/examplan":
+        if args:
+            return (examplan_text(args[0].strip(), st),
+                    {"inline_keyboard": [[{"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+                                          {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (examplan_text(None, st),
+                {"inline_keyboard": [[{"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/exam":
         if len(args) < 2:
             return ("سجّل امتحان كده: /exam fiqh 2027-01-05\nأو امسحه: /exam fiqh clear",

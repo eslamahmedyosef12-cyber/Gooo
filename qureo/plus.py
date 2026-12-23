@@ -2000,10 +2000,188 @@ def exam_kb(uid):
     rows = []
     if remaining_lessons(uid):
         rows.append([InlineKeyboardButton("📖 كمّل من حيث وقفت", callback_data="resume")])
+    rows.append([InlineKeyboardButton("🗓 خطة المراجعة", callback_data="px:examplan")])
     rows.append([InlineKeyboardButton("🎯 راجع أخطائي", callback_data="review"),
                  InlineKeyboardButton("🃏 بطاقات", callback_data="px:srs")])
     rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
     return InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ خطة المراجعة للامتحان
+EXAMPLAN_PREFIX = "examplan:%d"
+
+
+def _misses_by_level(uid):
+    """عدد الأخطاء غير المتقنة لكل مستوى."""
+    out = {}
+    try:
+        with db.connection() as c:
+            rows = c.execute(
+                "SELECT level, COUNT(*) n, COALESCE(SUM(hits),0) h FROM mistakes "
+                "WHERE user_id=? AND mastered=0 GROUP BY level", (int(uid),)).fetchall()
+        for r in rows:
+            out[int(r["level"])] = (int(r["n"]), int(r["h"]))
+    except Exception:  # noqa: BLE001
+        return {}
+    return out
+
+
+def exam_weak_levels(uid, limit=8):
+    """المستويات اللي محتاجة مراجعة قبل الامتحان: الأقل دقة الأول."""
+    misses = _misses_by_level(uid)
+    rows = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        qn, ok = db.quiz_summary(uid, n)
+        acc = (ok / qn) if qn else None
+        m = misses.get(n, (0, 0))[0]
+        if qn < 3 and m == 0:
+            continue
+        if acc is not None and acc >= 0.85 and m == 0:
+            continue
+        rows.append({"lv": n, "acc": acc, "misses": m})
+    rows.sort(key=lambda r: ((r["acc"] if r["acc"] is not None else 1.0), -r["misses"]))
+    return rows[:limit]
+
+
+def exam_plan_build(uid):
+    """خطة أيام من النهارده للامتحان: كل يوم مراجعة مستوى ضعيف + شوية دروس جديدة."""
+    left = days_left(uid)
+    horizon = max(1, min(30, left)) if left and left > 0 else 7
+    rem = remaining_lessons(uid)
+    per_day = max(1, -(-len(rem) // horizon)) if rem else 0
+    weak = exam_weak_levels(uid, limit=horizon)
+    start = today()
+    days = []
+    cursor = 0
+    for i in range(horizon):
+        d = start + dt.timedelta(days=i)
+        items = []
+        if i < len(weak):
+            w = weak[i]
+            if w["acc"] is not None:
+                task = "راجع مستوى %d — دقتك %d%%" % (w["lv"], int(round(w["acc"] * 100)))
+            else:
+                task = "راجع مستوى %d — عندك %d غلطة" % (w["lv"], w["misses"])
+            items.append({"k": "review", "lv": w["lv"], "t": task})
+        if rem and per_day:
+            chunk = rem[cursor:cursor + per_day]
+            cursor += per_day
+            if chunk:
+                a, b = chunk[0], chunk[-1]
+                if len(chunk) == 1:
+                    task = "درس جديد: م%d درس %d" % (a[0], a[1])
+                else:
+                    task = "دروس جديدة: م%d درس %d → م%d درس %d" % (a[0], a[1], b[0], b[1])
+                items.append({"k": "lessons", "t": task})
+        if not items:
+            items.append({"k": "drill", "t": "مراجعة سريعة: بطاقات + راجع أخطائي"})
+        days.append({"d": d.isoformat(), "items": items})
+    ex = exam_date(uid)
+    return {"exam": (ex.isoformat() if ex else ""), "built": today().isoformat(),
+            "horizon": horizon, "days": days, "done": []}
+
+
+def exam_plan(uid, rebuild=False):
+    """الخطة المحفوظة — بتتبني تاني لو الامتحان اتغيّر أو الخطة بقت قديمة."""
+    key = EXAMPLAN_PREFIX % int(uid)
+    ex = exam_date(uid)
+    exs = ex.isoformat() if ex else ""
+    plan = None
+    try:
+        raw = meta_get(key, "")
+        plan = json.loads(raw) if raw else None
+    except (TypeError, ValueError):
+        plan = None
+    if not isinstance(plan, dict):
+        plan = None
+    stale = (plan is None or rebuild or plan.get("exam", "") != exs
+             or plan.get("built") != today().isoformat())
+    if stale:
+        done = list((plan or {}).get("done") or [])
+        plan = exam_plan_build(uid)
+        plan["done"] = done
+        meta_set(key, json.dumps(plan, ensure_ascii=False))
+    return plan
+
+
+def examplan_progress(uid):
+    plan = exam_plan(uid)
+    days = plan.get("days") or []
+    done = set(plan.get("done") or [])
+    pct = int(round(100.0 * len(done) / len(days))) if days else 0
+    return len(done), len(days), pct
+
+
+def examplan_done(uid):
+    """تعليم مهام النهارده في خطة المراجعة كإنها خلصت."""
+    plan = exam_plan(uid)
+    today_s = today().isoformat()
+    dates = [d.get("d") for d in (plan.get("days") or [])]
+    if today_s not in dates:
+        return "النهارده مش داخل في الخطة — <code>/examplan new</code> يبنيها من جديد."
+    done = list(plan.get("done") or [])
+    if today_s in done:
+        return "✅ النهارده متسجل خلاص في خطة المراجعة."
+    done.append(today_s)
+    plan["done"] = done
+    meta_set(EXAMPLAN_PREFIX % int(uid), json.dumps(plan, ensure_ascii=False))
+    return examplan_text(uid)
+
+
+def examplan_text(uid):
+    plan = exam_plan(uid)
+    days = plan.get("days") or []
+    done = set(plan.get("done") or [])
+    left = days_left(uid)
+    lines = ["🗓 <b>خطة المراجعة للامتحان</b>", ""]
+    if left is None:
+        lines.append("مفيش تاريخ امتحان متسجل — الخطة معمولة على ٧ أيام.")
+        lines.append("سجّل تاريخه: <code>/exam 2027-01-05</code>")
+    elif left > 0:
+        lines.append("امتحانك بعد <b>%d</b> يوم — الخطة على %d يوم." % (left, len(days)))
+    elif left == 0:
+        lines.append("امتحانك <b>النهارده</b> — راجع اللي تحت بسرعة.")
+    else:
+        lines.append("امتحانك عدّى — <code>/examplan new</code> يعمل خطة جديدة.")
+    d_count, t_count, pct = examplan_progress(uid)
+    lines.append("خلّصت <b>%d</b> من <b>%d</b> يوم (%d%%)." % (d_count, t_count, pct))
+    today_s = today().isoformat()
+    idx_today = next((i for i, d in enumerate(days) if d.get("d") == today_s), None)
+    if idx_today is not None:
+        order = [idx_today] + list(range(idx_today + 1, min(idx_today + 3, len(days))))
+    else:
+        order = list(range(0, min(3, len(days))))
+    names = ["النهارده", "بكرة", "بعد بكرة"]
+    for rank, j in enumerate(order):
+        d = days[j]
+        try:
+            dd = dt.date.fromisoformat(d.get("d") or "")
+        except ValueError:
+            continue
+        mark = "✅ " if d.get("d") in done else ""
+        label = names[rank] if rank < len(names) else ""
+        lines.append("")
+        lines.append("%s<b>%s</b> — %s %d/%d" % (
+            mark, label, WEEKDAYS_AR[dd.weekday()], dd.day, dd.month))
+        for k, item in enumerate(d.get("items") or [], 1):
+            lines.append("  %d. %s" % (k, esc(item.get("t") or "")))
+    rest = len(days) - len(order)
+    if rest > 0:
+        lines.append("")
+        lines.append("… وفاضل <b>%d</b> يوم في الخطة." % rest)
+    lines.append("")
+    lines.append("✅ خلّصت مهام النهارده: <code>/examplan done</code>")
+    lines.append("🔄 خطة جديدة: <code>/examplan new</code>")
+    return "\n".join(lines)
+
+
+def examplan_kb():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("✅ خلّصت النهارده", callback_data="px:examplan:done"),
+         InlineKeyboardButton("🔄 خطة جديدة", callback_data="px:examplan:new")],
+        [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+    ])
 
 # ------------------------------------------------------------------ الإحالات
 BOT_USERNAME = os.getenv("BOT_USERNAME", "goo_qureo_bot")
@@ -5628,6 +5806,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
                 text, kb = levels_chart_text(u.id), _home_kb()
+        elif key.startswith("px:examplan"):
+            sub = key.split(":")[2] if key.count(":") >= 2 else ""
+            if sub == "done":
+                text = examplan_done(u.id)
+            elif sub == "new":
+                exam_plan(u.id, rebuild=True)
+                text = examplan_text(u.id)
+            else:
+                text = examplan_text(u.id)
+            kb = examplan_kb()
         elif key == "px:myplan":
             text, kb = personal_plan_text(u.id)
         elif key == "px:peeracc":
@@ -6029,6 +6217,22 @@ async def cmd_peeracc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_examplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    a = (args[0].lower() if args else "")
+    if a in ("done", "خلصت", "تم"):
+        text = examplan_done(uid)
+    elif a in ("new", "جديد", "جديدة"):
+        exam_plan(uid, rebuild=True)
+        text = examplan_text(uid)
+    else:
+        text = examplan_text(uid)
+    await update.message.reply_text(text, reply_markup=examplan_kb())
+
+
 async def cmd_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -6408,6 +6612,7 @@ def command_handlers():
         CommandHandler("speed", cmd_speed),
         CommandHandler("myplan", cmd_myplan),
         CommandHandler("peeracc", cmd_peeracc),
+        CommandHandler("examplan", cmd_examplan),
         CommandHandler("family", cmd_family),
         CommandHandler("levelrank", cmd_lvlrank),
         CommandHandler("weekgoal", cmd_weekgoal),
@@ -6592,6 +6797,7 @@ def help_lines() -> str:
         "/league البطولة الأسبوعية\n"
         "/cert شهادات الإتمام\n"
         "/exam 2026-12-31 وضع الامتحان وخطة الأيام الباقية\n"
+        "/examplan خطة مراجعة يوم بيوم لحد الامتحان (و done تعلّم النهارده)\n"
         "/invite لينك دعوة صحابك\n"
         "/goal هدف الأسبوع\n"
         "/code تحدي كود\n"
