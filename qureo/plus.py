@@ -169,6 +169,9 @@ CREATE TABLE IF NOT EXISTS px_focus(
     minutes INTEGER NOT NULL, started TEXT NOT NULL, ends TEXT NOT NULL,
     state TEXT DEFAULT 'live', xp INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_px_focus_live ON px_focus(state, ends);
+CREATE TABLE IF NOT EXISTS px_place(
+    user_id INTEGER PRIMARY KEY, picked TEXT NOT NULL, answers TEXT DEFAULT '{}',
+    state TEXT DEFAULT 'live', result INTEGER DEFAULT 0, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS px_feedback(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP, seen INTEGER DEFAULT 0);
@@ -3956,6 +3959,216 @@ def feedback_panel():
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ اختبار تحديد المستوى
+PLACE_N = 10
+
+
+def place_row(uid):
+    return _one("SELECT * FROM px_place WHERE user_id=?", (int(uid),))
+
+
+def _place_pick(uid):
+    """١٠ أسئلة موزعة على المستويات من الأول لآخر مستوى متاح."""
+    levels = [lv["n"] for lv in C.index()["levels"]]
+    if not levels:
+        return []
+    pool = mcq_pool(C.levels_count())
+    picked = []
+    step = max(1, len(levels) // PLACE_N)
+    for i, lv in enumerate(levels[::step][:PLACE_N]):
+        options = [p for p in pool if p[0] == lv]
+        if not options:
+            continue
+        rnd = random.Random("place:%d:%d:%f" % (int(uid), lv, time.time()))
+        picked.append(list(rnd.choice(options)))
+    if len(picked) < PLACE_N:
+        rnd = random.Random("place-fill:%d:%f" % (int(uid), time.time()))
+        for p in rnd.sample(pool, min(len(pool), PLACE_N - len(picked))):
+            if list(p) not in picked:
+                picked.append(list(p))
+    return picked[:PLACE_N]
+
+
+def place_start(uid):
+    uid = int(uid)
+    row = place_row(uid)
+    if row and row.get("state") == "live":
+        return place_view(uid)
+    picked = _place_pick(uid)
+    if not picked:
+        return "مفيش أسئلة كفاية دلوقتي.", _home_kb()
+    _exec("INSERT INTO px_place(user_id,picked,answers,state) VALUES(?,?,?, 'live') "
+          "ON CONFLICT(user_id) DO UPDATE SET picked=excluded.picked, answers='{}', "
+          "state='live', result=0, ts=CURRENT_TIMESTAMP",
+          (uid, json.dumps(picked), "{}"))
+    note_event(uid, "place_start", str(len(picked)))
+    return place_view(uid)
+
+
+def place_view(uid):
+    uid = int(uid)
+    row = place_row(uid)
+    if not row or row.get("state") != "live":
+        return place_start(uid)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    if len(answers) >= len(picked):
+        return place_finish(uid, row)
+    lv, qidx = picked[len(answers)]
+    q = q_of(lv, qidx)
+    if not q:
+        answers[str(len(answers))] = 0
+        _exec("UPDATE px_place SET answers=? WHERE user_id=?", (json.dumps(answers), uid))
+        return place_view(uid)
+    lines = [
+        "🎯 <b>اختبار تحديد المستوى</b>",
+        "سؤال %d/%d" % (len(answers) + 1, len(picked)),
+        "",
+        esc(q["q"]),
+    ]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    kb = []
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton("%s) %s" % (letters[oi], clip(opt, 34)),
+                                       callback_data="px:pa:%d" % oi)])
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def place_answer(uid, opt):
+    uid = int(uid)
+    row = place_row(uid)
+    if not row or row.get("state") != "live":
+        return place_start(uid)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    if len(answers) >= len(picked):
+        return place_finish(uid, row)
+    lv, qidx = picked[len(answers)]
+    q = q_of(lv, qidx)
+    ok = bool(q) and int(q.get("answer", -1)) == int(opt)
+    answers[str(len(answers))] = 1 if ok else 0
+    _exec("UPDATE px_place SET answers=? WHERE user_id=?", (json.dumps(answers), uid))
+    return place_view(uid)
+
+
+def place_level(uid, row=None):
+    """أعلى مستوى جاوبت فيه صح — نقطة البداية المقترحة."""
+    row = row or place_row(uid)
+    if not row:
+        return 1
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    by_level = {}
+    for i, (lv, _q) in enumerate(picked):
+        if str(i) not in answers:
+            continue
+        good, total = by_level.get(lv, (0, 0))
+        by_level[lv] = (good + (1 if answers[str(i)] else 0), total + 1)
+    best = 1
+    for lv in sorted(by_level):
+        good, total = by_level[lv]
+        if total and good / total >= 0.6:
+            best = max(best, lv)
+    return best
+
+
+def place_finish(uid, row=None):
+    uid = int(uid)
+    row = row or place_row(uid)
+    if not row:
+        return "مفيش اختبار شغال.", _home_kb()
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    score = sum(1 for v in answers.values() if v == 1)
+    level = place_level(uid, row)
+    _exec("UPDATE px_place SET state='done', result=? WHERE user_id=?", (level, uid))
+    db.set_position(uid, level=level, lesson=1)
+    _HOME_CACHE.pop(uid, None)
+    note_event(uid, "place_done", "%d@%d" % (score, level))
+    lines = [
+        "🎯 <b>نتيجة تحديد المستوى</b>",
+        "",
+        "جاوبت صح: <b>%d</b> من %d" % (score, len(picked)),
+        "المستوى المقترح للبداية: <b>%d</b>" % level,
+        "",
+    ]
+    if score >= 8:
+        lines.append("💪 مستواك عالي — ابدأ من مستوى %d وكمّل." % level)
+    elif score >= 5:
+        lines.append("👌 نص الطريق — ابدأ من مستوى %d وابنِ عليه." % level)
+    else:
+        lines.append("🎯 نبدأ من الأول: مستوى %d — درس ورا درس." % level)
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("▶️ ابدأ من مستوى %d" % level, callback_data="lv:%d" % level)],
+         [InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily"),
+          InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+    return "\n".join(lines), kb
+
+
+# ------------------------------------------------------------------ تقرير الشهر
+def month_report(uid):
+    uid = int(uid)
+    start = today().replace(day=1)
+    end = today()
+    les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? "
+               "AND substr(seen_at,1,10) BETWEEN ? AND ?",
+               (uid, start.isoformat(), end.isoformat())) or {}
+    xp = 0
+    days = set()
+    for row in _all("SELECT data, ts FROM px_events WHERE user_id=? AND kind='xp' "
+                    "AND substr(ts,1,10) BETWEEN ? AND ?",
+                    (uid, start.isoformat(), end.isoformat())):
+        try:
+            xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            pass
+        days.add(str(row.get("ts") or "")[:10])
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers WHERE user_id=? "
+               "AND substr(answered_at,1,10) BETWEEN ? AND ?",
+               (uid, start.isoformat(), end.isoformat())) or {}
+    mocks = _one("SELECT COUNT(*) n, COALESCE(MAX(score),0) best FROM px_mock WHERE user_id=? "
+                 "AND state='done' AND substr(started,1,10) BETWEEN ? AND ?",
+                 (uid, start.isoformat(), end.isoformat())) or {}
+    badges = _one("SELECT COUNT(*) n FROM px_badges WHERE user_id=? "
+                  "AND substr(ts,1,10) BETWEEN ? AND ?",
+                  (uid, start.isoformat(), end.isoformat())) or {}
+    answers = int(ans.get("n") or 0)
+    return {
+        "lessons": int(les.get("n") or 0), "xp": xp, "days": len(days),
+        "answers": answers,
+        "acc": int(round(100.0 * int(ans.get("c") or 0) / answers)) if answers else 0,
+        "mocks": int(mocks.get("n") or 0), "best_mock": int(mocks.get("best") or 0),
+        "badges": int(badges.get("n") or 0),
+    }
+
+
+def month_text(uid):
+    m = month_report(uid)
+    day_of_month = today().day
+    lines = ["📅 <b>تقرير الشهر</b> — لحد النهارده (%d يوم)" % day_of_month, ""]
+    lines.append("📖 دروس: <b>%d</b>" % m["lessons"])
+    lines.append("⚡ نقاط: <b>%d XP</b>" % m["xp"])
+    lines.append("📅 أيام نشاط: <b>%d</b>" % m["days"])
+    if m["answers"]:
+        lines.append("🧠 إجابات: <b>%d</b> · دقة: <b>%d%%</b>" % (m["answers"], m["acc"]))
+    if m["mocks"]:
+        lines.append("⏱ امتحانات محاكاة: <b>%d</b> · أفضل %d%%" % (m["mocks"], m["best_mock"]))
+    if m["badges"]:
+        lines.append("🏅 أوسمة جديدة: <b>%d</b>" % m["badges"])
+    lines.append("")
+    pace = m["days"] / max(1, day_of_month)
+    if pace >= 0.7:
+        lines.append("🔥 إنت منتظم — كمّل كده.")
+    elif pace >= 0.4:
+        lines.append("👌 متوسط — يومين زيادة في الأسبوع هيفرقوا.")
+    else:
+        lines.append("💡 ابدأ بدرس واحد في اليوم — الباقي بييجي لوحده.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -4013,6 +4226,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("🎯 تحديد مستواي", callback_data="px:place"),
+         InlineKeyboardButton("📅 تقرير الشهر", callback_data="px:month")],
         [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
         [InlineKeyboardButton("⚔️ تحدي صديق", callback_data="px:duelnew"),
          InlineKeyboardButton("📚 فهرس المستويات", callback_data="px:levels")],
@@ -4149,6 +4364,15 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:place":
+            text, kb = place_start(u.id)
+        elif key.startswith("px:pa:"):
+            try:
+                text, kb = place_answer(u.id, int(key.split(":")[2]))
+            except ValueError:
+                return
+        elif key == "px:month":
+            text, kb = month_text(u.id), _home_kb()
         elif key == "px:feedback":
             text, kb = feedback_text(u.id), _home_kb()
         elif key == "px:inbox":
@@ -4569,6 +4793,19 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_place(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = place_start(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_month(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(month_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_suggest(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -4832,6 +5069,8 @@ def command_handlers():
         CommandHandler("duel", cmd_duel),
         CommandHandler("levels", cmd_levels),
         CommandHandler("suggest", cmd_suggest),
+        CommandHandler("place", cmd_place),
+        CommandHandler("month", cmd_month),
         CommandHandler("ranks", cmd_ranks),
         CommandHandler("ready", cmd_ready),
         CommandHandler("report", cmd_report),
@@ -5029,6 +5268,8 @@ def help_lines() -> str:
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"
+        "/place اختبار تحديد المستوى\n"
+        "/month تقرير الشهر\n"
         "/ranks رتبتك ومسار الرتب\n"
         "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"

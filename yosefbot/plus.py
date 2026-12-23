@@ -2167,6 +2167,88 @@ def notes_search_text(query, st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ المعدل التراكمي
+def subject_weight(sid, st=None):
+    try:
+        return max(1, min(10, int(get_pref(sid, "weight", 1, st) or 1)))
+    except (TypeError, ValueError):
+        return 1
+
+
+def set_subject_weight(sid, weight, st=None):
+    st = st or load()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    try:
+        w = int(weight)
+    except (TypeError, ValueError):
+        return False, "الوزن لازم يكون رقم من ١ لـ١٠."
+    if not 1 <= w <= 10:
+        return False, "الوزن لازم يكون من ١ لـ١٠."
+    st.setdefault("prefs", {}).setdefault(sid, {})["weight"] = w
+    save(st)
+    return True, "⚖️ وزن %s بقى %d." % ((section(sid) or {}).get("n") or sid, w)
+
+
+def gpa_rows(st=None):
+    """متوسط كل مادة + وزنها، والمعدل المرجّح."""
+    st = st or load()
+    rows = []
+    for sid in (st.get("grades") or {}):
+        g = grade_stats(sid, st)
+        if g["pct"] is None:
+            continue
+        rows.append({"k": sid, "n": (section(sid) or {}).get("n") or sid,
+                     "pct": g["pct"], "w": subject_weight(sid, st), "count": g["n"]})
+    rows.sort(key=lambda r: -r["pct"])
+    return rows
+
+
+def gpa_value(st=None):
+    rows = gpa_rows(st)
+    if not rows:
+        return None
+    total_w = sum(r["w"] for r in rows)
+    if not total_w:
+        return None
+    return sum(r["pct"] * r["w"] for r in rows) / total_w
+
+
+def gpa_text(st=None):
+    st = st or load()
+    rows = gpa_rows(st)
+    if not rows:
+        return ("🧮 <b>المعدل التراكمي</b>\n\nمفيش درجات مسجلة.\n"
+                "سجّل درجة: <code>/grade fiqh 18/20</code>")
+    gpa = gpa_value(st) or 0
+    lines = ["🧮 <b>المعدل التراكمي</b>", ""]
+    lines.append("المعدل: <b>%d%%</b> — %s" % (int(round(gpa)), grade_label(gpa)))
+    lines.append("")
+    for r in rows:
+        lines.append("• %s: <b>%d%%</b> × %d (%d درجة)" % (r["n"], int(round(r["pct"])),
+                                                          r["w"], r["count"]))
+    lines.append("")
+    lines.append("غيّر وزن مادة: <code>/gpa fiqh 3</code>")
+    best = rows[0]
+    worst = rows[-1]
+    if len(rows) > 1:
+        lines.append("💪 أقوى مادة: %s · أضعف مادة: %s" % (best["n"], worst["n"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مشاركة تقرير الشهر
+def month_share_url(st=None):
+    st = st or load()
+    m = month_stats(st)
+    name = MONTHS_AR_SHORT[m["month"] - 1]
+    body = "تقرير %s %d\nملفات خلصتها: %d\nدقايق تركيز: %d\nأيام نشاط: %d" % (
+        name, m["year"], m["done"], m["minutes"], m["active_days"])
+    from urllib.parse import quote
+
+    return "https://wa.me/?text=" + quote(body, safe=""), body
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2184,7 +2266,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
-        [{"text": "📊 تقرير الشهر", "callback_data": "p:month"},
+        [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
+         {"text": "📊 تقرير الشهر", "callback_data": "p:month"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
          {"text": "📤 درجاتي CSV", "callback_data": "p:gradescsv"}],
@@ -2277,10 +2360,20 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "gpa":
+        return (gpa_text(st), {"inline_keyboard": [[
+            {"text": "🧮 درجاتي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "monthshare":
+        url, body = month_share_url(st)
+        return ("📤 <b>تقرير الشهر جاهز</b>\n\n<pre>%s</pre>" % body,
+                {"inline_keyboard": [[{"text": "📤 ابعته واتساب", "url": url}],
+                                     [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "month":
         return (month_text(st), {"inline_keyboard": [[
-            {"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"},
-            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+            {"text": "📤 ابعته واتساب", "callback_data": "p:monthshare"}],
+            [{"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"},
+             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "notesearch":
         return ("🔎 <b>بحث في الملاحظات</b>\n\nاكتب: <code>/nfind فقه</code>\n"
                 "هيبحث في كل ملاحظاتك ويوريك اللي فيها الكلمة.",
@@ -2529,6 +2622,14 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/gpa", "/معدلي"):
+        if len(args) >= 2:
+            ok, msg = set_subject_weight(args[0], args[1], st)
+            if not ok:
+                return msg, None, None
+            st = load()
+        return (gpa_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/month", "/monthstats"):
         return (month_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
