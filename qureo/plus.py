@@ -153,6 +153,16 @@ CREATE TABLE IF NOT EXISTS px_focus(
     minutes INTEGER NOT NULL, started TEXT NOT NULL, ends TEXT NOT NULL,
     state TEXT DEFAULT 'live', xp INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_px_focus_live ON px_focus(state, ends);
+CREATE TABLE IF NOT EXISTS px_sprint(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    picked TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}',
+    started TEXT NOT NULL, deadline TEXT NOT NULL, state TEXT DEFAULT 'live',
+    score INTEGER DEFAULT 0, total INTEGER DEFAULT 0, xp INTEGER DEFAULT 0);
+CREATE INDEX IF NOT EXISTS idx_px_sprint_live ON px_sprint(user_id, state);
+CREATE TABLE IF NOT EXISTS px_notes(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
 CREATE TABLE IF NOT EXISTS px_badges(
     user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, code));
@@ -3125,6 +3135,192 @@ def parent_report_kb(uid):
     )
 
 
+
+# ------------------------------------------------------------------ تحدي الستين ثانية
+SPRINT_SECONDS = 60
+SPRINT_POOL = 30
+SPRINT_XP = 2
+
+
+def sprint_live(uid):
+    return _one(
+        "SELECT * FROM px_sprint WHERE user_id=? AND state='live' ORDER BY id DESC LIMIT 1",
+        (int(uid),),
+    )
+
+
+def sprint_best(uid) -> int:
+    row = _one("SELECT COALESCE(MAX(score),0) s FROM px_sprint WHERE user_id=? AND state='done'",
+               (int(uid),)) or {}
+    return int(row.get("s") or 0)
+
+
+def sprint_start(uid):
+    uid = int(uid)
+    live = sprint_live(uid)
+    if live:
+        return sprint_view(uid)
+    pool = pool_for(uid, SPRINT_POOL)
+    if not pool:
+        return "مفيش أسئلة كفاية دلوقتي — جرّب بعدين.", _home_kb()
+    rnd = random.Random("sprint:%d:%f" % (uid, time.time()))
+    picked = [list(p) for p in rnd.sample(pool, min(SPRINT_POOL, len(pool)))]
+    start = now()
+    end = start + dt.timedelta(seconds=SPRINT_SECONDS)
+    _exec("INSERT INTO px_sprint(user_id,picked,answers,started,deadline,state,total) "
+          "VALUES(?,?,?,?,?, 'live', ?)",
+          (uid, json.dumps(picked), "{}", start.isoformat(timespec="seconds"),
+           end.isoformat(timespec="seconds"), len(picked)))
+    note_event(uid, "sprint_start", str(len(picked)))
+    return sprint_view(uid)
+
+
+def sprint_left(uid) -> int:
+    row = sprint_live(uid)
+    if not row:
+        return 0
+    return max(0, int((_parse_ts(row["deadline"]) - now()).total_seconds()))
+
+
+def sprint_view(uid):
+    uid = int(uid)
+    row = sprint_live(uid)
+    if not row:
+        return sprint_start(uid)
+    if _parse_ts(row["deadline"]) <= now():
+        return sprint_finish(uid, row)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    i = len(answers)
+    if i >= len(picked):
+        return sprint_finish(uid, row)
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    if not q:
+        answers[str(i)] = -1
+        _exec("UPDATE px_sprint SET answers=? WHERE id=?", (json.dumps(answers), row["id"]))
+        return sprint_view(uid)
+    score = sum(1 for v in answers.values() if v == 1)
+    lines = [
+        "⚡ <b>تحدي الستين ثانية</b>",
+        "الباقي <b>%d</b> ثانية · صح <b>%d</b>" % (sprint_left(uid), score),
+        "<i>مستوى %d</i>" % lv,
+        "",
+        esc(q["q"]),
+    ]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    kb = []
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton("%s) %s" % (letters[oi], clip(opt, 36)),
+                                       callback_data="px:sp:%d" % oi)])
+    kb.append([InlineKeyboardButton("⏹ وقف", callback_data="px:spstop")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def sprint_answer(uid, opt):
+    uid = int(uid)
+    row = sprint_live(uid)
+    if not row:
+        return sprint_start(uid)
+    if _parse_ts(row["deadline"]) <= now():
+        return sprint_finish(uid, row)
+    picked = json.loads(row["picked"])
+    answers = json.loads(row["answers"] or "{}")
+    i = len(answers)
+    if i >= len(picked):
+        return sprint_finish(uid, row)
+    lv, qidx = picked[i]
+    q = q_of(lv, qidx)
+    ok = bool(q) and int(q.get("answer", -1)) == int(opt)
+    answers[str(i)] = 1 if ok else 0
+    _exec("UPDATE px_sprint SET answers=? WHERE id=?", (json.dumps(answers), int(row["id"])))
+    return sprint_view(uid)
+
+
+def sprint_finish(uid, row=None):
+    uid = int(uid)
+    row = row or sprint_live(uid)
+    if not row:
+        return "مفيش تحدي شغال.", _home_kb()
+    answers = json.loads(row["answers"] or "{}")
+    score = sum(1 for v in answers.values() if v == 1)
+    total = len(answers)
+    xp = score * SPRINT_XP
+    _exec("UPDATE px_sprint SET state='done', score=?, total=?, xp=? WHERE id=?",
+          (score, total, xp, int(row["id"])))
+    if xp:
+        award(uid, xp, "sprint", str(score))
+    best = sprint_best(uid)
+    note_event(uid, "sprint_done", "%d/%d" % (score, total))
+    lines = [
+        "⚡ <b>خلصت التحدي</b>",
+        "",
+        "صح: <b>%d</b> من %d" % (score, total),
+        "نقاط: <b>+%d XP</b>" % xp,
+        "أفضل نتيجة ليك: <b>%d</b>" % max(best, score),
+    ]
+    if score >= 15:
+        lines.append("\n🔥 سرعتك وحشية — جرّب امتحان محاكاة كامل.")
+    elif score >= 8:
+        lines.append("\n👌 كويس — كمّل وكل مرة زوّد واحدة.")
+    else:
+        lines.append("\n💡 جرّب تراجع بطاقات المراجعة الأول، وبعدها التحدي هيبقى أسهل.")
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("⚡ تحدي تاني", callback_data="px:sprint")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+    return "\n".join(lines), kb
+
+
+# ------------------------------------------------------------------ ملاحظاتي على الدروس
+def add_level_note(uid, level, body):
+    uid = int(uid)
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: /note 3 راجع الفصل التاني"
+    if not 1 <= level <= C.levels_count():
+        return False, "المستوى لازم يكون من ١ لـ %d." % C.levels_count()
+    text = (body or "").strip()[:400]
+    if not text:
+        return False, "اكتب الملاحظة: /note 3 راجع الفصل التاني"
+    _exec("INSERT INTO px_notes(user_id,level,body) VALUES(?,?,?)", (uid, level, text))
+    note_event(uid, "note", str(level))
+    return True, "📌 اتحفظت على المستوى %d" % level
+
+
+def notes_for(uid, level=None):
+    uid = int(uid)
+    if level is None:
+        return _all("SELECT level, body, ts FROM px_notes WHERE user_id=? ORDER BY id DESC LIMIT 40",
+                    (uid,))
+    return _all("SELECT level, body, ts FROM px_notes WHERE user_id=? AND level=? "
+                "ORDER BY id DESC LIMIT 20", (uid, int(level)))
+
+
+def notes_text(uid):
+    rows = notes_for(uid)
+    lines = ["📌 <b>ملاحظاتي</b>"]
+    if not rows:
+        lines.append("\nمفيش ملاحظات لسه.\nسجّل واحدة كده: <code>/note 3 راجع الفصل التاني</code>")
+        return "\n".join(lines)
+    lines.append("")
+    for r in rows[:15]:
+        lines.append("• <b>م%d</b> — %s <i>(%s)</i>" % (
+            int(r["level"]), esc(clip(r["body"], 60)), str(r["ts"])[:10]))
+    lines.append("\nامسح ملاحظة: <code>/notedel 3</code>")
+    return "\n".join(lines)
+
+
+def delete_level_note(uid, level):
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: /notedel 3"
+    _exec("DELETE FROM px_notes WHERE user_id=? AND level=?", (int(uid), level))
+    return True, "اتمسحت ملاحظات المستوى %d." % level
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3182,6 +3378,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("⚡ تحدي الستين ثانية", callback_data="px:sprint"),
+         InlineKeyboardButton("📌 ملاحظاتي", callback_data="px:notes")],
         [InlineKeyboardButton("👨‍👩‍👦 تقرير لولي الأمر", callback_data="px:parent"),
          InlineKeyboardButton("📤 صدّر تقدمي", callback_data="px:export")],
         [InlineKeyboardButton("⚖️ مقارنة الأسبوع", callback_data="px:compare"),
@@ -3310,6 +3508,21 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:sprint":
+            text, kb = sprint_start(u.id)
+        elif key == "px:spstop":
+            text, kb = sprint_finish(u.id)
+        elif key.startswith("px:sp:"):
+            arg = key.split(":", 2)[2]
+            if arg == "stop":
+                text, kb = sprint_finish(u.id)
+            else:
+                try:
+                    text, kb = sprint_answer(u.id, int(arg))
+                except ValueError:
+                    return
+        elif key == "px:notes":
+            text, kb = notes_text(u.id), _home_kb()
         elif key == "px:parent":
             text, kb = parent_report_text(u.id), parent_report_kb(u.id)
         elif key == "px:export":
@@ -3670,6 +3883,35 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_sprint(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = sprint_start(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_note(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if len(args) < 2:
+        await update.message.reply_text("اكتب: /note 3 راجع الفصل التاني")
+        return
+    ok, msg = add_level_note(update.effective_user.id, args[0], " ".join(args[1:]))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_notedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if not args:
+        await update.message.reply_text("اكتب: /notedel 3")
+        return
+    ok, msg = delete_level_note(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_parent(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -3837,6 +4079,9 @@ def command_handlers():
         CommandHandler("weekplan", cmd_weekplan),
         CommandHandler("compare", cmd_compare),
         CommandHandler("parent", cmd_parent),
+        CommandHandler("sprint", cmd_sprint),
+        CommandHandler("note", cmd_note),
+        CommandHandler("notedel", cmd_notedel),
         CommandHandler("myexport", cmd_myexport),
         CommandHandler("remindme", cmd_remindme),
         CommandHandler("chart", cmd_chart),
@@ -4021,6 +4266,8 @@ def help_lines() -> str:
         "/weekplan خطة الأسبوع بالأيام\n"
         "/chart تقدمك آخر ٧ أيام في صورة\n"
         "/compare الأسبوع ده مقابل اللي فات\n"
+        "/sprint تحدي الستين ثانية (أسئلة سريعة)\n"
+        "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"
         "/parent تقرير جاهز تبعته لأهلك\n"
         "/myexport ملف JSON بكل تقدمك\n"
         "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"

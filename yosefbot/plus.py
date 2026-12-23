@@ -448,7 +448,7 @@ def mark_reviewed(sid, title):
 
 
 # ------------------------------------------------------------------ تركيز (بومودورو)
-FOCUS_PRESETS = [15, 25, 45]
+FOCUS_PRESETS = [15, 25, 45, 60, 90]
 
 
 def focus_start(minutes):
@@ -1725,6 +1725,62 @@ def subject_notes(sid, st=None):
     return [ln for ln in raw.split("\n") if ln.strip()]
 
 
+
+# ------------------------------------------------------------------ تركيز بمدة تختارها
+FOCUS_MIN, FOCUS_MAX = 5, 120
+
+
+def focus_start_custom(minutes, st=None):
+    """يبدأ جلسة تركيز بأي مدة بين ٥ و١٢٠ دقيقة."""
+    st = st or load()
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return False, "اكتب المدة بالدقايق: /focus 40"
+    if not FOCUS_MIN <= minutes <= FOCUS_MAX:
+        return False, "المدة لازم تكون بين %d و%d دقيقة." % (FOCUS_MIN, FOCUS_MAX)
+    focus_start(minutes)
+    return True, "⏱ جلسة %d دقيقة بدأت — سيب الموبايل بعيد." % minutes
+
+
+def focus_kb(st=None):
+    st = st or load()
+    rows = []
+    line = []
+    for m in FOCUS_PRESETS:
+        line.append({"text": "⏱ %d" % m, "callback_data": "p:foc:%d" % m})
+        if len(line) == 3:
+            rows.append(line)
+            line = []
+    if line:
+        rows.append(line)
+    f = st.get("focus")
+    if f:
+        rows.insert(0, [{"text": "✅ خلصت / إلغاء", "callback_data": "p:focus:done"}])
+    rows.append([{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"}])
+    rows.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+# ------------------------------------------------------------------ مشاركة خطة النهارده
+def share_plan_url(st=None):
+    """لينك واتساب جاهز فيه خطة النهارده — يبعتها لنفسه أو لأي حد."""
+    st = st or load()
+    lines = ["خطة النهارده:"]
+    for sid, idx, title in plan_items(4, st):
+        sec = section(sid) or {}
+        lines.append("• %s — %s" % (sec.get("t") or sid, title))
+    exams = exam_rows(st)
+    if exams:
+        lines.append("⏳ أقرب امتحان: %s (%s)" % (exams[0]["n"], _days_text(exams[0]["days"])))
+    if len(lines) == 1:
+        lines.append("كل الملفات خلصت — يوم مراجعة خفيف.")
+    body = "\n".join(lines)
+    from urllib.parse import quote
+
+    return "https://wa.me/?text=" + quote(body, safe=""), body
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1742,7 +1798,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
-        [{"text": "🗓 تقويم الشهر", "callback_data": "p:cal"},
+        [{"text": "📤 ابعتها واتساب", "callback_data": "p:shareplan"},
+         {"text": "🗓 تقويم الشهر", "callback_data": "p:cal"},
          {"text": "📝 ملاحظة سريعة", "callback_data": "p:quicknote"}],
         [{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"},
          {"text": "🗂 أرشيفي", "callback_data": "p:archive"}],
@@ -1852,6 +1909,18 @@ def handle_callback(data, sections=None):
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, "backup")
     if head == "exams":
         return exams_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "foc":
+        try:
+            minutes = int(parts[2])
+        except (IndexError, ValueError):
+            minutes = 25
+        ok, msg = focus_start_custom(minutes)
+        return (msg if not ok else msg + "\n\n" + focus_text(), focus_kb(), None)
+    if head == "shareplan":
+        url, body = share_plan_url(st)
+        return ("📤 <b>خطة النهارده جاهزة</b>\n\n<pre>%s</pre>" % body,
+                {"inline_keyboard": [[{"text": "📤 ابعتها واتساب", "url": url}],
+                                     [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "focus":
         sub = parts[2] if len(parts) > 2 else ""
         if sub == "start":
@@ -2026,6 +2095,11 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/share", "/wa"):
+        url, body = share_plan_url(st)
+        return ("📤 <b>خطة النهارده جاهزة</b>\n\n<pre>%s</pre>" % body,
+                {"inline_keyboard": [[{"text": "📤 ابعتها واتساب", "url": url}],
+                                     [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/cal", "/calendar"):
         return (calendar_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -2092,7 +2166,10 @@ def handle_command(text, sections=None):
             return "📤 تقريرك جاهز.", None, ("report", path)
         return stats_text(st), None, None
     if cmd == "/focus":
-        return handle_callback("p:focus")
+        if args:
+            ok, msg = focus_start_custom(args[0])
+            return (msg, focus_kb(), None)
+        return (focus_text(), focus_kb(), None)
     if cmd == "/remind":
         if args and args[0].lower() == "add":
             if len(args) < 3:
