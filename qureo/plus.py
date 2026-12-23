@@ -2912,6 +2912,136 @@ def progress_png(uid, path) -> bool:
         return False
 
 
+
+# ------------------------------------------------------------------ تذكيري اليومي
+REMIND_TIMES = ["18:00", "20:00", "22:00"]
+
+
+def reminder_at(uid) -> str:
+    return pref(uid, "global", "remind_at", "") or ""
+
+
+def set_reminder_at(uid, value):
+    raw = (value or "").strip()
+    if not raw or raw == "off":
+        set_pref(uid, "global", "remind_at", "off")
+        return True
+    m = re.match(r"^([01]?\d|2[0-3]):([0-5]\d)$", raw)
+    if not m:
+        return False
+    set_pref(uid, "global", "remind_at", "%02d:%s" % (int(m.group(1)), m.group(2)))
+    return True
+
+
+def reminder_text(uid):
+    cur = reminder_at(uid)
+    if not cur:
+        head = "⏰ <b>تذكيري اليومي</b>\n\nمش متظبط — اختار وقت وأنا أزُكّك كل يوم."
+    elif cur == "off":
+        head = "⏰ <b>تذكيري اليومي</b>\n\nمقفول دلوقتي."
+    else:
+        head = "⏰ <b>تذكيري اليومي</b>\n\nهفكّرك كل يوم الساعة <b>%s</b>." % cur
+    head += "\n\nساعات الهدوء بتتطبق — لو الوقت جوّه الهدوء، التذكير بيستنى لبعدها."
+    rows = [[InlineKeyboardButton("⏰ %s" % t, callback_data="px:remind:%s" % t) for t in REMIND_TIMES[:2]],
+            [InlineKeyboardButton("⏰ %s" % REMIND_TIMES[2], callback_data="px:remind:%s" % REMIND_TIMES[2]),
+             InlineKeyboardButton("🔕 اقفله", callback_data="px:remind:off")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return head, InlineKeyboardMarkup(rows)
+
+
+def reminder_targets():
+    """الطلاب اللي معاد تذكيرهم جه النهارده ولسه ما اتبعتلهمش."""
+    now_hm = now().strftime("%H:%M")
+    day = today().isoformat()
+    out = []
+    rows = _all("SELECT user_id FROM px_prefs WHERE scope='global' AND key='remind_at'")
+    for r in rows:
+        uid = int(r["user_id"])
+        at = reminder_at(uid)
+        if not at or at == "off" or at > now_hm:
+            continue
+        if meta_get("remind_sent:%d" % uid, "") == day:
+            continue
+        if in_quiet(uid) or blocked_reason(uid):
+            continue
+        meta_set("remind_sent:%d" % uid, day)
+        out.append((uid, "⏰ <b>وقت المذاكرة</b>\n\nدقيقتين بس: افتح تحدي اليوم وخد XP.",
+                    InlineKeyboardMarkup(
+                        [[InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily")],
+                         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])))
+    return out
+
+
+# ------------------------------------------------------------------ مقارنة أسبوع بأسبوع
+def _period(uid, start, end):
+    """أرقام فترة: دروس، XP، أيام نشاط، إجابات ودقة."""
+    uid = int(uid)
+    a, b = start.isoformat(), end.isoformat()
+    les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? "
+               "AND substr(seen_at,1,10) BETWEEN ? AND ?", (uid, a, b)) or {}
+    xp = 0
+    days = set()
+    for row in _all("SELECT data, ts FROM px_events WHERE user_id=? AND kind='xp' "
+                    "AND substr(ts,1,10) BETWEEN ? AND ?", (uid, a, b)):
+        try:
+            xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            pass
+        days.add(str(row.get("ts") or "")[:10])
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+               "WHERE user_id=? AND substr(answered_at,1,10) BETWEEN ? AND ?", (uid, a, b)) or {}
+    answers = int(ans.get("n") or 0)
+    return {
+        "lessons": int(les.get("n") or 0),
+        "xp": xp,
+        "days": len(days),
+        "answers": answers,
+        "acc": int(round(100.0 * int(ans.get("c") or 0) / answers)) if answers else 0,
+    }
+
+
+def compare_rows(uid):
+    end = today()
+    this = _period(uid, end - dt.timedelta(days=6), end)
+    last = _period(uid, end - dt.timedelta(days=13), end - dt.timedelta(days=7))
+    return this, last
+
+
+def compare_text(uid):
+    this, last = compare_rows(uid)
+
+    def line(label, key, unit=""):
+        now_v, old_v = this[key], last[key]
+        diff = now_v - old_v
+        if diff > 0:
+            arrow = "⬆️ +%d" % diff
+        elif diff < 0:
+            arrow = "⬇️ %d" % diff
+        else:
+            arrow = "➖ نفس المستوى"
+        return "%s: <b>%d%s</b> (كان %d) — %s" % (label, now_v, unit, old_v, arrow)
+
+    lines = ["⚖️ <b>الأسبوع ده مقابل اللي فات</b>", ""]
+    lines.append(line("📖 دروس", "lessons"))
+    lines.append(line("⚡ XP", "xp"))
+    lines.append(line("📅 أيام نشاط", "days", " يوم"))
+    if this["answers"] or last["answers"]:
+        lines.append(line("🧠 إجابات", "answers"))
+        lines.append("🎯 الدقة: <b>%d%%</b> (كانت %d%%)" % (this["acc"], last["acc"]))
+    better = sum(1 for k in ("lessons", "xp", "days") if this[k] > last[k])
+    worse = sum(1 for k in ("lessons", "xp", "days") if this[k] < last[k])
+    lines.append("")
+    if better and not worse:
+        lines.append("🏆 أحسنت — كل المؤشرات طلعت. كمّل.")
+    elif worse and not better:
+        lines.append("💪 الأسبوع ده أهدى من اللي فات — ابدأ بتحدي اليوم النهارده.")
+    elif better and worse:
+        lines.append("↔️ في حاجات طلعت وحاجات نزلت — ركّز على اللي نزل.")
+    else:
+        lines.append("➖ نفس المستوى بالظبط — جرّب تزوّد درس واحد النهارده.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -2969,6 +3099,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("⚖️ مقارنة الأسبوع", callback_data="px:compare"),
+         InlineKeyboardButton("⏰ تذكيري", callback_data="px:remind")],
         [InlineKeyboardButton("🗓️ خطة الأسبوع", callback_data="px:weekplan"),
          InlineKeyboardButton("📊 تقدمي في صورة", callback_data="px:chart")],
         [InlineKeyboardButton("⏱ جلسة مذاكرة", callback_data="px:focus"),
@@ -3093,6 +3225,14 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:compare":
+            text, kb = compare_text(u.id), _home_kb()
+        elif key == "px:remind":
+            text, kb = reminder_text(u.id)
+        elif key.startswith("px:remind:"):
+            arg = key.split(":", 2)[2]
+            set_reminder_at(u.id, arg)
+            text, kb = reminder_text(u.id)
         elif key == "px:weekplan":
             text, kb = week_plan_text(u.id), week_plan_kb(u.id)
         elif key == "px:chart":
@@ -3430,6 +3570,25 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_compare(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(compare_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_remindme(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if args:
+        if not set_reminder_at(uid, args[0]):
+            await update.message.reply_text("الوقت لازم يكون كده: /remindme 19:30 أو /remindme off")
+            return
+    text, kb = reminder_text(uid)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
 async def cmd_weekplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -3553,6 +3712,8 @@ def command_handlers():
         CommandHandler("mystats", cmd_mystats),
         CommandHandler("focus", cmd_focus),
         CommandHandler("weekplan", cmd_weekplan),
+        CommandHandler("compare", cmd_compare),
+        CommandHandler("remindme", cmd_remindme),
         CommandHandler("chart", cmd_chart),
         CommandHandler("badges", cmd_badges),
         CommandHandler("quiet", cmd_quiet),
@@ -3669,6 +3830,11 @@ def schedule(app) -> None:
             except TelegramError:
                 continue
 
+    async def remind_job(ctx):
+        for uid, text, kb in reminder_targets():
+            await _send(ctx.bot, uid, text, kb)
+            await _sleep(0.05)
+
     async def focus_job(ctx):
         for uid, text, kb in focus_scan():
             await _send(ctx.bot, uid, text, kb)
@@ -3685,6 +3851,7 @@ def schedule(app) -> None:
     try:
         jq.run_repeating(mock_scan, interval=120, first=45, name="px_mock_scan")
         jq.run_repeating(focus_job, interval=60, first=70, name="px_focus")
+        jq.run_repeating(remind_job, interval=300, first=130, name="px_remind")
         jq.run_repeating(badge_job, interval=300, first=320, name="px_badges")
         jq.run_repeating(nudge_job, interval=3600, first=150, name="px_nudges")
 
@@ -3728,4 +3895,6 @@ def help_lines() -> str:
         "/badges أوسمتك اللي كسبتها\n"
         "/weekplan خطة الأسبوع بالأيام\n"
         "/chart تقدمك آخر ٧ أيام في صورة\n"
+        "/compare الأسبوع ده مقابل اللي فات\n"
+        "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"
     )

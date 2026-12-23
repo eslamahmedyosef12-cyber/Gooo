@@ -41,6 +41,7 @@ DEFAULT = {
     "minutes_by_day": {}, # "YYYY-MM-DD" -> دقايق تركيز
     "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
     "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
+    "focus_sessions": 0,  # عدد جلسات التركيز اللي خلصت
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
 }
@@ -492,6 +493,7 @@ def focus_finish():
         return 0
     minutes = int(f.get("minutes") or 0)
     st["minutes"] = int(st.get("minutes") or 0) + minutes
+    st["focus_sessions"] = int(st.get("focus_sessions") or 0) + 1
     by_day = st.setdefault("minutes_by_day", {})
     by_day[today()] = int(by_day.get(today()) or 0) + minutes
     st["xp"] = int(st.get("xp") or 0) + minutes
@@ -1555,6 +1557,75 @@ def targets_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ سجل التركيز
+def focus_log_text(st=None):
+    st = st or load()
+    by_day = st.get("minutes_by_day") or {}
+    total = int(st.get("minutes") or 0)
+    sessions = int(st.get("focus_sessions") or 0)
+    start = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    week = sum(int(v or 0) for k, v in by_day.items() if k >= start)
+    today_min = int(by_day.get(today()) or 0)
+    lines = ["📈 <b>سجل التركيز</b>", ""]
+    lines.append("النهارده: <b>%d دقيقة</b>" % today_min)
+    lines.append("آخر ٧ أيام: <b>%d دقيقة</b>" % week)
+    lines.append("الإجمالي: <b>%d دقيقة</b> في %d جلسة" % (total, sessions))
+    if sessions:
+        lines.append("متوسط الجلسة: <b>%d دقيقة</b>" % int(round(total / sessions)))
+    if by_day:
+        best_day, best_min = max(by_day.items(), key=lambda kv: int(kv[1] or 0))
+        lines.append("أفضل يوم: <b>%s</b> — %d دقيقة" % (best_day, int(best_min or 0)))
+    rows = []
+    for i in range(6, -1, -1):
+        day = (now_local().date() - dt.timedelta(days=i)).isoformat()
+        minutes = int(by_day.get(day) or 0)
+        mark = "█" * min(10, int(round(minutes / 6.0))) if minutes else "·"
+        rows.append("%s %s %d" % (day[5:], mark, minutes))
+    lines.append("\n<b>آخر ٧ أيام:</b>")
+    lines.extend("<code>%s</code>" % r for r in rows)
+    if not sessions:
+        lines.append("\nلسه مفيش جلسات — جرّب «⏱ تركيز» ٢٥ دقيقة.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أرشيف اللي خلصته
+def archive_rows(st=None):
+    st = st or load()
+    items = st.get("items") or {}
+    done = []
+    for k, v in items.items():
+        if isinstance(v, dict) and v.get("done"):
+            sid, _, title = k.partition("::")
+            done.append((str(v["done"])[:10], sid, title))
+    done.sort(reverse=True)
+    return done
+
+
+def archive_text(st=None):
+    st = st or load()
+    done = archive_rows(st)
+    if not done:
+        return ("🗂 <b>أرشيفي</b>\n\nلسه مفيش حاجة خلصتها.\n"
+                "أول ما تعلّم عنصر «✅ خلصته» هيظهر هنا بالتاريخ.")
+    by_month = {}
+    for day, sid, _title in done:
+        by_month.setdefault(day[:7], []).append((day, sid, _title))
+    lines = ["🗂 <b>أرشيفي</b> — %d عنصر خلصته" % len(done), ""]
+    for month in sorted(by_month, reverse=True)[:6]:
+        rows = by_month[month]
+        lines.append("<b>%s</b> — %d عنصر" % (month, len(rows)))
+        for day, sid, title in rows[:5]:
+            sec = section(sid) or {"t": sid}
+            lines.append("• %s — %s: %s" % (day[5:], sec.get("t") or sid, _clip(title, 34)))
+        if len(rows) > 5:
+            lines.append("  و%d كمان" % (len(rows) - 5))
+        lines.append("")
+    if len(done) >= 3:
+        lines.append("👏 %d عنصر خلصتهم — كمّل على نفس الحال." % len(done))
+    return "\n".join(lines).strip()
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1572,6 +1643,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "📈 سجل التركيز", "callback_data": "p:focuslog"},
+         {"text": "🗂 أرشيفي", "callback_data": "p:archive"}],
         [{"text": "🎯 أهدافي", "callback_data": "p:targets"},
          {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"}],
         [{"text": "🧮 درجاتي", "callback_data": "p:grades"},
@@ -1643,6 +1716,14 @@ def handle_callback(data, sections=None):
         return review_text(st), {"inline_keyboard": kb}, None
     if head == "saved":
         return saved_text(st), _list_kb(saved_items(st)), None
+    if head == "focuslog":
+        return (focus_log_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "archive":
+        return (archive_text(st), {"inline_keyboard": [[
+            {"text": "📊 تقدمي", "callback_data": "p:stats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "reminders":
         return (reminders_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -1835,6 +1916,12 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/focuslog", "/log"):
+        return (focus_log_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/archive", "/done"):
+        return (archive_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/target", "/هدف"):
         if len(args) < 2:
             return (targets_text(st), {"inline_keyboard": [[
