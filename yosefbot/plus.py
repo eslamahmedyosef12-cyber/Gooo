@@ -1986,6 +1986,68 @@ def readiness_text(st=None):
     return "\n".join(lines).strip()
 
 
+
+# ------------------------------------------------------------------ تصدير درجاتي
+def grades_csv(st=None) -> bytes:
+    """ملف CSV بكل الدرجات المسجلة — يفتحه في إكسل أو يبعته لأي حد."""
+    st = st or load()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "label", "score", "max", "percent", "weight", "date"])
+    for sid, rows in (st.get("grades") or {}).items():
+        sec = section(sid) or {}
+        for r in rows or []:
+            if not isinstance(r, dict):
+                continue
+            try:
+                mx = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            pct = int(round(100.0 * sc / mx)) if mx else 0
+            w.writerow([sec.get("n") or sid, r.get("t") or "", r.get("s"), r.get("m"),
+                        pct, r.get("w") or 0, r.get("d") or ""])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+# ------------------------------------------------------------------ آخر اللي اشتغلت عليه
+def recent_rows(st=None, limit=10):
+    """آخر العناصر اللي خلصتها أو راجعتها — بالأحدث."""
+    st = st or load()
+    out = []
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        sid, _, title = k.partition("::")
+        day = str(rec.get("done") or "")[:10]
+        nxt = str(rec.get("next") or "")[:10]
+        if day:
+            out.append((day, "done", sid, title, int(rec.get("reviews") or 0)))
+        elif nxt:
+            out.append((nxt, "review", sid, title, int(rec.get("reviews") or 0)))
+    out.sort(reverse=True)
+    return out[:limit]
+
+
+def recent_text(st=None):
+    st = st or load()
+    rows = recent_rows(st)
+    if not rows:
+        return ("📌 <b>آخر اللي اشتغلت عليه</b>\n\nلسه مفيش حاجة.\n"
+                "أول ما تعلّم ملف «✅ خلصته» هيظهر هنا.")
+    lines = ["📌 <b>آخر اللي اشتغلت عليه</b>", ""]
+    for day, kind, sid, title, reviews in rows:
+        sec = section(sid) or {}
+        tag = "✅" if kind == "done" else "🔁"
+        extra = " · %d مراجعة" % reviews if reviews else ""
+        lines.append("%s %s — %s: %s%s" % (tag, day[5:], sec.get("n") or sid,
+                                           _clip(title, 34), extra))
+    lines.append("")
+    lines.append("المجموع: <b>%d</b> ملف اتلمس." % len([1 for k, r in (st.get("items") or {}).items()
+                                                    if isinstance(r, dict) and r.get("done")]))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2003,6 +2065,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
+         {"text": "📤 درجاتي CSV", "callback_data": "p:gradescsv"}],
         [{"text": "🎯 هدف اليوم", "callback_data": "p:dgoal"},
          {"text": "🎓 جاهزيتي", "callback_data": "p:ready"}],
         [{"text": "📚 لوحة المواد", "callback_data": "p:board"},
@@ -2092,6 +2156,13 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "recent":
+        return (recent_text(st), {"inline_keyboard": [[
+            {"text": "📌 النهارده", "callback_data": "p:today"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "gradescsv":
+        return ("📄 ملف درجاتك جاهز — احتفظ بيه", {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, "grades")
     if head == "dgoal":
         if len(parts) > 2:
             ok, msg = set_daily_goal_files(parts[2], load())
@@ -2319,6 +2390,11 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/gradescsv", "/mygrades"):
+        return ("📄 ملف درجاتك جاهز", None, "grades")
+    if cmd in ("/recent", "/last"):
+        return (recent_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/goal", "/dgoal"):
         if args:
             ok, msg = set_daily_goal_files(args[0], st)

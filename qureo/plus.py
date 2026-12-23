@@ -3525,6 +3525,88 @@ def readiness_text(uid):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ مسار الرتب
+def ranks_text(uid):
+    uid = int(uid)
+    xp = db.xp_of(uid)
+    name, nxt = rank_of(xp)
+    lines = ["🏅 <b>مسار الرتب</b>", ""]
+    lines.append("رتبتك دلوقتي: <b>%s</b> · نقاطك: <b>%d XP</b>" % (_plain(name), xp))
+    if nxt:
+        lines.append("فاضل <b>%d XP</b> للرتبة اللي بعدها." % max(0, nxt - xp))
+        span = max(1, nxt - _rank_floor(xp))
+        got = max(0, xp - _rank_floor(xp))
+        lines.append("%s %d%%" % (bar(int(round(100.0 * got / span)), 10),
+                                  int(round(100.0 * got / span))))
+    else:
+        lines.append("إنت في أعلى رتبة 🎉")
+    lines.append("")
+    lines.append("<b>كل الرتب:</b>")
+    for need, label in RANKS:
+        mark = "✅" if xp >= need else "▫️"
+        lines.append("%s %s — %d XP" % (mark, _plain(label), need))
+    return "\n".join(lines)
+
+
+def _rank_floor(xp: int) -> int:
+    floor = 0
+    for need, _label in RANKS:
+        if xp >= need:
+            floor = need
+    return floor
+
+
+# ------------------------------------------------------------------ خريطة المذاكرة
+def activity_map(uid, weeks=4):
+    """آخر N أسبوع: لكل يوم عدد الدروس + XP."""
+    uid = int(uid)
+    days = weeks * 7
+    out = []
+    for i in range(days - 1, -1, -1):
+        day = today() - dt.timedelta(days=i)
+        iso = day.isoformat()
+        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)=?",
+                   (uid, iso)) or {}
+        xp = 0
+        for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
+                        "AND substr(ts,1,10)=?", (uid, iso)):
+            try:
+                xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+            except ValueError:
+                continue
+        out.append({"day": day, "lessons": int(les.get("n") or 0), "xp": xp})
+    return out
+
+
+def activity_map_text(uid, weeks=4):
+    rows = activity_map(uid, weeks)
+    levels = "░▁▂▃▅█"
+    active = sum(1 for r in rows if r["lessons"] or r["xp"])
+    total_lessons = sum(r["lessons"] for r in rows)
+    total_xp = sum(r["xp"] for r in rows)
+    lines = ["🗺 <b>خريطة مذاكرتي</b> — آخر %d أسبوع" % weeks, ""]
+    # كل صف أسبوع، السبت أول
+    for w in range(weeks):
+        chunk = rows[w * 7:(w + 1) * 7]
+        cells = []
+        for r in chunk:
+            score = r["lessons"] * 2 + (1 if r["xp"] else 0) + (1 if r["xp"] >= 30 else 0)
+            cells.append(levels[min(len(levels) - 1, score)])
+        lines.append("<code>%s</code>" % "".join(cells))
+    lines.append("")
+    lines.append("░ مفيش · ▁▂▃▅█ على قد النشاط")
+    lines.append("أيام نشاط: <b>%d/%d</b> · دروس: <b>%d</b> · نقاط: <b>%d XP</b>"
+                 % (active, len(rows), total_lessons, total_xp))
+    if active == 0:
+        lines.append("\n💡 ابدأ بدرس واحد النهارده — أول مربع مش هيبقى فاضي.")
+    elif active >= len(rows) * 0.7:
+        lines.append("\n🔥 استمرارية حلوة — كمّل بنفس الإيقاع.")
+    else:
+        lines.append("\n👌 يومين تلاتة كويسين — خليهم عادة.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3582,6 +3664,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("🗺 خريطة مذاكرتي", callback_data="px:map"),
+         InlineKeyboardButton("🏅 مسار الرتب", callback_data="px:ranks")],
         [InlineKeyboardButton("🎯 هدف اليوم", callback_data="px:dgoal"),
          InlineKeyboardButton("🎓 جاهزيتي", callback_data="px:ready")],
         [InlineKeyboardButton("🏆 ترتيب النهارده", callback_data="px:board"),
@@ -3716,6 +3800,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:map":
+            text, kb = activity_map_text(u.id), _home_kb()
+        elif key == "px:ranks":
+            text, kb = ranks_text(u.id), _home_kb()
         elif key == "px:dgoal":
             text, kb = daily_goal_text(u.id)
         elif key.startswith("px:dgoal:"):
@@ -4105,6 +4193,18 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_map(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(activity_map_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_ranks(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(ranks_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_dgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -4334,6 +4434,8 @@ def command_handlers():
         CommandHandler("sprint", cmd_sprint),
         CommandHandler("board", cmd_board),
         CommandHandler("dgoal", cmd_dgoal),
+        CommandHandler("map", cmd_map),
+        CommandHandler("ranks", cmd_ranks),
         CommandHandler("ready", cmd_ready),
         CommandHandler("report", cmd_report),
         CommandHandler("note", cmd_note),
@@ -4526,6 +4628,8 @@ def help_lines() -> str:
         "/board ترتيب الطلاب النهارده\n"
         "/dgoal 40 هدفك اليومي من النقاط\n"
         "/ready جاهزيتك للامتحان\n"
+        "/map خريطة مذاكرتك آخر ٤ أسابيع\n"
+        "/ranks رتبتك ومسار الرتب\n"
         "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"
         "/parent تقرير جاهز تبعته لأهلك\n"
