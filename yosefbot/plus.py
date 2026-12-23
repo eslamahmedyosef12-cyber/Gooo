@@ -2048,6 +2048,99 @@ def recent_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ تقرير الشهر
+MONTHS_AR_SHORT = ["يناير", "فبراير", "مارس", "أبريل", "مايو", "يونيو", "يوليو",
+                   "أغسطس", "سبتمبر", "أكتوبر", "نوفمبر", "ديسمبر"]
+
+
+def month_stats(st=None, when=None):
+    st = st or load()
+    now_d = now_local().date()
+    when = when or now_d
+    prefix = "%04d-%02d" % (when.year, when.month)
+    done = 0
+    by_subject = {}
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        day = str(rec.get("done") or "")[:10]
+        if day[:7] != prefix:
+            continue
+        done += 1
+        sid = k.split("::", 1)[0]
+        by_subject[sid] = by_subject.get(sid, 0) + 1
+    minutes = sum(int(v or 0) for d, v in (st.get("minutes_by_day") or {}).items()
+                  if str(d)[:7] == prefix)
+    active_days = len([d for d in (st.get("minutes_by_day") or {}) if str(d)[:7] == prefix])
+    sessions = int(st.get("focus_sessions") or 0)
+    return {"prefix": prefix, "month": when.month, "year": when.year, "done": done,
+            "minutes": minutes, "active_days": active_days, "by_subject": by_subject,
+            "sessions": sessions}
+
+
+def month_text(st=None, when=None):
+    st = st or load()
+    m = month_stats(st, when)
+    name = MONTHS_AR_SHORT[m["month"] - 1]
+    lines = ["📊 <b>تقرير %s %d</b>" % (name, m["year"]), ""]
+    lines.append("📚 ملفات خلصتها: <b>%d</b>" % m["done"])
+    lines.append("⏱ دقايق تركيز: <b>%d</b> دقيقة" % m["minutes"])
+    lines.append("📅 أيام فيها تركيز: <b>%d</b>" % m["active_days"])
+    if m["by_subject"]:
+        lines.append("")
+        lines.append("<b>أكتر المواد:</b>")
+        for sid, n in sorted(m["by_subject"].items(), key=lambda kv: -kv[1])[:5]:
+            sec = section(sid) or {}
+            lines.append("• %s — %d ملف" % (sec.get("n") or sid, n))
+    done_all, total_all, pct_all = overall(st)
+    lines.append("")
+    lines.append("الإجمالي: %s %d%% (%d/%d)" % (bar(pct_all), pct_all, done_all, total_all))
+    if m["done"] == 0 and m["minutes"] == 0:
+        lines.append("\n💡 الشهر لسه فاضي — ملف واحد النهارده يكفي تبدأ.")
+    elif m["active_days"] >= 15:
+        lines.append("\n🔥 شهر منتظم — كمّل بنفس المعدل.")
+    else:
+        lines.append("\n👌 محتاج أيام أكتر — «⏱ تركيز» ٢٥ دقيقة بتحسب.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بحث في الملاحظات
+def search_notes(query, st=None, limit=15):
+    st = st or load()
+    q = (query or "").strip().lower()
+    if not q:
+        return []
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str):
+            continue
+        if q not in body.lower():
+            continue
+        sid, _, title = k.partition("::")
+        sec = section(sid) or {}
+        out.append({
+            "sid": sid, "subject": sec.get("n") or sid,
+            "item": "ملاحظة عامة" if title == "*" else title,
+            "body": body,
+        })
+    return out[:limit]
+
+
+def notes_search_text(query, st=None):
+    rows = search_notes(query, st)
+    head = "🔎 <b>بحث في الملاحظات</b> — «%s»" % (query or "")
+    if not rows:
+        return head + "\n\nمفيش ملاحظات فيها الكلمة دي.\nجرّب كلمة أقصر."
+    lines = [head, ""]
+    for r in rows:
+        snippet = _clip(r["body"].replace("\n", " "), 90)
+        lines.append("• <b>%s</b> — %s\n  %s" % (r["subject"], r["item"], snippet))
+    lines.append("")
+    lines.append("النتايج: <b>%d</b>" % len(rows))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2065,6 +2158,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "📊 تقرير الشهر", "callback_data": "p:month"},
+         {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
          {"text": "📤 درجاتي CSV", "callback_data": "p:gradescsv"}],
         [{"text": "🎯 هدف اليوم", "callback_data": "p:dgoal"},
@@ -2156,6 +2251,15 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "month":
+        return (month_text(st), {"inline_keyboard": [[
+            {"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "notesearch":
+        return ("🔎 <b>بحث في الملاحظات</b>\n\nاكتب: <code>/nfind فقه</code>\n"
+                "هيبحث في كل ملاحظاتك ويوريك اللي فيها الكلمة.",
+                {"inline_keyboard": [[{"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "recent":
         return (recent_text(st), {"inline_keyboard": [[
             {"text": "📌 النهارده", "callback_data": "p:today"},
@@ -2390,6 +2494,16 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/month", "/monthstats"):
+        return (month_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/nfind", "/notesearch"):
+        q = " ".join(args).strip()
+        if not q:
+            return ("اكتب كلمة بعد الأمر: /nfind فقه", None, None)
+        return (notes_search_text(q, st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradescsv", "/mygrades"):
         return ("📄 ملف درجاتك جاهز", None, "grades")
     if cmd in ("/recent", "/last"):

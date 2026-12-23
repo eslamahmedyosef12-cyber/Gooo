@@ -153,6 +153,11 @@ CREATE TABLE IF NOT EXISTS px_focus(
     minutes INTEGER NOT NULL, started TEXT NOT NULL, ends TEXT NOT NULL,
     state TEXT DEFAULT 'live', xp INTEGER DEFAULT 0, notified INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS idx_px_focus_live ON px_focus(state, ends);
+CREATE TABLE IF NOT EXISTS px_duel(
+    code TEXT PRIMARY KEY, host INTEGER NOT NULL, guest INTEGER DEFAULT 0,
+    picked TEXT NOT NULL, host_answers TEXT DEFAULT '{}', guest_answers TEXT DEFAULT '{}',
+    state TEXT DEFAULT 'waiting', created TEXT DEFAULT CURRENT_TIMESTAMP,
+    host_score INTEGER DEFAULT 0, guest_score INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS px_sprint(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     picked TEXT NOT NULL, answers TEXT NOT NULL DEFAULT '{}',
@@ -3607,6 +3612,232 @@ def activity_map_text(uid, weeks=4):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ تحدي صديق
+DUEL_N = 5
+DUEL_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+DUEL_WIN_XP = 20
+DUEL_PLAY_XP = 5
+
+
+def _duel_code():
+    for _ in range(30):
+        code = "".join(random.choice(DUEL_CHARS) for _ in range(5))
+        if not _one("SELECT code FROM px_duel WHERE code=?", (code,)):
+            return code
+    return ""
+
+
+def duel_active(uid):
+    uid = int(uid)
+    return _one("SELECT * FROM px_duel WHERE (host=? OR guest=?) AND state IN ('waiting','live') "
+                "ORDER BY created DESC LIMIT 1", (uid, uid))
+
+
+def _duel_side(row, uid):
+    return "host" if int(row["host"]) == int(uid) else "guest"
+
+
+def duel_create(uid):
+    uid = int(uid)
+    live = duel_active(uid)
+    if live:
+        return duel_view(uid, live)
+    pool = pool_for(uid, DUEL_N)
+    if not pool:
+        return "مفيش أسئلة كفاية دلوقتي.", _home_kb()
+    rnd = random.Random("duel:%d:%f" % (uid, time.time()))
+    picked = [list(p) for p in rnd.sample(pool, min(DUEL_N, len(pool)))]
+    code = _duel_code()
+    if not code:
+        return "مش قادر أعمل كود دلوقتي — جرّب تاني.", _home_kb()
+    _exec("INSERT INTO px_duel(code,host,picked) VALUES(?,?,?)",
+          (code, uid, json.dumps(picked)))
+    note_event(uid, "duel_new", code)
+    text = (
+        "⚔️ <b>تحدي صديق</b>\n\n"
+        "الكود بتاعك: <code>%s</code>\n"
+        "ابعت الكود لصاحبك، وهو يكتب: <code>/duel %s</code>\n\n"
+        "كل واحد فيكم بيجاوب نفس الـ%d أسئلة، واللي يجيب أكتر يكسب."
+        % (code, code, len(picked))
+    )
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("▶️ ابدأ الإجابة", callback_data="px:duelgo")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+    return text, kb
+
+
+def duel_join(uid, code):
+    uid = int(uid)
+    code = (code or "").strip().upper()
+    row = _one("SELECT * FROM px_duel WHERE code=?", (code,))
+    if not row:
+        return "الكود غلط — اسأل صاحبك عن الكود تاني.", _home_kb()
+    if int(row["host"]) == uid:
+        return "الكود ده بتاعك — ابعتـه لصاحبك.", _home_kb()
+    if int(row["guest"] or 0) not in (0, uid):
+        return "التحدي ده فيه لاعب تاني خلاص.", _home_kb()
+    _exec("UPDATE px_duel SET guest=?, state='live' WHERE code=?", (uid, code))
+    note_event(uid, "duel_join", code)
+    text = (
+        "⚔️ <b>دخلت التحدي %s</b>\n\n"
+        "%d أسئلة — اللي يجيب أكتر يكسب <b>%d XP</b>.\n"
+        "اضغط «ابدأ» ولما تخلص، صاحبك هيلعب نفس الأسئلة."
+        % (code, len(json.loads(row["picked"])), DUEL_WIN_XP)
+    )
+    kb = InlineKeyboardMarkup(
+        [[InlineKeyboardButton("▶️ ابدأ الإجابة", callback_data="px:duelgo")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+    return text, kb
+
+
+def duel_view(uid, row=None):
+    uid = int(uid)
+    row = row or duel_active(uid)
+    if not row:
+        return duel_create(uid)
+    side = _duel_side(row, uid)
+    answers = json.loads(row["%s_answers" % side] or "{}")
+    picked = json.loads(row["picked"])
+    if len(answers) >= len(picked):
+        return duel_result(uid, row)
+    lv, qidx = picked[len(answers)]
+    q = q_of(lv, qidx)
+    if not q:
+        answers[str(len(answers))] = 0
+        _exec("UPDATE px_duel SET %s_answers=? WHERE code=?" % side,
+              (json.dumps(answers), row["code"]))
+        return duel_view(uid, _one("SELECT * FROM px_duel WHERE code=?", (row["code"],)))
+    score = sum(1 for v in answers.values() if v == 1)
+    lines = [
+        "⚔️ <b>تحدي صديق</b> — كود <code>%s</code>" % row["code"],
+        "سؤال %d/%d · صح <b>%d</b>" % (len(answers) + 1, len(picked), score),
+        "<i>مستوى %d</i>" % lv,
+        "",
+        esc(q["q"]),
+    ]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    kb = []
+    for oi, opt in enumerate(q["options"][:5]):
+        kb.append([InlineKeyboardButton("%s) %s" % (letters[oi], clip(opt, 34)),
+                                       callback_data="px:du:%d" % oi)])
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def duel_answer(uid, opt):
+    uid = int(uid)
+    row = duel_active(uid)
+    if not row:
+        return duel_create(uid)
+    side = _duel_side(row, uid)
+    answers = json.loads(row["%s_answers" % side] or "{}")
+    picked = json.loads(row["picked"])
+    if len(answers) >= len(picked):
+        return duel_result(uid, row)
+    lv, qidx = picked[len(answers)]
+    q = q_of(lv, qidx)
+    ok = bool(q) and int(q.get("answer", -1)) == int(opt)
+    answers[str(len(answers))] = 1 if ok else 0
+    _exec("UPDATE px_duel SET %s_answers=? WHERE code=?" % side,
+          (json.dumps(answers), row["code"]))
+    return duel_view(uid, _one("SELECT * FROM px_duel WHERE code=?", (row["code"],)))
+
+
+def duel_result(uid, row=None):
+    uid = int(uid)
+    row = row or duel_active(uid)
+    if not row:
+        return "مفيش تحدي شغال.", _home_kb()
+    picked = json.loads(row["picked"])
+    host_ans = json.loads(row["host_answers"] or "{}")
+    guest_ans = json.loads(row["guest_answers"] or "{}")
+    host_score = sum(1 for v in host_ans.values() if v == 1)
+    guest_score = sum(1 for v in guest_ans.values() if v == 1)
+    host_done = len(host_ans) >= len(picked)
+    guest_done = len(guest_ans) >= len(picked)
+    if not (host_done and guest_done):
+        mine = "خلصت" if (_duel_side(row, uid) == "host" and host_done) or (
+            _duel_side(row, uid) == "guest" and guest_done) else "لسه"
+        text = ("⚔️ <b>تحدي %s</b>\n\nإنت %s. مستنيين صاحبك يخلّص.\n"
+                "الكود: <code>%s</code>" % (row["code"], mine, row["code"]))
+        return text, InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    _exec("UPDATE px_duel SET state='done', host_score=?, guest_score=? WHERE code=?",
+          (host_score, guest_score, row["code"]))
+    host, guest = int(row["host"]), int(row["guest"] or 0)
+    if host_score > guest_score:
+        award(host, DUEL_WIN_XP, "duel_win", row["code"])
+        award(guest, DUEL_PLAY_XP, "duel_play", row["code"])
+        verdict = "كسبت! 🎉" if uid == host else "خسرت التحدي — المرة الجاية 💪"
+    elif guest_score > host_score:
+        award(guest, DUEL_WIN_XP, "duel_win", row["code"])
+        award(host, DUEL_PLAY_XP, "duel_play", row["code"])
+        verdict = "كسبت! 🎉" if uid == guest else "خسرت التحدي — المرة الجاية 💪"
+    else:
+        award(host, DUEL_PLAY_XP, "duel_play", row["code"])
+        award(guest, DUEL_PLAY_XP, "duel_play", row["code"])
+        verdict = "تعادل! 🤝"
+    lines = [
+        "⚔️ <b>نتيجة التحدي %s</b>" % row["code"],
+        "",
+        "إنت: <b>%d</b> من %d" % (host_score if uid == host else guest_score, len(picked)),
+        "صاحبك: <b>%d</b> من %d" % (guest_score if uid == host else host_score, len(picked)),
+        "",
+        verdict,
+    ]
+    note_event(uid, "duel_done", "%d-%d" % (host_score, guest_score))
+    return "\n".join(lines), InlineKeyboardMarkup(
+        [[InlineKeyboardButton("⚔️ تحدي جديد", callback_data="px:duelnew")],
+         [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    )
+
+
+# ------------------------------------------------------------------ فهرس المستويات
+def levels_index_text(uid):
+    uid = int(uid)
+    seen = db.lessons_seen_all(uid) or {}
+    hidden = hidden_levels(uid)
+    pinned = pinned_levels(uid)
+    lines = ["📚 <b>فهرس المستويات</b>", ""]
+    done_total = 0
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        total = len(lv["lessons"])
+        done = int(seen.get(n, 0))
+        done_total += done
+        pct = int(round(100.0 * done / total)) if total else 0
+        marks = ""
+        if n in pinned:
+            marks += "📌"
+        if n in hidden:
+            marks += "🙈"
+        state = "✅" if done >= total else ("🔓" if done or n <= reached_level(uid) else "🔒")
+        lines.append("%s%s م%d — %s %d%% (%d/%d) %s" % (
+            marks, state, n, bar(pct, 6), pct, done, total, clip(lv.get("title", ""), 24)))
+    lines.append("")
+    lines.append("إجمالي الدروس اللي خلصتها: <b>%d</b>" % done_total)
+    lines.append("اضغط على أي مستوى تبدأ منه على طول.")
+    return "\n".join(lines)
+
+
+def levels_index_kb(uid, per_row=3):
+    rows = []
+    line = []
+    for lv in C.index()["levels"]:
+        n = lv["n"]
+        line.append(InlineKeyboardButton("م%d" % n, callback_data="lv:%d" % n))
+        if len(line) == per_row:
+            rows.append(line)
+            line = []
+    if line:
+        rows.append(line)
+    rows.append([InlineKeyboardButton("⚙️ تخصيص المستويات", callback_data="px:prefs"),
+                 InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3664,6 +3895,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("⚔️ تحدي صديق", callback_data="px:duelnew"),
+         InlineKeyboardButton("📚 فهرس المستويات", callback_data="px:levels")],
         [InlineKeyboardButton("🗺 خريطة مذاكرتي", callback_data="px:map"),
          InlineKeyboardButton("🏅 مسار الرتب", callback_data="px:ranks")],
         [InlineKeyboardButton("🎯 هدف اليوم", callback_data="px:dgoal"),
@@ -3800,6 +4033,17 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:duelnew":
+            text, kb = duel_create(u.id)
+        elif key == "px:duelgo":
+            text, kb = duel_view(u.id)
+        elif key.startswith("px:du:"):
+            try:
+                text, kb = duel_answer(u.id, int(key.split(":")[2]))
+            except ValueError:
+                return
+        elif key == "px:levels":
+            text, kb = levels_index_text(u.id), levels_index_kb(u.id)
         elif key == "px:map":
             text, kb = activity_map_text(u.id), _home_kb()
         elif key == "px:ranks":
@@ -4193,6 +4437,25 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if args:
+        text, kb = duel_join(uid, args[0])
+    else:
+        text, kb = duel_create(uid)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_levels(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(levels_index_text(uid), reply_markup=levels_index_kb(uid))
+
+
 async def cmd_map(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -4435,6 +4698,8 @@ def command_handlers():
         CommandHandler("board", cmd_board),
         CommandHandler("dgoal", cmd_dgoal),
         CommandHandler("map", cmd_map),
+        CommandHandler("duel", cmd_duel),
+        CommandHandler("levels", cmd_levels),
         CommandHandler("ranks", cmd_ranks),
         CommandHandler("ready", cmd_ready),
         CommandHandler("report", cmd_report),
@@ -4629,6 +4894,8 @@ def help_lines() -> str:
         "/dgoal 40 هدفك اليومي من النقاط\n"
         "/ready جاهزيتك للامتحان\n"
         "/map خريطة مذاكرتك آخر ٤ أسابيع\n"
+        "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
+        "/levels فهرس المستويات وتقدمك\n"
         "/ranks رتبتك ومسار الرتب\n"
         "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"
