@@ -38,6 +38,7 @@ DEFAULT = {
     "last_morning": "",
     "history": [],        # [{"d": date, "k": kind, "n": 1}]
     "minutes_by_day": {}, # "YYYY-MM-DD" -> دقايق تركيز
+    "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
 }
 
 
@@ -894,6 +895,91 @@ def week_plan_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ تنبيهات الامتحان
+EXAM_ALERTS = [7, 3, 1, 0]
+
+
+def exam_alerts_pending(st=None):
+    st = st or load()
+    out = []
+    sent = st.setdefault("exam_alerts", {})
+    changed = False
+    for r in exam_rows(st):
+        left = r["days"]
+        if left not in EXAM_ALERTS:
+            continue
+        key = "%s:%s:%d" % (r["k"], r["date"], left)
+        if sent.get(key):
+            continue
+        sent[key] = True
+        changed = True
+        if left == 0:
+            text = "⏳ امتحان %s النهارده! راجع المراجعة الشاملة وملاحظاتك، وخد نفس عميق 💪" % r["n"]
+        elif left == 1:
+            text = "⏳ امتحان %s بكرة — مراجعة خفيفة النهارده ومفيش حاجة جديدة كتير." % r["n"]
+        else:
+            text = "⏳ فاضل %d أيام على امتحان %s — خطة المراجعة جاهزة في /sprint." % (left, r["n"])
+        out.append(text)
+    if changed:
+        save(st)
+    return out
+
+
+# ------------------------------------------------------------------ ملخص المادة
+def subject_summary(sid, st=None):
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return None
+    items = sec.get("items") or []
+    done = [it for it in items if is_done(sid, it.get("t"), st)]
+    notes = [it for it in items if get_note(sid, it.get("t"), st)]
+    due = [it for it in items if (st["items"].get(key(sid, it.get("t"))) or {}).get("next")
+           and (st["items"].get(key(sid, it.get("t"))) or {}).get("next") <= today()]
+    nxt = [(i, it.get("t") or "ملف") for i, it in enumerate(items) if not is_done(sid, it.get("t"), st)]
+    pct = int(round(100 * len(done) / len(items))) if items else 0
+    return {
+        "sid": sid, "name": sec.get("n") or sid, "total": len(items), "done": len(done),
+        "pct": pct, "notes": len(notes), "due": len(due), "next": nxt[:3],
+    }
+
+
+def subject_summary_text(sid, st=None):
+    st = st or load()
+    info = subject_summary(sid, st)
+    if not info:
+        return "المادة مش موجودة."
+    lines = [
+        "📚 %s" % info["name"],
+        "",
+        "%s %d%% (%d/%d ملف)" % (bar(info["pct"]), info["pct"], info["done"], info["total"]),
+        "📝 ملاحظات: %d · 🔁 مستحق للمراجعة: %d" % (info["notes"], info["due"]),
+    ]
+    exams = [r for r in exam_rows(st) if r["k"] == sid]
+    if exams:
+        lines.append("⏳ الامتحان: %s (%s)" % (exams[0]["date"], _days_text(exams[0]["days"])))
+    if info["next"]:
+        lines.append("")
+        lines.append("الجاي:")
+        for i, title in info["next"]:
+            lines.append("• " + title)
+    else:
+        lines.append("")
+        lines.append("المادة دي خلصت ✅")
+    return "\n".join(lines)
+
+
+def subject_summary_kb(sid, st=None):
+    st = st or load()
+    info = subject_summary(sid, st)
+    kb = []
+    if info and info["next"]:
+        for i, title in info["next"]:
+            kb.append([{"text": "📖 " + _clip(title, 44), "callback_data": "p:item:%s:%d" % (sid, i)}])
+    kb.append([{"text": "⚙️ تخصيص المادة", "callback_data": "p:pref:" + sid}])
+    kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
 # ------------------------------------------------------------------ إحصاء الأسبوع
 def week_stats(st=None):
     st = st or load()
@@ -1240,6 +1326,9 @@ def handle_callback(data, sections=None):
         return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
     if head == "notes":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if head == "subj":
+        sid = parts[2] if len(parts) > 2 else ""
+        return subject_summary_text(sid, st), subject_summary_kb(sid, st), None
     if head == "weekstats":
         return week_stats_text(st), {"inline_keyboard": [[
             {"text": "📊 إحصائياتي", "callback_data": "p:stats"},
@@ -1373,6 +1462,9 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/subject", "/sub"):
+        sid = args[0] if args else ""
+        return subject_summary_text(sid, st), subject_summary_kb(sid, st), None
     if cmd in ("/weekstats", "/w"):
         return week_stats_text(st), {"inline_keyboard": [[
             {"text": "📊 إحصائياتي", "callback_data": "p:stats"},

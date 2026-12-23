@@ -197,6 +197,20 @@ def main():
     bot.handle_message(msg("/notes"))
     check("أمر /notes", bool(SENT) and "ملاحظاتي" in SENT[-1][1])
 
+    # ملخص المادة + تنبيه الامتحان
+    info = plus.subject_summary("fiqh")
+    check("ملخص المادة", bool(info) and info["total"] >= 1, info)
+    EDITED.clear()
+    bot.handle_callback(cb("p:subj:fiqh"))
+    check("زر ملخص المادة", bool(EDITED) and "الفقه" in EDITED[-1][2], EDITED[-1][2][:40] if EDITED else "")
+    SENT.clear()
+    bot.handle_message(msg("/subject fiqh"))
+    check("أمر /subject", bool(SENT) and "الفقه" in SENT[-1][1])
+    plus.set_exam("algebra", (_dt.date.today() + _dt.timedelta(days=1)).isoformat())
+    alerts = plus.exam_alerts_pending()
+    check("تنبيه امتحان بكرة", any("بكرة" in a for a in alerts), alerts)
+    check("مش بيتكرر", plus.exam_alerts_pending() == [])
+
     # إحصاء الأسبوع + بحث في الملاحظات
     plus.add_note("algebra", "الجبر ١ — الأعداد", "كلمة سر البحث: تفاضل")
     check("البحث بيلاقي في الملاحظات", any("الجبر ١" in t for _s, _i, t in plus.find("تفاضل")),

@@ -444,7 +444,8 @@ def menu_keyboard():
         sections = STATE["sections"]
     for section in sections:
         label = ((section.get("emoji") or "") + " " + section["n"]).strip()
-        rows.append([{"text": label, "callback_data": "s:" + section["k"]}])
+        rows.append([{"text": label, "callback_data": "s:" + section["k"]},
+                     {"text": "ℹ️", "callback_data": "p:subj:" + section["k"]}])
     return {"inline_keyboard": rows}
 
 
@@ -735,6 +736,10 @@ def plus_loop():
                 send(OWNER_ID, note, {"inline_keyboard": [[
                     {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"},
                     {"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
+            for alert in plus.exam_alerts_pending():
+                send(OWNER_ID, alert, {"inline_keyboard": [[
+                    {"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"},
+                    {"text": "📌 النهارده", "callback_data": "p:today"}]]})
             f = plus.focus_state()
             if f and plus.focus_left() <= 0:
                 minutes = plus.focus_finish()

@@ -1232,6 +1232,39 @@ def issue_cert(uid, kind, ref=""):
     return {"image": None, "text": text, "caption": caption}
 
 
+# ------------------------------------------------------------------ تنبيهات الامتحان
+EXAM_ALERTS = [7, 3, 1, 0]
+
+
+def exam_alerts_pending():
+    """[(uid, days, نص)] — تنبيه لكل عتبة مرة واحدة لكل تاريخ امتحان."""
+    out = []
+    for row in _all("SELECT user_id FROM registrations"):
+        uid = int(row["user_id"])
+        d = exam_date(uid)
+        if not d:
+            continue
+        left = (d - today()).days
+        if left not in EXAM_ALERTS:
+            continue
+        key = "examalert:%d:%s:%d" % (uid, d.isoformat(), left)
+        if meta_get(key, ""):
+            continue
+        meta_set(key, "1")
+        if left == 0:
+            head = "⏳ <b>امتحانك النهارده!</b>"
+            tail = "راجع أخطاءك وبطاقات المراجعة، وخد نفس عميق — إنت جاهز 💪"
+        elif left == 1:
+            head = "⏳ <b>امتحانك بكرة</b>"
+            tail = "النهارده مراجعة خفيفة: أخطاء + بطاقات، ومتشغلش حاجة جديدة كتير."
+        else:
+            head = "⏳ <b>فاضل %d أيام على امتحانك</b>" % left
+            tail = "خطتك موجودة في /exam — التزم بالدروس المتبقية."
+        rem = remaining_lessons(uid)
+        text = "%s\n\n%s\nفاضل %d درس من المنهج." % (head, tail, len(rem))
+        out.append((uid, left, text))
+    return out
+
 # ------------------------------------------------------------------ بحث في المحتوى
 SEARCH_INDEX = {"data": None}
 
@@ -2926,6 +2959,23 @@ def schedule(app) -> None:
                 await ctx.bot.send_message(owner, f"📈 تقرير الأسبوع اتبعت لـ {sent} طالب.")
             except TelegramError:
                 continue
+            try:
+                path = str(CERT_DIR / "owner_weekly.png")
+                if owner_dashboard_png(path):
+                    await ctx.bot.send_photo(chat_id=owner, photo=open(path, "rb"),
+                                             caption="📊 لوحة الأسبوع — %s" % today().isoformat())
+            except (TelegramError, OSError):
+                continue
+
+    async def exam_alert_job(ctx):
+        for uid, _left, text in exam_alerts_pending():
+            if in_quiet(uid) or blocked_reason(uid):
+                continue
+            try:
+                await ctx.bot.send_message(uid, text, reply_markup=exam_kb(uid))
+            except TelegramError:
+                continue
+            await _sleep(0.05)
 
     async def rollover_job(ctx):
         res = rollover_league()
@@ -2956,6 +3006,7 @@ def schedule(app) -> None:
                 await _sleep(0.05)
 
         jq.run_repeating(rank_job, interval=900, first=200, name="px_rank")
+        jq.run_repeating(exam_alert_job, interval=3600, first=260, name="px_exam_alerts")
         jq.run_daily(weekly_job, time=at_utc(20, 0), days=(6,), name="px_weekly")
         jq.run_daily(rollover_job, time=at_utc(0, 5), days=(0,), name="px_league_roll")
     except Exception:  # noqa: BLE001

@@ -155,6 +155,15 @@ async def run():
           and any("wa.me" in u for _l, u in plus.LINKS))
     check("مفيش يوتيوب قديم", not any("youtube" in u for _l, u in plus.LINKS))
 
+    # تنبيهات الامتحان
+    plus.set_exam_date(UID, (dt.date.today() + dt.timedelta(days=3)).isoformat())
+    alerts = plus.exam_alerts_pending()
+    check("تنبيه الامتحان بيطلع", len(alerts) >= 1, alerts[:1])
+    check("التنبيه فيه الأيام", any("3" in t for _u, _l, t in alerts), alerts[:1])
+    check("مش بيتكرر", plus.exam_alerts_pending() == [])
+    plus.set_exam_date(UID, (dt.date.today() + dt.timedelta(days=10)).isoformat())
+    check("مفيش تنبيه بعيد", plus.exam_alerts_pending() == [])
+
     # بحث في المحتوى + لوحة المالك كصورة
     rows = plus.search_content("console")
     check("البحث بيرجع نتايج", len(rows) >= 1, rows[:2])
