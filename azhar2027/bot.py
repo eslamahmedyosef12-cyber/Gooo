@@ -153,6 +153,7 @@ _fb = {}
 _note_await = {}
 _date_await = {}
 _memo_await = {}
+_memo_subject = {}
 
 
 # ---------------------------------------------------------------- data loading
@@ -1316,6 +1317,7 @@ def library_section_view(key, user_id):
         if item["p"]:
             label += " (%dص)" % item["p"]
         rows.append([{"text": _clip(label, 64), "callback_data": "lbi:%s:%d" % (key, index)}])
+    rows.append([{"text": "🔎 دوّر في ملازم المادة", "callback_data": "msrch:" + key}])
     rows.append([{"text": "📊 لوحة المادة", "callback_data": "sd:" + key}])
     rows.append([{"text": "🔙 المكتبة", "callback_data": "lib"},
                  {"text": "🏠 الرئيسية", "callback_data": "home"}])
@@ -1354,6 +1356,7 @@ def library_item_view(key, index, user_id):
     if item["pdf"]:
         rows.append([{"text": "📥 ابعتلي الملزمة هنا",
                       "callback_data": "lbpdf:%s:%d" % (key, index)}])
+    rows.append([{"text": "📖 اقرأ الصفحة هنا", "callback_data": "mpg:%s:%d:1" % (key, index)}])
     rows.append([{"text": "📝 اكتب ملاحظة", "callback_data": "ln:%s:%d" % (key, index)}])
     rows.append([{"text": ("↩️ شيل علامة الخلاص" if done else "✅ خلصته"),
                   "callback_data": "lbd:%s:%d" % (key, index)}])
@@ -1379,6 +1382,7 @@ def library_toggle_done(user_id, key, index):
     if entry["done"]:
         add_xp(record, 10, key)
         bump_day(record, xp=10, files=1)
+        schedule_review(record, item, key, index)
     save_progress()
     return entry["done"]
 
@@ -3452,6 +3456,7 @@ def hub_screen(chat_id, message_id, user_id):
          {"text": "🤝 تحدياتك", "callback_data": "chboard"}],
         [{"text": "👥 غرفة مذاكرة", "callback_data": "room"},
          {"text": "🗂️ أرشيف جلساتي", "callback_data": "sess"}],
+        [{"text": "🔁 مراجعاتي", "callback_data": "rv"}],
         [{"text": "🏆 متصدرو المواد", "callback_data": "sb"}],
         [{"text": "🤝 تحدي صديق", "callback_data": "chal"},
          {"text": "🏆 متصدري الدعوات", "callback_data": "refs"}],
@@ -5028,7 +5033,7 @@ def memo_index_loop():
             print("memo index loop error: %s" % type(exc).__name__, flush=True)
 
 
-def memo_search(query, limit=5):
+def memo_search(query, limit=5, subject=None):
     if not _MEMO_READY["ok"]:
         load_memo_index()
         _MEMO_READY["ok"] = True
@@ -5038,6 +5043,8 @@ def memo_search(query, limit=5):
     hits = []
     for key, entry in (MEMO_INDEX.get("items") or {}).items():
         if not isinstance(entry, dict):
+            continue
+        if subject and (entry.get("n") or "") != subject:
             continue
         pages = entry.get("pages") or []
         found = []
@@ -5054,8 +5061,8 @@ def memo_search(query, limit=5):
     return hits[:limit]
 
 
-def memo_search_screen(chat_id, user_id, query):
-    hits = memo_search(query, limit=5)
+def memo_search_screen(chat_id, user_id, query, subject=None):
+    hits = memo_search(query, limit=5, subject=subject)
     done, total = memo_index_progress()
     if not hits:
         text = ("🔎 بحثت جوه %d ملزمة من %d ومفيش نتيجة لـ «%s».\n\n"
@@ -5240,6 +5247,137 @@ def safe_handle(update):
             handle(update)
     except Exception as exc:
         print("handler error: %s" % type(exc).__name__, flush=True)
+
+
+
+# ------------------------------------------------------- spaced review + reader
+REVIEW_STEPS = [1, 3, 7, 21, 45]
+
+
+def reviews_of(record):
+    data = record.get("reviews")
+    if not isinstance(data, dict):
+        data = {}
+    return data
+
+
+def schedule_review(record, item, key, index):
+    item_id = item["id"] or ("lib-%s-%d" % (key, index))
+    reviews = reviews_of(record)
+    entry = reviews.get(item_id)
+    if not isinstance(entry, dict):
+        entry = {"step": 0, "title": item["t"], "key": key, "index": index}
+    step = min(int(entry.get("step") or 0), len(REVIEW_STEPS) - 1)
+    due = datetime.datetime.now(TZ).date() + datetime.timedelta(days=REVIEW_STEPS[step])
+    entry.update({"due": due.isoformat(), "step": step, "title": item["t"],
+                  "key": key, "index": index, "done_at": int(time.time())})
+    reviews[item_id] = entry
+    record["reviews"] = reviews
+    return entry
+
+
+def advance_review(record, item_id):
+    reviews = reviews_of(record)
+    entry = reviews.get(item_id)
+    if not isinstance(entry, dict):
+        return None
+    step = int(entry.get("step") or 0) + 1
+    if step >= len(REVIEW_STEPS):
+        reviews.pop(item_id, None)
+        record["reviews"] = reviews
+        return "finished"
+    due = datetime.datetime.now(TZ).date() + datetime.timedelta(days=REVIEW_STEPS[step])
+    entry["step"] = step
+    entry["due"] = due.isoformat()
+    reviews[item_id] = entry
+    record["reviews"] = reviews
+    return entry
+
+
+def due_reviews(record):
+    today = datetime.datetime.now(TZ).date().isoformat()
+    rows = []
+    for item_id, entry in reviews_of(record).items():
+        if not isinstance(entry, dict):
+            continue
+        due = str(entry.get("due") or "")
+        if due and due <= today:
+            rows.append((due, item_id, entry))
+    rows.sort()
+    return rows
+
+
+def reviews_screen(chat_id, message_id, user_id):
+    record = user_record(user_id)
+    rows = due_reviews(record)
+    lines = ["🔁 مراجعاتي", ""]
+    if not rows:
+        upcoming = sorted((entry.get("due") or "", entry.get("title") or "")
+                          for entry in reviews_of(record).values()
+                          if isinstance(entry, dict))
+        lines.append("مفيش مراجعات مستحقة النهاردة ✅")
+        if upcoming:
+            lines.append("")
+            lines.append("الجاي: %s — %s" % (upcoming[0][0], upcoming[0][1][:45]))
+        else:
+            lines.append("علّم أي ملف «✅ خلصته» وأنا أظبطلك مراجعات ١/٣/٧/٢١/٤٥ يوم.")
+    else:
+        lines.append("%d ملف مستحق للمراجعة:" % len(rows))
+        for due, item_id, entry in rows[:8]:
+            late = ""
+            try:
+                days = (datetime.datetime.now(TZ).date()
+                        - datetime.date.fromisoformat(due)).days
+                late = " — متأخر %d يوم" % days if days > 0 else ""
+            except Exception:
+                late = ""
+            lines.append("• %s%s" % ((entry.get("title") or "")[:50], late))
+    kb = []
+    for due, item_id, entry in rows[:5]:
+        kb.append([{"text": "✅ راجعته: " + _clip(entry.get("title") or "", 32),
+                    "callback_data": "rvd:" + item_id},
+                   {"text": "📄", "callback_data": "lbi:%s:%d" % (entry.get("key") or "",
+                                                                  int(entry.get("index") or 0))}])
+    kb.append([{"text": "🎮 مركز التقدم", "callback_data": "hub"},
+               {"text": "🏠 الرئيسية", "callback_data": "home"}])
+    edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": kb})
+
+
+def memo_page_view(chat_id, message_id, user_id, key, index, page):
+    section = find_section(key)
+    items = (section or {}).get("items") or []
+    if index < 0 or index >= len(items):
+        render_menu(chat_id, message_id)
+        return
+    item = items[index]
+    if not _MEMO_READY["ok"]:
+        load_memo_index()
+        _MEMO_READY["ok"] = True
+    entry = (MEMO_INDEX.get("items") or {}).get(item["id"] or "")
+    pages = (entry or {}).get("pages") or []
+    if not pages:
+        done, total = memo_index_progress()
+        edit(chat_id, message_id, with_footer(
+            "📖 نص الملزمة لسه بيتفهرس (%d من %d).\nجرّب تاني بعد شوية، أو افتح الـPDF."
+            % (done, total)),
+            {"inline_keyboard": [[{"text": "📄 الملزمة PDF", "url": item["pdf"]}],
+                                 [{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    page = max(1, min(len(pages), page))
+    text = pages[page - 1] or "الصفحة دي فيها صور/رسومات — افتح الـPDF تشوفها."
+    body = ("📖 %s\nصفحة %d من %d\n\n%s"
+            % (item["t"][:60], page, len(pages), text[:1800]))
+    rows = []
+    nav = []
+    if page > 1:
+        nav.append({"text": "◀️ السابقة", "callback_data": "mpg:%s:%d:%d" % (key, index, page - 1)})
+    if page < len(pages):
+        nav.append({"text": "التالية ▶️", "callback_data": "mpg:%s:%d:%d" % (key, index, page + 1)})
+    if nav:
+        rows.append(nav)
+    rows.append([{"text": "📄 الملزمة PDF", "url": item["pdf"]},
+                 {"text": "🔙 الملف", "callback_data": "lbi:%s:%d" % (key, index)}])
+    edit(chat_id, message_id, with_footer(body), {"inline_keyboard": rows})
 
 
 # ----------------------------------------------------------------------- menus
@@ -5942,6 +6080,34 @@ def handle_callback(cb):
         edit(chat_id, message_id,
              with_footer("🔎 اكتب كلمة أو جملة وأنا أدوّر جوه كل الملازم وأقولك الصفحة."),
              {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
+        return
+    if data == "rv":
+        reviews_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("rvd:"):
+        item_id = data.split(":", 1)[1]
+        record = user_record(user_id)
+        result = advance_review(record, item_id)
+        save_progress()
+        answer_cb(cb.get("id"), "تمام ✅ اتجدولت المراجعة الجاية" if isinstance(result, dict)
+                  else "خلصت مراجعة الملف ده 🎉")
+        reviews_screen(chat_id, message_id, user_id)
+        return
+    if data.startswith("mpg:"):
+        parts = data.split(":")
+        if len(parts) < 4 or not parts[2].isdigit() or not parts[3].isdigit():
+            render_menu(chat_id, message_id)
+            return
+        memo_page_view(chat_id, message_id, user_id, parts[1], int(parts[2]), int(parts[3]))
+        return
+    if data.startswith("msrch:"):
+        key = data.split(":", 1)[1]
+        _memo_await[user_id] = time.time()
+        section = find_section(key)
+        _memo_subject[user_id] = (section or {}).get("n") or ""
+        edit(chat_id, message_id, with_footer(
+            "🔎 اكتب كلمة وأنا أدوّر جوه ملازم «%s» بس." % ((section or {}).get("n") or "")),
+            {"inline_keyboard": [[{"text": "🏠 الرئيسية", "callback_data": "home"}]]})
         return
     if data == "tools":
         tools_index(chat_id, message_id, user_id)
@@ -6818,7 +6984,8 @@ def handle_message(msg):
     if _memo_await.get(user_id) and text and not text.startswith("/"):
         _memo_await.pop(user_id, None)
         typing(chat_id)
-        memo_search_screen(chat_id, user_id, text[:120])
+        memo_search_screen(chat_id, user_id, text[:120],
+                           subject=_memo_subject.pop(user_id, None))
         return
     awaiting = _await.get(user_id)
     if awaiting and time.time() - awaiting < 600:
