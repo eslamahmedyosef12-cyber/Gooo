@@ -1459,6 +1459,10 @@ def broadcast_run(chat, msg):
     send(chat, f'تم الإرسال: {sent} وصلت، {failed} فشلت.')
 
 
+FAST = ThreadPoolExecutor(max_workers=16)      # probes, app, exports, subtitles, admin jobs
+HEAVY = {'run_job', 'quick_job', 'music_run'}  # long downloads keep their own small pool
+
+
 def safe_submit(fn, chat, *a):
     def run():
         try:
@@ -1469,7 +1473,11 @@ def safe_submit(fn, chat, *a):
                 send(chat, 'حصل خطأ غير متوقع. جرّب تاني بعد شوية.')
             except Exception:
                 pass
-    POOL.submit(run)
+    pool = POOL if getattr(fn, '__name__', '') in HEAVY else FAST
+    try:
+        pool.submit(run)
+    except Exception:
+        log('pool full', getattr(fn, '__name__', '?'))
 
 
 WELCOME = ('صلِّ على النبي يا صاحبي 💚\n\nأهلًا بيك في تنزيل بوت 👋\n\nابعتلي رابط فيديو وأنا أنزّله وأبعتهولك هنا.\n'
