@@ -2757,6 +2757,160 @@ def pending_badge_notices():
     return [(uid, out[uid]) for uid in order]
 
 
+
+# ------------------------------------------------------------------ خطة الأسبوع
+WEEKDAYS_AR = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def daily_activity(uid, days=7):
+    """[(التاريخ، دروس خلصها، XP) لآخر N يوم] — من البيانات المحفوظة."""
+    uid = int(uid)
+    out = []
+    for i in range(days - 1, -1, -1):
+        day = today() - dt.timedelta(days=i)
+        iso = day.isoformat()
+        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)=?",
+                   (uid, iso)) or {}
+        xp = 0
+        for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
+                        "AND substr(ts,1,10)=?", (uid, iso)):
+            raw = str(row.get("data") or "")
+            try:
+                xp += int(raw.rsplit(":", 1)[-1])
+            except ValueError:
+                continue
+        out.append((day, int(les.get("n") or 0), xp))
+    return out
+
+
+def week_plan_rows(uid, days=7):
+    """خطة الأيام الجاية: كل يوم كام درس من الباقي، ومراجعة أخطاء يوم في النص."""
+    uid = int(uid)
+    rem = remaining_lessons(uid)
+    left = days_left(uid)
+    horizon = days if left is None else max(1, min(days, left if left > 0 else 1))
+    if not rem:
+        return []
+    per_day = max(1, -(-len(rem) // horizon))
+    out = []
+    cursor = 0
+    for i in range(horizon):
+        chunk = rem[cursor:cursor + per_day]
+        cursor += per_day
+        out.append((today() + dt.timedelta(days=i), chunk))
+    return out
+
+
+def week_plan_text(uid):
+    uid = int(uid)
+    rows = week_plan_rows(uid, 7)
+    rem = remaining_lessons(uid)
+    left = days_left(uid)
+    lines = ["🗓️ <b>خطة الأسبوع</b>"]
+    if left is not None:
+        lines.append("فاضل <b>%d يوم</b> للامتحان و<b>%d درس</b> من المنهج." % (max(0, left), len(rem)))
+    else:
+        lines.append("فاضل <b>%d درس</b> من المنهج." % len(rem))
+    if not rows:
+        lines.append("\n🎉 خلّصت كل الدروس! راجع ببطاقات المراجعة وتحليل الأخطاء.")
+        return "\n".join(lines)
+    lines.append("")
+    for day, chunk in rows:
+        label = WEEKDAYS_AR[day.weekday()]
+        if not chunk:
+            lines.append("<b>%s</b> %s — يوم مراجعة وراحة" % (label, day.strftime("%d/%m")))
+            continue
+        levels = {}
+        for lv, lesson, _title in chunk:
+            levels[lv] = levels.get(lv, 0) + 1
+        parts = " · ".join("م%d: %d" % (lv, n) for lv, n in sorted(levels.items()))
+        first = chunk[0][2]
+        lines.append("<b>%s</b> %s — %d درس (%s)\n   يبدأ من: %s"
+                     % (label, day.strftime("%d/%m"), len(chunk), parts, esc(clip(first, 40))))
+    lines.append("\n💡 كل يوم خلّص دروسه، وافتح «بطاقات المراجعة» قبل النوم.")
+    return "\n".join(lines)
+
+
+def week_plan_kb(uid):
+    rows = []
+    rem = remaining_lessons(uid)
+    if rem:
+        lv = rem[0][0]
+        rows.append([InlineKeyboardButton("▶️ ابدأ من المستوى %d" % lv, callback_data="lv:%d" % lv)])
+    rows.append([InlineKeyboardButton("🃏 بطاقات المراجعة", callback_data="px:srs"),
+                 InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ تقدمي في صورة
+def progress_png(uid, path) -> bool:
+    """رسم بياني لآخر ٧ أيام: دروس خلصها + XP. بيرجّع False لو الرسم مش متاح."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        uid = int(uid)
+        data = daily_activity(uid, 7)
+        st = db.get_student(uid) or {}
+        xp = db.xp_of(uid)
+        streak = int(st.get("streak") or 0)
+        rank = _plain(rank_of(xp)[0])
+        lessons = sum(l for _d, l, _x in data)
+        xp_week = sum(x for _d, _l, x in data)
+
+        W, H = 1000, 640
+        bg, card = (14, 19, 30), (25, 32, 46)
+        ink, dim, green, blue = (238, 242, 250), (146, 158, 178), (52, 199, 123), (86, 156, 255)
+        img = Image.new("RGB", (W, H), bg)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([26, 26, W - 26, H - 26], radius=26, fill=card)
+
+        f_big = _font("DejaVuSans-Bold.ttf", 42)
+        f_mid = _font("DejaVuSans-Bold.ttf", 30)
+        f_small = _font("DejaVuSans.ttf", 21)
+
+        d.text((W // 2, 74), _shape("تقدمي آخر ٧ أيام"), font=f_big, fill=ink, anchor="mm")
+
+        # أرقام سريعة
+        chips = [("XP الأسبوع", "%d" % xp_week), ("دروس", "%d" % lessons),
+                 ("سلسلة", "%d يوم" % streak), ("الرتبة", rank)]
+        cw = (W - 120) // len(chips)
+        for i, (label, value) in enumerate(chips):
+            x0 = 60 + i * cw
+            d.rounded_rectangle([x0, 112, x0 + cw - 18, 196], radius=16, fill=(34, 43, 60))
+            d.text((x0 + (cw - 18) // 2, 140), _shape(label), font=f_small, fill=dim, anchor="mm")
+            d.text((x0 + (cw - 18) // 2, 172), _shape(value), font=f_mid, fill=green, anchor="mm")
+
+        # الأعمدة
+        base_y, top_y = 520, 240
+        max_lessons = max(1, max(l for _d, l, _x in data))
+        max_xp = max(1, max(x for _d, _l, x in data))
+        slot = (W - 140) / 7.0
+        for i, (day, les, xpv) in enumerate(data):
+            x = 70 + i * slot
+            h = int((base_y - top_y) * les / max_lessons)
+            if h:
+                d.rounded_rectangle([x + 8, base_y - h, x + slot - 22, base_y], radius=12, fill=green)
+            d.text((x + (slot - 14) / 2, base_y - h - 20), "%d" % les, font=f_small, fill=ink, anchor="mm")
+            d.text((x + (slot - 14) / 2, base_y + 26), _shape(WEEKDAYS_AR[day.weekday()][:6]),
+                   font=f_small, fill=dim, anchor="mm")
+            # نقطة XP فوق العمود
+            yx = min(base_y - 6, base_y - int((base_y - top_y) * (xpv / max_xp)))
+            d.ellipse([x + (slot - 14) / 2 - 5, yx - 5, x + (slot - 14) / 2 + 5, yx + 5], fill=blue)
+
+        d.line([60, base_y + 4, W - 60, base_y + 4], fill=(60, 72, 94), width=2)
+        d.text((W // 2, H - 62), _shape("الأخضر: دروس خلصتها · النقطة الزرقاء: XP اليوم"),
+               font=f_small, fill=dim, anchor="mm")
+        d.text((W - 60, H - 30), "QUREO · t.me/goo_qureo_bot", font=f_small, fill=(90, 100, 120),
+               anchor="rm")
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -2814,6 +2968,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("🗓️ خطة الأسبوع", callback_data="px:weekplan"),
+         InlineKeyboardButton("📊 تقدمي في صورة", callback_data="px:chart")],
         [InlineKeyboardButton("⏱ جلسة مذاكرة", callback_data="px:focus"),
          InlineKeyboardButton("🏅 أوسمتي", callback_data="px:badges")],
         [InlineKeyboardButton("📤 شارك إنجازك", callback_data="px:share"),
@@ -2936,6 +3092,19 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:weekplan":
+            text, kb = week_plan_text(u.id), week_plan_kb(u.id)
+        elif key == "px:chart":
+            path = str(CERT_DIR / ("progress_%d.png" % u.id))
+            if progress_png(u.id, path):
+                try:
+                    await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
+                                                 caption="📊 تقدمك آخر ٧ أيام — كمّل كده 💪")
+                    text, kb = "📊 الصورة فوق 👆", _home_kb()
+                except TelegramError:
+                    text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
+            else:
+                text, kb = "مش قادر أرسم دلوقتي.", _home_kb()
         elif key == "px:focus":
             text, kb = focus_text(u.id)
         elif key.startswith("px:focus:"):
@@ -3260,6 +3429,28 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_weekplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(week_plan_text(uid), reply_markup=week_plan_kb(uid))
+
+
+async def cmd_chart(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path = str(CERT_DIR / ("progress_%d.png" % uid))
+    if not progress_png(uid, path):
+        await update.message.reply_text("مش قادر أرسم دلوقتي.")
+        return
+    try:
+        await update.message.reply_photo(photo=open(path, "rb"),
+                                         caption="📊 تقدمك آخر ٧ أيام")
+    except TelegramError:
+        await update.message.reply_text("الرسم اتعمل بس الإرسال فشل — جرّب تاني.")
+
+
 async def cmd_focus(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -3360,6 +3551,8 @@ def command_handlers():
         CommandHandler("search", cmd_search),
         CommandHandler("mystats", cmd_mystats),
         CommandHandler("focus", cmd_focus),
+        CommandHandler("weekplan", cmd_weekplan),
+        CommandHandler("chart", cmd_chart),
         CommandHandler("badges", cmd_badges),
         CommandHandler("quiet", cmd_quiet),
         CommandHandler("goal", cmd_goal),
@@ -3532,4 +3725,6 @@ def help_lines() -> str:
         "/quiet 23:00-08:00 ساعات هدوء من غير إشعارات\n"
         "/focus جلسة مذاكرة بمؤقت (٢٥/٤٥/٦٠ دقيقة + XP)\n"
         "/badges أوسمتك اللي كسبتها\n"
+        "/weekplan خطة الأسبوع بالأيام\n"
+        "/chart تقدمك آخر ٧ أيام في صورة\n"
     )

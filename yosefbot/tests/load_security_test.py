@@ -188,7 +188,41 @@ def main():
     check("زر درجاتي", res is not None and "درجاتي" in res[0], res[0][:40] if res else None)
 
 
-if __name__ == "__main__":
-    main()
+def extra_cycle11():
+    """تذكيرات مخصصة + المطلوب في الفاينل."""
+    plus.update_sections([{"k": "fiqh", "t": "الفقه", "items": [{"t": "درس ١"}]}])
+    ok, msg = plus.add_reminder("فقه", "18:30")
+    check("إضافة تذكير", ok and "18:30" in msg, msg)
+    ok, msg = plus.add_reminder("مثلثات", "7:5")
+    check("وقت غلط مرفوض", not ok, msg)
+    ok, msg = plus.add_reminder("", "18:30")
+    check("تذكير فاضي مرفوض", not ok, msg)
+    txt = plus.reminders_text()
+    check("قائمة التذكيرات", "تذكيراتي" in txt and "فقه" in txt, txt[:50])
+
+    now = plus.now_local()
+    due = plus.due_reminders(now.replace(hour=19, minute=0, second=0, microsecond=0))
+    check("التذكير بيطلع في معاده", bool(due) and "فقه" in due[0], due)
+    due2 = plus.due_reminders(now.replace(hour=19, minute=1, second=0, microsecond=0))
+    check("التذكير مش بيتكرر نفس اليوم", due2 == [], due2)
+    ok, msg = plus.del_reminder("1")
+    check("مسح تذكير", ok and not plus.load().get("reminders"), msg)
+
+    ok, msg = plus.set_target("fiqh", "90")
+    check("تحديد هدف", ok, msg)
+    st = plus.load()
+    st["grades"]["fiqh"] = [{"s": 17, "m": 20, "w": 40, "t": "أعمال", "d": "2026-12-23"}]
+    plus.save(st)
+    res = plus.target_needed("fiqh")
+    check("حساب المطلوب", bool(res) and abs(res["needed"] - 93.33) < 0.5, res)
+    txt = plus.target_text("fiqh")
+    check("نص الهدف", "90%" in txt and "محتاج" in txt, txt[:60])
+    ok, msg = plus.set_target("fiqh", "300")
+    check("هدف أكبر من ١٠٠ مرفوض", not ok, msg)
     print("\n%d فشل" % len(FAILS))
     sys.exit(1 if FAILS else 0)
+
+
+if __name__ == "__main__":
+    main()
+    extra_cycle11()

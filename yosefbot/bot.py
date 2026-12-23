@@ -844,6 +844,10 @@ def plus_loop():
                 send(OWNER_ID, alert, {"inline_keyboard": [[
                     {"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"},
                     {"text": "📌 النهارده", "callback_data": "p:today"}]]})
+            for note in plus.due_reminders():
+                send(OWNER_ID, note, {"inline_keyboard": [[
+                    {"text": "\U0001F4CC النهارده", "callback_data": "p:today"},
+                    {"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
             f = plus.focus_state()
             if f and plus.focus_left() <= 0:
                 minutes = plus.focus_finish()

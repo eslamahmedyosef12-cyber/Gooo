@@ -41,6 +41,8 @@ DEFAULT = {
     "minutes_by_day": {}, # "YYYY-MM-DD" -> دقايق تركيز
     "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
     "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
+    "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
+    "targets": {},        # sid -> النسبة اللي بيحلم بيها
 }
 
 
@@ -1366,6 +1368,8 @@ def grades_detail_text(sid, st=None) -> str:
     g = grade_stats(sid, st)
     if g["pct"] is not None:
         lines.append("\nالمتوسط: <b>%d%%</b> — %s" % (int(round(g["pct"])), grade_label(g["pct"])))
+    if (st.get("targets") or {}).get(sid):
+        lines.append("\n" + target_text(sid, st).split("\n", 1)[-1].strip())
     return "\n".join(lines)
 
 
@@ -1397,6 +1401,160 @@ def grades_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ تذكيرات مخصصة
+MAX_REMINDERS = 12
+
+
+def _valid_time(value):
+    m = re.match(r"^([01]?\d|2[0-3]):([0-5]\d)$", (value or "").strip())
+    return "%02d:%s" % (int(m.group(1)), m.group(2)) if m else None
+
+
+def add_reminder(text, at, st=None):
+    st = st or load()
+    hhmm = _valid_time(at)
+    if not hhmm:
+        return False, "الوقت لازم يكون كده: 18:30"
+    body = (text or "").strip()[:60]
+    if not body:
+        return False, "اكتب التذكير نفسه: /remind add 18:30 فقه"
+    rows = st.setdefault("reminders", [])
+    if len(rows) >= MAX_REMINDERS:
+        return False, "عندك %d تذكير — امسح واحد الأول." % MAX_REMINDERS
+    rows.append({"at": hhmm, "t": body, "on": True, "last": ""})
+    save(st)
+    return True, "⏰ هفكّرك: %s الساعة %s" % (body, hhmm)
+
+
+def del_reminder(index, st=None):
+    st = st or load()
+    rows = st.get("reminders") or []
+    try:
+        i = int(index) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم التذكير: /remind del 1"
+    if i < 0 or i >= len(rows):
+        return False, "مفيش تذكير بالرقم ده."
+    gone = rows.pop(i)
+    save(st)
+    return True, "اتمسح: %s" % gone.get("t")
+
+
+def reminders_text(st=None):
+    st = st or load()
+    rows = st.get("reminders") or []
+    if not rows:
+        return ("⏰ <b>تذكيراتي</b>\n\nمفيش تذكيرات.\n"
+                "زوّد واحد كده: <code>/remind add 18:30 فقه</code>")
+    lines = ["⏰ <b>تذكيراتي</b>"]
+    for i, r in enumerate(rows, 1):
+        lines.append("%d. %s — %s" % (i, r.get("at"), r.get("t")))
+    lines.append("\nامسح واحد: <code>/remind del 1</code>")
+    return "\n".join(lines)
+
+
+def due_reminders(now=None, st=None):
+    """التذكيرات اللي معادها جه النهارده ولسه ما اتبعتتش."""
+    st = st or load()
+    now = now or now_local()
+    hhmm = now.strftime("%H:%M")
+    day = now.date().isoformat()
+    out = []
+    changed = False
+    for r in st.get("reminders") or []:
+        if not r.get("on", True):
+            continue
+        if r.get("last") == day:
+            continue
+        if (r.get("at") or "") > hhmm:
+            continue
+        r["last"] = day
+        changed = True
+        out.append("⏰ %s" % r.get("t"))
+    if changed:
+        save(st)
+    return out
+
+
+# ------------------------------------------------------------------ المطلوب في الفاينل
+def set_target(sid, pct, st=None):
+    st = st or load()
+    try:
+        pct = float(pct)
+    except (TypeError, ValueError):
+        return False, "اكتب النسبة اللي عايزها: /target fiqh 90"
+    if not 0 < pct <= 100:
+        return False, "النسبة لازم تكون بين ١ و١٠٠."
+    st.setdefault("targets", {})[sid] = pct
+    save(st)
+    return True, "🎯 هدفك في %s: %d%%" % ((section(sid) or {}).get("t") or sid, int(pct))
+
+
+def target_needed(sid, st=None):
+    """كام محتاج في اللي فاضل عشان توصل لهدفك — بوزن الدرجات لو موجود."""
+    st = st or load()
+    target = float((st.get("targets") or {}).get(sid) or 0)
+    if not target:
+        return None
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+            if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+    if not rows:
+        return {"target": target, "needed": target, "used": 0.0, "left": 100.0, "have": 0.0}
+    weighted = [r for r in rows if float(r.get("w") or 0) > 0]
+    if weighted and len(weighted) == len(rows):
+        used = min(100.0, sum(float(r["w"]) for r in weighted))
+        have = sum(100.0 * float(r["s"]) / float(r["m"]) * float(r["w"]) / 100.0 for r in weighted)
+        left = max(0.0, 100.0 - used)
+        needed = ((target - have) / left * 100.0) if left > 0 else None
+        return {"target": target, "needed": needed, "used": used, "left": left, "have": have}
+    pcts = [100.0 * float(r["s"]) / float(r["m"]) for r in rows]
+    need = target * (len(pcts) + 1) - sum(pcts)
+    return {"target": target, "needed": need, "used": 0.0, "left": 100.0,
+            "have": sum(pcts) / len(pcts)}
+
+
+def target_text(sid, st=None):
+    st = st or load()
+    sec = section(sid) or {"t": sid}
+    res = target_needed(sid, st)
+    if not res:
+        return ("🎯 <b>هدف %s</b>\n\nحدّد الهدف الأول: <code>/target %s 90</code>"
+                % (sec.get("t") or sid, sid))
+    lines = ["🎯 <b>هدف %s: %d%%</b>" % (sec.get("t") or sid, int(res["target"]))]
+    if res["needed"] is None:
+        lines.append("\nالدرجات اللي مسجلها خدت كل الوزن — مفيش حاجة فاضلة تحسبها.")
+        return "\n".join(lines)
+    needed = res["needed"]
+    if needed <= 0:
+        lines.append("\n🎉 إنت وصلت هدفك خلاص — حافظ على المستوى ده.")
+        return "\n".join(lines)
+    lines.append("جامع لحد دلوقتي: <b>%d%%</b>" % int(round(res["have"])))
+    if res["left"] < 100:
+        lines.append("فاضل من الوزن: <b>%d%%</b>" % int(round(res["left"])))
+    if needed > 100:
+        lines.append("\n⚠️ محتاج <b>%d%%</b> في اللي فاضل — أعلى من ١٠٠، "
+                     "يعني الهدف ده محتاج شدّة في المذاكرة." % int(round(needed)))
+    else:
+        lines.append("\nمحتاج <b>%d%%</b> في اللي فاضل عشان توصل." % int(round(needed)))
+    return "\n".join(lines)
+
+
+def targets_text(st=None):
+    st = st or load()
+    targets = st.get("targets") or {}
+    if not targets:
+        return ("🎯 <b>أهدافي</b>\n\nمفيش أهداف.\nحدّد كده: <code>/target fiqh 90</code>")
+    lines = ["🎯 <b>أهدافي</b>"]
+    for sid, pct in targets.items():
+        sec = section(sid) or {"t": sid}
+        res = target_needed(sid, st) or {}
+        need = res.get("needed")
+        tail = ("— محتاج %d%% في الفاينل" % int(round(need))) if need and need > 0 else "— في الطريق"
+        lines.append("• %s: %d%% %s" % (sec.get("t") or sid, int(pct), tail))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1414,6 +1572,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "🎯 أهدافي", "callback_data": "p:targets"},
+         {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"}],
         [{"text": "🧮 درجاتي", "callback_data": "p:grades"},
          {"text": "💾 نسخة احتياطية", "callback_data": "p:backup"}],
         [{"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
@@ -1483,6 +1643,12 @@ def handle_callback(data, sections=None):
         return review_text(st), {"inline_keyboard": kb}, None
     if head == "saved":
         return saved_text(st), _list_kb(saved_items(st)), None
+    if head == "reminders":
+        return (reminders_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "targets":
+        return (targets_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "grades":
         if len(parts) > 2:
             return (grades_detail_text(parts[2], st), {"inline_keyboard": [[
@@ -1669,6 +1835,16 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/target", "/هدف"):
+        if len(args) < 2:
+            return (targets_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_target(args[0], args[1], st)
+        if not ok:
+            return msg, None, None
+        return (msg + "\n\n" + target_text(args[0], load()),
+                {"inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "p:grades"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/grade", "/grades", "/marks"):
         if cmd == "/grade":
             if len(args) < 2:
@@ -1712,6 +1888,18 @@ def handle_command(text, sections=None):
     if cmd == "/focus":
         return handle_callback("p:focus")
     if cmd == "/remind":
+        if args and args[0].lower() == "add":
+            if len(args) < 3:
+                return ("اكتب كده: /remind add 18:30 فقه", None, None)
+            ok, msg = add_reminder(" ".join(args[2:]), args[1], st)
+            return (msg, {"inline_keyboard": [[{"text": "⏰ تذكيراتي", "callback_data": "p:reminders"},
+                                               {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if args and args[0].lower() in ("list", "ls"):
+            return (reminders_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if args and args[0].lower() == "del":
+            ok, msg = del_reminder(args[1] if len(args) > 1 else "", st)
+            return (msg, None, None)
         if not args:
             rem = st.get("remind") or {}
             return ("التذكير اليومي: %s الساعة %s\n/remind on | off | 21:30" % (
