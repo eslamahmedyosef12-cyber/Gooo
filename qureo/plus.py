@@ -3412,6 +3412,119 @@ def level_report_text(uid):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ هدف اليوم
+DAILY_GOALS = [20, 30, 50, 80]
+
+
+def daily_goal(uid) -> int:
+    try:
+        return max(5, min(500, int(pref(uid, "global", "daily_goal", 30) or 30)))
+    except (TypeError, ValueError):
+        return 30
+
+
+def set_daily_goal(uid, n):
+    try:
+        n = max(5, min(500, int(n)))
+    except (TypeError, ValueError):
+        return False
+    set_pref(uid, "global", "daily_goal", n)
+    return True
+
+
+def daily_xp(uid) -> int:
+    uid = int(uid)
+    total = 0
+    for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
+                    "AND substr(ts,1,10)=?", (uid, today().isoformat())):
+        try:
+            total += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    return total
+
+
+def goal_state(uid) -> dict:
+    xp = daily_xp(uid)
+    goal = daily_goal(uid)
+    return {"xp": xp, "goal": goal, "pct": min(100, int(round(100.0 * xp / goal))) if goal else 0,
+            "done": xp >= goal}
+
+
+def daily_goal_text(uid):
+    g = goal_state(uid)
+    lines = ["🎯 <b>هدف اليوم</b>", ""]
+    lines.append("%s <b>%d/%d XP</b> (%d%%)" % (bar(g["pct"], 10), g["xp"], g["goal"], g["pct"]))
+    if g["done"]:
+        lines.append("\n✅ خلّصت هدفك النهارده — عاش! الهدف اللي بعده بكرة.")
+    elif g["pct"] >= 50:
+        lines.append("\n💪 نص المشوار — فاضل %d XP." % max(0, g["goal"] - g["xp"]))
+    else:
+        lines.append("\n🎯 فاضل %d XP — تحدي اليوم لوحده بيديك نقاط كويسة." % max(0, g["goal"] - g["xp"]))
+    lines.append("\nهدفك الحالي: <b>%d XP</b> في اليوم." % g["goal"])
+    rows = [[InlineKeyboardButton("🎯 %d XP" % n, callback_data="px:dgoal:%d" % n)
+             for n in DAILY_GOALS[:2]],
+            [InlineKeyboardButton("🎯 %d XP" % DAILY_GOALS[2], callback_data="px:dgoal:%d" % DAILY_GOALS[2]),
+             InlineKeyboardButton("🎯 %d XP" % DAILY_GOALS[3], callback_data="px:dgoal:%d" % DAILY_GOALS[3])],
+            [InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily"),
+             InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ جاهزيتي للامتحان
+def readiness(uid) -> dict:
+    """تقدير جاهزية من ١٠٠: دقة الإجابات + تغطية المنهج + أفضل محاكاة."""
+    uid = int(uid)
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers WHERE user_id=?",
+               (uid,)) or {}
+    n = int(ans.get("n") or 0)
+    acc = (100.0 * int(ans.get("c") or 0) / n) if n else 0.0
+    rem = len(remaining_lessons(uid))
+    seen = db.lessons_seen_all(uid) or {}
+    done = sum(int(v or 0) for v in seen.values())
+    coverage = (100.0 * done / (done + rem)) if (done + rem) else 0.0
+    best = _one("SELECT COALESCE(MAX(score),0) s FROM px_mock WHERE user_id=? AND state='done'",
+                (uid,)) or {}
+    mock_score = float(best.get("s") or 0)
+    parts = [(acc, 0.45 if n else 0.0), (coverage, 0.35), (mock_score, 0.20 if mock_score else 0.0)]
+    weight = sum(w for _v, w in parts) or 1.0
+    score = int(round(sum(v * w for v, w in parts) / weight))
+    left = days_left(uid)
+    return {"score": max(0, min(100, score)), "acc": int(round(acc)), "answers": n,
+            "coverage": int(round(coverage)), "done": done, "remaining": rem,
+            "mock": int(round(mock_score)), "days_left": left}
+
+
+def readiness_text(uid):
+    r = readiness(uid)
+    lines = ["🎓 <b>جاهزيتي للامتحان</b>", ""]
+    lines.append("%s <b>%d%%</b>" % (bar(r["score"], 10), r["score"]))
+    if r["days_left"] is not None:
+        if r["days_left"] > 0:
+            lines.append("فاضل <b>%d يوم</b> على امتحانك." % r["days_left"])
+        elif r["days_left"] == 0:
+            lines.append("امتحانك <b>النهارده</b> — راجع بس.")
+        else:
+            lines.append("تاريخ امتحانك عدّى — حدّثه بـ/exam.")
+    lines.append("")
+    lines.append("📖 تغطية المنهج: <b>%d%%</b> (%d درس خلصتها · %d فاضل)"
+                 % (r["coverage"], r["done"], r["remaining"]))
+    lines.append("🧠 دقة إجاباتك: <b>%d%%</b> من %d سؤال" % (r["acc"], r["answers"]))
+    if r["mock"]:
+        lines.append("⏱ أفضل محاكاة: <b>%d%%</b>" % r["mock"])
+    else:
+        lines.append("⏱ لسه مجرّبتش امتحان محاكاة — جرّبه عشان التقدير يبقى أدق.")
+    lines.append("")
+    if r["score"] >= 75:
+        lines.append("💪 جاهز كويس — حافظ على المراجعة اليومية.")
+    elif r["score"] >= 50:
+        lines.append("👌 في الطريق — ركّز على أضعف مستوياتك وبطاقات المراجعة.")
+    else:
+        lines.append("🎯 محتاج شغل — ابدأ بدرس واحد النهارده + تحدي اليوم.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -3469,6 +3582,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("🎯 هدف اليوم", callback_data="px:dgoal"),
+         InlineKeyboardButton("🎓 جاهزيتي", callback_data="px:ready")],
         [InlineKeyboardButton("🏆 ترتيب النهارده", callback_data="px:board"),
          InlineKeyboardButton("🧾 كشف نقاطي", callback_data="px:report")],
         [InlineKeyboardButton("⚡ تحدي الستين ثانية", callback_data="px:sprint"),
@@ -3601,6 +3716,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:dgoal":
+            text, kb = daily_goal_text(u.id)
+        elif key.startswith("px:dgoal:"):
+            try:
+                set_daily_goal(u.id, int(key.split(":")[2]))
+            except (IndexError, ValueError):
+                return
+            text, kb = daily_goal_text(u.id)
+        elif key == "px:ready":
+            text, kb = readiness_text(u.id), _home_kb()
         elif key == "px:board":
             text, kb = day_board_text(u.id), _home_kb()
         elif key == "px:report":
@@ -3980,6 +4105,24 @@ async def cmd_mystats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(mystats_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_dgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if args and not set_daily_goal(uid, args[0]):
+        await update.message.reply_text("اكتب رقم بين ٥ و٥٠٠: /dgoal 40")
+        return
+    text, kb = daily_goal_text(uid)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_ready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(readiness_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_board(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -4190,6 +4333,8 @@ def command_handlers():
         CommandHandler("parent", cmd_parent),
         CommandHandler("sprint", cmd_sprint),
         CommandHandler("board", cmd_board),
+        CommandHandler("dgoal", cmd_dgoal),
+        CommandHandler("ready", cmd_ready),
         CommandHandler("report", cmd_report),
         CommandHandler("note", cmd_note),
         CommandHandler("notedel", cmd_notedel),
@@ -4379,6 +4524,8 @@ def help_lines() -> str:
         "/compare الأسبوع ده مقابل اللي فات\n"
         "/sprint تحدي الستين ثانية (أسئلة سريعة)\n"
         "/board ترتيب الطلاب النهارده\n"
+        "/dgoal 40 هدفك اليومي من النقاط\n"
+        "/ready جاهزيتك للامتحان\n"
         "/report دقتك في كل مستوى\n"
         "/note 3 ملاحظتك — سجّل ملاحظة على مستوى\n"
         "/parent تقرير جاهز تبعته لأهلك\n"

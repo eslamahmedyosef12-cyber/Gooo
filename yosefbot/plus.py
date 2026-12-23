@@ -42,6 +42,7 @@ DEFAULT = {
     "exam_alerts": {},    # مفاتيح التنبيهات اللي اتبعتت
     "grades": {},         # sid -> [{"s": score, "m": max, "w": weight, "t": اسم, "d": تاريخ}]
     "focus_sessions": 0,  # عدد جلسات التركيز اللي خلصت
+    "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
 }
@@ -1869,6 +1870,122 @@ def two_weeks_text(st=None):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ هدف اليوم
+GOAL_CHOICES = [1, 2, 3, 5]
+
+
+def daily_goal_files(st=None) -> int:
+    st = st or load()
+    try:
+        n = int((st.get("daily_goal") or {}).get("files") or 1)
+    except (TypeError, ValueError):
+        n = 1
+    return max(1, min(10, n))
+
+
+def set_daily_goal_files(n, st=None):
+    st = st or load()
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم من ١ لـ١٠: /goal 2"
+    if not 1 <= n <= 10:
+        return False, "الهدف لازم يكون من ١ لـ١٠ ملفات."
+    st["daily_goal"] = {"files": n}
+    save(st)
+    return True, "🎯 هدفك اليومي بقى %d ملف." % n
+
+
+def done_today(st=None) -> int:
+    st = st or load()
+    day = today()
+    return sum(1 for rec in (st.get("items") or {}).values()
+               if isinstance(rec, dict) and str(rec.get("done") or "")[:10] == day)
+
+
+def goal_text_daily(st=None):
+    st = st or load()
+    goal = daily_goal_files(st)
+    done = done_today(st)
+    pct = min(100, int(round(100.0 * done / goal))) if goal else 0
+    minutes = int((st.get("minutes_by_day") or {}).get(today()) or 0)
+    lines = ["🎯 <b>هدف اليوم</b>", ""]
+    lines.append("%s <b>%d/%d ملف</b> (%d%%)" % (bar(pct), done, goal, pct))
+    lines.append("⏱ تركيز النهارده: <b>%d دقيقة</b>" % minutes)
+    if done >= goal:
+        lines.append("\n✅ خلّصت هدفك النهارده — عاش! زوّد ملف لو لسه فاضي.")
+    else:
+        lines.append("\nفاضل <b>%d ملف</b> — «📌 النهارده» بتقولك تبدأ منين." % (goal - done))
+    rows = []
+    line = []
+    for n in GOAL_CHOICES:
+        line.append({"text": "🎯 %d" % n, "callback_data": "p:dgoal:%d" % n})
+        if len(line) == 2:
+            rows.append(line)
+            line = []
+    if line:
+        rows.append(line)
+    rows.append([{"text": "📌 النهارده", "callback_data": "p:today"},
+                 {"text": "🔙 رجوع", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": rows}
+
+
+# ------------------------------------------------------------------ جاهزية كل مادة
+def readiness_rows(st=None):
+    """لكل مادة فيها امتحان: نسبة الإنجاز، الأيام الباقية، والسرعة المطلوبة."""
+    st = st or load()
+    out = []
+    for sid, date_str in (st.get("exams") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(date_str))
+        except (TypeError, ValueError):
+            continue
+        left = (d - now_local().date()).days
+        items = (section(sid) or {}).get("items") or []
+        done = sum(1 for it in items
+                   if (st["items"].get(key(sid, it.get("t"))) or {}).get("done"))
+        total = len(items)
+        rem = max(0, total - done)
+        pct = int(round(100.0 * done / total)) if total else 0
+        per_day = (rem / left) if left > 0 else float(rem)
+        out.append({"k": sid, "n": (section(sid) or {}).get("n") or sid,
+                    "left": left, "done": done, "total": total, "rem": rem,
+                    "pct": pct, "per_day": per_day})
+    out.sort(key=lambda r: (r["left"], -r["rem"]))
+    return out
+
+
+def readiness_text(st=None):
+    rows = readiness_rows(st)
+    if not rows:
+        return ("🎓 <b>جاهزيتي للامتحانات</b>\n\nمفيش امتحانات متسجلة.\n"
+                "سجّل: <code>/exam fiqh 2027-01-05</code>")
+    lines = ["🎓 <b>جاهزيتي للامتحانات</b>", ""]
+    for r in rows:
+        if r["left"] < 0:
+            head = "✔️ %s — الامتحان عدّى" % r["n"]
+        elif r["left"] == 0:
+            head = "🔴 %s — الامتحان النهارده" % r["n"]
+        else:
+            head = "⏳ %s — فاضل %d يوم" % (r["n"], r["left"])
+        lines.append(head)
+        lines.append("%s %d%% (%d/%d) · فاضل %d ملف" % (bar(r["pct"], 8), r["pct"],
+                                                       r["done"], r["total"], r["rem"]))
+        if r["rem"] == 0:
+            lines.append("✅ جاهز — راجع بس.")
+        elif r["left"] <= 0:
+            lines.append("🔥 محتاج تخلّص الباقي النهارده.")
+        elif r["per_day"] <= 1:
+            lines.append("👌 ملف واحد في اليوم يكفّي.")
+        elif r["per_day"] <= 2:
+            lines.append("💪 محتاج ~%d ملف في اليوم." % int(round(r["per_day"])))
+        else:
+            lines.append("⚠️ محتاج ~%d ملف في اليوم — ابدأ بدري." % int(round(r["per_day"])))
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -1886,6 +2003,8 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "🎯 هدف اليوم", "callback_data": "p:dgoal"},
+         {"text": "🎓 جاهزيتي", "callback_data": "p:ready"}],
         [{"text": "📚 لوحة المواد", "callback_data": "p:board"},
          {"text": "⚖️ مقارنة الأسبوعين", "callback_data": "p:twoweeks"}],
         [{"text": "📤 ابعتها واتساب", "callback_data": "p:shareplan"},
@@ -1973,6 +2092,15 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "dgoal":
+        if len(parts) > 2:
+            ok, msg = set_daily_goal_files(parts[2], load())
+            st = load()
+        return (goal_text_daily(st)[0], goal_text_daily(st)[1], None)
+    if head == "ready":
+        return (readiness_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if head == "board":
         return (subjects_board_text(st), subjects_board_kb(st), None)
     if head == "twoweeks":
@@ -2191,6 +2319,17 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/goal", "/dgoal"):
+        if args:
+            ok, msg = set_daily_goal_files(args[0], st)
+            if not ok:
+                return msg, None, None
+            st = load()
+        text, kb = goal_text_daily(st)
+        return (text, kb, None)
+    if cmd in ("/ready", "/readiness"):
+        return (readiness_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/board", "/subjects"):
         return (subjects_board_text(st), subjects_board_kb(st), None)
     if cmd in ("/compare", "/weeks"):
