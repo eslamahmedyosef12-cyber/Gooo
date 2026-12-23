@@ -2021,6 +2021,7 @@ def subjects_board_text(st=None):
         lines.append("✅ خلّصت: " + "، ".join(r["n"] for r in finished))
     if behind:
         lines.append("⏳ محتاجة شغل: " + "، ".join("%s (%d%%)" % (r["n"], r["pct"]) for r in behind[:4]))
+        lines.append("المواد اللي بقالها فترة من غير شغل: /neglected")
     elif not finished:
         lines.append("👌 كل المواد فوق النص — كمّل.")
     return "\n".join(lines)
@@ -2825,6 +2826,108 @@ def sessions_text(st=None):
         [{"text": "🔙 رجوع", "callback_data": "home"}]]}
 
 
+
+
+# ------------------------------------------------------------------ المواد المهملة وجدول الدرجات
+def subject_last_done(sid, st=None):
+    """آخر يوم خلّصت فيه ملف في المادة (YYYY-MM-DD) أو '' لو مفيش."""
+    st = st or load()
+    last = ""
+    for _sid, _idx, item in all_items():
+        if _sid != sid:
+            continue
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day > last:
+            last = day
+    return last
+
+
+def neglected_subjects(days=5, st=None):
+    """مواد لسه فيها شغل وبقالها فترة من غير إنجاز — الأطول أول."""
+    st = st or load()
+    today_d = now_local().date()
+    out = []
+    for r in subject_progress(st):
+        if not r["total"] or r["pct"] >= 100:
+            continue
+        if (prefs(st).get(r["k"]) or {}).get("hide"):
+            continue
+        last = subject_last_done(r["k"], st)
+        gap = None
+        if last:
+            try:
+                gap = (today_d - dt.date.fromisoformat(last)).days
+            except ValueError:
+                gap = None
+        if gap is None:
+            out.append({"k": r["k"], "n": r["n"], "pct": r["pct"], "gap": None,
+                        "left": r["total"] - r["done"], "last": last,
+                        "reason": "مابدأتش خالص"})
+        elif gap >= days:
+            out.append({"k": r["k"], "n": r["n"], "pct": r["pct"], "gap": gap,
+                        "left": r["total"] - r["done"], "last": last,
+                        "reason": "بقالك %d يوم" % gap})
+    out.sort(key=lambda x: (-(x["gap"] if x["gap"] is not None else 999), x["pct"]))
+    return out
+
+
+def neglected_text(days=5, st=None):
+    st = st or load()
+    rows = neglected_subjects(days, st)
+    lines = ["😴 <b>مواد مهملة</b>", ""]
+    if not rows:
+        lines.append("✅ مفيش مادة مهملة — كله بيتحرك.")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %d%% · فاضل %d · %s" % (
+            r["n"], r["pct"], r["left"], r["reason"]))
+        rem = subject_remaining(r["k"], st)
+        if rem:
+            lines.append("   <i>ابدأ بـ: %s</i>" % _clip(rem[0][1], 40))
+    lines.append("")
+    lines.append("عايز تعمل إيه النهارده؟ /plan")
+    return "\n".join(lines)
+
+
+def gradeboard_text(st=None):
+    """جدول درجاتك + هدفك + اللي ناقصك في كل مادة."""
+    st = st or load()
+    rows = gpa_rows(st)
+    lines = ["🎯 <b>درجاتك وهدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة لسه.")
+        lines.append("سجّل درجة: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    targets = st.get("targets") or {}
+    gpa = gpa_value(st)
+    lines.append("المعدل: <b>%d%%</b> — %s" % (int(round(gpa or 0)), grade_label(gpa or 0)))
+    lines.append("")
+    for r in rows:
+        target = float(targets.get(r["k"]) or 0)
+        part = "• <b>%s</b>: %d%% × وزن %d" % (r["n"], int(round(r["pct"])), r["w"])
+        if target:
+            res = target_needed(r["k"], st) or {}
+            have = res.get("have")
+            need = res.get("needed")
+            part += " · هدفك %d%%" % int(target)
+            if need is None:
+                part += " ✅"
+            elif need <= 0:
+                part += " ✅ عدّيت الهدف"
+            elif need > 100:
+                part += " ⚠️ صعب (محتاج %d%% في الباقي)" % int(round(need))
+            else:
+                part += " · محتاج %d%% في الباقي" % int(round(need))
+        lines.append(part)
+    missing = [r for r in rows if not float(targets.get(r["k"]) or 0)]
+    lines.append("")
+    if missing:
+        lines.append("مواد من غير هدف: " + "، ".join(r["n"] for r in missing[:4]))
+        lines.append("حدّد هدف: <code>/target fiqh 90</code>")
+    else:
+        lines.append("✅ كل موادك لها هدف.")
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ خريطة النشاط وأحسن وقت
 HEAT_BLOCKS = " ▁▂▃▄▅▆▇█"
@@ -3849,6 +3952,14 @@ def handle_command(text, sections=None):
         return handle_callback("p:saved")
     if cmd == "/exams":
         return handle_callback("p:exams")
+    if cmd in ("/neglected", "/المهملة"):
+        return (neglected_text(5, st),
+                {"inline_keyboard": [[{"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeboard", "/درجاتي_وهدفي"):
+        return (gradeboard_text(st),
+                {"inline_keyboard": [[{"text": "🧮 معدلي", "callback_data": "p:gpa"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/heat", "/خريطتي"):
         return (heat_text(st),
                 {"inline_keyboard": [[{"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},

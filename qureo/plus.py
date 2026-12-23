@@ -2646,11 +2646,74 @@ def owner_kb():
             [InlineKeyboardButton("📊 لوحة كصورة", callback_data="px:dash"),
              InlineKeyboardButton("📮 الاقتراحات", callback_data="px:inbox")],
             [InlineKeyboardButton("🆘 محتاجين متابعة", callback_data="px:risk")],
+            [InlineKeyboardButton("🐞 الأخطاء", callback_data="px:errors"),
+             InlineKeyboardButton("🔍 جودة الأسئلة", callback_data="px:quality")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
 
 
+
+
+# ------------------------------------------------------------------ سجل الأخطاء وجودة الأسئلة
+def error_rows(days=7, limit=60):
+    since = (now() - dt.timedelta(days=days)).strftime("%Y-%m-%d %H:%M:%S")
+    return _all("SELECT data, ts, user_id FROM px_events WHERE kind='error' AND ts>=? "
+                "ORDER BY id DESC LIMIT ?", (since, limit))
+
+
+def errors_text(days=7):
+    """آخر أخطاء البوت مجمّعة بالنوع — للمشرف عشان يعرف فيه إيه بايظ."""
+    rows = error_rows(days)
+    lines = ["🐞 <b>سجل أخطاء البوت</b> — آخر %d يوم" % days, ""]
+    if not rows:
+        lines.append("✅ مفيش أخطاء مسجلة.")
+        return "\n".join(lines)
+    counts = {}
+    last_ts = {}
+    for r in rows:
+        key = str(r["data"] or "?")
+        counts[key] = counts.get(key, 0) + 1
+        if key not in last_ts:
+            last_ts[key] = str(r["ts"] or "")
+    lines.append("إجمالي: <b>%d</b> خطأ في <b>%d</b> نوع." % (len(rows), len(counts)))
+    lines.append("")
+    for key, n in sorted(counts.items(), key=lambda kv: -kv[1])[:8]:
+        lines.append("• <code>%s</code> — <b>%d</b> مرة · آخرها %s" % (
+            esc(key[:60]), n, (last_ts.get(key) or "")[5:16]))
+    lines.append("")
+    lines.append("مسح السجل: <code>/errors clear</code>")
+    return "\n".join(lines)
+
+
+def clear_errors():
+    _exec("DELETE FROM px_events WHERE kind='error'")
+    return "🧹 اتمسح سجل الأخطاء."
+
+
+def quality_text(limit=7):
+    """أصعب الأسئلة على الطلاب والمستويات اللي فيها أخطاء متراكمة — لمراجعة المحتوى."""
+    rows = _all(
+        "SELECT level, qidx, COUNT(*) n, COALESCE(SUM(hits),0) h FROM mistakes "
+        "WHERE mastered=0 GROUP BY level, qidx ORDER BY h DESC, n DESC LIMIT ?", (limit,))
+    lines = ["🔍 <b>جودة الأسئلة</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مسجلة على أسئلة معينة لسه.")
+    else:
+        lines.append("<b>أصعب الأسئلة (أكتر غلطات):</b>")
+        for r in rows:
+            lines.append("• م%d سؤال %d — %d طالب · %d غلطة" % (
+                int(r["level"]), int(r["qidx"]), int(r["n"]), int(r["h"])))
+    lv = _all(
+        "SELECT level, COUNT(DISTINCT user_id) u, COALESCE(SUM(hits),0) h FROM mistakes "
+        "WHERE mastered=0 GROUP BY level ORDER BY h DESC LIMIT 5")
+    if lv:
+        lines.append("")
+        lines.append("<b>مستويات محتاجة مراجعة في المحتوى:</b>")
+        for r in lv:
+            lines.append("• مستوى %d — %d طالب · %d غلطة" % (
+                int(r["level"]), int(r["u"]), int(r["h"])))
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ طلاب محتاجين متابعة
 NUDGE_COOLDOWN_H = 12
@@ -5827,6 +5890,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text, kb = month_text(u.id), _home_kb()
         elif key == "px:feedback":
             text, kb = feedback_text(u.id), _home_kb()
+        elif key == "px:errors":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = errors_text(), owner_kb()
+        elif key == "px:quality":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = quality_text(), owner_kb()
         elif key == "px:risk":
             if not is_owner(u.id):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
@@ -6249,6 +6322,26 @@ async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
+
+
+async def cmd_errors(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    if args and args[0].lower() in ("clear", "امسح"):
+        await update.message.reply_text(clear_errors(), reply_markup=owner_kb())
+        return
+    await update.message.reply_text(errors_text(), reply_markup=owner_kb())
+
+
+async def cmd_quality(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(quality_text(), reply_markup=owner_kb())
 
 
 async def cmd_nudge(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6726,6 +6819,8 @@ def command_handlers():
         CommandHandler("owner", cmd_owner),
         CommandHandler("announce", cmd_announce),
         CommandHandler("nudge", cmd_nudge),
+        CommandHandler("errors", cmd_errors),
+        CommandHandler("quality", cmd_quality),
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
         CommandHandler("invite", cmd_invite),
