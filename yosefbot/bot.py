@@ -823,6 +823,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C4 ملاحظاتك في ملف — %d ملاحظة" % n},
                {"document": ("yosef-notes.csv", payload)})
         return
+    if doc == "zip":
+        try:
+            payload = plus.bundle_zip()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "النسخة الكاملة فشلت: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4E6 نسخة كاملة من كل حاجتك — احتفظ بالملف"},
+               {"document": ("yosef-bundle.zip", payload)}, mime="application/zip")
+        return
     if doc == "ics":
         try:
             payload = plus.week_ics()

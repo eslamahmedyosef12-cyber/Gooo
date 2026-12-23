@@ -45,6 +45,7 @@ DEFAULT = {
     "sessions_log": [],   # سجل الجلسات: [{"ts": iso, "min": n}]
     "focus_goal": 0,      # هدف التركيز اليومي بالدقايق
     "plan_assigned": {},  # "sid::title" -> أول يوم ظهر في الخطة
+    "custom_items": {},   # sid -> [ملفات ضافها المستخدم]
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
@@ -107,6 +108,49 @@ def update_sections(sections) -> None:
     SECTIONS = sections or []
 
 
+def custom_items(sid, st=None):
+    """ملفات المستخدم اللي ضافها بنفسه لمادة."""
+    st = st or load()
+    rows = (st.get("custom_items") or {}).get(sid) or []
+    return [r for r in rows if isinstance(r, str) and r.strip()]
+
+
+def add_custom_item(sid, title, st=None):
+    """يضيف ملف لمادة (في الآخر عشان ترقيم الملفات الأصلية ما يتغيّرش)."""
+    own = st is None
+    st = st or load()
+    title = str(title or "").strip()[:120]
+    if not title:
+        return False, "اكتب اسم الملف."
+    if not section(sid):
+        return False, "المادة مش موجودة."
+    rows = st.setdefault("custom_items", {}).setdefault(sid, [])
+    if not isinstance(rows, list):
+        rows = []
+        st["custom_items"][sid] = rows
+    if title in rows or any((i.get("t") or "") == title for i in (section(sid) or {}).get("items") or []):
+        return False, "الملف ده موجود بالفعل في %s." % ((section(sid) or {}).get("n") or sid)
+    rows.append(title)
+    if own:
+        touch(st)
+        save(st)
+    return True, title
+
+
+def remove_custom_item(sid, title, st=None):
+    own = st is None
+    st = st or load()
+    rows = (st.get("custom_items") or {}).get(sid) or []
+    if title not in rows:
+        return False
+    rows.remove(title)
+    st["items"].pop(key(sid, title), None)
+    if own:
+        touch(st)
+        save(st)
+    return True
+
+
 def section(sid):
     for s in SECTIONS:
         if s.get("k") == sid:
@@ -114,17 +158,34 @@ def section(sid):
     return None
 
 
+def section_full(sid):
+    """المادة بملفاتها الأصلية + المخصصة (من غير ما نغيّر ترقيم الأصلي)."""
+    sec = section(sid)
+    if not sec:
+        return None
+    base = list(sec.get("items") or [])
+    extra = custom_items(sid)
+    if not extra:
+        return sec
+    out = dict(sec)
+    out["items"] = base + [{"t": t, "custom": True} for t in extra]
+    return out
+
+
 def all_items():
-    """[(sid, index, item)] لكل الملفات الحالية."""
+    """[(sid, index, item)] لكل الملفات الحالية، بما فيها اللي المستخدم ضافها."""
     out = []
     for s in SECTIONS:
+        sid = s["k"]
         for i, item in enumerate(s.get("items") or []):
-            out.append((s["k"], i, item))
+            out.append((sid, i, item))
+        for j, title in enumerate(custom_items(sid)):
+            out.append((sid, len(s.get("items") or []) + j, {"t": title, "custom": True}))
     return out
 
 
 def find_item(sid, index):
-    s = section(sid)
+    s = section_full(sid)
     if not s:
         return None
     items = s.get("items") or []
@@ -191,7 +252,7 @@ def subject_progress(st=None):
     st = st or load()
     rows = []
     for s in SECTIONS:
-        items = s.get("items") or []
+        items = (section_full(s["k"]) or {}).get("items") or []
         done = sum(1 for it in items if (st["items"].get(key(s["k"], it.get("t"))) or {}).get("done"))
         total = len(items)
         rows.append({
@@ -274,7 +335,7 @@ def plan_items(n=3, st=None):
         for sub in order:
             if len(out) >= n:
                 return out
-            s = section(sub["k"])
+            s = section_full(sub["k"])
             if not s:
                 continue
             if (prefs(st).get(s["k"]) or {}).get("hide"):
@@ -881,7 +942,7 @@ def week_plan(days=7, st=None):
     exams = {r["k"]: r for r in exam_rows(st)}
     order = sorted(subject_progress(st), key=lambda r: (exams.get(r["k"], {}).get("days", 999), -r["pct"]))
     for sub in order:
-        s = section(sub["k"])
+        s = section_full(sub["k"])
         if not s or (prefs(st).get(sub["k"]) or {}).get("hide"):
             continue
         for i, item in enumerate(s.get("items") or []):
@@ -960,7 +1021,7 @@ def exam_alerts_pending(st=None):
 # ------------------------------------------------------------------ ملخص المادة
 def subject_summary(sid, st=None):
     st = st or load()
-    sec = section(sid)
+    sec = section_full(sid)
     if not sec:
         return None
     items = sec.get("items") or []
@@ -1024,6 +1085,7 @@ def subject_summary_kb(sid, st=None):
     if info and info["next"]:
         for i, title in info["next"]:
             kb.append([{"text": "📖 " + _clip(title, 44), "callback_data": "p:item:%s:%d" % (sid, i)}])
+    kb.append([{"text": "📥 ملفاتي المضافة", "callback_data": "p:customlist:" + sid}])
     kb.append([{"text": "⚙️ تخصيص المادة", "callback_data": "p:pref:" + sid}])
     kb.append([{"text": "🔙 رجوع", "callback_data": "home"}])
     return {"inline_keyboard": kb}
@@ -1141,7 +1203,7 @@ def sprint_items(days=3, st=None):
         return []
     near = exams[0]
     sid = near["k"]
-    sec = section(sid)
+    sec = section_full(sid)
     if not sec:
         return []
     items = []
@@ -2701,6 +2763,97 @@ def focus_goal_text(st=None):
     return "\n".join(lines), {"inline_keyboard": rows}
 
 
+
+# ------------------------------------------------------------------ إضافة ملفات لمادة
+def add_help_text():
+    lines = ["📥 <b>أضف ملف لمادة</b>", ""]
+    lines.append("اكتب: <code>/add فقه ملف ٤</code>")
+    lines.append("أو أكتر من ملف مرة واحدة بفاصلة: <code>/add فقه ملف ٤، ملف ٥</code>")
+    lines.append("")
+    lines.append("الملف بيتضاف في آخر قايمة المادة، وبيدخل الخطة والمراجعة زي أي ملف.")
+    secs = [s for s in SECTIONS if s.get("k")]
+    if secs:
+        lines.append("<b>موادك:</b> " + " · ".join("%s (%s)" % (s.get("n") or s["k"], s["k"])
+                                                   for s in secs[:8]))
+    return "\n".join(lines)
+
+
+def add_items(sid, titles):
+    """يضيف أكتر من ملف: بيرجّع (عدد اللي اتضاف، رسايل)."""
+    added, msgs = 0, []
+    for title in titles:
+        ok, msg = add_custom_item(sid, title)
+        if ok:
+            added += 1
+        else:
+            msgs.append(msg)
+    return added, msgs
+
+
+def custom_list_text(sid):
+    rows = custom_items(sid)
+    sec = section(sid) or {}
+    name = sec.get("n") or sid
+    lines = ["📥 <b>ملفاتك المضافة في %s</b>" % name, ""]
+    if not rows:
+        lines.append("مفيش ملفات مضافة هنا.")
+        lines.append("أضف بـ <code>/add %s اسم الملف</code>" % sid)
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "🔙 رجوع للمادة", "callback_data": "s:" + sid}]]}
+    for i, title in enumerate(rows, 1):
+        done = "✅" if is_done(sid, title) else "▫️"
+        lines.append("%s %d) %s" % (done, i, title))
+    lines.append("")
+    lines.append("اضغط على ملف تحذفه من القايمة.")
+    kb = [[{"text": "🗑 " + _clip(t, 40), "callback_data": "p:delcustom:%s:%d" % (sid, i)}]
+          for i, t in enumerate(rows[:8])]
+    kb.append([{"text": "🔙 رجوع للمادة", "callback_data": "s:" + sid}])
+    return "\n".join(lines), {"inline_keyboard": kb}
+
+
+# ------------------------------------------------------------------ نسخة كاملة ZIP
+def bundle_zip(st=None):
+    """ملف ZIP فيه: النسخة الكاملة JSON + الملاحظات CSV + الدرجات CSV + التقويم ICS."""
+    import zipfile
+
+    st = st or load()
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("yosef-backup.json", backup_bytes())
+        try:
+            zf.writestr("yosef-notes.csv", notes_csv(st))
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            zf.writestr("yosef-grades.csv", grades_csv(st))
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            zf.writestr("yosef-plan.ics", week_ics(st))
+        except Exception:  # noqa: BLE001
+            pass
+        readme = ("نسخة كاملة من تقدمك — %s\n"
+                  "yosef-backup.json: كل حاجة (تستوردها بـ /restore)\n"
+                  "yosef-notes.csv: ملاحظاتك\n"
+                  "yosef-grades.csv: درجاتك\n"
+                  "yosef-plan.ics: خطة الأسبوع ومواعيد الامتحانات\n" % now_local().isoformat(timespec="minutes"))
+        zf.writestr("اقرأني.txt", readme)
+    return buf.getvalue()
+
+
+def bundle_text(st=None):
+    st = st or load()
+    done, total, pct = overall(st)
+    lines = ["📦 <b>نسخة كاملة من كل حاجتي</b>", ""]
+    lines.append("هيوصلك ملف ZIP فيه:")
+    lines.append("• نسخة كاملة تقدر ترجّعها بأمر /restore")
+    lines.append("• ملاحظاتك CSV (%d ملاحظة)" % notes_count(st))
+    lines.append("• درجاتك CSV")
+    lines.append("• خطة الأسبوع ومواعيد الامتحانات ICS")
+    lines.append("")
+    lines.append("تقدمك دلوقتي: %d%% (%d/%d ملف)" % (pct, done, total))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2726,6 +2879,8 @@ def menu_rows():
          {"text": "🔥 الملفات الصعبة", "callback_data": "p:hard"}],
         [{"text": "⏳ اللي فات من خطتي", "callback_data": "p:overdue"},
          {"text": "🎯 هدف التركيز", "callback_data": "p:fgoal"}],
+        [{"text": "📥 أضف ملف لمادة", "callback_data": "p:addhelp"},
+         {"text": "📦 نسخة كاملة", "callback_data": "p:bundle"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
@@ -2821,6 +2976,31 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "addhelp":
+        return (add_help_text(), {"inline_keyboard": [
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "bundle":
+        return (bundle_text(st), {"inline_keyboard": [
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}, "zip")
+    if head == "customlist":
+        sid = parts[2] if len(parts) > 2 else ""
+        text, kb = custom_list_text(sid)
+        return (text, kb, None)
+    if head == "delcustom":
+        sid = parts[2] if len(parts) > 2 else ""
+        try:
+            idx = int(parts[3])
+        except (IndexError, ValueError):
+            idx = -1
+        rows = custom_items(sid)
+        if 0 <= idx < len(rows):
+            title = rows[idx]
+            remove_custom_item(sid, title)
+            note = "🗑 شلت «%s» من %s." % (_clip(title, 40), (section(sid) or {}).get("n") or sid)
+        else:
+            note = "الملف مش موجود."
+        text, kb = custom_list_text(sid)
+        return (note + chr(10) + chr(10) + text, kb, None)
     if head == "overdue":
         text, kb = overdue_text(st)
         return (text, kb, None)
@@ -3134,6 +3314,30 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/add", "/ضيف"):
+        if len(args) < 2:
+            return (add_help_text(), {"inline_keyboard": [
+                [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        sid = args[0].strip()
+        if not section(sid):
+            return ("المادة «%s» مش موجودة.\n\n%s" % (sid, add_help_text()), None, None)
+        titles = [t.strip() for t in re.split(r"[،,]", " ".join(args[1:])) if t.strip()]
+        added, msgs = add_items(sid, titles)
+        if not added:
+            return ("مفيش حاجة اتضافت.\n" + "\n".join(msgs[:3]), None, None)
+        note = "✅ ضفت <b>%d</b> ملف في %s." % (added, (section(sid) or {}).get("n") or sid)
+        if msgs:
+            note += "\n<i>" + " · ".join(msgs[:2]) + "</i>"
+        text, kb = custom_list_text(sid)
+        return (note + chr(10) + chr(10) + text, kb, None)
+    if cmd in ("/myitems", "/ملفاتي"):
+        if not args:
+            return (add_help_text(), None, None)
+        text, kb = custom_list_text(args[0].strip())
+        return (text, kb, None)
+    if cmd in ("/bundle", "/نسخة"):
+        return (bundle_text(st), {"inline_keyboard": [
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}, "zip")
     if cmd in ("/overdue", "/متأخراتي"):
         text, kb = overdue_text(st)
         return (text, kb, None)

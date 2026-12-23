@@ -4794,6 +4794,158 @@ def level_rank_text(uid):
     return "\n".join(lines), InlineKeyboardMarkup(rows)
 
 
+
+# ------------------------------------------------------------------ صورة دقتي لكل مستوى
+def levels_png(uid, path) -> bool:
+    """رسم بياني لدقة الطالب في كل مستوى (أشرطة أفقية)."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        rows = level_report_rows(uid)
+        if not rows:
+            return False
+        rows = rows[:10]
+        W = 1000
+        row_h = 64
+        H = 200 + row_h * len(rows) + 100
+        bg, card = (14, 19, 30), (25, 32, 46)
+        ink, dim = (238, 242, 250), (146, 158, 178)
+        green, amber, red, blue = (52, 199, 123), (240, 180, 60), (232, 90, 90), (86, 156, 255)
+        img = Image.new("RGB", (W, H), bg)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([26, 26, W - 26, H - 26], radius=26, fill=card)
+        f_big = _font("DejaVuSans-Bold.ttf", 40)
+        f_mid = _font("DejaVuSans-Bold.ttf", 26)
+        f_small = _font("DejaVuSans.ttf", 20)
+        d.text((W // 2, 76), _shape("دقتي في كل مستوى"), font=f_big, fill=ink, anchor="mm")
+        total_n = sum(r["n"] for r in rows)
+        total_c = sum(r["c"] for r in rows)
+        acc = int(round(100.0 * total_c / total_n)) if total_n else 0
+        d.text((W // 2, 122), _shape("إجمالي %d سؤال · دقة %d%%" % (total_n, acc)),
+               font=f_small, fill=dim, anchor="mm")
+
+        bar_x0, bar_x1 = 190, W - 250
+        y = 170
+        for r in rows:
+            colour = green if r["acc"] >= 70 else (amber if r["acc"] >= 50 else red)
+            d.text((bar_x0 - 24, y + 18), _shape("م%d" % r["level"]), font=f_mid, fill=ink, anchor="rm")
+            d.rounded_rectangle([bar_x0, y, bar_x1, y + 36], radius=12, fill=(34, 43, 60))
+            fill_w = int((bar_x1 - bar_x0) * max(0, min(100, r["acc"])) / 100.0)
+            if fill_w > 4:
+                d.rounded_rectangle([bar_x0, y, bar_x0 + fill_w, y + 36], radius=12, fill=colour)
+            d.text((bar_x1 + 16, y + 18), "%d%%" % r["acc"], font=f_mid, fill=ink, anchor="lm")
+            d.text((bar_x1 + 112, y + 18), "%d/%d" % (r["c"], r["n"]), font=f_small, fill=dim, anchor="lm")
+            y += row_h
+
+        d.line([60, y + 10, W - 60, y + 10], fill=(60, 72, 94), width=2)
+        d.text((W // 2, y + 46), _shape("أخضر: ٧٠٪+ · أصفر: ٥٠–٦٩٪ · أحمر: أقل من ٥٠٪"),
+               font=f_small, fill=dim, anchor="mm")
+        d.text((W - 60, H - 26), "QUREO · t.me/goo_qureo_bot", font=f_small,
+               fill=(90, 100, 120), anchor="rm")
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def levels_chart_text(uid):
+    rows = level_report_rows(uid)
+    if not rows:
+        return ("📊 <b>دقتي في كل مستوى</b>" + chr(10) + chr(10)
+                + "لسه مجاوبتش أسئلة — ابدأ بتحدي اليوم والصورة هتتظبط لوحدها.")
+    weak = sorted([r for r in rows if r["n"] >= 2], key=lambda r: r["acc"])[:2]
+    lines = ["📊 <b>دقتي في كل مستوى</b>", ""]
+    for r in rows[:6]:
+        lines.append("م%d: %s %d%%" % (r["level"], bar(r["acc"], 8), r["acc"]))
+    if weak:
+        lines.append("")
+        lines.append("🎯 ابدأ بتحسين: " + " · ".join("م%d" % r["level"] for r in weak))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ورقة الأهل
+def parent_card_png(uid, path) -> bool:
+    """ورقة أسبوعية لولي الأمر: الدروس، الدقة، السلسلة، النقاط، أيام الامتحان."""
+    try:
+        from PIL import Image, ImageDraw
+    except Exception:  # noqa: BLE001
+        return False
+    try:
+        uid = int(uid)
+        st = db.get_student(uid) or {}
+        reg = db.get_registration(uid)
+        name = (reg["name"] if reg else "") or (st.get("full_name") or "طالب")
+        data = daily_activity(uid, 7)
+        lessons = sum(l for _d, l, _x in data)
+        xp_week = sum(x for _d, _l, x in data)
+        rows = level_report_rows(uid)
+        total_n = sum(r["n"] for r in rows)
+        total_c = sum(r["c"] for r in rows)
+        acc = int(round(100.0 * total_c / total_n)) if total_n else 0
+        streak = int(st.get("streak") or 0)
+        xp = int(st.get("xp") or 0)
+        left = days_left(uid)
+        W, H = 1000, 690
+        bg, card = (16, 20, 28), (26, 33, 46)
+        ink, dim, green, blue, gold = (238, 242, 250), (150, 160, 180), (52, 199, 123), (86, 156, 255), (222, 184, 92)
+        img = Image.new("RGB", (W, H), bg)
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([24, 24, W - 24, H - 24], radius=28, fill=card)
+        f_title = _font("DejaVuSans-Bold.ttf", 44)
+        f_mid = _font("DejaVuSans-Bold.ttf", 30)
+        f_small = _font("DejaVuSans.ttf", 22)
+        f_num = _font("DejaVuSans-Bold.ttf", 52)
+
+        d.text((W // 2, 82), _shape("تقرير الأسبوع"), font=f_title, fill=gold, anchor="mm")
+        d.text((W // 2, 136), _shape(_plain(name)), font=f_mid, fill=ink, anchor="mm")
+        d.text((W // 2, 176), _shape("آخر ٧ أيام — من بيانات المنصة الحقيقية"),
+               font=f_small, fill=dim, anchor="mm")
+
+        chips = [("دروس", "%d" % lessons), ("دقة", "%d%%" % acc),
+                 ("سلسلة", "%d يوم" % streak), ("نقاط", "%d" % xp_week)]
+        cw = (W - 120) // len(chips)
+        for i, (label, value) in enumerate(chips):
+            x0 = 60 + i * cw
+            d.rounded_rectangle([x0, 214, x0 + cw - 18, 344], radius=18, fill=(34, 43, 60))
+            d.text((x0 + (cw - 18) // 2, 254), _shape(label), font=f_small, fill=dim, anchor="mm")
+            d.text((x0 + (cw - 18) // 2, 304), _shape(value), font=f_num, fill=green, anchor="mm")
+
+        d.text((W // 2, 384), _shape("نشاط آخر ٧ أيام"), font=f_small, fill=dim, anchor="mm")
+        # أيام الأسبوع
+        base_y, top_y = 524, 405
+        max_lessons = max(1, max(l for _d, l, _x in data))
+        slot = (W - 160) / 7.0
+        for i, (day, les, _xp) in enumerate(data):
+            x = 80 + i * slot
+            h = int((base_y - top_y) * les / max_lessons)
+            if h:
+                d.rounded_rectangle([x + 6, base_y - h, x + slot - 20, base_y], radius=10, fill=blue)
+            d.text((x + (slot - 14) / 2, base_y - h - 18), "%d" % les, font=f_small, fill=ink, anchor="mm")
+            d.text((x + (slot - 14) / 2, base_y + 24), _shape(WEEKDAYS_AR[day.weekday()][:6]),
+                   font=f_small, fill=dim, anchor="mm")
+
+        d.line([60, base_y + 38, W - 60, base_y + 38], fill=(60, 72, 94), width=2)
+        if left is None:
+            exam_line = "مفيش امتحان متسجل على المنصة"
+        elif left < 0:
+            exam_line = "الامتحان كان من %d يوم" % abs(left)
+        else:
+            exam_line = "فاضل %d يوم على الامتحان" % left
+        d.text((W // 2, base_y + 74), _shape(exam_line), font=f_mid, fill=ink, anchor="mm")
+        d.text((W // 2, base_y + 112), _shape("إجمالي النقاط %d" % xp), font=f_small,
+               fill=dim, anchor="mm")
+        d.text((W - 60, H - 26), "QUREO · t.me/goo_qureo_bot", font=f_small,
+               fill=(90, 100, 120), anchor="rm")
+        Path(path).parent.mkdir(parents=True, exist_ok=True)
+        img.save(path, "PNG")
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -5125,7 +5277,9 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         elif key == "px:board":
             text, kb = day_board_text(u.id), _home_kb()
         elif key == "px:report":
-            text, kb = level_report_text(u.id), _home_kb()
+            text, kb = level_report_text(u.id), InlineKeyboardMarkup(
+                [[InlineKeyboardButton("📊 دقتي كصورة", callback_data="px:lvlchart")],
+                 [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
         elif key == "px:sprint":
             text, kb = sprint_start(u.id)
         elif key == "px:spstop":
@@ -5166,6 +5320,29 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text, kb = reminder_text(u.id)
         elif key == "px:weekplan":
             text, kb = week_plan_text(u.id), week_plan_kb(u.id)
+        elif key == "px:lvlchart":
+            path = str(CERT_DIR / ("levels_%d.png" % u.id))
+            if levels_png(u.id, path):
+                try:
+                    await context.bot.send_photo(chat_id=u.id, photo=open(path, "rb"),
+                                                 caption=levels_chart_text(u.id).replace("<b>", "").replace("</b>", ""))
+                    text, kb = "📊 الصورة فوق 👆", _home_kb()
+                except TelegramError:
+                    text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
+            else:
+                text, kb = levels_chart_text(u.id), _home_kb()
+        elif key == "px:family":
+            path = str(CERT_DIR / ("parent_%d.png" % u.id))
+            if parent_card_png(u.id, path):
+                try:
+                    await context.bot.send_photo(
+                        chat_id=u.id, photo=open(path, "rb"),
+                        caption="👨‍👩‍👦 ورقة الأهل — ابعتها لبيتك عشان يشوفوا تقدمك")
+                    text, kb = "📤 الصورة فوق — ابعتها لأهلك 👆", _home_kb()
+                except TelegramError:
+                    text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
+            else:
+                text, kb = "مش قادر أعمل الورقة دلوقتي — جرّب تاني بعد ما تحل شوية أسئلة.", _home_kb()
         elif key == "px:chart":
             path = str(CERT_DIR / ("progress_%d.png" % u.id))
             if progress_png(u.id, path):
@@ -5510,6 +5687,37 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_lvlchart(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path = str(CERT_DIR / ("levels_%d.png" % uid))
+    if levels_png(uid, path):
+        try:
+            await update.message.reply_photo(photo=open(path, "rb"),
+                                             caption="📊 دقتك في كل مستوى")
+            return
+        except TelegramError:
+            pass
+    await update.message.reply_text(levels_chart_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_family(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path = str(CERT_DIR / ("parent_%d.png" % uid))
+    if parent_card_png(uid, path):
+        try:
+            await update.message.reply_photo(photo=open(path, "rb"),
+                                             caption="👨‍👩‍👦 ورقة الأهل — ابعتها لبيتك")
+            return
+        except TelegramError:
+            pass
+    await update.message.reply_text("مش قادر أعمل الورقة دلوقتي — جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 async def cmd_drill(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -5847,6 +6055,8 @@ def command_handlers():
         CommandHandler("mistake", cmd_mistakes),
         CommandHandler("classgoal", cmd_classgoal),
         CommandHandler("drill", cmd_drill),
+        CommandHandler("lvlchart", cmd_lvlchart),
+        CommandHandler("family", cmd_family),
         CommandHandler("levelrank", cmd_lvlrank),
         CommandHandler("weekgoal", cmd_weekgoal),
         CommandHandler("besthour", cmd_besthour),
