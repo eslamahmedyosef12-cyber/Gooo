@@ -808,6 +808,21 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
         upload("sendDocument", {"chat_id": chat_id, "caption": "\U0001F4C4 درجاتك في ملف"},
                {"document": ("yosef-grades.csv", payload)})
         return
+    if doc == "notescsv":
+        try:
+            payload = plus.notes_csv()
+            n = plus.notes_count()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الملاحظات فشل: %s" % type(exc).__name__)
+            return
+        if n == 0:
+            send(chat_id, "مفيش ملاحظات متسجلة عندك لحد دلوقتي.\n"
+                          "من أي ملف: زرار \"\u0645\u0644\u0627\u062d\u0637\u0629\" أو /note")
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 ملاحظاتك في ملف — %d ملاحظة" % n},
+               {"document": ("yosef-notes.csv", payload)})
+        return
     if doc == "export":
         try:
             payload = plus.export_csv()

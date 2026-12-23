@@ -614,9 +614,14 @@ def daily_row(uid, create=True):
 
 
 def _daily_progress(row):
-    picked = json.loads(row["picked"] or "[]")
-    answers = json.loads(row["answers"] or "[]")
-    return picked, answers
+    def _load(raw):
+        try:
+            val = json.loads(raw or "[]")
+        except (ValueError, TypeError):
+            return []
+        return val if isinstance(val, list) else []
+
+    return _load(row["picked"]), _load(row["answers"])
 
 
 def daily_status(uid) -> str:
@@ -4169,6 +4174,111 @@ def month_text(uid):
     return "\n".join(lines)
 
 
+
+# ------------------------------------------------------------------ مكاني في الفصل
+def class_week_xp(days=7):
+    """نقاط كل طالب في آخر N يوم (من سجل الأحداث)."""
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    totals = {}
+    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND substr(ts,1,10)>=?",
+                    (start,)):
+        uid = int(row["user_id"] or 0)
+        if uid <= 0:
+            continue
+        try:
+            totals[uid] = totals.get(uid, 0) + int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    return totals
+
+
+def class_position(uid):
+    uid = int(uid)
+    totals = class_week_xp()
+    mine = int(totals.get(uid, 0))
+    values = [v for v in totals.values() if v > 0]
+    if not values:
+        return {"mine": mine, "avg": 0, "rank": None, "players": 0, "top": 0, "better": 0}
+    values.sort(reverse=True)
+    rank = 1 + sum(1 for v in values if v > mine)
+    avg = sum(values) / len(values)
+    better = sum(1 for v in values if v > mine)
+    return {"mine": mine, "avg": avg, "rank": rank if mine > 0 else None,
+            "players": len(values), "top": values[0], "better": better}
+
+
+def class_text(uid):
+    uid = int(uid)
+    pos = class_position(uid)
+    lines = ["📊 <b>مكاني في الفصل</b> — آخر ٧ أيام", ""]
+    if not pos["players"]:
+        lines.append("محدش خد نقاط الأسبوع ده لسه — كن أول واحد 💪")
+        return "\n".join(lines)
+    lines.append("نقاطك: <b>%d XP</b>" % pos["mine"])
+    lines.append("متوسط الفصل: <b>%d XP</b>" % int(round(pos["avg"])))
+    lines.append("أعلى واحد: <b>%d XP</b>" % pos["top"])
+    lines.append("")
+    if pos["rank"]:
+        lines.append("مكانك: <b>#%d</b> من %d طالب نشط." % (pos["rank"], pos["players"]))
+        if pos["mine"] >= pos["avg"]:
+            lines.append("✅ فوق المتوسط — كمّل.")
+        else:
+            need = int(round(pos["avg"])) - pos["mine"] + 1
+            lines.append("🎯 محتاج <b>%d XP</b> توصل لمتوسط الفصل." % max(1, need))
+        if pos["rank"] > 1:
+            lines.append("فاضل <b>%d XP</b> تبقى الأول." % max(1, pos["top"] - pos["mine"] + 1))
+    else:
+        lines.append("إنت مش في القايمة — خد نقاط الأسبوع ده وهتلاقي نفسك هنا.")
+    lines.append("")
+    lines.append("الترتيب بيتحسب من نقاط الأسبوع الحقيقي، مش تقديرات.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ هبدأ بإيه دلوقتي؟
+def next_step(uid):
+    """أفضل خطوة للطالب دلوقتي: (عنوان، شرح، كيبورد)."""
+    uid = int(uid)
+    due = srs_count(uid)
+    rem = remaining_lessons(uid)
+    weak = weak_levels(uid, 1)
+    daily = daily_row(uid, create=False)
+    daily_done = bool(daily and daily.get("done"))
+    lines = []
+    if due >= 5:
+        lines.append("🃏 عندك <b>%d بطاقة مراجعة</b> مستحقة — دي أسرع حاجة تثبّت اللي فات." % due)
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🃏 راجع البطاقات", callback_data="px:srs")],
+                                   [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
+    if not daily_done:
+        lines.append("🎯 تحدي اليوم لسه ما اتعملش — ٥ أسئلة ودقيقتين.")
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily")],
+                                   [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
+    if weak:
+        lv, wrong = weak[0]
+        lines.append("🧩 أكتر مستوى بتغلط فيه: <b>م%d</b> — <b>%d</b> غلطة. تدريب مركّز عليه."
+                     % (lv, wrong))
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("🧩 ابدأ التدريب", callback_data="px:drill")],
+                                   [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
+    if rem:
+        lv, lesson, title = rem[0]
+        lines.append("📖 الخطوة الجاية: <b>م%d — الدرس %d</b>" % (lv, lesson))
+        lines.append(esc(clip(title, 50)))
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("📖 افتح الدرس", callback_data="lv:%d" % lv)],
+                                   [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
+    lines.append("🎉 خلّصت المنهج! راجع ببطاقات المراجعة أو جرّب امتحان محاكاة.")
+    kb = InlineKeyboardMarkup([[InlineKeyboardButton("⏱ امتحان محاكاة", callback_data="px:mock")],
+                               [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    return "\n".join(lines), kb
+
+
+def next_step_text(uid):
+    body, kb = next_step(uid)
+    return "💡 <b>هبدأ بإيه؟</b>\n\n" + body, kb
+
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -4226,6 +4336,8 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🎁 ادعُ صاحبك", callback_data="px:invite")],
         [InlineKeyboardButton("🧩 تحليل أخطائي", callback_data="px:weak"),
          InlineKeyboardButton("🌙 ساعات الهدوء", callback_data="px:quiet")],
+        [InlineKeyboardButton("💡 هبدأ بإيه؟", callback_data="px:next"),
+         InlineKeyboardButton("📊 مكاني في الفصل", callback_data="px:class")],
         [InlineKeyboardButton("🎯 تحديد مستواي", callback_data="px:place"),
          InlineKeyboardButton("📅 تقرير الشهر", callback_data="px:month")],
         [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
@@ -4364,6 +4476,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
                 ]
             )
+        elif key == "px:next":
+            text, kb = next_step_text(u.id)
+        elif key == "px:class":
+            text, kb = class_text(u.id), _home_kb()
         elif key == "px:place":
             text, kb = place_start(u.id)
         elif key.startswith("px:pa:"):
@@ -4793,6 +4909,19 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+async def cmd_next(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = next_step_text(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_class(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_place(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -5070,6 +5199,8 @@ def command_handlers():
         CommandHandler("levels", cmd_levels),
         CommandHandler("suggest", cmd_suggest),
         CommandHandler("place", cmd_place),
+        CommandHandler("next", cmd_next),
+        CommandHandler("class", cmd_class),
         CommandHandler("month", cmd_month),
         CommandHandler("ranks", cmd_ranks),
         CommandHandler("ready", cmd_ready),
@@ -5268,6 +5399,8 @@ def help_lines() -> str:
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"
+        "/next هبدأ بإيه دلوقتي\n"
+        "/class مكانك بين زمايلك\n"
         "/place اختبار تحديد المستوى\n"
         "/month تقرير الشهر\n"
         "/ranks رتبتك ومسار الرتب\n"

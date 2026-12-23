@@ -2249,6 +2249,80 @@ def month_share_url(st=None):
     return "https://wa.me/?text=" + quote(body, safe=""), body
 
 
+
+# ------------------------------------------------------------------ تصدير الملاحظات
+def notes_csv(st=None) -> bytes:
+    """كل ملاحظاتك في ملف CSV (المادة، الملف، الملاحظة)."""
+    st = st or load()
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "file", "note"])
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        sid, _, title = k.partition("::")
+        sec = section(sid) or {}
+        w.writerow([sec.get("n") or sid, "ملاحظة عامة" if title == "*" else title, body.strip()])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def notes_count(st=None):
+    st = st or load()
+    return sum(1 for b in (st.get("notes") or {}).values() if isinstance(b, str) and b.strip())
+
+
+# ------------------------------------------------------------------ متوقع أخلص امتى
+def pace_stats(st=None, days=14):
+    """معدل الإنجاز في آخر N يوم: ملفات/يوم."""
+    st = st or load()
+    today_d = now_local().date()
+    start = (today_d - dt.timedelta(days=days - 1)).isoformat()
+    done = 0
+    for _sid, _idx, item in all_items():
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day and day >= start:
+            done += 1
+    left = len([1 for sid, idx, item in all_items()
+                if not (st["items"].get(key(sid, item.get("t"))) or {}).get("done")])
+    rate = done / float(days)
+    return {"done": done, "days": days, "rate": rate, "left": left}
+
+
+def finish_estimate_text(st=None):
+    st = st or load()
+    p = pace_stats(st)
+    done_all, total_all, pct = overall(st)
+    lines = ["📈 <b>متوقع أخلص امتى</b>", ""]
+    lines.append("آخر ١٤ يوم: <b>%d ملف</b> — بمعدل <b>%.2f</b> ملف في اليوم." % (p["done"], p["rate"]))
+    lines.append("فاضل: <b>%d ملف</b> (%d%% خلصت)" % (p["left"], pct))
+    lines.append("")
+    if p["left"] == 0:
+        lines.append("🎉 خلّصت المنهج — وقت المراجعة والامتحانات التجريبية.")
+        return "\n".join(lines)
+    if p["rate"] <= 0:
+        lines.append("⏳ مفيش نشاط آخر أسبوعين، فمش قادر أحسب ميعاد.")
+        lines.append("💡 خلّص ملف النهارده وأنا أحسبلك الميعاد.")
+        return "\n".join(lines)
+    need_days = int(-(-p["left"] // max(0.01, p["rate"])))
+    eta = now_local().date() + dt.timedelta(days=need_days)
+    lines.append("بالمعدل ده هتخلص في <b>%d يوم</b> — يعني حوالي <b>%s</b>." % (
+        need_days, eta.isoformat()))
+    exams = exam_rows(st)
+    if exams:
+        near = exams[0]
+        left_days = int(near["days"])
+        if need_days > left_days:
+            faster = p["left"] / max(1, left_days)
+            lines.append("")
+            lines.append("⚠️ أقرب امتحان (%s) فاضل له <b>%d يوم</b>." % (near["n"], left_days))
+            lines.append("يعني محتاج <b>%.1f ملف في اليوم</b> عشان تخلص قبله." % faster)
+        else:
+            lines.append("")
+            lines.append("✅ هتخلص قبل امتحان %s بـ<b>%d يوم</b>." % (near["n"], left_days - need_days))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2266,8 +2340,9 @@ def menu_rows():
         [{"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"}],
         [{"text": "🗓 خطة الأسبوع", "callback_data": "p:weekplan"},
          {"text": "📤 تقريري صورة", "callback_data": "p:report"}],
+        [{"text": "📈 متوقع أخلص امتى", "callback_data": "p:eta"},
+         {"text": "📊 تقرير الشهر", "callback_data": "p:month"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
-         {"text": "📊 تقرير الشهر", "callback_data": "p:month"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
          {"text": "📤 درجاتي CSV", "callback_data": "p:gradescsv"}],
@@ -2360,6 +2435,13 @@ def handle_callback(data, sections=None):
         return ("📝 <b>ملاحظة سريعة</b>\n\nاكتب: <code>/note %s ملاحظتك</code>\n\nالمواد: %s"
                 % (subs[0] if subs else "fiqh", ", ".join(subs)),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "eta":
+        return (finish_estimate_text(st), {"inline_keyboard": [[
+            {"text": "📌 النهارده", "callback_data": "p:today"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "notescsv":
+        return ("📄 ملف ملاحظاتك جاهز", {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, "notescsv")
     if head == "gpa":
         return (gpa_text(st), {"inline_keyboard": [[
             {"text": "🧮 درجاتي", "callback_data": "p:grades"},
@@ -2485,6 +2567,10 @@ def handle_callback(data, sections=None):
         cancel_pending_note()
         return "اتلغت.", {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None
     if head == "notes":
+        return (notes_text(st), {"inline_keyboard": [[
+            {"text": "📤 صدّر الملاحظات", "callback_data": "p:notescsv"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "notes_old":
         return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if head == "subj":
         sid = parts[2] if len(parts) > 2 else ""
@@ -2622,6 +2708,11 @@ def handle_command(text, sections=None):
             return ("اكتب كلمة بعد الأمر: /find فقه", None, None)
         rows = find(q)
         return find_text(q), _list_kb(rows), None
+    if cmd in ("/eta", "/متوقع"):
+        return (finish_estimate_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notescsv", "/ملاحظاتي"):
+        return ("📄 ملف ملاحظاتك جاهز (%d ملاحظة)" % notes_count(st), None, "notescsv")
     if cmd in ("/gpa", "/معدلي"):
         if len(args) >= 2:
             ok, msg = set_subject_weight(args[0], args[1], st)
