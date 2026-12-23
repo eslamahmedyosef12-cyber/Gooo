@@ -2818,11 +2818,132 @@ def sessions_text(st=None):
         lines.append("<i>و%d جلسة قبل كده.</i>" % (len(rows) - 10))
     lines.append("")
     lines.append("<i>المتوسط: %d دقيقة للجلسة.</i>" % int(round(float(total_all) / len(rows))))
+    lines.append("أحسن وقت ليك: /besttime · خريطة نشاطك: /heat")
     return "\n".join(lines), {"inline_keyboard": [
         [{"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
          {"text": "📈 سجل التركيز", "callback_data": "p:focuslog"}],
         [{"text": "🔙 رجوع", "callback_data": "home"}]]}
 
+
+
+# ------------------------------------------------------------------ خريطة النشاط وأحسن وقت
+HEAT_BLOCKS = " ▁▂▃▄▅▆▇█"
+
+
+def day_activity(st=None, days=30):
+    """[(تاريخ, عدد ملفات خلصتها, دقايق تركيز)] لآخر N يوم."""
+    st = st or load()
+    today_d = now_local().date()
+    files = {}
+    for _sid, _idx, item in all_items():
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day:
+            files[day] = files.get(day, 0) + 1
+    mins = st.get("minutes_by_day") or {}
+    out = []
+    for i in range(days - 1, -1, -1):
+        d = (today_d - dt.timedelta(days=i)).isoformat()
+        out.append((d, files.get(d, 0), int(mins.get(d) or 0)))
+    return out
+
+
+def heat_text(st=None, days=30):
+    """خريطة نشاط بصرية بالنص لآخر N يوم — ملفات + دقايق تركيز."""
+    st = st or load()
+    rows = day_activity(st, days)
+    total_files = sum(r[1] for r in rows)
+    total_min = sum(r[2] for r in rows)
+    active = [r for r in rows if r[1] or r[2]]
+    peak = max([r[1] + r[2] / 30.0 for r in rows] or [0]) or 1
+    line = ""
+    for _d, f, m in rows:
+        score = f + m / 30.0
+        idx = int(round(8 * score / peak)) if score else 0
+        line += HEAT_BLOCKS[max(0, min(8, idx))]
+    lines = ["🗓 <b>خريطة نشاطك — آخر %d يوم</b>" % days, ""]
+    lines.append("<code>%s</code>" % line)
+    lines.append("<i>كل مربع يوم — كل ما يبقى أغمق يبقى اليوم أقوى.</i>")
+    lines.append("")
+    lines.append("أيام فيها نشاط: <b>%d</b> من <b>%d</b>" % (len(active), days))
+    lines.append("ملفات خلصتها: <b>%d</b> · دقايق تركيز: <b>%d</b>" % (total_files, total_min))
+    best = max(rows, key=lambda r: (r[1], r[2])) if rows else None
+    if best and (best[1] or best[2]):
+        lines.append("أقوى يوم: <b>%s</b> — %d ملف · %d دقيقة" % (best[0][5:], best[1], best[2]))
+    quiet = [r[0][5:] for r in rows if not r[1] and not r[2]]
+    if quiet:
+        lines.append("أيام فاضية: %d (آخرها %s)" % (len(quiet), quiet[-1]))
+    lines.append("")
+    if total_files == 0 and total_min == 0:
+        lines.append("لسه مفيش نشاط مسجل — خلّص ملف واحد وهتلاقي المربع نور.")
+    elif len(active) >= days * 0.6:
+        lines.append("💪 ثبات حلو — أكتر من نص الشهر فيه نشاط.")
+    else:
+        lines.append("💡 هدف بسيط: نور يوم جديد كل يوم، ولو بملف واحد.")
+    return "\n".join(lines)
+
+
+def hour_histogram(st=None):
+    """(عدد الجلسات, الدقايق) لكل ساعة من 0 لـ 23 من سجل التركيز."""
+    st = st or load()
+    hours = [0] * 24
+    mins = [0] * 24
+    for r in (st.get("sessions_log") or []):
+        ts = str(r.get("ts") or "")
+        if len(ts) < 13:
+            continue
+        try:
+            h = int(ts[11:13])
+        except ValueError:
+            continue
+        if 0 <= h < 24:
+            hours[h] += 1
+            mins[h] += int(r.get("min") or 0)
+    return hours, mins
+
+
+def _hour_label(h):
+    if h < 5:
+        return "%d بعد منتصف الليل" % h
+    if h < 12:
+        return "%d الصبح" % h
+    if h == 12:
+        return "١٢ الضهر"
+    if h < 17:
+        return "%d بعد الضهر" % h
+    return "%d بالليل" % h
+
+
+def besttime_text(st=None):
+    """أحسن وقت بتذاكر فيه، مبني على سجل جلسات التركيز."""
+    st = st or load()
+    hours, mins = hour_histogram(st)
+    total_sessions = sum(hours)
+    if not total_sessions:
+        return ("⏰ <b>أحسن وقت بتذاكر فيه</b>\n\n"
+                "مفيش جلسات تركيز مسجلة لسه.\n"
+                "ابدأ جلسة من «⏱ تركيز» وأنا أحسبلك أحسن ساعاتك.")
+    order = sorted(range(24), key=lambda h: (-mins[h], -hours[h], h))
+    best = order[0]
+    lines = ["⏰ <b>أحسن وقت بتذاكر فيه</b>", ""]
+    lines.append("أحسن ساعة: <b>%s</b> — %d جلسة · %d دقيقة" % (
+        _hour_label(best), hours[best], mins[best]))
+    for h in order[1:3]:
+        if mins[h] <= 0:
+            continue
+        lines.append("كمان: %s — %d جلسة · %d دقيقة" % (_hour_label(h), hours[h], mins[h]))
+    lines.append("")
+    buckets = [("الصبح (٥–١٢)", range(5, 12)), ("الضهر (١٢–١٧)", range(12, 17)),
+               ("بالليل (١٧–٢٣)", range(17, 23)), ("بالفجر (٠–٥)", list(range(0, 5)) + [23])]
+    for name, rng in buckets:
+        s_count = sum(hours[h] for h in rng)
+        m_count = sum(mins[h] for h in rng)
+        if not s_count:
+            continue
+        lines.append("• %s: <b>%d</b> جلسة · %d دقيقة" % (name, s_count, m_count))
+    lines.append("")
+    lines.append("💡 جرّب تحجز <b>%s</b> كل يوم لجلسة ٢٥ دقيقة — ده وقتك اللي بتنجز فيه." % _hour_label(best))
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ الملفات الصعبة
 def toggle_hard(sid, title, st=None):
@@ -3728,6 +3849,14 @@ def handle_command(text, sections=None):
         return handle_callback("p:saved")
     if cmd == "/exams":
         return handle_callback("p:exams")
+    if cmd in ("/heat", "/خريطتي"):
+        return (heat_text(st),
+                {"inline_keyboard": [[{"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/besttime", "/أحسن_وقت"):
+        return (besttime_text(st),
+                {"inline_keyboard": [[{"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/examplan":
         if args:
             return (examplan_text(args[0].strip(), st),

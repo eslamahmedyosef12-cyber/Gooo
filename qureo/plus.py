@@ -2645,10 +2645,118 @@ def owner_kb():
              InlineKeyboardButton("📄 CSV", callback_data="px:csv")],
             [InlineKeyboardButton("📊 لوحة كصورة", callback_data="px:dash"),
              InlineKeyboardButton("📮 الاقتراحات", callback_data="px:inbox")],
+            [InlineKeyboardButton("🆘 محتاجين متابعة", callback_data="px:risk")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
 
+
+
+# ------------------------------------------------------------------ طلاب محتاجين متابعة
+NUDGE_COOLDOWN_H = 12
+
+
+def at_risk_students(days=3, limit=12):
+    """طلاب محتاجين متابعة من المشرف، الأهم الأول: غياب، دقة واطية، أخطاء متراكمة."""
+    t = today()
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.last_active, s.last_level, s.streak, "
+        "(SELECT COUNT(*) FROM quiz_answers q WHERE q.user_id=s.user_id) AS qn, "
+        "(SELECT COALESCE(SUM(q.correct),0) FROM quiz_answers q WHERE q.user_id=s.user_id) AS ok, "
+        "(SELECT COUNT(*) FROM mistakes m WHERE m.user_id=s.user_id AND m.mastered=0) AS miss "
+        "FROM students s"
+    )
+    out = []
+    for r in rows:
+        uid = int(r["user_id"])
+        last = str(r["last_active"] or "")[:10]
+        gap = None
+        if last:
+            try:
+                gap = (t - dt.date.fromisoformat(last)).days
+            except ValueError:
+                gap = None
+        qn, ok = int(r["qn"] or 0), int(r["ok"] or 0)
+        acc = (ok / qn) if qn else None
+        miss = int(r["miss"] or 0)
+        reasons = []
+        weight = 0
+        if gap is None:
+            reasons.append("مفيش نشاط مسجل")
+            weight += 2
+        elif gap >= days:
+            reasons.append("غايب %d يوم" % gap)
+            weight += min(10, gap)
+        if qn == 0 and (gap is None or gap >= 2):
+            reasons.append("لسه مابدأش يحل")
+            weight += 3
+        elif acc is not None and qn >= 8 and acc < 0.5:
+            reasons.append("دقته %d%%" % int(round(acc * 100)))
+            weight += 4
+        if miss >= 5:
+            reasons.append("%d غلطة متراكمة" % miss)
+            weight += 2
+        if not reasons:
+            continue
+        out.append({"uid": uid, "name": str(r["name"] or "طالب"), "gap": gap, "acc": acc,
+                    "miss": miss, "level": int(r["last_level"] or 1),
+                    "streak": int(r["streak"] or 0), "reasons": reasons, "weight": weight})
+    out.sort(key=lambda x: (-x["weight"], x["uid"]))
+    return out[:limit]
+
+
+def risk_text(limit=8):
+    rows = at_risk_students(limit=limit)
+    lines = ["🆘 <b>طلاب محتاجين متابعة</b>", ""]
+    if not rows:
+        lines.append("✅ مفيش حد محتاج متابعة دلوقتي — الكل ماشي.")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> (<code>%d</code>) — %s" % (
+            esc(r["name"]), r["uid"], " · ".join(r["reasons"])))
+    lines.append("")
+    lines.append("ابعت تشجيع: <code>/nudge 123456789</code>")
+    lines.append("برسالة منك: <code>/nudge 123456789 كمّل يا بطل</code>")
+    return "\n".join(lines)
+
+
+def nudge_message(uid, note=""):
+    """رسالة تشجيع مخصصة لطالب واحد — None لو الطالب مش موجود."""
+    row = _one(
+        "SELECT COALESCE(NULLIF(full_name,''), username, 'يا بطل') AS name, last_level, streak "
+        "FROM students WHERE user_id=?", (int(uid),))
+    if not row:
+        return None
+    name = str(row["name"] or "يا بطل").split()[0]
+    lvl = int(row["last_level"] or 1)
+    streak = int(row["streak"] or 0)
+    parts = ["👋 أهلاً %s!" % esc(name)]
+    if note:
+        parts.append(esc(str(note)[:200]))
+    else:
+        parts.append("وحشتنا في كوريو — لسه فاضل شغل بسيط في مستوى <b>%d</b>." % lvl)
+    if streak:
+        parts.append("سلسلتك: <b>%d</b> يوم — متكسرهاش 💪" % streak)
+    parts.append("اضغط «كمّل» وتعالى نخلّص اللي فاضل.")
+    return "\n".join(parts)
+
+
+def nudge_cooldown_left(uid, hours=NUDGE_COOLDOWN_H):
+    """كام دقيقة فاضلة قبل ما ينفع أبعتله تاني."""
+    raw = meta_get("nudged:%d" % int(uid), "")
+    if not raw:
+        return 0
+    try:
+        when = dt.datetime.fromisoformat(raw)
+    except ValueError:
+        return 0
+    left = (when + dt.timedelta(hours=hours)) - now()
+    return max(0, int(left.total_seconds() // 60))
+
+
+def mark_nudged(uid):
+    meta_set("nudged:%d" % int(uid), now().isoformat(timespec="seconds"))
 
 # ------------------------------------------------------------------ إشعارات ذكية
 def nudge_targets():
@@ -5719,6 +5827,11 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text, kb = month_text(u.id), _home_kb()
         elif key == "px:feedback":
             text, kb = feedback_text(u.id), _home_kb()
+        elif key == "px:risk":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = risk_text(), owner_kb()
         elif key == "px:inbox":
             if not is_owner(u.id):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
@@ -6136,6 +6249,34 @@ async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
+
+
+async def cmd_nudge(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    if not args or not str(args[0]).lstrip("-").isdigit():
+        await update.message.reply_text(risk_text(), reply_markup=owner_kb())
+        return
+    target = int(args[0])
+    note = " ".join(args[1:]).strip()
+    msg = nudge_message(target, note)
+    if not msg:
+        await update.message.reply_text("مفيش طالب بالرقم ده.")
+        return
+    left = nudge_cooldown_left(target)
+    if left:
+        await update.message.reply_text("لسه باعتله قبل شوية — استنى %d دقيقة." % left)
+        return
+    try:
+        await context.bot.send_message(chat_id=target, text=msg)
+    except TelegramError:
+        await update.message.reply_text("مقدرتش أبعت — غالبًا الطالب قافل البوت.")
+        return
+    mark_nudged(target)
+    await update.message.reply_text("✅ اتبعتت لـ %d." % target)
 
 
 async def cmd_announce(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6584,6 +6725,7 @@ def command_handlers():
         CommandHandler("cert", cmd_cert),
         CommandHandler("owner", cmd_owner),
         CommandHandler("announce", cmd_announce),
+        CommandHandler("nudge", cmd_nudge),
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
         CommandHandler("invite", cmd_invite),
