@@ -2828,6 +2828,103 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ الالتزام بالخطة وتقدير المادة
+def adherence_stats(st=None):
+    """نسبة اللي خلّصته في يومه المخطط مقابل اللي اتأخر."""
+    st = st or load()
+    assigned = st.get("plan_assigned") or {}
+    on_time = late = 0
+    delay_sum = 0
+    late_items = []
+    for k, day in assigned.items():
+        rec = st["items"].get(k) or {}
+        done = str(rec.get("done") or "")[:10]
+        day = str(day or "")[:10]
+        if not done or not day:
+            continue
+        if done <= day:
+            on_time += 1
+        else:
+            late += 1
+            try:
+                gap = (dt.date.fromisoformat(done) - dt.date.fromisoformat(day)).days
+            except ValueError:
+                gap = 0
+            delay_sum += gap
+            late_items.append({"k": k, "day": day, "done": done, "gap": gap})
+    total = on_time + late
+    pct = int(round(100.0 * on_time / total)) if total else 0
+    avg_delay = (delay_sum / late) if late else 0.0
+    late_items.sort(key=lambda x: -x["gap"])
+    return {"on_time": on_time, "late": late, "total": total, "pct": pct,
+            "avg_delay": avg_delay, "worst": late_items[:3]}
+
+
+def adherence_text(st=None):
+    st = st or load()
+    a = adherence_stats(st)
+    lines = ["🎯 <b>التزامك بالخطة</b>", ""]
+    if not a["total"]:
+        lines.append("لسه مفيش ملفات خلصتها وهي داخلة في خطة يوم.")
+        lines.append("افتح /plan وسجّل اللي بتخلصه — وأنا أحسبلك التزامك.")
+        return "\n".join(lines)
+    lines.append("خلّصت في وقته: <b>%d</b> · اتأخر: <b>%d</b>" % (a["on_time"], a["late"]))
+    lines.append("نسبة الالتزام: <b>%d%%</b>" % a["pct"])
+    if a["late"]:
+        lines.append("متوسط التأخير: <b>%.1f</b> يوم" % a["avg_delay"])
+    lines.append("")
+    if a["pct"] >= 80:
+        lines.append("💪 التزام عالي — كمّل كده.")
+    elif a["pct"] >= 50:
+        lines.append("👌 نص ونص — خليك مع الخطة أكتر.")
+    else:
+        lines.append("💡 جرب خطة أخف: عدد أقل في اليوم، بس تخلصه.")
+    if a["worst"]:
+        lines.append("")
+        lines.append("<b>أكتر حاجات اتأخرت:</b>")
+        for w in a["worst"]:
+            title = w["k"].split("::", 1)[-1]
+            lines.append("• %s — %d يوم" % (_clip(title, 34), w["gap"]))
+    return "\n".join(lines)
+
+
+def subject_eta_text(sid, st=None):
+    """تقدير إتمام مادة واحدة بمعدلك فيها، ومقارنته بتاريخ الامتحان."""
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return "المادة «%s» مش موجودة — /board يشوف أكواد المواد." % sid
+    rem = subject_remaining(sid, st)
+    rate = subject_rate(sid, st)
+    ex = {r["k"]: r for r in exam_rows(st)}.get(sid)
+    lines = ["📈 <b>متوقع تخلص %s امتى</b>" % (sec.get("n") or sid), ""]
+    lines.append("فاضل: <b>%d</b> ملف · معدلك: <b>%.1f</b> ملف/يوم." % (len(rem), rate))
+    if not rem:
+        lines.append("")
+        lines.append("✅ المادة دي خلصت — راجع ملاحظاتك والصعب.")
+        return "\n".join(lines)
+    if rate <= 0:
+        lines.append("")
+        lines.append("⚠️ مفيش إنجاز في المادة دي آخر ١٤ يوم — مش هقدر أقدّر.")
+        if ex:
+            lines.append("امتحانها فاضل <b>%s</b>." % _days_text(int(ex.get("days"))))
+        return "\n".join(lines)
+    need_days = int(-(-len(rem) / rate))
+    finish = now_local().date() + dt.timedelta(days=need_days)
+    lines.append("بمعدلك ده هتخلص: <b>%s</b> (بعد %d يوم)." % (finish.isoformat(), need_days))
+    if ex:
+        days = int(ex.get("days"))
+        if finish.isoformat() <= str(ex.get("date")):
+            lines.append("امتحانك <b>%s</b> — هتخلص قبلها بـ <b>%d</b> يوم. ✅" % (
+                ex.get("date"), days - need_days))
+        else:
+            late = need_days - days
+            need = int(-(-len(rem) // max(1, days))) if days > 0 else len(rem)
+            lines.append("⚠️ امتحانك <b>%s</b> — بالمعدل ده هتتأخر <b>%d</b> يوم." % (ex.get("date"), late))
+            lines.append("محتاج <b>%d</b> ملف في اليوم عشان تلحق." % need)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ المواد المهملة وجدول الدرجات
 def subject_last_done(sid, st=None):
     """آخر يوم خلّصت فيه ملف في المادة (YYYY-MM-DD) أو '' لو مفيش."""
@@ -4042,7 +4139,15 @@ def handle_command(text, sections=None):
     if cmd in ("/ics", "/تقويمي"):
         return ("📅 ملف التقويم جاهز", None, "ics")
     if cmd in ("/eta", "/متوقع"):
+        if args:
+            return (subject_eta_text(args[0].strip(), st), {"inline_keyboard": [[
+                {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         return (finish_estimate_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/adherence", "/التزامي"):
+        return (adherence_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notescsv", "/ملاحظاتي"):
         return ("📄 ملف ملاحظاتك جاهز (%d ملاحظة)" % notes_count(st), None, "notescsv")

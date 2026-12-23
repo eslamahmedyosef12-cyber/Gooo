@@ -54,6 +54,40 @@ def today() -> dt.date:
     return now().date()
 
 
+def _tz():
+    """توقيت القاهرة — بيرجع UTC+2 لو zoneinfo مش متاح."""
+    try:
+        from zoneinfo import ZoneInfo
+
+        return ZoneInfo(TZ_NAME)
+    except Exception:  # noqa: BLE001
+        return dt.timezone(dt.timedelta(hours=2))
+
+
+def _utc_bounds(day, days=1):
+    """بداية ونهاية يوم القاهرة بتوقيت UTC — نفس شكل اللي بيتخزن في الداتابيز.
+
+    CURRENT_TIMESTAMP في SQLite UTC، فالمقارنة بـ substr(ts,1,10) كانت بتغلط
+    بين ١٢ بالليل و٢ الصبح بتوقيت القاهرة (اليوم بيتحسب غلط).
+    """
+    tz = _tz()
+    start = dt.datetime.combine(day, dt.time(0, 0)).replace(tzinfo=tz)
+    end = start + dt.timedelta(days=days)
+    fmt = "%Y-%m-%d %H:%M:%S"
+    return (start.astimezone(dt.timezone.utc).strftime(fmt),
+            end.astimezone(dt.timezone.utc).strftime(fmt))
+
+
+def day_bounds(day=None):
+    return _utc_bounds(day or today())
+
+
+def range_bounds(start_day, end_day):
+    a, _ = _utc_bounds(start_day)
+    _, b = _utc_bounds(end_day)
+    return a, b
+
+
 def week_key(day: dt.date = None) -> str:
     day = day or today()
     iso = day.isocalendar()
@@ -2648,12 +2682,130 @@ def owner_kb():
             [InlineKeyboardButton("🆘 محتاجين متابعة", callback_data="px:risk")],
             [InlineKeyboardButton("🐞 الأخطاء", callback_data="px:errors"),
              InlineKeyboardButton("🔍 جودة الأسئلة", callback_data="px:quality")],
+            [InlineKeyboardButton("📋 الواجبات", callback_data="px:assigns")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
 
 
 
+
+
+# ------------------------------------------------------------------ واجبات المشرف
+ASSIGN_DDL = """CREATE TABLE IF NOT EXISTS px_assignments(
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    level INTEGER NOT NULL,
+    from_lesson INTEGER NOT NULL,
+    to_lesson INTEGER NOT NULL,
+    due TEXT DEFAULT '',
+    note TEXT DEFAULT '',
+    created TEXT DEFAULT CURRENT_TIMESTAMP)"""
+
+
+def assign_table():
+    _exec(ASSIGN_DDL)
+
+
+def create_assignment(level, from_lesson, to_lesson, due="", note=""):
+    assign_table()
+    level, from_lesson, to_lesson = int(level), int(from_lesson), int(to_lesson)
+    if from_lesson > to_lesson:
+        from_lesson, to_lesson = to_lesson, from_lesson
+    if level < 1 or from_lesson < 1:
+        return None, "اكتب المستوى والدروس صح: /assign 3 1-5"
+    _exec("INSERT INTO px_assignments(level, from_lesson, to_lesson, due, note) "
+          "VALUES(?,?,?,?,?)", (level, from_lesson, to_lesson, str(due or "")[:10], str(note or "")[:120]))
+    row = _one("SELECT id FROM px_assignments ORDER BY id DESC LIMIT 1")
+    return int(row["id"]) if row else None, "تمام"
+
+
+def list_assignments(active_only=True):
+    assign_table()
+    rows = _all("SELECT id, level, from_lesson, to_lesson, due, note, created "
+                "FROM px_assignments ORDER BY id DESC")
+    if not active_only:
+        return rows
+    t = today().isoformat()
+    return [r for r in rows if not (r["due"] or "") or str(r["due"]) >= t]
+
+
+def assignment_lessons(a):
+    return max(0, int(a["to_lesson"]) - int(a["from_lesson"]) + 1)
+
+
+def assignment_progress(uid, a):
+    """كام درس خلصهم الطالب من نطاق الواجب (الدروس بترتيبها)."""
+    try:
+        seen = db.lessons_seen_all(int(uid)).get(int(a["level"]), 0)
+    except Exception:  # noqa: BLE001
+        seen = 0
+    done = max(0, min(int(a["to_lesson"]), int(seen)) - int(a["from_lesson"]) + 1)
+    total = assignment_lessons(a)
+    return max(0, min(done, total)), total
+
+
+def homework_text(uid):
+    rows = list_assignments()
+    lines = ["📝 <b>واجباتك</b>", ""]
+    if not rows:
+        lines.append("مفيش واجب مطلوب منك دلوقتي — ذاكر براحتك.")
+        lines.append("ابدأ من: /next")
+        return "\n".join(lines)
+    pending = 0
+    for a in rows:
+        done, total = assignment_progress(uid, a)
+        bar_txt = "█" * int(round(8 * done / total)) + "░" * (8 - int(round(8 * done / total))) if total else ""
+        head = "مستوى %d — دروس %d→%d" % (a["level"], a["from_lesson"], a["to_lesson"])
+        if a["due"]:
+            head += " · تسليم %s" % str(a["due"])[5:]
+        mark = "✅" if done >= total else ("🟡" if done else "⚪")
+        lines.append("%s <b>%s</b>" % (mark, head))
+        lines.append("   %s %d/%d" % (bar_txt, done, total))
+        if a["note"]:
+            lines.append("   <i>%s</i>" % esc(str(a["note"])[:90]))
+        if done < total:
+            pending += 1
+    lines.append("")
+    if pending:
+        lines.append("فاضل <b>%d</b> واجب — ابدأ من «كمّل من حيث وقفت»." % pending)
+    else:
+        lines.append("✅ خلّصت كل الواجبات — تحفة.")
+    return "\n".join(lines)
+
+
+def assign_report_text():
+    """تقرير المشرف: كل واجب وكام طالب خلّصه."""
+    rows = list_assignments()
+    lines = ["📋 <b>تقرير الواجبات</b>", ""]
+    if not rows:
+        lines.append("مفيش واجبات. اعمل واحد: <code>/assign 3 1-5</code>")
+        return "\n".join(lines)
+    students = _all("SELECT user_id FROM students")
+    total_students = len(students)
+    for a in rows:
+        finished = 0
+        started = 0
+        for st_row in students:
+            done, total = assignment_progress(int(st_row["user_id"]), a)
+            if total and done >= total:
+                finished += 1
+            elif done:
+                started += 1
+        head = "مستوى %d — دروس %d→%d" % (a["level"], a["from_lesson"], a["to_lesson"])
+        if a["due"]:
+            head += " · تسليم %s" % str(a["due"])[5:]
+        lines.append("• <b>%s</b>" % head)
+        lines.append("   خلّصوا: <b>%d</b> · بدأوا: %d · لسه: %d (من %d طالب)" % (
+            finished, started, max(0, total_students - finished - started), total_students))
+    lines.append("")
+    lines.append("واجب جديد: <code>/assign 3 1-5 2027-01-02</code>")
+    return "\n".join(lines)
+
+
+def close_assignment(aid):
+    assign_table()
+    _exec("DELETE FROM px_assignments WHERE id=?", (int(aid),))
+    return "اتمسح الواجب %d." % int(aid)
 
 # ------------------------------------------------------------------ سجل الأخطاء وجودة الأسئلة
 def error_rows(days=7, limit=60):
@@ -2939,6 +3091,7 @@ def focus_stats(uid) -> dict:
     uid = int(uid)
     day = today().isoformat()
     week = (today() - dt.timedelta(days=6)).isoformat()
+    # px_focus.started بيتكتب بتوقيت القاهرة (now()) مش UTC
     d = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) n FROM px_focus "
              "WHERE user_id=? AND state='done' AND substr(started,1,10)=?", (uid, day)) or {}
     w = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? AND state='done' "
@@ -3204,11 +3357,12 @@ def daily_activity(uid, days=7):
     for i in range(days - 1, -1, -1):
         day = today() - dt.timedelta(days=i)
         iso = day.isoformat()
-        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)=?",
-                   (uid, iso)) or {}
+        _d0, _d1 = day_bounds(dt.date.fromisoformat(str(iso)))
+        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND seen_at>=? AND seen_at<?",
+                   (uid, _d0, _d1)) or {}
         xp = 0
         for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
-                        "AND substr(ts,1,10)=?", (uid, iso)):
+                        "AND ts>=? AND ts<?", (uid, _d0, _d1)):
             raw = str(row.get("data") or "")
             try:
                 xp += int(raw.rsplit(":", 1)[-1])
@@ -3412,19 +3566,20 @@ def _period(uid, start, end):
     """أرقام فترة: دروس، XP، أيام نشاط، إجابات ودقة."""
     uid = int(uid)
     a, b = start.isoformat(), end.isoformat()
+    _ua, _ub = range_bounds(start, end)
     les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? "
-               "AND substr(seen_at,1,10) BETWEEN ? AND ?", (uid, a, b)) or {}
+               "AND seen_at>=? AND seen_at<?", (uid, _ua, _ub)) or {}
     xp = 0
     days = set()
     for row in _all("SELECT data, ts FROM px_events WHERE user_id=? AND kind='xp' "
-                    "AND substr(ts,1,10) BETWEEN ? AND ?", (uid, a, b)):
+                    "AND ts>=? AND ts<?", (uid, _ua, _ub)):
         try:
             xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
         except ValueError:
             pass
         days.add(str(row.get("ts") or "")[:10])
     ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
-               "WHERE user_id=? AND substr(answered_at,1,10) BETWEEN ? AND ?", (uid, a, b)) or {}
+               "WHERE user_id=? AND answered_at>=? AND answered_at<?", (uid, _ua, _ub)) or {}
     answers = int(ans.get("n") or 0)
     return {
         "lessons": int(les.get("n") or 0),
@@ -3750,10 +3905,10 @@ def delete_level_note(uid, level):
 # ------------------------------------------------------------------ ترتيب النهارده
 def day_xp_rows(limit=10):
     """أعلى XP النهارده لكل طالب (من سجل الأحداث الحقيقي)."""
-    day = today().isoformat()
+    _d0, _d1 = day_bounds()
     totals = {}
-    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND substr(ts,1,10)=?",
-                    (day,)):
+    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND ts>=? AND ts<?",
+                    (_d0, _d1)):
         uid = int(row["user_id"] or 0)
         if uid <= 0:
             continue
@@ -3861,8 +4016,9 @@ def set_daily_goal(uid, n):
 def daily_xp(uid) -> int:
     uid = int(uid)
     total = 0
+    _d0, _d1 = day_bounds()
     for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
-                    "AND substr(ts,1,10)=?", (uid, today().isoformat())):
+                    "AND ts>=? AND ts<?", (uid, _d0, _d1)):
         try:
             total += int(str(row.get("data") or "").rsplit(":", 1)[-1])
         except ValueError:
@@ -3991,11 +4147,12 @@ def activity_map(uid, weeks=4):
     for i in range(days - 1, -1, -1):
         day = today() - dt.timedelta(days=i)
         iso = day.isoformat()
-        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)=?",
-                   (uid, iso)) or {}
+        _d0, _d1 = day_bounds(dt.date.fromisoformat(str(iso)))
+        les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND seen_at>=? AND seen_at<?",
+                   (uid, _d0, _d1)) or {}
         xp = 0
         for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
-                        "AND substr(ts,1,10)=?", (uid, iso)):
+                        "AND ts>=? AND ts<?", (uid, _d0, _d1)):
             try:
                 xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
             except ValueError:
@@ -4265,8 +4422,9 @@ FEEDBACK_PER_DAY = 3
 
 
 def feedback_today(uid) -> int:
-    row = _one("SELECT COUNT(*) n FROM px_feedback WHERE user_id=? AND substr(ts,1,10)=?",
-               (int(uid), today().isoformat())) or {}
+    _d0, _d1 = day_bounds()
+    row = _one("SELECT COUNT(*) n FROM px_feedback WHERE user_id=? AND ts>=? AND ts<?",
+               (int(uid), _d0, _d1)) or {}
     return int(row.get("n") or 0)
 
 
@@ -4475,28 +4633,29 @@ def month_report(uid):
     uid = int(uid)
     start = today().replace(day=1)
     end = today()
+    _ua, _ub = range_bounds(start, end)
     les = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? "
-               "AND substr(seen_at,1,10) BETWEEN ? AND ?",
-               (uid, start.isoformat(), end.isoformat())) or {}
+               "AND seen_at>=? AND seen_at<?",
+               (uid, _ua, _ub)) or {}
     xp = 0
     days = set()
     for row in _all("SELECT data, ts FROM px_events WHERE user_id=? AND kind='xp' "
-                    "AND substr(ts,1,10) BETWEEN ? AND ?",
-                    (uid, start.isoformat(), end.isoformat())):
+                    "AND ts>=? AND ts<?",
+                    (uid, _ua, _ub)):
         try:
             xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
         except ValueError:
             pass
         days.add(str(row.get("ts") or "")[:10])
     ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers WHERE user_id=? "
-               "AND substr(answered_at,1,10) BETWEEN ? AND ?",
-               (uid, start.isoformat(), end.isoformat())) or {}
+               "AND answered_at>=? AND answered_at<?",
+               (uid, _ua, _ub)) or {}
     mocks = _one("SELECT COUNT(*) n, COALESCE(MAX(score),0) best FROM px_mock WHERE user_id=? "
-                 "AND state='done' AND substr(started,1,10) BETWEEN ? AND ?",
-                 (uid, start.isoformat(), end.isoformat())) or {}
+                 "AND state='done' AND started>=? AND started<?",
+                 (uid, _ua, _ub)) or {}
     badges = _one("SELECT COUNT(*) n FROM px_badges WHERE user_id=? "
-                  "AND substr(ts,1,10) BETWEEN ? AND ?",
-                  (uid, start.isoformat(), end.isoformat())) or {}
+                  "AND ts>=? AND ts<?",
+                  (uid, _ua, _ub)) or {}
     answers = int(ans.get("n") or 0)
     return {
         "lessons": int(les.get("n") or 0), "xp": xp, "days": len(days),
@@ -4535,10 +4694,10 @@ def month_text(uid):
 # ------------------------------------------------------------------ مكاني في الفصل
 def class_week_xp(days=7):
     """نقاط كل طالب في آخر N يوم (من سجل الأحداث)."""
-    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    _u0, _ = day_bounds(today() - dt.timedelta(days=days - 1))
     totals = {}
-    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND substr(ts,1,10)>=?",
-                    (start,)):
+    for row in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND ts>=?",
+                    (_u0,)):
         uid = int(row["user_id"] or 0)
         if uid <= 0:
             continue
@@ -4767,11 +4926,11 @@ def mistakes_csv(uid) -> bytes:
 def hour_histogram(uid, days=21):
     """عدد أنشطة الطالب في كل ساعة من اليوم (بالتوقيت المحلي)."""
     uid = int(uid)
-    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    _u0, _ = day_bounds(today() - dt.timedelta(days=days - 1))
     hist = {h: 0 for h in range(24)}
     tz = now().tzinfo or dt.timezone.utc
-    for row in _all("SELECT ts FROM px_events WHERE user_id=? AND substr(ts,1,10)>=?",
-                    (uid, start)):
+    for row in _all("SELECT ts FROM px_events WHERE user_id=? AND ts>=?",
+                    (uid, _u0)):
         ts = str(row.get("ts") or "").replace("Z", "")
         try:
             when = dt.datetime.fromisoformat(ts)
@@ -5890,6 +6049,11 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text, kb = month_text(u.id), _home_kb()
         elif key == "px:feedback":
             text, kb = feedback_text(u.id), _home_kb()
+        elif key == "px:assigns":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                text, kb = assign_report_text(), owner_kb()
         elif key == "px:errors":
             if not is_owner(u.id):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
@@ -6322,6 +6486,53 @@ async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
+
+
+async def cmd_homework(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(homework_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_assign(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    if not args:
+        await update.message.reply_text(assign_report_text(), reply_markup=owner_kb())
+        return
+    if args[0].lower() in ("del", "delete", "امسح") and len(args) > 1 and str(args[1]).isdigit():
+        await update.message.reply_text(close_assignment(args[1]), reply_markup=owner_kb())
+        return
+    try:
+        level = int(args[0])
+        rng = str(args[1]) if len(args) > 1 else ""
+        if "-" in rng:
+            a, b = rng.split("-", 1)
+            from_lesson, to_lesson = int(a), int(b)
+        else:
+            from_lesson = to_lesson = int(rng)
+    except (ValueError, IndexError):
+        await update.message.reply_text(
+            "اكتب كده: <code>/assign 3 1-5</code> أو <code>/assign 3 1-5 2027-01-02</code>")
+        return
+    due = ""
+    for extra in args[2:]:
+        try:
+            due = dt.date.fromisoformat(str(extra)).isoformat()
+            break
+        except ValueError:
+            continue
+    aid, msg = create_assignment(level, from_lesson, to_lesson, due)
+    if not aid:
+        await update.message.reply_text(msg)
+        return
+    await update.message.reply_text(
+        "✅ واجب جديد (#%d): مستوى %d دروس %d→%d%s" % (
+            aid, level, from_lesson, to_lesson, (" — تسليم %s" % due) if due else ""),
+        reply_markup=owner_kb())
 
 
 async def cmd_errors(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -6820,6 +7031,8 @@ def command_handlers():
         CommandHandler("announce", cmd_announce),
         CommandHandler("nudge", cmd_nudge),
         CommandHandler("errors", cmd_errors),
+        CommandHandler("homework", cmd_homework),
+        CommandHandler("assign", cmd_assign),
         CommandHandler("quality", cmd_quality),
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
@@ -7035,6 +7248,7 @@ def help_lines() -> str:
         "/cert شهادات الإتمام\n"
         "/exam 2026-12-31 وضع الامتحان وخطة الأيام الباقية\n"
         "/examplan خطة مراجعة يوم بيوم لحد الامتحان (و done تعلّم النهارده)\n"
+        "/homework الواجبات المطلوبة منك وتقدمك فيها\n"
         "/invite لينك دعوة صحابك\n"
         "/goal هدف الأسبوع\n"
         "/code تحدي كود\n"
