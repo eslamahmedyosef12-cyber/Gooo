@@ -2247,6 +2247,36 @@ async def post_init(app):
             await asyncio.sleep(0.05)
         log.info("daily plan sent to %d students", sent)
 
+    async def family_job(ctx):
+        """كل جمعة: ورقة الأهل للأهالي اللي فعّلوا الإرسال الأسبوعي."""
+        if plus.now().weekday() != 4:
+            return
+        sent = 0
+        for uid in plus.family_weekly_targets():
+            path = str(plus.CERT_DIR / ("parent_%d.png" % int(uid)))
+            try:
+                if not plus.parent_card_png(uid, path):
+                    continue
+                with open(path, "rb") as fh:
+                    await ctx.bot.send_photo(
+                        chat_id=uid, photo=fh,
+                        caption="\U0001F468\u200D\U0001F469\u200D\U0001F466 ورقة الأسبوع — ابعتها لبيتك",
+                    )
+                sent += 1
+            except TelegramError:
+                continue
+            except Exception:  # noqa: BLE001
+                log.warning("family card failed for %s", uid, exc_info=True)
+                continue
+            await asyncio.sleep(0.05)
+        log.info("weekly family cards sent to %d students", sent)
+
+    try:
+        app.job_queue.run_daily(
+            family_job, time=daily_plan_time_utc() + dt.timedelta(minutes=10), name="family_weekly"
+        )
+    except Exception:
+        log.warning("family job not scheduled", exc_info=True)
     try:
         app.job_queue.run_daily(
             plan_job, time=daily_plan_time_utc(), name="daily_plan"

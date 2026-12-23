@@ -4946,6 +4946,180 @@ def parent_card_png(uid, path) -> bool:
         return False
 
 
+
+# ------------------------------------------------------------------ تحدي السرعة
+SPEED_SIZE = 8
+SPEED_SECONDS = 180
+
+
+def speed_pool(uid, limit=40):
+    """أسئلة اختيار من متعدد من المستويات اللي الطالب فتحها."""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    top = max(2, min(int(st.get("last_level") or 1) + 1, C.levels_count()))
+    pool = []
+    for lv in range(1, top + 1):
+        try:
+            data = C.level(lv)
+        except Exception:  # noqa: BLE001
+            continue
+        for qi in range(len(data.get("quiz") or [])):
+            if q_of(lv, qi):
+                pool.append([lv, qi])
+        if len(pool) >= limit * 3:
+            break
+    return pool
+
+
+def speed_key(uid) -> str:
+    return "speed:%d" % int(uid)
+
+
+def speed_state(uid):
+    raw = meta_get(speed_key(uid), "")
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    return data if isinstance(data, dict) and data.get("q") else None
+
+
+def speed_left(uid) -> int:
+    data = speed_state(uid)
+    if not data:
+        return 0
+    try:
+        end = dt.datetime.fromisoformat(str(data.get("end") or ""))
+    except (ValueError, TypeError):
+        return 0
+    if end.tzinfo is None:
+        end = end.replace(tzinfo=now().tzinfo)
+    return max(0, int((end - now()).total_seconds()))
+
+
+def speed_start(uid):
+    uid = int(uid)
+    pool = speed_pool(uid)
+    if len(pool) < 3:
+        return ("⏱ <b>تحدي السرعة</b>" + chr(10) + chr(10)
+                + "محتاج ٣ أسئلة على الأقل في مستواك — افتح درس الأول.", _home_kb())
+    picked = random.sample(pool, min(SPEED_SIZE, len(pool)))
+    end = now() + dt.timedelta(seconds=SPEED_SECONDS)
+    meta_set(speed_key(uid), json.dumps({"q": picked, "i": 0, "ok": 0,
+                                       "end": end.isoformat(timespec="seconds")}))
+    note_event(uid, "speed_start", str(len(picked)))
+    return speed_render(uid)
+
+
+def speed_render(uid):
+    uid = int(uid)
+    data = speed_state(uid)
+    if not data:
+        return ("مفيش تحدي شغال. اضغط «⏱ تحدي السرعة»", _home_kb())
+    left = speed_left(uid)
+    idx = int(data.get("i") or 0)
+    qs = data.get("q") or []
+    if left <= 0:
+        return speed_finish(uid, timeout=True)
+    if idx >= len(qs):
+        return speed_finish(uid)
+    lv, qi = int(qs[idx][0]), int(qs[idx][1])
+    q = q_of(lv, qi)
+    if not q:
+        data["i"] = idx + 1
+        meta_set(speed_key(uid), json.dumps(data))
+        return speed_render(uid)
+    lines = ["⏱ <b>تحدي السرعة</b> — سؤال %d من %d" % (idx + 1, len(qs)), ""]
+    lines.append("⏳ باقي <b>%d</b> ثانية · ✅ %d صح" % (left, int(data.get("ok") or 0)))
+    lines.append("")
+    lines.append(esc(clip(q.get("q", ""), 400)))
+    lines.append("")
+    rows = []
+    for k, opt in enumerate((q.get("options") or [])[:6]):
+        rows.append([InlineKeyboardButton(clip(opt, 50), callback_data="px:sp:%d" % k)])
+    rows.append([InlineKeyboardButton("❌ وقّف", callback_data="px:sp:stop")])
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+def speed_answer(uid, choice):
+    uid = int(uid)
+    data = speed_state(uid)
+    if not data:
+        return "مفيش تحدي شغال.", _home_kb()
+    if speed_left(uid) <= 0:
+        return speed_finish(uid, timeout=True)
+    idx = int(data.get("i") or 0)
+    qs = data.get("q") or []
+    if idx >= len(qs):
+        return speed_finish(uid)
+    lv, qi = int(qs[idx][0]), int(qs[idx][1])
+    q = q_of(lv, qi) or {}
+    try:
+        right = int(q.get("answer", 0))
+    except (TypeError, ValueError):
+        right = 0
+    ok = int(choice) == right
+    db.record_answer(uid, lv, qi, ok, q.get("q", ""))
+    if ok:
+        data["ok"] = int(data.get("ok") or 0) + 1
+    data["i"] = idx + 1
+    meta_set(speed_key(uid), json.dumps(data))
+    if data["i"] >= len(qs):
+        return speed_finish(uid)
+    return speed_render(uid)
+
+
+def speed_finish(uid, timeout=False):
+    uid = int(uid)
+    data = speed_state(uid) or {}
+    qs = data.get("q") or []
+    ok = int(data.get("ok") or 0)
+    answered = int(data.get("i") or 0)
+    meta_set(speed_key(uid), "")
+    xp = ok * 8 + (30 if (ok and ok == len(qs)) else 0)
+    if xp:
+        award(uid, xp, "speed", "%d/%d" % (ok, len(qs)))
+    lines = ["🏁 <b>خلص تحدي السرعة</b>" + (" (خلص الوقت)" if timeout else ""), ""]
+    lines.append("جاوبت <b>%d</b> من %d سؤال · صح <b>%d</b>." % (answered, len(qs), ok))
+    if xp:
+        lines.append("⚡ كسبت <b>%d XP</b>" % xp)
+    if ok == len(qs) and len(qs):
+        lines.append("🏆 كامل في الوقت — جرّب تحدي أسرع بعدين.")
+    lines.append("")
+    lines.append("<i>الأسئلة بتتسجل في حساباتك، والغلط بيروح كراسة الأخطاء.</i>")
+    rows = [[InlineKeyboardButton("⏱ تحدي تاني", callback_data="px:speed"),
+             InlineKeyboardButton("📕 كراسة أخطائي", callback_data="px:mistakes")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]]
+    return "\n".join(lines), InlineKeyboardMarkup(rows)
+
+
+# ------------------------------------------------------------------ ورقة الأهل كل جمعة
+def family_weekly_on(uid) -> bool:
+    return str(pref(uid, "global", "family_weekly", "") or "") == "1"
+
+
+def set_family_weekly(uid, on: bool):
+    set_pref(uid, "global", "family_weekly", "1" if on else "0")
+    return on
+
+
+def family_weekly_targets():
+    """طلاب فعّلوا الورقة الأسبوعية ومحصلهمش إرسال الأسبوع ده."""
+    week = week_key()
+    out = []
+    for row in _all("SELECT user_id FROM px_prefs WHERE scope='global' AND key='family_weekly' "
+                    "AND value='1'"):
+        uid = int(row["user_id"])
+        if meta_get("family_sent:%d" % uid, "") == week:
+            continue
+        if blocked_reason(uid):
+            continue
+        meta_set("family_sent:%d" % uid, week)
+        out.append(uid)
+    return out
+
 # ------------------------------------------------------------------ أزرار الرئيسية
 def _home_kb():
     return InlineKeyboardMarkup([[InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
@@ -5008,6 +5182,8 @@ def _home_rows_build(uid=0) -> list:
         [InlineKeyboardButton("📕 كراسة أخطائي%s" % ((" (%d)" % mistakes_count(uid)) if mistakes_count(uid) else ""),
                               callback_data="px:mistakes"),
          InlineKeyboardButton("🕐 أحسن وقت ليّا", callback_data="px:besthour")],
+        [InlineKeyboardButton("⏱ تحدي السرعة", callback_data="px:speed"),
+         InlineKeyboardButton("👨‍👩‍👦 ورقة الأهل", callback_data="px:family")],
         [InlineKeyboardButton("🎯 هدفي الأسبوع%s" % ((" · %d%%" % min(100, int(round(100.0 * week_xp(uid) / week_goal(uid)))))
                                                      if week_goal(uid) else ""),
                               callback_data="px:wgoal"),
@@ -5331,6 +5507,25 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
                 text, kb = levels_chart_text(u.id), _home_kb()
+        elif key == "px:speed":
+            text, kb = speed_start(u.id)
+        elif key.startswith("px:sp:"):
+            sub = key.split(":")[2]
+            if sub == "stop":
+                meta_set(speed_key(u.id), "")
+                text, kb = ("❌ وقفت تحدي السرعة.", _home_kb())
+            else:
+                try:
+                    text, kb = speed_answer(u.id, int(sub))
+                except (TypeError, ValueError):
+                    text, kb = speed_render(u.id)
+        elif key.startswith("px:famweek:"):
+            on = key.endswith(":1")
+            set_family_weekly(u.id, on)
+            text = ("✅ تمام — هبعتلك ورقة الأهل كل جمعة." if on
+                    else "🔕 قفلت الإرسال الأسبوعي لورقة الأهل.")
+            kb = InlineKeyboardMarkup([[InlineKeyboardButton("👨‍👩‍👦 ورقة الأهل", callback_data="px:family")],
+                                       [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
         elif key == "px:family":
             path = str(CERT_DIR / ("parent_%d.png" % u.id))
             if parent_card_png(u.id, path):
@@ -5338,7 +5533,15 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     await context.bot.send_photo(
                         chat_id=u.id, photo=open(path, "rb"),
                         caption="👨‍👩‍👦 ورقة الأهل — ابعتها لبيتك عشان يشوفوا تقدمك")
-                    text, kb = "📤 الصورة فوق — ابعتها لأهلك 👆", _home_kb()
+                    on = family_weekly_on(u.id)
+                    text = ("📤 الصورة فوق — ابعتها لأهلك 👆" + chr(10) + chr(10)
+                            + ("✅ الورقة بتتبعتلك تلقائي كل جمعة." if on
+                               else "تحب تبعتلك لوحدها كل جمعة؟"))
+                    kb = InlineKeyboardMarkup([
+                        [InlineKeyboardButton(("🔕 اقفل الإرسال الأسبوعي" if on
+                                               else "📅 ابعتلي ورقة كل جمعة"),
+                                              callback_data="px:famweek:%d" % (0 if on else 1))],
+                        [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
                 except TelegramError:
                     text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
@@ -5684,6 +5887,13 @@ async def cmd_duel(update: Update, context: ContextTypes.DEFAULT_TYPE):
         text, kb = duel_join(uid, args[0])
     else:
         text, kb = duel_create(uid)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_speed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = speed_start(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
 
@@ -6056,6 +6266,7 @@ def command_handlers():
         CommandHandler("classgoal", cmd_classgoal),
         CommandHandler("drill", cmd_drill),
         CommandHandler("lvlchart", cmd_lvlchart),
+        CommandHandler("speed", cmd_speed),
         CommandHandler("family", cmd_family),
         CommandHandler("levelrank", cmd_lvlrank),
         CommandHandler("weekgoal", cmd_weekgoal),

@@ -888,6 +888,9 @@ def plus_loop():
                 send(OWNER_ID, alert, {"inline_keyboard": [[
                     {"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"},
                     {"text": "📌 النهارده", "callback_data": "p:today"}]]})
+            weekly = plus.weekly_due()
+            if weekly:
+                send(OWNER_ID, weekly[0], weekly[1])
             for note in plus.due_reminders():
                 send(OWNER_ID, note, {"inline_keyboard": [[
                     {"text": "\U0001F4CC النهارده", "callback_data": "p:today"},

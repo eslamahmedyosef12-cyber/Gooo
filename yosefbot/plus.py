@@ -46,6 +46,7 @@ DEFAULT = {
     "focus_goal": 0,      # هدف التركيز اليومي بالدقايق
     "plan_assigned": {},  # "sid::title" -> أول يوم ظهر في الخطة
     "custom_items": {},   # sid -> [ملفات ضافها المستخدم]
+    "last_weekly": "",    # آخر أسبوع اتبعت فيه تقرير الأسبوع
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
@@ -2605,6 +2606,7 @@ def hard_text(st=None):
         lines.append("%s %s — %s" % (mark, sec.get("n") or sid, title))
     kb = [[{"text": "🔥 %s · %s" % ((section(sid) or {}).get("n") or sid, _clip(title, 26)),
             "callback_data": "p:item:%s:%d" % (sid, idx)}] for sid, idx, title, done in rows[:6]]
+    kb.append([{"text": "🔁 راجع الصعب دلوقتي", "callback_data": "p:hardrev"}])
     kb.append([{"text": "🔁 مراجعة", "callback_data": "p:review"},
                {"text": "🔙 رجوع", "callback_data": "home"}])
     return "\n".join(lines), {"inline_keyboard": kb}
@@ -2854,6 +2856,113 @@ def bundle_text(st=None):
     lines.append("تقدمك دلوقتي: %d%% (%d/%d ملف)" % (pct, done, total))
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ راجع الصعب
+def hard_review_queue(st=None):
+    """يحط الملفات الصعبة المخلّصة في مراجعة النهارده — بيرجّع عددها."""
+    st = st or load()
+    count = 0
+    day = today()
+    for sid, idx, title, done in hard_items(st):
+        if not done:
+            continue
+        rec = st["items"].setdefault(key(sid, title),
+                                     {"done": today(), "reviews": 0, "next": "", "saved": False})
+        rec["next"] = day
+        count += 1
+    if count:
+        touch(st)
+        save(st)
+    return count
+
+
+def hard_review_text(st=None):
+    st = st or load()
+    rows = hard_items(st)
+    left = [r for r in rows if not r[3]]
+    done_rows = [r for r in rows if r[3]]
+    lines = ["\U0001F501 <b>مراجعة الملفات الصعبة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات معلّمة صعبة لسه.")
+        lines.append("من أي ملف اضغط «\U0001F525 صعب».")
+        return "\n".join(lines), {"inline_keyboard": [
+            [{"text": "\U0001F525 الملفات الصعبة", "callback_data": "p:hard"}],
+            [{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
+    queued = hard_review_queue(st)
+    if done_rows:
+        lines.append("حطيت <b>%d</b> ملف صعب مخلّص في مراجعة النهارده." % queued)
+    if left:
+        lines.append("وفاضل <b>%d</b> ملف صعب لسه محتاج تخلصه." % len(left))
+        lines.append("")
+        for sid, idx, title, done in left[:5]:
+            lines.append("• %s — %s" % ((section(sid) or {}).get("n") or sid, title))
+    kb = [[{"text": "\U0001F4D6 %s · %s" % ((section(sid) or {}).get("n") or sid, _clip(title, 26)),
+            "callback_data": "p:item:%s:%d" % (sid, idx)}] for sid, idx, title, done in left[:4]]
+    if done_rows:
+        kb.append([{"text": "\U0001F501 افتح المراجعة", "callback_data": "p:review"},
+                   {"text": "\U0001F4CC النهارده", "callback_data": "p:today"}])
+    kb.append([{"text": "\U0001F525 الملفات الصعبة", "callback_data": "p:hard"},
+               {"text": "\U0001F519 رجوع", "callback_data": "home"}])
+    return "\n".join(lines), {"inline_keyboard": kb}
+
+
+# ------------------------------------------------------------------ تقرير أسبوعي تلقائي
+def weekly_key() -> str:
+    iso = now_local().isocalendar()
+    return "%d-W%02d" % (iso[0], iso[1])
+
+
+def weekly_report_text(st=None):
+    st = st or load()
+    done, total, pct = overall(st)
+    week_min = 0
+    start = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    for day, minutes in (st.get("minutes_by_day") or {}).items():
+        if str(day) >= start:
+            week_min += int(minutes or 0)
+    rows = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day and day >= start:
+            rows.append(item.get("t") or "ملف")
+    hard = [r for r in hard_items(st) if not r[3]]
+    lines = ["🗓 <b>تقرير الأسبوع</b>", ""]
+    lines.append("خلصت <b>%d</b> ملف الأسبوع ده." % len(rows))
+    lines.append("تقدّمك الكلي: %s <b>%d%%</b> (%d/%d)" % (bar(pct), pct, done, total))
+    if week_min:
+        lines.append("⏱ تركيزك: <b>%d دقيقة</b> آخر ٧ أيام." % week_min)
+    if hard:
+        lines.append("🔥 ملفات صعبة محتاجة شغل: <b>%d</b>" % len(hard))
+    plan = week_plan(7, st)
+    if plan:
+        nxt = plan[0][1]
+        if nxt:
+            lines.append("")
+            lines.append("<b>أول خطوة بكرة:</b>")
+            for sid, idx, title in nxt[:3]:
+                lines.append("• %s — %s" % ((section(sid) or {}).get("n") or sid, title))
+    lines.append("")
+    lines.append("<i>التقرير ده بيتبعتلك تلقائي كل جمعة بالليل.</i>")
+    kb = {"inline_keyboard": [
+        [{"text": "📅 خطة الأسبوع", "callback_data": "p:weekplan"},
+         {"text": "📊 تقدمي", "callback_data": "p:stats"}],
+        [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+    return "\n".join(lines), kb
+
+
+def weekly_due(now=None):
+    """تقرير الأسبوع: كل جمعة بعد ٧ بالليل، مرة واحدة في الأسبوع."""
+    st = load()
+    now = now or now_local()
+    if now.weekday() != 4 or now.hour < 19:
+        return None
+    if str(st.get("last_weekly") or "") == weekly_key():
+        return None
+    st["last_weekly"] = weekly_key()
+    save(st)
+    return weekly_report_text(st)
+
 # ------------------------------------------------------------------ أزرار وواجهة
 def menu_rows():
     """صفوف بتتضاف لفوق قائمة المواد."""
@@ -2881,6 +2990,8 @@ def menu_rows():
          {"text": "🎯 هدف التركيز", "callback_data": "p:fgoal"}],
         [{"text": "📥 أضف ملف لمادة", "callback_data": "p:addhelp"},
          {"text": "📦 نسخة كاملة", "callback_data": "p:bundle"}],
+        [{"text": "🔁 راجع الصعب", "callback_data": "p:hardrev"},
+         {"text": "🗓 تقرير الأسبوع", "callback_data": "p:weekly"}],
         [{"text": "🧮 المعدل التراكمي", "callback_data": "p:gpa"},
          {"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"}],
         [{"text": "📌 آخر اللي اشتغلت عليه", "callback_data": "p:recent"},
@@ -3015,6 +3126,12 @@ def handle_callback(data, sections=None):
         return (text, kb, None)
     if head == "sessions":
         text, kb = sessions_text(st)
+        return (text, kb, None)
+    if head == "hardrev":
+        text, kb = hard_review_text(st)
+        return (text, kb, None)
+    if head == "weekly":
+        text, kb = weekly_report_text(st)
         return (text, kb, None)
     if head == "hard":
         if len(parts) > 3:
@@ -3338,6 +3455,12 @@ def handle_command(text, sections=None):
     if cmd in ("/bundle", "/نسخة"):
         return (bundle_text(st), {"inline_keyboard": [
             [{"text": "🔙 رجوع", "callback_data": "home"}]]}, "zip")
+    if cmd in ("/hardrev", "/راجع_الصعب"):
+        text, kb = hard_review_text(st)
+        return (text, kb, None)
+    if cmd in ("/weekly", "/أسبوعي"):
+        text, kb = weekly_report_text(st)
+        return (text, kb, None)
     if cmd in ("/overdue", "/متأخراتي"):
         text, kb = overdue_text(st)
         return (text, kb, None)
