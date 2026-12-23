@@ -1690,6 +1690,7 @@ def subjects_keyboard():
                  {"text": "📊 تقدمي", "callback_data": "prog"}])
     rows.append([{"text": "🎯 رشّحلي أذاكر إيه", "callback_data": "rec"},
                  {"text": "🎮 مركز التقدم", "callback_data": "hub"}])
+    rows.append([{"text": "🧭 كل الأدوات", "callback_data": "tools"}])
     rows.append([{"text": "🎴 فلاش كاردز", "callback_data": "cards:" + first},
                  {"text": "📕 نوتة الأخطاء", "callback_data": "errors"}])
     rows.append([{"text": "🗓️ عدّاد الامتحان", "callback_data": "count"},
@@ -2988,6 +2989,8 @@ def finish_quiz(chat_id, user_id):
         lines.append("\U0001F3AF تحدي النهاردة: %d من %d — %s" % (
             score, total, "كمّل كده" if passed else "جرّبه تاني، التحدي بيتحسب مرة واحدة"))
         lines.append("أحسن نتيجة ليك النهاردة: %d من %d." % (best, total))
+    if state.get("lesson") in ("__whole__", "__mock__", "__adaptive__"):
+        lines += quiz_breakdown(state)
     wrong = state.get("wrong") or []
     if wrong:
         lines.append("")
@@ -4751,6 +4754,133 @@ def subj_goal_screen(chat_id, message_id, user_id, key):
     edit(chat_id, message_id, with_footer("\n".join(lines)), {"inline_keyboard": rows})
 
 
+
+# ------------------------------------------------------ report + owner digest
+DIGEST_PATH = os.path.join(DATA_DIR, "digest.json")
+
+
+def quiz_breakdown(state):
+    """تقرير مفصّل بعد الامتحانات الكبيرة: نوع الأسئلة وأضعف المواضيع."""
+    questions = state.get("questions") or []
+    if not questions:
+        return []
+    wrong = {item.get("q") for item in (state.get("wrong_q") or []) if item.get("q")}
+    types = {"mcq": ("اختيار من متعدد", 0, 0), "tf": ("صح/غلط", 0, 0),
+             "fill": ("أكمل", 0, 0), "match": ("توصيل", 0, 0)}
+    topics = {}
+    for question in questions:
+        kind = question.get("type") or "mcq"
+        label, right, total = types.get(kind, ("أسئلة", 0, 0))
+        missed = question.get("q") in wrong
+        types[kind] = (label, right + (0 if missed else 1), total + 1)
+        where = question.get("where") or ""
+        if where:
+            got, allq = topics.get(where, (0, 0))
+            topics[where] = (got + (0 if missed else 1), allq + 1)
+    lines = ["", "🧾 تفصيل النتيجة:"]
+    for kind, (label, right, total) in types.items():
+        if total:
+            lines.append("• %s: %d/%d" % (label, right, total))
+    weak_topics = sorted(((got, allq, where) for where, (got, allq) in topics.items()
+                          if got < allq), key=lambda row: (row[0] / max(row[1], 1), -row[1]))
+    if weak_topics:
+        lines.append("")
+        lines.append("📉 راجع الأول:")
+        for got, allq, where in weak_topics[:3]:
+            lines.append("• %s — %d/%d" % (where[:55], got, allq))
+    return lines
+
+
+def load_digest_state():
+    try:
+        with open(DIGEST_PATH, encoding="utf-8") as fh:
+            return json.load(fh)
+    except Exception:
+        return {}
+
+
+def save_digest_state(state):
+    try:
+        os.makedirs(DATA_DIR, exist_ok=True)
+        with open(DIGEST_PATH, "w", encoding="utf-8") as fh:
+            json.dump(state, fh)
+    except Exception:
+        pass
+
+
+def owner_digest_text():
+    from collections import Counter
+    users = {k: v for k, v in PROGRESS.items() if isinstance(v, dict)}
+    today = datetime.datetime.now(TZ).date().isoformat()
+    active = sum(1 for r in users.values() if r.get("last_day") == today)
+    quests = sum(1 for r in users.values()
+                 if isinstance(r.get("quest_flags"), dict)
+                 and r["quest_flags"].get("date") == today
+                 and r["quest_flags"].get("claimed"))
+    mins = sum(int((r.get("days") or {}).get(today, {}).get("mins") or 0)
+               for r in users.values())
+    top = sorted(((xp_of(r), r.get("name") or k) for k, r in users.items()),
+                 reverse=True)[:3]
+    lines = ["🗒️ تقرير البوت النهاردة", "",
+             "👥 المستخدمين: %d · نشطين النهاردة: %d" % (len(users), active),
+             "🎯 خلّصوا مهامهم: %d · ⏱️ دقايق مذاكرة: %d" % (quests, mins),
+             "📚 المكتبة: %d مادة · %d ملف · %d فيديو"
+             % (LIB["counts"].get("subjects", 0), LIB["counts"].get("files", 0),
+                LIB["counts"].get("videos", 0))]
+    if top and top[0][0]:
+        lines.append("🏆 أعلى XP: " + " · ".join("%s (%d)" % (name, xp)
+                                                for xp, name in top))
+    return "\n".join(lines)
+
+
+def owner_digest_tick():
+    while True:
+        time.sleep(600)
+        try:
+            now = datetime.datetime.now(TZ)
+            if now.hour < 22 or not ADMIN_IDS:
+                continue
+            state = load_digest_state()
+            today = now.date().isoformat()
+            if state.get("sent") == today:
+                continue
+            state["sent"] = today
+            save_digest_state(state)
+            for admin in ADMIN_IDS:
+                try:
+                    send(admin, owner_digest_text())
+                except Exception:
+                    pass
+        except Exception as exc:
+            print("digest owner loop error: %s" % type(exc).__name__, flush=True)
+
+
+def tools_index(chat_id, message_id, user_id):
+    text = ("🧭 كل الأدوات\n\n"
+            "📚 المذاكرة: المكتبة، خطة النهاردة، خطتي الذكية، رشّحلي، خطة آخر ٣ أيام\n"
+            "📝 الامتحانات: شامل، بوقت، سريع، محاكاة، تكيفي، تحدي اليوم\n"
+            "📈 تقدمك: تقدمي، أرقامي، مكانك بين الطلبة، خريطة الشارات، مهام النهاردة\n"
+            "⏱️ التركيز: مؤقت مذاكرة، غرفة جماعية، أرشيف جلساتي\n"
+            "🤝 الاجتماعي: تحدي صديق، متصدري الدعوات، متصدرو المواد\n"
+            "🔔 إشعاراتك: تحكم كامل في كل تنبيه")
+    rows = [[{"text": "📚 المكتبة", "callback_data": "lib"},
+             {"text": "📌 خطة النهاردة", "callback_data": "today"}],
+            [{"text": "🎯 رشّحلي", "callback_data": "rec"},
+             {"text": "🗓️ خطتي الذكية", "callback_data": "splan"}],
+            [{"text": "🧠 امتحان تكيفي", "callback_data": "adq"},
+             {"text": "🎓 محاكاة الامتحان", "callback_data": "mock"}],
+            [{"text": "🎯 مهام النهاردة", "callback_data": "quests"},
+             {"text": "🎮 مركز التقدم", "callback_data": "hub"}],
+            [{"text": "⏱️ مؤقت مذاكرة", "callback_data": "tmr"},
+             {"text": "👥 غرفة جماعية", "callback_data": "room"}],
+            [{"text": "🏅 مكانك بين الطلبة", "callback_data": "cmp"},
+             {"text": "📈 أرقامي", "callback_data": "records"}],
+            [{"text": "🔔 الإشعارات", "callback_data": "nt"},
+             {"text": "🔗 روابطي", "callback_data": "links"}],
+            [{"text": "🏠 الرئيسية", "callback_data": "home"}]]
+    edit(chat_id, message_id, with_footer(text), {"inline_keyboard": rows})
+
+
 # ----------------------------------------------------------------------- menus
 # ------------------------------------------------------------------- reminders
 def load_reminders():
@@ -5442,6 +5572,9 @@ def handle_callback(cb):
             edit(chat_id, message_id, with_footer(data_lib[0]), data_lib[1])
         else:
             customize_screen(chat_id, message_id, user_id, key)
+        return
+    if data == "tools":
+        tools_index(chat_id, message_id, user_id)
         return
     if data == "room":
         room_screen(chat_id, message_id, user_id)
@@ -6389,6 +6522,8 @@ def main():
     print("room thread started", flush=True)
     threading.Thread(target=weekly_digest_tick, daemon=True).start()
     print("digest thread started", flush=True)
+    threading.Thread(target=owner_digest_tick, daemon=True).start()
+    print("owner digest thread started", flush=True)
     # RSS بتاع يوتيوب اتوقف: القناة القديمة اتقفلت، والإشعار بقى من المكتبة
     print("rss thread skipped (old channel closed)", flush=True)
     print("polling started", flush=True)
@@ -6424,5 +6559,6 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
