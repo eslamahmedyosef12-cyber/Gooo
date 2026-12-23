@@ -1096,12 +1096,18 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
         edit(chat, mid, f'جارٍ التنزيل: {o["label"]} ...')
         last = [0.0]
 
+        prev = [0.0, 0.0]
+
         def cb(done, total):
             if time.time() - last[0] < 4:
                 return
+            dt = max(0.2, time.time() - prev[0]) if prev[0] else 0
+            sp = ((done - prev[1]) / dt / (1024 * 1024)) if dt and done > prev[1] else 0
+            prev[0], prev[1] = time.time(), done
             last[0] = time.time()
             pct = f' {done * 100 // total}%' if total else ''
-            edit(chat, mid, f'جارٍ التنزيل: {o["label"]}{pct} ({mb(done)}' + (f' من {mb(total)})' if total else ')'))
+            speed = f' · {sp:.1f} م/ث' if sp > 0 else ''
+            edit(chat, mid, f'جارٍ التنزيل: {o["label"]}{pct} ({mb(done)}' + (f' من {mb(total)})' if total else ')') + speed)
         path = do_download(job['url'], o, d, cb)
         if proc:
             edit(chat, mid, tr(chat, 'بجهّز الملف ...', 'Processing the file ...'))
@@ -1113,6 +1119,15 @@ def run_job(chat, mid, jid, key, as_doc=False, proc=None):
         size = os.path.getsize(path)
         if CANCEL.get(chat, 0) >= float((job or {}).get('t') or 0):
             raise RuntimeError('cancelled')
+        if size > LIMIT and o.get('kind') == 'video' and not proc and os.environ.get('NO_AUTOCOMPRESS') != '1':
+            edit(chat, mid, tr(chat, f'الملف {mb(size)} أكبر من حد تليجرام، بضغطهولك تلقائيًا ...',
+                               f'The file is {mb(size)}, over the Telegram limit. Compressing it for you ...'))
+            path = apply_proc(path, {'mode': 'compress', 'dur': (META.get(job['url']) or {}).get('dur') or 0})
+            p2 = os.path.join(d, safe_name(job['title']) + os.path.splitext(path)[1])
+            if path != p2:
+                os.replace(path, p2)
+                path = p2
+            size = os.path.getsize(path)
         if size > LIMIT:
             raise RuntimeError('toobig')
         if not is_owner(chat) and mb_used(chat) + size > QUOTA_MB * 1024 * 1024:
@@ -1735,7 +1750,7 @@ def vid_publish_msg(chat, m):
 
 CMDS = ('/start', '/app', '/history', '/status', '/stats', '/link', '/unlink', '/help', '/dev', '/name', '/music',
         '/settings', '/saved', '/save', '/mystats', '/cancel', '/find', '/export', '/queue', '/mp3', '/gif', '/trim', '/compress', '/sub',
-        '/batch', '/last', '/rename', '/clear', '/report', '/again', '/pin', '/unpin', '/links')
+        '/batch', '/last', '/rename', '/clear', '/report', '/again', '/pin', '/unpin', '/links', '/activity')
 
 
 def near_command(text):
@@ -2067,6 +2082,16 @@ def handle(u):
         return
     if text.startswith('/queue'):
         send(chat, qinfo_text(chat))
+        return
+    if text.startswith('/activity'):
+        mine = [a for a in ACTIVITY if a[1] == str(chat)][-10:]
+        if not mine:
+            send(chat, tr(chat, 'مفيش نشاط متسجل في التشغيل الحالي.', 'No activity recorded in this run.'))
+            return
+        lines = [tr(chat, '🧾 آخر نشاطك:', '🧾 Your recent activity:')]
+        for ts, ch, ok, dm in mine:
+            lines.append(f'{time.strftime("%H:%M", time.localtime(ts))} ' + ('✅' if ok else '⚠️') + f' {dm}')
+        send(chat, '\n'.join(lines))
         return
     if text.startswith('/report'):
         msg = text.split(None, 1)[1].strip()[:500] if len(text.split(None, 1)) > 1 else ''
