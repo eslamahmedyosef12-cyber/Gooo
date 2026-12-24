@@ -699,6 +699,12 @@ def reminder_due(now=None):
         if exams:
             near = exams[0]
             text += "\n\n⏳ %s: %s" % (near["n"], _days_text(near["days"]))
+        rev = notes_review_stats(st)
+        if rev["never"]:
+            text += "\n\n🗂 عندك <b>%d</b> ملاحظة عمرها ما اتراجعت — /notesreview" % rev["never"]
+        over = overdue_items(st)
+        if len(over) >= 3:
+            text += "\n🔁 المتأخرات <b>%d</b> — خطة التعويض: /catchup" % len(over)
         return "🔔 تذكير المذاكرة\n\n" + text
     return None
 
@@ -2838,6 +2844,63 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ تقدم الأسبوع لكل مادة
+def subject_week_delta(st=None):
+    """[{sid, name, this_week, last_week, diff}] لكل مادة فيها شغل."""
+    st = st or load()
+    today_d = now_local().date()
+    w0 = (today_d - dt.timedelta(days=6)).isoformat()
+    p0 = (today_d - dt.timedelta(days=13)).isoformat()
+    p1 = (today_d - dt.timedelta(days=7)).isoformat()
+    counts = {}
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if not day:
+            continue
+        rec_c = counts.setdefault(sid, {"this": 0, "last": 0})
+        if w0 <= day <= today_d.isoformat():
+            rec_c["this"] += 1
+        elif p0 <= day <= p1:
+            rec_c["last"] += 1
+    out = []
+    for sid, c in counts.items():
+        sec = section(sid) or {"k": sid, "n": sid}
+        out.append({"sid": sid, "name": sec.get("n") or sid, "this_week": c["this"],
+                    "last_week": c["last"], "diff": c["this"] - c["last"]})
+    out.sort(key=lambda r: (-r["this_week"], -r["diff"], r["name"]))
+    return out
+
+
+def week_delta_text(st=None):
+    st = st or load()
+    rows = subject_week_delta(st)
+    lines = ["📈 <b>تقدمك لكل مادة — الأسبوع ده مقابل اللي فات</b>", ""]
+    if not rows:
+        lines.append("مفيش إنجاز في آخر أسبوعين.")
+        lines.append("ابدأ بملف واحد النهارده: /plan")
+        return "\n".join(lines)
+    total_this = sum(r["this_week"] for r in rows)
+    total_last = sum(r["last_week"] for r in rows)
+    for r in rows:
+        if not r["this_week"] and not r["last_week"]:
+            continue
+        arrow = "⬆️" if r["diff"] > 0 else ("⬇️" if r["diff"] < 0 else "➡️")
+        lines.append("• <b>%s</b>: <b>%d</b> الأسبوع ده · %d اللي فات %s" % (
+            r["name"], r["this_week"], r["last_week"], arrow))
+    lines.append("")
+    diff = total_this - total_last
+    lines.append("الإجمالي: <b>%d</b> الأسبوع ده مقابل <b>%d</b> اللي فات (%+d)." % (
+        total_this, total_last, diff))
+    if diff > 0:
+        lines.append("💪 أحسن من الأسبوع اللي فات — كمّل.")
+    elif diff < 0:
+        lines.append("💡 أقل شوية من اللي فات — ملف واحد زيادة يفرق.")
+    else:
+        lines.append("➡️ نفس المستوى — جرّب تزوّد ملف.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ مراجعة الملاحظات
 def notes_review_pool(st=None):
     """ملاحظات مرتبة للمراجعة: مواد امتحانها أقرب الأول، وبعدها الأقدم مراجعة."""
@@ -4657,6 +4720,10 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/delta", "/تقدمي_الأسبوع"):
+        return (week_delta_text(st), {"inline_keyboard": [[
+            {"text": "⚖️ مقارنة الأسبوعين", "callback_data": "p:twoweeks"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notesreview", "/راجع_ملاحظاتي"):
         if args and args[0].strip().lower() in ("done", "خلصت", "تم"):
             return (notes_review_done(st), {"inline_keyboard": [[

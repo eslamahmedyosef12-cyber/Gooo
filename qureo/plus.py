@@ -3025,6 +3025,29 @@ def assignment_summary_line():
         len(rows), finished, possible)
 
 
+def assignment_completion_awards():
+    """[(uid, نص)] — واجبات خلصت جديدة: XP + تهنئة (مرة واحدة لكل طالب وواجب)."""
+    out = []
+    t = today().isoformat()
+    for a in list_assignments(active_only=False):
+        for srow in _all("SELECT user_id FROM students"):
+            uid = int(srow["user_id"])
+            done, total = assignment_progress(uid, a)
+            if not total or done < total:
+                continue
+            key = "assigndone:%d:%d" % (int(a["id"]), uid)
+            if meta_get(key, ""):
+                continue
+            meta_set(key, t)
+            try:
+                db.add_xp(uid, 30)
+            except Exception:  # noqa: BLE001
+                pass
+            out.append((uid, "🎉 <b>خلّصت واجب مستوى %d</b> (دروس %d→%d)\n+30 XP — كده تمام!" % (
+                int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]))))
+    return out
+
+
 def assignment_detail_text(aid):
     """تفاصيل واجب واحد: كل طالب وعمل كام من كام."""
     rows = [r for r in list_assignments(active_only=False) if int(r["id"]) == int(aid)]
@@ -3050,12 +3073,26 @@ def assignment_detail_text(aid):
         return "\n".join(lines)
     data.sort(key=lambda x: (x[0] - x[1], x[2]))
     finished = sum(1 for d in data if d[1] and d[0] >= d[1])
+    late = 0
+    try:
+        due_passed = bool(a["due"]) and str(a["due"]) < today().isoformat()
+    except (TypeError, ValueError):
+        due_passed = False
     lines.append("")
     lines.append("خلّصوا: <b>%d</b> من <b>%d</b> طالب." % (finished, len(data)))
     lines.append("")
     for done, total, name, _uid in data[:15]:
-        mark = "✅" if total and done >= total else ("🟡" if done else "⚪")
+        if total and done >= total:
+            mark = "✅"
+        elif due_passed:
+            mark = "⏰"
+            late += 1
+        else:
+            mark = "🟡" if done else "⚪"
         lines.append("%s %s — %d/%d" % (mark, esc(name), done, total))
+    if late:
+        lines.append("")
+        lines.append("⏰ <b>%d</b> طالب عدّى عليهم التسليم — <code>/nudge رقم_الطالب</code>" % late)
     if len(data) > 15:
         lines.append("<i>و%d طالب كمان.</i>" % (len(data) - 15))
     lines.append("")
@@ -7404,6 +7441,12 @@ def schedule(app) -> None:
                 continue
 
     async def assign_job(ctx):
+        for uid, text in assignment_completion_awards():
+            try:
+                await ctx.bot.send_message(uid, text)
+            except TelegramError:
+                continue
+            await _sleep(0.05)
         for uid, text in assignment_reminders():
             try:
                 await ctx.bot.send_message(uid, text)
