@@ -229,6 +229,10 @@ CREATE TABLE IF NOT EXISTS px_notes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
+CREATE TABLE IF NOT EXISTS px_realexam(
+    user_id INTEGER NOT NULL, level INTEGER NOT NULL, score REAL NOT NULL,
+    total REAL NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id, level, ts));
 CREATE TABLE IF NOT EXISTS px_saved(
     user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
     ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, level, qidx));
@@ -3523,6 +3527,113 @@ def my_best_text(uid):
         lines.append("🔥 أفضل سلسلة: <b>%d</b> يوم (الحالية %d)" % (b["best"], b["streak"]))
     lines.append("")
     lines.append("💡 حاول تكسر رقم واحد منهم الأسبوع ده.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ درجة الامتحان الحقيقي
+def real_exam_add(uid, level, score, total):
+    try:
+        level = int(level)
+        score = float(score)
+        total = float(total)
+    except (TypeError, ValueError):
+        return False, "اكتب كده: <code>/realexam 2 17/20</code> (مستوى ودرجتك)"
+    if level < 1 or total <= 0 or score < 0 or score > total:
+        return False, "الدرجة لازم تكون بين ٠ والمجموع."
+    try:
+        C.level(level)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % level
+    _exec("INSERT OR REPLACE INTO px_realexam(user_id,level,score,total) VALUES(?,?,?,?)",
+          (int(uid), level, score, total))
+    pct = int(round(100.0 * score / total))
+    return True, "📝 سجلت %d%% في امتحان مستوى %d." % (pct, level)
+
+
+def real_exams(uid):
+    return _all("SELECT level, score, total, ts FROM px_realexam WHERE user_id=? "
+                "ORDER BY ts DESC LIMIT 12", (int(uid),))
+
+
+def practice_accuracy(uid, level=None):
+    """دقة التمرين (من quiz_answers) — لمستوى معين أو لكل المستويات."""
+    if level:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=? AND level=?", (int(uid), int(level))) or {}
+    else:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=?", (int(uid),)) or {}
+    n = int(row.get("n") or 0)
+    c = int(row.get("c") or 0)
+    return (100.0 * c / n) if n else None
+
+
+def realexam_text(uid):
+    rows = real_exams(uid)
+    lines = ["🎓 <b>درجات امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مسجلتش درجة امتحان حقيقي لسه.")
+        lines.append("")
+        lines.append("سجّلها: <code>/realexam 2 17/20</code> — وأنا أقارنها بتمرينك.")
+        return "\n".join(lines)
+    for r in rows:
+        pct = int(round(100.0 * float(r["score"]) / float(r["total"] or 1)))
+        acc = practice_accuracy(uid, r["level"])
+        extra = ""
+        if acc is not None:
+            diff = pct - int(round(acc))
+            if diff >= 10:
+                extra = " — أحسن من تمرينك بـ%d نقطة 👏" % diff
+            elif diff <= -10:
+                extra = " — أقل من تمرينك بـ%d نقطة، راجع التوتر والوقت" % (-diff)
+        lines.append("• مستوى %d: <b>%d%%</b> (%s/%s)%s" % (
+            int(r["level"]), pct, _num(r["score"]), _num(r["total"]), extra))
+    lines.append("")
+    pcts = [100.0 * float(r["score"]) / float(r["total"] or 1) for r in rows]
+    avg = sum(pcts) / len(pcts)
+    lines.append("متوسطك في الامتحانات الحقيقية: <b>%d%%</b>" % int(round(avg)))
+    overall = practice_accuracy(uid)
+    if overall is not None:
+        lines.append("دقتك في التمرين: <b>%d%%</b>" % int(round(overall)))
+        gap = int(round(avg)) - int(round(overall))
+        if abs(gap) >= 10:
+            lines.append("⚠️ فرق كبير بين الامتحان والتمرين — جرب تحل بوقت محدد من /mock.")
+        else:
+            lines.append("👌 مستواك في الامتحان قريب من تمرينك — ده مؤشر كويس.")
+    return "\n".join(lines)
+
+
+def _num(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return str(x)
+    return str(int(x)) if x == int(x) else ("%.1f" % x)
+
+
+# ------------------------------------------------------------------ أخطاؤك لكل مستوى
+def mistakes_by_level(uid):
+    """عدد الأخطاء المفتوحة لكل مستوى، الأكتر الأول."""
+    rows = _all("SELECT level, COUNT(*) n FROM mistakes WHERE user_id=? AND mastered=0 "
+                "GROUP BY level ORDER BY n DESC", (int(uid),))
+    return [(int(r["level"] or 0), int(r["n"] or 0)) for r in rows]
+
+
+def mistakes_level_text(uid):
+    rows = mistakes_by_level(uid)
+    total = sum(n for _l, n in rows)
+    lines = ["📊 <b>أخطاؤك لكل مستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مفتوحة — كل حاجة متظبطة ✅")
+        return "\n".join(lines)
+    worst = rows[0]
+    for lv, n in rows:
+        filled = int(round(10.0 * n / max(total, 1)))
+        lines.append("مستوى %d: <b>%d</b> خطأ %s" % (lv, n, "█" * max(1, filled)))
+    lines.append("")
+    lines.append("إجمالي الأخطاء المفتوحة: <b>%d</b>" % total)
+    lines.append("⚠️ أكتر مستوى بتغلط فيه: <b>%d</b> (%d خطأ)." % (worst[0], worst[1]))
+    lines.append("💡 افتح /mistakes وراجع من المستوى ده الأول.")
     return "\n".join(lines)
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
@@ -7874,6 +7985,30 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_realexam(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if len(args) >= 2 and "/" in str(args[1]):
+        score, total = str(args[1]).split("/", 1)
+        ok, msg = real_exam_add(uid, args[0], score, total)
+        if not ok:
+            await update.message.reply_text(msg)
+            return
+        await update.message.reply_text(msg + "\n\n" + realexam_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(realexam_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_mistakelevels(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mistakes_level_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_save(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -8597,6 +8732,8 @@ def command_handlers():
         CommandHandler("recent", cmd_recent),
         CommandHandler("squad", cmd_squad),
         CommandHandler("save", cmd_save),
+        CommandHandler("realexam", cmd_realexam),
+        CommandHandler("mistakelevels", cmd_mistakelevels),
         CommandHandler("saved", cmd_saved),
         CommandHandler("best", cmd_best),
         CommandHandler("fgoal", cmd_fgoal),

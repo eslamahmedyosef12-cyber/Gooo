@@ -3895,6 +3895,129 @@ def consistency_text(st=None):
     lines.append("💡 متوسطك %.1f يوم في الأسبوع — ٥ أيام هدف كويس." % avg)
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ ملاحظات محتاجة مراجعة
+def stale_notes(days=30, st=None):
+    """ملاحظات عمرها أكتر من كام يوم من غير مراجعة (أو ما اتراجعتش خالص)."""
+    st = st or load()
+    reviewed = st.get("notes_reviewed") or {}
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        sid, _sep, title = k.partition("::")
+        last = str(reviewed.get(k) or "")[:10]
+        if last:
+            try:
+                age = (now_local().date() - dt.date.fromisoformat(last)).days
+            except ValueError:
+                age = None
+        else:
+            age = None
+        if age is None:
+            out.append({"k": k, "sid": sid, "title": title or k,
+                        "note": body.strip(), "last": last, "age": None})
+        elif age >= int(days):
+            out.append({"k": k, "sid": sid, "title": title or k,
+                        "note": body.strip(), "last": last, "age": age})
+    out.sort(key=lambda r: (r["age"] is not None, -(r["age"] or 0), r["k"]))
+    return out
+
+
+def stale_notes_text(days=30, st=None):
+    st = st or load()
+    rows = stale_notes(days, st)
+    total_notes = sum(1 for v in (st.get("notes") or {}).values()
+                      if isinstance(v, str) and v.strip())
+    lines = ["🗒 <b>ملاحظات محتاجة مراجعة</b>", ""]
+    if not rows:
+        lines.append("كل ملاحظاتك ات راجعت قريب ✅")
+        return "\n".join(lines)
+    never = [r for r in rows if r["age"] is None]
+    old = [r for r in rows if r["age"] is not None]
+    if never:
+        lines.append("<b>ما اتراجعتش قبل كده (%d):</b>" % len(never))
+        for r in never[:5]:
+            sec = section(r["sid"]) or {}
+            lines.append("• <b>%s</b> — %s" % (
+                _clip(r["title"], 34), sec.get("n") or r["sid"]))
+    if old:
+        if never:
+            lines.append("")
+        lines.append("<b>مر عليها %d يوم أو أكتر (%d):</b>" % (int(days), len(old)))
+        for r in old[:5]:
+            sec = section(r["sid"]) or {}
+            lines.append("• <b>%s</b> — %s (آخر مراجعة %s)" % (
+                _clip(r["title"], 34), sec.get("n") or r["sid"], r["last"]))
+    lines.append("")
+    lines.append("من <b>%d</b> ملاحظة، <b>%d</b> محتاجة مراجعة." % (total_notes, len(rows)))
+    lines.append("💡 افتح /notesreview وراجع شوية — دقيقة لكل ملاحظة.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ جاهزية كل مادة للامتحان
+def exam_readiness(st=None):
+    """لكل مادة ليها امتحان: الأيام الباقية، نسبة إنجاز الملفات، والمراجعات المتأخرة."""
+    st = st or load()
+    out = []
+    today_d = now_local().date()
+    for sid, d in (st.get("exams") or {}).items():
+        try:
+            day = dt.date.fromisoformat(str(d))
+        except ValueError:
+            continue
+        days = (day - today_d).days
+        if days < 0:
+            continue
+        sec = section(sid) or {}
+        items = (section_full(sid) or {}).get("items") or []
+        done = sum(1 for it in items
+                   if (st["items"].get(key(sid, it.get("t"))) or {}).get("done"))
+        total = len(items)
+        pct = int(round(100.0 * done / total)) if total else 0
+        due = 0
+        for it in items:
+            rec = st["items"].get(key(sid, it.get("t"))) or {}
+            nxt = str(rec.get("next") or "")[:10]
+            if rec.get("done") and nxt and nxt <= today_d.isoformat():
+                due += 1
+        need_per_day = 0.0
+        left = max(0, total - done)
+        if days > 0 and left:
+            need_per_day = left / float(days)
+        out.append({"k": sid, "n": sec.get("n") or sid, "date": day.isoformat(),
+                    "days": days, "done": done, "total": total, "pct": pct,
+                    "due": due, "per_day": need_per_day})
+    out.sort(key=lambda r: (r["days"], -r["pct"]))
+    return out
+
+
+def exam_ready_text(st=None):
+    st = st or load()
+    rows = exam_readiness(st)
+    lines = ["🎯 <b>جاهزيتك للامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    for r in rows:
+        filled = int(round(10.0 * r["pct"] / 100))
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"])
+        lines.append("<b>%s</b> — %s (%s)" % (r["n"], when, r["date"]))
+        lines.append("  %s %d%% (%d/%d ملف)" % (
+            "█" * filled + "░" * (10 - filled), r["pct"], r["done"], r["total"]))
+        if r["due"]:
+            lines.append("  🔁 مراجعات مستحقة: <b>%d</b>" % r["due"])
+        if r["per_day"] > 0:
+            lines.append("  ⏱ محتاج <b>%.1f</b> ملف كل يوم عشان تخلص." % r["per_day"])
+        elif r["total"] and r["done"] >= r["total"]:
+            lines.append("  ✅ خلّصت ملفات المادة — راجع بس.")
+    lines.append("")
+    worst = min(rows, key=lambda r: (r["pct"], r["days"]))
+    lines.append("⚠️ أقل مادة جاهزة: <b>%s</b> (%d%%) — ابدأ بيها." % (worst["n"], worst["pct"]))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6037,6 +6160,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/notesstale", "/ملاحظات_محتاجة"):
+        return (stale_notes_text(30, st), {"inline_keyboard": [[
+            {"text": "🔁 راجع ملاحظاتي", "callback_data": "p:notesrev"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examready", "/جاهزيتي"):
+        return (exam_ready_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/goals", "/أهدافي"):
         return (goals_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
