@@ -3734,6 +3734,112 @@ def due_reminds():
         _exec("UPDATE px_remind SET sent=1 WHERE id=?", (int(r["id"]),))
     return out
 
+
+# ------------------------------------------------------------------ تفصيل تقدمك لكل مستوى
+def level_breakdown(uid):
+    """لكل مستوى: دروس فتحتها، دقة أسئلتك، وأخطاؤك المفتوحة."""
+    uid = int(uid)
+    seen = db.lessons_seen_all(uid) or {}
+    out = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        total = len(lv["lessons"]) or 1
+        done = int(seen.get(n, 0) or 0)
+        ans = _one("SELECT COUNT(*) a, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=? AND level=?", (uid, n)) or {}
+        a = int(ans.get("a") or 0)
+        c = int(ans.get("c") or 0)
+        mis = _scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? AND mastered=0",
+                      (uid, n))
+        out.append({"level": n, "title": str(lv.get("title") or ""),
+                    "lessons": done, "total": total,
+                    "pct": int(round(100.0 * min(done, total) / total)),
+                    "answers": a, "correct": c,
+                    "acc": (int(round(100.0 * c / a)) if a else None),
+                    "mistakes": int(mis or 0)})
+    return out
+
+
+def progress_detail_text(uid):
+    rows = level_breakdown(uid)
+    started = [r for r in rows if r["lessons"] or r["answers"]]
+    lines = ["📊 <b>تفصيل تقدمك لكل مستوى</b>", ""]
+    if not started:
+        lines.append("لسه ما بدأتش أي مستوى — افتح المستوى الأول من «📚 المستويات».")
+        return "\n".join(lines)
+    shown = started[:6]
+    for r in shown:
+        filled = int(round(10.0 * r["pct"] / 100))
+        line = "م%d %s %d%% (%d/%d درس)" % (
+            r["level"], "█" * filled + "░" * (10 - filled), r["pct"], r["lessons"], r["total"])
+        if r["acc"] is not None:
+            line += " · دقة %d%%" % r["acc"]
+        if r["mistakes"]:
+            line += " · ❌ %d" % r["mistakes"]
+        lines.append(line)
+    if len(started) > len(shown):
+        lines.append("<i>و%d مستوى كمان بدأته.</i>" % (len(started) - len(shown)))
+    with_acc = [r for r in started if r["acc"] is not None]
+    lines.append("")
+    if with_acc:
+        best = max(with_acc, key=lambda r: r["acc"])
+        worst = min(with_acc, key=lambda r: r["acc"])
+        lines.append("💪 أقوى مستوى: <b>م%d</b> (%d%%)" % (best["level"], best["acc"]))
+        if worst["level"] != best["level"]:
+            lines.append("🎯 محتاج شغل: <b>م%d</b> (%d%%)" % (worst["level"], worst["acc"]))
+    total_mis = sum(r["mistakes"] for r in rows)
+    if total_mis:
+        lines.append("📕 أخطاء مفتوحة: <b>%d</b> — شوفها من /mistakelevels" % total_mis)
+    lines.append("")
+    lines.append("اختار مستوى: /levels · تدريب سريع: /drill · مراجعة: /quick")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سجل مبارزاتك
+def duel_record(uid):
+    """فوز/خسارة/تعادل في المبارزات + أقرب خصم."""
+    uid = int(uid)
+    rows = _all("SELECT host, guest, host_score, guest_score FROM px_duel "
+                "WHERE (host=? OR guest=?) AND state NOT IN ('waiting','live')", (uid, uid))
+    wins = losses = draws = 0
+    best = 0
+    for r in rows:
+        mine = int(r["host_score"] or 0) if int(r["host"]) == uid else int(r["guest_score"] or 0)
+        theirs = int(r["guest_score"] or 0) if int(r["host"]) == uid else int(r["host_score"] or 0)
+        if mine > theirs:
+            wins += 1
+            best = max(best, mine - theirs)
+        elif mine < theirs:
+            losses += 1
+        else:
+            draws += 1
+    return {"games": len(rows), "wins": wins, "losses": losses, "draws": draws, "best": best}
+
+
+def duel_record_text(uid):
+    d = duel_record(uid)
+    lines = ["⚔️ <b>سجل مبارزاتك</b>", ""]
+    if not d["games"]:
+        lines.append("لسه ما خلصتش أي مبارزة.")
+        lines.append("")
+        lines.append("ابدأ واحدة من /duel — تحدى صاحبك على أسئلة سريعة.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * d["wins"] / d["games"]))
+    lines.append("🎮 مبارزات خلصتها: <b>%d</b>" % d["games"])
+    lines.append("✅ فوز: <b>%d</b> · ❌ خسارة: <b>%d</b> · 🤝 تعادل: <b>%d</b>" % (
+        d["wins"], d["losses"], d["draws"]))
+    lines.append("نسبة الفوز: <b>%d%%</b>" % pct)
+    if d["best"]:
+        lines.append("أكبر فرق كسبت بيه: <b>%d</b> سؤال" % d["best"])
+    lines.append("")
+    if pct >= 60:
+        lines.append("💪 إنت كسبان أكتر من نص مبارزاتك — جرّب حد أصعب.")
+    elif pct >= 40:
+        lines.append("👌 متوازن — مبارزة كمان تحسم النسبة.")
+    else:
+        lines.append("💡 راجع أخطاءك قبل المبارزة الجاية، وارجع أقوى.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -8091,6 +8197,20 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_progressdetail(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        progress_detail_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_duelrecord(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        duel_record_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_remind(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -8861,6 +8981,8 @@ def command_handlers():
         CommandHandler("save", cmd_save),
         CommandHandler("realexam", cmd_realexam),
         CommandHandler("remind", cmd_remind),
+        CommandHandler("progressdetail", cmd_progressdetail),
+        CommandHandler("duelrecord", cmd_duelrecord),
         CommandHandler("reminds", cmd_reminds),
         CommandHandler("mistakelevels", cmd_mistakelevels),
         CommandHandler("saved", cmd_saved),

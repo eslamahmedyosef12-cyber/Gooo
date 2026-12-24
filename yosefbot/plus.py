@@ -4133,6 +4133,125 @@ def planhit_text(days=14, st=None):
         lines.append("💡 الهدف اليومي صغير وممكن: ملف واحد بس، وعدّد الأيام اللي بتوصله.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ مراجعة الأسبوع الجاي
+def review_forecast(days=7, st=None):
+    """(متأخر، [(تاريخ، عدد ملفات مستحقة)]) لمواعيد المراجعة."""
+    st = st or load()
+    t = now_local().date()
+    overdue = 0
+    by_day = {}
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict) or not rec.get("done"):
+            continue
+        nxt = str(rec.get("next") or "")[:10]
+        if not nxt:
+            continue
+        if nxt < t.isoformat():
+            overdue += 1
+            continue
+        by_day[nxt] = by_day.get(nxt, 0) + 1
+    out = []
+    for i in range(int(days)):
+        d = (t + dt.timedelta(days=i)).isoformat()
+        out.append((d, by_day.get(d, 0)))
+    return overdue, out
+
+
+def reviewweek_text(days=7, st=None):
+    st = st or load()
+    overdue, week = review_forecast(days, st)
+    total = overdue + sum(n for _d, n in week)
+    lines = ["🔁 <b>مراجعة %d أيام</b>" % int(days), ""]
+    if not total:
+        lines.append("مفيش مراجعات مستحقة الأيام الجاية ✅")
+        lines.append("")
+        lines.append("💡 المراجعات بتتحدد لوحدها لما تخلص ملف — بترجعلك بعد ٣ أيام.")
+        return "\n".join(lines)
+    if overdue:
+        lines.append("⚠️ متأخر عليك: <b>%d</b> ملف — ابدأ بيهم." % overdue)
+    peak = max(week, key=lambda kv: kv[1]) if week else ("", 0)
+    for i, (d, n) in enumerate(week):
+        if i == 0:
+            label = "النهارده"
+        elif i == 1:
+            label = "بكرة"
+        else:
+            label = "يوم %d" % (i + 1)
+        bar = ("█" * min(n, 12)) if n else "—"
+        lines.append("%s (%s): <b>%d</b> %s" % (label, d[5:], n, bar))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> ملف في %d يوم." % (total, int(days)))
+    if peak[1]:
+        lines.append("أتقل يوم: <b>%s</b> — %d ملف." % (peak[0][5:], peak[1]))
+    if peak[1] >= 10:
+        lines.append("💡 قسّمهم على يومين — المراجعة مش لازم مرة واحدة.")
+    else:
+        lines.append("💡 المراجعة بتاخد دقايق — افتح /review وخلّص اللي مستحق.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سلسلة التركيز
+def focus_streak(min_minutes=10, lookback=90, st=None):
+    """(السلسلة الحالية، أطول سلسلة) لأيام فيها تركيز >= الحد."""
+    st = st or load()
+    mins = st.get("minutes_by_day") or {}
+    t = now_local().date()
+    days = []
+    for i in range(int(lookback)):
+        d = (t - dt.timedelta(days=i)).isoformat()
+        days.append(int(mins.get(d) or 0) >= int(min_minutes))
+    current = 0
+    for hit in days:
+        if hit:
+            current += 1
+        else:
+            break
+    # لو النهارده لسه مفيش تركيز، السلسلة بتتحسب من امبارح
+    if current == 0 and days and not days[0] and len(days) > 1 and days[1]:
+        current = 0
+        for hit in days[1:]:
+            if hit:
+                current += 1
+            else:
+                break
+    best = cur = 0
+    for hit in reversed(days):
+        if hit:
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 0
+    return current, best
+
+
+def focusstreak_text(st=None):
+    st = st or load()
+    cur, best = focus_streak(st=st)
+    today_min = int((st.get("minutes_by_day") or {}).get(today()) or 0)
+    lines = ["🔥 <b>سلسلة التركيز</b>", ""]
+    if not cur and not best:
+        lines.append("لسه مفيش أيام فيها تركيز — جلسة ١٠ دقايق تبدأ السلسلة.")
+        lines.append("")
+        lines.append("💡 /focus 25 — وابدأ.")
+        return "\n".join(lines)
+    lines.append("🔥 السلسلة الحالية: <b>%d</b> يوم" % cur)
+    lines.append("🏆 أطول سلسلة: <b>%d</b> يوم" % best)
+    lines.append("")
+    if today_min >= 10:
+        lines.append("✅ النهارده فيه <b>%d</b> دقيقة تركيز — السلسلة مأمّنة." % today_min)
+    elif today_min:
+        lines.append("⚠️ النهارده <b>%d</b> دقيقة بس — محتاج ١٠ على الأقل." % today_min)
+    else:
+        lines.append("⚠️ النهارده لسه مفيش تركيز — ١٠ دقايق تكفي تحافظ على السلسلة.")
+    if cur and best and cur >= best:
+        lines.append("👑 إنت في أفضل سلسلة ليك — كمّل!")
+    elif best:
+        lines.append("فاضل <b>%d</b> يوم تكسر رقمك." % (best - cur + 1))
+    lines.append("")
+    lines.append("<i>اليوم بيتحسب لو فيه ١٠ دقايق تركيز مسجلة على الأقل.</i>")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6275,6 +6394,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/reviewweek", "/مراجعة_الأسبوع"):
+        return (reviewweek_text(7, st), {"inline_keyboard": [[
+            {"text": "🔁 راجع دلوقتي", "callback_data": "p:review"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusstreak", "/سلسلة_تركيزي"):
+        return (focusstreak_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missingnotes", "/ملفات_من_غير_ملاحظات"):
         return (missing_notes_text(st), {"inline_keyboard": [[
             {"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
