@@ -3105,6 +3105,116 @@ def absent_text(days=7, limit=10):
     lines.append("💡 ابعتلهم رسالة من /nudge أو استخدم /announce.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ سجل نشاطك
+def _when_label(day):
+    """اليوم / امبارح / قبل كام يوم — من تاريخ نصي."""
+    day = str(day or "")[:10]
+    try:
+        d = dt.date.fromisoformat(day)
+    except ValueError:
+        return ""
+    gap = (today() - d).days
+    if gap <= 0:
+        return "النهارده"
+    if gap == 1:
+        return "امبارح"
+    if gap <= 10:
+        return "قبل %d يوم" % gap
+    return day
+
+
+def recent_activity(uid, limit=10):
+    """آخر اللي عمله الطالب: دروس، إجابات، تركيز، أوسمة — الأحدث الأول."""
+    uid = int(uid)
+    out = []
+    for r in _all("SELECT level, lesson, seen_at FROM lesson_progress WHERE user_id=? "
+                  "ORDER BY seen_at DESC LIMIT ?", (uid, int(limit))):
+        title = lesson_title(r["level"], r["lesson"]) or ("درس %d" % int(r["lesson"] or 0))
+        out.append((str(r["seen_at"] or "")[:10], "📖 فتحت م%d: %s" % (
+            int(r["level"] or 0), clip(title, 40))))
+    for r in _all("SELECT level, correct, created FROM attempts WHERE user_id=? "
+                  "ORDER BY id DESC LIMIT ?", (uid, int(limit))):
+        out.append((str(r["created"] or "")[:10], "%s سؤال في مستوى %d" % (
+            "✅ صح" if int(r["correct"] or 0) else "❌ غلط", int(r["level"] or 0))))
+    for r in _all("SELECT minutes, started FROM px_focus WHERE user_id=? AND state='done' "
+                  "ORDER BY id DESC LIMIT ?", (uid, int(limit))):
+        out.append((str(r["started"] or "")[:10], "⏱ جلسة تركيز %d دقيقة" % int(r["minutes"] or 0)))
+    for r in _all("SELECT code, ts FROM px_badges WHERE user_id=? ORDER BY ts DESC LIMIT ?",
+                  (uid, int(limit))):
+        title = dict((c, t) for c, t, _f, _tg in BADGES).get(r["code"], r["code"])
+        out.append((str(r["ts"] or "")[:10], "🏅 خدت وسام: %s" % title))
+    out.sort(key=lambda x: x[0], reverse=True)
+    return out[:int(limit)]
+
+
+def recent_text(uid, limit=10):
+    rows = recent_activity(uid, limit)
+    lines = ["🕘 <b>آخر اللي عملته</b>", ""]
+    if not rows:
+        lines.append("مفيش نشاط مسجل لسه — ابدأ درس أو تحدي وهتلاقيه هنا.")
+        return "\n".join(lines)
+    for day, what in rows:
+        when = _when_label(day)
+        lines.append("• %s <i>%s</i>" % (esc(what), when))
+    lines.append("")
+    lines.append("💡 آخر %d حاجة من دروسك وإجاباتك وجلساتك وأوسمتك." % len(rows))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تفاصيل سلسلتك
+def streak_detail(uid):
+    """(السلسلة، أفضل سلسلة، التجميدات، آخر نشاط، النهارده محسوب؟)"""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    fr = freeze_row(uid)
+    last = str(st.get("last_active") or "")[:10]
+    active_today = last == today().isoformat()
+    gap = None
+    if last:
+        try:
+            gap = (today() - dt.date.fromisoformat(last)).days
+        except ValueError:
+            gap = None
+    return {
+        "streak": int(st.get("streak") or 0),
+        "best": int(st.get("best_streak") or 0),
+        "freezes": int(fr.get("freezes") or 0),
+        "used": int(fr.get("used") or 0),
+        "last": last,
+        "gap": gap,
+        "today": active_today,
+    }
+
+
+def streak_detail_text(uid):
+    d = streak_detail(uid)
+    lines = ["🔥 <b>سلسلتك</b>", ""]
+    if not d["streak"] and not d["best"]:
+        lines.append("لسه مفيش سلسلة — أول يوم تذاكر فيه تبدأ العدّاد.")
+    else:
+        lines.append("🔥 السلسلة الحالية: <b>%d</b> يوم" % d["streak"])
+        lines.append("🏆 أفضل سلسلة: <b>%d</b> يوم" % d["best"])
+        if d["best"] > d["streak"]:
+            lines.append("فاضل <b>%d</b> يوم تكسر رقمك." % (d["best"] - d["streak"] + 1))
+    lines.append("")
+    if d["today"]:
+        lines.append("✅ النهارده محسوب — السلسلة في أمان.")
+    elif d["gap"] == 1:
+        lines.append("⚠️ النهارده لسه مش محسوب — سؤال واحد من تحدي اليوم يحافظ عليها.")
+    elif d["gap"] and d["gap"] > 1:
+        lines.append("💔 آخر نشاط من %d يوم — السلسلة بتتصفّر، ابدأ من جديد النهارده." % d["gap"])
+    else:
+        lines.append("ابدأ النهارده وسلسلتك تبدأ من ١.")
+    lines.append("")
+    lines.append("🧊 تجميدات معاك: <b>%d</b> · استخدمت قبل كده: <b>%d</b>" % (
+        d["freezes"], d["used"]))
+    if d["last"]:
+        lines.append("📅 آخر نشاط: <b>%s</b>" % d["last"])
+    lines.append("")
+    lines.append("💡 السلسلة بتزيد لو دخلت وحليت أي حاجة كل يوم — حتى سؤال واحد.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -7424,6 +7534,20 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_recent(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        recent_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_mystreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        streak_detail_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_srsstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -8072,6 +8196,8 @@ def command_handlers():
         CommandHandler("lessons", cmd_lessons),
         CommandHandler("reminddays", cmd_reminddays),
         CommandHandler("srsstats", cmd_srsstats),
+        CommandHandler("recent", cmd_recent),
+        CommandHandler("mystreak", cmd_mystreak),
         CommandHandler("absent", cmd_absent),
         CommandHandler("reviewplan", cmd_reviewplan),
         CommandHandler("contentcheck", cmd_contentcheck),

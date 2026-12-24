@@ -3522,6 +3522,90 @@ def grade_types_text(st=None):
             _clip(ranked[0][1], 24), int(round(ranked[0][0]))))
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ خطة تركيز الأسبوع
+def focus_plan(st=None):
+    """خطة التركيز: الهدف الأسبوعي، المنفذ، الفاضل، والمطلوب كل يوم."""
+    st = st or load()
+    goal = week_focus_goal(st)
+    done = week_focus_minutes(st)
+    today_d = now_local().date()
+    start = week_start_sat(today_d)
+    left_days = 7 - ((today_d.weekday() + 2) % 7)
+    need = max(0, goal - done) if goal else 0
+    per_day = (need / float(left_days)) if left_days else float(need)
+    today_min = int((st.get("minutes_by_day") or {}).get(today_d.isoformat()) or 0)
+    return {"goal": goal, "done": done, "need": need, "left_days": left_days,
+            "per_day": per_day, "today": today_min, "start": start.isoformat()}
+
+
+def focus_plan_text(st=None):
+    st = st or load()
+    d = focus_plan(st)
+    lines = ["🎯 <b>خطة تركيز الأسبوع</b>", ""]
+    if not d["goal"]:
+        lines.append("لسه محددتش هدف أسبوعي.")
+        lines.append("")
+        lines.append("حدّده: <code>/wgoal 300</code> (٣٠٠ دقيقة في الأسبوع).")
+        lines.append("💡 ٣٠٠ دقيقة = ٢٠ دقيقة كل يوم تقريبًا.")
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * d["done"] / d["goal"])))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("خلصت <b>%d</b> من <b>%d</b> دقيقة." % (d["done"], d["goal"]))
+    if d["need"] == 0:
+        lines.append("")
+        lines.append("🎉 هدف الأسبوع خلص — لو عايز تزود: <code>/wgoal %d</code>." % (d["goal"] + 60))
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> دقيقة في <b>%d</b> يوم." % (d["need"], d["left_days"]))
+    lines.append("يعني ~<b>%d</b> دقيقة كل يوم." % int(round(d["per_day"] + 0.49)))
+    lines.append("")
+    if d["today"]:
+        lines.append("⏱ النهارده عملت <b>%d</b> دقيقة." % d["today"])
+    else:
+        lines.append("⏱ النهارده لسه مفيش تركيز مسجل.")
+    if d["per_day"] <= 25:
+        lines.append("💡 جلسة ٢٥ دقيقة النهارده تكفي وتعدّي.")
+    else:
+        lines.append("💡 جلسة ٢٥ دقيقة × %d النهارده." % max(1, int(round(d["per_day"] / 25.0 + 0.49))))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطة النهارده بالوقت
+def _avg_minutes_for(sid, st, default=20):
+    """متوسط طول جلسة التركيز على المادة دي من السجل، وإلا الافتراضي."""
+    rows = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    mins = [int(r.get("min") or 0) for r in rows if str(r.get("item") or "")]
+    if not mins:
+        return int(default)
+    avg = sum(mins) / float(len(mins))
+    return max(10, min(60, int(round(avg))))
+
+
+def plan_time_text(st=None):
+    """خطة النهارده مع وقت متوقع لكل ملف والإجمالي."""
+    st = st or load()
+    items = plan_items(3, st)
+    lines = ["🕒 <b>خطة النهارده بالوقت</b>", ""]
+    if not items:
+        lines.append("مفيش حاجة في الخطة النهارده — كل حاجة متظبطة ✅")
+        return "\n".join(lines)
+    total = 0
+    for sid, idx, title in items:
+        est = _avg_minutes_for(sid, st)
+        total += est
+        sec = section(sid) or {}
+        lines.append("• <b>%s</b> — %s <i>(~%d دقيقة)</i>" % (
+            _clip(title, 40), sec.get("n") or sid, est))
+    lines.append("")
+    lines.append("⏱ الإجمالي المتوقع: <b>%d</b> دقيقة." % total)
+    now = now_local()
+    end = now + dt.timedelta(minutes=total)
+    lines.append("لو بدأت دلوقتي: تخلص حوالي <b>%s</b>." % end.strftime("%H:%M"))
+    if total > 60:
+        lines.append("💡 قسّمها جلسة أو اتنين — %d دقيقة ورا بعض تقيلة." % total)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -5650,6 +5734,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/focusplan", "/خطة_تركيزي"):
+        return (focus_plan_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plantime", "/خطة_بوقت"):
+        return (plan_time_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradehistory", "/تاريخ_درجاتي"):
         if not args:
             return ("اكتب اسم المادة: <code>/gradehistory fiqh</code>\n"
