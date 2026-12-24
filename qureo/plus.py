@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_qotdboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(qotd_board_text(), reply_markup=owner_kb())
+
+
+async def cmd_mockdiff(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mock_diff_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_classhours(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9631,6 +9646,133 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ لوحة سؤال اليوم وفرق المحاكاة
+def qotd_board(limit=200):
+    """مين جاوب سؤال اليوم في الفصل ومين لسه."""
+    lv, qi, q = qotd_pick()
+    rows = roster_rows(limit=limit)
+    answered, missing = [], []
+    for r in rows:
+        a = qotd_answer_of(r["uid"])
+        if a:
+            answered.append({"uid": r["uid"], "name": r["name"],
+                             "opt": int(a["opt"]), "correct": int(a["correct"] or 0)})
+        else:
+            missing.append({"uid": r["uid"], "name": r["name"]})
+    right = sum(1 for a in answered if a["correct"])
+    return {"lv": lv, "qi": qi, "q": q, "answered": answered, "missing": missing,
+            "total": len(rows), "right": right}
+
+
+def qotd_board_text():
+    b = qotd_board()
+    head = "<b>لوحة سؤال اليوم</b>"
+    if not b["total"]:
+        return head + "\n\nمفيش طلاب مسجلين لسه."
+    lines = [head]
+    if b["q"]:
+        lines.append("<i>%s</i>" % esc(clip(b["q"].get("q") or "", 70)))
+        lines.append("")
+    lines.append("جاوبوا <b>%d</b> من <b>%d</b> · صح <b>%d</b>"
+                 % (len(b["answered"]), b["total"], b["right"]))
+    if b["answered"]:
+        lines.append("")
+        lines.append("<b>اللي جاوبوا:</b>")
+        for a in b["answered"][:10]:
+            lines.append("%s %s" % ("✅" if a["correct"] else "❌", esc(a["name"])))
+    if b["missing"]:
+        lines.append("")
+        names = "، ".join(esc(m["name"]) for m in b["missing"][:8])
+        extra = "" if len(b["missing"]) <= 8 else " و%d غيرهم" % (len(b["missing"]) - 8)
+        lines.append("<b>لسه ما جاوبوش (%d):</b> %s%s" % (len(b["missing"]), names, extra))
+    return "\n".join(lines)
+
+
+def mock_levels_of(row):
+    """(level → [صح, إجمالي]) لمحاكاة واحدة."""
+    out = {}
+    try:
+        picked = json.loads(row["picked"] or "[]")
+        answers = json.loads(row["answers"] or "{}")
+    except (ValueError, TypeError):
+        return out
+    for i, pair in enumerate(picked):
+        try:
+            lv, qi = int(pair[0]), int(pair[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        q = q_of(lv, qi)
+        if not q:
+            continue
+        try:
+            opt = int(answers.get(str(i), -1))
+        except (TypeError, ValueError):
+            opt = -1
+        cur = out.setdefault(lv, [0, 0])
+        cur[1] += 1
+        if opt == int(q.get("answer", -1) or 0):
+            cur[0] += 1
+    return out
+
+
+def mock_diff(uid):
+    """مقارنة آخر محاكاة باللي قبلها — إجمالي ولكل مستوى."""
+    rows = _all("SELECT id, picked, answers, score, total, started FROM px_mock "
+                "WHERE user_id=? AND state='done' ORDER BY id DESC LIMIT 2", (int(uid),))
+    if len(rows) < 2:
+        return None
+
+    def pct(r):
+        t = int(r["total"] or 0)
+        return (100.0 * int(r["score"] or 0) / t) if t else 0.0
+
+    now_r, prev_r = rows[0], rows[1]
+    now_lv, prev_lv = mock_levels_of(now_r), mock_levels_of(prev_r)
+    levels = []
+    for lv in sorted(set(now_lv) & set(prev_lv)):
+        n_ok, n_tot = now_lv[lv]
+        p_ok, p_tot = prev_lv[lv]
+        levels.append({"lv": lv, "now": (n_ok, n_tot), "prev": (p_ok, p_tot),
+                       "delta": n_ok - p_ok})
+    levels.sort(key=lambda r: (-r["delta"], r["lv"]))
+    return {"now": {"score": int(now_r["score"] or 0), "total": int(now_r["total"] or 0),
+                    "pct": pct(now_r)},
+            "prev": {"score": int(prev_r["score"] or 0), "total": int(prev_r["total"] or 0),
+                     "pct": pct(prev_r)},
+            "levels": levels, "diff": pct(now_r) - pct(prev_r)}
+
+
+def mock_diff_text(uid):
+    d = mock_diff(uid)
+    head = "<b>آخر محاكاة مقابل اللي قبلها</b>"
+    if not d:
+        return (head + "\n\nمحتاج محاكاتين مكتملتين على الأقل عشان المقارنة.\n"
+                "جرّب <code>/mock</code>")
+    lines = [head, ""]
+    arrow = "🔼" if d["diff"] > 0 else ("🔽" if d["diff"] < 0 else "➡️")
+    lines.append("الأخيرة: <b>%d/%d</b> (%d%%)" % (d["now"]["score"], d["now"]["total"],
+                                                   int(round(d["now"]["pct"]))))
+    lines.append("اللي قبلها: %d/%d (%d%%)" % (d["prev"]["score"], d["prev"]["total"],
+                                               int(round(d["prev"]["pct"]))))
+    lines.append("%s الفرق: <b>%+d</b> نقطة" % (arrow, int(round(d["diff"]))))
+    if d["levels"]:
+        lines.append("")
+        lines.append("<b>لكل مستوى:</b>")
+        for r in d["levels"][:6]:
+            sign = "+" if r["delta"] > 0 else ""
+            lines.append("• مستوى %d: %d/%d ← %d/%d (%s%d)"
+                         % (r["lv"], r["now"][0], r["now"][1],
+                            r["prev"][0], r["prev"][1], sign, r["delta"]))
+        worst = [r for r in d["levels"] if r["delta"] < 0]
+        if worst:
+            lines.append("")
+            lines.append("💡 ارجع لمستوى %d قبل المحاكاة الجاية: <code>/drill</code>" % worst[0]["lv"])
+    else:
+        lines.append("")
+        lines.append("الأسئلة كانت من مستويات مختلفة في المحاكاتين — المقارنة الإجمالية هي الأصدق.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ ساعات الفصل وأخطاء قديمة وفجوات المستوى
 def class_hours(days=14):
     """توزيع نشاط الفصل على ساعات اليوم (بالتوقيت المحلي)."""
@@ -10018,6 +10160,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("qotdboard", cmd_qotdboard),
+        CommandHandler("mockdiff", cmd_mockdiff),
         CommandHandler("classhours", cmd_classhours),
         CommandHandler("oldmistakes", cmd_oldmistakes),
         CommandHandler("levelgap", cmd_levelgap),
@@ -10304,7 +10448,8 @@ def help_lines() -> str:
         "/nightplan خطة ٤٠ دقيقة لليلة الامتحان\n"
         "/comeback خطة رجوع بعد انقطاع\n"        "/oldmistakes أخطاء مفتوحة من أكتر من ٧ أيام (و start تحلها)\n"
         "/levelgap الدروس اللي لسه ما فتحتهاش في المستويات\n"
-        "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"
+        "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"        "/mockdiff آخر محاكاة مقابل اللي قبلها\n"
+        "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

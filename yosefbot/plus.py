@@ -4696,6 +4696,7 @@ HELP_GROUPS = [
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
         ("/gradedrop", "المواد اللي نزلت"),
+        ("/examorder", "ترتيب مذاكرة أقرب امتحان"),
     ]),
     ("🎯 الأهداف", [
         ("/goals", "كل أهدافك"), ("/dgoal", "هدف اليوم"), ("/fgoal", "هدف التركيز اليومي"),
@@ -4724,6 +4725,7 @@ HELP_GROUPS = [
     ("🧠 التركيز والصحة", [
         ("/distract", "سجّل مشتت"), ("/distractstats", "أكتر حاجة بتقطعك"),
         ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
+        ("/missplan", "خطة من أخطائك"),
         ("/mood", "طاقتي"),
     ]),
     ("⚙️ إعدادات", [
@@ -4793,6 +4795,104 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ترتيب مذاكرة الامتحان وخطة الأخطاء
+def exam_order(limit=6, st=None):
+    """أقرب امتحان: ترتيب الملفات المتبقية (الصعب الأول، وبعدين اللي لسه ما اتلمسش)."""
+    st = st or load()
+    exams = exam_rows(st)
+    if not exams:
+        return None, []
+    near = exams[0]
+    sid = near["k"]
+    assigned = assign_plan_days(st)
+    rows = []
+    for s_id, idx, item in all_items():
+        if s_id != sid:
+            continue
+        title = item.get("t") or "ملف"
+        rec = st["items"].get(key(s_id, title)) or {}
+        if rec.get("done"):
+            continue
+        hard = 1 if rec.get("hard") else 0
+        day = str(assigned.get(key(s_id, title)) or "")
+        rows.append({"sid": s_id, "idx": idx, "title": title,
+                     "hard": hard, "day": day})
+    rows.sort(key=lambda r: (-r["hard"], r["day"] or "9999-99-99", r["idx"]))
+    return near, rows[:int(limit)]
+
+
+def exam_order_text(st=None):
+    st = st or load()
+    near, rows = exam_order(st=st)
+    lines = ["📋 <b>ترتيب مذاكرة أقرب امتحان</b>", ""]
+    if not near:
+        lines.append("مفيش امتحان مسجل. سجله: <code>/exam fiqh 2026-12-31</code>")
+        return "\n".join(lines)
+    lines.append("<b>%s</b> — %s" % (_esc(near["n"]), _days_text(near["days"])))
+    lines.append("")
+    if not rows:
+        lines.append("كل ملفات المادة خلصت ✅ راجع بس: <code>/sprint</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        bits = []
+        if r["hard"]:
+            bits.append("صعب")
+        if not r["day"]:
+            bits.append("لسه ما دخلش الخطة")
+        tail = (" · " + " · ".join(bits)) if bits else ""
+        lines.append("%d) %s%s" % (i, _esc(_clip(r["title"], 50)), tail))
+    lines.append("")
+    lines.append("ابدأ بالأول، وبعد كل ملف: <code>/done %s %s</code>"
+                 % (rows[0]["sid"], rows[0]["title"]))
+    return "\n".join(lines)
+
+
+def miss_plan(st=None, days=30):
+    """خطة عملية من أسباب أخطائك: أكتر سبب في كل مادة + خطوة."""
+    st = st or load()
+    rows = miss_rows(None, days, st)
+    if not rows:
+        return []
+    per = {}
+    for r in rows:
+        sid = str(r.get("sid") or "")
+        why = str(r.get("why") or "")
+        if not sid or not why:
+            continue
+        per.setdefault(sid, {}).setdefault(why, 0)
+        per[sid][why] += 1
+    out = []
+    for sid, agg in per.items():
+        top_why, n = sorted(agg.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        sec = section(sid) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "why": top_why, "n": n, "total": sum(agg.values()),
+                    "advice": MISS_ADVICE.get(top_why, "")})
+    out.sort(key=lambda r: -r["n"])
+    return out
+
+
+def miss_plan_text(days=30, st=None):
+    st = st or load()
+    plan = miss_plan(st=st, days=days)
+    lines = ["🧭 <b>خطة من أخطائك</b> — آخر %d يوم" % int(days), ""]
+    if not plan:
+        lines.append("مفيش غلطات مسجلة.")
+        lines.append("")
+        lines.append("سجّل أول غلطة: <code>/miss fiqh غفلة</code>")
+        return "\n".join(lines)
+    for p in plan[:4]:
+        lines.append("<b>%s</b> — %s (%d من %d)" % (
+            _esc(p["name"]), _esc(p["why"]), p["n"], p["total"]))
+        if p["advice"]:
+            lines.append("  💡 " + p["advice"])
+    lines.append("")
+    top = plan[0]
+    lines.append("ابدأ بـ<b>%s</b> — افتح ملفاتها من <code>/board</code> واختار واحد."
+                 % _esc(top["name"]))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ نزول الدرجات والطاقة
@@ -7236,6 +7336,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examorder", "/ترتيب_الامتحان"):
+        return (exam_order_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missplan", "/خطة_الأخطاء"):
+        return (miss_plan_text(30, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradedrop", "/نزول_درجات"):
         return (gradedrop_text(st), {"inline_keyboard": [[
