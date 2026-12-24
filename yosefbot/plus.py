@@ -52,6 +52,8 @@ DEFAULT = {
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
     "exam_results": {},   # sid -> [{"d": تاريخ, "s": الدرجة, "m": من كام}]
     "notes_reviewed": {}, # "sid::title" -> تاريخ آخر مراجعة
+    "pending_focus_mark": None,  # {"sid","title"} بعد جلسة تركيز على ملف
+    "focus_goal_week": 0,        # هدف دقايق التركيز الأسبوعي
 }
 
 
@@ -579,10 +581,100 @@ def focus_finish():
         entry["sid"] = f.get("sid") or ""
     log.append(entry)
     del log[:-SESSION_MAX]
+    if f.get("title"):
+        st["pending_focus_mark"] = {"sid": f.get("sid") or "", "title": f.get("title")}
     st["focus"] = None
     touch(st)
     save(st)
     return minutes
+
+
+def focus_finished_prompt(st=None):
+    """نص سؤال «خلصت الملف؟» بعد جلسة التركيز — أو None لو مفيش ملف."""
+    st = st or load()
+    pend = st.get("pending_focus_mark") or {}
+    title = str(pend.get("title") or "")
+    if not title:
+        return None
+    return "⏱ عاش! جلسة التركيز خلصت.\n\nخلّصت <b>%s</b>؟" % _clip(title, 50)
+
+
+def mark_pending_focus(st=None):
+    """تعليم الملف اللي كانت عليه الجلسة كإنه خلص."""
+    st = st or load()
+    pend = st.get("pending_focus_mark") or {}
+    sid, title = str(pend.get("sid") or ""), str(pend.get("title") or "")
+    st["pending_focus_mark"] = None
+    save(st)
+    if not title:
+        return "مفيش ملف متسجل للجلسة دي."
+    if not sid:
+        return "الجلسة دي كانت من غير مادة — سجّل الملف من المادة نفسها."
+    if is_done(sid, title):
+        return "الملف ده متسجل خلاص ✅"
+    mark(sid, title, True)
+    return "✅ تمام — سجلت <b>%s</b> كمخلص. +15 نقطة" % _clip(title, 40)
+
+
+def skip_pending_focus(st=None):
+    st = st or load()
+    st["pending_focus_mark"] = None
+    save(st)
+    return "تمام — كمّل وقت ما تحب."
+
+
+# ------------------------------------------------------------------ هدف دقايق الأسبوع
+def week_focus_goal(st=None) -> int:
+    st = st or load()
+    return int(st.get("focus_goal_week") or 0)
+
+
+def set_week_focus_goal(minutes, st=None):
+    st = st or load()
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: /wgoal 300"
+    if minutes < 0 or minutes > 5000:
+        return False, "خليها بين ٠ و٥٠٠٠ دقيقة."
+    st["focus_goal_week"] = minutes
+    save(st)
+    if not minutes:
+        return True, "اتلغى هدف دقايق الأسبوع."
+    return True, "🎯 هدف دقايق الأسبوع: <b>%d</b> دقيقة." % minutes
+
+
+def week_focus_minutes(st=None) -> int:
+    st = st or load()
+    by_day = st.get("minutes_by_day") or {}
+    start = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    return sum(int(v or 0) for d, v in by_day.items() if d >= start)
+
+
+def week_focus_text(st=None):
+    st = st or load()
+    goal = week_focus_goal(st)
+    done = week_focus_minutes(st)
+    lines = ["⏱ <b>دقايق تركيزك هذا الأسبوع</b>", ""]
+    lines.append("آخر ٧ أيام: <b>%d</b> دقيقة." % done)
+    if not goal:
+        lines.append("")
+        lines.append("حدّد هدف: <code>/wgoal 300</code> (٣٠٠ دقيقة في الأسبوع).")
+        return "\n".join(lines)
+    pct = int(round(100.0 * done / goal)) if goal else 0
+    bar_txt = "█" * min(10, int(round(pct / 10.0))) + "░" * (10 - min(10, int(round(pct / 10.0))))
+    lines.append("هدفك: <b>%d</b> دقيقة — %s <b>%d%%</b>" % (goal, bar_txt, min(100, pct)))
+    left = max(0, goal - done)
+    if left:
+        per_day = int(-(-left // 7))
+        lines.append("فاضل <b>%d</b> دقيقة — حوالي <b>%d</b> في اليوم." % (left, per_day))
+    else:
+        lines.append("✅ خلّصت هدف الأسبوع — تحفة!")
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/wgoal 240</code>")
+    return "\n".join(lines)
+
+
 
 
 def focus_cancel():
@@ -4478,6 +4570,13 @@ def handle_callback(data, sections=None):
         return (archive_text(st), {"inline_keyboard": [[
             {"text": "📊 تقدمي", "callback_data": "p:stats"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "fmark":
+        return (mark_pending_focus(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]})
+    if head == "fskip":
+        return (skip_pending_focus(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]})
     if head == "notesrev":
         _picked, text = notes_review(st)
         return (text, {"inline_keyboard": [[
@@ -4929,6 +5028,12 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/wgoal", "/هدف_الأسبوع_دقايق"):
+        if args:
+            ok, msg = set_week_focus_goal(args[0], st)
+            return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
+        return (week_focus_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
     if cmd in ("/projection", "/متوقع_مجموعي"):
         return (projection_text(st), {"inline_keyboard": [[
             {"text": "🎯 درجاتي وهدفي", "callback_data": "p:gpa"},

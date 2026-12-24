@@ -899,8 +899,14 @@ def plus_loop():
             if f and plus.focus_left() <= 0:
                 minutes = plus.focus_finish()
                 if minutes:
-                    send(OWNER_ID, "\u23F1 خلصت %d دقيقة تركيز! عاش \U0001F44F" % minutes,
-                         {"inline_keyboard": [[{"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
+                    prompt = plus.focus_finished_prompt()
+                    if prompt:
+                        send(OWNER_ID, prompt, {"inline_keyboard": [[
+                            {"text": "\u2705 أيوه خلّصته", "callback_data": "p:fmark"},
+                            {"text": "\u23F3 لسه", "callback_data": "p:fskip"}]]})
+                    else:
+                        send(OWNER_ID, "\u23F1 خلصت %d دقيقة تركيز! عاش \U0001F44F" % minutes,
+                             {"inline_keyboard": [[{"text": "\U0001F4CA تقدمي", "callback_data": "p:stats"}]]})
         except Exception as exc:  # noqa: BLE001
             log("plus loop error: %s" % type(exc).__name__)
         time.sleep(30)

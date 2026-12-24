@@ -2728,6 +2728,107 @@ def owner_kb():
 
 
 
+
+# ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
+def content_audit(limit=40):
+    """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
+    problems = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        try:
+            data = C.level(n)
+        except Exception:  # noqa: BLE001
+            problems.append("مستوى %d مش بيتحمّل" % n)
+            continue
+        lessons = data.get("lessons") or []
+        if not lessons:
+            problems.append("مستوى %d مفيهوش دروس" % n)
+        for i, ls in enumerate(lessons, 1):
+            if not str(ls.get("title") or "").strip():
+                problems.append("م%d درس %d من غير عنوان" % (n, i))
+            has_body = bool(ls.get("summary") or ls.get("blocks") or ls.get("learn"))
+            if not has_body:
+                problems.append("م%d درس %d مفيهوش محتوى" % (n, i))
+        quiz = data.get("quiz") or []
+        if not quiz:
+            problems.append("مستوى %d مفيهوش أسئلة" % n)
+        for qi, q in enumerate(quiz, 1):
+            if not str(q.get("q") or "").strip():
+                problems.append("م%d س%d: نص السؤال فاضي" % (n, qi))
+            opts = q.get("options") or []
+            if q.get("t") == "mcq":
+                if len(opts) < 2:
+                    problems.append("م%d س%d: اختيارات أقل من ٢" % (n, qi))
+                ans = q.get("answer")
+                if not isinstance(ans, int) or not (0 <= ans < max(1, len(opts))):
+                    problems.append("م%d س%d: الإجابة مش جوه الاختيارات" % (n, qi))
+            if not str(q.get("why") or "").strip():
+                problems.append("م%d س%d: مفيش شرح للإجابة" % (n, qi))
+    return problems[:limit], len(problems)
+
+
+def content_check_text():
+    problems, total = content_audit()
+    lines = ["🧾 <b>فحص محتوى المنهج</b>", ""]
+    lines.append("المستويات: <b>%d</b>" % len(C.index()["levels"]))
+    if not total:
+        lines.append("")
+        lines.append("✅ كل حاجة تمام — كل الدروس فيها محتوى وكل الأسئلة ليها إجابة وشرح.")
+        return "\n".join(lines)
+    lines.append("مشاكل: <b>%d</b>" % total)
+    lines.append("")
+    for p in problems:
+        lines.append("• " + esc(p))
+    if total > len(problems):
+        lines.append("<i>و%d مشكلة كمان.</i>" % (total - len(problems)))
+    lines.append("")
+    lines.append("افتح أي سؤال: <code>/q مستوى سؤال</code>")
+    return "\n".join(lines)
+
+
+def student_report_text(uid):
+    """كارت طالب واحد للمشرف: تقدّم، دقة، واجبات، آخر نشاط."""
+    uid = int(uid)
+    reg = _one("SELECT name, grade, school, created FROM registrations WHERE user_id=?", (uid,))
+    if not reg:
+        return "مفيش طالب مسجل بالرقم ده."
+    st = db.get_student(uid) or {}
+    seen = db.lessons_seen_all(uid)
+    lessons = sum(int(v or 0) for v in seen.values()) if isinstance(seen, dict) else 0
+    _row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers WHERE user_id=?",
+                (uid,)) or {}
+    qn = int(_row.get("n") or 0) if hasattr(_row, "get") else 0
+    ok = int(_row.get("c") or 0) if hasattr(_row, "get") else 0
+    acc = int(round(100.0 * ok / qn)) if qn else 0
+    miss = mistakes_count(uid)
+    pend = pending_assignments(uid)
+    ex = exam_date(uid)
+    left = days_left(uid)
+    lines = ["🧾 <b>كارت الطالب</b>", ""]
+    lines.append("👤 <b>%s</b> — %s" % (esc(reg["name"] or "طالب"), esc(reg["grade"] or "")))
+    if reg["school"]:
+        lines.append("🏫 %s" % esc(reg["school"]))
+    lines.append("📅 معانا من: %s" % str(reg["created"] or "")[:10])
+    lines.append("🕒 آخر نشاط: %s" % (str(st.get("last_active") or "لسه مابدأش")))
+    lines.append("")
+    lines.append("📖 دروس خلّصها: <b>%d</b> · المستوى الحالي: <b>%d</b>" % (
+        lessons, int(st.get("last_level") or 1)))
+    lines.append("🧠 دقة الأسئلة: <b>%d%%</b> من %d سؤال" % (acc, qn))
+    lines.append("⚡ النقاط: <b>%d</b> · 🔥 السلسلة: <b>%d</b>" % (
+        int(st.get("xp") or 0), int(st.get("streak") or 0)))
+    if miss:
+        lines.append("📕 أخطاء لسه مفتوحة: <b>%d</b>" % miss)
+    if pend:
+        lines.append("📝 واجبات معلقة: <b>%d</b>" % pend)
+    if ex:
+        if left and left > 0:
+            lines.append("⏳ امتحانه بعد <b>%d</b> يوم (%s)" % (left, ex.isoformat()))
+        else:
+            lines.append("⏳ تاريخ الامتحان: %s" % ex.isoformat())
+    lines.append("")
+    lines.append("ابعتله تشجيع: <code>/nudge %d</code>" % uid)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ ترتيب الدقة والتحسن
 def _attempt_window(days, offset=0):
     """نطاق N يوم بتوقيت UTC ينتهي عند (النهارده - offset)."""
@@ -6906,6 +7007,26 @@ async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
 
 
+async def cmd_contentcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(content_check_text(), reply_markup=owner_kb())
+
+
+async def cmd_card(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    if not args or not str(args[0]).lstrip("-").isdigit():
+        await update.message.reply_text("اكتب: <code>/card رقم_الطالب</code>")
+        return
+    await update.message.reply_text(student_report_text(args[0]), reply_markup=owner_kb())
+
+
 async def cmd_topacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -7492,6 +7613,8 @@ def command_handlers():
         CommandHandler("errors", cmd_errors),
         CommandHandler("homework", cmd_homework),
         CommandHandler("topacc", cmd_topacc),
+        CommandHandler("contentcheck", cmd_contentcheck),
+        CommandHandler("card", cmd_card),
         CommandHandler("myacc", cmd_myacc),
         CommandHandler("assign", cmd_assign),
         CommandHandler("quality", cmd_quality),
