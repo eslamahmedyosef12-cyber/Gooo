@@ -2845,6 +2845,120 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ ملف الإنجاز وجودة المذاكرة
+def term_summary(st=None):
+    """كل أرقام الترم في قاموس واحد."""
+    st = st or load()
+    done, total, pct = overall(st)
+    subjects = [r for r in subject_progress(st) if r["total"]]
+    finished = [r for r in subjects if r["pct"] >= 100]
+    gpa = gpa_value(st)
+    results = exam_results(None, st)
+    res_pcts = []
+    for _sid, rows in (results or {}).items():
+        for r in rows:
+            try:
+                res_pcts.append(100.0 * float(r.get("s") or 0) / float(r.get("m") or 1))
+            except (TypeError, ValueError):
+                continue
+    by_day = st.get("minutes_by_day") or {}
+    active_days = len([1 for v in by_day.values() if int(v or 0) > 0])
+    notes = notes_count(st)
+    best_subject = max(subjects, key=lambda r: r["pct"]) if subjects else None
+    return {
+        "done": done, "total": total, "pct": pct,
+        "subjects": len(subjects), "finished": len(finished),
+        "gpa": gpa, "exams": len(res_pcts),
+        "exam_avg": (sum(res_pcts) / len(res_pcts)) if res_pcts else None,
+        "minutes": int(st.get("minutes") or 0), "sessions": int(st.get("focus_sessions") or 0),
+        "active_days": active_days, "notes": notes,
+        "streak": int(st.get("streak") or 0), "best_streak": int(st.get("best_streak") or 0),
+        "xp": int(st.get("xp") or 0),
+        "best": best_subject,
+    }
+
+
+def summary_text(st=None):
+    st = st or load()
+    d = term_summary(st)
+    lines = ["🎓 <b>ملف إنجازك</b>", ""]
+    lines.append("المنهج: <b>%d%%</b> (%d من %d ملف)" % (d["pct"], d["done"], d["total"]))
+    lines.append("المواد: <b>%d</b> — خلّصت <b>%d</b>" % (d["subjects"], d["finished"]))
+    if d["best"]:
+        lines.append("أقوى مادة: <b>%s</b> (%d%%)" % (d["best"]["n"], d["best"]["pct"]))
+    lines.append("")
+    if d["gpa"] is not None:
+        lines.append("🧮 المعدل: <b>%d%%</b> — %s" % (int(round(d["gpa"])), grade_label(d["gpa"])))
+    if d["exams"]:
+        lines.append("📝 نتايج امتحانات مسجلة: <b>%d</b> — متوسط <b>%d%%</b>" % (
+            d["exams"], int(round(d["exam_avg"] or 0))))
+    lines.append("⏱ تركيز: <b>%d</b> دقيقة في <b>%d</b> جلسة" % (d["minutes"], d["sessions"]))
+    lines.append("🗓 أيام فيها مذاكرة: <b>%d</b>" % d["active_days"])
+    lines.append("🗒 ملاحظات: <b>%d</b>" % d["notes"])
+    lines.append("🔥 السلسلة: <b>%d</b> يوم (أفضل %d)" % (d["streak"], d["best_streak"]))
+    lines.append("⚡ النقاط: <b>%d</b>" % d["xp"])
+    lines.append("")
+    if d["pct"] >= 80:
+        lines.append("💪 إنجاز كبير — باقي شوية وتخلص المنهج.")
+    elif d["pct"] >= 40:
+        lines.append("👌 نص الطريق — كمّل بنفس الوتيرة.")
+    else:
+        lines.append("💡 البداية دايماً أصعب — ملف كل يوم يفرق.")
+    return "\n".join(lines)
+
+
+def study_quality(st=None):
+    """جودة المذاكرة: ملاحظات، مراجعة، وصعوبة الملفات."""
+    st = load() if st is None else st
+    done_items = []
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if rec.get("done"):
+            done_items.append((sid, item.get("t") or "ملف"))
+    total_done = len(done_items)
+    with_notes = sum(1 for sid, title in done_items if get_note(sid, title, st))
+    hard = len([1 for sid, title in done_items if is_hard(sid, title, st)])
+    reviewed = sum(1 for sid, title in done_items
+                   if int((st["items"].get(key(sid, title)) or {}).get("reviews") or 0) > 0)
+    rev = notes_review_stats(st)
+    return {"done": total_done, "with_notes": with_notes, "hard": hard,
+            "reviewed": reviewed, "notes_total": rev["total"],
+            "notes_never": rev["never"]}
+
+
+def quality_report_text(st=None):
+    st = st or load()
+    q = study_quality(st)
+    lines = ["🧪 <b>جودة مذاكرتك</b>", ""]
+    if not q["done"]:
+        lines.append("لسه مفيش ملفات مخلصة — ابدأ بملف واحد: /plan")
+        return "\n".join(lines)
+    note_pct = int(round(100.0 * q["with_notes"] / q["done"]))
+    rev_pct = int(round(100.0 * q["reviewed"] / q["done"]))
+    lines.append("ملفات خلّصتها: <b>%d</b>" % q["done"])
+    lines.append("فيها ملاحظة: <b>%d</b> (%d%%)" % (q["with_notes"], note_pct))
+    lines.append("اتعليم عليها صعب: <b>%d</b>" % q["hard"])
+    lines.append("اتمراجعت مرة على الأقل: <b>%d</b> (%d%%)" % (q["reviewed"], rev_pct))
+    if q["notes_total"]:
+        lines.append("ملاحظات عمرها ما اتراجعت: <b>%d</b> من %d" % (
+            q["notes_never"], q["notes_total"]))
+    lines.append("")
+    tips = []
+    if note_pct < 40:
+        tips.append("اكتب ملاحظة قصيرة على كل ملف خلصته — بتفرق في المراجعة.")
+    if rev_pct < 50:
+        tips.append("راجع الملفات القديمة: /review")
+    if q["notes_never"]:
+        tips.append("راجع ملاحظاتك: /notesreview")
+    if not tips:
+        lines.append("✅ مذاكرتك منظّمة — ملاحظات ومراجعة تمام.")
+    else:
+        lines.append("<b>عايز تتحسن؟</b>")
+        for t in tips:
+            lines.append("• " + t)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ تقدم الأسبوع لكل مادة
 def subject_week_delta(st=None):
     """[{sid, name, this_week, last_week, diff}] لكل مادة فيها شغل."""
@@ -4720,6 +4834,14 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/summary", "/ملف_إنجازي"):
+        return (summary_text(st), {"inline_keyboard": [[
+            {"text": "📊 تقرير الشهر", "callback_data": "p:month"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/quality", "/جودة_مذاكرتي"):
+        return (quality_report_text(st), {"inline_keyboard": [[
+            {"text": "🔁 مراجعة", "callback_data": "p:review"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/delta", "/تقدمي_الأسبوع"):
         return (week_delta_text(st), {"inline_keyboard": [[
             {"text": "⚖️ مقارنة الأسبوعين", "callback_data": "p:twoweeks"},

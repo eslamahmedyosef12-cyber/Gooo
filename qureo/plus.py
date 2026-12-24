@@ -2676,6 +2676,37 @@ def export_csv_bytes() -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+def assignments_csv_bytes() -> bytes:
+    """تصدير الواجبات وتقدم كل طالب فيها CSV (للمالك)."""
+    import csv
+    import io as _io
+
+    buf = _io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["assignment_id", "level", "from_lesson", "to_lesson", "due", "student_id",
+                "student_name", "done", "total", "status"])
+    students = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, '') AS name "
+        "FROM students s")
+    t = today().isoformat()
+    for a in list_assignments(active_only=False):
+        due = str(a["due"] or "")
+        for srow in students:
+            uid = int(srow["user_id"])
+            done, total = assignment_progress(uid, a)
+            if total and done >= total:
+                status = "done"
+            elif due and due < t:
+                status = "late"
+            elif done:
+                status = "started"
+            else:
+                status = "not_started"
+            w.writerow([int(a["id"]), int(a["level"]), int(a["from_lesson"]),
+                        int(a["to_lesson"]), due, uid, srow["name"] or "", done, total, status])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def owner_kb():
     return InlineKeyboardMarkup(
         [
@@ -2686,7 +2717,8 @@ def owner_kb():
             [InlineKeyboardButton("🆘 محتاجين متابعة", callback_data="px:risk")],
             [InlineKeyboardButton("🐞 الأخطاء", callback_data="px:errors"),
              InlineKeyboardButton("🔍 جودة الأسئلة", callback_data="px:quality")],
-            [InlineKeyboardButton("📋 الواجبات", callback_data="px:assigns")],
+            [InlineKeyboardButton("📋 الواجبات", callback_data="px:assigns"),
+             InlineKeyboardButton("📄 واجبات CSV", callback_data="px:csvassign")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
@@ -6588,6 +6620,21 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
             else:
                 text, kb = owner_panel(), owner_kb()
+        elif key == "px:csvassign":
+            if not is_owner(u.id):
+                text, kb = "الأمر ده للمشرف فقط.", _home_kb()
+            else:
+                import io as _io
+
+                data = assignments_csv_bytes()
+                try:
+                    await context.bot.send_document(
+                        chat_id=u.id, document=_io.BytesIO(data),
+                        filename="qureo_assignments_%s.csv" % today().isoformat(),
+                        caption="📄 واجباتك وتقدم الطلاب")
+                    text, kb = "📄 الملف فوق 👆", owner_kb()
+                except TelegramError:
+                    text, kb = "مقدرتش أبعت الملف — جرّب تاني.", owner_kb()
         elif key == "px:csv":
             if not is_owner(u.id):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
@@ -6783,9 +6830,21 @@ async def cmd_assign(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not aid:
         await update.message.reply_text(msg)
         return
+    sent = 0
+    note = ("مستوى %d — دروس %d→%d%s" % (
+        level, from_lesson, to_lesson, (" · تسليم %s" % due[5:]) if due else ""))
+    for srow in _all("SELECT user_id FROM students"):
+        try:
+            await context.bot.send_message(
+                int(srow["user_id"]),
+                "📝 <b>واجب جديد</b>\n\n%s\n\nافتح /homework وتعالى نبدأ." % note)
+            sent += 1
+        except TelegramError:
+            continue
+        await _sleep(0.05)
     await update.message.reply_text(
-        "✅ واجب جديد (#%d): مستوى %d دروس %d→%d%s" % (
-            aid, level, from_lesson, to_lesson, (" — تسليم %s" % due) if due else ""),
+        "✅ واجب جديد (#%d): مستوى %d دروس %d→%d%s\n📣 اتبعت لـ %d طالب." % (
+            aid, level, from_lesson, to_lesson, (" — تسليم %s" % due) if due else "", sent),
         reply_markup=owner_kb())
 
 
