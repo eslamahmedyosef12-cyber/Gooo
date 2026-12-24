@@ -3016,6 +3016,95 @@ def dropoff_text(limit=8):
     lines.append("اتابعنا <b>%d</b> درس." % total)
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ صحة بطاقات المراجعة
+def srs_health(uid):
+    """حالة بطاقاتك: إجمالي، مستحقة، متقنة، عالقة، ومتوسط الفاصل."""
+    uid = int(uid)
+    t = today().isoformat()
+    row = _one("SELECT COUNT(*) n, COALESCE(SUM(CASE WHEN due<=? THEN 1 ELSE 0 END),0) due, "
+               "COALESCE(SUM(CASE WHEN interval_days>=21 THEN 1 ELSE 0 END),0) mastered, "
+               "COALESCE(SUM(CASE WHEN lapses>=3 THEN 1 ELSE 0 END),0) leech, "
+               "COALESCE(AVG(interval_days),0) avg_gap, "
+               "COALESCE(SUM(reps),0) reps FROM px_srs WHERE user_id=?", (t, uid)) or {}
+    late = _one("SELECT COUNT(*) n FROM px_srs WHERE user_id=? AND due IS NOT NULL AND due<?",
+                (uid, t)) or {}
+    return {
+        "total": int(row.get("n") or 0),
+        "due": int(row.get("due") or 0),
+        "mastered": int(row.get("mastered") or 0),
+        "leech": int(row.get("leech") or 0),
+        "avg_gap": float(row.get("avg_gap") or 0),
+        "reps": int(row.get("reps") or 0),
+        "late": int(late.get("n") or 0),
+    }
+
+
+def srs_health_text(uid):
+    h = srs_health(uid)
+    lines = ["🃏 <b>صحة بطاقات المراجعة</b>", ""]
+    if not h["total"]:
+        lines.append("لسه مفيش بطاقات — أول ما تحل أسئلة، البطاقات بتتكوّن لوحدها.")
+        lines.append("")
+        lines.append("💡 ابدأ من «راجع أخطائي» أو تحدي اليوم.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * h["mastered"] / h["total"])) if h["total"] else 0
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b> متقنة" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("")
+    lines.append("📚 إجمالي البطاقات: <b>%d</b>" % h["total"])
+    lines.append("⏰ مستحقة النهارده: <b>%d</b>" % h["due"])
+    if h["late"]:
+        lines.append("⚠️ متأخرة: <b>%d</b>" % h["late"])
+    lines.append("✅ متقنة (فاصل ٢١ يوم أو أكتر): <b>%d</b>" % h["mastered"])
+    lines.append("🔁 بطاقات عالقة (غلطت فيها ٣ مرات أو أكتر): <b>%d</b>" % h["leech"])
+    lines.append("📈 متوسط الفاصل: <b>%d</b> يوم · إجمالي المراجعات: <b>%d</b>" % (
+        int(round(h["avg_gap"])), h["reps"]))
+    lines.append("")
+    if h["leech"] and h["leech"] * 3 >= max(h["total"], 1):
+        lines.append("💡 عندك بطاقات كتير عالقة — افتح الدرس بتاعها واقرا الشرح تاني بدل التخمين.")
+    elif h["due"]:
+        lines.append("💡 ابدأ بالمستحق النهارده — دقيقتين لكل بطاقة.")
+    else:
+        lines.append("🎉 مفيش حاجة مستحقة النهارده — جرب أسئلة جديدة عشان تزوّد البطاقات.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ طلاب غايبين (للمشرف)
+def absent_students(days=7, limit=10):
+    """طلاب آخر نشاط ليهم من أكتر من كام يوم — (صفوف، عدد الغايبين)."""
+    cut = (today() - dt.timedelta(days=int(days))).isoformat()
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.last_active, s.streak, s.score FROM students s "
+        "WHERE s.last_active IS NOT NULL AND s.last_active <> '' AND s.last_active < ? "
+        "ORDER BY s.last_active ASC LIMIT ?", (cut, int(limit)))
+    total = _scalar("SELECT COUNT(*) FROM students WHERE last_active IS NOT NULL "
+                    "AND last_active <> '' AND last_active < ?", (cut,))
+    return rows, int(total or 0)
+
+
+def absent_text(days=7, limit=10):
+    rows, total = absent_students(days, limit)
+    lines = ["🕳 <b>طلاب غايبين أكتر من %d يوم</b>" % int(days), ""]
+    if not rows:
+        lines.append("مفيش حد غايب — كل الطلاب نشطين ✅")
+        return "\n".join(lines)
+    for r in rows:
+        last = str(r["last_active"] or "")[:10]
+        try:
+            gap = (today() - dt.date.fromisoformat(last)).days
+        except ValueError:
+            gap = 0
+        lines.append("• <b>%s</b> — غايب <b>%d</b> يوم (آخر نشاط %s، سلسلة %d)" % (
+            esc(str(r["name"] or "طالب")), gap, last, int(r["streak"] or 0)))
+    lines.append("")
+    lines.append("إجمالي الغايبين: <b>%d</b>." % total)
+    if total > len(rows):
+        lines.append("<i>(عرضنا أول %d)</i>" % len(rows))
+    lines.append("💡 ابعتلهم رسالة من /nudge أو استخدم /announce.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -7335,6 +7424,25 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_srsstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        srs_health_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_absent(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    days = 7
+    if args and str(args[0]).isdigit():
+        days = max(1, min(int(args[0]), 120))
+    await update.message.reply_text(absent_text(days), reply_markup=owner_kb())
+
+
 async def cmd_reminddays(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -7963,6 +8071,8 @@ def command_handlers():
         CommandHandler("hardqs", cmd_hardqs),
         CommandHandler("lessons", cmd_lessons),
         CommandHandler("reminddays", cmd_reminddays),
+        CommandHandler("srsstats", cmd_srsstats),
+        CommandHandler("absent", cmd_absent),
         CommandHandler("reviewplan", cmd_reviewplan),
         CommandHandler("contentcheck", cmd_contentcheck),
         CommandHandler("card", cmd_card),

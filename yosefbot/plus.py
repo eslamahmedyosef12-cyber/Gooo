@@ -3401,6 +3401,127 @@ def plan_left_text(st=None):
     lines.append("💡 ابدأ بيها — ١٠ دقايق تكفي تقفلها.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ تاريخ درجاتك
+def grade_history(sid, st=None):
+    """درجات مادة بالترتيب مع النسبة والاتجاه."""
+    st = st or load()
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+    out = []
+    for r in rows:
+        try:
+            m = float(r.get("m") or 0)
+            sc = float(r.get("s") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        out.append({"pct": 100.0 * sc / m, "s": sc, "m": m,
+                    "t": str(r.get("t") or ""), "d": str(r.get("d") or "")[:10],
+                    "w": r.get("w") or 1})
+    return out
+
+
+def grade_history_text(sid, st=None):
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid
+    rows = grade_history(sid, st)
+    lines = ["📈 <b>تاريخ درجات %s</b>" % (sec.get("n") or sid), ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة للمادة دي.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade %s 18/20</code>" % sid)
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        arrow = ""
+        if i > 1:
+            diff = r["pct"] - rows[i - 2]["pct"]
+            arrow = " ⬆️" if diff > 1 else (" ⬇️" if diff < -1 else " =")
+        label = (" <i>(%s)</i>" % _clip(r["t"], 22)) if r["t"] else ""
+        lines.append("%d. %s/%s = <b>%d%%</b>%s%s%s" % (
+            i, _fmt_num(r["s"]), _fmt_num(r["m"]), int(round(r["pct"])), arrow,
+            (" · " + r["d"]) if r["d"] else "", label))
+    best = max(rows, key=lambda r: r["pct"])
+    worst = min(rows, key=lambda r: r["pct"])
+    avg = sum(r["pct"] for r in rows) / len(rows)
+    last3 = rows[-3:]
+    avg3 = sum(r["pct"] for r in last3) / len(last3)
+    lines.append("")
+    lines.append("📊 المتوسط: <b>%d%%</b> · آخر ٣ درجات: <b>%d%%</b>" % (
+        int(round(avg)), int(round(avg3))))
+    lines.append("🥇 أفضل: <b>%d%%</b> · 🥉 أضعف: <b>%d%%</b>" % (
+        int(round(best["pct"])), int(round(worst["pct"]))))
+    if len(rows) >= 2:
+        trend = rows[-1]["pct"] - rows[0]["pct"]
+        if trend > 5:
+            lines.append("💪 في تحسن واضح (+%d نقطة من أول درجة)." % int(round(trend)))
+        elif trend < -5:
+            lines.append("⚠️ نازل %d نقطة من أول درجة — راجع اللي اتغير." % int(round(-trend)))
+        else:
+            lines.append("👌 مستواك ثابت — درجة أحسن في الجاي تفرق.")
+    return "\n".join(lines)
+
+
+def _fmt_num(x):
+    try:
+        x = float(x)
+    except (TypeError, ValueError):
+        return str(x)
+    return str(int(x)) if x == int(x) else ("%.1f" % x)
+
+
+# ------------------------------------------------------------------ أنواع الامتحانات
+def grade_types(st=None):
+    """متوسط كل نوع امتحان (من اسم الدرجة) لكل مادة."""
+    st = st or load()
+    out = {}
+    for sid, rows in (st.get("grades") or {}).items():
+        for r in rows or []:
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            t = (str(r.get("t") or "").strip() or "بدون اسم")
+            out.setdefault(sid, {}).setdefault(t, []).append(100.0 * sc / m)
+    return out
+
+
+def grade_types_text(st=None):
+    st = st or load()
+    data = grade_types(st)
+    lines = ["🗂 <b>درجاتك حسب نوع الامتحان</b>", ""]
+    if not data:
+        lines.append("مفيش درجات مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل درجة باسمها: <code>/grade fiqh 18/20 شهري</code>")
+        return "\n".join(lines)
+    overall = {}
+    for sid, types in data.items():
+        sec = section(sid) or {}
+        parts = []
+        for t, vals in types.items():
+            avg = sum(vals) / len(vals)
+            overall.setdefault(t, []).append(avg)
+            parts.append("%s: <b>%d%%</b>" % (_clip(t, 20), int(round(avg))))
+        lines.append("• <b>%s</b> — %s" % (sec.get("n") or sid, " · ".join(parts)))
+    lines.append("")
+    lines.append("<b>المتوسط لكل نوع:</b>")
+    ranked = sorted(((sum(v) / len(v), t) for t, v in overall.items()))
+    for avg, t in ranked:
+        lines.append("• %s — <b>%d%%</b>" % (_clip(t, 24), int(round(avg))))
+    if len(ranked) >= 2 and ranked[-1][0] - ranked[0][0] > 5:
+        lines.append("")
+        lines.append("⚠️ أضعف نوع عندك: <b>%s</b> (%d%%) — ركّز عليه في المراجعة." % (
+            _clip(ranked[0][1], 24), int(round(ranked[0][0]))))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -5529,6 +5650,17 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/gradehistory", "/تاريخ_درجاتي"):
+        if not args:
+            return ("اكتب اسم المادة: <code>/gradehistory fiqh</code>\n"
+                    "المواد: /board", None, None)
+        return (grade_history_text(args[0].strip(), st),
+                {"inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "p:grades"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradetypes", "/أنواع_امتحاناتي"):
+        return (grade_types_text(st),
+                {"inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "p:grades"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/whatif":
         if len(args) >= 2:
             return (whatif_text(args[0], args[1], st),
