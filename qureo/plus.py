@@ -2909,6 +2909,34 @@ def assignment_reminders():
     return out
 
 
+def pending_assignments(uid):
+    """عدد الواجبات اللي لسه فيها شغل للطالب."""
+    n = 0
+    for a in list_assignments():
+        done, total = assignment_progress(uid, a)
+        if total and done < total:
+            n += 1
+    return n
+
+
+def assignment_summary_line():
+    """سطر مختصر عن الواجبات لتقرير المشرف."""
+    rows = list_assignments()
+    if not rows:
+        return ""
+    students = _all("SELECT user_id FROM students")
+    total_students = len(students)
+    finished = 0
+    for a in rows:
+        for srow in students:
+            done, total = assignment_progress(int(srow["user_id"]), a)
+            if total and done >= total:
+                finished += 1
+    possible = len(rows) * total_students
+    return "📋 واجبات شغالة: <b>%d</b> — اتسلم <b>%d</b> من %d استحقاق." % (
+        len(rows), finished, possible)
+
+
 def assignment_detail_text(aid):
     """تفاصيل واجب واحد: كل طالب وعمل كام من كام."""
     rows = [r for r in list_assignments(active_only=False) if int(r["id"]) == int(aid)]
@@ -5866,6 +5894,7 @@ def _home_rows_build(uid=0) -> list:
     uid = int(uid or 0)
     known = uid > 0 and registered(uid)
     due = srs_count(uid) if known else 0
+    _pend = pending_assignments(uid) if known else 0
     fr = freeze_row(uid) if known else {"freezes": 0}
     srs_label = f"🃏 بطاقات المراجعة ({due})" if due else "🃏 بطاقات المراجعة"
     day_label = daily_status(uid) if known else "🎯 تحدي اليوم"
@@ -5898,6 +5927,9 @@ def _home_rows_build(uid=0) -> list:
          InlineKeyboardButton("🏆 تحدي الفصل", callback_data="px:classgoal")],
         [InlineKeyboardButton("🎯 تحديد مستواي", callback_data="px:place"),
          InlineKeyboardButton("📅 تقرير الشهر", callback_data="px:month")],
+        [InlineKeyboardButton(
+            ("📝 واجباتي (%d)" % _pend) if _pend else "📝 واجباتي",
+            callback_data="px:homework")],
         [InlineKeyboardButton("📮 اقتراح للمشرف", callback_data="px:feedback")],
         [InlineKeyboardButton("⚔️ تحدي صديق", callback_data="px:duelnew"),
          InlineKeyboardButton("📚 فهرس المستويات", callback_data="px:levels")],
@@ -6128,6 +6160,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             text, kb = month_text(u.id), _home_kb()
         elif key == "px:feedback":
             text, kb = feedback_text(u.id), _home_kb()
+        elif key == "px:homework":
+            text, kb = homework_text(u.id), _home_kb()
         elif key == "px:assigns":
             if not is_owner(u.id):
                 text, kb = "الأمر ده للمشرف فقط.", _home_kb()
@@ -7238,9 +7272,13 @@ def schedule(app) -> None:
                 continue
             await _sleep(0.05)
         note_event(0, "weekly_report", str(sent))
+        summary = assignment_summary_line()
         for owner in OWNER_IDS:
             try:
-                await ctx.bot.send_message(owner, f"📈 تقرير الأسبوع اتبعت لـ {sent} طالب.")
+                msg = f"📈 تقرير الأسبوع اتبعت لـ {sent} طالب."
+                if summary:
+                    msg += "\n" + summary
+                await ctx.bot.send_message(owner, msg)
             except TelegramError:
                 continue
             try:

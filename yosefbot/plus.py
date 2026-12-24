@@ -1810,6 +1810,8 @@ def focus_log_text(st=None):
     lines.extend("<code>%s</code>" % r for r in rows)
     if not sessions:
         lines.append("\nلسه مفيش جلسات — جرّب «⏱ تركيز» ٢٥ دقيقة.")
+    else:
+        lines.append("\nدقايقك لكل مادة: /focustats")
     return "\n".join(lines)
 
 
@@ -2831,6 +2833,66 @@ def sessions_text(st=None):
 
 
 
+
+
+# ------------------------------------------------------------------ تركيز على مادة
+def focus_start_subject(sid, minutes=25, st=None):
+    """بدء جلسة تركيز مربوطة بمادة عشان الدقايق تتحسب لكل مادة."""
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid, None
+    f = focus_start(minutes, sid=sid, title=sec.get("n") or sid)
+    return True, ("⏱ جلسة <b>%d دقيقة</b> على <b>%s</b> بدأت.\n"
+                  "اقفل كل حاجة تانية وابدأ — هقولك لما تخلص." % (
+                      int(f.get("minutes") or 0), sec.get("n") or sid)), f
+
+
+def minutes_by_subject(st=None, days=30):
+    """دقايق التركيز لكل مادة من سجل الجلسات — {sid: دقايق}."""
+    st = st or load()
+    start = (now_local().date() - dt.timedelta(days=days - 1)).isoformat()
+    out = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")[:10]
+        if ts and ts < start:
+            continue
+        sid = str(r.get("sid") or "")
+        if not sid:
+            continue
+        out[sid] = out.get(sid, 0) + int(r.get("min") or 0)
+    return out
+
+
+def focustats_text(days=30, st=None):
+    st = st or load()
+    by_sub = minutes_by_subject(st, days)
+    total = sum(by_sub.values())
+    lines = ["⏱ <b>دقايق التركيز لكل مادة</b> — آخر %d يوم" % days, ""]
+    if not total:
+        lines.append("لسه مفيش جلسات مربوطة بمادة.")
+        lines.append("ابدأ واحدة: <code>/focus fiqh 25</code>")
+        return "\n".join(lines)
+    rows = sorted(by_sub.items(), key=lambda kv: -kv[1])
+    for sid, mins in rows:
+        name = (section(sid) or {}).get("n") or sid
+        pct = int(round(100.0 * mins / total))
+        bars = "█" * max(1, int(round(pct / 10.0)))
+        lines.append("• <b>%s</b> — %d دقيقة (%d%%) %s" % (name, mins, pct, bars))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة على %d مادة." % (total, len(rows)))
+    top_sid, top_min = rows[0]
+    lines.append("أكتر مادة ركزت فيها: <b>%s</b> (%d دقيقة)." % (
+        (section(top_sid) or {}).get("n") or top_sid, top_min))
+    neglected = [r["k"] for r in subject_progress(st)
+                 if r["total"] and r["k"] not in by_sub]
+    if neglected:
+        lines.append("")
+        lines.append("مواد مفيهاش تركيز مسجل: %s" % "، ".join(
+            (section(k) or {}).get("n") or k for k in neglected[:4]))
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ نتيجة الامتحان وخطة التعويض
 def exam_results(sid=None, st=None):
@@ -4408,9 +4470,23 @@ def handle_command(text, sections=None):
         return stats_text(st), None, None
     if cmd == "/focus":
         if args:
-            ok, msg = focus_start_custom(args[0])
+            first = args[0].strip()
+            if section(first):
+                minutes = 25
+                if len(args) > 1:
+                    try:
+                        minutes = int(args[1])
+                    except ValueError:
+                        minutes = 25
+                ok, msg, _f = focus_start_subject(first, minutes, st)
+                return (msg, focus_kb(), None)
+            ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/focustats", "/تركيزي_لكل_مادة"):
+        return (focustats_text(30, st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/remind":
         if args and args[0].lower() == "add":
             if len(args) < 3:
