@@ -4460,6 +4460,109 @@ def item_history_text(sid, st=None):
         lines.append("فيهم مراجعة: <b>%d</b> من <b>%d</b>." % (reviewed, len(done)))
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ راحة بعد الجلسة
+def break_tip(minutes=0, st=None):
+    """نصيحة راحة على قد طول الجلسة والوقت من اليوم."""
+    st = st or load()
+    hour = now_local().hour
+    if minutes >= 90:
+        head = "جلسة طويلة (%d دقيقة) — خد راحة ١٠-١٥ دقيقة." % int(minutes)
+        body = "قوم امشي شوية أو اشرب مية، وارجع بذهن صاحي."
+    elif minutes >= 45:
+        head = "جلسة كويسة (%d دقيقة) — خد راحة ٥ دقايق." % int(minutes)
+        body = "ابعد عن الشاشة شوية، وارجع للملف اللي بعده."
+    elif minutes >= 20:
+        head = "خلصت %d دقيقة — راحة قصيرة دقيقتين تكفي." % int(minutes)
+        body = "متفتحش حاجة تاخد وقت — بس اسند ظهرك وارجع."
+    else:
+        head = "جلسة قصيرة (%d دقيقة) — تقدر تكمل على طول." % int(minutes)
+        body = "لو حاسس بتعب، خد دقيقة وبعدين كمّل."
+    if hour >= 23 or hour < 5:
+        body += " الوقت متأخر — النوم أهم من مذاكرة متعبة."
+    return head + "\n" + body
+
+
+def break_text(st=None):
+    st = load() if st is None else st
+    lines = ["☕ <b>الراحة</b>", ""]
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    last_min = int(log[-1].get("min") or 0) if log else 0
+    if last_min:
+        lines.append("آخر جلسة ليك: <b>%d</b> دقيقة." % last_min)
+        lines.append("")
+        lines.append(break_tip(last_min, st))
+    else:
+        lines.append("لسه مفيش جلسات مسجلة.")
+        lines.append("")
+        lines.append("💡 جلسة ٢٥ دقيقة وبعدها راحة ٥ دقايق — أحسن من ساعة ورا بعض.")
+    today_min = int((st.get("minutes_by_day") or {}).get(today()) or 0)
+    if today_min >= 120:
+        lines.append("")
+        lines.append("⚠️ النهارده <b>%d</b> دقيقة تركيز — جسمك محتاج راحة أطول." % today_min)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ساعاتك على اليوم
+BUCKETS = [("🌅 الصبح", 5, 12), ("☀️ الضهر", 12, 16), ("🌇 العصر", 16, 20),
+           ("🌙 بالليل", 20, 24), ("🌃 بعد نص الليل", 0, 5)]
+
+
+def hours_plan(st=None):
+    """توزيع دقايق التركيز على فترات اليوم من سجل الجلسات."""
+    st = load() if st is None else st
+    out = {label: 0 for label, _a, _b in BUCKETS}
+    counted = 0
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        if len(ts) < 13:
+            continue
+        try:
+            hour = int(ts[11:13])
+        except ValueError:
+            continue
+        mins = int(r.get("min") or 0)
+        if mins <= 0:
+            continue
+        counted += mins
+        for label, a, b in BUCKETS:
+            if a <= hour < b:
+                out[label] += mins
+                break
+    return out, counted
+
+
+def hoursplan_text(st=None):
+    st = load() if st is None else st
+    dist, total = hours_plan(st)
+    lines = ["🕐 <b>ساعاتك على اليوم</b>", ""]
+    if not total:
+        lines.append("لسه مفيش جلسات مسجلة — /focus 25 وابدأ.")
+        return "\n".join(lines)
+    top = max(dist, key=lambda k: dist[k])
+    for label, _a, _b in BUCKETS:
+        mins = dist[label]
+        if not mins:
+            lines.append("%s — —" % label)
+            continue
+        pct = int(round(100.0 * mins / total))
+        filled = int(round(10.0 * mins / max(dist.values() or [1])))
+        lines.append("%s — <b>%d</b> دقيقة (%d%%) %s" % (
+            label, mins, pct, "█" * max(1, filled)))
+    lines.append("")
+    lines.append("أكتر وقت بتركز فيه: <b>%s</b> (%d%%)" % (
+        top, int(round(100.0 * dist[top] / total))))
+    if dist[top] >= total * 0.6:
+        lines.append("💡 معظم شغلك في فترة واحدة — جرّب توزّع شوية على فترة تانية.")
+    else:
+        lines.append("👌 توزيعك متوازن على اليوم.")
+    late = dist["🌙 بالليل"] + dist["🌃 بعد نص الليل"]
+    if late and late >= total * 0.5:
+        lines.append("⚠️ نص تركيزك بالليل — النوم المنتظم بيفرق في الحفظ.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6607,6 +6710,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/break", "/راحة"):
+        return (break_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hoursplan", "/ساعاتي_على_اليوم"):
+        return (hoursplan_text(st), {"inline_keyboard": [[
+            {"text": "📊 آخر ٧ أيام", "callback_data": "p:weekstats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/settings", "/تنبيهاتي"):
         return settings_text(st), settings_kb(st), None
     if cmd in ("/itemhistory", "/تاريخ_ملفاتي"):

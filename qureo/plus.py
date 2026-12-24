@@ -4045,6 +4045,79 @@ def top_mocks_text(uid=0):
             lines.append("لسه معملتش محاكاة — /mock")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ أطول سلسلة إجابات صح
+def best_run(uid):
+    """أطول سلسلة إجابات صح متتالية + عدد الإجابات الكلي."""
+    rows = _all("SELECT correct FROM attempts WHERE user_id=? ORDER BY id", (int(uid),))
+    best = cur = 0
+    for r in rows:
+        if int(r["correct"] or 0):
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 0
+    return best, len(rows), cur
+
+
+def bestrun_text(uid):
+    best, total, current = best_run(uid)
+    lines = ["🎯 <b>أطول سلسلة إجابات صح</b>", ""]
+    if not total:
+        lines.append("لسه ما جاوبتش أي سؤال — ابدأ من تحدي اليوم.")
+        return "\n".join(lines)
+    lines.append("🏆 أطول سلسلة صح متتالية: <b>%d</b> سؤال" % best)
+    if current:
+        lines.append("🔥 سلسلتك الحالية: <b>%d</b> صح ورا بعض" % current)
+    else:
+        lines.append("سلسلتك الحالية اتقطعت — سؤال صح يبدأ واحدة جديدة.")
+    lines.append("📝 إجمالي إجاباتك: <b>%d</b>" % total)
+    lines.append("")
+    if current and best and current >= best:
+        lines.append("👑 إنت في أحسن سلسلة ليك دلوقتي — كمّل!")
+    elif best:
+        lines.append("💡 فاضل <b>%d</b> صح متتاليين تكسر رقمك." % (best - current + 1))
+    lines.append("💡 السلسلة بتتحسب على أي سؤال: تحدي، مراجعة، أو امتحان.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مستويات بتلخبط الطلاب
+def confusion_levels(limit=6):
+    """أكتر المستويات اللي الطلاب بيكتبوا عليها ملاحظات — (صفوف، إجمالي الملاحظات)."""
+    rows = _all("SELECT level, COUNT(*) n, COUNT(DISTINCT user_id) u FROM px_notes "
+                "GROUP BY level ORDER BY n DESC, u DESC LIMIT ?", (int(limit),))
+    total = _scalar("SELECT COUNT(*) FROM px_notes")
+    return rows, int(total or 0)
+
+
+def confusion_text(limit=6):
+    rows, total = confusion_levels(limit)
+    lines = ["🧩 <b>مستويات بتلخبط الطلاب</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش ملاحظات من الطلاب.")
+        lines.append("")
+        lines.append("💡 الملاحظات على المستويات بتوريك الدروس اللي محتاجة شرح زيادة.")
+        return "\n".join(lines)
+    lines.append("<i>مرتبة بعدد الملاحظات اللي الطلاب كتبوها:</i>")
+    lines.append("")
+    for i, r in enumerate(rows, 1):
+        lv = int(r["level"] or 0)
+        try:
+            title = C.level_brief(lv).get("title", "")
+        except Exception:  # noqa: BLE001
+            title = ""
+        lines.append("%d. م%d — <b>%d</b> ملاحظة من <b>%d</b> طالب" % (
+            i, lv, int(r["n"] or 0), int(r["u"] or 0)))
+        if title:
+            lines.append("   <i>%s</i>" % esc(clip(title, 44)))
+        sample = _one("SELECT body FROM px_notes WHERE level=? ORDER BY id DESC LIMIT 1", (lv,)) or {}
+        if sample.get("body"):
+            lines.append("   💬 %s" % esc(clip(str(sample["body"]), 70)))
+    lines.append("")
+    lines.append("إجمالي الملاحظات: <b>%d</b>." % total)
+    lines.append("💡 لو مستوى معين متكرر، جرّب تبسّط الشرح فيه أو تعمل مراجعة جماعية.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -8402,6 +8475,21 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_bestrun(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        bestrun_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_confusion(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(confusion_text(), reply_markup=owner_kb())
+
+
 async def cmd_mockhistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9226,6 +9314,8 @@ def command_handlers():
         CommandHandler("progressdetail", cmd_progressdetail),
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
+        CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("confusion", cmd_confusion),
         CommandHandler("topmock", cmd_topmock),
         CommandHandler("levelgoal", cmd_levelgoal),
         CommandHandler("duelrecord", cmd_duelrecord),
