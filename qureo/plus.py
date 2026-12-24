@@ -8734,6 +8734,24 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_studentweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    days = 7
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).isdigit():
+        days = max(1, min(60, int(args[0])))
+    await update.message.reply_text(student_week_text(days), reply_markup=owner_kb())
+
+
+async def cmd_classstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_streak_text(), reply_markup=_home_kb())
+
+
 async def cmd_topmissed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9677,6 +9695,111 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ أسبوع الطلاب وسلسلة الفصل
+def student_week(days=7):
+    """نشاط كل طالب في آخر N يوم: دروس، أسئلة، دقة، XP، آخر ظهور."""
+    days = max(1, int(days))
+    d0, _d1 = day_bounds(today() - dt.timedelta(days=days - 1))
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.last_active, "
+        "(SELECT COUNT(*) FROM lesson_progress p WHERE p.user_id=s.user_id AND p.seen_at>=?) AS lessons, "
+        "(SELECT COUNT(*) FROM quiz_answers q WHERE q.user_id=s.user_id) AS answers, "
+        "(SELECT COALESCE(SUM(q.correct),0) FROM quiz_answers q WHERE q.user_id=s.user_id) AS correct "
+        "FROM students s ORDER BY lessons DESC, s.user_id", (d0,))
+    xp = {}
+    for r in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND ts>=?", (d0,)):
+        uid = int(r["user_id"])
+        try:
+            xp[uid] = xp.get(uid, 0) + int(str(r.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    out = []
+    for r in rows:
+        uid = int(r["user_id"])
+        a = int(r["answers"] or 0)
+        c = int(r["correct"] or 0)
+        out.append({"uid": uid, "name": str(r["name"] or "طالب"),
+                    "lessons": int(r["lessons"] or 0), "xp": xp.get(uid, 0),
+                    "acc": (100.0 * c / a) if a else None,
+                    "last": str(r["last_active"] or "")[:10]})
+    return out
+
+
+def student_week_text(days=7):
+    rows = student_week(days)
+    head = "<b>أسبوع الطلاب</b> — آخر %d يوم" % int(days)
+    if not rows:
+        return head + "\n\nمفيش طلاب مسجلين."
+    active = [r for r in rows if r["lessons"] or r["xp"]]
+    idle = [r for r in rows if not (r["lessons"] or r["xp"])]
+    lines = [head, "", "نشطوا: <b>%d</b> من <b>%d</b>" % (len(active), len(rows))]
+    if active:
+        lines.append("")
+        for r in active[:10]:
+            bits = ["%d درس" % r["lessons"]]
+            if r["xp"]:
+                bits.append("%d XP" % r["xp"])
+            if r["acc"] is not None:
+                bits.append("دقة %d%%" % int(round(r["acc"])))
+            lines.append("• %s — %s" % (esc(r["name"]), " · ".join(bits)))
+    if idle:
+        lines.append("")
+        names = "، ".join(esc(r["name"]) for r in idle[:8])
+        extra = "" if len(idle) <= 8 else " و%d غيرهم" % (len(idle) - 8)
+        lines.append("<b>ما اشتغلوش خالص (%d):</b> %s%s" % (len(idle), names, extra))
+    return "\n".join(lines)
+
+
+def class_streak():
+    """سلسلة أيام الفصل: كل يوم فيه نشاط لأي طالب."""
+    rows = _all("SELECT DISTINCT ts FROM px_events ORDER BY ts DESC LIMIT 4000")
+    days = set()
+    tz = now().tzinfo or dt.timezone.utc
+    for r in rows:
+        day = _local_day_of(str(r.get("ts") or ""))
+        if day:
+            days.add(day)
+    if not days:
+        return {"streak": 0, "best": 0, "days": 0, "today": False}
+    today_d = today()
+    cur = 0
+    probe = today_d
+    if probe not in days:
+        probe = today_d - dt.timedelta(days=1)
+    while probe in days:
+        cur += 1
+        probe = probe - dt.timedelta(days=1)
+    best = run = 0
+    prev = None
+    for d in sorted(days):
+        if prev is not None and (d - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = d
+    return {"streak": cur, "best": max(best, cur), "days": len(days),
+            "today": today_d in days}
+
+
+def class_streak_text():
+    s = class_streak()
+    head = "<b>سلسلة الفصل</b>"
+    if not s["days"]:
+        return head + "\n\nمفيش نشاط مسجل لسه — أول واحد يذاكر يبدأ السلسلة!"
+    lines = [head, ""]
+    lines.append("🔥 الفصل نشط <b>%d</b> يوم ورا بعض" % s["streak"])
+    lines.append("🏆 أطول سلسلة: <b>%d</b> يوم" % s["best"])
+    lines.append("📅 إجمالي الأيام النشطة: <b>%d</b>" % s["days"])
+    lines.append("")
+    if s["today"]:
+        lines.append("✅ النهارده فيه نشاط — السلسلة شغالة.")
+    else:
+        lines.append("⚠️ النهارده لسه مفيش نشاط — أول درس بيحافظ على السلسلة: <code>/daily</code>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أسئلة الفصل الصعبة وجاهزية المستوى
 def top_missed_questions(limit=6):
     """أكتر أسئلة الفصل اللي الطلاب بيغلطوا فيها (مش مستوى كامل — السؤال نفسه)."""
@@ -10435,6 +10558,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("studentweek", cmd_studentweek),
+        CommandHandler("classstreak", cmd_classstreak),
         CommandHandler("topmissed", cmd_topmissed),
         CommandHandler("levelready", cmd_levelready),
         CommandHandler("qotdstreak", cmd_qotdstreak),
@@ -10730,7 +10855,8 @@ def help_lines() -> str:
         "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"        "/mockdiff آخر محاكاة مقابل اللي قبلها\n"
         "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"        "/qotdstreak سلسلة سؤال اليوم\n"
         "/hardtopics أصعب الأسئلة عليك\n"        "/levelready جاهزيتك لشهادة كل مستوى\n"
-        "/topmissed (للمشرف) أصعب أسئلة الفصل\n"
+        "/topmissed (للمشرف) أصعب أسئلة الفصل\n"        "/classstreak سلسلة نشاط الفصل\n"
+        "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

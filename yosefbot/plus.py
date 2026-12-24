@@ -4682,6 +4682,7 @@ HELP_GROUPS = [
     ("📅 المذاكرة اليومية", [
         ("/plan", "خطة النهارده"), ("/plantime", "خطة النهارده بالوقت"),
         ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
+        ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
     ]),
     ("📚 الملفات والمواد", [
@@ -4692,6 +4693,7 @@ HELP_GROUPS = [
     ("🧮 الدرجات والامتحانات", [
         ("/grade", "تسجيل درجة"), ("/grades", "درجاتي"), ("/gradetypes", "حسب نوع الامتحان"),
         ("/gradehistory", "تاريخ درجات مادة"), ("/gpa", "المعدل"),
+        ("/graderecent", "آخر درجاتك"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
@@ -4799,6 +4801,98 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ آخر الدرجات وإعادة جدولة الخطة
+def grade_recent(limit=7, st=None):
+    """آخر N درجة في كل المواد — الأحدث الأول."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        sec = section(sid) or {}
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                        "t": str(r.get("t") or ""), "d": str(r.get("d") or ""),
+                        "pct": 100.0 * sc / m, "s": sc, "m": m})
+    out.sort(key=lambda r: (r["d"], r["pct"]), reverse=True)
+    return out[:int(limit)]
+
+
+def grade_recent_text(limit=7, st=None):
+    rows = grade_recent(limit, st)
+    lines = ["🧮 <b>آخر درجاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة.")
+        lines.append("")
+        lines.append("سجّل أول درجة: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        name = ("%s — %s" % (_esc(r["name"]), _esc(r["t"]))) if r["t"] else _esc(r["name"])
+        lines.append("• %s: <b>%d%%</b> (%g/%g) <i>%s</i>"
+                     % (name, int(round(r["pct"])), r["s"], r["m"], r["d"]))
+    avg = sum(r["pct"] for r in rows) / float(len(rows))
+    best = max(rows, key=lambda r: r["pct"])
+    worst = min(rows, key=lambda r: r["pct"])
+    lines.append("")
+    lines.append("المتوسط: <b>%d%%</b> · أعلى: %s (%d%%) · أقل: %s (%d%%)"
+                 % (int(round(avg)), _esc(best["name"]), int(round(best["pct"])),
+                    _esc(worst["name"]), int(round(worst["pct"]))))
+    if worst["pct"] < 60:
+        lines.append("")
+        lines.append("💡 %s محتاجة شغل: <code>/target %s %d</code>"
+                     % (_esc(worst["name"]), worst["sid"], int(min(95, worst["pct"] + 15))))
+    return "\n".join(lines)
+
+
+def plan_fix(st=None):
+    """يعيد جدولة الملفات اللي قاعدة في الخطة من ٥ أيام أو أكتر — ترجعها النهارده."""
+    st = st or load()
+    assigned = assign_plan_days(st)
+    cutoff = (dt.date.fromisoformat(today()) - dt.timedelta(days=5)).isoformat()
+    moved = []
+    for sid, idx, item in all_items():
+        k = key(sid, item.get("t"))
+        rec = st["items"].get(k) or {}
+        if rec.get("done"):
+            continue
+        day = str(assigned.get(k) or "")
+        if day and day < cutoff:
+            assigned[k] = today()
+            moved.append({"sid": sid, "title": item.get("t") or "ملف", "was": day})
+    if moved:
+        st["plan_assigned"] = assigned
+        save(st)
+    return moved
+
+
+def plan_fix_text(st=None):
+    st = st or load()
+    moved = plan_fix(st)
+    lines = ["🔄 <b>إعادة جدولة الخطة</b>", ""]
+    if not moved:
+        lines.append("مفيش ملفات قاعدة في الخطة من ٥ أيام — الخطة نضيفة ✅")
+        lines.append("")
+        lines.append("شوف خطة النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("رجّعت <b>%d</b> ملف للنهارده:" % len(moved))
+    for m in moved[:8]:
+        sec = section(m["sid"]) or {}
+        lines.append("• %s — %s <i>(كانت من %s)</i>"
+                     % (_esc(sec.get("n") or m["sid"]), _esc(_clip(m["title"], 40)), m["was"]))
+    if len(moved) > 8:
+        lines.append("• ... و%d غيرهم" % (len(moved) - 8))
+    lines.append("")
+    lines.append("ابدأ بأول واحد: <code>/plan</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ جلساتي وأهداف الدرجات
@@ -7584,6 +7678,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/graderecent", "/آخر_درجاتي"):
+        return (grade_recent_text(7, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planfix", "/رتّب_خطتي"):
+        return (plan_fix_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessionstats", "/جلساتي"):
         days = 30
