@@ -2727,6 +2727,126 @@ def owner_kb():
 
 
 
+
+# ------------------------------------------------------------------ ترتيب الدقة والتحسن
+def _attempt_window(days, offset=0):
+    """نطاق N يوم بتوقيت UTC ينتهي عند (النهارده - offset)."""
+    end_day = today() - dt.timedelta(days=offset)
+    start_day = end_day - dt.timedelta(days=days - 1)
+    a, _ = day_bounds(start_day)
+    _, b = day_bounds(end_day)
+    return a, b
+
+
+def _attempt_stats(rng):
+    out = {}
+    for r in _all(
+            "SELECT user_id, COUNT(*) n, COALESCE(SUM(correct),0) c FROM attempts "
+            "WHERE created>=? AND created<? GROUP BY user_id", rng):
+        uid = int(r["user_id"] or 0)
+        n = int(r["n"] or 0)
+        if uid <= 0 or n <= 0:
+            continue
+        out[uid] = (n, int(r["c"] or 0))
+    return out
+
+
+def accuracy_board(days=7, min_answers=10, limit=5):
+    """(أعلى دقة, أكتر تحسن) في آخر N يوم."""
+    cur = _attempt_stats(_attempt_window(days))
+    prev = _attempt_stats(_attempt_window(days, days))
+    board = []
+    for uid, (n, c) in cur.items():
+        if n < min_answers:
+            continue
+        acc = 100.0 * c / n
+        prev_acc = None
+        if uid in prev and prev[uid][0] >= min_answers:
+            prev_acc = 100.0 * prev[uid][1] / prev[uid][0]
+        board.append({"uid": uid, "acc": acc, "n": n, "prev": prev_acc,
+                      "diff": (acc - prev_acc) if prev_acc is not None else None})
+    board.sort(key=lambda r: (-r["acc"], r["uid"]))
+    improved = [b for b in board if b["diff"] is not None and b["diff"] > 0]
+    improved.sort(key=lambda r: (-r["diff"], r["uid"]))
+    return board[:limit], improved[:3]
+
+
+def _name_of(uid):
+    row = _one("SELECT name FROM registrations WHERE user_id=?", (int(uid),))
+    return (row["name"] if row and row["name"] else "طالب")
+
+
+def accuracy_board_text(uid=0, days=7, min_answers=10):
+    top, improved = accuracy_board(days, min_answers)
+    lines = ["🏆 <b>ترتيب الدقة</b> — آخر %d يوم" % days, ""]
+    if not top:
+        lines.append("مفيش حد جاوب %d سؤال على الأقل في الفترة دي." % min_answers)
+        lines.append("حلّ شوية أسئلة وهتلاقي اسمك هنا.")
+        return "\n".join(lines)
+    for i, r in enumerate(top, 1):
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        lines.append("%s <b>%s</b> — %d%% (%d سؤال)" % (
+            medal, esc(_name_of(r["uid"])), int(round(r["acc"])), r["n"]))
+    if improved:
+        lines.append("")
+        lines.append("<b>أكتر واحد اتحسن:</b>")
+        for r in improved:
+            lines.append("• %s +%d نقطة (%d%% ← %d%%)" % (
+                esc(_name_of(r["uid"])), int(round(r["diff"])),
+                int(round(r["prev"])), int(round(r["acc"]))))
+    if uid:
+        mine = None
+        for r in top:
+            if r["uid"] == int(uid):
+                mine = r
+                break
+        lines.append("")
+        if mine:
+            lines.append("👤 دقتك: <b>%d%%</b> — إنت في القايمة." % int(round(mine["acc"])))
+        else:
+            cur = _attempt_stats(_attempt_window(days)).get(int(uid))
+            if cur and cur[0]:
+                lines.append("👤 دقتك: <b>%d%%</b> من %d سؤال — محتاج %d سؤال عشان تدخل الترتيب." % (
+                    int(round(100.0 * cur[1] / cur[0])), cur[0], min_answers))
+            else:
+                lines.append("👤 لسه مفيش إجابات منك الفترة دي.")
+    return "\n".join(lines)
+
+
+def my_accuracy_text(uid, days=7, min_answers=5):
+    """دقتك الأسبوع ده مقابل اللي فات + أفضل مستوياتك وأضعفها."""
+    cur_n, cur_c = _attempt_stats(_attempt_window(days)).get(int(uid), (0, 0))
+    prev_n, prev_c = _attempt_stats(_attempt_window(days, days)).get(int(uid), (0, 0))
+    lines = ["📊 <b>دقتك</b> — آخر %d يوم" % days, ""]
+    if not cur_n:
+        lines.append("مفيش إجابات مسجلة الأسبوع ده.")
+        lines.append("ابدأ من تحدي اليوم أو أي مستوى.")
+        return "\n".join(lines)
+    cur = 100.0 * cur_c / cur_n
+    lines.append("الأسئلة: <b>%d</b> · صح: <b>%d</b> · دقة: <b>%d%%</b>" % (
+        cur_n, cur_c, int(round(cur))))
+    if prev_n:
+        prev = 100.0 * prev_c / prev_n
+        diff = cur - prev
+        arrow = "⬆️" if diff > 0 else ("⬇️" if diff < 0 else "➡️")
+        lines.append("الأسبوع اللي فات: %d%% — %s %+d نقطة" % (int(round(prev)), arrow, int(round(diff))))
+    _wa, _wb = _attempt_window(days)
+    rows = _all(
+        "SELECT level, COUNT(*) n, COALESCE(SUM(correct),0) c FROM attempts "
+        "WHERE user_id=? AND created>=? AND created<? GROUP BY level ORDER BY level",
+        (int(uid), _wa, _wb))
+    rated = [(int(r["level"]), int(r["n"]), 100.0 * int(r["c"] or 0) / int(r["n"]))
+             for r in rows if int(r["n"] or 0) >= 3]
+    if rated:
+        best = max(rated, key=lambda x: x[2])
+        worst = min(rated, key=lambda x: x[2])
+        lines.append("")
+        lines.append("أقوى مستوى: <b>م%d</b> (%d%%)" % (best[0], int(round(best[2]))))
+        if worst[0] != best[0]:
+            lines.append("أضعف مستوى: <b>م%d</b> (%d%%) — ابدأ بيه." % (
+                worst[0], int(round(worst[2]))))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ واجبات المشرف
 ASSIGN_DDL = """CREATE TABLE IF NOT EXISTS px_assignments(
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -6786,6 +6906,20 @@ async def cmd_owner(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(owner_panel(), reply_markup=owner_kb())
 
 
+async def cmd_topacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        accuracy_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_myacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_accuracy_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_homework(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -7357,6 +7491,8 @@ def command_handlers():
         CommandHandler("nudge", cmd_nudge),
         CommandHandler("errors", cmd_errors),
         CommandHandler("homework", cmd_homework),
+        CommandHandler("topacc", cmd_topacc),
+        CommandHandler("myacc", cmd_myacc),
         CommandHandler("assign", cmd_assign),
         CommandHandler("quality", cmd_quality),
         CommandHandler("q", cmd_question),

@@ -2846,6 +2846,101 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
+def projected_grades(st=None):
+    """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
+    st = st or load()
+    out = []
+    for sid in (st.get("grades") or {}):
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        if not rows:
+            continue
+        pcts = [100.0 * float(r["s"]) / float(r["m"]) for r in rows]
+        avg = sum(pcts) / len(pcts)
+        weighted = [r for r in rows if float(r.get("w") or 0) > 0]
+        if weighted and len(weighted) == len(rows):
+            used = min(100.0, sum(float(r["w"]) for r in weighted))
+            have = sum(100.0 * float(r["s"]) / float(r["m"]) * float(r["w"]) / 100.0
+                       for r in weighted)
+            projected = have + avg * (100.0 - used) / 100.0
+        else:
+            used = 0.0
+            have = avg
+            projected = avg
+        out.append({"sid": sid, "n": (section(sid) or {}).get("n") or sid,
+                    "avg": avg, "have": have, "used": used, "projected": projected})
+    out.sort(key=lambda r: -r["projected"])
+    return out
+
+
+def projection_text(st=None):
+    st = st or load()
+    rows = projected_grades(st)
+    lines = ["🔮 <b>متوقع مجموعك</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة لسه — سجّل درجة: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        extra = ""
+        if r["used"]:
+            extra = " · اتقفل %d%% بالوزن" % int(round(r["used"]))
+        lines.append("• <b>%s</b>: متوسطك %d%% ← متوقع <b>%d%%</b>%s" % (
+            r["n"], int(round(r["avg"])), int(round(r["projected"])), extra))
+    overall = sum(r["projected"] for r in rows) / len(rows)
+    lines.append("")
+    lines.append("الإجمالي المتوقع: <b>%d%%</b> — %s" % (
+        int(round(overall)), grade_label(overall)))
+    weakest = min(rows, key=lambda r: r["projected"])
+    if len(rows) > 1:
+        lines.append("أضعف مادة متوقعة: <b>%s</b> (%d%%) — ابدأ بيها." % (
+            weakest["n"], int(round(weakest["projected"]))))
+    lines.append("")
+    lines.append("التوقع مبني على متوسطك الحالي — كل درجة أحسن ترفعه.")
+    return "\n".join(lines)
+
+
+def best_weekday(st=None):
+    """أكتر يوم في الأسبوع بتنجز فيه — (قائمة, أفضل يوم)."""
+    st = st or load()
+    counts = [0] * 7
+    for _sid, _idx, item in all_items():
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if not day:
+            continue
+        try:
+            counts[dt.date.fromisoformat(day).weekday()] += 1
+        except ValueError:
+            continue
+    total = sum(counts)
+    best = counts.index(max(counts)) if total else None
+    return counts, best, total
+
+
+def bestday_text(st=None):
+    st = st or load()
+    counts, best, total = best_weekday(st)
+    lines = ["📅 <b>أفضل أيام أسبوعك</b>", ""]
+    if not total:
+        lines.append("مفيش إنجاز مسجل لسه — خلّص ملف واحد وهتلاقي يومك.")
+        return "\n".join(lines)
+    for i, name in enumerate(plus_weekdays()):
+        n = counts[i]
+        bar_txt = "█" * min(10, n) if n else "·"
+        lines.append("%s %s %d" % (name, bar_txt, n))
+    lines.append("")
+    lines.append("أكتر يوم بتنجز فيه: <b>%s</b> (%d ملف)." % (plus_weekdays()[best], counts[best]))
+    quiet = [plus_weekdays()[i] for i, n in enumerate(counts) if n == 0]
+    if quiet:
+        lines.append("أيام مفيهاش إنجاز: %s — جرب تحجز فيها ٢٥ دقيقة." % "، ".join(quiet[:3]))
+    return "\n".join(lines)
+
+
+def plus_weekdays():
+    return ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الأحد"]
+
 # ------------------------------------------------------------------ ملف الإنجاز وجودة المذاكرة
 def term_summary(st=None):
     """كل أرقام الترم في قاموس واحد."""
@@ -4834,6 +4929,14 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/projection", "/متوقع_مجموعي"):
+        return (projection_text(st), {"inline_keyboard": [[
+            {"text": "🎯 درجاتي وهدفي", "callback_data": "p:gpa"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bestday", "/أفضل_يوم"):
+        return (bestday_text(st), {"inline_keyboard": [[
+            {"text": "🗓 خريطة نشاطي", "callback_data": "p:stats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/summary", "/ملف_إنجازي"):
         return (summary_text(st), {"inline_keyboard": [[
             {"text": "📊 تقرير الشهر", "callback_data": "p:month"},
