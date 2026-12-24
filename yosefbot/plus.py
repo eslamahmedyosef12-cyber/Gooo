@@ -59,6 +59,7 @@ DEFAULT = {
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
+    "streak_goal": 0,            # هدف أيام السلسلة
 }
 
 
@@ -4673,6 +4674,113 @@ def efficiency_text(days=30, st=None):
         lines.append("💡 الفرق كبير — يمكن المادة الصعبة محتاجة تقسيم لملفات أصغر.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ دليل الأوامر
+HELP_GROUPS = [
+    ("📅 المذاكرة اليومية", [
+        ("/plan", "خطة النهارده"), ("/plantime", "خطة النهارده بالوقت"),
+        ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
+        ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
+    ]),
+    ("📚 الملفات والمواد", [
+        ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
+        ("/missingnotes", "ملفات من غير ملاحظات"), ("/neglected", "المواد المهملة"),
+        ("/saved", "الملفات المحفوظة"), ("/archive", "اللي خلصته"),
+    ]),
+    ("🧮 الدرجات والامتحانات", [
+        ("/grade", "تسجيل درجة"), ("/grades", "درجاتي"), ("/gradetypes", "حسب نوع الامتحان"),
+        ("/gradehistory", "تاريخ درجات مادة"), ("/gpa", "المعدل"),
+        ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
+        ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
+        ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
+    ]),
+    ("🎯 الأهداف", [
+        ("/goals", "كل أهدافك"), ("/dgoal", "هدف اليوم"), ("/fgoal", "هدف التركيز اليومي"),
+        ("/wgoal", "هدف تركيز الأسبوع"), ("/wfiles", "هدف ملفات الأسبوع"),
+        ("/focusplan", "خطة تركيز الأسبوع"), ("/planhit", "تنفيذ هدف اليوم"),
+        ("/target", "هدف درجة مادة"),
+    ]),
+    ("⏱ التركيز", [
+        ("/focus", "ابدأ جلسة"), ("/focuslog", "جلساتي"), ("/hoursplan", "ساعاتي على اليوم"),
+        ("/besttime", "أحسن وقت"), ("/focusstreak", "سلسلة التركيز"),
+        ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
+    ]),
+    ("📝 الملاحظات والمراجعة", [
+        ("/notes", "ملاحظاتي"), ("/nfind", "بحث في الملاحظات"),
+        ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
+        ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
+        ("/hard", "الملفات الصعبة"),
+    ]),
+    ("📊 أرقامك", [
+        ("/summary", "ملف إنجازي"), ("/records", "أفضل أرقامك"), ("/stats", "إحصائياتي"),
+        ("/weekstats", "آخر ٧ أيام"), ("/month", "تقرير الشهر"), ("/delta", "تقدمي الأسبوع"),
+        ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
+        ("/speed", "سرعتي"), ("/adherence", "التزامي"),
+    ]),
+    ("⚙️ إعدادات", [
+        ("/settings", "التنبيهات"), ("/remind", "تذكيرات مخصصة"),
+        ("/mood", "طاقتي"), ("/reflect", "تأملي الأسبوعي"),
+        ("/export", "تصدير"), ("/backup", "نسخة احتياطية"),
+    ]),
+]
+
+
+def help_text(st=None):
+    st = load() if st is None else st
+    lines = ["📖 <b>دليل الأوامر</b>", ""]
+    for title, rows in HELP_GROUPS:
+        lines.append("<b>%s</b>" % title)
+        for cmd, what in rows:
+            lines.append("• <code>%s</code> — %s" % (cmd, what))
+        lines.append("")
+    lines.append("<i>اكتب أي أمر لوحده. في أوامر كتير بتقبل مادة: مثال "
+                 "<code>/itemhistory fiqh</code>.</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ هدف السلسلة
+def set_streak_goal(days, st=None):
+    st = st or load()
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: /streakgoal 10"
+    if days < 3 or days > 365:
+        return False, "الهدف من ٣ لـ ٣٦٥ يوم."
+    st["streak_goal"] = days
+    save(st)
+    return True, "🔥 هدف سلسلتك بقى <b>%d</b> يوم." % days
+
+
+def streakgoal_text(st=None):
+    st = load() if st is None else st
+    goal = int(st.get("streak_goal") or 0)
+    cur = int(st.get("streak") or 0)
+    best = int(st.get("best_streak") or 0)
+    lines = ["🔥 <b>هدف السلسلة</b>", ""]
+    if not goal:
+        lines.append("لسه محددتش هدف سلسلة.")
+        lines.append("")
+        lines.append("حدده: <code>/streakgoal 10</code> — ١٠ أيام ورا بعض.")
+        if cur:
+            lines.append("سلسلتك دلوقتي: <b>%d</b> يوم." % cur)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * cur / goal)))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("سلسلتك: <b>%d</b> من <b>%d</b> يوم." % (cur, goal))
+    if cur >= goal:
+        lines.append("")
+        lines.append("🎉 وصلت هدفك! زوّده لو عايز تحدي أكبر: <code>/streakgoal %d</code>."
+                     % (goal + 10))
+    else:
+        lines.append("فاضل <b>%d</b> يوم." % (goal - cur))
+        lines.append("💡 أي نشاط في اليوم يحسب — حتى ملف واحد أو سؤال.")
+    if best:
+        lines.append("")
+        lines.append("🏆 أفضل سلسلة ليك: <b>%d</b> يوم." % best)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6820,6 +6928,19 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/help", "/أوامر", "/commands"):
+        return (help_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/streakgoal", "/هدف_سلسلتي"):
+        if args:
+            ok, msg = set_streak_goal(args[0], st)
+            st = load()
+            if not ok:
+                return msg, None, None
+            return msg + "\n\n" + streakgoal_text(st), None, None
+        return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/recall", "/استرجاع"):
         return (recall_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)

@@ -4261,6 +4261,100 @@ def qotd_result_text(uid, lv, qi, q, opt):
     lines.append("💡 سؤال جديد كل يوم — /qotd")
     return "\n".join(lines), _home_kb()
 
+
+# ------------------------------------------------------------------ مراجعة آخر محاكاة
+def mock_review(uid):
+    """(الأسئلة اللي غلطت فيها، الإجمالي) من آخر امتحان محاكاة خلصته."""
+    row = _one("SELECT picked, answers, score, total, started FROM px_mock "
+               "WHERE user_id=? AND state='done' ORDER BY id DESC LIMIT 1", (int(uid),))
+    if not row:
+        return None, 0
+    try:
+        picked = json.loads(row["picked"] or "[]")
+        answers = json.loads(row["answers"] or "{}")
+    except (ValueError, TypeError):
+        return None, 0
+    wrong = []
+    for i, pair in enumerate(picked):
+        try:
+            lv, qi = int(pair[0]), int(pair[1])
+        except (TypeError, ValueError, IndexError):
+            continue
+        q = q_of(lv, qi)
+        if not q:
+            continue
+        try:
+            opt = int(answers.get(str(i), -1))
+        except (TypeError, ValueError):
+            opt = -1
+        answer = int(q.get("answer", -1) or 0)
+        if opt != answer:
+            wrong.append({"level": lv, "qidx": qi, "opt": opt, "answer": answer,
+                          "q": str(q.get("q") or ""), "why": str(q.get("why") or ""),
+                          "options": q.get("options") or []})
+    return {"wrong": wrong, "score": int(row["score"] or 0), "total": int(row["total"] or 0),
+            "started": str(row["started"] or "")[:10]}, len(picked)
+
+
+def mock_review_text(uid, limit=5):
+    data, total = mock_review(uid)
+    lines = ["🔍 <b>مراجعة آخر محاكاة</b>", ""]
+    if data is None:
+        lines.append("لسه ما خلصتش امتحان محاكاة — ابدأ من /mock.")
+        return "\n".join(lines)
+    lines.append("<i>%s · النتيجة %d/%d</i>" % (
+        data["started"], data["score"], data["total"]))
+    lines.append("")
+    if not data["wrong"]:
+        lines.append("🎉 كل الأسئلة صح — نتيجة كاملة!")
+        lines.append("💡 جرّب محاكاة تانية، أو صعّب على نفسك بمستوى أعلى.")
+        return "\n".join(lines)
+    lines.append("غلطت في <b>%d</b> سؤال من <b>%d</b>:" % (len(data["wrong"]), total))
+    lines.append("")
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    for r in data["wrong"][:int(limit)]:
+        lines.append("❓ م%d س%d: <i>%s</i>" % (
+            r["level"], r["qidx"] + 1, clip(r["q"], 70)))
+        if 0 <= r["answer"] < len(r["options"]):
+            lines.append("   ✅ الصح: <b>%s</b>" % esc(clip(str(r["options"][r["answer"]]), 50)))
+        if r["why"]:
+            lines.append("   💡 %s" % esc(clip(r["why"], 90)))
+    if len(data["wrong"]) > limit:
+        lines.append("<i>و%d سؤال كمان.</i>" % (len(data["wrong"]) - limit))
+    lines.append("")
+    lines.append("💡 الأسئلة دي اتضافت لكراسة أخطائك — راجعها من /mistakes.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أكتر الأوسمة في الفصل
+def badge_board(limit=6):
+    rows = _all(
+        "SELECT b.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "COUNT(*) n FROM px_badges b LEFT JOIN students s ON s.user_id = b.user_id "
+        "GROUP BY b.user_id ORDER BY n DESC, b.user_id LIMIT ?", (int(limit),))
+    total = _scalar("SELECT COUNT(*) FROM px_badges")
+    holders = _scalar("SELECT COUNT(DISTINCT user_id) FROM px_badges")
+    return rows, int(total or 0), int(holders or 0)
+
+
+def badge_board_text(uid=0):
+    rows, total, holders = badge_board()
+    lines = ["🏅 <b>أكتر الأوسمة في الفصل</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش حد خد وسام — أول درس يكفي تبدأ.")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        mark = " ← أنت" if uid and int(r["user_id"]) == int(uid) else ""
+        lines.append("%s <b>%s</b> — %d وسام%s" % (
+            medal, esc(str(r["name"] or "طالب")), int(r["n"] or 0), mark))
+    lines.append("")
+    lines.append("إجمالي الأوسمة: <b>%d</b> · %d طالب عندهم أوسمة." % (total, holders))
+    if uid:
+        mine = _scalar("SELECT COUNT(*) FROM px_badges WHERE user_id=?", (int(uid),))
+        lines.append("أوسمتك: <b>%d</b> — شوفها من /badges" % int(mine or 0))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -8626,6 +8720,20 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_mockreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mock_review_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        badge_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9482,6 +9590,8 @@ def command_handlers():
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
         CommandHandler("qotd", cmd_qotd),
+        CommandHandler("mockreview", cmd_mockreview),
+        CommandHandler("badgeboard", cmd_badgeboard),
         CommandHandler("roster", cmd_roster),
         CommandHandler("confusion", cmd_confusion),
         CommandHandler("topmock", cmd_topmock),
