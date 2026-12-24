@@ -57,6 +57,7 @@ DEFAULT = {
     "notes_srs": {},             # "sid::title" -> {"due": iso, "reps": n, "last": iso}
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
+    "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
 }
 
 
@@ -3606,6 +3607,140 @@ def plan_time_text(st=None):
         lines.append("💡 قسّمها جلسة أو اتنين — %d دقيقة ورا بعض تقيلة." % total)
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ امتحانات عدّت
+def past_exams(st=None):
+    """امتحانات تاريخها عدّى — ومحتاجة نتيجة أو أرشفة."""
+    st = st or load()
+    t = now_local().date().isoformat()
+    out = []
+    for sid, d in (st.get("exams") or {}).items():
+        day = str(d or "")[:10]
+        if not day or day >= t:
+            continue
+        sec = section(sid) or {}
+        recorded = any(str(r.get("d") or "")[:10] >= day
+                       for r in ((st.get("exam_results") or {}).get(sid) or [])
+                       if isinstance(r, dict))
+        try:
+            gap = (now_local().date() - dt.date.fromisoformat(day)).days
+        except ValueError:
+            gap = 0
+        out.append({"k": sid, "n": sec.get("n") or sid, "date": day,
+                    "gap": gap, "recorded": recorded})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    return out
+
+
+def examcheck_text(st=None):
+    st = st or load()
+    rows = past_exams(st)
+    lines = ["🗂 <b>امتحانات عدّت</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحان قديم مسجل — كله تمام ✅")
+        lines.append("")
+        lines.append("سجّل امتحان جاي: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    need = [r for r in rows if not r["recorded"]]
+    done = [r for r in rows if r["recorded"]]
+    if need:
+        lines.append("<b>محتاجة نتيجة:</b>")
+        for r in need:
+            lines.append("• <b>%s</b> — كان %s (من %d يوم)" % (r["n"], r["date"], r["gap"]))
+        lines.append("")
+        lines.append("سجّل النتيجة: <code>/examresult %s 18/20</code>" % need[0]["k"])
+    if done:
+        lines.append("")
+        lines.append("<b>نتايجها متسجلة:</b>")
+        for r in done:
+            lines.append("• %s — %s ✅" % (r["n"], r["date"]))
+    lines.append("")
+    lines.append("💡 بعد ما تسجل النتيجة، امسح الامتحان القديم من الأزرار تحت.")
+    return "\n".join(lines)
+
+
+def examcheck_kb(st=None):
+    st = st or load()
+    rows = [r for r in past_exams(st) if r["recorded"]][:4]
+    kb = []
+    for r in rows:
+        kb.append([{"text": "🧹 امسح %s" % _clip(r["n"], 20),
+                    "callback_data": "p:examclear:%s" % r["k"]}])
+    kb.append([{"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+               {"text": "🔙 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": kb}
+
+
+# ------------------------------------------------------------------ طاقتك ومذاكرتك
+MOOD_LABELS = {5: "🔥 طاقة عالية", 4: "🙂 كويس", 3: "😐 عادي", 2: "😕 تعبان", 1: "😩 خلاص"}
+
+
+def set_mood(level, st=None):
+    st = st or load()
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم من ١ لـ ٥: /mood 4"
+    if level < 1 or level > 5:
+        return False, "الطاقة من ١ (تعبان) لـ ٥ (مشتعل)."
+    st.setdefault("mood", {})[today()] = level
+    save(st)
+    return True, "%s — سجلت طاقتك النهارده." % MOOD_LABELS[level]
+
+
+def mood_rows(days=14, st=None):
+    st = st or load()
+    mood = st.get("mood") or {}
+    mins = st.get("minutes_by_day") or {}
+    out = []
+    d0 = now_local().date()
+    for i in range(int(days)):
+        day = (d0 - dt.timedelta(days=i)).isoformat()
+        if day in mood:
+            out.append({"d": day, "mood": int(mood[day]), "min": int(mins.get(day) or 0)})
+    return out
+
+
+def mood_text(st=None):
+    st = st or load()
+    rows = mood_rows(14, st)
+    lines = ["🙂 <b>طاقتك ومذاكرتك</b>", ""]
+    if not rows:
+        lines.append("لسه مسجلتش طاقتك — اكتب <code>/mood 4</code> كل يوم دقيقتين.")
+        lines.append("")
+        lines.append("💡 بعد أسبوع هتشوف إمتى طاقتك عالية وإمتى مذاكرتك أحسن.")
+        return "\n".join(lines)
+    for r in rows[:7]:
+        when = "النهارده" if r["d"] == today() else r["d"][5:]
+        lines.append("%s — %s · <b>%d</b> دقيقة تركيز" % (
+            when, MOOD_LABELS.get(r["mood"], str(r["mood"])), r["min"]))
+    high = [r["min"] for r in rows if r["mood"] >= 4]
+    low = [r["min"] for r in rows if r["mood"] <= 2]
+    lines.append("")
+    if high and low:
+        avg_h = sum(high) / len(high)
+        avg_l = sum(low) / len(low)
+        lines.append("📊 أيام طاقتك عالية: <b>%d</b> دقيقة في المتوسط." % int(round(avg_h)))
+        lines.append("📊 أيام طاقتك واطية: <b>%d</b> دقيقة في المتوسط." % int(round(avg_l)))
+        if avg_h > avg_l + 5:
+            lines.append("💡 لما تكون مرتاح بتذاكر أكتر — خطط الشغل التقيل في الأيام دي.")
+        elif avg_l > avg_h + 5:
+            lines.append("💡 بتذاكر أحسن وإنت هادي — جرّب جلسات أقصر في الأيام الكويسة.")
+        else:
+            lines.append("💡 مذاكرتك مش متأثرة بطاقتك — استمر.")
+    else:
+        lines.append("📊 محتاج تسجل أيام أكتر (طاقة عالية وواطية) عشان أقارنلك.")
+    lines.append("")
+    lines.append("<i>آخر %d يوم مسجل فيهم طاقة.</i>" % len(rows))
+    return "\n".join(lines)
+
+
+def mood_kb():
+    row = [{"text": MOOD_LABELS[i].split()[0], "callback_data": "p:mood:%d" % i}
+           for i in (5, 4, 3, 2, 1)]
+    return {"inline_keyboard": [row,
+                                [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -5052,6 +5187,20 @@ def handle_callback(data, sections=None):
 
     if head == "plan":
         return plan_text(st), _list_kb(plan_items(3, st)), None
+    if head == "examclear":
+        sid = parts[2] if len(parts) > 2 else ""
+        if sid:
+            st.get("exams", {}).pop(sid, None)
+            save(st)
+        return examcheck_text(st), examcheck_kb(st), None
+    if head == "mood":
+        try:
+            lvl = int(parts[2])
+        except (IndexError, ValueError):
+            lvl = 0
+        ok, msg = set_mood(lvl, st)
+        st = load()
+        return (msg + "\n\n" + mood_text(st)), mood_kb(), None
     if head == "flash":
         sub = parts[2] if len(parts) > 2 else ""
         if sub in ("ok", "no"):
@@ -5734,6 +5883,16 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/examcheck", "/امتحانات_عدت"):
+        return examcheck_text(st), examcheck_kb(st), None
+    if cmd in ("/mood", "/طاقتي"):
+        if args:
+            ok, msg = set_mood(args[0], st)
+            st = load()
+            if not ok:
+                return msg, mood_kb(), None
+            return msg + "\n\n" + mood_text(st), mood_kb(), None
+        return mood_text(st), mood_kb(), None
     if cmd in ("/focusplan", "/خطة_تركيزي"):
         return (focus_plan_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},

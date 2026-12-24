@@ -229,6 +229,9 @@ CREATE TABLE IF NOT EXISTS px_notes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
+CREATE TABLE IF NOT EXISTS px_squad(
+    user_id INTEGER NOT NULL, week TEXT NOT NULL, team INTEGER NOT NULL,
+    PRIMARY KEY(user_id, week));
 CREATE TABLE IF NOT EXISTS px_badges(
     user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, code));
@@ -3214,6 +3217,179 @@ def streak_detail_text(uid):
     lines.append("")
     lines.append("💡 السلسلة بتزيد لو دخلت وحليت أي حاجة كل يوم — حتى سؤال واحد.")
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ فريق الأسبوع
+SQUAD_SIZE = 3
+
+
+def squad_of(uid, week=None):
+    """رقم فريقك في الأسبوع ده، أو None لو لسه مشتركش."""
+    week = week or week_key()
+    row = _one("SELECT team FROM px_squad WHERE user_id=? AND week=?", (int(uid), week))
+    return int(row["team"]) if row else None
+
+
+def squad_join(uid):
+    """يدخل الطالب فريق الأسبوع (٣ أفراد) — أو يرجّع فريقه لو مشترك."""
+    uid = int(uid)
+    week = week_key()
+    team = squad_of(uid, week)
+    if team is not None:
+        return team, False
+    row = _one("SELECT team, COUNT(*) n FROM px_squad WHERE week=? GROUP BY team "
+               "ORDER BY team DESC LIMIT 1", (week,))
+    if row and int(row["n"] or 0) < SQUAD_SIZE:
+        team = int(row["team"])
+    else:
+        team = int((row["team"] if row else 0) or 0) + 1
+    _exec("INSERT OR REPLACE INTO px_squad(user_id,week,team) VALUES(?,?,?)",
+          (uid, week, team))
+    return team, True
+
+
+def squad_leave(uid):
+    _exec("DELETE FROM px_squad WHERE user_id=? AND week=?", (int(uid), week_key()))
+
+
+def squad_members(uid):
+    team = squad_of(uid)
+    if team is None:
+        return []
+    rows = list(_all(
+        "SELECT q.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "COALESCE(s.score,0) score, COALESCE(s.streak,0) streak, s.last_active "
+        "FROM px_squad q LEFT JOIN students s ON s.user_id=q.user_id "
+        "WHERE q.week=? AND q.team=?", (week_key(), int(team))))
+    rows.sort(key=lambda r: squad_week_points(r["user_id"]), reverse=True)
+    return rows
+
+
+def squad_week_points(uid):
+    """نقاط البطولة (XP الأسبوع) لطالب في الأسبوع الحالي."""
+    row = _one("SELECT COALESCE(points,0) p FROM px_league WHERE user_id=? AND week=?",
+               (int(uid), week_key())) or {}
+    return int(row.get("p") or 0)
+
+
+def squad_text(uid):
+    team = squad_of(uid)
+    lines = ["👥 <b>فريق الأسبوع</b>", ""]
+    if team is None:
+        lines.append("لسه مش في فريق — الفرق بتتكوّن من ٣ طلاب كل أسبوع.")
+        lines.append("")
+        lines.append("💡 الفريق بيشجع بعض: بتشوفوا نقاط بعض الأسبوع كله.")
+        return "\n".join(lines)
+    rows = squad_members(uid)
+    lines.append("<i>فريق #%d · أسبوع %s · %d من %d</i>" % (
+        team, week_key(), len(rows), SQUAD_SIZE))
+    lines.append("")
+    me = int(uid)
+    for i, r in enumerate(rows, 1):
+        pts = squad_week_points(r["user_id"])
+        mark = " ← أنت" if int(r["user_id"]) == me else ""
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        lines.append("%s <b>%s</b> — %d نقطة%s" % (
+            medal, esc(str(r["name"] or "طالب")), pts, mark))
+    if len(rows) < SQUAD_SIZE:
+        lines.append("")
+        lines.append("فاضل <b>%d</b> مكان في الفريق — ابعت لأصحابك يدخلوا." % (
+            SQUAD_SIZE - len(rows)))
+    lines.append("")
+    my_pts = squad_week_points(me)
+    top = squad_week_points(rows[0]["user_id"]) if rows else 0
+    if rows and int(rows[0]["user_id"]) == me:
+        lines.append("🔥 إنت الأول في فريقك النهارده — حافظ على المكان.")
+    elif top > my_pts:
+        lines.append("💡 فاضل <b>%d</b> نقطة تجيب الأول في فريقك." % (top - my_pts))
+    lines.append("💡 النقاط بتزيد من تحدي اليوم والاختبارات — الفريق الأقوى في آخر الأسبوع.")
+    return "\n".join(lines)
+
+
+def squad_kb(uid):
+    if squad_of(uid) is None:
+        return InlineKeyboardMarkup([[InlineKeyboardButton("👥 ادخل فريق", callback_data="px:squadjoin")],
+                                     [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+    return InlineKeyboardMarkup([[InlineKeyboardButton("🔄 تحديث", callback_data="px:squad"),
+                                  InlineKeyboardButton("🚪 خروج من الفريق", callback_data="px:squadout")],
+                                 [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+
+
+# ------------------------------------------------------------------ هدف التركيز اليومي
+FOCUS_GOALS = [15, 25, 45, 60]
+
+
+def focus_goal(uid) -> int:
+    try:
+        return int(pref(uid, "global", "focus_goal", "0") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_focus_goal(uid, minutes):
+    try:
+        minutes = int(minutes)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: /fgoal 25"
+    if minutes < 5 or minutes > 480:
+        return False, "الهدف لازم يكون بين ٥ و٤٨٠ دقيقة."
+    set_pref(uid, "global", "focus_goal", str(minutes))
+    return True, "🎯 هدف التركيز اليومي بقى <b>%d</b> دقيقة." % minutes
+
+
+def focus_today(uid) -> int:
+    row = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? "
+               "AND state='done' AND substr(started,1,10)=?", (int(uid), today().isoformat())) or {}
+    return int(row.get("m") or 0)
+
+
+def focus_goal_hits(uid, days=7):
+    """كام يوم في آخر أسبوع وصل فيه هدف التركيز."""
+    goal = focus_goal(uid)
+    if not goal:
+        return 0, 0
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT substr(started,1,10) d, SUM(minutes) m FROM px_focus "
+                "WHERE user_id=? AND state='done' AND substr(started,1,10)>=? "
+                "GROUP BY d", (int(uid), since))
+    hits = sum(1 for r in rows if int(r["m"] or 0) >= goal)
+    return hits, len(rows)
+
+
+def focus_goal_text(uid):
+    goal = focus_goal(uid)
+    done = focus_today(uid)
+    lines = ["🎯 <b>هدف التركيز اليومي</b>", ""]
+    if not goal:
+        lines.append("لسه محددتش هدف.")
+        lines.append("")
+        lines.append("اختار: <code>/fgoal 25</code> — أو من الأزرار تحت.")
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * done / goal)))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("النهارده: <b>%d</b> من <b>%d</b> دقيقة." % (done, goal))
+    if done >= goal:
+        lines.append("")
+        lines.append("🎉 وصلت هدفك النهارده — أي تركيز زيادة بونص.")
+    else:
+        lines.append("فاضل <b>%d</b> دقيقة." % (goal - done))
+        if goal - done <= 15:
+            lines.append("💡 جلسة قصيرة وتخلصه.")
+    hits, active = focus_goal_hits(uid)
+    if active:
+        lines.append("")
+        lines.append("📅 وصلت هدفك <b>%d</b> من <b>%d</b> يوم في آخر أسبوع." % (hits, active))
+    return "\n".join(lines)
+
+
+def focus_goal_kb(uid):
+    goal = focus_goal(uid)
+    row = [InlineKeyboardButton(("✅ " if g == goal else "") + "%d د" % g,
+                                callback_data=f"px:fg:{g}") for g in FOCUS_GOALS]
+    return InlineKeyboardMarkup([row,
+                                 [InlineKeyboardButton("⏱ ابدأ جلسة", callback_data="px:focus"),
+                                  InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
@@ -6870,7 +7046,21 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key == "px:rdall":
+        if key == "px:squad":
+            text, kb = squad_text(u.id), squad_kb(u.id)
+        elif key == "px:squadjoin":
+            squad_join(u.id)
+            text, kb = squad_text(u.id), squad_kb(u.id)
+        elif key == "px:squadout":
+            squad_leave(u.id)
+            text, kb = squad_text(u.id), squad_kb(u.id)
+        elif key.startswith("px:fg:"):
+            try:
+                set_focus_goal(u.id, int(key.split(":")[2]))
+            except (IndexError, ValueError):
+                pass
+            text, kb = focus_goal_text(u.id), focus_goal_kb(u.id)
+        elif key == "px:rdall":
             set_remind_days(u.id, range(7))
             text, kb = remind_days_text(u.id), remind_days_kb(u.id)
         elif key.startswith("px:rd:"):
@@ -7532,6 +7722,29 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_squad(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(squad_text(uid), reply_markup=squad_kb(uid))
+
+
+async def cmd_fgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if args:
+        ok, msg = set_focus_goal(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg)
+            return
+        await update.message.reply_text(
+            msg + "\n\n" + focus_goal_text(uid), reply_markup=focus_goal_kb(uid))
+        return
+    await update.message.reply_text(focus_goal_text(uid), reply_markup=focus_goal_kb(uid))
 
 
 async def cmd_recent(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -8197,6 +8410,8 @@ def command_handlers():
         CommandHandler("reminddays", cmd_reminddays),
         CommandHandler("srsstats", cmd_srsstats),
         CommandHandler("recent", cmd_recent),
+        CommandHandler("squad", cmd_squad),
+        CommandHandler("fgoal", cmd_fgoal),
         CommandHandler("mystreak", cmd_mystreak),
         CommandHandler("absent", cmd_absent),
         CommandHandler("reviewplan", cmd_reviewplan),
