@@ -3273,6 +3273,134 @@ def files_week_text(st=None):
         lines.append("💡 يعني ~%.1f ملف في اليوم عشان تلحق." % d["per_day"])
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ لو جبت كذا
+def whatif(sid, score, st=None):
+    """لو جبت درجة كذا في المادة دي، النسبة بتبقى كام؟ — (نسبة قديمة، جديدة، وزن فاضل)."""
+    st = st or load()
+    if not section(sid):
+        return None
+    try:
+        score = float(score)
+    except (TypeError, ValueError):
+        return None
+    if score < 0 or score > 100:
+        return None
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+    have = used = 0.0
+    for r in rows:
+        try:
+            m = float(r.get("m") or 0)
+            sc = float(r.get("s") or 0)
+            w = float(r.get("w") or 1)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        have += (sc / m) * w
+        used += w
+    old_pct = (have / used * 100.0) if used else None
+    # الدرجة الجديدة بتدخل بوزن ١
+    new_pct = ((have + score / 100.0) / (used + 1.0)) * 100.0
+    return {"old": old_pct, "new": new_pct, "used": used, "score": score}
+
+
+def whatif_text(sid=None, score=None, st=None):
+    st = st or load()
+    if sid and score is not None:
+        res = whatif(sid, score, st)
+        if not res:
+            return ("مش عارف أحسب كده. جرب: <code>/whatif fiqh 18</code> "
+                    "(مادة ودرجة من ١٠٠).")
+        sec = section(sid) or {}
+        lines = ["🧪 <b>لو جبت %d%% في %s</b>" % (int(round(res["score"])), sec.get("n") or sid), ""]
+        if res["old"] is None:
+            lines.append("مفيش درجات مسجلة للمادة دي، فأول درجة هي اللي هتحسب.")
+        else:
+            diff = res["new"] - res["old"]
+            arrow = "⬆️" if diff > 0.5 else ("⬇️" if diff < -0.5 else "=")
+            lines.append("نسبتك دلوقتي: <b>%d%%</b>" % int(round(res["old"])))
+            lines.append("بعد الدرجة: <b>%d%%</b> %s" % (int(round(res["new"])), arrow))
+        tgt = int(st.get("targets", {}).get(sid) or 0)
+        if tgt:
+            if res["new"] >= tgt:
+                lines.append("")
+                lines.append("🎉 كده تعدّي هدفك (%d%%) — شد حيلك فيها." % tgt)
+            else:
+                lines.append("")
+                lines.append("هدفك %d%% — لسه محتاج %d%% زيادة." % (
+                    tgt, int(round(tgt - res["new"]))))
+        lines.append("")
+        lines.append("<i>الحساب بيفترض الوزن الافتراضي ١ للدرجة الجديدة.</i>")
+        return "\n".join(lines)
+
+    # من غير أرقام: لوحة «محتاج كام في كل مادة»
+    lines = ["🧪 <b>لو جبت كذا…</b>", ""]
+    rows = []
+    for s_ in SECTIONS:
+        sid_ = s_["k"]
+        res = target_needed(sid_, st)
+        if not res or res.get("needed") is None:
+            continue
+        rows.append((sid_, s_.get("n") or sid_, res))
+    if not rows:
+        lines.append("لسه مفيش أهداف ولا درجات كفاية.")
+        lines.append("")
+        lines.append("💡 حدد هدفك: <code>/target fiqh 90</code> — وبعدها شوف محتاج كام.")
+        return "\n".join(lines)
+    rows.sort(key=lambda r: r[2]["needed"], reverse=True)
+    for sid_, name, res in rows:
+        need = res["needed"]
+        if need <= 0:
+            lines.append("✅ <b>%s</b> — وصلت هدفك (%d%%)" % (name, int(res["target"])))
+        elif need > 100:
+            lines.append("⚠️ <b>%s</b> — محتاج %d%% في الفاضل (أعلى من ١٠٠)" % (
+                name, int(round(need))))
+        else:
+            lines.append("• <b>%s</b> — محتاج <b>%d%%</b> في الفاضل" % (name, int(round(need))))
+    lines.append("")
+    lines.append("جرّب رقم: <code>/whatif %s 18</code>" % rows[0][0])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ متأخرات الخطة
+def plan_left(st=None, limit=8):
+    """ملفات دخلت الخطة ولسه ما اتعملتش — الأقدم الأول."""
+    st = st or load()
+    out = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        rec = st["items"].get(k) or {}
+        if rec.get("done"):
+            continue
+        sid, _sep, title = k.partition("::")
+        try:
+            age = (now_local().date() - dt.date.fromisoformat(str(day)[:10])).days
+        except (TypeError, ValueError):
+            age = 0
+        out.append({"k": k, "sid": sid, "title": title or k, "day": str(day)[:10], "age": age})
+    out.sort(key=lambda r: (-r["age"], r["k"]))
+    return out[:int(limit)]
+
+
+def plan_left_text(st=None):
+    st = st or load()
+    rows = plan_left(st)
+    lines = ["🗂 <b>خططت ليهم ولسه</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة متأخرة عن الخطة ✅ — كل اللي دخل الخطة اتعمل.")
+        return "\n".join(lines)
+    for r in rows:
+        sec = section(r["sid"]) or {}
+        age = r["age"]
+        when = "النهارده" if age <= 0 else ("امبارح" if age == 1 else "من %d يوم" % age)
+        lines.append("• <b>%s</b> — %s <i>(%s، %s)</i>" % (
+            _clip(r["title"], 40), sec.get("n") or r["sid"], when, r["day"]))
+    lines.append("")
+    oldest = rows[0]
+    lines.append("أقدم واحدة: <b>%s</b> من %d يوم." % (_clip(oldest["title"], 40), oldest["age"]))
+    lines.append("💡 ابدأ بيها — ١٠ دقايق تكفي تقفلها.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -5401,6 +5529,18 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd == "/whatif":
+        if len(args) >= 2:
+            return (whatif_text(args[0], args[1], st),
+                    {"inline_keyboard": [[{"text": "🎯 أهدافي", "callback_data": "p:targets"},
+                                          {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (whatif_text(st=st),
+                {"inline_keyboard": [[{"text": "🎯 أهدافي", "callback_data": "p:targets"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planleft", "/متأخرات_الخطة"):
+        return (plan_left_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/flash", "/بطاقاتي"):
         text, kb = flash_text(st)
         return text, kb, None

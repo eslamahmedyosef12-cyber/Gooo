@@ -2896,6 +2896,126 @@ def focus_board_text(uid=0, days=7):
             int(mine.get("m") or 0), int(mine.get("c") or 0)))
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ أيام التذكير
+DAY_NAMES_AR = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def remind_days(uid):
+    """أيام الأسبوع اللي عايز تذكير فيها (0=الاثنين) — الافتراضي كل الأيام."""
+    raw = pref(uid, "global", "remind_days", "")
+    if raw == "":
+        return set(range(7))          # ما اتحطش تفضيل: كل الأيام
+    if raw == "none":
+        return set()                   # الطالب قفل الكل
+    out = set()
+    for part in str(raw).split(","):
+        part = part.strip()
+        if part.isdigit() and 0 <= int(part) <= 6:
+            out.add(int(part))
+    return out
+
+
+def set_remind_days(uid, days):
+    days = sorted({int(d) for d in days if 0 <= int(d) <= 6})
+    set_pref(uid, "global", "remind_days",
+             ",".join(str(d) for d in days) if days else "none")
+    return days
+
+
+def toggle_remind_day(uid, day):
+    try:
+        day = int(day)
+    except (TypeError, ValueError):
+        return remind_days(uid)
+    days = remind_days(uid)
+    if day in days:
+        days.discard(day)
+    else:
+        days.add(day)
+    return set_remind_days(uid, days)
+
+
+def remind_day_ok(uid, day=None):
+    """هل النهارده (أو اليوم المطلوب) من أيام التذكير؟"""
+    day = day if day is not None else today()
+    return day.weekday() in remind_days(uid)
+
+
+def remind_days_text(uid):
+    days = remind_days(uid)
+    lines = ["🗓 <b>أيام التذكير</b>", ""]
+    if not days:
+        lines.append("مفيش أي يوم مفعّل — مش هتوصلك تذكيرات خالص.")
+    else:
+        lines.append("هيوصلك تذكير المذاكرة في: <b>%s</b>" % "، ".join(
+            DAY_NAMES_AR[d] for d in range(7) if d in days))
+    lines.append("")
+    lines.append("<i>دوس على أي يوم تفعّله أو تقفله. التذكير نفسه بتوقيته من /remindme.</i>")
+    return "\n".join(lines)
+
+
+def remind_days_kb(uid):
+    days = remind_days(uid)
+    row1 = [InlineKeyboardButton(("✅ " if d in days else "⚪ ") + DAY_NAMES_AR[d][:4],
+                                 callback_data=f"px:rd:{d}") for d in range(4)]
+    row2 = [InlineKeyboardButton(("✅ " if d in days else "⚪ ") + DAY_NAMES_AR[d][:4],
+                                 callback_data=f"px:rd:{d}") for d in range(4, 7)]
+    return InlineKeyboardMarkup([
+        row1, row2,
+        [InlineKeyboardButton("كل الأيام", callback_data="px:rdall"),
+         InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+    ])
+
+
+# ------------------------------------------------------------------ دروس الطلاب بتقف عندها
+def lesson_dropoff(limit=8, min_open=2):
+    """دروس فتحها طلاب كتير وقل اللي كمّلوها — (صفوف، إجمالي الدروس المتابعة)."""
+    rows = _all(
+        "SELECT lp.level, lp.lesson, COUNT(DISTINCT lp.user_id) opened, "
+        "COUNT(DISTINCT em.user_id) marked FROM lesson_progress lp "
+        "LEFT JOIN exercise_marks em ON em.user_id=lp.user_id "
+        "AND em.level=lp.level AND em.lesson=lp.lesson "
+        "GROUP BY lp.level, lp.lesson HAVING opened >= ? "
+        "ORDER BY (1.0*COUNT(DISTINCT em.user_id)/COUNT(DISTINCT lp.user_id)) ASC, "
+        "opened DESC LIMIT ?", (int(min_open), int(limit)))
+    total = _scalar("SELECT COUNT(*) FROM (SELECT level, lesson FROM lesson_progress "
+                    "GROUP BY level, lesson HAVING COUNT(DISTINCT user_id) >= ?)",
+                    (int(min_open),))
+    return rows, int(total or 0)
+
+
+def lesson_title(level, lesson):
+    try:
+        data = C.level(int(level))
+        item = data["lessons"][int(lesson) - 1]
+        return str(item.get("title") or "")
+    except (KeyError, IndexError, TypeError, AttributeError):
+        return ""
+
+
+def dropoff_text(limit=8):
+    rows, total = lesson_dropoff(limit)
+    lines = ["🧭 <b>دروس الطلاب بتقف عندها</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش بيانات كفاية — محتاج طالبين فتحوا نفس الدرس.")
+        return "\n".join(lines)
+    lines.append("<i>نسبة اللي كمّلوا التمارين من اللي فتحوا الدرس:</i>")
+    lines.append("")
+    for i, r in enumerate(rows, 1):
+        lv = int(r["level"] or 0)
+        ls = int(r["lesson"] or 0)
+        opened = int(r["opened"] or 0)
+        marked = int(r["marked"] or 0)
+        pct = int(round(100.0 * marked / opened)) if opened else 0
+        title = clip(lesson_title(lv, ls) or ("درس %d" % ls), 44)
+        lines.append("%d. م%d درس %d — <b>%d%%</b> كمّلوا (%d من %d)" % (
+            i, lv, ls, pct, marked, opened))
+        lines.append("   <i>%s</i>" % esc(title))
+    lines.append("")
+    lines.append("اتابعنا <b>%d</b> درس." % total)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -4202,6 +4322,8 @@ def reminder_targets():
         if not at or at == "off" or at > now_hm:
             continue
         if meta_get("remind_sent:%d" % uid, "") == day:
+            continue
+        if not remind_day_ok(uid):
             continue
         if in_quiet(uid) or blocked_reason(uid):
             continue
@@ -6549,7 +6671,17 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key == "px:rvplan":
+        if key == "px:rdall":
+            set_remind_days(u.id, range(7))
+            text, kb = remind_days_text(u.id), remind_days_kb(u.id)
+        elif key.startswith("px:rd:"):
+            try:
+                day_i = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                day_i = -1
+            toggle_remind_day(u.id, day_i)
+            text, kb = remind_days_text(u.id), remind_days_kb(u.id)
+        elif key == "px:rvplan":
             text, kb = review_plan_text(u.id), _home_kb()
         elif key == "px:daily":
             text, kb = daily_view(u.id)
@@ -7203,6 +7335,21 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_reminddays(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(remind_days_text(uid), reply_markup=remind_days_kb(uid))
+
+
+async def cmd_lessons(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(dropoff_text(), reply_markup=owner_kb())
+
+
 async def cmd_hardqs(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -7814,6 +7961,8 @@ def command_handlers():
         CommandHandler("topstreak", cmd_topstreak),
         CommandHandler("topfocus", cmd_topfocus),
         CommandHandler("hardqs", cmd_hardqs),
+        CommandHandler("lessons", cmd_lessons),
+        CommandHandler("reminddays", cmd_reminddays),
         CommandHandler("reviewplan", cmd_reviewplan),
         CommandHandler("contentcheck", cmd_contentcheck),
         CommandHandler("card", cmd_card),
