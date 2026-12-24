@@ -51,6 +51,7 @@ DEFAULT = {
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
     "exam_results": {},   # sid -> [{"d": تاريخ, "s": الدرجة, "m": من كام}]
+    "notes_reviewed": {}, # "sid::title" -> تاريخ آخر مراجعة
 }
 
 
@@ -2836,6 +2837,68 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ مراجعة الملاحظات
+def notes_review_pool(st=None):
+    """ملاحظات مرتبة للمراجعة: مواد امتحانها أقرب الأول، وبعدها الأقدم مراجعة."""
+    st = st or load()
+    reviewed = st.get("notes_reviewed") or {}
+    exams = {r["k"]: r for r in exam_rows(st)}
+    pool = []
+    for sid in {str(k).split("::", 1)[0] for k in (st.get("notes") or {})}:
+        for title, body in subject_notes_digest(sid, st):
+            key = "%s::%s" % (sid, title)
+            days = exams.get(sid, {}).get("days")
+            pool.append({
+                "sid": sid, "title": title, "body": body, "key": key,
+                "exam_days": days if isinstance(days, int) else 999,
+                "last": str(reviewed.get(key) or ""),
+            })
+    pool.sort(key=lambda r: (r["exam_days"], r["last"] or "0000", r["title"]))
+    return pool
+
+
+def notes_review(st=None, count=3):
+    """٣ ملاحظات للمراجعة — (قائمة, نص)."""
+    st = st or load()
+    pool = notes_review_pool(st)
+    if not pool:
+        return [], ("🗂 <b>راجع ملاحظاتك</b>\n\nمفيش ملاحظات مسجلة لسه.\n"
+                    "من أي ملف اضغط «📝 ملاحظة» واكتب اللي فهمته.")
+    picked = pool[:count]
+    lines = ["🗂 <b>راجع ملاحظاتك</b>", ""]
+    for i, r in enumerate(picked, 1):
+        name = (section(r["sid"]) or {}).get("n") or r["sid"]
+        lines.append("<b>%d. %s — %s</b>" % (i, name, _clip(r["title"], 34)))
+        lines.append("   %s" % _clip(r["body"], 160))
+        if r["last"]:
+            lines.append("   <i>آخر مراجعة: %s</i>" % r["last"][5:])
+        lines.append("")
+    lines.append("خلصت؟ <code>/notesreview done</code>")
+    return picked, "\n".join(lines)
+
+
+def notes_review_done(st=None, count=3):
+    """تعليم أول N ملاحظة إنها اتراجعت النهارده."""
+    st = st or load()
+    pool = notes_review_pool(st)
+    if not pool:
+        return "مفيش ملاحظات تراجعها."
+    reviewed = st.setdefault("notes_reviewed", {})
+    for r in pool[:count]:
+        reviewed[r["key"]] = today()
+    save(st)
+    return "✅ اتسجلت مراجعة %d ملاحظة النهارده." % min(count, len(pool))
+
+
+def notes_review_stats(st=None):
+    st = st or load()
+    reviewed = st.get("notes_reviewed") or {}
+    pool = notes_review_pool(st)
+    done_today = sum(1 for k, d in reviewed.items() if d == today())
+    return {"total": len(pool), "reviewed_today": done_today,
+            "never": sum(1 for r in pool if not r["last"])}
+
 # ------------------------------------------------------------------ ملاحظات مادة وسرعتك
 def subject_notes_digest(sid, st=None):
     """[(العنوان, النص)] لكل ملاحظات مادة."""
@@ -2887,6 +2950,9 @@ def notes_digest_text(sid=None, st=None):
         return "\n".join(lines)
     lines.append("")
     lines.append("الإجمالي: <b>%d</b> ملاحظة. تفاصيل مادة: <code>/notes fiqh</code>" % total)
+    st_rev = notes_review_stats(st)
+    if st_rev["never"]:
+        lines.append("ملاحظات عمرها ما اتراجعت: <b>%d</b> — /notesreview" % st_rev["never"])
     return "\n".join(lines)
 
 
@@ -4140,6 +4206,16 @@ def handle_callback(data, sections=None):
         return (archive_text(st), {"inline_keyboard": [[
             {"text": "📊 تقدمي", "callback_data": "p:stats"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "notesrev":
+        _picked, text = notes_review(st)
+        return (text, {"inline_keyboard": [[
+            {"text": "✅ راجعتها", "callback_data": "p:notesrevdone"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]})
+    if head == "notesrevdone":
+        msg = notes_review_done(st)
+        _picked, text = notes_review(load())
+        return (msg + "\n\n" + text, {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]})
     if head == "reminders":
         return (reminders_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -4581,6 +4657,15 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/notesreview", "/راجع_ملاحظاتي"):
+        if args and args[0].strip().lower() in ("done", "خلصت", "تم"):
+            return (notes_review_done(st), {"inline_keyboard": [[
+                {"text": "🗂 كمان ٣", "callback_data": "p:notesrev"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        _picked, text = notes_review(st)
+        return (text, {"inline_keyboard": [[
+            {"text": "✅ راجعتها", "callback_data": "p:notesrevdone"},
+            {"text": "🗒 ملاحظاتي", "callback_data": "p:notesearch"}]]}, None)
     if cmd in ("/speed", "/سرعتي"):
         return (speed_text(st), {"inline_keyboard": [[
             {"text": "📚 لوحة المواد", "callback_data": "p:board"},

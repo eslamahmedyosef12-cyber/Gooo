@@ -1194,6 +1194,10 @@ def week_text(uid) -> str:
         f"🎯 هدفك الأسبوعي: {s['lessons']}/{week_goal(uid)} درس",
         f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
     ]
+    _pend = pending_assignments(uid)
+    _total_a = len(list_assignments())
+    if _total_a:
+        lines.append("📝 واجبات: <b>%d</b> معلق من <b>%d</b>" % (_pend, _total_a))
     lines.append("")
     if s["answers"] and acc < 60:
         lines.append("💡 نصيحة الأسبوع: ابدأ ببطاقات المراجعة قبل الاختبارات — دقتك هتطلع.")
@@ -2857,6 +2861,14 @@ def quality_text(limit=7):
         for r in rows:
             lines.append("• م%d سؤال %d — %d طالب · %d غلطة" % (
                 int(r["level"]), int(r["qidx"]), int(r["n"]), int(r["h"])))
+    reps = question_reports()
+    if reps:
+        lines.append("")
+        lines.append("<b>بلاغات الطلاب عن أسئلة:</b>")
+        for r in reps:
+            key = str(r["data"] or "")
+            lines.append("• سؤال <code>%s</code> — %d بلاغ من %d طالب · <code>/q %s</code>" % (
+                esc(key), int(r["n"]), int(r["u"]), esc(key.replace(":", " "))))
     lv = _all(
         "SELECT level, COUNT(DISTINCT user_id) u, COALESCE(SUM(hits),0) h FROM mistakes "
         "WHERE mastered=0 GROUP BY level ORDER BY h DESC LIMIT 5")
@@ -2934,6 +2946,24 @@ def next_pending_assignment(uid):
     return best
 
 
+def report_question(uid, level, qidx):
+    """بلاغ طالب إن سؤال فيه مشكلة — بيتسجل ويتعرض للمشرف في /quality."""
+    try:
+        level = int(level)
+        qidx = int(qidx)
+    except (TypeError, ValueError):
+        return "حصلت مشكلة — جرّب تاني."
+    note_event(int(uid), "qreport", "%d:%d" % (level, qidx))
+    return "✅ وصلني — شكرًا! المشرف هيراجع السؤال ده."
+
+
+def question_reports(limit=6):
+    """أكتر الأسئلة اللي الطلاب بلّغوا عنها."""
+    return _all(
+        "SELECT data, COUNT(*) n, COUNT(DISTINCT user_id) u FROM px_events "
+        "WHERE kind='qreport' GROUP BY data ORDER BY n DESC, data LIMIT ?", (int(limit),))
+
+
 def question_text(level, qidx):
     """تفاصيل سؤال من المحتوى + إحصائيات الطلاب عليه (للمشرف)."""
     try:
@@ -2958,9 +2988,9 @@ def question_text(level, qidx):
         lines.append("")
         lines.append("<i>%s</i>" % esc(why[:300]))
     wrong = _one("SELECT COUNT(*) n, COALESCE(SUM(hits),0) h FROM mistakes "
-                 "WHERE level=? AND qidx=?", (level, qidx)) or {}
+                 "WHERE level=? AND qidx=?", (level, qidx - 1)) or {}
     ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
-               "WHERE level=? AND qidx=?", (level, qidx)) or {}
+               "WHERE level=? AND qidx=?", (level, qidx - 1)) or {}
     lines.append("")
     lines.append("غلطوا فيها: <b>%d</b> طالب (%d غلطة) · جاوبوها صح: <b>%d</b>" % (
         int(wrong.get("n") or 0), int(wrong.get("h") or 0), int(ans.get("c") or 0)))

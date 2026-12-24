@@ -539,7 +539,9 @@ def quiz_kb(lv: int, i: int) -> InlineKeyboardMarkup:
             rows.append([InlineKeyboardButton(short(o, 60), callback_data=f"qa:{lv}:{i}:{oi}")])
     else:
         rows.append([InlineKeyboardButton("👀 شوف الحل", callback_data=f"qc:{lv}:{i}")])
-    rows.append([InlineKeyboardButton("⏭ تخطي", callback_data=f"q:{lv}:{i + 1}"), InlineKeyboardButton("🏠 خروج", callback_data="home")])
+    rows.append([InlineKeyboardButton("⏭ تخطي", callback_data=f"q:{lv}:{i + 1}"),
+                 InlineKeyboardButton("🏠 خروج", callback_data="home")])
+    rows.append([InlineKeyboardButton("⚠️ فيه مشكلة في السؤال؟", callback_data=f"qr:{lv}:{i}")])
     return InlineKeyboardMarkup(rows)
 
 
@@ -1750,6 +1752,16 @@ async def callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await q.edit_message_text(quiz_result_text(u.id, lv), reply_markup=quiz_done_kb(lv, quiz_passed(u.id, lv)))
             return
         await q.edit_message_text(quiz_question_text(lv, i), reply_markup=quiz_kb(lv, i))
+        return
+
+    if key.startswith("qr:"):
+        try:
+            lv, i = (int(x) for x in key.split(":")[1:])
+        except ValueError:
+            await q.answer("حصلت مشكلة، جرّب تاني")
+            return
+        msg = plus.report_question(u.id, lv + 1, i + 1)
+        await q.answer(msg[:190])
         return
 
     if key.startswith("qa:"):

@@ -84,8 +84,8 @@ async def run():
     check("إدخال غلط بيترفض", "اكتب كده" in plus.question_text("x", "y"))
 
     # إحصائيات حقيقية
-    db.record_answer(UID, 2, 1, False, "س")
-    db.record_answer(9302, 2, 1, True, "س")
+    db.record_answer(UID, 2, 0, False, "س")
+    db.record_answer(9302, 2, 0, True, "س")
     text = plus.question_text(2, 1)
     check("عدد اللي غلطوا اتحدّث", "1</b> طالب" in text, text[-160:])
 
