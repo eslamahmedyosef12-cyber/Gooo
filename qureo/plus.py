@@ -8734,6 +8734,48 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_classhours(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    days = 14
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).isdigit():
+        days = max(1, min(90, int(args[0])))
+    await update.message.reply_text(class_hours_text(days), reply_markup=owner_kb())
+
+
+async def cmd_oldmistakes(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).lower() in ("start", "بدء"):
+        out = old_mistakes_mock_start(update.effective_user.id)
+        if isinstance(out, tuple):
+            await update.message.reply_text(out[0], reply_markup=out[1])
+        else:
+            await update.message.reply_text(out, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        old_mistakes_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_levelgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    lvl = args[0] if args and str(args[0]).isdigit() else None
+    kb = _home_kb()
+    if lvl:
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton("▶️ ابدأ المستوى %s" % lvl, callback_data="lv:%s" % lvl)],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
+        ])
+    await update.message.reply_text(
+        level_gap_text(update.effective_user.id, lvl), reply_markup=kb)
+
+
 async def cmd_mistakemock(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9589,6 +9631,186 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ ساعات الفصل وأخطاء قديمة وفجوات المستوى
+def class_hours(days=14):
+    """توزيع نشاط الفصل على ساعات اليوم (بالتوقيت المحلي)."""
+    _u0, _ = day_bounds(today() - dt.timedelta(days=max(1, int(days)) - 1))
+    hist = {h: 0 for h in range(24)}
+    tz = now().tzinfo or dt.timezone.utc
+    for row in _all("SELECT ts FROM px_events WHERE ts>=?", (_u0,)):
+        ts = str(row.get("ts") or "").replace("Z", "")
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        hist[when.astimezone(tz).hour] += 1
+    return hist
+
+
+def class_hours_text(days=14):
+    """أحسن أوقات مذاكرة الفصل — للمشرف عشان يوقّت الإشعارات."""
+    hist = class_hours(days)
+    total = sum(hist.values())
+    head = "<b>ساعات مذاكرة الفصل</b> — آخر %d يوم" % int(days)
+    if not total:
+        return head + "\n\nمفيش نشاط مسجل في الفترة دي."
+    lines = [head, "إجمالي الأنشطة: <b>%d</b>" % total, ""]
+    peak = max(hist.items(), key=lambda kv: kv[1])
+    top = sorted(hist.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+    lines.append("<b>أعلى الساعات:</b>")
+    for h, n in top:
+        pct = int(round(100.0 * n / total))
+        lines.append("• %02d:00 — %d نشاط (%d%%)" % (h, n, pct))
+    lines.append("")
+    evening = sum(n for h, n in hist.items() if 18 <= h <= 23)
+    lines.append("🌙 من ٦ م لـ ١٢ م: <b>%d%%</b> من النشاط" % int(round(100.0 * evening / total)))
+    lines.append("")
+    lines.append("💡 أحسن وقت لإشعار الفصل: <b>%02d:00</b> (قبل أعلى ساعة بنص ساعة)." % peak[0])
+    return "\n".join(lines)
+
+
+def old_mistakes(uid, days=7, limit=12):
+    """أخطاء لسه مفتوحة وعدّى عليها N يوم من غير مراجعة."""
+    uid = int(uid)
+    cut = now() - dt.timedelta(days=max(1, int(days)))
+    out = []
+    for r in mistake_rows(uid, limit=60):
+        try:
+            seen = _parse_ts(str(r.get("seen_at") or ""))
+        except (ValueError, TypeError):
+            continue
+        if seen.tzinfo is None:
+            seen = seen.replace(tzinfo=dt.timezone.utc)
+        if seen > cut:
+            continue
+        q = q_of(r["level"], r["qidx"])
+        if not q:
+            continue
+        out.append({"level": int(r["level"]), "qidx": int(r["qidx"]),
+                    "hits": int(r.get("hits") or 1), "days": (now() - seen).days,
+                    "q": str(q.get("q") or "")})
+        if len(out) >= limit:
+            break
+    out.sort(key=lambda r: (-r["days"], -r["hits"]))
+    return out
+
+
+def old_mistakes_text(uid, days=7):
+    uid = int(uid)
+    rows = old_mistakes(uid, days)
+    head = "<b>أخطاء قديمة</b>"
+    if not rows:
+        return (head + "\n\nمفيش أخطاء مفتوحة قديمة ✅\n"
+                "كل غلطة عدّى عليها أكتر من %d يوم اتقفلت." % int(days))
+    lines = [head, "عندك <b>%d</b> غلطة مفتوحة من أكتر من %d يوم:" % (len(rows), int(days)), ""]
+    for r in rows[:6]:
+        lines.append("• مستوى %d — %s <i>(%d يوم)</i>"
+                     % (r["level"], esc(clip(r["q"], 45)), r["days"]))
+    if len(rows) > 6:
+        lines.append("• ... و%d غيرهم" % (len(rows) - 6))
+    lines.append("")
+    lines.append("ابعت <code>/oldmistakes start</code> تحلهم كلهم في محاكاة سريعة.")
+    return "\n".join(lines)
+
+
+def old_mistakes_mock_start(uid, days=7):
+    """محاكاة من الأخطاء القديمة بس."""
+    uid = int(uid)
+    live = mock_live(uid)
+    if live:
+        if _parse_ts(live["deadline"]) <= now():
+            return mock_finish(uid, live)
+        return mock_view(uid)
+    picked = [[r["level"], r["qidx"]] for r in old_mistakes(uid, days, limit=8)]
+    if not picked:
+        return ("<b>أخطاء قديمة</b>\n\nمفيش أخطاء قديمة مفتوحة — تمام ✅"), _home_kb()
+    started = now()
+    deadline = started + dt.timedelta(minutes=max(5, len(picked) * 2))
+    _exec(
+        "INSERT INTO px_mock(user_id,picked,answers,started,deadline,state,total) "
+        "VALUES(?,?, '{}', ?, ?, 'live', ?)",
+        (uid, json.dumps(picked), started.isoformat(timespec="seconds"),
+         deadline.isoformat(timespec="seconds"), len(picked)),
+    )
+    note_event(uid, "old_mistakes_mock", str(len(picked)))
+    return mock_view(uid)
+
+
+def level_gap_rows(uid, level):
+    """دروس المستوى اللي الطالب لسه ما فتحهاش."""
+    uid = int(uid)
+    try:
+        data = C.level(int(level))
+    except Exception:  # noqa: BLE001
+        return []
+    seen = set()
+    for r in _all("SELECT lesson FROM lesson_progress WHERE user_id=? AND level=?",
+                  (uid, int(level))):
+        try:
+            seen.add(int(r["lesson"]))
+        except (TypeError, ValueError):
+            continue
+    out = []
+    for i, item in enumerate(data.get("lessons") or [], 1):
+        if i in seen:
+            continue
+        out.append({"i": i, "title": str(item.get("title") or "")})
+    return out
+
+
+def level_gap_text(uid, level=None):
+    """فجوات المستويات: إيه اللي لسه مفتوح وطريق الإغلاق."""
+    uid = int(uid)
+    try:
+        levels = C.index()["levels"]
+    except Exception:  # noqa: BLE001
+        levels = []
+    if level is not None:
+        try:
+            n = int(level)
+        except (TypeError, ValueError):
+            return "اكتب رقم المستوى: <code>/levelgap 3</code>"
+        try:
+            title = str(C.level(n).get("title") or "")
+        except Exception:  # noqa: BLE001
+            return "المستوى %d مش موجود." % n
+        rows = level_gap_rows(uid, n)
+        head = "<b>مستوى %d — %s</b>" % (n, esc(title))
+        if not rows:
+            return head + "\n\nكل دروس المستوى اتفتحت ✅\nجرّب امتحان المستوى: <code>/mock</code>"
+        lines = [head, "فاضل <b>%d</b> درس:" % len(rows), ""]
+        for r in rows[:8]:
+            lines.append("• %d) %s" % (r["i"], esc(clip(r["title"], 50))))
+        if len(rows) > 8:
+            lines.append("• ... و%d غيرهم" % (len(rows) - 8))
+        lines.append("")
+        lines.append("ابدأ من الأول: اضغط «ابدأ المستوى» تحت.")
+        return "\n".join(lines)
+    gaps = []
+    for lv in levels:
+        try:
+            n = int(lv["n"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        rows = level_gap_rows(uid, n)
+        if rows:
+            gaps.append((n, str(lv.get("title") or ""), len(rows)))
+    head = "<b>فجوات مستوياتك</b>"
+    if not gaps:
+        return head + "\n\nكل دروس كل المستويات اتفتحت ✅"
+    total = sum(g[2] for g in gaps)
+    lines = [head, "فاضل <b>%d</b> درس في <b>%d</b> مستوى:" % (total, len(gaps)), ""]
+    for n, title, cnt in gaps[:8]:
+        lines.append("• مستوى %d — %s · <b>%d</b> درس" % (n, esc(title), cnt))
+    if len(gaps) > 8:
+        lines.append("• ... و%d مستوى" % (len(gaps) - 8))
+    lines.append("")
+    lines.append("التفاصيل: <code>/levelgap %d</code>" % gaps[0][0])
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ محاكاة من أخطائي
 def mistake_mock_pick(uid, n=5):
     """أسئلة من الأخطاء اللي لسه مفتوحة عند الطالب."""
@@ -9796,6 +10018,9 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("classhours", cmd_classhours),
+        CommandHandler("oldmistakes", cmd_oldmistakes),
+        CommandHandler("levelgap", cmd_levelgap),
         CommandHandler("mmock", cmd_mistakemock),
         CommandHandler("mistakemock", cmd_mistakemock),
         CommandHandler("nightplan", cmd_nightplan),
@@ -10077,7 +10302,9 @@ def help_lines() -> str:
         "/ready جاهزيتك للامتحان\n"
         "/map خريطة مذاكرتك آخر ٤ أسابيع\n"        "/mmock محاكاة من أخطائك (و start تبدأ)\n"
         "/nightplan خطة ٤٠ دقيقة لليلة الامتحان\n"
-        "/comeback خطة رجوع بعد انقطاع\n"
+        "/comeback خطة رجوع بعد انقطاع\n"        "/oldmistakes أخطاء مفتوحة من أكتر من ٧ أيام (و start تحلها)\n"
+        "/levelgap الدروس اللي لسه ما فتحتهاش في المستويات\n"
+        "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

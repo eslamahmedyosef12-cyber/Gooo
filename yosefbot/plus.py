@@ -4695,6 +4695,7 @@ HELP_GROUPS = [
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
+        ("/gradedrop", "المواد اللي نزلت"),
     ]),
     ("🎯 الأهداف", [
         ("/goals", "كل أهدافك"), ("/dgoal", "هدف اليوم"), ("/fgoal", "هدف التركيز اليومي"),
@@ -4717,6 +4718,7 @@ HELP_GROUPS = [
         ("/summary", "ملف إنجازي"), ("/records", "أفضل أرقامك"), ("/stats", "إحصائياتي"),
         ("/weekstats", "آخر ٧ أيام"), ("/month", "تقرير الشهر"), ("/delta", "تقدمي الأسبوع"),
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
+        ("/energy", "طاقتي وإنتاجي"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
     ("🧠 التركيز والصحة", [
@@ -4791,6 +4793,114 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ نزول الدرجات والطاقة
+def grade_drops(min_drop=10.0, st=None):
+    """المواد اللي آخر درجة فيها نزلت بشكل واضح عن متوسطها."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        pcts = []
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if len(pcts) < 2:
+            continue
+        before = pcts[:-1]
+        avg = sum(before) / len(before)
+        last = pcts[-1]
+        drop = avg - last
+        if drop >= float(min_drop):
+            sec = section(sid) or {}
+            out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                        "avg": avg, "last": last, "drop": drop, "n": len(pcts)})
+    out.sort(key=lambda r: -r["drop"])
+    return out
+
+
+def gradedrop_text(st=None):
+    st = st or load()
+    drops = grade_drops(st=st)
+    lines = ["📉 <b>نزول درجات</b>", ""]
+    if not drops:
+        lines.append("مفيش مادة درجاتها نزلت بشكل واضح ✅")
+        lines.append("")
+        lines.append("لما تسجل درجات كل امتحان، هنا هتشوف أي مادة بتضعف.")
+        return "\n".join(lines)
+    for d in drops[:4]:
+        lines.append("• <b>%s</b>: %d%% ← كنت %d%% (نزلت %d)" % (
+            _esc(d["name"]), int(round(d["last"])), int(round(d["avg"])), int(round(d["drop"]))))
+    lines.append("")
+    top = drops[0]
+    lines.append("💡 ابدأ بـ<b>%s</b>: راجع آخر ملف فيها، وسجّل السبب: "
+                 "<code>/miss %s غفلة</code>" % (_esc(top["name"]), top["sid"]))
+    lines.append("ولو محتاج خطة: <code>/target %s %d</code>" % (top["sid"], int(round(top["avg"]))))
+    return "\n".join(lines)
+
+
+def energy_stats(days=30, st=None):
+    """علاقة طاقتك اليومية (mood) بإنتاجك: ملفات ودقايق تركيز."""
+    st = st or load()
+    mood = st.get("mood") or {}
+    act = {d: (f, m) for d, f, m in day_activity(st, days)}
+    hi, lo = [], []
+    for day, mv in mood.items():
+        if day not in act:
+            continue
+        try:
+            mv = int(mv)
+        except (TypeError, ValueError):
+            continue
+        pair = act[day]
+        if mv >= 4:
+            hi.append(pair)
+        elif mv <= 2:
+            lo.append(pair)
+
+    def avg(rows, i):
+        return (sum(r[i] for r in rows) / float(len(rows))) if rows else 0.0
+
+    return {"high_days": len(hi), "low_days": len(lo),
+            "high_files": avg(hi, 0), "low_files": avg(lo, 0),
+            "high_min": avg(hi, 1), "low_min": avg(lo, 1)}
+
+
+def energy_text(st=None):
+    st = st or load()
+    e = energy_stats(st=st)
+    lines = ["🔋 <b>طاقتك وإنتاجك</b> — آخر ٣٠ يوم", ""]
+    if e["high_days"] + e["low_days"] < 3:
+        lines.append("محتاج تسجل طاقتك كام يوم الأول: <code>/mood 4</code>")
+        lines.append("")
+        lines.append("بعد كده هقارن أيام طاقتك العالية بأيامك الواطية.")
+        return "\n".join(lines)
+    lines.append("أيام طاقة عالية (٤–٥): <b>%d</b> يوم" % e["high_days"])
+    lines.append("  متوسط %0.1f ملف · %d دقيقة تركيز"
+                 % (e["high_files"], int(round(e["high_min"]))))
+    lines.append("أيام طاقة واطية (١–٢): <b>%d</b> يوم" % e["low_days"])
+    lines.append("  متوسط %0.1f ملف · %d دقيقة تركيز"
+                 % (e["low_files"], int(round(e["low_min"]))))
+    lines.append("")
+    if e["high_days"] and e["low_days"]:
+        diff = e["high_files"] - e["low_files"]
+        if diff >= 0.5:
+            lines.append("💡 في أيام طاقتك العالية بتخلص ملفات أكتر بـ%0.1f." % diff)
+            lines.append("خطّط الملفات الصعبة في الأيام دي، والسهل في الأيام الواطية.")
+        elif diff <= -0.5:
+            lines.append("💡 غريب: أيام طاقتك الواطية بتخلص فيها أكتر — يمكن بتذاكر وقت أطول؟")
+        else:
+            lines.append("💡 إنتاجك ثابت مهما كانت طاقتك — عادة قوية.")
+    else:
+        lines.append("💡 محتاج أيام من النوعين عشان المقارنة تبان. سجّل طاقتك كل يوم.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ سجل المشتتات وأسباب الأخطاء
@@ -7126,6 +7236,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradedrop", "/نزول_درجات"):
+        return (gradedrop_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/energy", "/طاقتي_وأدائي"):
+        return (energy_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/distract", "/مشتت"):
         if not args:
