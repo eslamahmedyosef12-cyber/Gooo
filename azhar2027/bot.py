@@ -4974,6 +4974,27 @@ def pdf_pages_text(url, max_pages=30):
         return None
 
 
+def live_item_ids():
+    ids = set()
+    for section in LIB["sections"]:
+        for item in section["items"]:
+            if item["id"]:
+                ids.add(item["id"])
+    return ids
+
+
+def prune_memo_index():
+    """يشيل من الفهرس أي ملف اتشال من الكتالوج عشان النتايج ما تفتحش لينكات ميتة."""
+    live = live_item_ids()
+    if not live:
+        return 0
+    items = MEMO_INDEX.get("items") or {}
+    gone = [key for key in items if key not in live]
+    for key in gone:
+        items.pop(key, None)
+    return len(gone)
+
+
 def memo_index_progress():
     total = sum(section["nf"] for section in LIB["sections"])
     done = len(MEMO_INDEX.get("items") or {})
@@ -4989,6 +5010,10 @@ def index_next_memos(count=3):
         load_memo_index()
         _MEMO_READY["ok"] = True
     items = MEMO_INDEX.setdefault("items", {})
+    removed = prune_memo_index()
+    if removed:
+        print("memo index pruned: %d stale entries" % removed, flush=True)
+        save_memo_index()
     flat = []
     for section in LIB["sections"]:
         for item in section["items"]:
@@ -5041,8 +5066,11 @@ def memo_search(query, limit=5, subject=None):
     if len(needle) < 3:
         return []
     hits = []
+    live = live_item_ids()
     for key, entry in (MEMO_INDEX.get("items") or {}).items():
         if not isinstance(entry, dict):
+            continue
+        if live and key not in live:
             continue
         if subject and (entry.get("n") or "") != subject:
             continue
@@ -7129,6 +7157,7 @@ def main():
 
 if __name__ == "__main__":
     sys.exit(main())
+
 
 
 
