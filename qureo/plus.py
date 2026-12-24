@@ -3840,6 +3840,127 @@ def duel_record_text(uid):
         lines.append("💡 راجع أخطاءك قبل المبارزة الجاية، وارجع أقوى.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ أنت مقابل الفصل
+def class_averages():
+    """متوسطات الفصل: إجابات، دقة، تركيز أسبوعي، دروس."""
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers") or {}
+    n = int(ans.get("n") or 0)
+    c = int(ans.get("c") or 0)
+    students = int(_scalar("SELECT COUNT(*) FROM students") or 0)
+    since = (today() - dt.timedelta(days=6)).isoformat()
+    focus = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE state='done' "
+                 "AND substr(started,1,10)>=?", (since,)) or {}
+    lessons = int(_scalar("SELECT COUNT(*) FROM lesson_progress") or 0)
+    return {
+        "students": students,
+        "answers": (n / students) if students else 0.0,
+        "acc": (100.0 * c / n) if n else None,
+        "focus": (int(focus.get("m") or 0) / students) if students else 0.0,
+        "lessons": (lessons / students) if students else 0.0,
+    }
+
+
+def vsclass_text(uid):
+    uid = int(uid)
+    avg = class_averages()
+    lines = ["⚖️ <b>أنت مقابل الفصل</b>", ""]
+    if not avg["students"]:
+        lines.append("مفيش بيانات كفاية لسه.")
+        return "\n".join(lines)
+
+    def row(label, mine, cls, unit="", higher=True):
+        if cls is None:
+            return "%s: <b>%s%s</b>" % (label, mine, unit)
+        mark = "🟢" if (mine > cls if higher else mine < cls) else ("🟡" if abs(mine - cls) < 1 else "🔴")
+        return "%s %s — أنت <b>%s%s</b> · الفصل <b>%s%s</b>" % (
+            mark, label, mine, unit, cls, unit)
+
+    mine_ans = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=?", (uid,)) or 0)
+    lines.append(row("📝 أسئلة حلتها", mine_ans, int(round(avg["answers"]))))
+    my_acc = practice_accuracy(uid)
+    if my_acc is not None:
+        cls_acc = avg["acc"]
+        lines.append(row("🎯 دقتك", int(round(my_acc)), int(round(cls_acc)) if cls_acc is not None else None, "%"))
+    else:
+        lines.append("🎯 دقتك — لسه مفيش إجابات كفاية.")
+    since = (today() - dt.timedelta(days=6)).isoformat()
+    my_focus = int(_one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? "
+                        "AND state='done' AND substr(started,1,10)>=?",
+                        (uid, since)).get("m") or 0)
+    lines.append(row("⏱ تركيزك آخر ٧ أيام", my_focus, int(round(avg["focus"])), " دقيقة"))
+    my_lessons = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (uid,)) or 0)
+    lines.append(row("📖 دروس فتحتها", my_lessons, int(round(avg["lessons"]))))
+    lines.append("")
+    lines.append("<i>الفصل كله: %d طالب.</i>" % avg["students"])
+    behind = []
+    if avg["acc"] is not None and my_acc is not None and my_acc + 5 < avg["acc"]:
+        behind.append("دقتك أقل من الفصل")
+    if my_focus + 10 < avg["focus"]:
+        behind.append("تركيزك أقل من متوسط الفصل")
+    if behind:
+        lines.append("💡 %s — ابدأ بجلسة تركيز أو مراجعة أخطائك." % "، و".join(behind))
+    else:
+        lines.append("💪 إنت في المقدمة أو قريب من متوسط الفصل — كمّل.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ هدف دقة لكل مستوى
+def acc_goal(uid, level):
+    try:
+        level = int(level)
+    except (TypeError, ValueError):
+        return 0
+    return int(pref(uid, "level:%d" % level, "goal", "0") or 0)
+
+
+def set_acc_goal(uid, level, pct):
+    try:
+        level = int(level)
+        pct = int(pct)
+    except (TypeError, ValueError):
+        return False, "اكتب كده: <code>/levelgoal 2 80</code>"
+    if not (1 <= level <= C.levels_count()):
+        return False, "المستوى لازم يكون من ١ لـ %d." % C.levels_count()
+    if pct < 30 or pct > 100:
+        return False, "الهدف من ٣٠ لـ ١٠٠٪."
+    set_pref(uid, "level:%d" % level, "goal", str(pct))
+    return True, "🎯 هدف دقتك في مستوى %d بقى <b>%d%%</b>." % (level, pct)
+
+
+def acc_goal_text(uid):
+    uid = int(uid)
+    rows = [r for r in level_breakdown(uid) if acc_goal(uid, r["level"]) or r["acc"] is not None]
+    lines = ["🎯 <b>أهداف الدقة لكل مستوى</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش أهداف ولا إجابات.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/levelgoal 2 80</code> — دقة ٨٠٪ في المستوى ٢.")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        goal = acc_goal(uid, r["level"])
+        acc = r["acc"]
+        if acc is None:
+            acc_txt = "لسه مفيش إجابات"
+        else:
+            acc_txt = "دقتك %d%%" % acc
+        if not goal:
+            lines.append("• م%d — %s <i>(مفيش هدف)</i>" % (r["level"], acc_txt))
+            continue
+        if acc is None:
+            lines.append("• م%d — هدف %d%% · %s" % (r["level"], goal, acc_txt))
+            continue
+        gap = goal - acc
+        if gap <= 0:
+            lines.append("✅ م%d — %s (هدفك %d%%)" % (r["level"], acc_txt, goal))
+        else:
+            need = int(round(gap * max(r["answers"], 4) / 100.0 + 0.49))
+            lines.append("🎯 م%d — %s، فاضل <b>%d%%</b> (تقريبًا %d إجابة صح كمان)" % (
+                r["level"], acc_txt, gap, max(1, need)))
+    lines.append("")
+    lines.append("غيّر هدف: <code>/levelgoal 2 90</code> · شوف التفصيل: /progressdetail")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -8197,6 +8318,29 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_vsclass(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        vsclass_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_levelgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if len(args) >= 2:
+        ok, msg = set_acc_goal(uid, args[0], args[1])
+        if not ok:
+            await update.message.reply_text(msg)
+            return
+        await update.message.reply_text(msg + "\n\n" + acc_goal_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(acc_goal_text(uid), reply_markup=_home_kb())
+
+
 async def cmd_progressdetail(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -8982,6 +9126,8 @@ def command_handlers():
         CommandHandler("realexam", cmd_realexam),
         CommandHandler("remind", cmd_remind),
         CommandHandler("progressdetail", cmd_progressdetail),
+        CommandHandler("vsclass", cmd_vsclass),
+        CommandHandler("levelgoal", cmd_levelgoal),
         CommandHandler("duelrecord", cmd_duelrecord),
         CommandHandler("reminds", cmd_reminds),
         CommandHandler("mistakelevels", cmd_mistakelevels),

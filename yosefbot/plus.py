@@ -58,6 +58,7 @@ DEFAULT = {
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
+    "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
 }
 
 
@@ -4252,6 +4253,107 @@ def focusstreak_text(st=None):
     lines.append("<i>اليوم بيتحسب لو فيه ١٠ دقايق تركيز مسجلة على الأقل.</i>")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ روتين قبل النوم
+def night_plan(st=None):
+    """روتين بسيط قبل النوم: مراجعة مستحقة + بطاقات + ملف واحد."""
+    st = st or load()
+    t = now_local().date().isoformat()
+    due_items = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        nxt = str(rec.get("next") or "")[:10]
+        if rec.get("done") and nxt and nxt <= t:
+            due_items.append({"sid": sid, "idx": idx, "title": item.get("t") or "ملف"})
+    cards = [k for k, v in (st.get("notes") or {}).items()
+             if isinstance(v, str) and v.strip()]
+    srs = st.get("notes_srs") or {}
+    due_cards = [k for k in cards
+                 if str((srs.get(k) or {}).get("due") or t)[:10] <= t]
+    plan = plan_items(1, st)
+    return {"due_items": due_items, "due_cards": due_cards, "next_file": plan[0] if plan else None,
+            "total_cards": len(cards)}
+
+
+def night_text(st=None):
+    st = st or load()
+    d = night_plan(st)
+    lines = ["🌙 <b>قبل النوم — ٥ دقايق</b>", ""]
+    steps = []
+    if d["due_items"]:
+        steps.append("1️⃣ راجع <b>%d</b> ملف مستحق (أولهم: %s)" % (
+            len(d["due_items"]), _clip(d["due_items"][0]["title"], 34)))
+    if d["due_cards"]:
+        steps.append("%s افتح <b>%d</b> بطاقة من /flash" % (
+            "2️⃣" if steps else "1️⃣", len(d["due_cards"])))
+    elif d["total_cards"]:
+        steps.append("%s مفيش بطاقات مستحقة النهارده ✅" % ("2️⃣" if steps else "1️⃣"))
+    if d["next_file"]:
+        n = len(steps) + 1
+        steps.append("%s بكره ابدأ بـ <b>%s</b>" % ("%d️⃣" % n, _clip(d["next_file"][2], 34)))
+    if not steps:
+        lines.append("كل حاجة متظبطة النهارده ✅")
+        lines.append("")
+        lines.append("💡 لو حابب، سجّل طاقتك بـ /mood أو اكتب ملاحظة على ملف.")
+        return "\n".join(lines)
+    lines.extend(steps)
+    lines.append("")
+    if d["due_items"] or d["due_cards"]:
+        lines.append("💡 ٥ دقايق بس — المراجعة قبل النوم بتثبّت أكتر.")
+    else:
+        lines.append("💡 مفيش حاجة مستحقة — نام مرتاح، وبكره ملف جديد.")
+    streak = int(st.get("streak") or 0)
+    if streak:
+        lines.append("🔥 سلسلتك: <b>%d</b> يوم." % streak)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مذكرات أسبوعية
+def week_label(day=None):
+    day = day or now_local().date()
+    iso = day.isocalendar()
+    return "%04d-W%02d" % (iso[0], iso[1])
+
+
+def set_reflection(text, st=None):
+    st = st or load()
+    body = (text or "").strip()
+    if len(body) < 3:
+        return False, "اكتب سطرين على الأقل: /reflect إيه أصعب حاجة الأسبوع ده؟"
+    st.setdefault("journal", {})[week_label()] = body[:600]
+    save(st)
+    return True, "📓 سجلت تأملك للأسبوع ده."
+
+
+def journal_rows(weeks=6, st=None):
+    st = st or load()
+    j = st.get("journal") or {}
+    return [{"w": w, "text": j[w]} for w in sorted(j, reverse=True)[:int(weeks)]]
+
+
+def reflect_text(st=None):
+    st = st or load()
+    rows = journal_rows(6, st)
+    lines = ["📓 <b>مذكراتك الأسبوعية</b>", ""]
+    cur = week_label()
+    if cur in (st.get("journal") or {}):
+        lines.append("✅ سجلت تأمل الأسبوع ده.")
+    else:
+        lines.append("✍️ لسه ما كتبتش تأمل الأسبوع ده.")
+        lines.append("اكتب: <code>/reflect إيه اللي كان صعب؟ وإيه اللي اتعلمته؟</code>")
+    if not rows:
+        lines.append("")
+        lines.append("💡 التأمل الأسبوعي بيخليك تلاحظ اللي بيتحسن وانت مش واخد بالك.")
+        return "\n".join(lines)
+    lines.append("")
+    for r in rows:
+        lines.append("<b>%s</b>" % r["w"])
+        lines.append(_clip(r["text"], 220))
+        lines.append("")
+    if len(rows) >= 2:
+        lines.append("💡 قارن تأملك الأسبوع ده باللي فات — هتلاقي حاجات اتغيرت.")
+    return "\n".join(lines).strip()
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6394,6 +6496,20 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/night", "/قبل_النوم"):
+        return (night_text(st), {"inline_keyboard": [[
+            {"text": "🔁 راجع دلوقتي", "callback_data": "p:review"},
+            {"text": "🃏 البطاقات", "callback_data": "p:flash"}],
+            [{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/reflect", "/تأملي"):
+        if args:
+            ok, msg = set_reflection(" ".join(args), st)
+            if not ok:
+                return msg, None, None
+            st = load()
+            return msg + "\n\n" + reflect_text(st), None, None
+        return (reflect_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/reviewweek", "/مراجعة_الأسبوع"):
         return (reviewweek_text(7, st), {"inline_keyboard": [[
             {"text": "🔁 راجع دلوقتي", "callback_data": "p:review"},
