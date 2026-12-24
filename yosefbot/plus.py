@@ -3741,6 +3741,160 @@ def mood_kb():
     return {"inline_keyboard": [row,
                                 [{"text": "🔙 رجوع", "callback_data": "home"}]]}
 
+
+# ------------------------------------------------------------------ كل أهدافك في شاشة
+def files_today(st=None):
+    st = st or load()
+    t = today()
+    n = 0
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if str(rec.get("done") or "")[:10] == t:
+            n += 1
+    return n
+
+
+def goals_overview(st=None):
+    """كل أهدافك في قاموس واحد: يومي، أسبوعي، مواد، سلسلة."""
+    st = st or load()
+    dg = st.get("daily_goal") or {}
+    fw = files_week(st)
+    fp = focus_plan(st)
+    today_min = int((st.get("minutes_by_day") or {}).get(today()) or 0)
+    targets = []
+    for sid, val in (st.get("targets") or {}).items():
+        try:
+            tgt = int(float(val))
+        except (TypeError, ValueError):
+            continue
+        g = grade_stats(sid, st)
+        targets.append({"k": sid, "n": (section(sid) or {}).get("n") or sid,
+                        "target": tgt, "have": g["pct"]})
+    return {
+        "files_goal": int(dg.get("files") or 0),
+        "files_done": files_today(st),
+        "focus_goal": int(st.get("focus_goal") or 0),
+        "focus_today": today_min,
+        "week_focus_goal": fp["goal"], "week_focus_done": fp["done"],
+        "week_files_goal": fw["goal"], "week_files_done": fw["done"],
+        "targets": targets,
+        "streak": int(st.get("streak") or 0),
+        "best": int(st.get("best_streak") or 0),
+    }
+
+
+def goals_text(st=None):
+    st = st or load()
+    d = goals_overview(st)
+    lines = ["🎯 <b>أهدافك كلها</b>", ""]
+    any_goal = False
+
+    def bar(done, goal):
+        pct = min(100, int(round(100.0 * done / goal))) if goal else 0
+        filled = int(round(10.0 * pct / 100))
+        return "%s %d%%" % ("█" * filled + "░" * (10 - filled), pct)
+
+    if d["files_goal"]:
+        any_goal = True
+        lines.append("📄 ملفات النهارده: %s (%d/%d)" % (
+            bar(d["files_done"], d["files_goal"]), d["files_done"], d["files_goal"]))
+    if d["focus_goal"]:
+        any_goal = True
+        lines.append("⏱ تركيز النهارده: %s (%d/%d دقيقة)" % (
+            bar(d["focus_today"], d["focus_goal"]), d["focus_today"], d["focus_goal"]))
+    if d["week_files_goal"]:
+        any_goal = True
+        lines.append("🗓 ملفات الأسبوع: %s (%d/%d)" % (
+            bar(d["week_files_done"], d["week_files_goal"]),
+            d["week_files_done"], d["week_files_goal"]))
+    if d["week_focus_goal"]:
+        any_goal = True
+        lines.append("⏱ تركيز الأسبوع: %s (%d/%d دقيقة)" % (
+            bar(d["week_focus_done"], d["week_focus_goal"]),
+            d["week_focus_done"], d["week_focus_goal"]))
+    if d["targets"]:
+        any_goal = True
+        lines.append("")
+        lines.append("<b>أهداف المواد:</b>")
+        for t in d["targets"]:
+            if t["have"] is None:
+                lines.append("• %s — هدف %d%% (مفيش درجات)" % (t["n"], t["target"]))
+                continue
+            gap = t["target"] - t["have"]
+            mark = "✅" if gap <= 0 else "•"
+            extra = "" if gap <= 0 else " — فاضل %d%%" % int(round(gap))
+            lines.append("%s %s: %d%% من %d%%%s" % (
+                mark, t["n"], int(round(t["have"])), t["target"], extra))
+    if d["streak"] or d["best"]:
+        any_goal = True
+        lines.append("")
+        lines.append("🔥 السلسلة: <b>%d</b> يوم (أفضل %d)" % (d["streak"], d["best"]))
+    if not any_goal:
+        lines.append("مفيش أهداف محددة لسه.")
+        lines.append("")
+        lines.append("ابدأ بواحد: <code>/dgoal 1</code> ملف النهارده، "
+                     "<code>/fgoal 25</code>، أو <code>/target fiqh 90</code>.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("💡 عدّل أي هدف من أوامره: /dgoal · /fgoal · /wgoal · /wfiles · /target")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ انتظامك ٤ أسابيع
+def consistency(st=None, weeks=4):
+    """أيام المذاكرة في كل أسبوع (السبت أول) + إجمالي الدقايق."""
+    st = st or load()
+    mins = st.get("minutes_by_day") or {}
+    done_days = {}
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        d = str(rec.get("done") or "")[:10]
+        if d:
+            done_days[d] = done_days.get(d, 0) + 1
+    out = []
+    base = week_start_sat()
+    for i in range(int(weeks)):
+        start = base - dt.timedelta(days=7 * i)
+        end = start + dt.timedelta(days=6)
+        a, b = start.isoformat(), end.isoformat()
+        days = {d for d in mins if a <= str(d)[:10] <= b and int(mins.get(d) or 0) > 0}
+        days |= {d for d in done_days if a <= d <= b}
+        m = sum(int(v or 0) for d, v in mins.items() if a <= str(d)[:10] <= b)
+        out.append({"start": a, "end": b, "days": len(days),
+                    "files": sum(n for d, n in done_days.items() if a <= d <= b),
+                    "minutes": m})
+    return out
+
+
+def consistency_text(st=None):
+    st = st or load()
+    rows = consistency(st)
+    lines = ["📅 <b>انتظامك آخر ٤ أسابيع</b>", ""]
+    if not any(r["days"] or r["minutes"] for r in rows):
+        lines.append("لسه مفيش نشاط مسجل في الأسابيع دي.")
+        lines.append("")
+        lines.append("💡 جلسة تركيز واحدة أو ملف واحد يكفي يبدأ العد.")
+        return "\n".join(lines)
+    for i, r in enumerate(rows):
+        label = "الأسبوع ده" if i == 0 else ("الأسبوع اللي فات" if i == 1 else "من %s" % r["start"][5:])
+        pct = int(round(100.0 * r["days"] / 7.0))
+        filled = int(round(10.0 * r["days"] / 7.0))
+        lines.append("<b>%s</b> (%s → %s)" % (label, r["start"][5:], r["end"][5:]))
+        lines.append("  %s %d/7 يوم · %d ملف · %d دقيقة" % (
+            "█" * filled + "░" * (10 - filled), r["days"], r["files"], r["minutes"]))
+    lines.append("")
+    cur = rows[0]["days"]
+    prev = rows[1]["days"] if len(rows) > 1 else 0
+    if cur >= prev + 2:
+        lines.append("📈 أحسن من الأسبوع اللي فات (+%d يوم)." % (cur - prev))
+    elif prev >= cur + 2:
+        lines.append("📉 أقل من الأسبوع اللي فات (%d يوم)." % (prev - cur))
+    else:
+        lines.append("👌 مستواك ثابت — %d يوم الأسبوع ده." % cur)
+    avg = sum(r["days"] for r in rows) / float(len(rows))
+    lines.append("💡 متوسطك %.1f يوم في الأسبوع — ٥ أيام هدف كويس." % avg)
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -5883,6 +6037,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/goals", "/أهدافي"):
+        return (goals_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/consistency", "/انتظامي"):
+        return (consistency_text(st), {"inline_keyboard": [[
+            {"text": "📈 آخر ٧ أيام", "callback_data": "p:weekstats"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examcheck", "/امتحانات_عدت"):
         return examcheck_text(st), examcheck_kb(st), None
     if cmd in ("/mood", "/طاقتي"):

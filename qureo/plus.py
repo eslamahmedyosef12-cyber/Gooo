@@ -229,6 +229,9 @@ CREATE TABLE IF NOT EXISTS px_notes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
+CREATE TABLE IF NOT EXISTS px_saved(
+    user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
+    ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, level, qidx));
 CREATE TABLE IF NOT EXISTS px_squad(
     user_id INTEGER NOT NULL, week TEXT NOT NULL, team INTEGER NOT NULL,
     PRIMARY KEY(user_id, week));
@@ -1096,7 +1099,8 @@ def srs_answer(uid, lv, qidx, opt):
                 InlineKeyboardButton("😰 صعب", callback_data=f"px:sg:{lv}:{qidx}:0"),
                 InlineKeyboardButton("🙂 كويس", callback_data=f"px:sg:{lv}:{qidx}:1"),
                 InlineKeyboardButton("😎 سهل", callback_data=f"px:sg:{lv}:{qidx}:2"),
-            ]
+            ],
+            [InlineKeyboardButton("🔖 احفظ السؤال", callback_data=f"px:bm:{lv}:{qidx}")],
         ]
     )
     note_event(uid, "srs_answer", f"{'ok' if correct else 'no'}")
@@ -3390,6 +3394,136 @@ def focus_goal_kb(uid):
     return InlineKeyboardMarkup([row,
                                  [InlineKeyboardButton("⏱ ابدأ جلسة", callback_data="px:focus"),
                                   InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+
+
+# ------------------------------------------------------------------ أسئلة محفوظة
+def bm_add(uid, lv, qidx):
+    if not q_of(lv, qidx):
+        return False
+    _exec("INSERT OR IGNORE INTO px_saved(user_id,level,qidx) VALUES(?,?,?)",
+          (int(uid), int(lv), int(qidx)))
+    return True
+
+
+def bm_del(uid, lv, qidx):
+    _exec("DELETE FROM px_saved WHERE user_id=? AND level=? AND qidx=?",
+          (int(uid), int(lv), int(qidx)))
+
+
+def bm_saved(uid, lv, qidx):
+    row = _one("SELECT 1 x FROM px_saved WHERE user_id=? AND level=? AND qidx=?",
+               (int(uid), int(lv), int(qidx)))
+    return bool(row)
+
+
+def bm_list(uid, limit=10):
+    rows = _all("SELECT level, qidx, ts FROM px_saved WHERE user_id=? ORDER BY ts DESC LIMIT ?",
+                (int(uid), int(limit)))
+    out = []
+    for r in rows:
+        q = q_of(r["level"], r["qidx"]) or {}
+        out.append({"level": int(r["level"]), "qidx": int(r["qidx"]),
+                    "ts": str(r["ts"] or "")[:10],
+                    "text": str(q.get("q") or ""), "why": str(q.get("why") or ""),
+                    "answer": int(q.get("answer", -1) or 0),
+                    "options": q.get("options") or []})
+    return out
+
+
+def saved_text(uid):
+    rows = bm_list(uid)
+    total = _scalar("SELECT COUNT(*) FROM px_saved WHERE user_id=?", (int(uid),))
+    lines = ["🔖 <b>أسئلتك المحفوظة</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة محفوظة — من أي سؤال في المراجعة اضغط «🔖 احفظ».")
+        lines.append("")
+        lines.append("💡 أو <code>/save 2 3</code> (مستوى ٢ سؤال ٣).")
+        return "\n".join(lines)
+    for r in rows:
+        answer = ""
+        if 0 <= r["answer"] < len(r["options"]):
+            answer = str(r["options"][r["answer"]])
+        lines.append("• م%d س%d: <i>%s</i>" % (r["level"], r["qidx"] + 1, clip(r["text"], 70)))
+        if answer:
+            lines.append("   ✅ <b>%s</b>" % esc(clip(answer, 60)))
+        if r["why"]:
+            lines.append("   💡 %s" % esc(clip(r["why"], 90)))
+    lines.append("")
+    lines.append("محفوظ عندك <b>%d</b> سؤال." % int(total or 0))
+    return "\n".join(lines)
+
+
+def saved_kb(uid):
+    kb = []
+    for r in bm_list(uid, 6):
+        kb.append([InlineKeyboardButton("🗑 امسح م%d س%d" % (r["level"], r["qidx"] + 1),
+                                       callback_data=f"px:bmx:{r['level']}:{r['qidx']}")])
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
+
+# ------------------------------------------------------------------ أفضل أرقامك
+def my_best(uid):
+    """أفضل أرقام الطالب: تركيز، نقاط، دقة، سلسلة، إجابات."""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    focus = _one("SELECT COALESCE(MAX(minutes),0) m, COUNT(*) n FROM px_focus "
+                 "WHERE user_id=? AND state='done'", (uid,)) or {}
+    day_focus = _one("SELECT substr(started,1,10) d, SUM(minutes) m FROM px_focus "
+                     "WHERE user_id=? AND state='done' GROUP BY d ORDER BY m DESC LIMIT 1",
+                     (uid,)) or {}
+    pts = _one("SELECT COALESCE(MAX(points),0) p, week FROM px_league WHERE user_id=? "
+               "GROUP BY week ORDER BY p DESC LIMIT 1", (uid,)) or {}
+    best_day_q = _one("SELECT substr(created,1,10) d, COUNT(*) n FROM attempts "
+                      "WHERE user_id=? GROUP BY d ORDER BY n DESC LIMIT 1", (uid,)) or {}
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+               "WHERE user_id=?", (uid,)) or {}
+    lessons = _scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (uid,))
+    return {
+        "focus_max": int(focus.get("m") or 0),
+        "focus_n": int(focus.get("n") or 0),
+        "focus_day": str(day_focus.get("d") or ""),
+        "focus_day_m": int(day_focus.get("m") or 0),
+        "pts": int(pts.get("p") or 0),
+        "pts_week": str(pts.get("week") or ""),
+        "best_q_day": str(best_day_q.get("d") or ""),
+        "best_q_n": int(best_day_q.get("n") or 0),
+        "answered": int(ans.get("n") or 0),
+        "correct": int(ans.get("c") or 0),
+        "lessons": int(lessons or 0),
+        "streak": int(st.get("streak") or 0),
+        "best": int(st.get("best_streak") or 0),
+    }
+
+
+def my_best_text(uid):
+    b = my_best(uid)
+    lines = ["🏅 <b>أفضل أرقامك في كوريو</b>", ""]
+    if not (b["focus_max"] or b["answered"] or b["lessons"] or b["streak"]):
+        lines.append("لسه مفيش أرقام — ابدأ درس أو تحدي وهتلاقي أرقامك هنا.")
+        return "\n".join(lines)
+    if b["focus_max"]:
+        lines.append("⏱ أطول جلسة تركيز: <b>%d</b> دقيقة" % b["focus_max"])
+    if b["focus_day_m"]:
+        lines.append("🔥 أكثر يوم تركيز: <b>%s</b> — <b>%d</b> دقيقة" % (
+            b["focus_day"], b["focus_day_m"]))
+    if b["pts"]:
+        lines.append("⚡ أعلى نقاط أسبوعية: <b>%d</b>%s" % (
+            b["pts"], (" (أسبوع %s)" % b["pts_week"]) if b["pts_week"] else ""))
+    if b["best_q_n"]:
+        lines.append("📝 أكثر يوم أسئلة: <b>%s</b> — <b>%d</b> سؤال" % (
+            b["best_q_day"], b["best_q_n"]))
+    if b["answered"]:
+        acc = int(round(100.0 * b["correct"] / b["answered"])) if b["answered"] else 0
+        lines.append("🎯 أسئلة حلتها: <b>%d</b> — صح <b>%d</b> (<b>%d%%</b>)" % (
+            b["answered"], b["correct"], acc))
+    if b["lessons"]:
+        lines.append("📖 دروس فتحتها: <b>%d</b>" % b["lessons"])
+    if b["best"]:
+        lines.append("🔥 أفضل سلسلة: <b>%d</b> يوم (الحالية %d)" % (b["best"], b["streak"]))
+    lines.append("")
+    lines.append("💡 حاول تكسر رقم واحد منهم الأسبوع ده.")
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
@@ -7046,7 +7180,23 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key == "px:squad":
+        if key.startswith("px:bm:"):
+            parts = key.split(":")
+            try:
+                bm_add(u.id, int(parts[2]), int(parts[3]))
+            except (IndexError, ValueError):
+                pass
+            text, kb = "🔖 اتحفظ — تلاقيه في /saved", _home_kb()
+        elif key.startswith("px:bmx:"):
+            parts = key.split(":")
+            try:
+                bm_del(u.id, int(parts[2]), int(parts[3]))
+            except (IndexError, ValueError):
+                pass
+            text, kb = saved_text(u.id), saved_kb(u.id)
+        elif key == "px:saved":
+            text, kb = saved_text(u.id), saved_kb(u.id)
+        elif key == "px:squad":
             text, kb = squad_text(u.id), squad_kb(u.id)
         elif key == "px:squadjoin":
             squad_join(u.id)
@@ -7722,6 +7872,41 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_save(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if len(args) < 2:
+        await update.message.reply_text(
+            saved_text(uid), reply_markup=saved_kb(uid))
+        return
+    try:
+        lv, qidx = int(args[0]), int(args[1]) - 1
+    except ValueError:
+        await update.message.reply_text("اكتب كده: <code>/save 2 3</code> — مستوى وسؤال.")
+        return
+    if not bm_add(uid, lv, qidx):
+        await update.message.reply_text("مفيش سؤال بالرقم ده في المستوى ده.")
+        return
+    await update.message.reply_text(
+        "🔖 حفظت السؤال — شوفهم بـ /saved", reply_markup=_home_kb())
+
+
+async def cmd_saved(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(saved_text(uid), reply_markup=saved_kb(uid))
+
+
+async def cmd_best(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_best_text(update.effective_user.id), reply_markup=_home_kb())
 
 
 async def cmd_squad(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -8411,6 +8596,9 @@ def command_handlers():
         CommandHandler("srsstats", cmd_srsstats),
         CommandHandler("recent", cmd_recent),
         CommandHandler("squad", cmd_squad),
+        CommandHandler("save", cmd_save),
+        CommandHandler("saved", cmd_saved),
+        CommandHandler("best", cmd_best),
         CommandHandler("fgoal", cmd_fgoal),
         CommandHandler("mystreak", cmd_mystreak),
         CommandHandler("absent", cmd_absent),
