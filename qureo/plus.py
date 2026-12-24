@@ -229,6 +229,10 @@ CREATE TABLE IF NOT EXISTS px_notes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
+CREATE TABLE IF NOT EXISTS px_remind(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, level INTEGER,
+    note TEXT DEFAULT '', due TEXT NOT NULL, sent INTEGER DEFAULT 0,
+    ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE TABLE IF NOT EXISTS px_realexam(
     user_id INTEGER NOT NULL, level INTEGER NOT NULL, score REAL NOT NULL,
     total REAL NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -3280,6 +3284,10 @@ def squad_week_points(uid):
     return int(row.get("p") or 0)
 
 
+def _week_since(days=7):
+    return (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+
+
 def squad_text(uid):
     team = squad_of(uid)
     lines = ["👥 <b>فريق الأسبوع</b>", ""]
@@ -3297,8 +3305,11 @@ def squad_text(uid):
         pts = squad_week_points(r["user_id"])
         mark = " ← أنت" if int(r["user_id"]) == me else ""
         medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
-        lines.append("%s <b>%s</b> — %d نقطة%s" % (
-            medal, esc(str(r["name"] or "طالب")), pts, mark))
+        fm = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? "
+                  "AND state='done' AND substr(started,1,10)>=?",
+                  (int(r["user_id"]), _week_since())) or {}
+        lines.append("%s <b>%s</b> — %d نقطة · %d دقيقة تركيز%s" % (
+            medal, esc(str(r["name"] or "طالب")), pts, int(fm.get("m") or 0), mark))
     if len(rows) < SQUAD_SIZE:
         lines.append("")
         lines.append("فاضل <b>%d</b> مكان في الفريق — ابعت لأصحابك يدخلوا." % (
@@ -3635,6 +3646,93 @@ def mistakes_level_text(uid):
     lines.append("⚠️ أكتر مستوى بتغلط فيه: <b>%d</b> (%d خطأ)." % (worst[0], worst[1]))
     lines.append("💡 افتح /mistakes وراجع من المستوى ده الأول.")
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تذكير بمستوى معين
+def add_level_remind(uid, level, days=1, note=""):
+    try:
+        level = int(level)
+        days = int(days)
+    except (TypeError, ValueError):
+        return False, "اكتب كده: <code>/remind 3</code> أو <code>/remind 3 2</code> (بعد يومين)"
+    if not (1 <= level <= C.levels_count()):
+        return False, "المستوى لازم يكون من ١ لـ %d." % C.levels_count()
+    if days < 0 or days > 60:
+        return False, "المدة من ٠ لـ ٦٠ يوم."
+    due = (today() + dt.timedelta(days=days)).isoformat()
+    pending = _one("SELECT COUNT(*) n FROM px_remind WHERE user_id=? AND sent=0", (int(uid),)) or {}
+    if int(pending.get("n") or 0) >= 10:
+        return False, "عندك ١٠ تذكيرات مفتوحة — امسح شوية الأول من /reminds."
+    _exec("INSERT INTO px_remind(user_id,level,note,due) VALUES(?,?,?,?)",
+          (int(uid), level, (note or "")[:200], due))
+    when = "النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days)
+    return True, "⏰ هفكّرك تراجع مستوى <b>%d</b> %s." % (level, when)
+
+
+def my_reminds(uid, pending_only=True):
+    sql = ("SELECT id, level, note, due, sent FROM px_remind WHERE user_id=?"
+           + (" AND sent=0" if pending_only else "") + " ORDER BY due, id")
+    return _all(sql, (int(uid),))
+
+
+def cancel_remind(uid, rid):
+    try:
+        rid = int(rid)
+    except (TypeError, ValueError):
+        return False
+    row = _one("SELECT id FROM px_remind WHERE id=? AND user_id=?", (rid, int(uid)))
+    if not row:
+        return False
+    _exec("DELETE FROM px_remind WHERE id=? AND user_id=?", (rid, int(uid)))
+    return True
+
+
+def reminds_text(uid):
+    rows = my_reminds(uid)
+    lines = ["⏰ <b>تذكيراتي</b>", ""]
+    if not rows:
+        lines.append("مفيش تذكيرات مفتوحة.")
+        lines.append("")
+        lines.append("سجّل واحد: <code>/remind 3</code> — هفكّرك تراجع المستوى ٣ بكره.")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if str(r["due"])[:10] <= today().isoformat() else str(r["due"])[:10]
+        note = (" — %s" % esc(clip(str(r["note"]), 40))) if r["note"] else ""
+        lines.append("• مستوى <b>%d</b> — %s%s" % (int(r["level"]), when, note))
+    lines.append("")
+    lines.append("امسح واحد من الأزرار تحت.")
+    return "\n".join(lines)
+
+
+def reminds_kb(uid):
+    kb = []
+    for r in my_reminds(uid)[:6]:
+        kb.append([InlineKeyboardButton(
+            "🗑 امسح م%d (%s)" % (int(r["level"]), str(r["due"])[5:]),
+            callback_data="px:rmx:%d" % int(r["id"]))])
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(kb)
+
+
+def due_reminds():
+    """[(uid, نص, كيبورد)] — تذكيرات المستويات اللي معادها جه ولسه ما اتبعتتش."""
+    rows = _all("SELECT id, user_id, level, note FROM px_remind "
+                "WHERE sent=0 AND due<=? ORDER BY due, id LIMIT 100", (today().isoformat(),))
+    out = []
+    for r in rows:
+        uid = int(r["user_id"])
+        if in_quiet(uid) or blocked_reason(uid):
+            continue
+        lv = int(r["level"])
+        note = ("\n<i>%s</i>" % esc(clip(str(r["note"]), 80))) if r["note"] else ""
+        text = ("⏰ <b>تذكير مراجعة</b>\n\nفكرتني أراجع مستوى <b>%d</b>.%s\n"
+                "دقيقتين مراجعة تكفي." % (lv, note))
+        kb = InlineKeyboardMarkup([[InlineKeyboardButton("📖 افتح المستوى",
+                                                        callback_data="lv:%d" % lv)],
+                                   [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        out.append((uid, text, kb))
+        _exec("UPDATE px_remind SET sent=1 WHERE id=?", (int(r["id"]),))
+    return out
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
@@ -7291,7 +7389,15 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key.startswith("px:bm:"):
+        if key.startswith("px:rmx:"):
+            try:
+                cancel_remind(u.id, int(key.split(":")[2]))
+            except (IndexError, ValueError):
+                pass
+            text, kb = reminds_text(u.id), reminds_kb(u.id)
+        elif key == "px:reminds":
+            text, kb = reminds_text(u.id), reminds_kb(u.id)
+        elif key.startswith("px:bm:"):
             parts = key.split(":")
             try:
                 bm_add(u.id, int(parts[2]), int(parts[3]))
@@ -7983,6 +8089,27 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_remind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = getattr(context, "args", None) or []
+    if not args:
+        await update.message.reply_text(reminds_text(uid), reply_markup=reminds_kb(uid))
+        return
+    days = args[1] if len(args) > 1 else 1
+    ok, msg = add_level_remind(uid, args[0], days)
+    await update.message.reply_text(
+        msg if ok else msg, reply_markup=_home_kb() if ok else None)
+
+
+async def cmd_reminds(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(reminds_text(uid), reply_markup=reminds_kb(uid))
 
 
 async def cmd_realexam(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -8733,6 +8860,8 @@ def command_handlers():
         CommandHandler("squad", cmd_squad),
         CommandHandler("save", cmd_save),
         CommandHandler("realexam", cmd_realexam),
+        CommandHandler("remind", cmd_remind),
+        CommandHandler("reminds", cmd_reminds),
         CommandHandler("mistakelevels", cmd_mistakelevels),
         CommandHandler("saved", cmd_saved),
         CommandHandler("best", cmd_best),
@@ -8925,6 +9054,9 @@ def schedule(app) -> None:
 
     async def remind_job(ctx):
         for uid, text, kb in reminder_targets():
+            await _send(ctx.bot, uid, text, kb)
+            await _sleep(0.05)
+        for uid, text, kb in due_reminds():
             await _send(ctx.bot, uid, text, kb)
             await _sleep(0.05)
 

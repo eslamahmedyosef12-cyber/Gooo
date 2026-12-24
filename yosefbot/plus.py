@@ -4018,6 +4018,121 @@ def exam_ready_text(st=None):
     lines.append("⚠️ أقل مادة جاهزة: <b>%s</b> (%d%%) — ابدأ بيها." % (worst["n"], worst["pct"]))
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ ملفات من غير ملاحظات
+def missing_notes(st=None):
+    """ملفات خلصتها ومفيهاش ملاحظة — الأقدم إنجازًا الأول."""
+    st = st or load()
+    out = []
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if not rec.get("done"):
+            continue
+        if get_note(sid, item.get("t"), st):
+            continue
+        out.append({"sid": sid, "title": item.get("t") or "ملف",
+                    "done": str(rec.get("done"))[:10]})
+    out.sort(key=lambda r: r["done"])
+    return out
+
+
+def missing_notes_text(st=None):
+    st = st or load()
+    rows = missing_notes(st)
+    done_total = 0
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if rec.get("done"):
+            done_total += 1
+    lines = ["📝 <b>ملفات من غير ملاحظات</b>", ""]
+    if not done_total:
+        lines.append("لسه ما خلصتش ملفات — أول ما تخلص ملف تقدر تكتب عليه ملاحظة.")
+        return "\n".join(lines)
+    if not rows:
+        lines.append("كل ملف خلصته عليه ملاحظة 👏")
+        lines.append("")
+        lines.append("💡 الملاحظة هي اللي تتحول لبطاقة مراجعة في /flash.")
+        return "\n".join(lines)
+    by_subject = {}
+    for r in rows:
+        by_subject.setdefault(r["sid"], []).append(r)
+    for sid, items in sorted(by_subject.items(), key=lambda kv: -len(kv[1])):
+        sec = section(sid) or {}
+        lines.append("<b>%s</b> — %d ملف" % (sec.get("n") or sid, len(items)))
+        for r in items[:3]:
+            lines.append("  • %s <i>(%s)</i>" % (_clip(r["title"], 34), r["done"]))
+        if len(items) > 3:
+            lines.append("  <i>و%d كمان</i>" % (len(items) - 3))
+    lines.append("")
+    pct = int(round(100.0 * (done_total - len(rows)) / done_total)) if done_total else 0
+    lines.append("عندك ملاحظات على <b>%d%%</b> من الملفات اللي خلصتها (%d من %d)." % (
+        pct, done_total - len(rows), done_total))
+    lines.append("💡 من أي ملف اضغط «📝 ملاحظة» — دقيقة واحدة تكفي.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تنفيذ هدف اليوم
+def daily_goal_hits(days=14, st=None):
+    """كام يوم حققت هدف الملفات اليومي في آخر فترة."""
+    st = st or load()
+    goal = int((st.get("daily_goal") or {}).get("files") or 0)
+    if goal <= 0:
+        return {"goal": 0, "rows": [], "hits": 0, "total": 0, "streak": 0}
+    per_day = {}
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        d = str(rec.get("done") or "")[:10]
+        if d:
+            per_day[d] = per_day.get(d, 0) + 1
+    rows = []
+    d0 = now_local().date()
+    for i in range(int(days)):
+        day = (d0 - dt.timedelta(days=i)).isoformat()
+        n = per_day.get(day, 0)
+        rows.append({"d": day, "n": n, "hit": n >= goal})
+    hits = sum(1 for r in rows if r["hit"])
+    # أطول سلسلة أيام متتالية وصل فيها الهدف
+    best = cur = 0
+    for r in reversed(rows):
+        if r["hit"]:
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 0
+    return {"goal": goal, "rows": rows, "hits": hits, "total": len(rows), "streak": best}
+
+
+def planhit_text(days=14, st=None):
+    st = st or load()
+    d = daily_goal_hits(days, st)
+    lines = ["🎯 <b>تنفيذ هدف اليوم</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف يومي محدد.")
+        lines.append("")
+        lines.append("حدّده: <code>/dgoal 1</code> — ملف واحد في اليوم.")
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%d</b> ملف في اليوم." % d["goal"])
+    pct = int(round(100.0 * d["hits"] / d["total"])) if d["total"] else 0
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("وصلت هدفك <b>%d</b> يوم من <b>%d</b>." % (d["hits"], d["total"]))
+    if d["streak"]:
+        lines.append("🔥 أطول سلسلة أيام متتالية وصلت فيها الهدف: <b>%d</b>." % d["streak"])
+    lines.append("")
+    lines.append("<b>آخر ٧ أيام:</b>")
+    for r in d["rows"][:7]:
+        mark = "✅" if r["hit"] else "⚪"
+        when = "النهارده" if r["d"] == today() else r["d"][5:]
+        lines.append("%s %s — %d ملف" % (mark, when, r["n"]))
+    lines.append("")
+    if pct >= 70:
+        lines.append("💪 التزامك بالهدف اليومي عالي — كمّل.")
+    elif pct >= 40:
+        lines.append("👌 نص الطريق — يوم كمان في الأسبوع يفرق.")
+    else:
+        lines.append("💡 الهدف اليومي صغير وممكن: ملف واحد بس، وعدّد الأيام اللي بتوصله.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6160,6 +6275,14 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/missingnotes", "/ملفات_من_غير_ملاحظات"):
+        return (missing_notes_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planhit", "/تنفيذ_هدفي"):
+        return (planhit_text(14, st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notesstale", "/ملاحظات_محتاجة"):
         return (stale_notes_text(30, st), {"inline_keyboard": [[
             {"text": "🔁 راجع ملاحظاتي", "callback_data": "p:notesrev"},
