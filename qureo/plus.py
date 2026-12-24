@@ -2817,6 +2817,85 @@ def review_plan_text(uid, days=7):
         lines.append("💡 المراجعة بتاخد دقايق — بطاقات أقل من ١٥ ما تاخدش ربع ساعة.")
     return "\n".join(lines)
 
+
+def hard_questions(limit=8, min_students=2):
+    """أصعب الأسئلة على الفصل: أعلى نسبة طلاب ما حلوهاش صح."""
+    rows = _all(
+        "SELECT level, qidx, COUNT(*) n, "
+        "SUM(CASE WHEN correct=0 THEN 1 ELSE 0 END) w FROM quiz_answers "
+        "GROUP BY level, qidx HAVING n >= ? AND w > 0 "
+        "ORDER BY (1.0*w/n) DESC, w DESC LIMIT ?", (int(min_students), int(limit)))
+    out = []
+    for r in rows:
+        lv = int(r["level"] or 0)
+        qi = int(r["qidx"] or 0)
+        n = int(r["n"] or 0)
+        w = int(r["w"] or 0)
+        q = q_of(lv, qi)
+        out.append({
+            "level": lv, "qidx": qi, "n": n, "wrong": w,
+            "pct": (100.0 * w / n) if n else 0.0,
+            "text": str((q or {}).get("q") or ""),
+        })
+    return out
+
+
+def hard_questions_text(limit=8):
+    rows = hard_questions(limit)
+    lines = ["🎯 <b>أسئلة الفصل الصعبة</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش بيانات كفاية — محتاج طالبين على الأقل حاولوا نفس السؤال.")
+        lines.append("")
+        lines.append("💡 كل ما الطلاب يحلوا أكتر، اللوحة دي تبقى أدق.")
+        return "\n".join(lines)
+    lines.append("<i>مرتبة بنسبة الطلاب اللي لسه ما حلوهاش صح:</i>")
+    lines.append("")
+    for i, r in enumerate(rows, 1):
+        q_txt = clip(r["text"] or "سؤال %d" % (r["qidx"] + 1), 60)
+        lines.append("%d. م%d س%d — <b>%d%%</b> غلط (%d من %d)" % (
+            i, r["level"], r["qidx"] + 1, int(round(r["pct"])), r["wrong"], r["n"]))
+        lines.append("   <i>%s</i>" % esc(q_txt))
+    lines.append("")
+    lines.append("الأمر <code>/q مستوى سؤال</code> يوريك السؤال وإجابته.")
+    return "\n".join(lines)
+
+
+def focus_board(limit=5, days=7):
+    """أكتر طلاب ذاكروا دقايق تركيز في آخر أيام — (صفوف، إجمالي الطلاب)."""
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all(
+        "SELECT f.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "COALESCE(SUM(f.minutes),0) m, COUNT(*) c FROM px_focus f "
+        "LEFT JOIN students s ON s.user_id = f.user_id "
+        "WHERE f.state='done' AND substr(f.started,1,10) >= ? "
+        "GROUP BY f.user_id ORDER BY m DESC, c DESC LIMIT ?", (since, int(limit)))
+    total = _scalar("SELECT COUNT(DISTINCT user_id) FROM px_focus "
+                    "WHERE state='done' AND substr(started,1,10) >= ?", (since,))
+    return rows, int(total or 0)
+
+
+def focus_board_text(uid=0, days=7):
+    rows, total = focus_board(days=days)
+    lines = ["⏱ <b>أكتر اللي ذاكروا — آخر %d يوم</b>" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات تركيز مسجلة الأيام اللي فاتت.")
+        lines.append("")
+        lines.append("💡 جلسة ٢٥ دقيقة واحدة تكفي تظهر في اللوحة.")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        lines.append("%s <b>%s</b> — %d دقيقة في %d جلسة" % (
+            medal, esc(str(r["name"] or "طالب")), int(r["m"] or 0), int(r["c"] or 0)))
+    lines.append("")
+    lines.append("<b>%d</b> طالب سجلوا تركيز الأيام دي." % total)
+    if uid:
+        mine = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) c FROM px_focus "
+                    "WHERE user_id=? AND state='done' AND substr(started,1,10) >= ?",
+                    (int(uid), (today() - dt.timedelta(days=int(days) - 1)).isoformat())) or {}
+        lines.append("⏱ انت: <b>%d</b> دقيقة في <b>%d</b> جلسة." % (
+            int(mine.get("m") or 0), int(mine.get("c") or 0)))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -7124,6 +7203,21 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_hardqs(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(hard_questions_text(), reply_markup=owner_kb())
+
+
+async def cmd_topfocus(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        focus_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_topstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -7718,6 +7812,8 @@ def command_handlers():
         CommandHandler("homework", cmd_homework),
         CommandHandler("topacc", cmd_topacc),
         CommandHandler("topstreak", cmd_topstreak),
+        CommandHandler("topfocus", cmd_topfocus),
+        CommandHandler("hardqs", cmd_hardqs),
         CommandHandler("reviewplan", cmd_reviewplan),
         CommandHandler("contentcheck", cmd_contentcheck),
         CommandHandler("card", cmd_card),

@@ -54,6 +54,9 @@ DEFAULT = {
     "notes_reviewed": {}, # "sid::title" -> تاريخ آخر مراجعة
     "pending_focus_mark": None,  # {"sid","title"} بعد جلسة تركيز على ملف
     "focus_goal_week": 0,        # هدف دقايق التركيز الأسبوعي
+    "notes_srs": {},             # "sid::title" -> {"due": iso, "reps": n, "last": iso}
+    "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
+    "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
 }
 
 
@@ -3080,6 +3083,196 @@ def records_text(st=None):
     lines.append("💡 حاول تكسر رقم واحد منهم الأسبوع ده.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ بطاقات من الملاحظات
+FLASH_GAPS = [1, 3, 7, 14, 30]
+
+
+def flash_cards(st=None):
+    """كل الملاحظات كبطاقات، وكل واحدة ليها موعد مراجعة."""
+    st = st or load()
+    srs = st.get("notes_srs") or {}
+    out = []
+    for k, note in (st.get("notes") or {}).items():
+        if not isinstance(note, str) or not note.strip():
+            continue
+        sid, _sep, title = k.partition("::")
+        rec = srs.get(k) or {}
+        out.append({"k": k, "sid": sid, "title": title or k,
+                    "note": note.strip(),
+                    "due": str(rec.get("due") or today())[:10],
+                    "reps": int(rec.get("reps") or 0)})
+    out.sort(key=lambda c: (c["due"], c["k"]))
+    return out
+
+
+def flash_due(st=None):
+    """البطاقات المستحقة النهارده (أو اللي فات موعدها)."""
+    t = today()
+    return [c for c in flash_cards(st) if c["due"] <= t]
+
+
+def flash_stats(st=None):
+    st = st or load()
+    cards = flash_cards(st)
+    due = flash_due(st)
+    learned = [c for c in cards if c["reps"] >= 3]
+    return {"total": len(cards), "due": len(due), "learned": len(learned)}
+
+
+def flash_card_text(card, st=None):
+    st = st or load()
+    sec = section(card["sid"]) or {}
+    due_n = len(flash_due(st))
+    lines = ["🔁 <b>بطاقة مراجعة</b>",
+             "<i>%s · %s · مستحق النهارده: %d</i>" % (
+                 sec.get("n") or card["sid"], _clip(card["title"], 40), due_n),
+             ""]
+    if card["reps"] == 0:
+        lines.append("إيه أهم حاجة فاكرهـا في <b>%s</b>؟" % _clip(card["title"], 50))
+    else:
+        lines.append("افتكر ملاحظتك عن <b>%s</b> قبل ما تشوفها." % _clip(card["title"], 50))
+    lines.append("")
+    lines.append("<i>مراجعاتك: %d</i>" % card["reps"])
+    return "\n".join(lines)
+
+
+def flash_kb():
+    return {"inline_keyboard": [
+        [{"text": "👀 ورّيني الملاحظة", "callback_data": "p:flash:show"}],
+        [{"text": "✅ عارفها", "callback_data": "p:flash:ok"},
+         {"text": "🔁 مش فاكرها", "callback_data": "p:flash:no"}],
+        [{"text": "🔙 رجوع", "callback_data": "home"}]]}
+
+
+def flash_reveal(card):
+    sec = section(card["sid"]) or {}
+    return ("📝 <b>%s — %s</b>\n\n%s" % (
+        sec.get("n") or card["sid"], _clip(card["title"], 40), _clip(card["note"], 500)),
+        flash_kb())
+
+
+def flash_rate(card_key, ok, st=None):
+    """يسجّل تقييمك للبطاقة ويجيب اللي بعدها."""
+    st = st or load()
+    srs = st.setdefault("notes_srs", {})
+    rec = srs.setdefault(card_key, {"due": today(), "reps": 0, "last": ""})
+    if ok:
+        rec["reps"] = int(rec.get("reps") or 0) + 1
+        gap = FLASH_GAPS[min(rec["reps"], len(FLASH_GAPS)) - 1]
+        rec["due"] = (now_local().date() + dt.timedelta(days=gap)).isoformat()
+        msg = "✅ تمام — هترجعلك بعد %d يوم." % gap
+    else:
+        rec["reps"] = 0
+        rec["due"] = today()
+        msg = "🔁 هتفضل النهارده — اقروا تاني وقول عارفها."
+    rec["last"] = today()
+    save(st)
+    nxt = flash_pick(st)
+    head = msg + "\n\n"
+    if not nxt:
+        stats = flash_stats(st)
+        return (head + "🎉 خلصت كل البطاقات المستحقة!\n\n"
+                "📚 عندك <b>%d</b> بطاقة، منهم <b>%d</b> اتقنتها." % (
+                    stats["total"], stats["learned"]), _flash_done_kb())
+    return head + flash_card_text(nxt, st), flash_kb()
+
+
+def flash_pick(st=None):
+    due = flash_due(st)
+    return due[0] if due else None
+
+
+def _flash_done_kb():
+    return {"inline_keyboard": [[
+        {"text": "📝 ملاحظاتي", "callback_data": "p:notes"},
+        {"text": "🔙 رجوع", "callback_data": "home"}]]}
+
+
+def flash_text(st=None):
+    st = st or load()
+    stats = flash_stats(st)
+    card = flash_pick(st)
+    if card:
+        return flash_card_text(card, st), flash_kb()
+    lines = ["🔁 <b>بطاقات من ملاحظاتك</b>", ""]
+    if not stats["total"]:
+        lines.append("لسه مفيش ملاحظات تتحول لبطاقات.")
+        lines.append("")
+        lines.append("💡 من أي ملف اضغط «📝 ملاحظة» واكتب ملاحظتك — "
+                     "هتتحول لبطاقة مراجعة تلقائيًا.")
+        return "\n".join(lines), _flash_done_kb()
+    lines.append("مفيش بطاقات مستحقة النهارده ✅")
+    lines.append("📚 عندك <b>%d</b> بطاقة، منهم <b>%d</b> اتقنتها." % (
+        stats["total"], stats["learned"]))
+    nxt = min((c["due"] for c in flash_cards(st)), default="")
+    if nxt and nxt > today():
+        lines.append("أقرب مراجعة: <b>%s</b>" % nxt)
+    return "\n".join(lines), _flash_done_kb()
+
+
+# ------------------------------------------------------------------ هدف الملفات الأسبوعي
+def week_start_sat(day=None):
+    """أول الأسبوع (السبت) للنهارده."""
+    day = day or now_local().date()
+    return day - dt.timedelta(days=(day.weekday() + 2) % 7)
+
+
+def files_week(st=None):
+    """أرقام هدف الملفات الأسبوعي: خلّصت كام، فاضل كام، وكام يوم."""
+    st = st or load()
+    start = week_start_sat().isoformat()
+    done = 0
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        d = str(rec.get("done") or "")[:10]
+        if d and d >= start:
+            done += 1
+    goal = int(st.get("files_week_goal") or 0)
+    left_days = 7 - ((now_local().date().weekday() + 2) % 7)
+    need = max(0, goal - done)
+    per_day = (need / float(left_days)) if left_days else float(need)
+    return {"done": done, "goal": goal, "need": need, "left_days": left_days,
+            "per_day": per_day, "start": start}
+
+
+def set_files_week_goal(n, st=None):
+    st = st or load()
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: /wfiles 7"
+    if n < 1 or n > 200:
+        return False, "الهدف لازم يكون بين ١ و٢٠٠ ملف."
+    st["files_week_goal"] = n
+    save(st)
+    return True, "🎯 هدف الأسبوع بقى <b>%d</b> ملف." % n
+
+
+def files_week_text(st=None):
+    st = st or load()
+    d = files_week(st)
+    lines = ["🎯 <b>هدف الملفات الأسبوعي</b>", ""]
+    if not d["goal"]:
+        lines.append("لسه محددتش هدف.")
+        lines.append("")
+        lines.append("💡 اكتب <code>/wfiles 7</code> لو عايز ٧ ملفات الأسبوع ده.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * d["done"] / d["goal"])) if d["goal"] else 0
+    filled = int(round(10.0 * min(d["done"], d["goal"]) / d["goal"])) if d["goal"] else 0
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), min(pct, 100)))
+    lines.append("خلصت <b>%d</b> من <b>%d</b> ملف الأسبوع ده." % (d["done"], d["goal"]))
+    if d["need"] == 0:
+        lines.append("")
+        lines.append("🎉 خلصت هدف الأسبوع — لو عايز تزود، اكتب /wfiles رقم أكبر.")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ملف في <b>%d</b> يوم." % (d["need"], d["left_days"]))
+    if d["per_day"] <= 1:
+        lines.append("💡 ملف كل يوم يكفي — ابدأ بالملف اللي بعده في /plan.")
+    else:
+        lines.append("💡 يعني ~%.1f ملف في اليوم عشان تلحق." % d["per_day"])
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -4526,6 +4719,39 @@ def handle_callback(data, sections=None):
 
     if head == "plan":
         return plan_text(st), _list_kb(plan_items(3, st)), None
+    if head == "flash":
+        sub = parts[2] if len(parts) > 2 else ""
+        if sub in ("ok", "no"):
+            key_ = (st.get("flash_current") or "")
+            if not key_:
+                text, kb = flash_text(st)
+                return text, kb, None
+            text, kb = flash_rate(key_, sub == "ok", st)
+            return text, kb, None
+        card = flash_pick(st)
+        if not card:
+            text, kb = flash_text(st)
+            return text, kb, None
+        st["flash_current"] = card["k"]
+        save(st)
+        if sub == "show":
+            return flash_reveal(card)[0], flash_kb(), None
+        return flash_card_text(card, st), flash_kb(), None
+    if head == "wfiles":
+        d = files_week(st)
+        opts = [3, 5, 7, 10, 14]
+        kb = [[{"text": "%d ملف" % n, "callback_data": "p:wfilesset:%d" % n} for n in opts[:3]],
+              [{"text": "%d ملف" % n, "callback_data": "p:wfilesset:%d" % n} for n in opts[3:]],
+              [{"text": "🔙 رجوع", "callback_data": "home"}]]
+        return ("🎯 <b>هدف الملفات الأسبوعي</b>\n\nدلوقتي: <b>%d</b> ملف.\nاختار هدفك:"
+                % d["goal"], {"inline_keyboard": kb}, None)
+    if head == "wfilesset":
+        try:
+            n = int(parts[2])
+        except (IndexError, ValueError):
+            return files_week_text(st), None, None
+        ok, msg = set_files_week_goal(n, st)
+        return msg + "\n\n" + files_week_text(load()), None, None
     if head == "stats":
         return stats_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if head == "review":
@@ -5175,6 +5401,17 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/flash", "/بطاقاتي"):
+        text, kb = flash_text(st)
+        return text, kb, None
+    if cmd in ("/wfiles", "/هدف_الملفات"):
+        if args:
+            ok, msg = set_files_week_goal(args[0], st)
+            st = load()
+            return msg + "\n\n" + files_week_text(st), None, None
+        return (files_week_text(st), {"inline_keyboard": [[
+            {"text": "🎯 حدد هدف", "callback_data": "p:wfiles"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/records", "/أرقامي"):
         return (records_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
