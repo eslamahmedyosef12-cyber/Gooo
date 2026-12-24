@@ -2853,6 +2853,7 @@ def quality_text(limit=7):
         lines.append("مفيش أخطاء مسجلة على أسئلة معينة لسه.")
     else:
         lines.append("<b>أصعب الأسئلة (أكتر غلطات):</b>")
+        lines.append("<i>افتح أي سؤال: /q مستوى سؤال</i>")
         for r in rows:
             lines.append("• م%d سؤال %d — %d طالب · %d غلطة" % (
                 int(r["level"]), int(r["qidx"]), int(r["n"]), int(r["h"])))
@@ -2907,6 +2908,63 @@ def assignment_reminders():
                         done, total))
             out.append((uid, text))
     return out
+
+
+def next_pending_assignment(uid):
+    """أقرب واجب لسه فيه شغل: (الواجب, الدرس الجاي, عمل كام, الإجمالي) أو None."""
+    best = None
+    for a in list_assignments():
+        done, total = assignment_progress(uid, a)
+        if not total or done >= total:
+            continue
+        try:
+            seen = db.lessons_seen_all(int(uid)).get(int(a["level"]), 0)
+        except Exception:  # noqa: BLE001
+            seen = 0
+        nxt = max(int(a["from_lesson"]), int(seen) + 1)
+        if nxt > int(a["to_lesson"]):
+            nxt = int(a["to_lesson"])
+        cand = (a, nxt, done, total)
+        if best is None:
+            best = cand
+            continue
+        b = best[0]
+        if (a["due"] or "9999") < (b["due"] or "9999"):
+            best = cand
+    return best
+
+
+def question_text(level, qidx):
+    """تفاصيل سؤال من المحتوى + إحصائيات الطلاب عليه (للمشرف)."""
+    try:
+        level = int(level)
+        qidx = int(qidx)
+    except (TypeError, ValueError):
+        return "اكتب كده: <code>/q 2 3</code> (مستوى ٢ سؤال ٣)"
+    try:
+        quiz = C.level(level)["quiz"]
+        q = quiz[qidx - 1]
+    except (KeyError, IndexError, TypeError):
+        return "مفيش سؤال رقم %d في المستوى %d." % (qidx, level)
+    lines = ["❓ <b>م%d — سؤال %d</b>" % (level, qidx), ""]
+    lines.append(esc(str(q.get("q") or "")))
+    lines.append("")
+    answer = int(q.get("answer", -1) or 0)
+    for i, opt in enumerate(q.get("options") or [], 1):
+        mark = "✅" if (i - 1) == answer else "•"
+        lines.append("%s %s" % (mark, esc(str(opt)[:120])))
+    why = str(q.get("why") or "")
+    if why:
+        lines.append("")
+        lines.append("<i>%s</i>" % esc(why[:300]))
+    wrong = _one("SELECT COUNT(*) n, COALESCE(SUM(hits),0) h FROM mistakes "
+                 "WHERE level=? AND qidx=?", (level, qidx)) or {}
+    ans = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+               "WHERE level=? AND qidx=?", (level, qidx)) or {}
+    lines.append("")
+    lines.append("غلطوا فيها: <b>%d</b> طالب (%d غلطة) · جاوبوها صح: <b>%d</b>" % (
+        int(wrong.get("n") or 0), int(wrong.get("h") or 0), int(ans.get("c") or 0)))
+    return "\n".join(lines)
 
 
 def pending_assignments(uid):
@@ -4876,6 +4934,19 @@ def next_step(uid):
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🃏 راجع البطاقات", callback_data="px:srs")],
                                    [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
         return "\n".join(lines), kb
+    pend = next_pending_assignment(uid)
+    if pend:
+        a, nxt, adone, atotal = pend
+        due_txt = (" — تسليم %s" % str(a["due"])[5:]) if a["due"] else ""
+        lines.append("📝 عندك واجب مستني: <b>مستوى %d دروس %d→%d</b>%s" % (
+            int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]), due_txt))
+        lines.append("عملت <b>%d</b> من <b>%d</b> — الجاي: <b>م%d درس %d</b>." % (
+            adone, atotal, int(a["level"]), nxt))
+        kb = InlineKeyboardMarkup([
+            [InlineKeyboardButton("📖 افتح الدرس", callback_data="lv:%d" % int(a["level"]))],
+            [InlineKeyboardButton("📝 تفاصيل الواجب", callback_data="px:homework")],
+            [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])
+        return "\n".join(lines), kb
     if not daily_done:
         lines.append("🎯 تحدي اليوم لسه ما اتعملش — ٥ أسئلة ودقيقتين.")
         kb = InlineKeyboardMarkup([[InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily")],
@@ -6663,6 +6734,18 @@ async def cmd_errors(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(errors_text(), reply_markup=owner_kb())
 
 
+async def cmd_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = getattr(context, "args", None) or []
+    if len(args) < 2:
+        await update.message.reply_text("اكتب كده: <code>/q 2 3</code> — مستوى وسؤال.")
+        return
+    await update.message.reply_text(question_text(args[0], args[1]), reply_markup=owner_kb())
+
+
 async def cmd_quality(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -7150,6 +7233,7 @@ def command_handlers():
         CommandHandler("homework", cmd_homework),
         CommandHandler("assign", cmd_assign),
         CommandHandler("quality", cmd_quality),
+        CommandHandler("q", cmd_question),
         CommandHandler("ban", cmd_ban),
         CommandHandler("unban", cmd_unban),
         CommandHandler("invite", cmd_invite),

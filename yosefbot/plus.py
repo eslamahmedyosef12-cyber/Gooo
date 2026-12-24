@@ -2835,6 +2835,100 @@ def sessions_text(st=None):
 
 
 
+
+# ------------------------------------------------------------------ ملاحظات مادة وسرعتك
+def subject_notes_digest(sid, st=None):
+    """[(العنوان, النص)] لكل ملاحظات مادة."""
+    st = st or load()
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        s_id, _sep, title = str(k).partition("::")
+        if s_id != sid:
+            continue
+        out.append((title or "ملف", body.strip()))
+    out.sort(key=lambda x: x[0])
+    return out
+
+
+def notes_digest_text(sid=None, st=None):
+    st = st or load()
+    if sid:
+        sec = section(sid)
+        if not sec:
+            return "المادة «%s» مش موجودة — /board يشوف أكواد المواد." % sid
+        rows = subject_notes_digest(sid, st)
+        lines = ["🗒 <b>ملاحظات %s</b>" % (sec.get("n") or sid), ""]
+        if not rows:
+            lines.append("مفيش ملاحظات في المادة دي.")
+            lines.append("زوّد واحدة من صفحة أي ملف: «📝 ملاحظة».")
+            return "\n".join(lines)
+        for title, body in rows[:12]:
+            lines.append("• <b>%s</b>" % _clip(title, 40))
+            lines.append("   %s" % _clip(body, 120))
+        if len(rows) > 12:
+            lines.append("<i>و%d ملاحظة كمان.</i>" % (len(rows) - 12))
+        lines.append("")
+        lines.append("كل ملاحظاتك CSV: /notescsv")
+        return "\n".join(lines)
+
+    lines = ["🗒 <b>ملاحظاتي حسب المادة</b>", ""]
+    total = 0
+    for sec in SECTIONS:
+        rows = subject_notes_digest(sec["k"], st)
+        if not rows:
+            continue
+        total += len(rows)
+        lines.append("• %s — <b>%d</b> ملاحظة" % (sec.get("n") or sec["k"], len(rows)))
+    if not total:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("من أي ملف: «📝 ملاحظة» واكتب اللي فهمته.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> ملاحظة. تفاصيل مادة: <code>/notes fiqh</code>" % total)
+    return "\n".join(lines)
+
+
+def speed_table(st=None):
+    """[(sid, اسم, ملفات خلصها, معدل/يوم)] لكل مادة فيها شغل."""
+    st = st or load()
+    out = []
+    for r in subject_progress(st):
+        if not r["total"]:
+            continue
+        done = int(r["done"])
+        rate = subject_rate(r["k"], st)
+        out.append({"k": r["k"], "n": r["n"], "done": done, "total": r["total"],
+                    "pct": r["pct"], "rate": rate})
+    out.sort(key=lambda x: -x["rate"])
+    return out
+
+
+def speed_text(st=None):
+    st = st or load()
+    rows = [r for r in speed_table(st) if r["done"]]
+    lines = ["⚡ <b>سرعتك في كل مادة</b> — آخر ١٤ يوم", ""]
+    if not rows:
+        lines.append("مفيش إنجاز مسجل آخر أسبوعين.")
+        lines.append("ابدأ بملف واحد: /plan")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b>: %.1f ملف/يوم · خلّصت %d من %d (%d%%)" % (
+            r["n"], r["rate"], r["done"], r["total"], r["pct"]))
+    fastest = rows[0]
+    slowest = rows[-1]
+    lines.append("")
+    lines.append("أسرع مادة: <b>%s</b> (%.1f/يوم)" % (fastest["n"], fastest["rate"]))
+    if slowest["k"] != fastest["k"]:
+        lines.append("أبطأ مادة: <b>%s</b> (%.1f/يوم)" % (slowest["n"], slowest["rate"]))
+    idle = [r for r in speed_table(st) if not r["done"] and r["total"]]
+    if idle:
+        lines.append("")
+        lines.append("مواد واقفة: " + "، ".join(r["n"] for r in idle[:4]))
+        lines.append("خطة تعويض: /catchup")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ تركيز على مادة
 def focus_start_subject(sid, minutes=25, st=None):
     """بدء جلسة تركيز مربوطة بمادة عشان الدقايق تتحسب لكل مادة."""
@@ -4458,7 +4552,11 @@ def handle_command(text, sections=None):
     if cmd in ("/sprint", "/before"):
         return handle_callback("p:sprint")
     if cmd == "/notes":
-        return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+        if args and args[0].strip().lower() in ("all", "الكل"):
+            return notes_text(st), {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+        return (notes_digest_text(args[0].strip() if args else None, st),
+                {"inline_keyboard": [[{"text": "🔎 بحث في الملاحظات", "callback_data": "p:notesearch"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/weekplan", "/week"):
         return week_plan_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -4483,6 +4581,10 @@ def handle_command(text, sections=None):
             ok, msg = focus_start_custom(first)
             return (msg, focus_kb(), None)
         return (focus_text(), focus_kb(), None)
+    if cmd in ("/speed", "/سرعتي"):
+        return (speed_text(st), {"inline_keyboard": [[
+            {"text": "📚 لوحة المواد", "callback_data": "p:board"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/focustats", "/تركيزي_لكل_مادة"):
         return (focustats_text(30, st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
