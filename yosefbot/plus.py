@@ -4718,6 +4718,7 @@ HELP_GROUPS = [
         ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
+        ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
     ]),
     ("📊 أرقامك", [
         ("/summary", "ملف إنجازي"), ("/records", "أفضل أرقامك"), ("/stats", "إحصائياتي"),
@@ -4731,6 +4732,7 @@ HELP_GROUPS = [
         ("/distract", "سجّل مشتت"), ("/distractstats", "أكتر حاجة بتقطعك"),
         ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
         ("/missplan", "خطة من أخطائك"),
+        ("/missfile", "أخطاء كل ملف"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
     ]),
@@ -4801,6 +4803,96 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ أخطاء كل ملف والملفات الصعبة
+def miss_by_file(sid=None, days=60, st=None):
+    """أكتر الملفات اللي بتغلط فيها (لازم تكون سجلت الملف مع الغلطة)."""
+    st = st or load()
+    rows = miss_rows(sid, days, st)
+    agg = {}
+    for r in rows:
+        f = str(r.get("f") or "").strip()
+        if not f:
+            continue
+        k = (str(r.get("sid") or ""), f)
+        cur = agg.setdefault(k, {"sid": k[0], "file": f, "n": 0, "why": {}})
+        cur["n"] += 1
+        why = str(r.get("why") or "")
+        if why:
+            cur["why"][why] = cur["why"].get(why, 0) + 1
+    out = list(agg.values())
+    for r in out:
+        r["top_why"] = sorted(r["why"].items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        sec = section(r["sid"]) or {}
+        r["name"] = sec.get("n") or sec.get("t") or r["sid"]
+    out.sort(key=lambda r: (-r["n"], r["file"]))
+    return out
+
+
+def miss_by_file_text(sid=None, days=60, st=None):
+    st = st or load()
+    rows = miss_by_file(sid, days, st)
+    lines = ["📂 <b>أخطاء كل ملف</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش أخطاء مربوطة بملف لسه.")
+        lines.append("")
+        lines.append("سجّلها بالملف: <code>/miss fiqh غفلة درس 3</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %s: %d غلطة (%s)"
+                     % (_esc(_clip(r["file"], 40)), _esc(r["name"]), r["n"],
+                        _esc(r["top_why"])))
+    lines.append("")
+    top = rows[0]
+    advice = MISS_ADVICE.get(top["top_why"])
+    if advice:
+        lines.append("💡 " + advice)
+    return "\n".join(lines)
+
+
+def hard_week(days=7, st=None):
+    """الملفات الصعبة: اللي خلصتها الأسبوع ده واللي لسه."""
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    done, left = [], []
+    for sid, _idx, title, is_done in hard_items(st):
+        rec = st["items"].get(key(sid, title)) or {}
+        day = str(rec.get("done") or "")[:10]
+        sec = section(sid) or {}
+        row = {"sid": sid, "title": title, "name": sec.get("n") or sec.get("t") or sid,
+               "day": day}
+        if is_done and day and day >= since:
+            done.append(row)
+        elif not is_done:
+            left.append(row)
+    return {"done": done, "left": left}
+
+
+def hard_week_text(days=7, st=None):
+    st = st or load()
+    d = hard_week(days, st)
+    lines = ["😤 <b>الملفات الصعبة</b> — آخر %d يوم" % int(days), ""]
+    if not d["done"] and not d["left"]:
+        lines.append("مفيش ملفات معلّمة صعبة.")
+        lines.append("")
+        lines.append("علّم ملف صعب: <code>/hard fiqh درس 3</code>")
+        return "\n".join(lines)
+    lines.append("خلصت <b>%d</b> صعب الأسبوع ده · فاضل <b>%d</b>"
+                 % (len(d["done"]), len(d["left"])))
+    if d["done"]:
+        lines.append("")
+        lines.append("<b>اللي خلصته:</b>")
+        for r in d["done"][:4]:
+            lines.append("• %s — %s" % (_esc(_clip(r["title"], 40)), _esc(r["name"])))
+    if d["left"]:
+        lines.append("")
+        lines.append("<b>لسه محتاج:</b>")
+        for r in d["left"][:5]:
+            lines.append("• %s — %s" % (_esc(_clip(r["title"], 40)), _esc(r["name"])))
+        lines.append("")
+        lines.append("ابدأ بواحد بس: <code>/focus 25</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ آخر الدرجات وإعادة جدولة الخطة
@@ -5439,8 +5531,20 @@ def distraction_text(days=7, st=None):
     return "\n".join(lines)
 
 
-def add_miss(sid, reason, st=None):
-    """يسجل غلطة في مادة وسببها."""
+def _split_miss_args(text):
+    """يفصل سبب الغلطة عن اسم الملف: «غفلة درس ٣» → (غفلة, درس ٣)."""
+    words = str(text or "").split()
+    for i in range(1, len(words) + 1):
+        cand = " ".join(words[:i])
+        low = cand.strip().lower()
+        for key, aliases in MISS_REASONS:
+            if low == key or low in [a.lower() for a in aliases]:
+                return cand, " ".join(words[i:]).strip()
+    return str(text or "").strip(), ""
+
+
+def add_miss(sid, reason, title="", st=None):
+    """يسجل غلطة في مادة وسببها — واختياريًا الملف اللي غلطت فيه."""
     st = st or load()
     sec = section(sid)
     if not sec:
@@ -5450,11 +5554,18 @@ def add_miss(sid, reason, st=None):
         return False, ("اكتب السبب: <code>/miss %s غفلة</code>\n"
                        "الأسباب: غفلة · مش فاهم · نسيان · قراءة السؤال · وقت" % sid)
     rows = st.setdefault("misses", [])
-    rows.append({"d": today(), "sid": sid, "why": key})
+    rec = {"d": today(), "sid": sid, "why": key}
+    title = str(title or "").strip()[:60]
+    if title:
+        rec["f"] = title
+    rows.append(rec)
     st["misses"] = rows[-500:]
     save(st)
+    if title:
+        return True, "📝 اتسجلت غلطة في <b>%s</b> — %s — السبب: <b>%s</b>" % (
+            _esc(sec.get("n") or sec.get("t") or sid), _esc(title), _esc(key))
     return True, "📝 اتسجلت غلطة في <b>%s</b> — السبب: <b>%s</b>" % (
-        _esc(sec.get("t") or sid), _esc(key))
+        _esc(sec.get("n") or sec.get("t") or sid), _esc(key))
 
 
 def miss_rows(sid=None, days=30, st=None):
@@ -7679,6 +7790,13 @@ def handle_command(text, sections=None):
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missfile", "/أخطاء_ملفاتي"):
+        sid = args[0] if args else None
+        return (miss_by_file_text(sid, 60, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardweek", "/صعبي_الأسبوع"):
+        return (hard_week_text(7, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/graderecent", "/آخر_درجاتي"):
         return (grade_recent_text(7, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -7737,7 +7855,8 @@ def handle_command(text, sections=None):
         if len(args) < 2:
             return ("سجّل غلطة وسببها: <code>/miss fiqh غفلة</code>\n"
                     "الأسباب: غفلة · مش فاهم · نسيان · قراءة السؤال · وقت"), None, None
-        ok, msg = add_miss(args[0], " ".join(args[1:]), st)
+        why, fname = _split_miss_args(" ".join(args[1:]))
+        ok, msg = add_miss(args[0], why, fname, st)
         st = load()
         if not ok:
             return msg, None, None

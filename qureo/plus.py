@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_dailyweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        daily_week_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_certboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(cert_board_text(), reply_markup=owner_kb())
+
+
 async def cmd_studentweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9695,6 +9710,82 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ تحدي الأسبوع وشهادات الفصل
+def daily_week(uid, days=7):
+    """حالة تحدي اليوم في آخر N يوم: كام سؤال وكم صح."""
+    uid = int(uid)
+    rows = _all("SELECT day, picked, answers FROM px_daily WHERE user_id=? "
+                "ORDER BY day DESC LIMIT ?", (uid, max(1, int(days))))
+    out = []
+    for r in rows:
+        try:
+            picked = json.loads(r["picked"] or "[]")
+            answers = json.loads(r["answers"] or "[]")
+        except (ValueError, TypeError):
+            picked, answers = [], []
+        total = len(picked)
+        done = len(answers) >= total and total > 0
+        ok = sum(1 for a in answers if a == 1)
+        out.append({"day": str(r["day"] or ""), "total": total,
+                    "answered": len(answers), "ok": ok, "done": done})
+    return out
+
+
+def daily_week_text(uid, days=7):
+    rows = daily_week(uid, days)
+    head = "<b>تحدي اليوم — آخر %d يوم</b>" % int(days)
+    if not rows:
+        return head + "\n\nلسه ما بدأتش تحدي يوم. ابدأ: <code>/daily</code>"
+    done = [r for r in rows if r["done"]]
+    perfect = [r for r in done if r["total"] and r["ok"] >= r["total"]]
+    lines = [head, ""]
+    lines.append("خلّصت التحدي <b>%d</b> من <b>%d</b> يوم" % (len(done), len(rows)))
+    if done:
+        lines.append("منهم <b>%d</b> يوم كامل الدرجة (%d%%)"
+                     % (len(perfect), int(round(100.0 * len(perfect) / len(done)))))
+    lines.append("")
+    for r in rows[:7]:
+        if not r["total"]:
+            mark = "—"
+        elif r["done"]:
+            mark = "✅ %d/%d" % (r["ok"], r["total"])
+        else:
+            mark = "⏳ %d/%d" % (r["answered"], r["total"])
+        lines.append("• %s — %s" % (r["day"], mark))
+    if not any(r["done"] for r in rows):
+        lines.append("")
+        lines.append("💡 تحدي اليوم ٥ أسئلة بس — ياخد ٣ دقايق: <code>/daily</code>")
+    return "\n".join(lines)
+
+
+def cert_board(limit=12):
+    """شهادات الفصل: مين خد كام شهادة وإيه آخر واحدة."""
+    rows = _all(
+        "SELECT c.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "COUNT(*) n, MAX(c.created) last FROM px_certs c "
+        "LEFT JOIN students s ON s.user_id=c.user_id "
+        "GROUP BY c.user_id ORDER BY n DESC, last DESC LIMIT ?", (int(limit),))
+    total = int(_scalar("SELECT COUNT(*) FROM px_certs") or 0)
+    out = []
+    for r in rows:
+        out.append({"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+                    "n": int(r["n"] or 0), "last": str(r["last"] or "")[:10]})
+    return out, total
+
+
+def cert_board_text():
+    rows, total = cert_board()
+    head = "<b>شهادات الفصل</b>"
+    if not rows:
+        return head + "\n\nمفيش شهادات لسه — أول مستوى كامل بياخد شهادة: <code>/cert</code>"
+    lines = [head, "إجمالي الشهادات: <b>%d</b> · طلاب عندهم شهادات: <b>%d</b>"
+             % (total, len(rows)), ""]
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) %s — <b>%d</b> شهادة <i>(آخرها %s)</i>"
+                     % (i, esc(r["name"]), r["n"], r["last"]))
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ أسبوع الطلاب وسلسلة الفصل
 def student_week(days=7):
     """نشاط كل طالب في آخر N يوم: دروس، أسئلة، دقة، XP، آخر ظهور."""
@@ -10558,6 +10649,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("dailyweek", cmd_dailyweek),
+        CommandHandler("certboard", cmd_certboard),
         CommandHandler("studentweek", cmd_studentweek),
         CommandHandler("classstreak", cmd_classstreak),
         CommandHandler("topmissed", cmd_topmissed),
@@ -10856,7 +10949,8 @@ def help_lines() -> str:
         "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"        "/qotdstreak سلسلة سؤال اليوم\n"
         "/hardtopics أصعب الأسئلة عليك\n"        "/levelready جاهزيتك لشهادة كل مستوى\n"
         "/topmissed (للمشرف) أصعب أسئلة الفصل\n"        "/classstreak سلسلة نشاط الفصل\n"
-        "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"
+        "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"        "/dailyweek تحدي اليوم آخر ٧ أيام\n"
+        "/certboard (للمشرف) شهادات الفصل\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"
