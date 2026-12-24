@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_qotdstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        qotd_streak_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_hardtopics(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        hardest_questions_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotdboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9646,6 +9660,109 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ سلسلة سؤال اليوم وأصعب الأسئلة
+def qotd_days(uid, limit=120):
+    """أيام سؤال اليوم اللي جاوبها الطالب — الأحدث الأول."""
+    return _all("SELECT day, correct FROM px_qotd WHERE user_id=? ORDER BY day DESC LIMIT ?",
+                (int(uid), int(limit)))
+
+
+def qotd_streak(uid):
+    """سلسلة أيام سؤال اليوم + الدقة."""
+    rows = qotd_days(uid)
+    if not rows:
+        return {"streak": 0, "best": 0, "days": 0, "right": 0, "today": None}
+    days = []
+    for r in rows:
+        try:
+            days.append((dt.date.fromisoformat(str(r["day"])), int(r["correct"] or 0)))
+        except (ValueError, TypeError):
+            continue
+    if not days:
+        return {"streak": 0, "best": 0, "days": 0, "right": 0, "today": None}
+    days.sort(reverse=True)
+    dset = {d for d, _c in days}
+    today_d = today()
+    cur = 0
+    probe = today_d
+    if probe not in dset:
+        probe = today_d - dt.timedelta(days=1)
+    while probe in dset:
+        cur += 1
+        probe = probe - dt.timedelta(days=1)
+    best = run = 0
+    prev = None
+    for d, _c in sorted(days):
+        if prev is not None and (d - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = d
+    today_row = None
+    for d, c in days:
+        if d == today_d:
+            today_row = c
+            break
+    return {"streak": cur, "best": max(best, cur), "days": len(days),
+            "right": sum(c for _d, c in days), "today": today_row}
+
+
+def qotd_streak_text(uid):
+    s = qotd_streak(uid)
+    head = "<b>سلسلة سؤال اليوم</b>"
+    if not s["days"]:
+        return (head + "\n\nلسه ما جاوبتش سؤال اليوم ولا مرة.\n"
+                "ابعت <code>/qotd</code> وتعالى كل يوم.")
+    lines = [head, ""]
+    lines.append("🔥 سلسلتك: <b>%d</b> يوم ورا بعض" % s["streak"])
+    lines.append("🏆 أطول سلسلة: <b>%d</b> يوم" % s["best"])
+    lines.append("📊 جاوبت <b>%d</b> يوم · صح <b>%d</b> (%d%%)"
+                 % (s["days"], s["right"], int(round(100.0 * s["right"] / s["days"]))))
+    lines.append("")
+    if s["today"] is None:
+        lines.append("⚠️ سؤال النهارده لسه — جاوب دلوقتي عشان السلسلة متتقطعش: <code>/qotd</code>")
+    elif s["today"]:
+        lines.append("✅ جاوبت سؤال النهارده صح — كمّل بكرة.")
+    else:
+        lines.append("جاوبت النهارده بس غلط — السلسلة بتحسب المشاركة، كمّل بكرة.")
+    return "\n".join(lines)
+
+
+def hardest_questions_for(uid, limit=6):
+    """أصعب الأسئلة عليك من سجل كل محاولاتك (مش الأخطاء المفتوحة بس)."""
+    rows = _all(
+        "SELECT level, question, COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+        "WHERE user_id=? AND question<>'' GROUP BY level, question "
+        "HAVING COUNT(*) >= 1 ORDER BY (COUNT(*) - COALESCE(SUM(correct),0)) DESC, COUNT(*) DESC "
+        "LIMIT ?", (int(uid), int(limit)))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        ok = int(r["ok"] or 0)
+        wrong = n - ok
+        if wrong <= 0:
+            continue
+        out.append({"level": int(r["level"] or 0), "q": str(r["question"] or ""),
+                    "n": n, "ok": ok, "wrong": wrong})
+    return out
+
+
+def hardest_questions_text(uid):
+    rows = hardest_questions_for(uid)
+    head = "<b>أصعب الأسئلة عليك</b>"
+    if not rows:
+        return (head + "\n\nمفيش محاولات غلط مسجلة ✅\n"
+                "حل شوية أسئلة وارجع: <code>/daily</code>")
+    lines = [head, "أكتر أسئلة غلطت فيها عبر كل محاولاتك:", ""]
+    for r in rows:
+        lines.append("• مستوى %d — %s" % (r["level"], esc(clip(r["q"], 60))))
+        lines.append("   غلط %d من %d محاولة" % (r["wrong"], r["n"]))
+    lines.append("")
+    lines.append("💡 حلهم في تدريب مركّز: <code>/drill</code>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ لوحة سؤال اليوم وفرق المحاكاة
 def qotd_board(limit=200):
     """مين جاوب سؤال اليوم في الفصل ومين لسه."""
@@ -10160,6 +10277,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("qotdstreak", cmd_qotdstreak),
+        CommandHandler("hardtopics", cmd_hardtopics),
         CommandHandler("qotdboard", cmd_qotdboard),
         CommandHandler("mockdiff", cmd_mockdiff),
         CommandHandler("classhours", cmd_classhours),
@@ -10449,7 +10568,8 @@ def help_lines() -> str:
         "/comeback خطة رجوع بعد انقطاع\n"        "/oldmistakes أخطاء مفتوحة من أكتر من ٧ أيام (و start تحلها)\n"
         "/levelgap الدروس اللي لسه ما فتحتهاش في المستويات\n"
         "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"        "/mockdiff آخر محاكاة مقابل اللي قبلها\n"
-        "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"
+        "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"        "/qotdstreak سلسلة سؤال اليوم\n"
+        "/hardtopics أصعب الأسئلة عليك\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

@@ -4720,12 +4720,14 @@ HELP_GROUPS = [
         ("/weekstats", "آخر ٧ أيام"), ("/month", "تقرير الشهر"), ("/delta", "تقدمي الأسبوع"),
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
         ("/energy", "طاقتي وإنتاجي"),
+        ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
     ("🧠 التركيز والصحة", [
         ("/distract", "سجّل مشتت"), ("/distractstats", "أكتر حاجة بتقطعك"),
         ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
         ("/missplan", "خطة من أخطائك"),
+        ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
     ]),
     ("⚙️ إعدادات", [
@@ -4795,6 +4797,130 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ملخص الأسبوع وأسباب الأخطاء أسبوعيًا
+def recap_stats(days=7, st=None):
+    """ملخص آخر N يوم: ملفات، تركيز، درجات، غلطات، مشتتات، طاقة."""
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    files = 0
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if str(rec.get("done") or "")[:10] >= since:
+            files += 1
+    mins = 0
+    for day, m in (st.get("minutes_by_day") or {}).items():
+        if str(day) >= since:
+            try:
+                mins += int(m or 0)
+            except (TypeError, ValueError):
+                pass
+    grades = 0
+    for _sid, rows in (st.get("grades") or {}).items():
+        for r in (rows or []):
+            if isinstance(r, dict) and str(r.get("d") or "")[:10] >= since:
+                grades += 1
+    misses = len(miss_rows(None, days, st))
+    dis = distraction_stats(days, st)
+    moods = [int(m) for d, m in (st.get("mood") or {}).items() if str(d) >= since]
+    return {"days": int(days), "files": files, "minutes": mins, "grades": grades,
+            "misses": misses, "distractions": dis["count"], "distract_min": dis["minutes"],
+            "mood_avg": (sum(moods) / float(len(moods))) if moods else 0.0,
+            "mood_days": len(moods)}
+
+
+def recap_text(days=7, st=None):
+    st = st or load()
+    r = recap_stats(days, st)
+    lines = ["🧾 <b>ملخص آخر %d يوم</b>" % r["days"], ""]
+    lines.append("📚 ملفات خلصتها: <b>%d</b>" % r["files"])
+    lines.append("⏱ تركيز: <b>%d</b> دقيقة" % r["minutes"])
+    if r["grades"]:
+        lines.append("🧮 درجات مسجلة: <b>%d</b>" % r["grades"])
+    if r["misses"]:
+        lines.append("📝 غلطات مسجلة: <b>%d</b>" % r["misses"])
+    if r["distractions"]:
+        lines.append("📵 مشتتات: <b>%d</b> (%d دقيقة)" % (r["distractions"], r["distract_min"]))
+    if r["mood_days"]:
+        lines.append("🔋 متوسط طاقتك: <b>%0.1f</b> من ٥" % r["mood_avg"])
+    lines.append("")
+    if not (r["files"] or r["minutes"]):
+        lines.append("الأسبوع فاضي — ابدأ بملف واحد النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("<b>٣ خطوات للأسبوع الجاي:</b>")
+    steps = 0
+    if r["files"] < r["days"]:
+        steps += 1
+        lines.append("%d) ملف كل يوم على الأقل (<code>/dgoal 1</code>)" % steps)
+    if r["distractions"] >= 3:
+        steps += 1
+        lines.append("%d) قلّل المشتتات — سجلها: <code>/distractstats</code>" % steps)
+    if r["misses"] >= 3:
+        steps += 1
+        lines.append("%d) اشتغل على أسباب أخطائك: <code>/missplan</code>" % steps)
+    if not r["grades"]:
+        steps += 1
+        lines.append("%d) سجّل درجاتك أول بأول: <code>/grade</code>" % steps)
+    if steps < 3:
+        lines.append("%d) كمّل بنفس الإيقاع وزوّد تركيز ١٠ دقيقة: <code>/fgoal</code>"
+                     % (steps + 1))
+    return "\n".join(lines)
+
+
+def miss_week(days=7, st=None):
+    """أسباب الأخطاء: الأسبوع الحالي مقابل اللي قبله."""
+    st = st or load()
+    cur = miss_reason_stats(None, days, st)
+    prev_days = int(days)
+    cutoff_new = (dt.date.fromisoformat(today())
+                  - dt.timedelta(days=max(1, prev_days) - 1)).isoformat()
+    cutoff_old = (dt.date.fromisoformat(today())
+                  - dt.timedelta(days=max(1, prev_days) * 2 - 1)).isoformat()
+    old = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")
+        if cutoff_old <= d < cutoff_new:
+            why = str(r.get("why") or "")
+            if why:
+                old[why] = old.get(why, 0) + 1
+    rows = []
+    for why, n in cur["rows"]:
+        rows.append({"why": why, "now": n, "before": old.get(why, 0),
+                     "delta": n - old.get(why, 0)})
+    for why, n in old.items():
+        if why not in dict(cur["rows"]):
+            rows.append({"why": why, "now": 0, "before": n, "delta": -n})
+    rows.sort(key=lambda r: (-r["now"], -r["before"], r["why"]))
+    return {"now_total": cur["total"], "before_total": sum(old.values()), "rows": rows}
+
+
+def miss_week_text(days=7, st=None):
+    w = miss_week(days, st)
+    lines = ["📝 <b>أسباب أخطائك — أسبوع بأسبوع</b>", ""]
+    if not (w["now_total"] or w["before_total"]):
+        lines.append("مفيش غلطات مسجلة في الأسبوعين.")
+        lines.append("")
+        lines.append("سجّل أول غلطة: <code>/miss fiqh غفلة</code>")
+        return "\n".join(lines)
+    diff = w["now_total"] - w["before_total"]
+    arrow = "🔽" if diff < 0 else ("🔼" if diff > 0 else "➡️")
+    lines.append("الأسبوع ده: <b>%d</b> غلطة · اللي فات: <b>%d</b> (%s %+d)"
+                 % (w["now_total"], w["before_total"], arrow, diff))
+    lines.append("")
+    for r in w["rows"][:5]:
+        sign = "+" if r["delta"] > 0 else ""
+        lines.append("• <b>%s</b>: %d ← %d (%s%d)"
+                     % (_esc(r["why"]), r["now"], r["before"], sign, r["delta"]))
+    top = w["rows"][0] if w["rows"] else None
+    if top and top["now"]:
+        lines.append("")
+        advice = MISS_ADVICE.get(top["why"])
+        if advice:
+            lines.append("💡 " + advice)
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ترتيب مذاكرة الامتحان وخطة الأخطاء
@@ -7336,6 +7462,15 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/recap", "/ملخص_أسبوعي"):
+        days = 7
+        if args and str(args[0]).isdigit():
+            days = max(1, min(60, int(args[0])))
+        return (recap_text(days, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missweek", "/أخطائي_أسبوعيًا"):
+        return (miss_week_text(7, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examorder", "/ترتيب_الامتحان"):
         return (exam_order_text(st), {"inline_keyboard": [[

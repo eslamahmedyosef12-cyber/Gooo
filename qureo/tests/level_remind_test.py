@@ -41,6 +41,7 @@ async def run():
     for uid, name in ((A, "أحمد"), (B, "منى")):
         db.register_user(uid, name, "أولى ثانوي", "معهد", "01000000000")
         db.touch_student(uid, name, name)
+        plus.set_quiet(uid, "off")
 
     # ---------- مفيش تذكيرات
     check("مفيش تذكيرات", plus.my_reminds(A) == [], plus.my_reminds(A))
