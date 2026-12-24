@@ -2401,6 +2401,73 @@ def month_stats(st=None, when=None):
             "sessions": sessions}
 
 
+def month_extra_lines(st=None, when=None):
+    """سطور إضافية لتقرير الشهر: مقارنة بالشهر اللي فات + امتحانات + درجات + مواد مهملة."""
+    st = st or load()
+    when = when or now_local().date()
+    m = month_stats(st, when)
+    first = dt.date(when.year, when.month, 1)
+    prev = month_stats(st, first - dt.timedelta(days=1))
+    prefix = m["prefix"]
+    out = []
+
+    def _delta(now_n, before):
+        diff = int(now_n) - int(before)
+        if not before:
+            return "" if not now_n else " (أول شهر)"
+        if diff > 0:
+            return " ⬆️ +%d" % diff
+        if diff < 0:
+            return " ⬇️ %d" % abs(diff)
+        return " ="
+
+    if prev["done"] or prev["minutes"]:
+        out.append("")
+        out.append("📈 <b>مقارنة بالشهر اللي فات:</b>")
+        out.append("• ملفات: %d%s" % (m["done"], _delta(m["done"], prev["done"])))
+        out.append("• تركيز: %d دقيقة%s" % (m["minutes"], _delta(m["minutes"], prev["minutes"])))
+
+    pcts = []
+    for _sid, rows in (st.get("exam_results") or {}).items():
+        for r in rows or []:
+            if not isinstance(r, dict) or str(r.get("d") or "")[:7] != prefix:
+                continue
+            try:
+                pcts.append(100.0 * float(r.get("s") or 0) / float(r.get("m") or 1))
+            except (TypeError, ValueError, ZeroDivisionError):
+                continue
+    gs = []
+    for _sid, rows in (st.get("grades") or {}).items():
+        for r in rows or []:
+            if not isinstance(r, dict) or str(r.get("d") or "")[:7] != prefix:
+                continue
+            try:
+                gs.append(100.0 * float(r.get("s") or 0) / float(r.get("m") or 1))
+            except (TypeError, ValueError, ZeroDivisionError):
+                continue
+    if pcts or gs:
+        out.append("")
+        out.append("📊 <b>أرقام الشهر:</b>")
+        if pcts:
+            out.append("• امتحانات: %d — متوسط %d%%" % (len(pcts), int(round(sum(pcts) / len(pcts)))))
+        if gs:
+            out.append("• درجات مسجلة: %d — متوسط %d%%" % (len(gs), int(round(sum(gs) / len(gs)))))
+
+    idle = [r for r in subject_progress(st) if r["total"] and r["k"] not in m["by_subject"]]
+    if idle and m["done"]:
+        out.append("😴 ولا ملف في: %s" % _clip("، ".join(r["n"] for r in idle[:4]), 70))
+
+    if m["done"] and m["active_days"]:
+        per = m["done"] / float(max(m["active_days"], 1))
+        if per >= 1.5:
+            out.append("💪 بتخلص %.1f ملف في اليوم اللي بتذاكر فيه." % per)
+        else:
+            out.append("💡 معدلك %.1f ملف في اليوم — ملف زيادة كل يوم بتذاكر فيه بتفرق." % per)
+    elif not m["done"]:
+        out.append("🎯 هدف الشهر: ملف واحد كل يوم = ٣٠ ملف.")
+    return out
+
+
 def month_text(st=None, when=None):
     st = st or load()
     m = month_stats(st, when)
@@ -2415,6 +2482,7 @@ def month_text(st=None, when=None):
         for sid, n in sorted(m["by_subject"].items(), key=lambda kv: -kv[1])[:5]:
             sec = section(sid) or {}
             lines.append("• %s — %d ملف" % (sec.get("n") or sid, n))
+    lines.extend(month_extra_lines(st, when))
     done_all, total_all, pct_all = overall(st)
     lines.append("")
     lines.append("الإجمالي: %s %d%% (%d/%d)" % (bar(pct_all), pct_all, done_all, total_all))
@@ -2938,6 +3006,79 @@ def sessions_text(st=None):
 
 
 
+
+
+# ------------------------------------------------------------------ أفضل أرقامك
+def personal_records(st=None):
+    """أفضل أرقامك: أطول جلسة، أكثر يوم، أفضل امتحان، أطول سلسلة."""
+    st = st or load()
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    longest = max([int(r.get("min") or 0) for r in log] or [0])
+    longest_item = ""
+    for r in log:
+        if int(r.get("min") or 0) == longest and longest:
+            longest_item = str(r.get("item") or "")
+            break
+    per_day = {}
+    for _sid, _idx, item in all_items():
+        rec = st["items"].get(key(_sid, item.get("t"))) or {}
+        day = str(rec.get("done") or "")[:10]
+        if day:
+            per_day[day] = per_day.get(day, 0) + 1
+    best_day, best_day_n = ("", 0)
+    if per_day:
+        best_day, best_day_n = max(per_day.items(), key=lambda kv: kv[1])
+    best_exam = None
+    for sid, rows in (exam_results(None, st) or {}).items():
+        for r in rows:
+            try:
+                pct = 100.0 * float(r.get("s") or 0) / float(r.get("m") or 1)
+            except (TypeError, ValueError):
+                continue
+            if best_exam is None or pct > best_exam[1]:
+                best_exam = ((section(sid) or {}).get("n") or sid, pct, str(r.get("d") or "")[5:])
+    focus_day = ("", 0)
+    for day, mins in (st.get("minutes_by_day") or {}).items():
+        if int(mins or 0) > focus_day[1]:
+            focus_day = (day, int(mins or 0))
+    return {"longest": longest, "longest_item": longest_item,
+            "best_day": best_day, "best_day_n": best_day_n,
+            "best_exam": best_exam, "focus_day": focus_day,
+            "best_streak": int(st.get("best_streak") or 0),
+            "streak": int(st.get("streak") or 0)}
+
+
+def records_text(st=None):
+    st = st or load()
+    r = personal_records(st)
+    lines = ["🏅 <b>أفضل أرقامك</b>", ""]
+    empty = True
+    if r["longest"]:
+        empty = False
+        extra = (" — %s" % _clip(r["longest_item"], 30)) if r["longest_item"] else ""
+        lines.append("⏱ أطول جلسة تركيز: <b>%d</b> دقيقة%s" % (r["longest"], extra))
+    if r["best_day_n"]:
+        empty = False
+        lines.append("📅 أكثر يوم إنجاز: <b>%s</b> — <b>%d</b> ملف" % (
+            r["best_day"], r["best_day_n"]))
+    if r["focus_day"][1]:
+        empty = False
+        lines.append("🔥 أكثر يوم تركيز: <b>%s</b> — <b>%d</b> دقيقة" % (
+            r["focus_day"][0], r["focus_day"][1]))
+    if r["best_exam"]:
+        empty = False
+        name, pct, day = r["best_exam"]
+        lines.append("📝 أفضل امتحان: <b>%s</b> — <b>%d%%</b>%s" % (
+            name, int(round(pct)), (" (%s)" % day) if day else ""))
+    if r["best_streak"]:
+        empty = False
+        lines.append("🔥 أطول سلسلة: <b>%d</b> يوم (الحالية %d)" % (r["best_streak"], r["streak"]))
+    if empty:
+        lines.append("لسه مفيش أرقام — ابدأ بجلسة تركيز أو ملف النهارده.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("💡 حاول تكسر رقم واحد منهم الأسبوع ده.")
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
@@ -5034,6 +5175,10 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/records", "/أرقامي"):
+        return (records_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/projection", "/متوقع_مجموعي"):
         return (projection_text(st), {"inline_keyboard": [[
             {"text": "🎯 درجاتي وهدفي", "callback_data": "p:gpa"},

@@ -1045,6 +1045,7 @@ def _srs_empty(uid):
     kb = InlineKeyboardMarkup(
         [
             [InlineKeyboardButton("➕ هات بطاقات جديدة", callback_data="px:srsnew")],
+            [InlineKeyboardButton("📅 خطة المراجعة", callback_data="px:rvplan")],
             [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")],
         ]
     )
@@ -2728,6 +2729,93 @@ def owner_kb():
 
 
 
+
+
+def streak_board(limit=5):
+    """أطول سلاسل مذاكرة بين الطلاب — (قائمة، عدد اللي عندهم سلسلة)."""
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.streak, s.best_streak FROM students s WHERE COALESCE(s.streak,0) > 0 "
+        "ORDER BY s.streak DESC, COALESCE(s.best_streak,0) DESC LIMIT ?", (int(limit),))
+    total = _scalar("SELECT COUNT(*) FROM students WHERE COALESCE(streak,0) > 0")
+    return rows, int(total or 0)
+
+
+def streak_board_text(uid=0):
+    rows, total = streak_board()
+    lines = ["🔥 <b>أطول سلاسل المذاكرة</b>", ""]
+    if not rows:
+        lines.append("مفيش حد عنده سلسلة شغالة دلوقتي — أول واحد يكسر الرقم ياخد الصدارة.")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        best = int(r["best_streak"] or 0)
+        best_txt = (" · أفضل %d" % best) if best > int(r["streak"] or 0) else ""
+        lines.append("%s <b>%s</b> — %d يوم%s" % (
+            medal, esc(str(r["name"] or "طالب")), int(r["streak"] or 0), best_txt))
+    lines.append("")
+    lines.append("عندنا <b>%d</b> طالب عنده سلسلة شغالة." % total)
+    if uid:
+        mine = _one("SELECT streak, best_streak FROM students WHERE user_id=?", (int(uid),))
+        if mine:
+            lines.append("🔥 سلسلتك: <b>%d</b> يوم (أفضل %d)" % (
+                int(mine["streak"] or 0), int(mine["best_streak"] or 0)))
+    lines.append("")
+    lines.append("💡 السلسلة بتزيد لو ذاكرت كل يوم — حتى تحدي اليوم دقيقتين.")
+    return "\n".join(lines)
+
+
+def srs_forecast(uid, days=7):
+    """(عدد المتأخر، [(تاريخ, عدد بطاقات) لكل يوم من النهارده])"""
+    uid = int(uid)
+    start = today()
+    end = start + dt.timedelta(days=int(days))
+    over = _one("SELECT COUNT(*) n FROM px_srs WHERE user_id=? AND due IS NOT NULL AND due<?",
+                (uid, start.isoformat())) or {}
+    rows = _all("SELECT due, COUNT(*) n FROM px_srs WHERE user_id=? AND due>=? AND due<? "
+                "GROUP BY due", (uid, start.isoformat(), end.isoformat()))
+    by_day = {str(r["due"]): int(r["n"] or 0) for r in rows}
+    out = []
+    for i in range(int(days)):
+        d = (start + dt.timedelta(days=i)).isoformat()
+        out.append((d, by_day.get(d, 0)))
+    return int(over.get("n") or 0), out
+
+
+def review_plan_text(uid, days=7):
+    """خطة مراجعة الأسبوع: البطاقات المستحقة كل يوم + أعلى يوم + نصيحة."""
+    overdue, week = srs_forecast(uid, days)
+    total = overdue + sum(n for _d, n in week)
+    lines = ["📅 <b>خطة المراجعة — %d يوم</b>" % int(days), ""]
+    if not total:
+        lines.append("مفيش بطاقات مستحقة الأسبوع ده ✅")
+        lines.append("")
+        lines.append("💡 البطاقات بتتكوّن لوحدها أول ما تحل أسئلة — "
+                     "ابدأ من «راجع أخطائي» أو تحدي اليوم.")
+        return "\n".join(lines)
+    if overdue:
+        lines.append("⚠️ متأخر عليك: <b>%d</b> بطاقة — ابدأ بيهم النهارده." % overdue)
+    peak = max(week, key=lambda kv: kv[1]) if week else ("", 0)
+    for i, (d, n) in enumerate(week):
+        if i == 0:
+            label = "النهارده"
+        elif i == 1:
+            label = "بكرة"
+        else:
+            label = WEEKDAYS_AR[dt.date.fromisoformat(d).weekday()]
+        bar = ("█" * min(n, 12)) if n else "—"
+        lines.append("%s (%s): <b>%d</b> %s" % (label, d[5:], n, bar))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> بطاقة في %d يوم." % (total, int(days)))
+    if peak[1]:
+        lines.append("أتقل يوم: <b>%s</b> — %d بطاقة، خليه في وقت فاضي."
+                     % (peak[0][5:], peak[1]))
+    busiest = peak[1] or 0
+    if busiest >= 15:
+        lines.append("💡 قسّمهم: %d بطاقة كل يوم كفاية عشان متتعبش." % max(5, busiest // 3))
+    else:
+        lines.append("💡 المراجعة بتاخد دقايق — بطاقات أقل من ١٥ ما تاخدش ربع ساعة.")
+    return "\n".join(lines)
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
@@ -6382,7 +6470,9 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key == "px:daily":
+        if key == "px:rvplan":
+            text, kb = review_plan_text(u.id), _home_kb()
+        elif key == "px:daily":
             text, kb = daily_view(u.id)
         elif key.startswith("px:da:"):
             parts = key.split(":")
@@ -7027,6 +7117,20 @@ async def cmd_card(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(student_report_text(args[0]), reply_markup=owner_kb())
 
 
+async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        review_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_topstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        streak_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_topacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -7613,6 +7717,8 @@ def command_handlers():
         CommandHandler("errors", cmd_errors),
         CommandHandler("homework", cmd_homework),
         CommandHandler("topacc", cmd_topacc),
+        CommandHandler("topstreak", cmd_topstreak),
+        CommandHandler("reviewplan", cmd_reviewplan),
         CommandHandler("contentcheck", cmd_contentcheck),
         CommandHandler("card", cmd_card),
         CommandHandler("myacc", cmd_myacc),
