@@ -4563,6 +4563,116 @@ def hoursplan_text(st=None):
         lines.append("⚠️ نص تركيزك بالليل — النوم المنتظم بيفرق في الحفظ.")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ استرجاع نشط
+def recall_pick(st=None):
+    """ملف مخلص من غير ملاحظة (الأقدم إنجازًا) أو أقدم ملاحظة مراجعة."""
+    st = st or load()
+    best = None
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if not rec.get("done"):
+            continue
+        if get_note(sid, item.get("t"), st):
+            continue
+        day = str(rec.get("done"))[:10]
+        if best is None or day < best[2]:
+            best = (sid, idx, day, item.get("t") or "ملف")
+    if best:
+        return best
+    # كل الملفات عليها ملاحظات → أقدم مراجعة
+    reviewed = st.get("notes_reviewed") or {}
+    cand = None
+    for sid, idx, item in all_items():
+        k = key(sid, item.get("t"))
+        rec = st["items"].get(k) or {}
+        if not rec.get("done"):
+            continue
+        last = str(reviewed.get(k) or "0000-00-00")[:10]
+        if cand is None or last < cand[2]:
+            cand = (sid, idx, last, item.get("t") or "ملف")
+    return cand
+
+
+def recall_text(st=None):
+    st = load() if st is None else st
+    pick = recall_pick(st)
+    if not pick:
+        return ("🧠 <b>استرجاع نشط</b>\n\nمفيش ملفات مخلصة تتمرن عليها لسه.\n"
+                "ابدأ بملف من /plan.")
+    sid, idx, _day, title = pick
+    sec = section(sid) or {}
+    lines = ["🧠 <b>استرجاع نشط</b>", "",
+             "من غير ما تفتح الملف: <b>%s</b> (%s)" % (_clip(title, 44), sec.get("n") or sid),
+             "",
+             "اكتب في سطر أو اتنين أهم حاجة فاكرهـا. الكتابة من الذاكرة بتثبّت أكتر من القراءة.",
+             ""]
+    ask = ask_note(sid, idx)
+    if ask:
+        lines.append("<i>ملاحظتك هتتحفظ على الملف، وهتتحول لبطاقة مراجعة في /flash.</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ كفاءة وقتك لكل مادة
+def efficiency_rows(days=30, st=None):
+    """دقايق التركيز مقابل الملفات المنجزة لكل مادة."""
+    st = load() if st is None else st
+    by_sub = minutes_by_subject(st, days)
+    since = (now_local().date() - dt.timedelta(days=int(days) - 1)).isoformat()
+    done_by = {}
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        d = str(rec.get("done") or "")[:10]
+        if d and d >= since:
+            done_by[sid] = done_by.get(sid, 0) + 1
+    rows = []
+    for sid in set(list(by_sub) + list(done_by)):
+        mins = int(by_sub.get(sid, 0))
+        files = int(done_by.get(sid, 0))
+        per = (mins / float(files)) if files else None
+        rows.append({"sid": sid, "n": (section(sid) or {}).get("n") or sid,
+                     "min": mins, "files": files, "per": per})
+    rows.sort(key=lambda r: (-(r["per"] or 0), -r["min"]))
+    return rows
+
+
+def efficiency_text(days=30, st=None):
+    st = load() if st is None else st
+    rows = efficiency_rows(days, st)
+    lines = ["⚖️ <b>كفاءة وقتك لكل مادة</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("لسه مفيش بيانات — سجّل جلسات تركيز مربوطة بمادة (<code>/focus fiqh 25</code>).")
+        return "\n".join(lines)
+    priced = [r for r in rows if r["per"] is not None]
+    if not priced:
+        lines.append("فيه تركيز مسجل بس مفيش ملفات خلصت في الفترة دي.")
+        for r in rows[:4]:
+            lines.append("• %s — %d دقيقة، ولا ملف" % (r["n"], r["min"]))
+        lines.append("")
+        lines.append("💡 خلّص ملف واحد في المادة اللي بتاخد وقتك أكتر.")
+        return "\n".join(lines)
+    if not any(r["min"] for r in priced):
+        lines.append("في ملفات خلصتها بس مفيش تركيز مسجل في الفترة دي.")
+        lines.append("سجّل جلسة مربوطة بمادة: <code>/focus fiqh 25</code>.")
+        return "\n".join(lines)
+    for r in priced[:6]:
+        lines.append("• <b>%s</b> — %d دقيقة على %d ملف = <b>%d</b> دقيقة/ملف" % (
+            r["n"], r["min"], r["files"], int(round(r["per"]))))
+    idle = [r for r in rows if not r["files"]]
+    if idle:
+        lines.append("")
+        lines.append("⏳ وقت من غير إنجاز: %s" % "، ".join(
+            "%s (%d دقيقة)" % (r["n"], r["min"]) for r in idle[:3]))
+    lines.append("")
+    worst = priced[0]
+    best = min(priced, key=lambda r: r["per"])
+    lines.append("أغلى مادة: <b>%s</b> (%d دقيقة لكل ملف)." % (worst["n"], int(round(worst["per"]))))
+    if best["sid"] != worst["sid"]:
+        lines.append("أسرع مادة: <b>%s</b> (%d دقيقة لكل ملف)." % (best["n"], int(round(best["per"]))))
+    if worst["per"] and best["per"] and worst["per"] > best["per"] * 2:
+        lines.append("💡 الفرق كبير — يمكن المادة الصعبة محتاجة تقسيم لملفات أصغر.")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6710,6 +6820,13 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/recall", "/استرجاع"):
+        return (recall_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/efficiency", "/كفاءة_وقتي"):
+        return (efficiency_text(30, st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/break", "/راحة"):
         return (break_text(st), {"inline_keyboard": [[
             {"text": "⏱ جلسة جديدة", "callback_data": "p:focus"},

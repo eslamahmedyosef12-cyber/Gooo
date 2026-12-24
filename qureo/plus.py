@@ -229,6 +229,9 @@ CREATE TABLE IF NOT EXISTS px_notes(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, body TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
 CREATE INDEX IF NOT EXISTS idx_px_notes_user ON px_notes(user_id, level);
+CREATE TABLE IF NOT EXISTS px_qotd(
+    user_id INTEGER NOT NULL, day TEXT NOT NULL, level INTEGER, qidx INTEGER,
+    opt INTEGER, correct INTEGER DEFAULT 0, PRIMARY KEY(user_id, day));
 CREATE TABLE IF NOT EXISTS px_remind(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL, level INTEGER,
     note TEXT DEFAULT '', due TEXT NOT NULL, sent INTEGER DEFAULT 0,
@@ -2664,6 +2667,7 @@ def owner_panel() -> str:
     return "\n".join(lines)
 
 
+import hashlib
 import io as _io_mod
 
 
@@ -4117,6 +4121,145 @@ def confusion_text(limit=6):
     lines.append("إجمالي الملاحظات: <b>%d</b>." % total)
     lines.append("💡 لو مستوى معين متكرر، جرّب تبسّط الشرح فيه أو تعمل مراجعة جماعية.")
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ قائمة الطلاب (للمشرف)
+def roster_rows(limit=15):
+    """كل طالب وتقدمه: دروس، دقة، سلسلة، آخر نشاط — الأحدث نشاطًا الأول."""
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.score, s.streak, s.last_active, "
+        "(SELECT COUNT(*) FROM lesson_progress p WHERE p.user_id=s.user_id) AS lessons, "
+        "(SELECT COUNT(*) FROM quiz_answers q WHERE q.user_id=s.user_id) AS answers, "
+        "(SELECT COALESCE(SUM(q.correct),0) FROM quiz_answers q WHERE q.user_id=s.user_id) AS correct "
+        "FROM students s ORDER BY COALESCE(s.last_active,'') DESC, s.user_id LIMIT ?",
+        (int(limit),))
+    out = []
+    for r in rows:
+        a = int(r["answers"] or 0)
+        c = int(r["correct"] or 0)
+        out.append({"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+                    "lessons": int(r["lessons"] or 0), "answers": a,
+                    "acc": (int(round(100.0 * c / a)) if a else None),
+                    "streak": int(r["streak"] or 0),
+                    "last": str(r["last_active"] or "")[:10]})
+    return out
+
+
+def roster_text(limit=15):
+    rows = roster_rows(limit)
+    total = int(_scalar("SELECT COUNT(*) FROM students") or 0)
+    lines = ["👥 <b>طلاب كوريو</b>", ""]
+    if not rows:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    for r in rows:
+        acc = ("%d%%" % r["acc"]) if r["acc"] is not None else "—"
+        last = r["last"] or "لسه"
+        lines.append("• <b>%s</b> — %d درس · دقة %s · 🔥%d · %s" % (
+            esc(r["name"]), r["lessons"], acc, r["streak"], last))
+    lines.append("")
+    lines.append("إجمالي الطلاب: <b>%d</b>." % total)
+    if total > len(rows):
+        lines.append("<i>(أول %d بالأحدث نشاطًا)</i>" % len(rows))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سؤال اليوم للفصل
+def qotd_pick(day=None):
+    """سؤال مشترك لكل الفصل كل يوم — (مستوى، فهرس، السؤال)."""
+    day = day or today().isoformat()
+    pairs = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        try:
+            quiz = C.level(n)["quiz"]
+        except Exception:  # noqa: BLE001
+            continue
+        for qi, q in enumerate(quiz):
+            if q.get("t") == "mcq" and q.get("options"):
+                pairs.append((n, qi))
+    if not pairs:
+        return None, None, None
+    h = int(hashlib.md5(str(day).encode()).hexdigest(), 16)
+    lv, qi = pairs[h % len(pairs)]
+    return lv, qi, q_of(lv, qi)
+
+
+def qotd_answer_of(uid, day=None):
+    day = day or today().isoformat()
+    return _one("SELECT opt, correct, level, qidx FROM px_qotd WHERE user_id=? AND day=?",
+                (int(uid), day))
+
+
+def qotd_view(uid):
+    lv, qi, q = qotd_pick()
+    if not q:
+        return "سؤال اليوم مش جاهز — جرّب تاني بعد شوية.", _home_kb()
+    mine = qotd_answer_of(uid)
+    if mine:
+        return qotd_result_text(uid, lv, qi, q, int(mine["opt"]))
+    lines = ["❓ <b>سؤال اليوم</b>", "",
+             "<i>نفس السؤال لكل الفصل النهارده — جاوب وشوف الفصل جاوب إيه.</i>", "",
+             esc(q["q"])]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    kb = []
+    for oi, opt in enumerate((q.get("options") or [])[:5]):
+        kb.append([InlineKeyboardButton("%s) %s" % (letters[oi], clip(str(opt), 40)),
+                                       callback_data="px:qotd:%d" % oi)])
+    kb.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return "\n".join(lines), InlineKeyboardMarkup(kb)
+
+
+def qotd_submit(uid, opt):
+    lv, qi, q = qotd_pick()
+    if not q:
+        return "سؤال اليوم مش جاهز.", _home_kb()
+    if qotd_answer_of(uid):
+        return qotd_result_text(uid, lv, qi, q, int(qotd_answer_of(uid)["opt"]))
+    opt = int(opt)
+    correct = int(q.get("answer", -1)) == opt
+    _exec("INSERT OR REPLACE INTO px_qotd(user_id,day,level,qidx,opt,correct) "
+          "VALUES(?,?,?,?,?,?)",
+          (int(uid), today().isoformat(), int(lv), int(qi), opt, int(bool(correct))))
+    if correct:
+        award(uid, 5, "qotd", today().isoformat())
+    note_event(uid, "qotd", "ok" if correct else "no")
+    return qotd_result_text(uid, lv, qi, q, opt)
+
+
+def qotd_result_text(uid, lv, qi, q, opt):
+    answer = int(q.get("answer", -1) or 0)
+    lines = []
+    if opt == answer:
+        lines.append("✅ <b>صح!</b> سؤال اليوم")
+    else:
+        letters = ["أ", "ب", "ج", "د", "هـ"]
+        right = letters[answer] if 0 <= answer < len(letters) else "?"
+        lines.append("❌ <b>غلط</b> — الصح (%s)" % right)
+    why = str(q.get("why") or "")
+    if why:
+        lines.append("")
+        lines.append("<i>%s</i>" % esc(clip(why, 220)))
+    lines.append("")
+    lines.append(esc(clip(str(q.get("q") or ""), 120)))
+    rows = _all("SELECT opt, COUNT(*) n FROM px_qotd WHERE day=? GROUP BY opt",
+                (today().isoformat(),))
+    total = sum(int(r["n"] or 0) for r in rows)
+    if total:
+        letters = ["أ", "ب", "ج", "د", "هـ"]
+        lines.append("")
+        lines.append("<b>الفصل جاوب إيه النهارده (%d طالب):</b>" % total)
+        for r in sorted(rows, key=lambda x: -int(x["n"] or 0)):
+            o = int(r["opt"] or 0)
+            n = int(r["n"] or 0)
+            pct = int(round(100.0 * n / total))
+            mark = " ✅" if o == answer else ""
+            lines.append("• %s: %d (%d%%)%s" % (
+                letters[o] if 0 <= o < len(letters) else str(o), n, pct, mark))
+    lines.append("")
+    lines.append("💡 سؤال جديد كل يوم — /qotd")
+    return "\n".join(lines), _home_kb()
 
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
@@ -7773,7 +7916,15 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     checkin(u.id)
 
     try:
-        if key.startswith("px:rmx:"):
+        if key.startswith("px:qotd:"):
+            try:
+                opt_i = int(key.split(":")[2])
+            except (IndexError, ValueError):
+                opt_i = -1
+            text, kb = qotd_submit(u.id, opt_i)
+        elif key == "px:qotd":
+            text, kb = qotd_view(u.id)
+        elif key.startswith("px:rmx:"):
             try:
                 cancel_remind(u.id, int(key.split(":")[2]))
             except (IndexError, ValueError):
@@ -8473,6 +8624,21 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_qotd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    text, kb = qotd_view(update.effective_user.id)
+    await update.message.reply_text(text, reply_markup=kb)
+
+
+async def cmd_roster(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(roster_text(), reply_markup=owner_kb())
 
 
 async def cmd_bestrun(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -9315,6 +9481,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("qotd", cmd_qotd),
+        CommandHandler("roster", cmd_roster),
         CommandHandler("confusion", cmd_confusion),
         CommandHandler("topmock", cmd_topmock),
         CommandHandler("levelgoal", cmd_levelgoal),
