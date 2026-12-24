@@ -8734,6 +8734,35 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_mistakemock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).lower() in ("start", "بدء"):
+        out = mistake_mock_start(update.effective_user.id)
+        if isinstance(out, tuple):
+            await update.message.reply_text(out[0], reply_markup=out[1])
+        else:
+            await update.message.reply_text(out, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        mistake_mock_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_nightplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        night_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_comeback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        comeback_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9559,6 +9588,184 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(text, reply_markup=kb)
 
 
+
+# ------------------------------------------------------------------ محاكاة من أخطائي
+def mistake_mock_pick(uid, n=5):
+    """أسئلة من الأخطاء اللي لسه مفتوحة عند الطالب."""
+    seen, out = set(), []
+    for r in mistake_rows(uid, limit=40):
+        try:
+            k = (int(r["level"]), int(r["qidx"]))
+        except (KeyError, TypeError, ValueError):
+            continue
+        if k in seen:
+            continue
+        if not q_of(k[0], k[1]):
+            continue
+        seen.add(k)
+        out.append([k[0], k[1]])
+        if len(out) >= n:
+            break
+    return out
+
+
+def mistake_mock_text(uid):
+    """معاينة: إيه الأسئلة اللي هتتسألها من أخطائك."""
+    uid = int(uid)
+    picked = mistake_mock_pick(uid)
+    if not picked:
+        return ("<b>محاكاة من أخطائي</b>\n\n"
+                "مفيش أخطاء مفتوحة عندك — كل حاجة اتقفلت ✅\n"
+                "جرّب <code>/mock</code> محاكاة عادية.")
+    lines = ["<b>محاكاة من أخطائي</b>",
+             "هتجاوب <b>%d</b> أسئلة من الأخطاء اللي لسه مفتوحة:" % len(picked)]
+    for lv, qi in picked:
+        q = q_of(lv, qi) or {}
+        lines.append("• مستوى %d — %s" % (lv, esc(clip(q.get("q") or "", 60))))
+    lines.append("")
+    lines.append("ابعت <code>/mmock</code> تبدأ.")
+    return "\n".join(lines)
+
+
+def mistake_mock_start(uid):
+    """يبدأ محاكاة من الأخطاء (نفس محرك المحاكاة العادي)."""
+    uid = int(uid)
+    live = mock_live(uid)
+    if live:
+        if _parse_ts(live["deadline"]) <= now():
+            return mock_finish(uid, live)
+        return mock_view(uid)
+    picked = mistake_mock_pick(uid)
+    if not picked:
+        return ("<b>محاكاة من أخطائي</b>\n\n"
+                "مفيش أخطاء مفتوحة عندك — كل حاجة اتقفلت ✅"), _home_kb()
+    started = now()
+    deadline = started + dt.timedelta(minutes=max(5, len(picked) * 2))
+    _exec(
+        "INSERT INTO px_mock(user_id,picked,answers,started,deadline,state,total) "
+        "VALUES(?,?, '{}', ?, ?, 'live', ?)",
+        (uid, json.dumps(picked), started.isoformat(timespec="seconds"),
+         deadline.isoformat(timespec="seconds"), len(picked)),
+    )
+    note_event(uid, "mistake_mock", str(len(picked)))
+    return mock_view(uid)
+
+
+# ------------------------------------------------------------------ ليلة الامتحان
+def night_plan_rows(uid, limit=3):
+    """أهم ٣ مستويات تراجعها لو الامتحان قريب."""
+    weak = exam_weak_levels(uid, limit=12)
+    misses = dict(mistakes_by_level(uid))
+    rows = []
+    for r in weak:
+        try:
+            title = str(C.level(int(r["lv"])).get("title") or "")
+        except (KeyError, TypeError, ValueError):
+            title = ""
+        rows.append({"lv": r["lv"], "acc": r.get("acc"), "misses": int(misses.get(r["lv"], 0)),
+                     "title": title})
+        if len(rows) >= limit:
+            break
+    return rows
+
+
+def night_plan_text(uid):
+    """خطة ليلة الامتحان: ٤٠ دقيقة على أضعف ٣ حاجات."""
+    uid = int(uid)
+    left = days_left(uid)
+    rows = night_plan_rows(uid)
+    if left is None:
+        return ("<b>خطة ليلة الامتحان</b>\n\n"
+                "مش محدد امتحانك. ابعتها كده: <code>/exam 2026-12-31</code>")
+    head = "<b>خطة ليلة الامتحان</b>"
+    if left < 0:
+        return head + "\n\nالامتحان اللي مسجله عدّى. حدّد الموعد الجديد: <code>/exam 2026-12-31</code>"
+    if left > 1:
+        return (head + "\n\nفاضل <b>%d</b> يوم — لسه بدري على خطة الليلة.\n"
+                "استخدم <code>/examplan</code> لخطة الأيام، وارجع هنا لما يفضل يوم." % left)
+    if not rows:
+        return head + "\n\nمفيش مستويات ضعيفة واضحة — راجع بطاقاتك: <code>/cards</code>"
+    lines = [head,
+             ("الامتحان <b>بكرة</b> — خطة ٤٠ دقيقة:" if left == 1 else
+              "الامتحان <b>النهارده</b> — خطة ٤٠ دقيقة:"),
+             ""]
+    step = 40 // max(1, len(rows))
+    for i, r in enumerate(rows, 1):
+        bits = []
+        if r.get("acc") is not None:
+            bits.append("دقتك %d%%" % int(round(100 * r["acc"])))
+        if r["misses"]:
+            bits.append("%d خطأ مفتوح" % r["misses"])
+        lines.append("%d) مستوى %d — %s" % (i, r["lv"], esc(r["title"] or "")))
+        if bits:
+            lines.append("   %s · %d دقيقة" % (" · ".join(bits), step))
+    lines.append("")
+    lines.append("الترتيب: راجع الدرس بسرعة ← حل تدريب المستوى ← افتح أخطاءك.")
+    lines.append("ولو محتاج تدريب مركّز: <code>/weak</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطة الرجوع بعد انقطاع
+def last_activity_at(uid):
+    """آخر لحظة اشتغل فيها الطالب (درس أو محاكاة)."""
+    uid = int(uid)
+    best = ""
+    row = _one("SELECT MAX(seen_at) t FROM lesson_progress WHERE user_id=?", (uid,)) or {}
+    best = str(row.get("t") or "")
+    row = _one("SELECT MAX(started) t FROM px_mock WHERE user_id=?", (uid,)) or {}
+    v = str(row.get("t") or "")
+    if v and (not best or v > best):
+        best = v
+    row = _one("SELECT MAX(ts) t FROM px_events WHERE user_id=?", (uid,)) or {}
+    v = str(row.get("t") or "")
+    if v and (not best or v > best):
+        best = v
+    return best
+
+
+def comeback_days(uid):
+    """كام يوم فاتوا من آخر نشاط (None لو مفيش نشاط خالص)."""
+    last = last_activity_at(uid)
+    if not last:
+        return None
+    try:
+        return max(0, (today() - _parse_ts(last).date()).days)
+    except (ValueError, TypeError, AttributeError):
+        return None
+
+
+def comeback_text(uid):
+    """خطة رجوع صغيرة لو الطالب منقطع."""
+    uid = int(uid)
+    days = comeback_days(uid)
+    head = "<b>خطة الرجوع</b>"
+    if days is None:
+        return (head + "\n\nمفيش نشاط مسجل لسه. ابدأ بأول درس: <code>/lessons</code>")
+    if days == 0:
+        today_xp = 0
+        d0, d1 = day_bounds(today())
+        for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' "
+                        "AND ts>=? AND ts<?", (uid, d0, d1)):
+            try:
+                today_xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+            except ValueError:
+                continue
+        return (head + "\n\nاشتغلت النهارده ✅ (%d XP)\n"
+                "لو لسه فيك حيل: بطاقتين مراجعة <code>/cards</code>" % today_xp)
+    misses = len(mistake_rows(uid, limit=50))
+    lines = [head, "فاضل <b>%d</b> يوم من آخر مذاكرة." % days, "",
+             "خطة ٢٠ دقيقة ترجّعك على المسار:"]
+    lines.append("١) درس واحد سهل — <code>/lessons</code>")
+    lines.append("٢) ٥ بطاقات مراجعة — <code>/cards</code>")
+    if misses:
+        lines.append("٣) افتح أخطاءك (%d) وحل ٢ — <code>/mistakes</code>" % misses)
+    else:
+        lines.append("٣) محاكاة سريعة ٥ أسئلة — <code>/sprint</code>")
+    lines.append("")
+    lines.append("مش لازم تعوّض كل اللي فات — يوم واحد كفاية تبدأ.")
+    return "\n".join(lines)
+
+
 def command_handlers():
     return [
         CommandHandler("daily", cmd_daily),
@@ -9589,6 +9796,10 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("mmock", cmd_mistakemock),
+        CommandHandler("mistakemock", cmd_mistakemock),
+        CommandHandler("nightplan", cmd_nightplan),
+        CommandHandler("comeback", cmd_comeback),
         CommandHandler("qotd", cmd_qotd),
         CommandHandler("mockreview", cmd_mockreview),
         CommandHandler("badgeboard", cmd_badgeboard),
@@ -9864,7 +10075,9 @@ def help_lines() -> str:
         "/board ترتيب الطلاب النهارده\n"
         "/dgoal 40 هدفك اليومي من النقاط\n"
         "/ready جاهزيتك للامتحان\n"
-        "/map خريطة مذاكرتك آخر ٤ أسابيع\n"
+        "/map خريطة مذاكرتك آخر ٤ أسابيع\n"        "/mmock محاكاة من أخطائك (و start تبدأ)\n"
+        "/nightplan خطة ٤٠ دقيقة لليلة الامتحان\n"
+        "/comeback خطة رجوع بعد انقطاع\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

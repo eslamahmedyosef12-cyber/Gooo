@@ -60,6 +60,8 @@ DEFAULT = {
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
     "streak_goal": 0,            # هدف أيام السلسلة
+    "distractions": [],          # [{"d": "YYYY-MM-DD", "t": iso, "w": السبب, "m": دقايق}]
+    "misses": [],                # [{"d": "YYYY-MM-DD", "sid": المادة, "why": سبب الغلط}]
 }
 
 
@@ -4717,9 +4719,14 @@ HELP_GROUPS = [
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
+    ("🧠 التركيز والصحة", [
+        ("/distract", "سجّل مشتت"), ("/distractstats", "أكتر حاجة بتقطعك"),
+        ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
+        ("/mood", "طاقتي"),
+    ]),
     ("⚙️ إعدادات", [
         ("/settings", "التنبيهات"), ("/remind", "تذكيرات مخصصة"),
-        ("/mood", "طاقتي"), ("/reflect", "تأملي الأسبوعي"),
+        ("/reflect", "تأملي الأسبوعي"),
         ("/export", "تصدير"), ("/backup", "نسخة احتياطية"),
     ]),
 ]
@@ -4780,6 +4787,185 @@ def streakgoal_text(st=None):
         lines.append("")
         lines.append("🏆 أفضل سلسلة ليك: <b>%d</b> يوم." % best)
     return "\n".join(lines)
+
+def _esc(t):
+    """تهريب بسيط لـ HTML."""
+    return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ سجل المشتتات وأسباب الأخطاء
+MISS_REASONS = [
+    ("غفلة", ("غفلة", "غفله", "تركيز", "استعجال", "استعجلت", "careless")),
+    ("مش فاهم", ("مش فاهم", "مشفاهم", "مش فاهمه", "مفهمتش", "صعب", "مش عارف", "don't know")),
+    ("نسيان", ("نسيان", "نسيت", "نسي", "ناسي", "نسيt")),
+    ("قراءة السؤال", ("قراءة", "قراه", "قرأت", "مقريتش", "السؤال", "read")),
+    ("وقت", ("وقت", "مفيش وقت", "الوقت", "ضيق الوقت", "time")),
+]
+
+
+def _miss_reason_key(raw):
+    """يحوّل سبب الغلط الحر لمفتاح من القائمة (أو النص زي ما هو)."""
+    t = (raw or "").strip().lower().replace("_", " ")
+    if not t:
+        return ""
+    for key, aliases in MISS_REASONS:
+        for a in aliases:
+            if a in t or t in a:
+                return key
+    return (raw or "").strip()[:30]
+
+
+def add_distraction(what, minutes=0, st=None):
+    """يسجل مشتت حصل أثناء المذاكرة."""
+    st = st or load()
+    w = (what or "").strip()[:40]
+    if not w:
+        return False, "اكتب السبب: /distract الموبايل 10"
+    try:
+        m = int(float(minutes or 0))
+    except (TypeError, ValueError):
+        return False, "الدقايق لازم رقم: /distract الموبايل 10"
+    if m < 0 or m > 600:
+        return False, "الدقايق من ٠ لـ ٦٠٠."
+    rows = st.setdefault("distractions", [])
+    rows.append({"d": today(), "t": now_local().isoformat(timespec="seconds"),
+                 "w": w, "m": m})
+    st["distractions"] = rows[-400:]
+    save(st)
+    tail = (" (%d دقيقة)" % m) if m else ""
+    return True, "📵 اتسجل: <b>%s</b>%s" % (_esc(w), tail)
+
+
+def distraction_rows(days=7, st=None):
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(0, int(days) - 1))).isoformat()
+    return [r for r in (st.get("distractions") or [])
+            if isinstance(r, dict) and str(r.get("d") or "") >= since]
+
+
+def distraction_stats(days=7, st=None):
+    """أكتر المشتتات تكرارًا + إجمالي الدقايق."""
+    rows = distraction_rows(days, st)
+    agg = {}
+    for r in rows:
+        k = str(r.get("w") or "").strip()
+        if not k:
+            continue
+        cur = agg.setdefault(k, {"w": k, "n": 0, "m": 0})
+        cur["n"] += 1
+        try:
+            cur["m"] += int(r.get("m") or 0)
+        except (TypeError, ValueError):
+            pass
+    top = sorted(agg.values(), key=lambda r: (-r["n"], -r["m"], r["w"]))
+    return {"days": int(days), "count": len(rows), "minutes": sum(int(r.get("m") or 0) for r in rows),
+            "top": top}
+
+
+def distraction_text(days=7, st=None):
+    st = st or load()
+    s = distraction_stats(days, st)
+    lines = ["📵 <b>سجل المشتتات</b> — آخر %d يوم" % s["days"], ""]
+    if not s["count"]:
+        lines.append("مفيش مشتتات مسجلة ✅")
+        lines.append("")
+        lines.append("لما حاجة تقطعك سجّلها: <code>/distract الموبايل 10</code>")
+        return "\n".join(lines)
+    lines.append("عدد المرات: <b>%d</b> · الوقت الضايع: <b>%d</b> دقيقة" % (s["count"], s["minutes"]))
+    lines.append("")
+    lines.append("<b>أكتر حاجة بتقطعك:</b>")
+    for r in s["top"][:5]:
+        extra = (" · %d دقيقة" % r["m"]) if r["m"] else ""
+        lines.append("• %s — %d مرة%s" % (_esc(r["w"]), r["n"], extra))
+    top = s["top"][0]
+    lines.append("")
+    if top["n"] >= 3:
+        lines.append("💡 «%s» اتكرر %d مرة. جرّب تحطه بعيد عنك في أول ٢٥ دقيقة تركيز."
+                     % (_esc(top["w"]), top["n"]))
+    else:
+        lines.append("💡 سجّل كل مرة تقطعك أسبوع كامل، وهتشوف نمط واضح.")
+    return "\n".join(lines)
+
+
+def add_miss(sid, reason, st=None):
+    """يسجل غلطة في مادة وسببها."""
+    st = st or load()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    key = _miss_reason_key(reason)
+    if not key:
+        return False, ("اكتب السبب: <code>/miss %s غفلة</code>\n"
+                       "الأسباب: غفلة · مش فاهم · نسيان · قراءة السؤال · وقت" % sid)
+    rows = st.setdefault("misses", [])
+    rows.append({"d": today(), "sid": sid, "why": key})
+    st["misses"] = rows[-500:]
+    save(st)
+    return True, "📝 اتسجلت غلطة في <b>%s</b> — السبب: <b>%s</b>" % (
+        _esc(sec.get("t") or sid), _esc(key))
+
+
+def miss_rows(sid=None, days=30, st=None):
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(0, int(days) - 1))).isoformat()
+    out = []
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict) or str(r.get("d") or "") < since:
+            continue
+        if sid and str(r.get("sid")) != str(sid):
+            continue
+        out.append(r)
+    return out
+
+
+def miss_reason_stats(sid=None, days=30, st=None):
+    rows = miss_rows(sid, days, st)
+    agg = {}
+    for r in rows:
+        k = str(r.get("why") or "").strip()
+        if not k:
+            continue
+        agg[k] = agg.get(k, 0) + 1
+    total = sum(agg.values())
+    ranked = sorted(agg.items(), key=lambda kv: (-kv[1], kv[0]))
+    return {"total": total, "rows": ranked,
+            "pct": {k: (100.0 * n / total if total else 0.0) for k, n in ranked}}
+
+
+MISS_ADVICE = {
+    "غفلة": "الغلط مش في الفهم — اقرأ السؤال مرتين وقبل ما تسلّم راجع الحل.",
+    "مش فاهم": "ده محتاج مذاكرة مش مراجعة: ارجع للشرح، وبعدها حل ٣ أسئلة على نفس الجزء.",
+    "نسيان": "المعلومة محتاجة تكرار متباعد — حط الملف في المراجعة وارجع له بعد يومين.",
+    "قراءة السؤال": "بطّأ في القراءة وحدد المطلوب قبل ما تبدأ الحل.",
+    "وقت": "درّب نفسك على وقت محدد لكل سؤال، وسيب آخر ٥ دقايق للمراجعة.",
+}
+
+
+def miss_text(sid=None, days=30, st=None):
+    st = st or load()
+    stats = miss_reason_stats(sid, days, st)
+    title = "أسباب أخطائك"
+    if sid and (section(sid) or {}).get("t"):
+        title += " في %s" % _esc(section(sid)["t"])
+    lines = ["📝 <b>%s</b> — آخر %d يوم" % (title, int(days)), ""]
+    if not stats["total"]:
+        lines.append("مفيش غلطات مسجلة.")
+        lines.append("")
+        example = "/miss %s غفلة" % (sid or "fiqh")
+        lines.append("سجّل أول غلطة: <code>%s</code>" % example)
+        return "\n".join(lines)
+    lines.append("إجمالي: <b>%d</b> غلطة" % stats["total"])
+    lines.append("")
+    for k, n in stats["rows"][:5]:
+        pct = int(round(stats["pct"][k]))
+        lines.append("• <b>%s</b> — %d (%d%%)" % (_esc(k), n, pct))
+    top = stats["rows"][0][0]
+    advice = MISS_ADVICE.get(top)
+    if advice:
+        lines.append("")
+        lines.append("💡 " + advice)
+    return "\n".join(lines)
+
 
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
@@ -6940,6 +7126,41 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/distract", "/مشتت"):
+        if not args:
+            return (distraction_text(7, st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        what = args[0]
+        minutes = args[1] if len(args) > 1 else 0
+        ok, msg = add_distraction(what, minutes, st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + "\n\n" + distraction_text(7, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/distractstats", "/مشتتاتي"):
+        days = 7
+        if args and str(args[0]).isdigit():
+            days = max(1, min(90, int(args[0])))
+        return (distraction_text(days, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/miss", "/غلطة"):
+        if len(args) < 2:
+            return ("سجّل غلطة وسببها: <code>/miss fiqh غفلة</code>\n"
+                    "الأسباب: غفلة · مش فاهم · نسيان · قراءة السؤال · وقت"), None, None
+        ok, msg = add_miss(args[0], " ".join(args[1:]), st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + "\n\n" + miss_text(args[0], 30, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/missstats", "/أسباب_أخطائي"):
+        sid = args[0] if args else None
+        days = 30
+        if len(args) > 1 and str(args[1]).isdigit():
+            days = max(1, min(365, int(args[1])))
+        return (miss_text(sid, days, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/recall", "/استرجاع"):
         return (recall_text(st), {"inline_keyboard": [[
