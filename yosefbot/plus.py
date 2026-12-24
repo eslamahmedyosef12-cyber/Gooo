@@ -4703,10 +4703,12 @@ HELP_GROUPS = [
         ("/wgoal", "هدف تركيز الأسبوع"), ("/wfiles", "هدف ملفات الأسبوع"),
         ("/focusplan", "خطة تركيز الأسبوع"), ("/planhit", "تنفيذ هدف اليوم"),
         ("/target", "هدف درجة مادة"),
+        ("/targetalert", "أهدافي واقعيًا"),
     ]),
     ("⏱ التركيز", [
         ("/focus", "ابدأ جلسة"), ("/focuslog", "جلساتي"), ("/hoursplan", "ساعاتي على اليوم"),
         ("/besttime", "أحسن وقت"), ("/focusstreak", "سلسلة التركيز"),
+        ("/sessionstats", "إحصائيات جلساتي"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -4797,6 +4799,126 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ جلساتي وأهداف الدرجات
+def session_stats(days=30, st=None):
+    """إحصائيات جلسات التركيز: العدد، المتوسط، الأطول، وأحسن يوم."""
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    rows = []
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        if str(r.get("ts") or "")[:10] < since:
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m > 0:
+            rows.append({"d": str(r.get("ts") or "")[:10], "min": m})
+    if not rows:
+        return {"days": int(days), "count": 0, "total": 0, "avg": 0.0, "best": 0,
+                "best_day": "", "per_day": 0.0}
+    total = sum(r["min"] for r in rows)
+    by_day = {}
+    for r in rows:
+        by_day[r["d"]] = by_day.get(r["d"], 0) + r["min"]
+    best_day = max(by_day.items(), key=lambda kv: (kv[1], kv[0]))
+    return {"days": int(days), "count": len(rows), "total": total,
+            "avg": total / float(len(rows)), "best": max(r["min"] for r in rows),
+            "best_day": best_day[0], "per_day": total / float(max(1, int(days))),
+            "days_active": len(by_day)}
+
+
+def session_stats_text(days=30, st=None):
+    st = st or load()
+    s = session_stats(days, st)
+    lines = ["⏱ <b>جلساتي</b> — آخر %d يوم" % s["days"], ""]
+    if not s["count"]:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus 25</code>")
+        return "\n".join(lines)
+    lines.append("عدد الجلسات: <b>%d</b> في <b>%d</b> يوم" % (s["count"], s["days_active"]))
+    lines.append("إجمالي: <b>%d</b> دقيقة (%0.0f دقيقة/يوم)" % (s["total"], s["per_day"]))
+    lines.append("متوسط الجلسة: <b>%0.1f</b> دقيقة" % s["avg"])
+    lines.append("أطول جلسة: <b>%d</b> دقيقة" % s["best"])
+    if s["best_day"]:
+        lines.append("أحسن يوم: <b>%s</b>" % s["best_day"])
+    lines.append("")
+    if s["avg"] < 15:
+        lines.append("💡 جلساتك قصيرة — جرّب ٢٥ دقيقة: <code>/focus 25</code>")
+    elif s["avg"] > 50:
+        lines.append("💡 جلساتك طويلة — خد ٥ دقايق راحة بينها: <code>/break</code>")
+    else:
+        lines.append("💡 طول جلساتك مناسب — حافظ على نفس الإيقاع.")
+    return "\n".join(lines)
+
+
+def target_alerts(st=None):
+    """أهداف درجات مستحيلة أو آمنة زيادة — عشان تظبط الهدف."""
+    st = st or load()
+    targets = st.get("targets") or {}
+    out = []
+    for sid, pct in targets.items():
+        try:
+            pct = float(pct)
+        except (TypeError, ValueError):
+            continue
+        res = target_needed(sid, st)
+        if not res:
+            continue
+        need = res.get("needed")
+        sec = section(sid) or {}
+        row = {"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+               "target": pct, "have": res.get("have") or 0.0,
+               "left": res.get("left") or 0.0, "needed": need}
+        if need is None:
+            row["state"] = "done"
+        elif need > 100:
+            row["state"] = "impossible"
+        elif need <= 0:
+            row["state"] = "safe"
+        elif need > 90:
+            row["state"] = "tight"
+        else:
+            row["state"] = "ok"
+        out.append(row)
+    order = {"impossible": 0, "tight": 1, "ok": 2, "safe": 3, "done": 4}
+    out.sort(key=lambda r: (order.get(r["state"], 9), -r["target"]))
+    return out
+
+
+def target_alert_text(st=None):
+    st = st or load()
+    rows = target_alerts(st)
+    lines = ["🎯 <b>أهداف درجاتك — نظرة واقعية</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف درجات. حدد: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        head = "• <b>%s</b> — هدف %d%% (عندك %d%%)" % (
+            _esc(r["name"]), int(r["target"]), int(round(r["have"])))
+        if r["state"] == "impossible":
+            lines.append(head)
+            lines.append("  ⚠️ محتاج <b>%d%%</b> في اللي فاضل — صعب. نزّل الهدف لـ%d%%: "
+                         "<code>/target %s %d</code>"
+                         % (int(round(r["needed"])), int(max(r["have"] + 3, 60)),
+                            r["sid"], int(max(r["have"] + 3, 60))))
+        elif r["state"] == "tight":
+            lines.append(head)
+            lines.append("  🔥 محتاج %d%% في اللي فاضل — ممكن بس لازم تركيز."
+                         % int(round(r["needed"])))
+        elif r["state"] == "safe":
+            lines.append(head + " ✅ في السليم")
+        elif r["state"] == "done":
+            lines.append(head + " ✅ خلصت الدرجات")
+        else:
+            lines.append(head)
+            lines.append("  محتاج %d%% في اللي فاضل." % int(round(r["needed"])))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ملخص الأسبوع وأسباب الأخطاء أسبوعيًا
@@ -7462,6 +7584,15 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionstats", "/جلساتي"):
+        days = 30
+        if args and str(args[0]).isdigit():
+            days = max(1, min(365, int(args[0])))
+        return (session_stats_text(days, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetalert", "/أهدافي_واقعيًا"):
+        return (target_alert_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/recap", "/ملخص_أسبوعي"):
         days = 7

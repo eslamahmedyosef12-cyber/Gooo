@@ -8734,6 +8734,23 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_topmissed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(top_missed_text(), reply_markup=owner_kb())
+
+
+async def cmd_levelready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    lvl = args[0] if args and str(args[0]).isdigit() else None
+    await update.message.reply_text(
+        level_ready_text(update.effective_user.id, lvl), reply_markup=_home_kb())
+
+
 async def cmd_qotdstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9660,6 +9677,128 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ أسئلة الفصل الصعبة وجاهزية المستوى
+def top_missed_questions(limit=6):
+    """أكتر أسئلة الفصل اللي الطلاب بيغلطوا فيها (مش مستوى كامل — السؤال نفسه)."""
+    rows = _all(
+        "SELECT level, qidx, COUNT(*) n, COUNT(DISTINCT user_id) u, SUM(hits) h "
+        "FROM mistakes WHERE mastered=0 GROUP BY level, qidx "
+        "ORDER BY COUNT(DISTINCT user_id) DESC, SUM(hits) DESC LIMIT ?", (int(limit),))
+    out = []
+    for r in rows:
+        lv = int(r["level"] or 0)
+        qi = int(r["qidx"] or 0)
+        q = q_of(lv, qi)
+        out.append({"level": lv, "qidx": qi, "students": int(r["u"] or 0),
+                    "hits": int(r["h"] or 0),
+                    "q": str((q or {}).get("q") or ""),
+                    "why": str((q or {}).get("why") or "")})
+    return out
+
+
+def top_missed_text(limit=6):
+    rows = top_missed_questions(limit)
+    head = "<b>أصعب أسئلة الفصل</b>"
+    if not rows:
+        return head + "\n\nمفيش أخطاء مفتوحة عند الطلاب ✅"
+    lines = [head, "أكتر أسئلة بيغلطوا فيها (لسه مفتوحة):", ""]
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) مستوى %d — %s" % (i, r["level"], esc(clip(r["q"], 60))))
+        lines.append("   %d طالب · %d غلطة" % (r["students"], r["hits"]))
+        if r["why"]:
+            lines.append("   <i>%s</i>" % esc(clip(r["why"], 90)))
+    lines.append("")
+    lines.append("💡 اشرح أول سؤال في الحصة، وبعدها شوف: <code>/confusion</code>")
+    return "\n".join(lines)
+
+
+def level_ready(uid, level):
+    """جاهزية شهادة مستوى: دروس مفتوحة + دقة الأسئلة + أخطاء مفتوحة."""
+    uid = int(uid)
+    try:
+        data = C.level(int(level))
+    except Exception:  # noqa: BLE001
+        return None
+    n = int(level)
+    lessons = len(data.get("lessons") or [])
+    seen = 0
+    for r in _all("SELECT DISTINCT lesson FROM lesson_progress WHERE user_id=? AND level=?",
+                  (uid, n)):
+        seen += 1
+    try:
+        qn, ok = db.quiz_summary(uid, n)
+    except Exception:  # noqa: BLE001
+        qn, ok = 0, 0
+    acc = (float(ok) / qn) if qn else None
+    misses = 0
+    for lv, cnt in mistakes_by_level(uid):
+        if lv == n:
+            misses = cnt
+            break
+    parts = []
+    if lessons:
+        parts.append(min(1.0, seen / float(lessons)))
+    if acc is not None:
+        parts.append(min(1.0, acc / 0.85))
+    parts.append(1.0 if misses == 0 else max(0.0, 1.0 - 0.25 * misses))
+    score = int(round(100.0 * (sum(parts) / len(parts)) if parts else 0))
+    return {"level": n, "title": str(data.get("title") or ""), "lessons": lessons,
+            "seen": seen, "answers": qn, "correct": ok, "acc": acc, "misses": misses,
+            "score": score}
+
+
+def level_ready_text(uid, level=None):
+    try:
+        levels = [int(lv["n"]) for lv in C.index()["levels"]]
+    except Exception:  # noqa: BLE001
+        levels = []
+    if level is None:
+        rows = []
+        for n in levels:
+            r = level_ready(uid, n)
+            if r:
+                rows.append(r)
+        if not rows:
+            return "مفيش مستويات جاهزة."
+        rows.sort(key=lambda r: -r["score"])
+        lines = ["<b>جاهزيتك للمستويات</b>", ""]
+        for r in rows[:6]:
+            lines.append("• مستوى %d — %s · <b>%d%%</b>"
+                         % (r["level"], esc(clip(r["title"], 30)), r["score"]))
+        lines.append("")
+        lines.append("التفاصيل: <code>/levelready %d</code>" % rows[0]["level"])
+        return "\n".join(lines)
+    r = level_ready(uid, level)
+    if not r:
+        return "المستوى %s مش موجود." % esc(str(level))
+    lines = ["<b>مستوى %d — %s</b>" % (r["level"], esc(r["title"])), ""]
+    lines.append("%s <b>%d%%</b> جاهز للشهادة" % (bar(r["score"] / 100.0), r["score"]))
+    lines.append("")
+    lines.append("📖 دروس: %d من %d" % (r["seen"], r["lessons"]))
+    if r["acc"] is not None:
+        lines.append("🎯 دقة الأسئلة: %d%% (%d من %d)" % (
+            int(round(100 * r["acc"])), r["correct"], r["answers"]))
+    else:
+        lines.append("🎯 دقة الأسئلة: لسه ما حلتش أسئلة المستوى")
+    lines.append("📝 أخطاء مفتوحة: %d" % r["misses"])
+    lines.append("")
+    if r["score"] >= 85:
+        lines.append("✅ جاهز — خد الشهادة: <code>/cert</code>")
+    else:
+        todo = []
+        if r["seen"] < r["lessons"]:
+            todo.append("افتح الدروس الباقية (<code>/levelgap %d</code>)" % r["level"])
+        if r["misses"]:
+            todo.append("اقفل الأخطاء (<code>/mmock</code>)")
+        if r["acc"] is not None and r["acc"] < 0.85:
+            todo.append("ارفع دقتك (<code>/drill</code>)")
+        if not todo:
+            todo.append("حل محاكاة واحدة (<code>/mock</code>)")
+        for t in todo[:3]:
+            lines.append("• " + t)
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ سلسلة سؤال اليوم وأصعب الأسئلة
 def qotd_days(uid, limit=120):
     """أيام سؤال اليوم اللي جاوبها الطالب — الأحدث الأول."""
@@ -10204,15 +10343,34 @@ def last_activity_at(uid):
     return best
 
 
+def _local_day_of(ts_str):
+    """تاريخ اليوم المحلي من نص وقت (بيتعامل مع UTC والمحلي مع بعض)."""
+    try:
+        when = dt.datetime.fromisoformat(str(ts_str).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    tz = now().tzinfo
+    cands = []
+    if when.tzinfo is not None:
+        cands.append(when.astimezone(tz).date() if tz else when.date())
+    else:
+        if tz:
+            cands.append(when.replace(tzinfo=tz).date())
+            cands.append(when.replace(tzinfo=dt.timezone.utc).astimezone(tz).date())
+        else:
+            cands.append(when.date())
+    return max(cands) if cands else None
+
+
 def comeback_days(uid):
     """كام يوم فاتوا من آخر نشاط (None لو مفيش نشاط خالص)."""
     last = last_activity_at(uid)
     if not last:
         return None
-    try:
-        return max(0, (today() - _parse_ts(last).date()).days)
-    except (ValueError, TypeError, AttributeError):
+    day = _local_day_of(last)
+    if day is None:
         return None
+    return max(0, (today() - day).days)
 
 
 def comeback_text(uid):
@@ -10277,6 +10435,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("topmissed", cmd_topmissed),
+        CommandHandler("levelready", cmd_levelready),
         CommandHandler("qotdstreak", cmd_qotdstreak),
         CommandHandler("hardtopics", cmd_hardtopics),
         CommandHandler("qotdboard", cmd_qotdboard),
@@ -10569,7 +10729,8 @@ def help_lines() -> str:
         "/levelgap الدروس اللي لسه ما فتحتهاش في المستويات\n"
         "/classhours (للمشرف) أحسن ساعات مذاكرة الفصل\n"        "/mockdiff آخر محاكاة مقابل اللي قبلها\n"
         "/qotdboard (للمشرف) مين جاوب سؤال اليوم\n"        "/qotdstreak سلسلة سؤال اليوم\n"
-        "/hardtopics أصعب الأسئلة عليك\n"
+        "/hardtopics أصعب الأسئلة عليك\n"        "/levelready جاهزيتك لشهادة كل مستوى\n"
+        "/topmissed (للمشرف) أصعب أسئلة الفصل\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"
