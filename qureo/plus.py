@@ -3961,6 +3961,90 @@ def acc_goal_text(uid):
     lines.append("غيّر هدف: <code>/levelgoal 2 90</code> · شوف التفصيل: /progressdetail")
     return "\n".join(lines)
 
+
+# ------------------------------------------------------------------ سجل الامتحانات المحاكاة
+def mock_history(uid, limit=8):
+    """امتحانات المحاكاة اللي خلصتها — الأحدث الأول."""
+    return _all("SELECT score, total, xp, started FROM px_mock WHERE user_id=? "
+                "AND state='done' ORDER BY id DESC LIMIT ?", (int(uid), int(limit)))
+
+
+def mock_history_text(uid):
+    rows = list(reversed(mock_history(uid)))   # الأقدم الأول عشان الاتجاه يبان صح
+    lines = ["⏱ <b>سجل الامتحانات المحاكاة</b>", ""]
+    if not rows:
+        lines.append("لسه ما خلصتش امتحان محاكاة.")
+        lines.append("")
+        lines.append("ابدأ واحد من /mock — ١٠ أسئلة بوقت، وبعدها تشوف نتيجتك هنا.")
+        return "\n".join(lines)
+    pcts = []
+    for i, r in enumerate(rows):
+        total = int(r["total"] or 0)
+        if total <= 0:
+            continue
+        pct = int(round(100.0 * int(r["score"] or 0) / total))
+        pcts.append(pct)
+        arrow = ""
+        if pcts and len(pcts) > 1:
+            diff = pct - pcts[-2]
+            arrow = " ⬆️" if diff > 3 else (" ⬇️" if diff < -3 else " =")
+        lines.append("• %s — <b>%d%%</b> (%d/%d)%s" % (
+            str(r["started"])[:10], pct, int(r["score"] or 0), total, arrow))
+    if not pcts:
+        return "\n".join(lines)
+    avg = sum(pcts) / len(pcts)
+    lines.append("")
+    lines.append("المتوسط: <b>%d%%</b> · أحسن نتيجة: <b>%d%%</b>" % (
+        int(round(avg)), max(pcts)))
+    if len(pcts) >= 2:
+        trend = pcts[-1] - pcts[0]
+        if trend >= 5:
+            lines.append("📈 بتتحسن (+%d نقطة من أول محاكاة)." % trend)
+        elif trend <= -5:
+            lines.append("📉 نازل %d نقطة — راجع أخطاءك قبل المحاكاة الجاية." % (-trend))
+        else:
+            lines.append("👌 مستواك ثابت في المحاكاة.")
+    return "\n".join(lines)
+
+
+def top_mocks(limit=5, min_total=1):
+    """أعلى نتايج المحاكاة في الفصل."""
+    rows = _all(
+        "SELECT m.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "MAX(CAST(m.score AS REAL) / m.total) best, COUNT(*) tries, MAX(m.total) total "
+        "FROM px_mock m LEFT JOIN students s ON s.user_id = m.user_id "
+        "WHERE m.state='done' AND m.total >= ? "
+        "GROUP BY m.user_id ORDER BY best DESC, tries DESC LIMIT ?",
+        (int(min_total), int(limit)))
+    total = _scalar("SELECT COUNT(DISTINCT user_id) FROM px_mock WHERE state='done'")
+    return rows, int(total or 0)
+
+
+def top_mocks_text(uid=0):
+    rows, total = top_mocks()
+    lines = ["🏆 <b>أحسن نتايج المحاكاة</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش حد خلّص امتحان محاكاة.")
+        lines.append("")
+        lines.append("خد الأول: /mock")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        medal = ["🥇", "🥈", "🥉"][i - 1] if i <= 3 else "%d." % i
+        mark = " ← أنت" if uid and int(r["user_id"]) == int(uid) else ""
+        lines.append("%s <b>%s</b> — %d%% (%d محاولة)%s" % (
+            medal, esc(str(r["name"] or "طالب")),
+            int(round(100.0 * float(r["best"] or 0))), int(r["tries"] or 0), mark))
+    lines.append("")
+    lines.append("<b>%d</b> طالب خلّصوا محاكاة." % total)
+    if uid:
+        mine = _one("SELECT MAX(CAST(score AS REAL)/total) b FROM px_mock WHERE user_id=? "
+                    "AND state='done' AND total>0", (int(uid),)) or {}
+        if mine.get("b"):
+            lines.append("أحسن نتيجة ليك: <b>%d%%</b>" % int(round(100.0 * float(mine["b"]))))
+        else:
+            lines.append("لسه معملتش محاكاة — /mock")
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ فحص المحتوى وكارت الطالب
 def content_audit(limit=40):
     """يفحص محتوى المستويات: دروس فاضية، أسئلة ناقصة، إجابة بره الاختيارات."""
@@ -8318,6 +8402,20 @@ async def cmd_reviewplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
         review_plan_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_mockhistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mock_history_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_topmock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        top_mocks_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_vsclass(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9127,6 +9225,8 @@ def command_handlers():
         CommandHandler("remind", cmd_remind),
         CommandHandler("progressdetail", cmd_progressdetail),
         CommandHandler("vsclass", cmd_vsclass),
+        CommandHandler("mockhistory", cmd_mockhistory),
+        CommandHandler("topmock", cmd_topmock),
         CommandHandler("levelgoal", cmd_levelgoal),
         CommandHandler("duelrecord", cmd_duelrecord),
         CommandHandler("reminds", cmd_reminds),

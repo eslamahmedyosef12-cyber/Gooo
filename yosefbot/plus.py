@@ -4354,6 +4354,112 @@ def reflect_text(st=None):
         lines.append("💡 قارن تأملك الأسبوع ده باللي فات — هتلاقي حاجات اتغيرت.")
     return "\n".join(lines).strip()
 
+
+# ------------------------------------------------------------------ لوحة التنبيهات
+def settings_text(st=None):
+    st = st or load()
+    rem = st.get("remind") or {}
+    ev_on = bool(rem.get("on", True))
+    mo_on = bool(rem.get("morning_on", True))
+    lines = ["⚙️ <b>تنبيهاتك</b>", ""]
+    lines.append("%s تذكير المسا — <b>%s</b>" % (
+        "🔔" if ev_on else "🔕", rem.get("time") or "20:00"))
+    lines.append("%s تذكير الصبح — <b>%s</b>" % (
+        "🌅" if mo_on else "🔕", rem.get("morning") or "08:00"))
+    custom = [r for r in (st.get("reminders") or []) if r.get("at")]
+    lines.append("")
+    if custom:
+        lines.append("⏰ تذكيراتك الخاصة: <b>%d</b>" % len(custom))
+        for r in custom[:4]:
+            lines.append("  • %s — %s" % (r.get("at"), _clip(str(r.get("t") or ""), 30)))
+    else:
+        lines.append("⏰ مفيش تذكيرات خاصة.")
+    lines.append("")
+    lines.append("<i>زوّد تذكير: /remind add 18:30 فقه · غيّر الوقت من الأزرار.</i>")
+    return "\n".join(lines)
+
+
+def settings_kb(st=None):
+    st = st or load()
+    rem = st.get("remind") or {}
+    ev_on = bool(rem.get("on", True))
+    mo_on = bool(rem.get("morning_on", True))
+    return {"inline_keyboard": [
+        [{"text": ("🔕 اقفل تذكير المسا" if ev_on else "🔔 شغّل تذكير المسا"),
+          "callback_data": "p:sr:evening"}],
+        [{"text": ("🔕 اقفل تذكير الصبح" if mo_on else "🔔 شغّل تذكير الصبح"),
+          "callback_data": "p:sr:morning"}],
+        [{"text": "⏰ تذكيراتي الخاصة", "callback_data": "p:reminders"},
+         {"text": "🔙 رجوع", "callback_data": "home"}]]}
+
+
+def toggle_remind_switch(which, st=None):
+    st = st or load()
+    rem = st.setdefault("remind", {})
+    if which == "morning":
+        rem["morning_on"] = not bool(rem.get("morning_on", True))
+        save(st)
+        return ("🌅 تذكير الصبح اتشغّل." if rem["morning_on"] else "🔕 تذكير الصبح اتقفل.")
+    rem["on"] = not bool(rem.get("on", True))
+    save(st)
+    return ("🔔 تذكير المسا اتشغّل." if rem["on"] else "🔕 تذكير المسا اتقفل.")
+
+
+# ------------------------------------------------------------------ تاريخ ملفات مادة
+def item_history(sid, st=None):
+    """كل ملفات مادة: اتعمل امتى، مراجعاته، آخر مراجعة، وفيه ملاحظة؟"""
+    st = st or load()
+    if not section(sid):
+        return None
+    rows = []
+    items = (section_full(sid) or {}).get("items") or []
+    for i, item in enumerate(items):
+        title = item.get("t") or "ملف"
+        rec = st["items"].get(key(sid, title)) or {}
+        rows.append({
+            "title": title, "idx": i,
+            "done": str(rec.get("done") or "")[:10],
+            "reviews": int(rec.get("reviews") or 0),
+            "next": str(rec.get("next") or "")[:10],
+            "note": bool(get_note(sid, title, st)),
+        })
+    return rows
+
+
+def item_history_text(sid, st=None):
+    st = st or load()
+    rows = item_history(sid, st)
+    sec = section(sid) or {}
+    if rows is None:
+        return "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid
+    lines = ["🗂 <b>ملفات %s</b>" % (sec.get("n") or sid), ""]
+    if not rows:
+        lines.append("المادة دي مافيهاش ملفات لسه.")
+        return "\n".join(lines)
+    done = [r for r in rows if r["done"]]
+    for r in rows[:10]:
+        if not r["done"]:
+            lines.append("⚪ %s — لسه" % _clip(r["title"], 34))
+            continue
+        extra = []
+        if r["reviews"]:
+            extra.append("مراجعات %d" % r["reviews"])
+        if r["next"]:
+            extra.append("جاي %s" % r["next"][5:])
+        if r["note"]:
+            extra.append("📝")
+        lines.append("✅ %s — %s%s" % (
+            _clip(r["title"], 34), r["done"][5:],
+            (" · " + " · ".join(extra)) if extra else ""))
+    if len(rows) > 10:
+        lines.append("<i>و%d ملف كمان.</i>" % (len(rows) - 10))
+    lines.append("")
+    lines.append("خلصت <b>%d</b> من <b>%d</b>." % (len(done), len(rows)))
+    reviewed = sum(1 for r in done if r["reviews"])
+    if done:
+        lines.append("فيهم مراجعة: <b>%d</b> من <b>%d</b>." % (reviewed, len(done)))
+    return "\n".join(lines)
+
 # ------------------------------------------------------------------ توقع النتيجة وأفضل يوم
 def projected_grades(st=None):
     """لكل مادة: الحالي بالوزن، والمتوقع لو كمّلت بنفس المتوسط."""
@@ -6049,6 +6155,11 @@ def handle_callback(data, sections=None):
         _picked, text = notes_review(load())
         return (msg + "\n\n" + text, {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]})
+    if head == "sr":
+        which = parts[2] if len(parts) > 2 else "evening"
+        msg = toggle_remind_switch(which, st)
+        st = load()
+        return msg + "\n\n" + settings_text(st), settings_kb(st), None
     if head == "reminders":
         return (reminders_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -6496,6 +6607,15 @@ def handle_command(text, sections=None):
             return (msg, {"inline_keyboard": [[{"text": "⏱ تركيزي", "callback_data": "p:focuslog"}]]}, None)
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/settings", "/تنبيهاتي"):
+        return settings_text(st), settings_kb(st), None
+    if cmd in ("/itemhistory", "/تاريخ_ملفاتي"):
+        if not args:
+            return ("اكتب كود المادة: <code>/itemhistory fiqh</code>\nالمواد: /board",
+                    None, None)
+        return (item_history_text(args[0].strip(), st),
+                {"inline_keyboard": [[{"text": "📚 المواد", "callback_data": "p:board"},
+                                      {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/night", "/قبل_النوم"):
         return (night_text(st), {"inline_keyboard": [[
             {"text": "🔁 راجع دلوقتي", "callback_data": "p:review"},
