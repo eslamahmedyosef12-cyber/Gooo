@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_srslapses(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        srs_lapses_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_savestreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        save_streak_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_exreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11905,6 +11919,8 @@ def command_handlers():
         CommandHandler("fixgoal", cmd_fixgoal),
         CommandHandler("exreview", cmd_exreview),
         CommandHandler("planhealth", cmd_planhealth),
+        CommandHandler("srslapses", cmd_srslapses),
+        CommandHandler("savestreak", cmd_savestreak),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12240,7 +12256,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12681,4 +12697,113 @@ def plan_health_text(uid):
                      % ("متعلّمة خلاص ✅" if d["today_done"] else "لسه مفتوحة"))
     else:
         lines.append("النهارده مش داخل في الخطة — <code>/examplan new</code> لو محتاج.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- بطاقات بتنساها
+def srs_lapses(uid, limit=10, min_lapses=1):
+    """أكتر البطاقات اللي بتنسىها (lapses) — الأصعب الأول."""
+    uid = int(uid)
+    out = []
+    for r in _all("SELECT level, qidx, lapses, reps, interval_days FROM px_srs "
+                  "WHERE user_id=? AND lapses>=? ORDER BY lapses DESC, reps ASC, level, qidx",
+                  (uid, int(min_lapses))):
+        out.append({"level": int(r.get("level") or 0), "qidx": int(r.get("qidx") or 0),
+                    "lapses": int(r.get("lapses") or 0), "reps": int(r.get("reps") or 0),
+                    "interval": int(r.get("interval_days") or 0)})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def srs_lapse_levels(uid):
+    """عدد البطاقات اللي بتنساها لكل مستوى."""
+    rows = _all("SELECT level, COUNT(*) n, SUM(lapses) s FROM px_srs "
+                "WHERE user_id=? AND lapses>=1 GROUP BY level ORDER BY SUM(lapses) DESC",
+                (int(uid),))
+    return [{"level": int(r.get("level") or 0), "cards": int(r.get("n") or 0),
+             "lapses": int(r.get("s") or 0)} for r in rows]
+
+
+def srs_lapses_text(uid, limit=10):
+    uid = int(uid)
+    rows = srs_lapses(uid, limit)
+    total = _scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND lapses>=1", (uid,))
+    total = int(total or 0)
+    lines = ["🔁 <b>البطاقات اللي بتنساها</b>", ""]
+    if not total:
+        lines.append("مفيش بطاقة بتنساها — ذاكرتك تمام 👌")
+        lines.append("")
+        lines.append("كمّل بطاقاتك: <code>/cards</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> بطاقة رجعتلك أكتر من مرة." % total)
+    lines.append("")
+    for r in rows:
+        lines.append("• م%d سؤال %d — نسيتها <b>%d</b> مرة (مراجعات: %d)"
+                     % (r["level"], r["qidx"], r["lapses"], r["reps"]))
+    lines.append("")
+    lv = srs_lapse_levels(uid)
+    if lv:
+        lines.append("أكتر مستوى بيتعبك: <b>م%d</b> (%d بطاقة · %d نسيان)"
+                     % (lv[0]["level"], lv[0]["cards"], lv[0]["lapses"]))
+        lines.append("")
+    lines.append("💡 البطاقات دي محتاجة تفهمها مش تحفظها — راجع درس المستوى ده الأول.")
+    lines.append("<code>/cards</code> للمراجعة · <code>/drill</code> تدريب على المستوى")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أنقذ سلسلتك
+def streak_guard(uid):
+    """حالة سلسلتك النهارده: آمنة ولا محتاجة نشاط قبل نص الليل."""
+    uid = int(uid)
+    st = db.get_student(uid) or {}
+    streak = int(st.get("streak") or 0)
+    best = int(st.get("best_streak") or 0)
+    last = str(st.get("last_active") or "")[:10]
+    today_s = today().isoformat()
+    gap = None
+    if last:
+        try:
+            gap = (today() - dt.date.fromisoformat(last)).days
+        except ValueError:
+            gap = None
+    active_today = (last == today_s)
+    fr = freeze_row(uid)
+    freezes = int(fr.get("freezes") or 0)
+    when = now()
+    end = dt.datetime.combine(today() + dt.timedelta(days=1),
+                              dt.time(0, 0)).replace(tzinfo=when.tzinfo)
+    left_min = max(0, int((end - when).total_seconds() // 60))
+    return {"streak": streak, "best": best, "last": last, "gap": gap,
+            "active_today": active_today, "freezes": freezes, "left_min": left_min,
+            "safe": active_today, "broken": (gap is not None and gap >= 2 and freezes == 0)}
+
+
+def save_streak_text(uid):
+    d = streak_guard(uid)
+    lines = ["🔥 <b>سلسلتك</b>", ""]
+    lines.append("سلسلتك الحالية: <b>%d</b> يوم · أحسن سلسلة: <b>%d</b>"
+                 % (d["streak"], d["best"]))
+    if d["last"]:
+        lines.append("آخر نشاط: <b>%s</b>" % d["last"])
+    lines.append("")
+    if d["safe"]:
+        lines.append("✅ النهارده محسوب خلاص — سلسلتك في أمان.")
+        if d["left_min"] >= 120:
+            lines.append("عايز تزوّد؟ <code>/daily</code> أو <code>/cards</code>")
+        return "\n".join(lines)
+    if d["broken"]:
+        lines.append("💔 السلسلة اتقطعت — بس مش مشكلة، ابدأ من جديد النهارده:")
+        lines.append("<code>/daily</code> وبكرة هتبقى ٢.")
+        return "\n".join(lines)
+    if d["gap"] is not None and d["gap"] == 1:
+        lines.append("⚠️ لسه ما عملتش حاجة النهارده — سلسلتك (%d يوم) هتقع!" % d["streak"])
+    else:
+        lines.append("ابدأ النهارده عشان تفتح سلسلة جديدة.")
+    lines.append("فاضل <b>%d</b> ساعة و<b>%d</b> دقيقة على نص الليل."
+                 % (d["left_min"] // 60, d["left_min"] % 60))
+    if d["freezes"]:
+        lines.append("عندك <b>%d</b> تجميد في الجيب لو غبت يوم." % d["freezes"])
+    lines.append("")
+    lines.append("أسهل حاجة: <code>/daily</code> — ٥ أسئلة وخلاص.")
     return "\n".join(lines)

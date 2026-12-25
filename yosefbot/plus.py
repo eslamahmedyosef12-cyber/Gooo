@@ -4688,6 +4688,7 @@ HELP_GROUPS = [
         ("/plan", "خطة النهارده"), ("/plantime", "خطة النهارده بالوقت"),
         ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
         ("/planreal", "خطتي واقعية؟"),
+        ("/turnover", "الملف بياخد كام يوم لحد ما يخلص"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4755,6 +4756,7 @@ HELP_GROUPS = [
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
+        ("/topicplan", "خطة من مواضيعك الضعيفة"),
         ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
@@ -9095,6 +9097,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/topicplan", "/خطة_المواضيع"):
+        return (topic_plan_text(st), {"inline_keyboard": [[
+            {"text": "🔁 ابدأ مراجعة", "callback_data": "p:flash"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/turnover", "/سرعة_الخطة"):
+        return (turnover_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/distracttime", "/إمتى_بتتشتت"):
         return (distract_hour_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
@@ -9955,4 +9965,112 @@ def exam_topics_text(sid=None, st=None):
         lines.append("✅ المادة دي جاهزة — راجع بسرعة بس: <code>/flash</code>")
     else:
         lines.append("ابدأ بالأضعف: <code>/flash</code> للمراجعة أو <code>/sprint</code> قبل الامتحان.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطة المواضيع الضعيفة
+def topic_plan(days=7, st=None):
+    """خطة أيام: كل يوم موضوعين من أضعف مواضيعك، والأقرب للامتحان الأول."""
+    st = st or load()
+    weak = [r for r in topics_rows(st) if r["c"] <= 3]
+    exams = st.get("exams") or {}
+    td = now_local().date()
+
+    def exam_days(sid):
+        try:
+            return (dt.date.fromisoformat(str(exams.get(sid) or "")[:10]) - td).days
+        except (TypeError, ValueError):
+            return 9999
+
+    weak.sort(key=lambda r: (r["c"], exam_days(r["sid"]), r["title"]))
+    rows = []
+    if not weak:
+        return {"days": int(days), "rows": [], "total": 0}
+    for i in range(max(1, int(days))):
+        d = td + dt.timedelta(days=i)
+        chunk = weak[i * 2:(i + 1) * 2]
+        rows.append({"d": d.isoformat(), "items": chunk})
+    return {"days": int(days), "rows": rows, "total": len(weak)}
+
+
+def topic_plan_text(days=7, st=None):
+    st = load() if st is None else st
+    plan = topic_plan(days, st)
+    lines = ["🗂 <b>خطة مواضيعك الضعيفة</b> — %d يوم" % plan["days"], ""]
+    if not plan["total"]:
+        lines.append("مفيش مواضيع ضعيفة مسجلة.")
+        lines.append("")
+        lines.append("سجّل ثقتك في مواضيعك: <code>/topics fiqh الوضوء 2</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> موضوع محتاج شغل — موزعين على %d يوم (موضوعين كل يوم)."
+                 % (plan["total"], plan["days"]))
+    lines.append("")
+    for r in plan["rows"]:
+        if not r["items"]:
+            continue
+        bits = " · ".join("%s (%s)" % (_clip(it["title"], 24), it["name"]) for it in r["items"])
+        lines.append("• %s — %s" % (r["d"][5:], bits))
+    lines.append("")
+    if plan["total"] > plan["days"] * 2:
+        lines.append("فاضل %d موضوع بعد الأسبوع — كرر الخطة." % (plan["total"] - plan["days"] * 2))
+    lines.append("بعد كل موضوع راجعه وسجّل ثقتك الجديدة: <code>/topics المادة الموضوع 4</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سرعة الخطة
+def plan_turnover(days=30, st=None):
+    """متوسط الأيام من دخول الملف الخطة لحد ما خلصته، لكل مادة."""
+    st = st or load()
+    span = max(1, int(days))
+    start = (now_local().date() - dt.timedelta(days=span - 1)).isoformat()
+    assigned = st.get("plan_assigned") or {}
+    items = st.get("items") or {}
+    per = {}
+    for k, day in assigned.items():
+        rec = items.get(k) or {}
+        done = str(rec.get("done") or "")[:10]
+        if not done or done < start:
+            continue
+        try:
+            a = dt.date.fromisoformat(str(day)[:10])
+            b = dt.date.fromisoformat(done)
+        except ValueError:
+            continue
+        sid = k.partition("::")[0]
+        per.setdefault(sid, []).append(max(0, (b - a).days))
+    rows = []
+    for sid, vals in per.items():
+        rows.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                     "n": len(vals), "avg": sum(vals) / float(len(vals)),
+                     "max": max(vals)})
+    rows.sort(key=lambda r: (-r["avg"], -r["n"]))
+    allv = [v for vals in per.values() for v in vals]
+    return {"rows": rows, "n": len(allv), "days": span,
+            "avg": (sum(allv) / float(len(allv))) if allv else 0.0}
+
+
+def turnover_text(days=30, st=None):
+    st = load() if st is None else st
+    d = plan_turnover(days, st)
+    lines = ["⏳ <b>سرعة خطتك</b> — آخر %d يوم" % d["days"], ""]
+    if not d["n"]:
+        lines.append("مفيش ملفات خلصتها وهي داخلة الخطة في الفترة دي.")
+        lines.append("")
+        lines.append("خطة النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("خلّصت <b>%d</b> ملف · متوسط <b>%0.1f</b> يوم للملف"
+                 % (d["n"], d["avg"]))
+    lines.append("")
+    for r in d["rows"][:6]:
+        lines.append("• %s — %0.1f يوم في المتوسط (%d ملف · أطول واحد %d يوم)"
+                     % (_esc(r["name"]), r["avg"], r["n"], r["max"]))
+    lines.append("")
+    slow = d["rows"][0]
+    if slow["avg"] >= 7:
+        lines.append("⚠️ %s بتاخد وقت طويل — قسّم الملفات الكبيرة أو شيلها من الخطة."
+                     % _esc(slow["name"]))
+    elif d["avg"] <= 2:
+        lines.append("⚡ إيقاعك سريع — اتأكد إنك بتثبّت: <code>/flash</code> بعد كل ملف.")
+    else:
+        lines.append("💡 إيقاع معقول — حافظ عليه.")
     return "\n".join(lines)
