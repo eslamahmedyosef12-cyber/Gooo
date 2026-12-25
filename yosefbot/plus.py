@@ -4697,6 +4697,7 @@ HELP_GROUPS = [
         ("/topicsstale", "مواضيع محتاجة تحديث ثقتك فيها"),
         ("/brief", "بريف سريع للنهارده"),
         ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
+        ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4749,6 +4750,7 @@ HELP_GROUPS = [
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
+        ("/stalehard", "الصعب اللي سيبته من زمان"),
         ("/hardgoal", "هدف الصعب الأسبوعي"),
         ("/topics", "ثقتك في كل موضوع"),
         ("/mb", "بنك غلطاتك واصلاحها"),
@@ -9112,6 +9114,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/sleepmood", "/نومي_وطاقتي"):
+        return (sleep_mood_text(st), {"inline_keyboard": [[
+            {"text": "🔋 سجل طاقتك", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/stalehard", "/الصعب_المسيب"):
+        return (stale_hard_text(st), {"inline_keyboard": [[
+            {"text": "🔥 الصعب", "callback_data": "p:hard"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/needscore", "/الدرجة_المطلوبة"):
         return (need_score_text(st), {"inline_keyboard": [[
             {"text": "🎯 أهدافي", "callback_data": "p:grades"},
@@ -11012,4 +11022,111 @@ def mb_window_text(st=None):
         for sid, n in sorted(d["by_subject"].items(), key=lambda kv: -kv[1])[:3]:
             name = (section(sid) or {}).get("n") or sid
             lines.append("• %s — %d" % (_esc(name), n))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك وطاقتك
+def sleep_mood(days=21, st=None):
+    """متوسط طاقتك بعد ليالي النوم الكويسة مقابل الليالي القصيرة."""
+    st = load() if st is None else st
+    sleep = st.get("sleep") or {}
+    mood = st.get("mood") or {}
+    good, short = [], []
+    for day, mv in mood.items():
+        d = str(day)[:10]
+        raw = sleep.get(d)
+        if raw is None:
+            continue
+        try:
+            h = float(raw)
+            m = int(mv)
+        except (TypeError, ValueError):
+            continue
+        if h >= 7:
+            good.append(m)
+        elif h < 6:
+            short.append(m)
+    avg = lambda xs: (sum(xs) / float(len(xs))) if xs else 0.0  # noqa: E731
+    return {"good": len(good), "short": len(short),
+            "good_avg": avg(good), "short_avg": avg(short),
+            "logged": len(good) + len(short)}
+
+
+def sleep_mood_text(st=None):
+    st = load() if st is None else st
+    d = sleep_mood(st=st)
+    lines = ["😴🔋 <b>نومك وطاقتك</b>", ""]
+    if d["logged"] < 2:
+        lines.append("محتاج تسجل نومك وطاقتك كام يوم عشان المقارنة تبان.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code> و<code>/mood 4</code>")
+        return "\n".join(lines)
+    if d["good"]:
+        lines.append("ليالي ٧+ ساعات: <b>%d</b> · متوسط طاقتك <b>%0.1f</b> من ٥"
+                     % (d["good"], d["good_avg"]))
+    else:
+        lines.append("مفيش ليالي ٧+ ساعات مسجلة.")
+    if d["short"]:
+        lines.append("ليالي أقل من ٦: <b>%d</b> · متوسط طاقتك <b>%0.1f</b> من ٥"
+                     % (d["short"], d["short_avg"]))
+    else:
+        lines.append("مفيش ليالي قصيرة مسجلة.")
+    lines.append("")
+    if d["good"] and d["short"]:
+        diff = d["good_avg"] - d["short_avg"]
+        if diff >= 0.5:
+            lines.append("💡 لما تنام ٧+ طاقتك أعلى بـ%0.1f نقطة." % diff)
+            lines.append("الليلة اللي هتنام فيها بدري، خطّط مذاكرة تقيلة تاني يوم.")
+        elif diff <= -0.5:
+            lines.append("💡 طاقتك مش متأثرة بالنوم في بياناتك — يمكن بتسجل الطاقه في وقت مختلف.")
+        else:
+            lines.append("💡 الفرق صغير — النوم المنتظم أهم من عدد الساعات في ليلة.")
+    else:
+        lines.append("💡 محتاج أيام من النوعين (٧+ وأقل من ٦) عشان أقارن.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ الصعب اللي سيبته
+def stale_hard(days=14, st=None, limit=10):
+    """الملفات الصعبة اللي بقالها فترة ما لمستهاش."""
+    st = st or load()
+    td = now_local().date()
+    out = []
+    for sid, idx, title, done in (hard_items(st) or []):
+        rec = (st.get("items") or {}).get(key(sid, title)) or {}
+        last = str(rec.get("done") or "")[:10] or str(rec.get("next") or "")[:10]
+        age = None
+        if last:
+            try:
+                age = (td - dt.date.fromisoformat(last)).days
+            except ValueError:
+                age = None
+        if age is not None and age < int(days):
+            continue
+        out.append({"sid": sid, "idx": idx, "title": str(title or ""),
+                    "name": (section(sid) or {}).get("n") or sid,
+                    "done": bool(done), "last": last, "age": age})
+    out.sort(key=lambda r: -(r["age"] if r["age"] is not None else 0))
+    return out[:int(limit)]
+
+
+def stale_hard_text(st=None, days=14):
+    st = load() if st is None else st
+    rows = stale_hard(days, st)
+    lines = ["🔥 <b>الصعب اللي سيبته</b>", ""]
+    if not rows:
+        lines.append("كل ملفاتك الصعبة لسه طازة في آخر %d يوم ✅" % int(days))
+        lines.append("")
+        lines.append("علّم ملف كصعب من <code>/hard</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> ملف صعب من %d يوم أو أكتر:" % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:8]:
+        age = ("من %d يوم" % r["age"]) if r["age"] is not None else "من غير تاريخ"
+        status = "خلصته" if r["done"] else "لسه مفتوح"
+        lines.append("• %s — %s (%s · %s)"
+                     % (_clip(r["title"], 32), _esc(r["name"]), status, age))
+    lines.append("")
+    lines.append("💡 خد أول واحد منهم في جلسة ٢٥ دقيقة: <code>/focus</code>")
+    lines.append("ولو مش صعب خلاص، شيل العلامة من <code>/hard</code>")
     return "\n".join(lines)

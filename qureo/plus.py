@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_lessonstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        lesson_streak_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_savedcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        saved_check_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_duelweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12038,6 +12052,8 @@ def command_handlers():
         CommandHandler("mistakewin", cmd_mistakewin),
         CommandHandler("duelweek", cmd_duelweek),
         CommandHandler("focusbest", cmd_focusbest),
+        CommandHandler("lessonstreak", cmd_lessonstreak),
+        CommandHandler("savedcheck", cmd_savedcheck),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12373,7 +12389,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13713,4 +13729,128 @@ def focus_best_text(uid, days=30):
     if best:
         lines.append("🏆 أحسن ساعة ليك: <b>%d:00</b> — %d جلسة كاملة." % (best["h"], best["n"]))
         lines.append("خطّط مذاكرتك التقيلة حوالي الساعة دي، وحط أسهل حاجة في غيرها.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- سلسلة الدروس
+def lesson_days(uid, days=60):
+    """الأيام اللي فتحت فيها درس جديد على الأقل."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    out = set()
+    for r in _all("SELECT seen_at FROM lesson_progress WHERE user_id=? AND seen_at>=?",
+                  (uid, d0)):
+        day = _local_day_of(str(r.get("seen_at") or ""))
+        if day:
+            out.add(day.isoformat())
+    return out
+
+
+def lesson_streak(uid, days=60):
+    """أيام ورا بعض فتحت فيهم دروس + أطول سلسلة في الفترة."""
+    had = lesson_days(uid, days)
+    td = today()
+    probe = td
+    if td.isoformat() not in had:
+        probe = td - dt.timedelta(days=1)
+    streak = 0
+    while probe.isoformat() in had and streak < int(days):
+        streak += 1
+        probe = probe - dt.timedelta(days=1)
+    best = 0
+    run = 0
+    prev = None
+    for d in sorted(had):
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if prev is not None and (dd - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = dd
+    return {"streak": streak, "best": best, "days": len(had),
+            "today": td.isoformat() in had, "span": int(days)}
+
+
+def lesson_streak_text(uid, days=60):
+    d = lesson_streak(uid, days)
+    lines = ["📖 <b>سلسلة الدروس</b>", ""]
+    if not d["days"]:
+        lines.append("لسه ما فتحتش أي درس في آخر %d يوم." % d["span"])
+        lines.append("")
+        lines.append("ابدأ من <code>/resume</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك: <b>%d</b> يوم ورا بعض" % d["streak"])
+    lines.append("أطول سلسلة في الفترة: <b>%d</b> يوم" % d["best"])
+    lines.append("أيام فتحت فيها دروس: <b>%d</b> من %d" % (d["days"], d["span"]))
+    lines.append("")
+    if d["today"]:
+        lines.append("✅ فتحت درس النهارده — السلسلة مكملة.")
+    elif d["streak"]:
+        lines.append("⚠️ لسه ما فتحتش درس النهارده — درس واحد بس يكفي عشان تكمل.")
+        lines.append("<code>/resume</code>")
+    else:
+        lines.append("ابدأ سلسلة جديدة النهارده: <code>/resume</code>")
+    if d["best"] > d["streak"]:
+        lines.append("")
+        lines.append("💡 أحسن سلسلة ليك %d يوم — فاضل %d عشان تكسرها."
+                     % (d["best"], d["best"] - d["streak"]))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- المحفوظات اللي لسه بتغلط فيها
+def saved_check(uid, limit=20):
+    """أسئلتك المحفوظة وحالتها: لسه بتغلط فيها ولا اتقنتها."""
+    uid = int(uid)
+    out = []
+    for r in bm_list(uid, limit):
+        lv, qi = r["level"], r["qidx"]
+        wrong = _one("SELECT hits, mastered FROM mistakes WHERE user_id=? AND level=? "
+                     "AND qidx=?", (uid, lv, qi)) or {}
+        srs = _one("SELECT reps, interval_days FROM px_srs WHERE user_id=? AND level=? "
+                   "AND qidx=?", (uid, lv, qi)) or {}
+        hits = int(wrong.get("hits") or 0)
+        mastered = bool(int(wrong.get("mastered") or 0))
+        reps = int(srs.get("reps") or 0)
+        iv = int(srs.get("interval_days") or 0)
+        out.append({"level": lv, "qidx": qi, "hits": hits, "mastered": mastered,
+                    "reps": reps, "interval": iv, "saved": r["ts"],
+                    "ok": (hits == 0 and reps >= 3 and iv >= 7)})
+    return out
+
+
+def saved_check_text(uid, limit=20):
+    rows = saved_check(uid, limit)
+    lines = ["🔖 <b>محفوظاتك وحالتها</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة محفوظة.")
+        lines.append("")
+        lines.append("احفظ سؤال: <code>/save 2 3</code>")
+        return "\n".join(lines)
+    ok = [r for r in rows if r["ok"]]
+    weak = [r for r in rows if not r["ok"]]
+    lines.append("محفوظاتك: <b>%d</b> · اتقنتها: <b>%d</b> · لسه محتاجة: <b>%d</b>"
+                 % (len(rows), len(ok), len(weak)))
+    lines.append("")
+    for r in weak[:8]:
+        bits = []
+        if r["hits"]:
+            bits.append("غلطتها %d مرة" % r["hits"])
+        if r["reps"]:
+            bits.append("مراجعات %d" % r["reps"])
+        if not bits:
+            bits.append("لسه ما جربتهاش")
+        lines.append("• م%d سؤال %d — %s" % (r["level"], r["qidx"], " · ".join(bits)))
+    lines.append("")
+    if weak:
+        w = weak[0]
+        lines.append("ابدأ بـ<b>م%d سؤال %d</b> — راجعه في <code>/cards</code>."
+                     % (w["level"], w["qidx"]))
+    else:
+        lines.append("🎉 كل محفوظاتك اتقنتها — احفظ سؤال جديد.")
     return "\n".join(lines)
