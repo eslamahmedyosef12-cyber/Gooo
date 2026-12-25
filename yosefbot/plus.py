@@ -4722,6 +4722,7 @@ HELP_GROUPS = [
         ("/notes", "ملاحظاتي"), ("/nfind", "بحث في الملاحظات"),
         ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
         ("/examnotes", "ملاحظات قبل الامتحان"),
+        ("/notesweek", "مراجعة ملاحظاتي الأسبوع ده"),
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
@@ -4740,6 +4741,7 @@ HELP_GROUPS = [
         ("/missplan", "خطة من أخطائك"),
         ("/missfile", "أخطاء كل ملف"),
         ("/missnotes", "غلطات من غير ملاحظة"),
+        ("/reviewmiss", "رجّع ملفات غلطت فيها للمراجعة"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
         ("/moodtrend", "اتجاه طاقتي"),
@@ -4811,6 +4813,88 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ مراجعة الملاحظات أسبوعيًا وإرجاع ملفات الغلط
+def notes_week(days=7, st=None):
+    """ملاحظات راجعتها في آخر N يوم + اللي لسه."""
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    reviewed = st.get("notes_reviewed") or {}
+    rows = []
+    for k, day in reviewed.items():
+        d = str(day or "")[:10]
+        if d >= since:
+            sid, _sep, title = str(k).partition("::")
+            sec = section(sid) or {}
+            rows.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                         "title": title, "d": d})
+    rows.sort(key=lambda r: r["d"], reverse=True)
+    total = len([1 for k, body in (st.get("notes") or {}).items()
+                 if isinstance(body, str) and body.strip()])
+    return {"rows": rows, "total_notes": total}
+
+
+def notes_week_text(days=7, st=None):
+    st = st or load()
+    w = notes_week(days, st)
+    lines = ["🗂 <b>مراجعة الملاحظات</b> — آخر %d يوم" % int(days), ""]
+    if not w["total_notes"]:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("")
+        lines.append("اكتب ملاحظة: <code>/note fiqh درس 1</code>")
+        return "\n".join(lines)
+    lines.append("راجعت <b>%d</b> من <b>%d</b> ملاحظة" % (len(w["rows"]), w["total_notes"]))
+    if w["rows"]:
+        lines.append("")
+        for r in w["rows"][:6]:
+            lines.append("• %s — %s <i>(%s)</i>"
+                         % (_esc(_clip(r["title"], 36)), _esc(r["name"]), r["d"]))
+    left = w["total_notes"] - len(w["rows"])
+    lines.append("")
+    if left > 0:
+        lines.append("فاضل <b>%d</b> ملاحظة ما اتراجعتش الأسبوع ده." % left)
+        lines.append("ابدأ: <code>/notesreview</code>")
+    else:
+        lines.append("✅ راجعت كل ملاحظاتك الأسبوع ده.")
+    return "\n".join(lines)
+
+
+def review_miss(st=None):
+    """يرجّع ملفات غلطت فيها لمراجعة النهارده (لو خلصتها)."""
+    st = st or load()
+    moved = []
+    for r in miss_by_file(None, 90, st):
+        k = key(r["sid"], r["file"])
+        rec = st["items"].get(k) or {}
+        if not rec.get("done"):
+            continue
+        if str(rec.get("next") or "")[:10] == today():
+            continue
+        rec["next"] = today()
+        st["items"][k] = rec
+        moved.append({"sid": r["sid"], "name": r["name"], "file": r["file"], "n": r["n"]})
+    if moved:
+        save(st)
+    return moved
+
+
+def review_miss_text(st=None):
+    st = st or load()
+    moved = review_miss(st)
+    lines = ["🔁 <b>مراجعة ملفات غلطت فيها</b>", ""]
+    if not moved:
+        lines.append("مفيش ملفات غلطت فيها ومستحقة للمراجعة.")
+        lines.append("")
+        lines.append("شوف الغلطات: <code>/missfile</code>")
+        return "\n".join(lines)
+    lines.append("رجّعت <b>%d</b> ملف لمراجعة النهارده:" % len(moved))
+    for m in moved[:8]:
+        lines.append("• %s — %s (%d غلطة)"
+                     % (_esc(_clip(m["file"], 40)), _esc(m["name"]), m["n"]))
+    lines.append("")
+    lines.append("ابدأ المراجعة: <code>/review</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ترتيب المواد وجلسات كل يوم
@@ -8202,6 +8286,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesweek", "/مراجعة_ملاحظاتي"):
+        return (notes_week_text(7, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/reviewmiss", "/راجع_غلطاتي"):
+        return (review_miss_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/subjectrank", "/ترتيب_موادي"):
         return (subject_rank_text(st), {"inline_keyboard": [[

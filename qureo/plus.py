@@ -8734,6 +8734,17 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_qotdmissed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    days = 14
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).isdigit():
+        days = max(1, min(60, int(args[0])))
+    await update.message.reply_text(
+        qotd_missed_text(update.effective_user.id, days), reply_markup=_home_kb())
+
+
 async def cmd_duels(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9766,6 +9777,47 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ أيام فوّتت فيها سؤال اليوم
+def qotd_missed(uid, days=14):
+    """الأيام اللي فوّتت فيها سؤال اليوم (من غير ما تجاوب)."""
+    uid = int(uid)
+    start = today() - dt.timedelta(days=max(1, int(days)) - 1)
+    answered = set()
+    for r in _all("SELECT day FROM px_qotd WHERE user_id=? AND day>=?",
+                  (uid, start.isoformat())):
+        answered.add(str(r["day"] or "")[:10])
+    out = []
+    for i in range(int(days)):
+        day = start + dt.timedelta(days=i)
+        if day.isoformat() not in answered:
+            out.append(day.isoformat())
+    return out
+
+
+def qotd_missed_text(uid, days=14):
+    uid = int(uid)
+    missed = qotd_missed(uid, days)
+    total = max(1, int(days))
+    answered = total - len(missed)
+    head = "<b>سؤال اليوم — الأيام اللي فوّتتها</b>"
+    lines = [head, ""]
+    lines.append("جاوبت <b>%d</b> من <b>%d</b> يوم (%d%%)"
+                 % (answered, total, int(round(100.0 * answered / total))))
+    if not missed:
+        lines.append("")
+        lines.append("مفيش يوم فوّتته 🎉 كمّل كده.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("<b>فوّتت %d يوم:</b> %s" % (len(missed), "، ".join(missed[-8:])))
+    lines.append("")
+    if len(missed) >= 3:
+        lines.append("💡 سؤال واحد في اليوم بياخد دقيقة. جرّب تنبيه: <code>/quiet</code> "
+                     "تظبط ساعات الهدوء وتفتكر تجاوب.")
+    else:
+        lines.append("💡 فاضل شوية تكمّل الأسبوع كله: <code>/qotd</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ تحدي مستني ردك وسلاسل في خطر
@@ -11030,6 +11082,7 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("qotdmissed", cmd_qotdmissed),
         CommandHandler("duels", cmd_duels),
         CommandHandler("streakwarn", cmd_streakwarn),
         CommandHandler("xpneed", cmd_xpneed),
@@ -11342,7 +11395,7 @@ def help_lines() -> str:
         "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
         "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
         "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
-        "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/duels تحدياتك المفتوحة\n"
+        "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
