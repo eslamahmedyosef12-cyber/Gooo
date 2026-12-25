@@ -4684,6 +4684,7 @@ HELP_GROUPS = [
         ("/plan", "خطة النهارده"), ("/plantime", "خطة النهارده بالوقت"),
         ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
         ("/planreal", "خطتي واقعية؟"),
+        ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
     ]),
@@ -4703,6 +4704,7 @@ HELP_GROUPS = [
         ("/gradestale", "مواد من غير درجات جديدة"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
+        ("/results", "كل نتايج امتحاناتك"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
         ("/gradedrop", "المواد اللي نزلت"),
         ("/examorder", "ترتيب مذاكرة أقرب امتحان"),
@@ -4822,6 +4824,104 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ كل نتايج الامتحانات وتعارض الخطة
+def all_results(st=None):
+    """كل نتايج الامتحانات لكل المواد — الأحدث الأول."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("exam_results") or {}).items():
+        sec = section(sid) or {}
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                s_ = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                        "d": str(r.get("d") or "")[:10], "pct": 100.0 * s_ / m,
+                        "s": s_, "m": m})
+    out.sort(key=lambda r: (r["d"], r["pct"]), reverse=True)
+    return out
+
+
+def all_results_text(st=None):
+    st = load() if st is None else st
+    rows = all_results(st)
+    lines = ["📝 <b>نتايج امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش نتايج مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/examresult fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        lines.append("• <b>%s</b> — %d%% (%g/%g) <i>%s</i>"
+                     % (_esc(r["name"]), int(round(r["pct"])), r["s"], r["m"], r["d"]))
+    avg = sum(r["pct"] for r in rows) / float(len(rows))
+    lines.append("")
+    lines.append("المتوسط: <b>%d%%</b> من %d نتيجة" % (int(round(avg)), len(rows)))
+    # اتجاه آخر نتيجتين
+    if len(rows) >= 2:
+        diff = rows[0]["pct"] - rows[1]["pct"]
+        arrow = "🔼" if diff > 0 else ("🔽" if diff < 0 else "➡️")
+        lines.append("%s آخر نتيجتين: %+d نقطة" % (arrow, int(round(diff))))
+    return "\n".join(lines)
+
+
+def plan_conflicts(st=None):
+    """تعارض بين خطة المواد ومواعيد الامتحانات: هل هتخلص قبل الامتحان؟"""
+    st = st or load()
+    act = day_activity(st, 14)
+    per_day = [f for _d, f, _m in act][-14:]
+    avg = (sum(per_day) / float(len(per_day))) if per_day else 0.0
+    exams = {r["k"]: r for r in exam_rows(st)}
+    out = []
+    for sub in subject_progress(st):
+        sid = sub["k"]
+        exam = exams.get(sid)
+        if not exam or exam["days"] < 0:
+            continue
+        left = max(0, int(sub.get("total") or 0) - int(sub.get("done") or 0))
+        if not left:
+            continue
+        days = max(1, exam["days"])
+        need = left / float(days)
+        out.append({"sid": sid, "name": exam["n"], "days": exam["days"], "left": left,
+                    "need": need, "avg": avg,
+                    "ok": (avg <= 0 and need <= 0) or (avg > 0 and need <= avg),
+                    "tight": avg > 0 and need > avg})
+    out.sort(key=lambda r: (r["ok"], r["days"]))
+    return out
+
+
+def plan_conflict_text(st=None):
+    st = load() if st is None else st
+    rows = plan_conflicts(st)
+    lines = ["🧭 <b>خطتك والامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد ليها امتحان جاي وفاضل فيها ملفات ✅")
+        lines.append("")
+        lines.append("شوف خطة الأسبوع: <code>/weekplan</code>")
+        return "\n".join(lines)
+    for r in rows:
+        icon = "✅" if r["ok"] else "⚠️"
+        lines.append("%s <b>%s</b> — فاضل %d ملف في %d يوم"
+                     % (icon, _esc(r["name"]), r["left"], r["days"]))
+        lines.append("   محتاج %0.1f ملف/يوم · إيقاعك %0.1f" % (r["need"], r["avg"]))
+    bad = [r for r in rows if not r["ok"]]
+    lines.append("")
+    if bad:
+        lines.append("⚠️ %d مادة خطتها مش هتخلص قبل امتحانها — قلّل أو زوّد يوم."
+                     % len(bad))
+        lines.append("ابدأ بالأقرب: <code>/plan</code>")
+    else:
+        lines.append("✅ كل المواد في متناول إيقاعك.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ طابور المراجعة كله والصعب اللي غلطت فيه
@@ -8658,6 +8758,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/results", "/نتايجي"):
+        return (all_results_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plancheck", "/خطتي_والامتحانات"):
+        return (plan_conflict_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/reviewall", "/طابور_المراجعة"):
         return (review_all_text(st), {"inline_keyboard": [[

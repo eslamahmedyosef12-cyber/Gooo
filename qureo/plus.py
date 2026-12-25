@@ -8734,6 +8734,29 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_focusdays(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        focus_days_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_streakgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    if args:
+        ok, msg = set_streak_goal(update.effective_user.id, args[0])
+        if not ok:
+            await update.message.reply_text(msg)
+            return
+        await update.message.reply_text(
+            msg + "\n\n" + streak_goal_text(update.effective_user.id), reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        streak_goal_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_mycerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9838,6 +9861,102 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ تركيزك يوم بيوم وهدف السلسلة
+def focus_days(uid, days=7):
+    """دقايق التركيز لكل يوم في آخر N يوم (بتوقيت القاهرة)."""
+    uid = int(uid)
+    days = max(1, int(days))
+    per_day = {}
+    for r in _all("SELECT minutes, started FROM px_focus WHERE user_id=? AND state='done'",
+                  (uid,)):
+        day = _local_day_of(str(r.get("started") or ""))
+        if not day:
+            continue
+        try:
+            per_day[day.isoformat()] = per_day.get(day.isoformat(), 0) + int(r.get("minutes") or 0)
+        except (TypeError, ValueError):
+            continue
+    out = []
+    for i in range(days - 1, -1, -1):
+        day = (today() - dt.timedelta(days=i)).isoformat()
+        out.append({"d": day, "min": per_day.get(day, 0)})
+    return out
+
+
+def focus_days_text(uid, days=7):
+    rows = focus_days(uid, days)
+    total = sum(r["min"] for r in rows)
+    lines = ["⏱ <b>تركيزك يوم بيوم</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش جلسات تركيز في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ ٢٥ دقيقة: <code>/focus</code>")
+        return "\n".join(lines)
+    peak = max(r["min"] for r in rows) or 1
+    for r in rows:
+        bars = int(round(10.0 * r["min"] / peak))
+        lines.append("• %s %s <b>%d</b> دقيقة" % (r["d"][5:], "█" * bars or "—", r["min"]))
+    active = len([r for r in rows if r["min"]])
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة في <b>%d</b> يوم" % (total, active))
+    lines.append("💡 هدف تركيز يومي: <code>/fgoal 40</code>")
+    return "\n".join(lines)
+
+
+def streak_goal_key(uid):
+    return "streakgoal:%d" % int(uid)
+
+
+def get_streak_goal(uid):
+    raw = str(meta_get(streak_goal_key(uid), "0") or "0")
+    try:
+        return max(0, int(raw))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_streak_goal(uid, days):
+    """هدف سلسلة أيام للطالب نفسه."""
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: <code>/streakgoal 10</code>"
+    if days < 3 or days > 365:
+        return False, "الهدف من ٣ لـ ٣٦٥ يوم."
+    meta_set(streak_goal_key(uid), days)
+    return True, "🔥 هدف سلسلتك بقى <b>%d</b> يوم." % days
+
+
+def streak_goal_text(uid):
+    uid = int(uid)
+    goal = get_streak_goal(uid)
+    row = _one("SELECT streak, best_streak FROM students WHERE user_id=?", (uid,)) or {}
+    cur = int(row.get("streak") or 0)
+    best = int(row.get("best_streak") or 0)
+    lines = ["🔥 <b>هدف السلسلة</b>", ""]
+    if not goal:
+        lines.append("لسه محددتش هدف.")
+        lines.append("")
+        lines.append("حدده: <code>/streakgoal 10</code>")
+        if cur:
+            lines.append("سلسلتك دلوقتي: <b>%d</b> يوم." % cur)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * cur / goal)))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("سلسلتك: <b>%d</b> من <b>%d</b> يوم." % (cur, goal))
+    if cur >= goal:
+        lines.append("")
+        lines.append("🎉 وصلت هدفك! زوّده: <code>/streakgoal %d</code>" % (goal + 10))
+    else:
+        lines.append("فاضل <b>%d</b> يوم." % (goal - cur))
+        lines.append("💡 أي نشاط في اليوم بيحسب — حتى تحدي اليوم.")
+    if best:
+        lines.append("")
+        lines.append("🏆 أفضل سلسلة ليك: <b>%d</b> يوم" % best)
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ شهاداتي ودقة البطاقات لكل مستوى
@@ -11450,6 +11569,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("focusdays", cmd_focusdays),
+        CommandHandler("streakgoal", cmd_streakgoal),
         CommandHandler("mycerts", cmd_mycerts),
         CommandHandler("srsacc", cmd_srsacc),
         CommandHandler("levelstats", cmd_levelstats),
@@ -11775,7 +11896,8 @@ def help_lines() -> str:
         "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/parentnote رسالة جاهزة لأهلك عن أسبوعك\n"
         "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/xpboard ترتيب نقاط الأسبوع\n"
         "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/mycerts شهاداتك وأكوادها\n"
-        "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/duels تحدياتك المفتوحة\n"
+        "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/focusdays دقايق تركيزك يوم بيوم\n"
+        "/streakgoal هدف سلسلة أيامك\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
