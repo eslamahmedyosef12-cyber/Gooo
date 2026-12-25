@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_dueltop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        duel_top_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_srsdays(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        srs_days_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotdmissed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9777,6 +9791,81 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ أبطال التحديات ومراجعة البطاقات يوميًا
+def duel_top(limit=8):
+    """ترتيب الفصل في التحديات: عدد الانتصارات من التحديات المكتملة."""
+    rows = _all("SELECT host, guest, host_score, guest_score FROM px_duel "
+                "WHERE state='done' AND guest>0")
+    wins, played = {}, {}
+    for r in rows:
+        h, g = int(r["host"]), int(r["guest"])
+        hs, gs = int(r["host_score"] or 0), int(r["guest_score"] or 0)
+        for uid in (h, g):
+            played[uid] = played.get(uid, 0) + 1
+        if hs == gs:
+            continue
+        wins[h if hs > gs else g] = wins.get(h if hs > gs else g, 0) + 1
+    out = []
+    for uid, n in wins.items():
+        row = _one("SELECT COALESCE(NULLIF(full_name,''), username, 'طالب') AS name "
+                   "FROM students WHERE user_id=?", (uid,)) or {}
+        out.append({"uid": uid, "name": str(row.get("name") or "طالب"),
+                    "wins": n, "played": played.get(uid, 0)})
+    out.sort(key=lambda r: (-r["wins"], -r["played"], r["uid"]))
+    return out[:int(limit)]
+
+
+def duel_top_text(uid=0):
+    rows = duel_top()
+    head = "⚔️ <b>أبطال التحديات</b>"
+    if not rows:
+        return (head + "\n\nمفيش تحديات مكتملة لسه.\n"
+                "ابدأ واحد: <code>/duel</code> وابعت الكود لصاحبك.")
+    lines = [head, ""]
+    for i, r in enumerate(rows, 1):
+        mark = " ← إنت" if int(uid) and r["uid"] == int(uid) else ""
+        pct = int(round(100.0 * r["wins"] / r["played"])) if r["played"] else 0
+        lines.append("%d) %s — <b>%d</b> فوز من %d (%d%%)%s"
+                     % (i, esc(r["name"]), r["wins"], r["played"], pct, mark))
+    return "\n".join(lines)
+
+
+def srs_days(uid, days=7):
+    """بطاقات المراجعة اللي حللتها كل يوم."""
+    uid = int(uid)
+    d0, _d1 = day_bounds(today() - dt.timedelta(days=max(1, int(days)) - 1))
+    counts = {}
+    for r in _all("SELECT ts, kind FROM px_events WHERE user_id=? AND ts>=? "
+                  "AND kind IN ('srs_answer','srs_grade')", (uid, d0)):
+        day = _local_day_of(str(r.get("ts") or ""))
+        if day:
+            counts[day.isoformat()] = counts.get(day.isoformat(), 0) + 1
+    out = []
+    for i in range(max(1, int(days)) - 1, -1, -1):
+        day = (today() - dt.timedelta(days=i)).isoformat()
+        out.append({"d": day, "n": counts.get(day, 0)})
+    return out
+
+
+def srs_days_text(uid, days=7):
+    rows = srs_days(uid, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["🃏 <b>مراجعة البطاقات يوم بيوم</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش مراجعة بطاقات في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/cards</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        bars = int(round(10.0 * r["n"] / peak))
+        lines.append("• %s %s <b>%d</b>" % (r["d"][5:], "█" * bars or "—", r["n"]))
+    active = len([r for r in rows if r["n"]])
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> مراجعة في <b>%d</b> يوم" % (total, active))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ أيام فوّتت فيها سؤال اليوم
@@ -11082,6 +11171,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("dueltop", cmd_dueltop),
+        CommandHandler("srsdays", cmd_srsdays),
         CommandHandler("qotdmissed", cmd_qotdmissed),
         CommandHandler("duels", cmd_duels),
         CommandHandler("streakwarn", cmd_streakwarn),
@@ -11395,7 +11486,8 @@ def help_lines() -> str:
         "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
         "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
         "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
-        "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/duels تحدياتك المفتوحة\n"
+        "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/dueltop أبطال التحديات في الفصل\n"
+        "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

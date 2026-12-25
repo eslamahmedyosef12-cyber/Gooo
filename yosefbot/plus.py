@@ -62,6 +62,7 @@ DEFAULT = {
     "streak_goal": 0,            # هدف أيام السلسلة
     "distractions": [],          # [{"d": "YYYY-MM-DD", "t": iso, "w": السبب, "m": دقايق}]
     "misses": [],                # [{"d": "YYYY-MM-DD", "sid": المادة, "why": سبب الغلط}]
+    "mood_why": {},              # "YYYY-MM-DD" -> سبب الطاقة (نص قصير)
 }
 
 
@@ -4726,6 +4727,7 @@ HELP_GROUPS = [
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
+        ("/hardnotes", "صعب من غير ملاحظة"),
     ]),
     ("📊 أرقامك", [
         ("/summary", "ملف إنجازي"), ("/records", "أفضل أرقامك"), ("/stats", "إحصائياتي"),
@@ -4745,6 +4747,7 @@ HELP_GROUPS = [
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
         ("/moodtrend", "اتجاه طاقتي"),
+        ("/moodwhy", "سبب طاقتي"),
     ]),
     ("⚙️ إعدادات", [
         ("/settings", "التنبيهات"), ("/remind", "تذكيرات مخصصة"),
@@ -4813,6 +4816,90 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ملفات صعبة من غير ملاحظة وسبب الطاقة
+def hard_notes_gap(st=None):
+    """ملفات معلّمة صعبة ولسه مفيهاش ملاحظة."""
+    st = st or load()
+    out = []
+    for sid, _idx, title, is_done in hard_items(st):
+        if get_note(sid, title, st):
+            continue
+        sec = section(sid) or {}
+        rec = st["items"].get(key(sid, title)) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "file": title, "done": bool(is_done),
+                    "day": str(rec.get("done") or "")[:10]})
+    out.sort(key=lambda r: (not r["done"], r["day"]))
+    return out
+
+
+def hard_notes_text(st=None):
+    st = st or load()
+    rows = hard_notes_gap(st)
+    lines = ["😤 <b>صعب من غير ملاحظة</b>", ""]
+    if not rows:
+        lines.append("تمام ✅ كل ملف صعب ليه ملاحظة.")
+        lines.append("")
+        lines.append("شوف الصعب كله: <code>/hard</code>")
+        return "\n".join(lines)
+    done = [r for r in rows if r["done"]]
+    lines.append("عندك <b>%d</b> ملف صعب من غير ملاحظة (منهم %d خلصتهم)."
+                 % (len(rows), len(done)))
+    lines.append("")
+    for r in rows[:6]:
+        tag = "" if r["done"] else " · لسه ما خلصش"
+        lines.append("• %s — %s%s" % (_esc(_clip(r["file"], 38)), _esc(r["name"]), tag))
+    first = rows[0]
+    lines.append("")
+    lines.append("اكتب أول ملاحظة: <code>/note %s %s</code>" % (first["sid"], first["file"]))
+    return "\n".join(lines)
+
+
+def set_mood_why(text, st=None):
+    """يسجل سبب الطاقة النهارده (ليه طاقتك كده)."""
+    st = st or load()
+    why = str(text or "").strip()[:80]
+    if not why:
+        return False, "اكتب السبب: /moodwhy مش نايم كفاية"
+    st.setdefault("mood_why", {})[today()] = why
+    save(st)
+    return True, "🔋 اتسجل سبب طاقتك النهارده: <b>%s</b>" % _esc(why)
+
+
+def mood_why_rows(days=30, st=None):
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    out = []
+    for day, why in (st.get("mood_why") or {}).items():
+        d = str(day)[:10]
+        if d < since or not str(why).strip():
+            continue
+        mood = (st.get("mood") or {}).get(d)
+        out.append({"d": d, "why": str(why), "mood": int(mood) if mood else None})
+    out.sort(key=lambda r: r["d"], reverse=True)
+    return out
+
+
+def mood_why_text(days=30, st=None):
+    st = st or load()
+    rows = mood_why_rows(days, st)
+    lines = ["🔋 <b>إيه اللي بيأثر في طاقتك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش أسباب مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/moodwhy مش نايم كفاية</code>")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        mood = (" · طاقة %d/5" % r["mood"]) if r["mood"] else ""
+        lines.append("• %s — %s%s" % (r["d"], _esc(_clip(r["why"], 50)), mood))
+    low = [r for r in rows if r["mood"] is not None and r["mood"] <= 2]
+    if low:
+        lines.append("")
+        lines.append("أكتر سبب مع طاقة واطية: <b>%s</b>"
+                     % _esc(_clip(low[0]["why"], 40)))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ مراجعة الملاحظات أسبوعيًا وإرجاع ملفات الغلط
@@ -8287,6 +8374,19 @@ def handle_command(text, sections=None):
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardnotes", "/صعبي_من_غير_ملاحظة"):
+        return (hard_notes_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodwhy", "/سبب_طاقتي"):
+        if not args:
+            return (mood_why_text(30, st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_mood_why(" ".join(args), st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + "\n\n" + mood_why_text(30, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/notesweek", "/مراجعة_ملاحظاتي"):
         return (notes_week_text(7, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
