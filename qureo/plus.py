@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_sprintstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        sprint_stats_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_xpbreakdown(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        xp_breakdown_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_challenge(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12096,6 +12110,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("sprintstats", cmd_sprintstats),
+        CommandHandler("xpbreakdown", cmd_xpbreakdown),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12431,7 +12447,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -14142,4 +14158,112 @@ def class_weak_text(limit=6):
                  % (top["level"], int(round(top["acc"]))))
     lines.append("شوف الأسئلة الأصعب: <code>/topmissed</code> · "
                  "أصعب سؤال لكل مستوى: <code>/levelstats</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- تاريخ تحدي الستين ثانية
+def sprint_stats(uid, limit=50):
+    """جلسات تحدي الستين ثانية المكتملة + أحسن نتيجة + آخر ٧ أيام."""
+    uid = int(uid)
+    rows = []
+    for r in _all("SELECT score, total, started FROM px_sprint WHERE user_id=? "
+                  "AND state='done' ORDER BY id DESC LIMIT ?", (uid, int(limit))):
+        total = int(r.get("total") or 0)
+        score = int(r.get("score") or 0)
+        rows.append({"d": str(r.get("started") or "")[:10], "score": score,
+                     "total": total,
+                     "pct": int(round(100.0 * score / total)) if total else 0})
+    week_start = (today() - dt.timedelta(days=6)).isoformat()
+    recent = [r for r in rows if r["d"] >= week_start]
+    return {"rows": rows, "sessions": len(rows),
+            "best": max([r["score"] for r in rows], default=0),
+            "avg": (sum(r["pct"] for r in rows) / float(len(rows))) if rows else 0.0,
+            "week": len(recent),
+            "week_avg": (sum(r["pct"] for r in recent) / float(len(recent))) if recent else 0.0}
+
+
+def sprint_stats_text(uid):
+    d = sprint_stats(uid)
+    lines = ["⚡ <b>تحدي الستين ثانية</b>", ""]
+    if not d["sessions"]:
+        lines.append("مفيش جلسات تحدي مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/sprint</code>")
+        return "\n".join(lines)
+    lines.append("جلسات: <b>%d</b> · أحسن نتيجة: <b>%d</b> سؤال" % (d["sessions"], d["best"]))
+    lines.append("متوسط دقتك: <b>%d%%</b>" % int(round(d["avg"])))
+    lines.append("")
+    if d["week"]:
+        lines.append("آخر ٧ أيام: <b>%d</b> جلسة · متوسط <b>%d%%</b>"
+                     % (d["week"], int(round(d["week_avg"]))))
+        if d["week_avg"] >= d["avg"]:
+            lines.append("📈 الأسبوع ده أحسن من متوسطك العام.")
+        else:
+            lines.append("📉 الأسبوع ده أقل من متوسطك — جرّب جلسة النهارده.")
+    else:
+        lines.append("⚠️ مفيش جلسة في آخر ٧ أيام — <code>/sprint</code> دقيقة واحدة.")
+    lines.append("")
+    lines.append("<b>آخر ٥ جلسات:</b>")
+    for r in d["rows"][:5]:
+        lines.append("• %s — %d/%d (%d%%)"
+                     % (r["d"][5:] or "—", r["score"], r["total"], r["pct"]))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- نقاطك جاية منين
+XP_LABELS = {
+    "daily": "تحدي اليوم", "mock": "المحاكاة", "card": "بطاقات المراجعة",
+    "srs": "بطاقات المراجعة", "focus": "جلسات التركيز", "drill": "التدريب",
+    "qotd": "سؤال اليوم", "sprint": "الستين ثانية", "place": "تحديد المستوى",
+    "duel": "المبارزات", "cert": "الشهادات", "badge": "الأوسمة",
+    "ref_inviter": "دعوة أصحاب", "ref_invited": "دعوة صاحبك", "code": "تحدي الكود",
+    "mistake": "إصلاح الأخطاء", "streak": "السلسلة", "goal": "الأهداف",
+}
+
+
+def xp_breakdown(uid, days=30):
+    """منين جت نقاطك في آخر كام يوم."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    per = {}
+    total = 0
+    for r in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' AND ts>=?",
+                  (uid, d0)):
+        data = str(r.get("data") or "")
+        kind, _sep, val = data.rpartition(":")
+        try:
+            v = int(val)
+        except ValueError:
+            continue
+        kind = kind or "غير معروف"
+        per[kind] = per.get(kind, 0) + v
+        total += v
+    rows = [{"k": k, "xp": v, "pct": int(round(100.0 * v / total)) if total else 0}
+            for k, v in per.items()]
+    rows.sort(key=lambda r: -r["xp"])
+    return {"rows": rows, "total": total, "days": span}
+
+
+def xp_breakdown_text(uid, days=30):
+    d = xp_breakdown(uid, days)
+    lines = ["🔍 <b>نقاطك جاية منين</b> — آخر %d يوم" % d["days"], ""]
+    if not d["total"]:
+        lines.append("مفيش نقاط في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي نقاطك: <b>%d XP</b>" % d["total"])
+    lines.append("")
+    for r in d["rows"][:6]:
+        label = XP_LABELS.get(r["k"], r["k"])
+        lines.append("• %s — <b>%d</b> XP (%d%%) %s"
+                     % (esc(label), r["xp"], r["pct"], bar(min(100, r["pct"]))))
+    lines.append("")
+    top = d["rows"][0]
+    lines.append("💡 أكتر حاجة بتجيبلك نقاط: <b>%s</b>."
+                 % esc(XP_LABELS.get(top["k"], top["k"])))
+    if len(d["rows"]) == 1:
+        lines.append("جرّب تنوّع: <code>/mock</code> و<code>/cards</code> بيدّوا نقاط أكتر.")
     return "\n".join(lines)

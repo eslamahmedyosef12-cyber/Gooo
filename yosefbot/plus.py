@@ -4701,6 +4701,7 @@ HELP_GROUPS = [
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
+        ("/planload", "خطة النهارده محتاجة كام دقيقة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4776,6 +4777,7 @@ HELP_GROUPS = [
         ("/reviewstreak", "سلسلة أيام مراجعة الملاحظات"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
+        ("/examload", "حمل كل امتحان بالأرقام"),
         ("/topicplan", "خطة من مواضيعك الضعيفة"),
         ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
@@ -9118,6 +9120,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/planload", "/وقت_خطتي"):
+        return (plan_load_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/examload", "/حمل_الامتحانات"):
+        return (exam_load_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/distractwin", "/مشتتاتي_أسبوعيًا"):
         return (distract_week_text(st), {"inline_keyboard": [[
             {"text": "📵 سجل مشتت", "callback_data": "home"},
@@ -11385,4 +11395,121 @@ def topics_mix_text(st=None):
         lines.append("")
         lines.append("💡 مواد عندك فيها ملفات أكتر من مواضيعك المسجلة: %s"
                      % "، ".join(_esc(r["name"]) for r in thin[:3]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ وقت خطة النهارده
+def plan_load(st=None, days=14):
+    """خطة النهارده محتاجة كام دقيقة على حسب سرعتك الحقيقية."""
+    st = load() if st is None else st
+    items = plan_items(3, st) or []
+    td = now_local().date()
+    start = (td - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    files_done = 0
+    for k, rec in (st.get("items") or {}).items():
+        done = str((rec or {}).get("done") or "")[:10]
+        if done and done >= start:
+            files_done += 1
+    minutes = 0
+    for day, m in (st.get("minutes_by_day") or {}).items():
+        if str(day)[:10] >= start:
+            try:
+                minutes += int(m or 0)
+            except (TypeError, ValueError):
+                continue
+    per_file = (minutes / float(files_done)) if files_done else 0.0
+    per_day = minutes / float(max(1, int(days)))
+    need = len(items) * per_file
+    return {"items": len(items), "per_file": per_file, "need": need,
+            "avg_day": per_day, "files_done": files_done, "minutes": minutes,
+            "days": int(days), "goal": focus_goal(st)}
+
+
+def plan_load_text(st=None):
+    st = load() if st is None else st
+    d = plan_load(st)
+    lines = ["📅 <b>خطة النهارده بالوقت</b>", ""]
+    if not d["items"]:
+        lines.append("مفيش ملفات في خطة النهارده — <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("خطتك: <b>%d</b> ملف" % d["items"])
+    if not d["files_done"]:
+        lines.append("")
+        lines.append("لسه مفيش ملفات مخلّصة في آخر %d يوم — مش عارف أحسب وقتك." % d["days"])
+        lines.append("اقتراح: ابدأ بـ٢٥ دقيقة: <code>/focus</code>")
+        return "\n".join(lines)
+    lines.append("متوسط الملف عندك: <b>%d</b> دقيقة (من %d ملف · %d دقيقة)"
+                 % (int(round(d["per_file"])), d["files_done"], d["minutes"]))
+    lines.append("يعني خطة النهارده محتاجة حوالي <b>%d</b> دقيقة."
+                 % int(round(d["need"])))
+    lines.append("متوسط تركيزك اليومي: <b>%d</b> دقيقة." % int(round(d["avg_day"])))
+    lines.append("")
+    if d["need"] > d["avg_day"] * 1.2 and d["avg_day"] > 0:
+        over = d["need"] - d["avg_day"]
+        lines.append("⚠️ خطتك أكبر من وقتك بـ%d دقيقة." % int(round(over)))
+        lines.append("يا تاخد ملف أقل النهارده، يا تعمل جلستين: <code>/focus</code>")
+    elif d["avg_day"] > d["need"] * 1.5 and d["need"] > 0:
+        lines.append("✅ عندك وقت زيادة — تقدر تاخد ملف كمان من <code>/plan</code>")
+    else:
+        lines.append("✅ خطتك مناسبة لوقتك — ابدأ بأول ملف.")
+    if d["goal"]:
+        lines.append("هدف تركيزك النهارده: %d دقيقة." % d["goal"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ حمل كل امتحان
+def exam_load(st=None):
+    """لكل امتحان: فاضل كام ملف وكام يوم، وكام ملف في اليوم."""
+    st = load() if st is None else st
+    td = now_local().date()
+    items = st.get("items") or {}
+    out = []
+    for sid, day in (st.get("exams") or {}).items():
+        if not section(sid):
+            continue
+        try:
+            dd = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        left = 0
+        for it in (section_full(sid) or {}).get("items") or []:
+            rec = items.get(key(sid, it.get("t"))) or {}
+            if not rec.get("done"):
+                left += 1
+        days = (dd - td).days
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "d": dd.isoformat(), "days": days, "left": left,
+                    "need": (left / float(days)) if days > 0 and left else None})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def exam_load_text(st=None):
+    st = load() if st is None else st
+    rows = exam_load(st)
+    lines = ["🎯 <b>حمل امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    total = 0
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("فاضل %d يوم" % r["days"] if r["days"] > 0 else "عدّى"))
+        if r["left"] and r["need"]:
+            tail = "%d ملف · محتاج %0.1f/يوم" % (r["left"], r["need"])
+        elif r["left"]:
+            tail = "%d ملف · الوقت ضيق" % r["left"]
+        else:
+            tail = "خلصت ملفاته ✅"
+        lines.append("• <b>%s</b> — %s · %s" % (_esc(r["name"]), when, tail))
+        if r["days"] >= 0:
+            total += r["left"]
+    lines.append("")
+    lines.append("إجمالي الملفات الباقية: <b>%d</b>" % total)
+    soon = [r for r in rows if 0 <= r["days"] <= 7 and r["left"]]
+    if soon:
+        lines.append("⚠️ أقرب امتحان فيه شغل: <b>%s</b> — <code>/examtopics</code>"
+                     % _esc(soon[0]["name"]))
     return "\n".join(lines)
