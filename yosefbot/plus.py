@@ -4698,6 +4698,7 @@ HELP_GROUPS = [
         ("/brief", "بريف سريع للنهارده"),
         ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
+        ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4780,6 +4781,7 @@ HELP_GROUPS = [
     ("🧠 التركيز والصحة", [
         ("/distract", "سجّل مشتت"), ("/distractstats", "أكتر حاجة بتقطعك"),
         ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
+        ("/missreasonweek", "نوع الغلطة أسبوع بأسبوع"),
         ("/missplan", "خطة من أخطائك"),
         ("/missfile", "أخطاء كل ملف"),
         ("/missnotes", "غلطات من غير ملاحظة"),
@@ -9114,6 +9116,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/resulttrend", "/اتجاه_نتايجي"):
+        return (result_trend_text(st), {"inline_keyboard": [[
+            {"text": "📝 كل النتايج", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missreasonweek", "/أسباب_غلطي_أسبوعيًا"):
+        return (miss_reason_week_text(st), {"inline_keyboard": [[
+            {"text": "🧾 غلطاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sleepmood", "/نومي_وطاقتي"):
         return (sleep_mood_text(st), {"inline_keyboard": [[
             {"text": "🔋 سجل طاقتك", "callback_data": "home"},
@@ -11129,4 +11139,125 @@ def stale_hard_text(st=None, days=14):
     lines.append("")
     lines.append("💡 خد أول واحد منهم في جلسة ٢٥ دقيقة: <code>/focus</code>")
     lines.append("ولو مش صعب خلاص، شيل العلامة من <code>/hard</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ اتجاه نتايج الامتحانات
+def result_trend(st=None):
+    """لكل مادة: أول نتيجة، آخر نتيجة، والاتجاه."""
+    st = load() if st is None else st
+    out = []
+    for sid, rows in (st.get("exam_results") or {}).items():
+        if not section(sid):
+            continue
+        items = []
+        for x in (rows or []):
+            if not isinstance(x, dict):
+                continue
+            try:
+                pct = 100.0 * float(x.get("s") or 0) / max(1.0, float(x.get("m") or 0))
+            except (TypeError, ValueError):
+                continue
+            items.append({"d": str(x.get("d") or "")[:10], "pct": pct})
+        if not items:
+            continue
+        items.sort(key=lambda r: r["d"])
+        first, last = items[0]["pct"], items[-1]["pct"]
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "n": len(items), "first": first, "last": last,
+                    "best": max(i["pct"] for i in items),
+                    "diff": last - first, "last_d": items[-1]["d"]})
+    out.sort(key=lambda r: -r["diff"])
+    return out
+
+
+def result_trend_text(st=None):
+    st = load() if st is None else st
+    rows = result_trend(st)
+    lines = ["📈 <b>اتجاه نتايج امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش نتايج امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/examresult fiqh 85/100</code>")
+        return "\n".join(lines)
+    for r in rows:
+        arrow = "📈" if r["diff"] >= 5 else ("📉" if r["diff"] <= -5 else "➖")
+        if r["n"] == 1:
+            lines.append("• %s — نتيجة واحدة: <b>%d%%</b> (%s)"
+                         % (_esc(r["name"]), int(round(r["last"])), r["last_d"][5:] or "—"))
+            continue
+        lines.append("%s <b>%s</b> — من <b>%d%%</b> لـ<b>%d%%</b> (%+d) · أحسن %d%% · %d نتيجة"
+                     % (arrow, _esc(r["name"]), int(round(r["first"])),
+                        int(round(r["last"])), int(round(r["diff"])),
+                        int(round(r["best"])), r["n"]))
+    up = [r for r in rows if r["diff"] >= 5]
+    down = [r for r in rows if r["diff"] <= -5]
+    lines.append("")
+    if up:
+        lines.append("👏 بتحسن في: %s" % "، ".join(_esc(r["name"]) for r in up[:3]))
+    if down:
+        worst = down[-1]
+        lines.append("⚠️ بتنزل في: %s (%d نقطة) — راجع <code>/miss %s</code>"
+                     % (_esc(worst["name"]), int(abs(worst["diff"])), worst["sid"]))
+    if not up and not down:
+        lines.append("➖ نتايجك ثابتة — جرب تغيّر طريقة المذاكرة: <code>/quality</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسباب غلطك أسبوع بأسبوع
+def miss_reason_week(st=None, weeks=2):
+    st = load() if st is None else st
+    td = now_local().date()
+    out = []
+    for w in range(max(1, int(weeks))):
+        end = td - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        counts = {}
+        total = 0
+        for r in (st.get("misses") or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if not d:
+                continue
+            try:
+                dd = dt.date.fromisoformat(d)
+            except ValueError:
+                continue
+            if start <= dd <= end:
+                why = str(r.get("why") or "غير محدد")
+                counts[why] = counts.get(why, 0) + 1
+                total += 1
+        top = sorted(counts.items(), key=lambda kv: -kv[1])[:3]
+        out.append({"start": start.isoformat(), "total": total, "top": top})
+    return out
+
+
+def miss_reason_week_text(st=None):
+    st = load() if st is None else st
+    rows = miss_reason_week(st=st)
+    lines = ["🧾 <b>نوع الغلطة أسبوع بأسبوع</b>", ""]
+    if not any(r["total"] for r in rows):
+        lines.append("مفيش غلطات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/miss fiqh غفلة</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["total"]:
+            lines.append("• أسبوع %s — مفيش غلطات" % r["start"])
+            continue
+        bits = " · ".join("%s %d" % (_esc(k), v) for k, v in r["top"])
+        lines.append("• أسبوع %s — <b>%d</b> غلطة: %s" % (r["start"], r["total"], bits))
+    have = [r for r in rows if r["total"]]
+    if len(have) >= 2:
+        diff = have[0]["total"] - have[1]["total"]
+        lines.append("")
+        if diff < 0:
+            lines.append("📉 غلطاتك قلت بـ%d عن الأسبوع اللي فات — تمام." % abs(diff))
+        elif diff > 0:
+            lines.append("📈 غلطاتك زادت %d — راجع <code>/quality</code>." % diff)
+        else:
+            lines.append("➖ نفس عدد الغلطات.")
+        if have[0]["top"]:
+            lines.append("أكتر سبب الأسبوع ده: <b>%s</b>." % _esc(have[0]["top"][0][0]))
     return "\n".join(lines)
