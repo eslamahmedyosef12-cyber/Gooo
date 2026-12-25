@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_qotdweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        qotd_week_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_mistakewin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mistake_window_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_certqueue(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -12006,6 +12020,8 @@ def command_handlers():
         CommandHandler("classdigest", cmd_classdigest),
         CommandHandler("certqueue", cmd_certqueue),
         CommandHandler("goals", cmd_goals),
+        CommandHandler("qotdweek", cmd_qotdweek),
+        CommandHandler("mistakewin", cmd_mistakewin),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12341,7 +12357,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13464,4 +13480,98 @@ def goals_text(uid):
         worst = min(left, key=lambda g: g["pct"])
         lines.append("💡 أضعف هدف عندك: <b>%s</b> — ركّز عليه النهارده."
                      % worst["name"])
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- سؤال اليوم أسبوع بأسبوع
+def qotd_week(uid, weeks=2):
+    """أيام وأسئلة سؤال اليوم لكل أسبوع (الأحدث الأول)."""
+    uid = int(uid)
+    td = today()
+    out = []
+    for w in range(max(1, int(weeks))):
+        end = td - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        rows = _all("SELECT day, correct FROM px_qotd WHERE user_id=? AND day>=? AND day<=?",
+                    (uid, start.isoformat(), end.isoformat()))
+        n = len(rows)
+        ok = len([r for r in rows if int(r.get("correct") or 0)])
+        out.append({"start": start.isoformat(), "end": end.isoformat(),
+                    "days": n, "right": ok,
+                    "pct": int(round(100.0 * ok / n)) if n else None})
+    return out
+
+
+def qotd_week_text(uid, weeks=2):
+    rows = qotd_week(uid, weeks)
+    lines = ["❓ <b>سؤال اليوم أسبوع بأسبوع</b>", ""]
+    if not any(r["days"] for r in rows):
+        lines.append("مفيش إجابات على سؤال اليوم لسه.")
+        lines.append("")
+        lines.append("ابدأ من <code>/qotd</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["days"]:
+            lines.append("• أسبوع %s — مفيش إجابات" % r["start"])
+            continue
+        lines.append("• أسبوع %s — <b>%d</b> يوم · <b>%d</b> صح (%d%%)"
+                     % (r["start"], r["days"], r["right"], r["pct"]))
+    have = [r for r in rows if r["days"]]
+    if len(have) >= 2:
+        d = (have[0]["pct"] or 0) - (have[1]["pct"] or 0)
+        lines.append("")
+        if d >= 10:
+            lines.append("📈 دقتك أحسن بـ%d نقطة عن الأسبوع اللي فات." % int(d))
+        elif d <= -10:
+            lines.append("📉 دقتك نزلت %d نقطة — راجع الأسئلة اللي فوّتتها: "
+                         "<code>/qotdmissed</code>" % int(abs(d)))
+        else:
+            lines.append("➖ دقتك ثابتة — جرّب تجاوب كل يوم عشان السلسلة تكبر.")
+    lines.append("")
+    lines.append("سلسلتك: <code>/qotdstreak</code> · المراجعة: <code>/qotdreview</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أخطاء ظهرت مقابل اتصححت
+def mistake_window(uid, days=7):
+    """في آخر كام يوم: كام خطأ جديد ظهر، وكام خطأ اتصحح."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    new_row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND seen_at>=?",
+                   (uid, d0)) or {}
+    fix_row = _one("SELECT COUNT(*) n FROM px_events WHERE user_id=? "
+                   "AND kind='mistake_fixed' AND ts>=?", (uid, d0)) or {}
+    new = int(new_row.get("n") or 0)
+    fixed = int(fix_row.get("n") or 0)
+    return {"days": span, "new": new, "fixed": fixed, "net": new - fixed,
+            "open": open_mistakes(uid)}
+
+
+def mistake_window_text(uid, days=7):
+    d = mistake_window(uid, days)
+    lines = ["🧾 <b>أخطاء ظهرت مقابل اتصححت</b> — آخر %d يوم" % d["days"], ""]
+    if not d["new"] and not d["fixed"] and not d["open"]:
+        lines.append("مفيش أخطاء مسجلة — تمام 👌")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("ظهر جديد: <b>%d</b>" % d["new"])
+    lines.append("اتصلح: <b>%d</b>" % d["fixed"])
+    lines.append("أخطاء مفتوحة دلوقتي: <b>%d</b>" % d["open"])
+    lines.append("")
+    if d["net"] > 0:
+        lines.append("⚠️ الأخطاء بتزيد أسرع من ما بتصلحها (+%d)." % d["net"])
+        lines.append("خصص ١٠ دقايق: <code>/mistakes</code> — ٣ أخطاء بس النهارده.")
+    elif d["net"] < 0:
+        lines.append("✅ بتصلح أكتر من اللي بتغلط فيه (%d)." % abs(d["net"]))
+    else:
+        lines.append("➖ متعادل — حاول تصلح خطأ زيادة النهارده.")
+    if d["fixed"]:
+        goal = fix_goal_state(uid)
+        if goal["goal"]:
+            lines.append("")
+            lines.append("هدفك الأسبوعي: %d من %d — <code>/fixgoal</code>"
+                         % (goal["done"], goal["goal"]))
     return "\n".join(lines)

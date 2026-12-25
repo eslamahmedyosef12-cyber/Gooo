@@ -4695,6 +4695,7 @@ HELP_GROUPS = [
         ("/gradesvsresults", "درجاتك اليومية مقابل امتحاناتك"),
         ("/gpadrag", "أنهي مادة بتنزّل معدلك"),
         ("/topicsstale", "مواضيع محتاجة تحديث ثقتك فيها"),
+        ("/brief", "بريف سريع للنهارده"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4765,6 +4766,7 @@ HELP_GROUPS = [
         ("/moodplan", "خطة النهارده على حسب طاقتك"),
         ("/sleepdebt", "دين النوم اللي عليك"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
+        ("/reviewstreak", "سلسلة أيام مراجعة الملاحظات"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
         ("/topicplan", "خطة من مواضيعك الضعيفة"),
@@ -9108,6 +9110,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/brief", "/بريف_النهارده"):
+        return (brief_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
+    if cmd in ("/reviewstreak", "/سلسلة_المراجعة"):
+        return (review_streak_text(st), {"inline_keyboard": [[
+            {"text": "🔁 ابدأ المراجعة", "callback_data": "p:flash"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicsstale", "/مواضيع_قديمة"):
         return (topics_stale_text(21, st), {"inline_keyboard": [[
             {"text": "🗂 كل مواضيعي", "callback_data": "home"},
@@ -10766,4 +10776,115 @@ def sleep_debt_text(st=None):
             lines.append("ده يوم كامل نوم ناقص — ابدأ بليلتين ٨ ساعات.")
     else:
         lines.append("✅ مفيش دين — إنت نام كفاية (%0.1f ساعة زيادة)." % abs(net))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بريف النهارده
+def brief(st=None):
+    """كل اللي محتاج تعرفه النهارده في نظرة."""
+    st = load() if st is None else st
+    td = now_local().date()
+    plan = []
+    for sid, _idx, title in (plan_items(3, st) or []):
+        plan.append({"sid": sid, "title": str(title or ""),
+                     "name": (section(sid) or {}).get("n") or sid})
+    exams = []
+    for sid, day in (st.get("exams") or {}).items():
+        if not section(sid):
+            continue
+        try:
+            dd = dt.date.fromisoformat(str(day)[:10])
+        except ValueError:
+            continue
+        days = (dd - td).days
+        if days >= 0:
+            exams.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                          "days": days, "d": dd.isoformat()})
+    exams.sort(key=lambda r: r["days"])
+    due = flash_stats(st)
+    mood = (st.get("mood") or {}).get(today())
+    return {"plan": plan, "exam": exams[0] if exams else None, "due": due,
+            "focus_today": focus_minutes_today(st), "focus_goal": focus_goal(st),
+            "mood": mood, "streak": int(st.get("streak") or 0)}
+
+
+def brief_text(st=None):
+    st = load() if st is None else st
+    d = brief(st)
+    lines = ["☀️ <b>بريف النهارده</b>", ""]
+    if d["exam"]:
+        when = "النهارده" if d["exam"]["days"] == 0 else "فاضل %d يوم" % d["exam"]["days"]
+        lines.append("🎯 أقرب امتحان: <b>%s</b> — %s" % (_esc(d["exam"]["name"]), when))
+    if d["streak"]:
+        lines.append("🔥 سلسلتك: <b>%d</b> يوم" % d["streak"])
+    if d["focus_goal"]:
+        lines.append("⏱ تركيزك النهارده: <b>%d</b> من %d دقيقة"
+                     % (d["focus_today"], d["focus_goal"]))
+    lines.append("")
+    if d["plan"]:
+        lines.append("<b>خطتك:</b>")
+        for i, it in enumerate(d["plan"], 1):
+            lines.append("%d. %s — %s" % (i, _clip(it["title"], 34), _esc(it["name"])))
+    else:
+        lines.append("مفيش ملفات في الخطة — <code>/plan</code>")
+    lines.append("")
+    if d["due"]["due"]:
+        lines.append("🔁 بطاقات مستحقة النهارده: <b>%d</b>" % d["due"]["due"])
+    else:
+        lines.append("🔁 مفيش بطاقات مستحقة — تمام.")
+    if d["mood"] is None:
+        lines.append("🔋 مسجلتش طاقتك: <code>/mood 1..5</code>")
+    else:
+        lines.append("🔋 طاقتك: <b>%s</b> من ٥" % d["mood"])
+    lines.append("")
+    lines.append("ابدأ بـ٢٥ دقيقة: <code>/focus</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سلسلة المراجعة
+def review_streak(days=60, st=None):
+    """كام يوم ورا بعض راجعت فيه ملاحظات على الأقل مرة."""
+    st = st or load()
+    td = now_local().date()
+    had = set()
+    for rec in (st.get("notes_srs") or {}).values():
+        if not isinstance(rec, dict):
+            continue
+        last = str(rec.get("last") or "")[:10]
+        if last:
+            had.add(last)
+    streak = 0
+    probe = td
+    if td.isoformat() not in had:
+        probe = td - dt.timedelta(days=1)
+        if probe.isoformat() not in had:
+            return {"streak": 0, "today": td.isoformat() in had,
+                    "days": len(had), "best": 0, "last": ""}
+    while probe.isoformat() in had and streak < int(days):
+        streak += 1
+        probe = probe - dt.timedelta(days=1)
+    return {"streak": streak, "today": td.isoformat() in had,
+            "days": len(had), "best": streak,
+            "last": max(had) if had else ""}
+
+
+def review_streak_text(st=None):
+    st = load() if st is None else st
+    d = review_streak(st=st)
+    lines = ["🔁 <b>سلسلة مراجعة الملاحظات</b>", ""]
+    if not d["days"]:
+        lines.append("لسه ما راجعتش أي ملاحظة.")
+        lines.append("")
+        lines.append("ابدأ: <code>/flash</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك: <b>%d</b> يوم ورا بعض" % d["streak"])
+    lines.append("أيام راجعت فيها: <b>%d</b> · آخر يوم: <b>%s</b>"
+                 % (d["days"], d["last"] or "—"))
+    lines.append("")
+    if d["today"]:
+        lines.append("✅ راجعت النهارده — السلسلة مكملة.")
+    elif d["streak"]:
+        lines.append("⚠️ لسه ما راجعتش النهارده — ٥ دقايق تكفي عشان السلسلة تكمل.")
+    else:
+        lines.append("ابدأ سلسلة جديدة النهارده: <code>/flash</code>")
     return "\n".join(lines)
