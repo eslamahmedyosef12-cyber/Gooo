@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_qotdreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        qotd_review_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_certnext(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        cert_next_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_assignboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9723,6 +9737,96 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ مراجعة سؤال إمبارح وأقرب شهادة
+def qotd_review(uid, day=None):
+    """سؤال إمبارح: إجابته الصح وليه، وإجابتك إنت."""
+    uid = int(uid)
+    day = day or (today() - dt.timedelta(days=1))
+    lv, qi, q = qotd_pick(day.isoformat() if hasattr(day, "isoformat") else str(day))
+    if not q:
+        return None
+    row = qotd_answer_of(uid, day.isoformat() if hasattr(day, "isoformat") else str(day))
+    mine = int(row["opt"]) if row else None
+    correct = int(q.get("answer", -1) or 0)
+    return {"day": day.isoformat() if hasattr(day, "isoformat") else str(day),
+            "level": lv, "q": str(q.get("q") or ""),
+            "options": q.get("options") or [], "answer": correct,
+            "why": str(q.get("why") or ""), "mine": mine,
+            "correct_flag": (mine == correct) if mine is not None else None}
+
+
+def qotd_review_text(uid):
+    d = qotd_review(uid)
+    head = "<b>مراجعة سؤال إمبارح</b>"
+    if not d:
+        return head + "\n\nمفيش سؤال مسجل لإمبارح."
+    lines = [head, "<i>%s</i>" % esc(clip(d["q"], 90)), ""]
+    opts = d["options"]
+    letters = ["أ", "ب", "ج", "د", "هـ"]
+    if 0 <= d["answer"] < len(opts):
+        lines.append("✅ الإجابة الصح: <b>%s) %s</b>"
+                     % (letters[d["answer"]], esc(clip(str(opts[d["answer"]]), 60))))
+    if d["mine"] is None:
+        lines.append("⚪ إنت ما جاوبتش السؤال ده.")
+    elif d["correct_flag"]:
+        lines.append("🎉 إجابتك كانت صح — ثبّتها.")
+    else:
+        mine_txt = ("%s) %s" % (letters[d["mine"]], esc(clip(str(opts[d["mine"]]), 60)))
+                    if 0 <= d["mine"] < len(opts) else "—")
+        lines.append("❌ إجابتك كانت: %s" % mine_txt)
+    if d["why"]:
+        lines.append("")
+        lines.append("💡 <b>ليه:</b> %s" % esc(clip(d["why"], 220)))
+    lines.append("")
+    lines.append("سؤال النهارده: <code>/qotd</code>")
+    return "\n".join(lines)
+
+
+def cert_next(uid, limit=3):
+    """أقرب المستويات للشهادة — الأعلى جاهزية الأول."""
+    rows = []
+    try:
+        levels = [int(lv["n"]) for lv in C.index()["levels"]]
+    except Exception:  # noqa: BLE001
+        levels = []
+    for n in levels:
+        r = level_ready(uid, n)
+        if not r:
+            continue
+        left_lessons = max(0, r["lessons"] - r["seen"])
+        rows.append({"level": n, "title": r["title"], "score": r["score"],
+                     "left_lessons": left_lessons, "misses": r["misses"],
+                     "acc": r["acc"]})
+    rows.sort(key=lambda r: -r["score"])
+    return rows[:int(limit)]
+
+
+def cert_next_text(uid):
+    rows = cert_next(uid)
+    head = "<b>أقرب شهادة ليك</b>"
+    if not rows:
+        return head + "\n\nمفيش مستويات متاحة."
+    lines = [head, ""]
+    for r in rows:
+        gap = []
+        if r["left_lessons"]:
+            gap.append("%d درس" % r["left_lessons"])
+        if r["misses"]:
+            gap.append("%d خطأ" % r["misses"])
+        if r["acc"] is not None and r["acc"] < 0.85:
+            gap.append("دقة %d%%" % int(round(100 * r["acc"])))
+        tail = (" · فاضل " + "، ".join(gap)) if gap else " · جاهز ✅"
+        lines.append("• مستوى %d — %s: <b>%d%%</b>%s"
+                     % (r["level"], esc(clip(r["title"], 26)), r["score"], tail))
+    top = rows[0]
+    lines.append("")
+    if top["score"] >= 85:
+        lines.append("خد شهادتك دلوقتي: <code>/cert</code>")
+    else:
+        lines.append("أقرب واحد: <code>/levelready %d</code>" % top["level"])
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ لوحة الواجبات وسلسلة المحاكاة
@@ -10769,6 +10873,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("qotdreview", cmd_qotdreview),
+        CommandHandler("certnext", cmd_certnext),
         CommandHandler("assignboard", cmd_assignboard),
         CommandHandler("mockstreak", cmd_mockstreak),
         CommandHandler("dailyweek", cmd_dailyweek),
@@ -11073,7 +11179,8 @@ def help_lines() -> str:
         "/topmissed (للمشرف) أصعب أسئلة الفصل\n"        "/classstreak سلسلة نشاط الفصل\n"
         "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"        "/dailyweek تحدي اليوم آخر ٧ أيام\n"
         "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
-        "/assignboard (للمشرف) حالة الواجبات\n"
+        "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
+        "/certnext أقرب شهادة ليك\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

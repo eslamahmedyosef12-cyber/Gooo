@@ -4695,6 +4695,7 @@ HELP_GROUPS = [
         ("/grade", "تسجيل درجة"), ("/grades", "درجاتي"), ("/gradetypes", "حسب نوع الامتحان"),
         ("/gradehistory", "تاريخ درجات مادة"), ("/gpa", "المعدل"),
         ("/graderecent", "آخر درجاتك"),
+        ("/gradeweek", "درجاتك الأسبوع ده"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
@@ -4717,6 +4718,7 @@ HELP_GROUPS = [
     ("📝 الملاحظات والمراجعة", [
         ("/notes", "ملاحظاتي"), ("/nfind", "بحث في الملاحظات"),
         ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
+        ("/examnotes", "ملاحظات قبل الامتحان"),
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
@@ -4805,6 +4807,124 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ملاحظات قبل الامتحان ودرجات الأسبوع
+def exam_notes(sid=None, st=None):
+    """ملاحظات مادة أقرب امتحان اللي محتاجة مراجعة (أو كلها لو مفيش امتحان)."""
+    st = st or load()
+    if not sid:
+        exams = exam_rows(st)
+        sid = exams[0]["k"] if exams else None
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        s_id, _sep, title = k.partition("::")
+        if sid and s_id != sid:
+            continue
+        last = str((st.get("notes_reviewed") or {}).get(k) or "")[:10]
+        srs = (st.get("notes_srs") or {}).get(k) or {}
+        due = str(srs.get("due") or "")[:10]
+        out.append({"sid": s_id, "title": title, "last": last, "due": due,
+                    "body": body})
+    out.sort(key=lambda r: (r["last"] or "0000", r["title"]))
+    return sid, out
+
+
+def exam_notes_text(st=None):
+    st = st or load()
+    sid, rows = exam_notes(st=st)
+    sec = section(sid) or {} if sid else {}
+    head = "📝 <b>ملاحظات قبل الامتحان</b>"
+    if sid:
+        exams = exam_rows(st)
+        near = exams[0] if exams else None
+        head += " — %s" % _esc((near or {}).get("n") or sec.get("n") or sid)
+    lines = [head, ""]
+    if not rows:
+        lines.append("مفيش ملاحظات في المادة دي لسه.")
+        lines.append("")
+        lines.append("اكتب ملاحظة: <code>/note %s درس 1</code>" % (sid or "fiqh"))
+        return "\n".join(lines)
+    stale = [r for r in rows if not r["last"]]
+    lines.append("عندك <b>%d</b> ملاحظة" % len(rows)
+                 + ("، منهم <b>%d</b> ما اتراجعتش خالص." % len(stale) if stale else "."))
+    lines.append("")
+    for r in rows[:6]:
+        when = r["last"] or "ما اتراجعتش"
+        lines.append("• %s <i>(%s)</i>" % (_esc(_clip(r["title"], 40)), when))
+    lines.append("")
+    lines.append("راجعهم: <code>/notesreview</code>")
+    return "\n".join(lines)
+
+
+def grade_week(st=None):
+    """درجات الأسبوع ده مقابل اللي فات."""
+    st = st or load()
+    d0 = dt.date.fromisoformat(today())
+    cur_since = (d0 - dt.timedelta(days=6)).isoformat()
+    prev_since = (d0 - dt.timedelta(days=13)).isoformat()
+
+    def bucket(lo, hi=None):
+        out = []
+        for sid, rows in (st.get("grades") or {}).items():
+            for r in (rows or []):
+                if not isinstance(r, dict):
+                    continue
+                d = str(r.get("d") or "")[:10]
+                if not d or d < lo:
+                    continue
+                if hi and d >= hi:
+                    continue
+                try:
+                    m = float(r.get("m") or 0)
+                    sc = float(r.get("s") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if m <= 0:
+                    continue
+                out.append({"sid": sid, "pct": 100.0 * sc / m, "d": d})
+        return out
+
+    cur = bucket(cur_since)
+    prev = bucket(prev_since, cur_since)
+
+    def avg(rows):
+        return (sum(r["pct"] for r in rows) / float(len(rows))) if rows else 0.0
+
+    return {"now": len(cur), "now_avg": avg(cur), "before": len(prev),
+            "before_avg": avg(prev), "rows": sorted(cur, key=lambda r: r["d"])}
+
+
+def grade_week_text(st=None):
+    st = st or load()
+    w = grade_week(st)
+    lines = ["🧮 <b>درجاتك الأسبوع ده</b>", ""]
+    if not w["now"] and not w["before"]:
+        lines.append("مفيش درجات مسجلة في الأسبوعين.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    lines.append("الأسبوع ده: <b>%d</b> درجة" % w["now"])
+    if w["now"]:
+        lines.append("متوسطك: <b>%d%%</b>" % int(round(w["now_avg"])))
+    if w["before"]:
+        diff = w["now_avg"] - w["before_avg"] if w["now"] else -w["before_avg"]
+        arrow = "🔼" if diff > 0 else ("🔽" if diff < 0 else "➡️")
+        lines.append("الأسبوع اللي فات: %d درجة بمتوسط %d%%"
+                     % (w["before"], int(round(w["before_avg"]))))
+        if w["now"]:
+            lines.append("%s الفرق: <b>%+d</b> نقطة" % (arrow, int(round(diff))))
+    lines.append("")
+    if w["now"]:
+        for r in w["rows"][:6]:
+            sec = section(r["sid"]) or {}
+            lines.append("• %s — %d%% <i>(%s)</i>"
+                         % (_esc(sec.get("n") or r["sid"]), int(round(r["pct"])), r["d"]))
+    else:
+        lines.append("💡 سجّل درجات الأسبوع ده عشان المقارنة تبان: <code>/grade</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ملفات الغلط من غير ملاحظة وتغطية الملاحظات
@@ -7874,6 +7994,13 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examnotes", "/ملاحظات_الامتحان"):
+        sid = args[0] if args else None
+        return (exam_notes_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeweek", "/درجاتي_الأسبوع"):
+        return (grade_week_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missnotes", "/غلطاتي_من_غير_ملاحظة"):
         return (miss_notes_text(st), {"inline_keyboard": [[
