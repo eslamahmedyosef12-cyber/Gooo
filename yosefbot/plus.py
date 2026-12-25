@@ -4692,6 +4692,7 @@ HELP_GROUPS = [
         ("/turnover", "الملف بياخد كام يوم لحد ما يخلص"),
         ("/planpace", "خطتك محتاجة كام ملف في اليوم"),
         ("/risksubjects", "أنهي مادة تستحق وقتك الأول"),
+        ("/gradesvsresults", "درجاتك اليومية مقابل امتحاناتك"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4758,6 +4759,7 @@ HELP_GROUPS = [
         ("/sleep", "نومك وتأثيره على تركيزك"),
         ("/sleepgoal", "هدف ساعات نومك"),
         ("/sleeptrend", "نومك أسبوع بأسبوع"),
+        ("/sleepexam", "نومك قبل الامتحانات ونتايجها"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
@@ -9102,6 +9104,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/gradesvsresults", "/درجاتي_في_الاتنين"):
+        return (grades_vs_results_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepexam", "/نومي_قبل_الامتحان"):
+        return (sleep_exam_text(st), {"inline_keyboard": [[
+            {"text": "😴 سجل نومك", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/risksubjects", "/مواد_الخطر"):
         return (risk_subjects_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -10379,4 +10389,144 @@ def sleep_trend_text(weeks=4, st=None):
             lines.append("📉 نومك قلّ (%0.1f ساعة) — حاول تظبط مواعيد النوم." % abs(diff))
         else:
             lines.append("➖ نومك ثابت — كمّل على نفس النظام.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ درجاتي في الاتنين
+def _pct_avg(rows):
+    vals = []
+    for r in rows or []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            s = float(r.get("s") or 0)
+            m = float(r.get("m") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        vals.append(100.0 * s / m)
+    return (sum(vals) / float(len(vals))) if vals else None
+
+
+def grades_vs_results(st=None):
+    """مقارنة معدلك من الدرجات اليومية بمعدلك في الامتحانات، لكل مادة."""
+    st = st or load()
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        g = _pct_avg((st.get("grades") or {}).get(sid))
+        e = _pct_avg((st.get("exam_results") or {}).get(sid))
+        if g is None and e is None:
+            continue
+        rows.append({"sid": sid, "name": sec.get("n") or sid, "grades": g, "exams": e,
+                     "gap": (None if (g is None or e is None) else e - g)})
+    rows.sort(key=lambda r: -(abs(r["gap"]) if r["gap"] is not None else -1))
+    return rows
+
+
+def grades_vs_results_text(st=None):
+    st = load() if st is None else st
+    rows = grades_vs_results(st)
+    lines = ["🧮 <b>درجاتك في الاتنين</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code> · <code>/examresult fiqh 85/100</code>")
+        return "\n".join(lines)
+    for r in rows:
+        g = "%d%%" % int(round(r["grades"])) if r["grades"] is not None else "—"
+        e = "%d%%" % int(round(r["exams"])) if r["exams"] is not None else "—"
+        tail = ""
+        if r["gap"] is not None:
+            tail = " · فرق %+d" % int(round(r["gap"]))
+        lines.append("• <b>%s</b> — يومي %s · امتحانات %s%s"
+                     % (_esc(r["name"]), g, e, tail))
+    gaps = [r for r in rows if r["gap"] is not None]
+    lines.append("")
+    if not gaps:
+        lines.append("💡 محتاج درجات من النوعين في نفس المادة عشان المقارنة تبان.")
+        return "\n".join(lines)
+    worst = max(gaps, key=lambda r: abs(r["gap"]))
+    if worst["gap"] <= -10:
+        lines.append("⚠️ <b>%s</b>: امتحاناتك أقل من يومياتك بـ%d — يمكن بتتوتر في الامتحان."
+                     % (_esc(worst["name"]), int(round(abs(worst["gap"])))))
+        lines.append("جرّب تحل امتحان كامل بالوقت: <code>/sprint</code>")
+    elif worst["gap"] >= 10:
+        lines.append("⚠️ <b>%s</b>: امتحاناتك أعلى من يومياتك بـ%d — يمكن بتتهاون في الواجب."
+                     % (_esc(worst["name"]), int(round(worst["gap"]))))
+    else:
+        lines.append("✅ اليومي والامتحانات متقاربين — تقييمك لنفسك دقيق.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك قبل الامتحان
+def sleep_before_exams(st=None):
+    """لكل نتيجة امتحان: نومك الليلة اللي قبله (لو متسجل)."""
+    st = st or load()
+    sleep = st.get("sleep") or {}
+    out = []
+    for sid, res in (st.get("exam_results") or {}).items():
+        for x in (res or []):
+            if not isinstance(x, dict):
+                continue
+            d = str(x.get("d") or "")[:10]
+            try:
+                prev = (dt.date.fromisoformat(d) - dt.timedelta(days=1)).isoformat()
+            except ValueError:
+                continue
+            raw = sleep.get(prev, sleep.get(d))
+            h = None
+            try:
+                h = float(raw) if raw is not None else None
+            except (TypeError, ValueError):
+                h = None
+            try:
+                pct = 100.0 * float(x.get("s") or 0) / max(1.0, float(x.get("m") or 0))
+            except (TypeError, ValueError):
+                continue
+            out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                        "d": d, "pct": pct, "h": h})
+    out.sort(key=lambda r: r["d"])
+    return out
+
+
+def sleep_exam_text(st=None):
+    st = load() if st is None else st
+    rows = sleep_before_exams(st)
+    lines = ["😴 <b>نومك قبل الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش نتايج امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل نتيجة: <code>/examresult fiqh 85/100</code>")
+        return "\n".join(lines)
+    have = [r for r in rows if r["h"] is not None]
+    for r in rows[-6:]:
+        h = ("%0.1f ساعة" % r["h"]) if r["h"] is not None else "مفيش تسجيل"
+        lines.append("• %s — %s · %s · <b>%d%%</b>"
+                     % (r["d"][5:], _esc(r["name"]), h, int(round(r["pct"]))))
+    lines.append("")
+    if not have:
+        lines.append("💡 سجّل نومك كل يوم: <code>/sleep 7.5</code> — وأنا أقارن بنتايجك.")
+        return "\n".join(lines)
+    good = [r for r in have if r["h"] >= 7]
+    short = [r for r in have if r["h"] < 7]
+    if good and short:
+        g = sum(r["pct"] for r in good) / float(len(good))
+        s = sum(r["pct"] for r in short) / float(len(short))
+        lines.append("امتحانات بعد نوم ٧+ ساعات: <b>%d</b> · متوسط <b>%d%%</b>"
+                     % (len(good), int(round(g))))
+        lines.append("امتحانات بعد نوم أقل من ٧: <b>%d</b> · متوسط <b>%d%%</b>"
+                     % (len(short), int(round(s))))
+        lines.append("")
+        if g - s >= 5:
+            lines.append("💡 نمت كفاية قبل امتحاناتك فجبت أعلى بـ%d نقطة." % int(round(g - s)))
+        elif s - g >= 5:
+            lines.append("💡 النتايج مش متأثرة بالنوم في بياناتك — بس النوم المنتظم بيحمي صحتك.")
+        else:
+            lines.append("💡 الفرق صغير — نام ٧+ ساعات قبل أي امتحان كاحتياط.")
+    else:
+        lines.append("💡 محتاج امتحانات بعد ليالي نوم مختلفة عشان المقارنة تبان.")
     return "\n".join(lines)

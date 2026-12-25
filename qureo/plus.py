@@ -8748,6 +8748,21 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_leaguehistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        league_history_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_referrals(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(referrals_text(), reply_markup=owner_kb())
+
+
 async def cmd_focusdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11955,6 +11970,8 @@ def command_handlers():
         CommandHandler("newstudents", cmd_newstudents),
         CommandHandler("focusdrop", cmd_focusdrop),
         CommandHandler("placeboard", cmd_placeboard),
+        CommandHandler("leaguehistory", cmd_leaguehistory),
+        CommandHandler("referrals", cmd_referrals),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12290,7 +12307,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13048,4 +13065,95 @@ def place_board_text():
     if low:
         lines.append("")
         lines.append("⚠️ %d طالب في مستوى ١ أو أقل — محتاجين متابعة." % len(low))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- نقاطك أسبوع بأسبوع
+def league_history(uid, weeks=8):
+    """نقاط البطولة لكل أسبوع، الأحدث الأول."""
+    out = []
+    for r in _all("SELECT week, points FROM px_league WHERE user_id=? "
+                  "ORDER BY week DESC LIMIT ?", (int(uid), int(weeks))):
+        out.append({"week": str(r.get("week") or ""), "points": int(r.get("points") or 0)})
+    return out
+
+
+def league_history_text(uid, weeks=8):
+    rows = league_history(uid, weeks)
+    lines = ["📈 <b>نقاطك أسبوع بأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش نقاط مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code> · <code>/mock</code>")
+        return "\n".join(lines)
+    now_pts = league_points(uid)
+    tier, nxt = league_tier(now_pts)
+    lines.append("الأسبوع الحالي: <b>%d</b> نقطة · رتبتك: <b>%s</b>"
+                 % (now_pts, esc(str(tier))))
+    if nxt:
+        lines.append("<i>فاضل %d نقطة للرتبة اللي بعدها.</i>" % (int(nxt) - int(now_pts)))
+    lines.append("")
+    for r in rows:
+        lines.append("• %s — %s %d" % (r["week"], bar(min(100, r["points"])), r["points"]))
+    pts = [r["points"] for r in rows]
+    best = max(pts)
+    lines.append("")
+    lines.append("أحسن أسبوع: <b>%d</b> نقطة · متوسطك: <b>%0.1f</b>"
+                 % (best, sum(pts) / float(len(pts))))
+    if len(pts) >= 4:
+        recent = sum(pts[:3]) / 3.0
+        before = sum(pts[3:6]) / float(len(pts[3:6]))
+        diff = recent - before
+        if diff >= 10:
+            lines.append("📈 آخر ٣ أسابيع أحسن من اللي قبلهم بـ%0.0f نقطة." % diff)
+        elif diff <= -10:
+            lines.append("📉 نقاطك نازلة (%0.0f) — ارجع لـ<code>/daily</code> كل يوم." % abs(diff))
+        else:
+            lines.append("➖ مستواك ثابت — جرّب تحدي إضافي كل يوم.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- الدعوات (للمشرف)
+def referral_board(limit=10):
+    """مين جاب أكتر طلاب بكود الدعوة."""
+    out = []
+    for r in _all(
+            "SELECT x.inviter, COUNT(*) n, "
+            "COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name "
+            "FROM px_ref x LEFT JOIN students s ON s.user_id=x.inviter "
+            "GROUP BY x.inviter ORDER BY COUNT(*) DESC, x.inviter"):
+        out.append({"uid": int(r.get("inviter") or 0), "name": str(r.get("name") or "طالب"),
+                    "n": int(r.get("n") or 0)})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def referrals_week(days=7):
+    span = max(1, int(days))
+    d0, _d1 = day_bounds(today() - dt.timedelta(days=span - 1))
+    row = _one("SELECT COUNT(*) n FROM px_ref x JOIN registrations r "
+               "ON r.user_id=x.invited WHERE r.created>=?", (d0,)) or {}
+    return int(row.get("n") or 0)
+
+
+def referrals_text(days=7):
+    rows = referral_board()
+    lines = ["🤝 <b>الدعوات</b>", ""]
+    total = _scalar("SELECT COUNT(*) FROM px_ref")
+    total = int(total or 0)
+    if not total:
+        lines.append("مفيش دعوات مسجلة لسه.")
+        lines.append("")
+        lines.append("كل طالب عنده كود في <code>/invite</code>.")
+        return "\n".join(lines)
+    lines.append("إجمالي اللي جوّا بالدعوات: <b>%d</b> · آخر %d يوم: <b>%d</b>"
+                 % (total, int(days), referrals_week(days)))
+    lines.append("")
+    lines.append("<b>أكتر الناس بتجيب طلاب:</b>")
+    for i, r in enumerate(rows[:5], 1):
+        lines.append("%d. %s — %d طالب" % (i, esc(r["name"]), r["n"]))
+    lines.append("")
+    if rows:
+        lines.append("💡 كرّم <b>%s</b> — أكتر واحد بيجيب صحابه." % esc(rows[0]["name"]))
     return "\n".join(lines)
