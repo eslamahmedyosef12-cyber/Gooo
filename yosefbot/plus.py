@@ -4705,6 +4705,7 @@ HELP_GROUPS = [
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/results", "كل نتايج امتحاناتك"),
+        ("/resulttarget", "نتايجك مقابل أهدافك"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
         ("/gradedrop", "المواد اللي نزلت"),
         ("/examorder", "ترتيب مذاكرة أقرب امتحان"),
@@ -4722,6 +4723,7 @@ HELP_GROUPS = [
         ("/sessionstats", "إحصائيات جلساتي"),
         ("/focusgap", "آخر جلسة تركيز"),
         ("/sessionsdaily", "تركيزك يوم بيوم"),
+        ("/focustrend", "تركيزك أسبوع بأسبوع"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -4824,6 +4826,114 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ النتايج مقابل الأهداف واتجاه التركيز
+def result_targets(st=None):
+    """لكل مادة: هدفك مقابل متوسط نتايج امتحاناتك."""
+    st = st or load()
+    out = []
+    for sid, target in (st.get("targets") or {}).items():
+        rows = [r for r in (st.get("exam_results") or {}).get(sid, []) if isinstance(r, dict)]
+        pcts = []
+        for r in rows:
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        sec = section(sid) or {}
+        avg = (sum(pcts) / len(pcts)) if pcts else None
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "target": float(target), "avg": avg, "n": len(pcts),
+                    "gap": (avg - float(target)) if avg is not None else None})
+    out.sort(key=lambda r: (r["gap"] if r["gap"] is not None else -999))
+    return out
+
+
+def result_target_text(st=None):
+    st = load() if st is None else st
+    rows = result_targets(st)
+    lines = ["🎯 <b>نتايجك مقابل أهدافك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف درجات متظبطة.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        if r["avg"] is None:
+            lines.append("• <b>%s</b> — هدف %d%% · مفيش نتايج امتحانات مسجلة"
+                         % (_esc(r["name"]), int(r["target"])))
+            continue
+        icon = "✅" if r["gap"] >= 0 else ("⚠️" if r["gap"] >= -10 else "🔴")
+        lines.append("%s <b>%s</b> — هدف %d%% · متوسطك %d%% (%+d) · %d نتيجة"
+                     % (icon, _esc(r["name"]), int(r["target"]), int(round(r["avg"])),
+                        int(round(r["gap"])), r["n"]))
+    short = [r for r in rows if r["gap"] is not None and r["gap"] < 0]
+    lines.append("")
+    if short:
+        lines.append("🔴 تحت الهدف: %s" % "، ".join(_esc(r["name"]) for r in short[:3]))
+        lines.append("سجّل نتيجة: <code>/examresult %s 18/20</code>" % short[0]["sid"])
+    else:
+        lines.append("👏 كله في الهدف أو فوقه — حافظ على المستوى.")
+    return "\n".join(lines)
+
+
+def focus_trend(weeks=4, st=None):
+    """دقايق التركيز أسبوع بأسبوع (الأحدث الأول)."""
+    st = st or load()
+    today_d = dt.date.fromisoformat(today())
+    out = []
+    for w in range(int(weeks)):
+        end = today_d - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        total = 0
+        days = 0
+        for r in (st.get("sessions_log") or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                d = dt.date.fromisoformat(str(r.get("ts") or "")[:10])
+            except ValueError:
+                continue
+            if not (start <= d <= end):
+                continue
+            try:
+                total += int(r.get("min") or 0)
+            except (TypeError, ValueError):
+                pass
+            days += 1
+        out.append({"week_start": start.isoformat(), "min": total, "sessions": days})
+    return out
+
+
+def focus_trend_text(weeks=4, st=None):
+    st = load() if st is None else st
+    rows = focus_trend(weeks, st)
+    lines = ["⏱ <b>تركيزك أسبوع بأسبوع</b>", ""]
+    if not any(r["min"] for r in rows):
+        lines.append("مفيش جلسات مسجلة في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    peak = max(r["min"] for r in rows) or 1
+    for r in rows:
+        bars = int(round(10.0 * r["min"] / peak))
+        lines.append("• أسبوع %s %s <b>%d</b> دقيقة (%d جلسة)"
+                     % (r["week_start"], "█" * bars or "—", r["min"], r["sessions"]))
+    have = [r for r in rows if r["min"]]
+    if len(have) >= 2:
+        diff = have[0]["min"] - have[1]["min"]
+        lines.append("")
+        if diff > 0:
+            lines.append("🔼 تركيزك زاد <b>%d</b> دقيقة عن الأسبوع اللي فات." % diff)
+        elif diff < 0:
+            lines.append("🔽 تركيزك قل <b>%d</b> دقيقة عن الأسبوع اللي فات." % abs(diff))
+        else:
+            lines.append("➡️ نفس تركيز الأسبوع اللي فات.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ كل نتايج الامتحانات وتعارض الخطة
@@ -8758,6 +8868,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/resulttarget", "/نتايجي_وأهدافي"):
+        return (result_target_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focustrend", "/تركيزي_أسبوعيًا"):
+        return (focus_trend_text(4, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/results", "/نتايجي"):
         return (all_results_text(st), {"inline_keyboard": [[

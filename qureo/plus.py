@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_classready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_ready_text(), reply_markup=owner_kb())
+
+
+async def cmd_myxp(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_xp_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_focusdays(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9861,6 +9876,86 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ جاهزية الفصل ونقاطي النهارده
+def class_ready(limit=200):
+    """جاهزية كل طالب للامتحان — توزيع الفصل."""
+    rows = roster_rows(limit=limit)
+    out = []
+    for r in rows:
+        try:
+            ready = readiness(r["uid"])
+        except Exception:  # noqa: BLE001
+            continue
+        out.append({"uid": r["uid"], "name": r["name"], "score": ready["score"],
+                    "acc": ready["acc"], "coverage": ready["coverage"],
+                    "remaining": ready["remaining"]})
+    out.sort(key=lambda r: r["score"])
+    return out
+
+
+def class_ready_text():
+    rows = class_ready()
+    head = "<b>جاهزية الفصل للامتحان</b>"
+    if not rows:
+        return head + "\n\nمفيش طلاب مسجلين."
+    scores = [r["score"] for r in rows]
+    avg = sum(scores) / float(len(scores))
+    ready = [r for r in rows if r["score"] >= 70]
+    risk = [r for r in rows if r["score"] < 40]
+    lines = [head, ""]
+    lines.append("متوسط الفصل: <b>%d%%</b> من %d طالب" % (int(round(avg)), len(rows)))
+    lines.append("جاهزين (٧٠٪+): <b>%d</b> · في خطر (أقل من ٤٠٪): <b>%d</b>"
+                 % (len(ready), len(risk)))
+    lines.append("")
+    lines.append("<b>أقل ٥ جاهزية:</b>")
+    for r in rows[:5]:
+        lines.append("• %s — <b>%d%%</b> (دقة %d%% · فاضل %d درس)"
+                     % (esc(r["name"]), r["score"], r["acc"], r["remaining"]))
+    if ready:
+        lines.append("")
+        lines.append("👏 أعلى واحد: %s — %d%%"
+                     % (esc(rows[-1]["name"]), rows[-1]["score"]))
+    lines.append("")
+    lines.append("💡 ابعت تنبيه للمتعثرين: <code>/nudge</code>")
+    return "\n".join(lines)
+
+
+def my_xp_today(uid):
+    """نقاطي النهارده + ترتيبي في الفصل النهارده."""
+    uid = int(uid)
+    rows = day_xp_rows(200)
+    mine = 0
+    pos = 0
+    for i, (u, xp, _n) in enumerate(rows, 1):
+        if int(u) == uid:
+            mine = int(xp)
+            pos = i
+            break
+    return {"xp": mine, "pos": pos, "total": len(rows)}
+
+
+def my_xp_text(uid):
+    d = my_xp_today(uid)
+    lines = ["⚡ <b>نقاطي النهارده</b>", ""]
+    if not d["xp"]:
+        lines.append("لسه مفيش نقاط النهارده.")
+        lines.append("")
+        lines.append("أسرع طريقة: <code>/daily</code> — ٥ أسئلة وبتاخد نقاط.")
+        return "\n".join(lines)
+    lines.append("نقاطك: <b>%d</b>" % d["xp"])
+    if d["pos"]:
+        lines.append("ترتيبك النهارده: <b>%d</b> من %d" % (d["pos"], d["total"]))
+        if d["pos"] == 1:
+            lines.append("🥇 إنت الأول النهارده — حافظ عليه!")
+        elif d["pos"] <= 3:
+            lines.append("🔥 إنت في التوب ٣ — كمّل.")
+        else:
+            lines.append("💡 فرقك عن الأول صغير — درس واحد يغيّر الترتيب.")
+    lines.append("")
+    lines.append("ترتيب الفصل كامل: <code>/board</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ تركيزك يوم بيوم وهدف السلسلة
@@ -11569,6 +11664,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("classready", cmd_classready),
+        CommandHandler("myxp", cmd_myxp),
         CommandHandler("focusdays", cmd_focusdays),
         CommandHandler("streakgoal", cmd_streakgoal),
         CommandHandler("mycerts", cmd_mycerts),
@@ -11897,7 +11994,8 @@ def help_lines() -> str:
         "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/xpboard ترتيب نقاط الأسبوع\n"
         "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/mycerts شهاداتك وأكوادها\n"
         "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/focusdays دقايق تركيزك يوم بيوم\n"
-        "/streakgoal هدف سلسلة أيامك\n"        "/duels تحدياتك المفتوحة\n"
+        "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
+        "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
