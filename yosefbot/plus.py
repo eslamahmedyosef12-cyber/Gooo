@@ -4694,6 +4694,7 @@ HELP_GROUPS = [
         ("/risksubjects", "أنهي مادة تستحق وقتك الأول"),
         ("/gradesvsresults", "درجاتك اليومية مقابل امتحاناتك"),
         ("/gpadrag", "أنهي مادة بتنزّل معدلك"),
+        ("/topicsstale", "مواضيع محتاجة تحديث ثقتك فيها"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4762,6 +4763,7 @@ HELP_GROUPS = [
         ("/sleeptrend", "نومك أسبوع بأسبوع"),
         ("/sleepexam", "نومك قبل الامتحانات ونتايجها"),
         ("/moodplan", "خطة النهارده على حسب طاقتك"),
+        ("/sleepdebt", "دين النوم اللي عليك"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
@@ -9106,6 +9108,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/topicsstale", "/مواضيع_قديمة"):
+        return (topics_stale_text(21, st), {"inline_keyboard": [[
+            {"text": "🗂 كل مواضيعي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepdebt", "/دين_النوم"):
+        return (sleep_debt_text(st), {"inline_keyboard": [[
+            {"text": "😴 سجل نومك", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gpadrag", "/مين_بينزّل_معدلي"):
         return (gpa_drag_text(st), {"inline_keyboard": [[
             {"text": "🧮 معدلي", "callback_data": "p:gpa"},
@@ -10656,4 +10666,104 @@ def mood_plan_text(st=None):
         lines.append("💡 خد ملف صعب واحد الأول، وبعديه راحة ٥ دقايق.")
     else:
         lines.append("💡 ابدأ بأول ملف وخلاص — ٢٥ دقيقة: <code>/focus</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مواضيع محتاجة تحديث
+def topics_stale(days=21, st=None):
+    """مواضيع مسجلتها من فترة ومحتاجة تحدّث ثقتك فيها."""
+    st = st or load()
+    td = now_local().date()
+    out = []
+    for r in topics_rows(st):
+        d = str(r.get("d") or "")[:10]
+        if not d:
+            age = None
+        else:
+            try:
+                age = (td - dt.date.fromisoformat(d)).days
+            except ValueError:
+                age = None
+        if age is not None and age < int(days):
+            continue
+        out.append({"sid": r["sid"], "name": r["name"], "title": r["title"],
+                    "c": r["c"], "d": d, "age": age})
+    out.sort(key=lambda r: (-(r["age"] or 9999), r["c"]))
+    return out
+
+
+def topics_stale_text(days=21, st=None):
+    st = load() if st is None else st
+    rows = topics_stale(days, st)
+    lines = ["🗂 <b>مواضيع محتاجة تحديث</b>", ""]
+    if not rows:
+        lines.append("كل مواضيعك محدّثة في آخر %d يوم ✅" % int(days))
+        lines.append("")
+        lines.append("سجّل موضوع جديد: <code>/topics fiqh الوضوء 3</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> موضوع مسجل من %d يوم أو أكتر:" % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:8]:
+        age = ("من %d يوم" % r["age"]) if r["age"] is not None else "من غير تاريخ"
+        lines.append("• %s — %s (%s · %s)"
+                     % (_clip(r["title"], 30), r["name"],
+                        CONF_LABELS.get(r["c"], str(r["c"])), age))
+    lines.append("")
+    lines.append("💡 راجع أول موضوع منهم وسجّل ثقتك من جديد:")
+    lines.append("<code>/topics %s %s 4</code>" % (rows[0]["sid"], _clip(rows[0]["title"], 20)))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ دين النوم
+def sleep_debt(goal=None, days=14, st=None):
+    """دين النوم: مجموع الفرق بين هدفك وكل ليلة مسجلة (بالسالب = دين)."""
+    st = st or load()
+    if goal is None:
+        goal = sleep_goal(st)
+    goal = float(goal or 0)
+    rows = [r for r in sleep_rows(days, st) if r["h"] is not None]
+    if not goal or not rows:
+        return {"goal": goal, "days": int(days), "logged": len(rows),
+                "debt": 0.0, "surplus": 0.0, "avg": 0.0, "rows": rows}
+    debt = 0.0
+    surplus = 0.0
+    for r in rows:
+        diff = r["h"] - goal
+        if diff < 0:
+            debt += -diff
+        else:
+            surplus += diff
+    avg = sum(r["h"] for r in rows) / float(len(rows))
+    return {"goal": goal, "days": int(days), "logged": len(rows), "debt": debt,
+            "surplus": surplus, "avg": avg, "rows": rows}
+
+
+def sleep_debt_text(st=None):
+    st = load() if st is None else st
+    d = sleep_debt(st=st)
+    lines = ["🛏 <b>دين النوم</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف نوم متظبط.")
+        lines.append("")
+        lines.append("حدده: <code>/sleepgoal 7.5</code>")
+        return "\n".join(lines)
+    if not d["logged"]:
+        lines.append("مفيش نوم مسجل في آخر %d يوم." % d["days"])
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%0.1f</b> ساعة · متوسطك: <b>%0.1f</b>"
+                 % (d["goal"], d["avg"]))
+    lines.append("ليالي مسجلة: <b>%d</b> من %d" % (d["logged"], d["days"]))
+    lines.append("")
+    net = d["debt"] - d["surplus"]
+    if net > 0:
+        lines.append("⚠️ عليك دين نوم: <b>%0.1f</b> ساعة." % net)
+        per_night = net / 7.0
+        lines.append("تعويضه على أسبوع = نام بدري <b>%d</b> دقيقة كل ليلة."
+                     % int(round(per_night * 60)))
+        if net >= 7:
+            lines.append("ده يوم كامل نوم ناقص — ابدأ بليلتين ٨ ساعات.")
+    else:
+        lines.append("✅ مفيش دين — إنت نام كفاية (%0.1f ساعة زيادة)." % abs(net))
     return "\n".join(lines)

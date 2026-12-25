@@ -8748,6 +8748,21 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_certqueue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(cert_queue_text(), reply_markup=owner_kb())
+
+
+async def cmd_goals(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        goals_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_srsdeck(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11989,6 +12004,8 @@ def command_handlers():
         CommandHandler("referrals", cmd_referrals),
         CommandHandler("srsdeck", cmd_srsdeck),
         CommandHandler("classdigest", cmd_classdigest),
+        CommandHandler("certqueue", cmd_certqueue),
+        CommandHandler("goals", cmd_goals),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12324,7 +12341,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13304,4 +13321,147 @@ def class_digest_text(days=7):
         lines.append("✅ كل الفصل نشط — تمام.")
     if d["acc"] and d["acc"] < 60:
         lines.append("💡 دقة الفصل واطية — راجع أصعب الأسئلة: <code>/topmissed</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- مين قريب من شهادة (للمشرف)
+def cert_queue(max_left=2, limit=20):
+    """طلاب فاضلهم مستوى أو مستويين لشهادة — الأقرب الأول."""
+    out = []
+    for r in _all("SELECT user_id, COALESCE(NULLIF(full_name,''), username, 'طالب') AS name "
+                  "FROM students ORDER BY user_id"):
+        uid = int(r.get("user_id") or 0)
+        if not uid:
+            continue
+        try:
+            seen = db.lessons_seen_all(uid)
+        except Exception:  # noqa: BLE001
+            continue
+        have = set()
+        for c in _all("SELECT ref FROM px_certs WHERE user_id=? AND kind='lv'", (uid,)):
+            try:
+                have.add(int(c.get("ref") or 0))
+            except (TypeError, ValueError):
+                continue
+        for lv in C.index()["levels"]:
+            n = int(lv["n"])
+            if n in have:
+                continue
+            total = len(lv["lessons"])
+            left = max(0, total - int(seen.get(n, 0)))
+            if left > int(max_left):
+                continue
+            try:
+                _n, ok = db.quiz_summary(uid, n)
+            except Exception:  # noqa: BLE001
+                ok = 0
+            need = max(1, round(len(lv.get("quiz") or []) * 0.7)) if lv.get("quiz") else 0
+            out.append({"uid": uid, "name": str(r.get("name") or "طالب"), "level": n,
+                        "left": left, "ok": int(ok or 0), "need": int(need),
+                        "ready": (left == 0 and int(ok or 0) >= int(need))})
+        if len(out) >= int(limit):
+            break
+    out.sort(key=lambda x: (0 if x["ready"] else 1, x["left"], x["name"]))
+    return out[:int(limit)]
+
+
+def cert_queue_text():
+    rows = cert_queue()
+    lines = ["🎓 <b>مين قريب من شهادة</b>", ""]
+    if not rows:
+        lines.append("مفيش حد قريب من شهادة دلوقتي.")
+        lines.append("")
+        lines.append("شوف جاهزية الفصل: <code>/classready</code>")
+        return "\n".join(lines)
+    ready = [r for r in rows if r["ready"]]
+    near = [r for r in rows if not r["ready"]]
+    if ready:
+        lines.append("✅ <b>جاهزين يستلموا الشهادة:</b>")
+        for r in ready[:6]:
+            lines.append("• %s — مستوى %d" % (esc(r["name"]), r["level"]))
+        lines.append("")
+    if near:
+        lines.append("⏳ <b>فاضلهم شوية:</b>")
+        for r in near[:8]:
+            bits = []
+            if r["left"]:
+                bits.append("فاضل %d درس" % r["left"])
+            if r["ok"] < r["need"]:
+                bits.append("دقة %d من %d" % (r["ok"], r["need"]))
+            lines.append("• %s — مستوى %d · %s"
+                         % (esc(r["name"]), r["level"], " · ".join(bits) or "قريب"))
+        lines.append("")
+    lines.append("💡 ابعتلهم تشجيع: <code>/nudge</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- كل أهدافك
+def all_goals(uid):
+    """كل أهدافك في مكان واحد: الأسبوع، اليوم، السلسلة، الأخطاء، التركيز."""
+    uid = int(uid)
+    out = []
+    try:
+        wg = int(week_goal(uid) or 0)
+        wl = int(week_lessons(uid) or 0)
+    except Exception:  # noqa: BLE001
+        wg, wl = 0, 0
+    if wg:
+        out.append({"k": "week", "name": "دروس الأسبوع", "done": wl, "goal": wg})
+    try:
+        dg = int(daily_goal(uid) or 0)
+        dx = int(daily_xp(uid) or 0)
+    except Exception:  # noqa: BLE001
+        dg, dx = 0, 0
+    if dg:
+        out.append({"k": "daily", "name": "نقاط النهارده", "done": dx, "goal": dg})
+    try:
+        fg = int(focus_goal(uid) or 0)
+        ft = int(focus_today(uid) or 0)
+    except Exception:  # noqa: BLE001
+        fg, ft = 0, 0
+    if fg:
+        out.append({"k": "focus", "name": "دقايق تركيز النهارده", "done": ft, "goal": fg})
+    st = fix_goal_state(uid)
+    if st["goal"]:
+        out.append({"k": "fix", "name": "أخطاء تصلحها الأسبوع ده",
+                    "done": st["done"], "goal": st["goal"]})
+    try:
+        sg = int(get_streak_goal(uid) or 0)
+    except Exception:  # noqa: BLE001
+        sg = 0
+    if sg:
+        row = _one("SELECT streak FROM students WHERE user_id=?", (uid,)) or {}
+        out.append({"k": "streak", "name": "أيام السلسلة", "done": int(row.get("streak") or 0),
+                    "goal": sg})
+    for g in out:
+        g["pct"] = min(100, int(round(100.0 * g["done"] / g["goal"]))) if g["goal"] else 0
+        g["hit"] = g["done"] >= g["goal"]
+    return out
+
+
+def goals_text(uid):
+    rows = all_goals(uid)
+    lines = ["🎯 <b>كل أهدافك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف متظبطة.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/weekgoal 5</code> · <code>/dgoal 40</code> · "
+                     "<code>/streakgoal 7</code> · <code>/fixgoal 6</code>")
+        return "\n".join(lines)
+    hit = [g for g in rows if g["hit"]]
+    lines.append("وصلت <b>%d</b> من <b>%d</b> هدف." % (len(hit), len(rows)))
+    lines.append("")
+    for g in rows:
+        mark = "✅" if g["hit"] else ("⚠️" if g["pct"] < 40 else "🟡")
+        lines.append("%s %s — <b>%d</b> من <b>%d</b> (%d%%)"
+                     % (mark, g["name"], g["done"], g["goal"], g["pct"]))
+        lines.append("   " + bar(g["pct"]))
+    lines.append("")
+    left = [g for g in rows if not g["hit"]]
+    if not left:
+        lines.append("🎉 خلّصت كل أهدافك — زوّد واحدة: <code>/weekgoal</code>")
+    else:
+        worst = min(left, key=lambda g: g["pct"])
+        lines.append("💡 أضعف هدف عندك: <b>%s</b> — ركّز عليه النهارده."
+                     % worst["name"])
     return "\n".join(lines)
