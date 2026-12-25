@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_exreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        ex_review_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_planhealth(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        plan_health_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11889,6 +11903,8 @@ def command_handlers():
         CommandHandler("ranketa", cmd_ranketa),
         CommandHandler("pace", cmd_pace),
         CommandHandler("fixgoal", cmd_fixgoal),
+        CommandHandler("exreview", cmd_exreview),
+        CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12224,7 +12240,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12547,4 +12563,122 @@ def fix_goal_text(uid):
         lines.append("بس مفيش أخطاء مفتوحة — حل أسئلة الأول: <code>/daily</code>")
     else:
         lines.append("أسرع طريقة: <code>/mistakes</code> أو <code>/mmock start</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- تمارين محتاجة مراجعة
+def ex_review_rows(uid, limit=30):
+    """التمارين اللي علّمت عليها «محتاج مراجعة» ولسه مفتوحة — الأقدم الأول."""
+    uid = int(uid)
+    out = []
+    for r in _all("SELECT level, lesson, ex_index, ts FROM exercise_marks "
+                  "WHERE user_id=? AND mark='review' ORDER BY ts ASC, level, lesson, ex_index",
+                  (uid,)):
+        lv = int(r.get("level") or 0)
+        ls = int(r.get("lesson") or 0)
+        out.append({"level": lv, "lesson": ls, "ex": int(r.get("ex_index") or 0),
+                    "title": lesson_title(lv, ls) or "",
+                    "d": str(r.get("ts") or "")[:10]})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def ex_review_count(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM exercise_marks WHERE user_id=? AND mark='review'",
+               (int(uid),)) or {}
+    return int(row.get("n") or 0)
+
+
+def ex_review_text(uid, limit=12):
+    uid = int(uid)
+    total = ex_review_count(uid)
+    rows = ex_review_rows(uid, limit)
+    lines = ["✏️ <b>تمارين محتاجة مراجعة</b>", ""]
+    if not total:
+        lines.append("مفيش تمارين مفتوحة محتاجة مراجعة ✅")
+        lines.append("")
+        lines.append("لما تحل تمرين وتحس إنه محتاج مراجعة، علّم عليه من صفحة الدرس.")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> تمرين محتاج مراجعة." % total)
+    lines.append("")
+    today_s = today().isoformat()
+    for r in rows:
+        try:
+            age = (today() - dt.date.fromisoformat(r["d"])).days if r["d"] else 0
+        except ValueError:
+            age = 0
+        age_txt = "النهارده" if age <= 0 else ("امبارح" if age == 1 else "من %d يوم" % age)
+        head = "م%d درس %d" % (r["level"], r["lesson"])
+        title = (" — " + clip(r["title"], 26)) if r["title"] else ""
+        lines.append("• %s · تمرين %d%s (%s)" % (head, r["ex"], title, age_txt))
+    if total > len(rows):
+        lines.append("و%s كمان." % ("%d تمرين" % (total - len(rows))))
+    lines.append("")
+    lines.append("أقرب طريق: <code>/drill</code> تدريب على أضعف مستوياتك،")
+    lines.append("أو افتح الدرس من <code>/map</code> وحل التمرين تاني.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- صحة خطة المراجعة
+def plan_health(uid):
+    """الخطة: كام يوم عدّى، كام يوم اتعلّم إنه خلص، وهل إنت متأخر ولا ماشي في الوقت."""
+    uid = int(uid)
+    plan = exam_plan(uid)
+    days = plan.get("days") or []
+    done = set(str(x) for x in (plan.get("done") or []))
+    today_s = today().isoformat()
+    past = [d for d in days if str(d.get("d") or "") <= today_s]
+    future = [d for d in days if str(d.get("d") or "") > today_s]
+    elapsed = len(past)
+    finished = len([d for d in past if str(d.get("d") or "") in done])
+    total_done = len([d for d in days if str(d.get("d") or "") in done])
+    behind = max(0, elapsed - finished)
+    out = {"exam": plan.get("exam") or "", "built": plan.get("built") or "",
+           "days": len(days), "elapsed": elapsed, "finished": finished,
+           "behind": behind, "left": len(future), "done_total": total_done,
+           "pct": int(round(100.0 * total_done / len(days))) if days else 0,
+           "today_in": today_s in [str(d.get("d") or "") for d in days],
+           "today_done": today_s in done,
+           "status": ("done" if not future and behind == 0 and days else
+                      ("behind" if behind else ("ahead" if finished > elapsed else "ontrack")))}
+    return out
+
+
+def plan_health_text(uid):
+    d = plan_health(uid)
+    lines = ["🩺 <b>صحة خطة المراجعة</b>", ""]
+    if not d["days"]:
+        lines.append("مفيش خطة مراجعة مبنية.")
+        lines.append("")
+        lines.append("حدد امتحانك الأول: <code>/exam 2026-12-31</code>")
+        return "\n".join(lines)
+    lines.append("الخطة: <b>%d</b> يوم · خلّصت <b>%d</b> (%d%%)"
+                 % (d["days"], d["done_total"], d["pct"]))
+    if d["exam"]:
+        lines.append("امتحانك: <b>%s</b>" % d["exam"])
+    lines.append(bar(d["pct"]))
+    lines.append("")
+    lines.append("عدّى من الخطة: <b>%d</b> يوم · اتعلّم خلاص: <b>%d</b>"
+                 % (d["elapsed"], d["finished"]))
+    lines.append("")
+    if d["status"] == "done":
+        lines.append("🎉 خلّصت خطة المراجعة كلها — يوم الامتحان راجع الأخطاء بس:")
+        lines.append("<code>/mistakes</code> · <code>/nightplan</code>")
+    elif d["status"] == "behind":
+        lines.append("⚠️ متأخر <b>%d</b> يوم عن خطتك." % d["behind"])
+        lines.append("النهارده خد يومين مع بعض: <code>/examplan</code> يعرضلك المهام.")
+        lines.append("ولو الخطة بقت تقيلة: <code>/examplan new</code> يبنيها على الباقي.")
+    elif d["status"] == "ahead":
+        lines.append("🚀 إنت سابق خطتك بـ%d يوم — كمّل بنفس الإيقاع." % (d["finished"] - d["elapsed"]))
+    else:
+        lines.append("✅ ماشي في وقتك بالظبط — كمّل.")
+    if d["left"]:
+        lines.append("")
+        lines.append("فاضل <b>%d</b> يوم في الخطة." % d["left"])
+    if d["today_in"]:
+        lines.append("مهمة النهارده %s — <code>/examplan</code>"
+                     % ("متعلّمة خلاص ✅" if d["today_done"] else "لسه مفتوحة"))
+    else:
+        lines.append("النهارده مش داخل في الخطة — <code>/examplan new</code> لو محتاج.")
     return "\n".join(lines)

@@ -4753,6 +4753,8 @@ HELP_GROUPS = [
         ("/energy", "طاقتي وإنتاجي"),
         ("/sleep", "نومك وتأثيره على تركيزك"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
+        ("/distracttime", "إمتى بتتشتت أكتر"),
+        ("/examtopics", "تشيك ليست أقرب امتحان"),
         ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
@@ -9093,6 +9095,15 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/distracttime", "/إمتى_بتتشتت"):
+        return (distract_hour_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examtopics", "/مواضيع_الامتحان"):
+        sid = args[0].strip() if args else None
+        return (exam_topics_text(sid, st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/reviewload", "/حمل_المراجعة"):
         return (review_load_text(st), {"inline_keyboard": [[
             {"text": "🔁 ابدأ المراجعة", "callback_data": "p:flash"},
@@ -9815,4 +9826,133 @@ def mistake_bank_text(st=None):
     lines.append("صلحت واحدة؟ <code>/mbfix %d</code>" % rows[0]["n"])
     if len(rows) > 8:
         lines.append("وفي %d كمان مستنيين." % (len(rows) - 8))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ إمتى بتتشتت
+def distract_hours(days=30, st=None):
+    """المشتتات موزعة على ساعات اليوم — عشان تعرف أخطر وقت عليك."""
+    st = st or load()
+    start = (now_local().date() - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    buckets = {}
+    for r in (st.get("distractions") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if d and d < start:
+            continue
+        ts = str(r.get("t") or "")
+        hour = None
+        if "T" in ts:
+            try:
+                hour = dt.datetime.fromisoformat(ts.replace("Z", "")).hour
+            except ValueError:
+                hour = None
+        if hour is None:
+            continue
+        b = buckets.setdefault(hour, {"n": 0, "m": 0})
+        b["n"] += 1
+        try:
+            b["m"] += int(r.get("m") or 0)
+        except (TypeError, ValueError):
+            pass
+    rows = [{"h": h, "n": v["n"], "m": v["m"]} for h, v in sorted(buckets.items())]
+    return {"days": int(days), "rows": rows,
+            "total": sum(r["n"] for r in rows),
+            "minutes": sum(r["m"] for r in rows)}
+
+
+def distract_hour_text(days=30, st=None):
+    st = st or load()
+    d = distract_hours(days, st)
+    lines = ["🕒 <b>إمتى بتتشتت</b> — آخر %d يوم" % d["days"], ""]
+    if not d["total"]:
+        lines.append("مفيش مشتتات مسجلة بتوقيت.")
+        lines.append("")
+        lines.append("سجّل لما تقطعك حاجة: <code>/distract الموبايل 10</code>")
+        return "\n".join(lines)
+    lines.append("عدد المرات: <b>%d</b> · الوقت الضايع: <b>%d</b> دقيقة"
+                 % (d["total"], d["minutes"]))
+    lines.append("")
+    worst = max(d["rows"], key=lambda r: (r["n"], r["m"]))
+    for r in d["rows"]:
+        label = _hour_label(r["h"])
+        mark = " ⬅️" if r["h"] == worst["h"] else ""
+        lines.append("• %s — %s %d مرة%s" % (label, "█" * min(10, r["n"]), r["n"], mark))
+    lines.append("")
+    lines.append("⚠️ أخطر ساعة عليك: <b>%s</b> (%d مرة)" % (_hour_label(worst["h"]), worst["n"]))
+    lines.append("💡 سيب الموبايل بره الأوضة في الساعة دي، وحط جلسة تركيز قبلها بـ١٠ دقايق.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تشيك ليست الامتحان
+def exam_topics(sid=None, st=None):
+    """أقرب امتحان (أو مادة محددة): مواضيعك الضعيفة + غلطاتك المفتوحة + الملفات الباقية."""
+    st = st or load()
+    exams = st.get("exams") or {}
+    td = now_local().date()
+    picked = None
+    if sid:
+        if not section(sid):
+            return None
+        picked = {"sid": sid, "d": str(exams.get(sid) or "")}
+    else:
+        cands = []
+        for k, v in exams.items():
+            try:
+                d = dt.date.fromisoformat(str(v)[:10])
+            except ValueError:
+                continue
+            if not section(k):
+                continue
+            cands.append({"sid": k, "d": str(v)[:10], "days": (d - td).days})
+        cands.sort(key=lambda r: r["days"])
+        picked = cands[0] if cands else None
+    if not picked:
+        return None
+    sid = picked["sid"]
+    sec = section(sid) or {}
+    tops = [r for r in topics_rows(st) if r["sid"] == sid and r["c"] <= 3]
+    tops.sort(key=lambda r: r["c"])
+    misses = [r for r in mistake_bank_rows(st) if r["sid"] == sid]
+    left = [k for k, rec in (st.get("items") or {}).items()
+            if k.startswith(sid + "::") and not (rec or {}).get("done")]
+    try:
+        days = (dt.date.fromisoformat(picked["d"]) - td).days
+    except ValueError:
+        days = None
+    return {"sid": sid, "name": sec.get("n") or sid, "d": picked["d"], "days": days,
+            "topics": tops, "misses": misses, "left": len(left)}
+
+
+def exam_topics_text(sid=None, st=None):
+    st = st or load()
+    d = exam_topics(sid, st)
+    lines = ["🎯 <b>تشيك ليست أقرب امتحان</b>", ""]
+    if not d:
+        lines.append("مفيش امتحان مسجل للمادة دي." if sid else "مفيش امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    if d["d"] and d["days"] is not None:
+        when = ("النهارده" if d["days"] == 0 else
+                ("فاضل %d يوم" % d["days"] if d["days"] > 0 else "عدّى"))
+        lines.append("<b>%s</b> — %s (%s)" % (d["name"], d["d"], when))
+    else:
+        lines.append("<b>%s</b> — من غير تاريخ" % d["name"])
+    lines.append("")
+    lines.append("1️⃣ مواضيع محتاجة شغل: <b>%d</b>" % len(d["topics"]))
+    for r in d["topics"][:4]:
+        lines.append("   • %s (%s)" % (_clip(r["title"], 34), CONF_LABELS.get(r["c"], r["c"])))
+    if not d["topics"]:
+        lines.append("   <i>سجّل مواضيعك: /topics %s الموضوع 2</i>" % d["sid"])
+    lines.append("2️⃣ غلطات مفتوحة في المادة: <b>%d</b>" % len(d["misses"]))
+    for r in d["misses"][:3]:
+        lines.append("   • %s" % _clip(r["what"], 44))
+    lines.append("3️⃣ ملفات لسه ما خلصتهاش: <b>%d</b>" % d["left"])
+    lines.append("")
+    if not d["topics"] and not d["misses"] and not d["left"]:
+        lines.append("✅ المادة دي جاهزة — راجع بسرعة بس: <code>/flash</code>")
+    else:
+        lines.append("ابدأ بالأضعف: <code>/flash</code> للمراجعة أو <code>/sprint</code> قبل الامتحان.")
     return "\n".join(lines)
