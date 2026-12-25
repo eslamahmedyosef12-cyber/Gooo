@@ -4700,6 +4700,7 @@ HELP_GROUPS = [
         ("/gradeweek", "درجاتك الأسبوع ده"),
         ("/subjectrank", "ترتيب موادك"),
         ("/gradetrend", "اتجاه درجاتك"),
+        ("/gradestale", "مواد من غير درجات جديدة"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
@@ -4747,6 +4748,7 @@ HELP_GROUPS = [
         ("/missnotes", "غلطات من غير ملاحظة"),
         ("/reviewmiss", "رجّع ملفات غلطت فيها للمراجعة"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
+        ("/missage", "عمر أخطائك"),
         ("/mood", "طاقتي"),
         ("/moodtrend", "اتجاه طاقتي"),
         ("/moodwhy", "سبب طاقتي"),
@@ -4818,6 +4820,102 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ عمر الأخطاء ودرجات قديمة
+def miss_age(st=None, days=120):
+    """أعمار أخطائك المفتوحة: كام غلطة عمرها كام يوم."""
+    st = st or load()
+    since = (dt.date.fromisoformat(today()) - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    buckets = {"0-3": 0, "4-7": 0, "8-30": 0, "30+": 0}
+    rows = []
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if not d or d < since:
+            continue
+        try:
+            age = (dt.date.fromisoformat(today()) - dt.date.fromisoformat(d)).days
+        except ValueError:
+            continue
+        if age <= 3:
+            buckets["0-3"] += 1
+        elif age <= 7:
+            buckets["4-7"] += 1
+        elif age <= 30:
+            buckets["8-30"] += 1
+        else:
+            buckets["30+"] += 1
+        rows.append({"d": d, "age": age, "why": str(r.get("why") or ""),
+                     "f": str(r.get("f") or "")})
+    rows.sort(key=lambda r: -r["age"])
+    return {"buckets": buckets, "rows": rows, "total": len(rows)}
+
+
+def miss_age_text(st=None):
+    st = st or load()
+    a = miss_age(st)
+    lines = ["📝 <b>عمر أخطائك</b>", ""]
+    if not a["total"]:
+        lines.append("مفيش غلطات مسجلة في الفترة دي ✅")
+        lines.append("")
+        lines.append("سجّل: <code>/miss fiqh غفلة</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي: <b>%d</b> غلطة" % a["total"])
+    lines.append("")
+    for k in ("0-3", "4-7", "8-30", "30+"):
+        n = a["buckets"][k]
+        bars = "█" * min(10, n)
+        lines.append("• %s يوم: <b>%d</b> %s" % (k, n, bars))
+    old = [r for r in a["rows"] if r["age"] > 30]
+    if old:
+        lines.append("")
+        lines.append("⚠️ <b>%d</b> غلطة عدّى عليها شهر — دي اللي بتضيع في الامتحان." % len(old))
+        lines.append("شوفها: <code>/missfile</code>")
+    else:
+        lines.append("")
+        lines.append("💡 مفيش غلطات قديمة — تمام.")
+    return "\n".join(lines)
+
+
+def grade_stale(days=30, st=None):
+    """المواد اللي مفيش فيها درجات جديدة من كام يوم."""
+    st = st or load()
+    out = []
+    for sid in (st.get("grades") or {}):
+        rows = [r for r in (st["grades"].get(sid) or []) if isinstance(r, dict)]
+        dates = [str(r.get("d") or "")[:10] for r in rows if str(r.get("d") or "")]
+        sec = section(sid) or {}
+        if not dates:
+            continue
+        last = max(dates)
+        try:
+            age = (dt.date.fromisoformat(today()) - dt.date.fromisoformat(last)).days
+        except ValueError:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "last": last, "age": age, "n": len(rows)})
+    out.sort(key=lambda r: -r["age"])
+    return [r for r in out if r["age"] >= int(days)]
+
+
+def grade_stale_text(days=30, st=None):
+    st = st or load()
+    rows = grade_stale(days, st)
+    lines = ["🧮 <b>مواد من غير درجات جديدة</b> — أكتر من %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("تمام ✅ كل المواد فيها درجات حديثة.")
+        lines.append("")
+        lines.append("سجّل درجة: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — آخر درجة من <b>%d</b> يوم (%s) · %d درجة مسجلة"
+                     % (_esc(r["name"]), r["age"], r["last"], r["n"]))
+    lines.append("")
+    lines.append("💡 آخر درجة قديمة بمعناها إنك مش متابع المادة: <code>/grade %s 0/0</code>"
+                 % rows[0]["sid"])
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ خطة واقعية واتجاه الدرجات
@@ -8478,6 +8576,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missage", "/عمر_أخطائي"):
+        return (miss_age_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradestale", "/درجاتي_القديمة"):
+        return (grade_stale_text(30, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planreal", "/خطتي_واقعية"):
         return (plan_real_text(7, st), {"inline_keyboard": [[

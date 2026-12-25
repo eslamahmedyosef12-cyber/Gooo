@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_levelstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(level_stats_text(), reply_markup=owner_kb())
+
+
+async def cmd_xpboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        xp_board_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_parentnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9809,6 +9824,79 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ دقة الفصل لكل مستوى وترتيب نقاط الأسبوع
+def level_stats(limit=12):
+    """دقة الفصل في كل مستوى: مين جاوب كام وسلامة الإجابات."""
+    rows = _all(
+        "SELECT level, COUNT(*) n, COALESCE(SUM(correct),0) c, COUNT(DISTINCT user_id) u "
+        "FROM quiz_answers GROUP BY level ORDER BY level LIMIT ?", (int(limit),))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        c = int(r["c"] or 0)
+        out.append({"level": int(r["level"] or 0), "answers": n, "correct": c,
+                    "students": int(r["u"] or 0),
+                    "acc": (100.0 * c / n) if n else None})
+    return out
+
+
+def level_stats_text(limit=12):
+    rows = level_stats(limit)
+    head = "<b>دقة الفصل لكل مستوى</b>"
+    if not rows:
+        return head + "\n\nمفيش إجابات مسجلة لسه."
+    weak = sorted([r for r in rows if r["acc"] is not None], key=lambda r: r["acc"])[:3]
+    lines = [head, ""]
+    for r in rows:
+        acc = "—" if r["acc"] is None else "%d%%" % int(round(r["acc"]))
+        try:
+            title = str(C.level(r["level"]).get("title") or "")
+        except Exception:  # noqa: BLE001
+            title = ""
+        lines.append("• مستوى %d%s — <b>%s</b> (%d إجابة · %d طالب)"
+                     % (r["level"], (" · " + esc(clip(title, 22))) if title else "",
+                        acc, r["answers"], r["students"]))
+    if weak:
+        lines.append("")
+        lines.append("⚠️ أضعف مستويات: " + "، ".join(
+            "%d (%d%%)" % (r["level"], int(round(r["acc"]))) for r in weak))
+        lines.append("💡 اشرحهم تاني: <code>/topmissed</code>")
+    return "\n".join(lines)
+
+
+def xp_board(limit=8):
+    """ترتيب نقاط الأسبوع (XP) — الفصل كله."""
+    d0, _d1 = day_bounds(today() - dt.timedelta(days=6))
+    agg = {}
+    for r in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND ts>=?", (d0,)):
+        uid = int(r["user_id"])
+        try:
+            agg[uid] = agg.get(uid, 0) + int(str(r.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    out = []
+    for uid, xp in agg.items():
+        row = _one("SELECT COALESCE(NULLIF(full_name,''), username, 'طالب') AS name "
+                   "FROM students WHERE user_id=?", (uid,)) or {}
+        out.append({"uid": uid, "name": str(row.get("name") or "طالب"), "xp": xp})
+    out.sort(key=lambda r: (-r["xp"], r["uid"]))
+    return out[:int(limit)]
+
+
+def xp_board_text(uid=0):
+    rows = xp_board()
+    head = "⚡ <b>ترتيب نقاط الأسبوع</b>"
+    if not rows:
+        return head + "\n\nمفيش نقاط في آخر ٧ أيام — ابدأ: <code>/daily</code>"
+    lines = [head, ""]
+    for i, r in enumerate(rows, 1):
+        mark = " ← إنت" if int(uid) and r["uid"] == int(uid) else ""
+        lines.append("%d) %s — <b>%d</b> نقطة%s" % (i, esc(r["name"]), r["xp"], mark))
+    lines.append("")
+    lines.append("💡 النقاط من الدروس والتحديات: <code>/daily</code> + <code>/mock</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ رسالة لأهلك وأرشيف سؤال اليوم
@@ -11268,6 +11356,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("levelstats", cmd_levelstats),
+        CommandHandler("xpboard", cmd_xpboard),
         CommandHandler("parentnote", cmd_parentnote),
         CommandHandler("qotdarchive", cmd_qotdarchive),
         CommandHandler("dueltop", cmd_dueltop),
@@ -11587,7 +11677,8 @@ def help_lines() -> str:
         "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
         "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/dueltop أبطال التحديات في الفصل\n"
         "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/parentnote رسالة جاهزة لأهلك عن أسبوعك\n"
-        "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/duels تحدياتك المفتوحة\n"
+        "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/xpboard ترتيب نقاط الأسبوع\n"
+        "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
