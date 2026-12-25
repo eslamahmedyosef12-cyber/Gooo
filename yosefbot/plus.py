@@ -4687,7 +4687,8 @@ HELP_GROUPS = [
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
-        ("/missingnotes", "ملفات من غير ملاحظات"), ("/neglected", "المواد المهملة"),
+        ("/missingnotes", "ملفات من غير ملاحظات"),
+        ("/notecover", "تغطية الملاحظات"), ("/neglected", "المواد المهملة"),
         ("/saved", "الملفات المحفوظة"), ("/archive", "اللي خلصته"),
     ]),
     ("🧮 الدرجات والامتحانات", [
@@ -4733,6 +4734,7 @@ HELP_GROUPS = [
         ("/miss", "سجّل سبب غلطة"), ("/missstats", "أسباب أخطائك"),
         ("/missplan", "خطة من أخطائك"),
         ("/missfile", "أخطاء كل ملف"),
+        ("/missnotes", "غلطات من غير ملاحظة"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
     ]),
@@ -4803,6 +4805,89 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ملفات الغلط من غير ملاحظة وتغطية الملاحظات
+def miss_notes_gap(days=90, st=None):
+    """ملفات غلطت فيها ولسه مفيهاش ملاحظة — أول حاجة تكتبها."""
+    st = st or load()
+    out = []
+    seen = set()
+    for r in miss_by_file(None, days, st):
+        k = (r["sid"], r["file"])
+        if k in seen:
+            continue
+        seen.add(k)
+        if get_note(r["sid"], r["file"], st):
+            continue
+        out.append({"sid": r["sid"], "name": r["name"], "file": r["file"],
+                    "n": r["n"], "why": r["top_why"]})
+    out.sort(key=lambda r: -r["n"])
+    return out
+
+
+def miss_notes_text(st=None):
+    st = st or load()
+    rows = miss_notes_gap(st=st)
+    lines = ["📝 <b>ملفات غلطت فيها من غير ملاحظة</b>", ""]
+    if not rows:
+        lines.append("تمام ✅ كل ملف غلطت فيه ليه ملاحظة.")
+        lines.append("")
+        lines.append("شوف ملاحظاتك: <code>/notes</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %s (%d غلطة · %s)"
+                     % (_esc(_clip(r["file"], 40)), _esc(r["name"]), r["n"], _esc(r["why"])))
+    lines.append("")
+    first = rows[0]
+    lines.append("اكتب أول ملاحظة: <code>/note %s %s</code>" % (first["sid"], first["file"]))
+    return "\n".join(lines)
+
+
+def note_coverage(st=None):
+    """نسبة تغطية الملاحظات لكل مادة: كام ملف خلصته وفيه ملاحظة."""
+    st = st or load()
+    out = []
+    for sid, _idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if not rec.get("done"):
+            continue
+        cur = out_map = None
+        title = item.get("t") or "ملف"
+        has = bool(get_note(sid, title, st))
+        row = next((r for r in out if r["sid"] == sid), None)
+        if row is None:
+            sec = section(sid) or {}
+            row = {"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                   "done": 0, "noted": 0}
+            out.append(row)
+        row["done"] += 1
+        if has:
+            row["noted"] += 1
+    for r in out:
+        r["pct"] = int(round(100.0 * r["noted"] / r["done"])) if r["done"] else 0
+    out.sort(key=lambda r: (r["pct"], -r["done"]))
+    return out
+
+
+def note_cover_text(st=None):
+    st = st or load()
+    rows = note_coverage(st)
+    lines = ["🗂 <b>تغطية الملاحظات</b>", ""]
+    if not rows:
+        lines.append("لسه ما خلصتش ملفات — ابدأ: <code>/plan</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %d%% (%d من %d ملف)"
+                     % (_esc(r["name"]), r["pct"], r["noted"], r["done"]))
+    lines.append("")
+    worst = rows[0]
+    if worst["pct"] < 100:
+        lines.append("💡 أقل مادة: %s — شوف الفايت: <code>/missingnotes</code>"
+                     % _esc(worst["name"]))
+    else:
+        lines.append("✅ كل الملفات اللي خلصتها فيها ملاحظات.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ أخطاء كل ملف والملفات الصعبة
@@ -7789,6 +7874,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missnotes", "/غلطاتي_من_غير_ملاحظة"):
+        return (miss_notes_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notecover", "/تغطية_ملاحظاتي"):
+        return (note_cover_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missfile", "/أخطاء_ملفاتي"):
         sid = args[0] if args else None

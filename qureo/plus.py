@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_assignboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(assign_board_text(), reply_markup=owner_kb())
+
+
+async def cmd_mockstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mock_streak_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_dailyweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9710,6 +9725,111 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 
+# ------------------------------------------------------------------ لوحة الواجبات وسلسلة المحاكاة
+def assign_board(active_only=True):
+    """كل واجب وحالته: كام طالب خلّص، كام لسه، وفاضل كام يوم."""
+    rows = list_assignments(active_only=active_only)
+    t = today()
+    students = [int(r["user_id"]) for r in _all("SELECT user_id FROM students")]
+    out = []
+    for a in rows:
+        total = assignment_lessons(a)
+        finished = 0
+        for uid in students:
+            try:
+                done, _tot = assignment_progress(uid, a)
+            except Exception:  # noqa: BLE001
+                done = 0
+            if total and done >= total:
+                finished += 1
+        due = str(a.get("due") or "")
+        left = None
+        if due:
+            try:
+                left = (dt.date.fromisoformat(due) - t).days
+            except (TypeError, ValueError):
+                left = None
+        out.append({"id": a.get("id"), "level": a.get("level"),
+                    "from": a.get("from_lesson"), "to": a.get("to_lesson"),
+                    "lessons": total, "due": due, "left": left,
+                    "students": len(students), "finished": finished,
+                    "pending": max(0, len(students) - finished)})
+    return out
+
+
+def assign_board_text():
+    rows = assign_board()
+    head = "<b>لوحة الواجبات</b>"
+    if not rows:
+        return head + "\n\nمفيش واجبات مفتوحة. اعمل واحد: <code>/assign 3 1-5 2026-12-31</code>"
+    lines = [head, ""]
+    for a in rows[:6]:
+        when = "من غير موعد" if not a["due"] else (
+            "فاضل %d يوم" % a["left"] if a["left"] is not None and a["left"] >= 0
+            else "الموعد عدّى")
+        lines.append("<b>واجب #%s</b> — مستوى %s (دروس %s-%s) · %s"
+                     % (a["id"], a["level"], a["from"], a["to"], when))
+        if a["students"]:
+            pct = int(round(100.0 * a["finished"] / a["students"]))
+            lines.append("  خلّص: %d من %d (%d%%) · لسه: %d"
+                         % (a["finished"], a["students"], pct, a["pending"]))
+        else:
+            lines.append("  لسه محدش بدأ")
+    lines.append("")
+    lines.append("التفاصيل: <code>/assigns</code>")
+    return "\n".join(lines)
+
+
+def mock_streak(uid):
+    """سلسلة أيام فيها محاكاة كاملة (نفس فكرة سلسلة النشاط بس للمحاكاة)."""
+    uid = int(uid)
+    rows = _all("SELECT started FROM px_mock WHERE user_id=? AND state='done' "
+                "ORDER BY id DESC LIMIT 200", (uid,))
+    days = set()
+    for r in rows:
+        day = _local_day_of(str(r.get("started") or ""))
+        if day:
+            days.add(day)
+    if not days:
+        return {"streak": 0, "best": 0, "days": 0, "today": False}
+    today_d = today()
+    cur = 0
+    probe = today_d
+    if probe not in days:
+        probe = today_d - dt.timedelta(days=1)
+    while probe in days:
+        cur += 1
+        probe = probe - dt.timedelta(days=1)
+    best = run = 0
+    prev = None
+    for d in sorted(days):
+        if prev is not None and (d - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = d
+    return {"streak": cur, "best": max(best, cur), "days": len(days),
+            "today": today_d in days}
+
+
+def mock_streak_text(uid):
+    s = mock_streak(uid)
+    head = "<b>سلسلة المحاكاة</b>"
+    if not s["days"]:
+        return head + "\n\nلسه ما خلصتش محاكاة. ابدأ: <code>/mock</code>"
+    lines = [head, ""]
+    lines.append("🔥 <b>%d</b> يوم ورا بعض بمحاكاة كاملة" % s["streak"])
+    lines.append("🏆 أطول سلسلة: <b>%d</b> يوم" % s["best"])
+    lines.append("📅 إجمالي الأيام: <b>%d</b>" % s["days"])
+    lines.append("")
+    if s["today"]:
+        lines.append("✅ عملت محاكاة النهارده — تمام.")
+    else:
+        lines.append("⚠️ النهارده لسه — محاكاة واحدة بتحافظ على السلسلة: <code>/mock</code>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------------------------ تحدي الأسبوع وشهادات الفصل
 def daily_week(uid, days=7):
     """حالة تحدي اليوم في آخر N يوم: كام سؤال وكم صح."""
@@ -10649,6 +10769,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("assignboard", cmd_assignboard),
+        CommandHandler("mockstreak", cmd_mockstreak),
         CommandHandler("dailyweek", cmd_dailyweek),
         CommandHandler("certboard", cmd_certboard),
         CommandHandler("studentweek", cmd_studentweek),
@@ -10950,7 +11072,8 @@ def help_lines() -> str:
         "/hardtopics أصعب الأسئلة عليك\n"        "/levelready جاهزيتك لشهادة كل مستوى\n"
         "/topmissed (للمشرف) أصعب أسئلة الفصل\n"        "/classstreak سلسلة نشاط الفصل\n"
         "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"        "/dailyweek تحدي اليوم آخر ٧ أيام\n"
-        "/certboard (للمشرف) شهادات الفصل\n"
+        "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
+        "/assignboard (للمشرف) حالة الواجبات\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"
