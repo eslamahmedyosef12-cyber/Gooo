@@ -4683,6 +4683,7 @@ HELP_GROUPS = [
     ("📅 المذاكرة اليومية", [
         ("/plan", "خطة النهارده"), ("/plantime", "خطة النهارده بالوقت"),
         ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
+        ("/planreal", "خطتي واقعية؟"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
     ]),
@@ -4698,6 +4699,7 @@ HELP_GROUPS = [
         ("/graderecent", "آخر درجاتك"),
         ("/gradeweek", "درجاتك الأسبوع ده"),
         ("/subjectrank", "ترتيب موادك"),
+        ("/gradetrend", "اتجاه درجاتك"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
@@ -4816,6 +4818,109 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ خطة واقعية واتجاه الدرجات
+def plan_realism(days=7, st=None):
+    """هل خطة الأسبوع واقعية؟ المطلوب يوميًا مقابل اللي بتعمله فعلاً."""
+    st = st or load()
+    left = []
+    for _day, chunk in (week_plan(days, st) or []):
+        for sid, _idx, title in (chunk or []):
+            if not is_done(sid, title, st):
+                left.append(title)
+    needed = len(left) / float(max(1, int(days)))
+    act = day_activity(st, 14)
+    per_day = [f for _d, f, _m in act]
+    recent = per_day[-14:] if per_day else []
+    avg = (sum(recent) / float(len(recent))) if recent else 0.0
+    return {"left": len(left), "days": int(days), "needed": needed, "avg": avg,
+            "titles": left[:5]}
+
+
+def plan_real_text(days=7, st=None):
+    st = st or load()
+    r = plan_realism(days, st)
+    lines = ["📐 <b>خطتك واقعية؟</b>", ""]
+    if not r["left"]:
+        lines.append("مفيش ملفات متبقية — خطتك خلصت ✅")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ملف على <b>%d</b> يوم." % (r["left"], r["days"]))
+    lines.append("يعني محتاج <b>%0.1f</b> ملف كل يوم." % r["needed"])
+    lines.append("وإنت فعليًا بتخلص <b>%0.1f</b> ملف في اليوم (متوسط آخر أسبوعين)." % r["avg"])
+    lines.append("")
+    if r["avg"] <= 0:
+        lines.append("💡 مفيش نشاط مسجل قريب — ابدأ بملف واحد النهارده: <code>/plan</code>")
+    elif r["needed"] > r["avg"] * 1.5:
+        lines.append("⚠️ خطتك أكبر من إيقاعك. جرّب: زوّد يوم أو قلّل الملفات.")
+        lines.append("ابدأ بأقرب حاجة: <code>/plan</code>")
+    elif r["needed"] <= r["avg"]:
+        lines.append("✅ خطتك في متناولك — كمّل بنفس الإيقاع.")
+    else:
+        lines.append("💡 قريبة: زوّد ملف كل يوم وخلاص.")
+    if r["titles"]:
+        lines.append("")
+        lines.append("<b>أول حاجات:</b> " + "، ".join(_esc(_clip(t, 30)) for t in r["titles"]))
+    return "\n".join(lines)
+
+
+def grade_trends(st=None):
+    """اتجاه كل مادة: آخر ٣ درجات مقارنة ببعضها."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        pcts = []
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if len(pcts) < 2:
+            continue
+        last = pcts[-3:]
+        diff = last[-1] - last[0]
+        if diff >= 5:
+            arrow = "🔼"
+        elif diff <= -5:
+            arrow = "🔽"
+        else:
+            arrow = "➡️"
+        sec = section(sid) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "last": last, "diff": diff, "arrow": arrow})
+    out.sort(key=lambda r: -r["diff"])
+    return out
+
+
+def grade_trend_text(st=None):
+    st = load() if st is None else st
+    rows = grade_trends(st)
+    lines = ["📈 <b>اتجاه درجاتك</b>", ""]
+    if not rows:
+        lines.append("محتاج درجتين على الأقل في مادة عشان الاتجاه يبان.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        seq = " ← ".join("%d" % int(round(p)) for p in r["last"])
+        lines.append("%s <b>%s</b>: %s (%+d)"
+                     % (r["arrow"], _esc(r["name"]), seq, int(round(r["diff"]))))
+    lines.append("")
+    up = [r for r in rows if r["diff"] >= 5]
+    down = [r for r in rows if r["diff"] <= -5]
+    if up:
+        lines.append("👏 بتحسن في: %s" % "، ".join(_esc(r["name"]) for r in up[:3]))
+    if down:
+        lines.append("💡 محتاج وقفة في: %s — <code>/missplan</code>"
+                     % "، ".join(_esc(r["name"]) for r in down[:3]))
+    if not up and not down:
+        lines.append("💡 كله ثابت — استمر، والفرق هيبان مع الدرجات الجاية.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ملفات صعبة من غير ملاحظة وسبب الطاقة
@@ -8373,6 +8478,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planreal", "/خطتي_واقعية"):
+        return (plan_real_text(7, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradetrend", "/اتجاه_درجاتي"):
+        return (grade_trend_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/hardnotes", "/صعبي_من_غير_ملاحظة"):
         return (hard_notes_text(st), {"inline_keyboard": [[

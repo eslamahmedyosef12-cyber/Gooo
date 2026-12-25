@@ -8734,6 +8734,24 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_parentnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        parent_note_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_qotdarchive(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    days = 7
+    args = getattr(context, "args", None) or []
+    if args and str(args[0]).isdigit():
+        days = max(1, min(30, int(args[0])))
+    await update.message.reply_text(
+        qotd_archive_text(update.effective_user.id, days), reply_markup=_home_kb())
+
+
 async def cmd_dueltop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9791,6 +9809,85 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ رسالة لأهلك وأرشيف سؤال اليوم
+def parent_note_text(uid, days=7):
+    """رسالة قصيرة جاهزة يبعتها الطالب لأهله بملخص أسبوعه."""
+    uid = int(uid)
+    d0, _d1 = day_bounds(today() - dt.timedelta(days=max(1, int(days)) - 1))
+    lessons = int((_one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND seen_at>=?",
+                        (uid, d0)) or {}).get("n") or 0)
+    qn, ok = db.quiz_summary(uid, int((_one("SELECT COALESCE(MAX(level),1) l FROM quiz_answers "
+                                              "WHERE user_id=?", (uid,)) or {}).get("l") or 1))
+    xp = 0
+    for row in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' AND ts>=?",
+                    (uid, d0)):
+        try:
+            xp += int(str(row.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+    row = _one("SELECT streak FROM students WHERE user_id=?", (uid,)) or {}
+    streak = int(row.get("streak") or 0)
+    name = str((_one("SELECT COALESCE(NULLIF(full_name,''), username, '') nm FROM students "
+                     "WHERE user_id=?", (uid,)) or {}).get("nm") or "")
+    left = days_left(uid)
+    lines = ["<b>رسالة لأهلك</b>", ""]
+    lines.append("انسخ الرسالة دي وابعتها:")
+    lines.append("")
+    body = ["أهلاً، ده ملخص أسبوعي في كوريو:"]
+    if name:
+        body.append("أنا %s." % name)
+    body.append("خلصت %d درس الأسبوع ده، وجمعت %d نقطة." % (lessons, xp))
+    if qn:
+        body.append("دقتي في الأسئلة %d%% (%d من %d)." % (int(round(100.0 * ok / qn)), ok, qn))
+    if streak:
+        body.append("سلسلتي %d يوم ورا بعض." % streak)
+    if left is not None and left >= 0:
+        body.append("فاضل %d يوم على امتحاني، وبذاكر كل يوم." % left)
+    body.append("لو حابب تشوف تقدمي بالتفصيل: /mystats")
+    lines.append("<code>%s</code>" % esc("\n".join(body)))
+    lines.append("")
+    lines.append("💡 أرقامك بالتفصيل: <code>/mystats</code>")
+    return "\n".join(lines)
+
+
+def qotd_archive(uid, days=7):
+    """آخر أيام سؤال اليوم: السؤال، الإجابة الصح، وإجابتك."""
+    uid = int(uid)
+    out = []
+    for i in range(max(1, int(days))):
+        day = today() - dt.timedelta(days=i)
+        lv, qi, q = qotd_pick(day.isoformat())
+        if not q:
+            continue
+        mine = qotd_answer_of(uid, day.isoformat())
+        correct = int(q.get("answer", -1) or 0)
+        opts = q.get("options") or []
+        out.append({"day": day.isoformat(), "q": str(q.get("q") or ""),
+                    "answer": correct,
+                    "answer_text": str(opts[correct]) if 0 <= correct < len(opts) else "",
+                    "mine": int(mine["opt"]) if mine else None,
+                    "ok": (int(mine["opt"]) == correct) if mine else None})
+    return out
+
+
+def qotd_archive_text(uid, days=7):
+    rows = qotd_archive(uid, days)
+    head = "<b>أرشيف سؤال اليوم</b> — آخر %d يوم" % int(days)
+    if not rows:
+        return head + "\n\nمفيش أسئلة مسجلة."
+    answered = [r for r in rows if r["mine"] is not None]
+    right = [r for r in answered if r["ok"]]
+    lines = [head, "", "جاوبت <b>%d</b> من <b>%d</b> · صح <b>%d</b>"
+             % (len(answered), len(rows), len(right)), ""]
+    for r in rows[:7]:
+        mark = "—" if r["mine"] is None else ("✅" if r["ok"] else "❌")
+        lines.append("%s <b>%s</b> — %s" % (mark, r["day"][5:], esc(clip(r["q"], 50))))
+        lines.append("   الصح: %s" % esc(clip(r["answer_text"], 40)))
+    lines.append("")
+    lines.append("مراجعة إمبارح بالتفصيل: <code>/qotdreview</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ أبطال التحديات ومراجعة البطاقات يوميًا
@@ -11171,6 +11268,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("parentnote", cmd_parentnote),
+        CommandHandler("qotdarchive", cmd_qotdarchive),
         CommandHandler("dueltop", cmd_dueltop),
         CommandHandler("srsdays", cmd_srsdays),
         CommandHandler("qotdmissed", cmd_qotdmissed),
@@ -11487,7 +11586,8 @@ def help_lines() -> str:
         "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
         "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
         "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/dueltop أبطال التحديات في الفصل\n"
-        "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/duels تحدياتك المفتوحة\n"
+        "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/parentnote رسالة جاهزة لأهلك عن أسبوعك\n"
+        "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
