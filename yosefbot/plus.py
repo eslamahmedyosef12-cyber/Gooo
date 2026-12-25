@@ -4695,10 +4695,12 @@ HELP_GROUPS = [
         ("/gradesvsresults", "درجاتك اليومية مقابل امتحاناتك"),
         ("/gpadrag", "أنهي مادة بتنزّل معدلك"),
         ("/topicsstale", "مواضيع محتاجة تحديث ثقتك فيها"),
+        ("/topicsmix", "خريطة مواضيعك لكل مادة"),
         ("/brief", "بريف سريع للنهارده"),
         ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
+        ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9116,6 +9118,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/distractwin", "/مشتتاتي_أسبوعيًا"):
+        return (distract_week_text(st), {"inline_keyboard": [[
+            {"text": "📵 سجل مشتت", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicsmix", "/مواضيعي_لكل_مادة"):
+        return (topics_mix_text(st), {"inline_keyboard": [[
+            {"text": "🗂 كل مواضيعي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/resulttrend", "/اتجاه_نتايجي"):
         return (result_trend_text(st), {"inline_keyboard": [[
             {"text": "📝 كل النتايج", "callback_data": "home"},
@@ -11260,4 +11270,119 @@ def miss_reason_week_text(st=None):
             lines.append("➖ نفس عدد الغلطات.")
         if have[0]["top"]:
             lines.append("أكتر سبب الأسبوع ده: <b>%s</b>." % _esc(have[0]["top"][0][0]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مشتتاتك أسبوع بأسبوع
+def distract_week(st=None, weeks=2):
+    st = load() if st is None else st
+    td = now_local().date()
+    out = []
+    for w in range(max(1, int(weeks))):
+        end = td - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = 0
+        minutes = 0
+        top = {}
+        for r in (st.get("distractions") or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            try:
+                dd = dt.date.fromisoformat(d)
+            except ValueError:
+                continue
+            if not (start <= dd <= end):
+                continue
+            n += 1
+            try:
+                minutes += int(r.get("m") or 0)
+            except (TypeError, ValueError):
+                pass
+            why = str(r.get("w") or "غير محدد")
+            top[why] = top.get(why, 0) + 1
+        best = sorted(top.items(), key=lambda kv: -kv[1])[:2]
+        out.append({"start": start.isoformat(), "n": n, "minutes": minutes, "top": best})
+    return out
+
+
+def distract_week_text(st=None):
+    st = load() if st is None else st
+    rows = distract_week(st=st)
+    lines = ["📵 <b>مشتتاتك أسبوع بأسبوع</b>", ""]
+    if not any(r["n"] for r in rows):
+        lines.append("مفيش مشتتات مسجلة في الفترة دي ✅")
+        lines.append("")
+        lines.append("سجّل لما تقطعك حاجة: <code>/distract الموبايل 10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("• أسبوع %s — مفيش مشتتات" % r["start"])
+            continue
+        bits = (" · ".join("%s %d" % (_esc(k), v) for k, v in r["top"])) if r["top"] else ""
+        lines.append("• أسبوع %s — <b>%d</b> مرة · <b>%d</b> دقيقة%s"
+                     % (r["start"], r["n"], r["minutes"], (" · " + bits) if bits else ""))
+    have = [r for r in rows if r["n"]]
+    if len(have) >= 2:
+        dn = have[0]["n"] - have[1]["n"]
+        dm = have[0]["minutes"] - have[1]["minutes"]
+        lines.append("")
+        if dn < 0:
+            lines.append("📉 مشتتاتك قلت بـ%d مرة" % abs(dn))
+            if dm < 0:
+                lines.append("ووقتك الضايع قل بـ%d دقيقة — تمام." % abs(dm))
+        elif dn > 0:
+            lines.append("📈 مشتتاتك زادت %d مرة — جرّب <code>/focus</code> أطول." % dn)
+        else:
+            lines.append("➖ نفس عدد المشتتات.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خريطة مواضيعك لكل مادة
+def topics_mix(st=None):
+    """لكل مادة: كام موضوع سجلته، متوسط ثقتك، وكام موضوع ضعيف."""
+    st = load() if st is None else st
+    rows = {}
+    for r in topics_rows(st):
+        rec = rows.setdefault(r["sid"], {"sid": r["sid"], "name": r["name"],
+                                         "n": 0, "sum": 0, "weak": 0})
+        rec["n"] += 1
+        rec["sum"] += int(r["c"])
+        if int(r["c"]) <= 2:
+            rec["weak"] += 1
+    out = []
+    for rec in rows.values():
+        files = len((section_full(rec["sid"]) or {}).get("items") or [])
+        out.append({"sid": rec["sid"], "name": rec["name"], "n": rec["n"],
+                    "avg": rec["sum"] / float(rec["n"]) if rec["n"] else 0.0,
+                    "weak": rec["weak"], "files": files})
+    out.sort(key=lambda r: (r["avg"], -r["n"]))
+    return out
+
+
+def topics_mix_text(st=None):
+    st = load() if st is None else st
+    rows = topics_mix(st)
+    lines = ["🗂 <b>خريطة مواضيعك لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش مواضيع مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/topics fiqh الوضوء 3</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %d موضوع · متوسط الثقة <b>%0.1f</b>/٥ · ضعيف: %d (من %d ملف)"
+                     % (_esc(r["name"]), r["n"], r["avg"], r["weak"], r["files"]))
+    lines.append("")
+    worst = rows[0]
+    if worst["avg"] <= 2.5:
+        lines.append("⚠️ أضعف مادة في خريطتك: <b>%s</b> — ابدأ بمواضيعها الضعيفة."
+                     % _esc(worst["name"]))
+        lines.append("خطة: <code>/topicplan</code>")
+    else:
+        lines.append("✅ متوسط ثقتك كويس — كمّل تسجيل مواضيع جديدة.")
+    thin = [r for r in rows if r["files"] and r["n"] * 2 < r["files"]]
+    if thin:
+        lines.append("")
+        lines.append("💡 مواد عندك فيها ملفات أكتر من مواضيعك المسجلة: %s"
+                     % "، ".join(_esc(r["name"]) for r in thin[:3]))
     return "\n".join(lines)

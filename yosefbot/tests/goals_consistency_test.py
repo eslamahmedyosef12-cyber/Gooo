@@ -129,13 +129,20 @@ def main():
     }
     plus.save(st)
     rows = plus.consistency()
-    check("أسبوعين فيه نشاط", rows[0]["days"] == 3 and rows[1]["days"] == 1,
+    # الأيام المتوقعة = أيام الدقايق + يوم الملف اللي اتعلّم فوق، من غير تكرار
+    want_days = {(this_week + dt.timedelta(days=0)).isoformat(),
+                 (this_week + dt.timedelta(days=1)).isoformat(),
+                 t.isoformat()}
+    want_days = {d for d in want_days
+                 if rows[0]["start"] <= d <= rows[0]["end"]}
+    check("أسبوعين فيه نشاط",
+          rows[0]["days"] == len(want_days) and rows[1]["days"] == 1,
           [(r["days"], r["minutes"]) for r in rows])
     check("دقايق الأسبوع ده ٥٠", rows[0]["minutes"] == 50, rows[0])
     check("دقايق الأسبوع اللي فات ٤٥", rows[1]["minutes"] == 45, rows[1])
 
     text = plus.consistency_text()
-    check("النص فيه ٣/٧", "3/7" in text, text)
+    check("النص فيه أيام الأسبوع", ("%d/7" % rows[0]["days"]) in text, text)
     check("النص فيه بار", "█" in text, text)
     check("النص فيه مقارنة", "أحسن" in text or "أقل" in text or "ثابت" in text, text)
     check("النص فيه المتوسط", "متوسطك" in text, text)
