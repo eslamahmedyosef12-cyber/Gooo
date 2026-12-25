@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_myfeedback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_feedback_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_place_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_assignlate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9891,6 +9905,71 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ اقتراحاتي ونتيجة تحديد المستوى
+def my_feedback(uid, limit=10):
+    """الاقتراحات اللي بعتها للمشرف."""
+    uid = int(uid)
+    return _all("SELECT body, ts FROM px_feedback WHERE user_id=? ORDER BY id DESC LIMIT ?",
+                (uid, int(limit)))
+
+
+def my_feedback_text(uid):
+    rows = my_feedback(uid)
+    today_n = feedback_today(uid)
+    head = "<b>اقتراحاتي</b>"
+    lines = [head, ""]
+    lines.append("بعتت <b>%d</b> اقتراح · النهارده: <b>%d</b> من %d"
+                 % (len(rows), today_n, FEEDBACK_PER_DAY))
+    if not rows:
+        lines.append("")
+        lines.append("لسه ما بعتتش اقتراح. اكتب: <code>/feedback فكرة تحسّن البوت</code>")
+        return "\n".join(lines)
+    lines.append("")
+    for r in rows[:6]:
+        when = str(r.get("ts") or "")[:10]
+        lines.append("• %s <i>(%s)</i>" % (esc(clip(str(r.get("body") or ""), 70)), when))
+    lines.append("")
+    lines.append("ابعت كمان: <code>/feedback ...</code>")
+    return "\n".join(lines)
+
+
+def my_place(uid):
+    """نتيجة اختبار تحديد المستوى."""
+    uid = int(uid)
+    row = place_row(uid)
+    if not row:
+        return None
+    try:
+        picked = json.loads(row["picked"] or "[]")
+        answers = json.loads(row["answers"] or "{}")
+    except (ValueError, TypeError):
+        picked, answers = [], {}
+    score = sum(1 for v in answers.values() if v == 1)
+    return {"state": str(row["state"] or ""), "level": int(row["result"] or 0),
+            "score": score, "total": len(picked),
+            "day": str(row["ts"] or "")[:10]}
+
+
+def my_place_text(uid):
+    d = my_place(uid)
+    head = "🎯 <b>تحديد مستواك</b>"
+    if not d:
+        return (head + "\n\nلسه ما عملتش اختبار تحديد المستوى.\n"
+                "اعمله: <code>/place</code>")
+    lines = [head, ""]
+    lines.append("جاوبت صح: <b>%d</b> من <b>%d</b>" % (d["score"], d["total"]))
+    if d["level"]:
+        lines.append("المستوى اللي بدأت منه: <b>%d</b>" % d["level"])
+    if d["day"]:
+        lines.append("التاريخ: %s" % d["day"])
+    lines.append("")
+    if d["state"] == "live":
+        lines.append("⚠️ عندك اختبار لسه مفتوح — كمّله: <code>/place</code>")
+    else:
+        lines.append("تعيده؟ <code>/place</code> — بيسيب مستواك زي ما هو.")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ المتأخرين في الواجبات وبطولة الأسبوع
@@ -11767,6 +11846,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("myfeedback", cmd_myfeedback),
+        CommandHandler("myplace", cmd_myplace),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12101,7 +12182,8 @@ def help_lines() -> str:
         "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/focusdays دقايق تركيزك يوم بيوم\n"
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
-        "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/duels تحدياتك المفتوحة\n"
+        "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

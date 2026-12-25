@@ -63,6 +63,7 @@ DEFAULT = {
     "distractions": [],          # [{"d": "YYYY-MM-DD", "t": iso, "w": السبب, "m": دقايق}]
     "misses": [],                # [{"d": "YYYY-MM-DD", "sid": المادة, "why": سبب الغلط}]
     "mood_why": {},              # "YYYY-MM-DD" -> سبب الطاقة (نص قصير)
+    "hard_goal_week": 0,         # هدف عدد الملفات الصعبة في الأسبوع
 }
 
 
@@ -4700,6 +4701,7 @@ HELP_GROUPS = [
         ("/graderecent", "آخر درجاتك"),
         ("/gradeweek", "درجاتك الأسبوع ده"),
         ("/subjectrank", "ترتيب موادك"),
+        ("/weaknotes", "موادك الضعيفة وملاحظاتها"),
         ("/gradetrend", "اتجاه درجاتك"),
         ("/gradestale", "مواد من غير درجات جديدة"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
@@ -4735,6 +4737,7 @@ HELP_GROUPS = [
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
+        ("/hardgoal", "هدف الصعب الأسبوعي"),
         ("/hardnotes", "صعب من غير ملاحظة"),
         ("/misshard", "صعب وغلطت فيه"),
     ]),
@@ -4828,6 +4831,105 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ هدف الصعب وملاحظات المواد الضعيفة
+def set_hard_goal(n, st=None):
+    """هدف أسبوعي لعدد الملفات الصعبة اللي تخلصها."""
+    st = st or load()
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: /hardgoal 3"
+    if n < 1 or n > 50:
+        return False, "الهدف من ١ لـ ٥٠ ملف."
+    st["hard_goal_week"] = n
+    save(st)
+    return True, "😤 هدف الصعب الأسبوع ده: <b>%d</b> ملف." % n
+
+
+def hard_goal_text(st=None):
+    st = load() if st is None else st
+    goal = int(st.get("hard_goal_week") or 0)
+    hw = hard_week(7, st)
+    done = len(hw["done"])
+    lines = ["😤 <b>هدف الملفات الصعبة</b> — الأسبوع ده", ""]
+    if goal <= 0:
+        lines.append("مفيش هدف متظبط.")
+        lines.append("")
+        lines.append("حدده: <code>/hardgoal 3</code> — ٣ ملفات صعبة في الأسبوع.")
+        lines.append("خلّصت الأسبوع ده: <b>%d</b>" % done)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * done / goal)))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
+    lines.append("خلّصت <b>%d</b> من <b>%d</b> صعب." % (done, goal))
+    left = max(0, goal - done)
+    if left:
+        lines.append("فاضل <b>%d</b> — شوفهم: <code>/hardweek</code>" % left)
+    else:
+        lines.append("🎉 وصلت هدفك — زوّده: <code>/hardgoal %d</code>" % (goal + 1))
+    return "\n".join(lines)
+
+
+def weak_notes(st=None, limit=5):
+    """مواد درجاتها ضعيفة: كام ملف خلصته وكام ملاحظة كتبت."""
+    st = load() if st is None else st
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        pcts = []
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if not pcts:
+            continue
+        avg = sum(pcts) / len(pcts)
+        if avg >= 70:
+            continue
+        done = noted = 0
+        for s_id, _idx, item in all_items():
+            if s_id != sid:
+                continue
+            rec = st["items"].get(key(s_id, item.get("t"))) or {}
+            if not rec.get("done"):
+                continue
+            done += 1
+            if get_note(s_id, item.get("t"), st):
+                noted += 1
+        sec = section(sid) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "avg": avg, "done": done, "noted": noted})
+    out.sort(key=lambda r: r["avg"])
+    return out[:int(limit)]
+
+
+def weak_notes_text(st=None):
+    st = load() if st is None else st
+    rows = weak_notes(st)
+    lines = ["📚 <b>موادك الضعيفة وملاحظاتها</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد تحت ٧٠٪ — تمام ✅")
+        lines.append("")
+        lines.append("شوف ترتيب موادك: <code>/subjectrank</code>")
+        return "\n".join(lines)
+    for r in rows:
+        gap = r["done"] - r["noted"]
+        lines.append("• <b>%s</b> — متوسط %d%% · خلّصت %d ملف · فيهم %d ملاحظة"
+                     % (_esc(r["name"]), int(round(r["avg"])), r["done"], r["noted"]))
+        if gap > 0:
+            lines.append("   ⚠️ %d ملف من غير ملاحظة — دي اللي بتتنسى في الامتحان." % gap)
+    lines.append("")
+    first = rows[0]
+    lines.append("ابدأ: <code>/missnotes</code> أو <code>/target %s %d</code>"
+                 % (first["sid"], int(min(95, first["avg"] + 10))))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ أخطاء الأيام والهدف مع الوقت الباقي
@@ -8960,6 +9062,19 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardgoal", "/هدف_الصعب"):
+        if not args:
+            return (hard_goal_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_hard_goal(args[0], st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + "\n\n" + hard_goal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/weaknotes", "/موادي_الضعيفة"):
+        return (weak_notes_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missdays", "/غلطاتي_يوميًا"):
         return (miss_days_text(14, st), {"inline_keyboard": [[
