@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_xpneed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        xp_need_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_qotdtop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        qotd_top_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotdreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9737,6 +9751,66 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ فاضل كام للترتيب الأعلى وترتيب سؤال اليوم
+def xp_need(uid):
+    """كام نقطة فاضلة للترتيب الأعلى (بطولة الأسبوع)."""
+    uid = int(uid)
+    try:
+        points = int(league_points(uid) or 0)
+    except Exception:  # noqa: BLE001
+        points = 0
+    name, nxt = league_tier(points)
+    return {"points": points, "tier": name, "next": nxt,
+            "left": (max(0, int(nxt) - points) if nxt else None)}
+
+
+def xp_need_text(uid):
+    d = xp_need(uid)
+    lines = ["🏅 <b>ترتيبك في البطولة</b>", ""]
+    lines.append("نقاطك: <b>%d</b> · ترتيبك: <b>%s</b>" % (d["points"], esc(str(d["tier"]))))
+    lines.append("")
+    if d["next"] is None:
+        lines.append("إنت في أعلى ترتيب 🎉 حافظ على الصدارة.")
+    else:
+        lines.append("فاضل <b>%d</b> نقطة للترتيب اللي بعده." % d["left"])
+        lessons = max(1, -(-int(d["left"]) // 10))
+        lines.append("يعني حوالي <b>%d</b> درس (١٠ نقاط للدرس) أو تحدي يوم كامل." % lessons)
+        lines.append("")
+        lines.append("أسرع طريقة: <code>/daily</code> + <code>/mock</code>")
+    return "\n".join(lines)
+
+
+def qotd_top(limit=8):
+    """ترتيب الفصل في سؤال اليوم: مين جاوب أكتر أيام."""
+    rows = _all(
+        "SELECT q.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "COUNT(*) n, COALESCE(SUM(q.correct),0) ok FROM px_qotd q "
+        "LEFT JOIN students s ON s.user_id=q.user_id "
+        "GROUP BY q.user_id ORDER BY COUNT(*) DESC, SUM(q.correct) DESC LIMIT ?",
+        (int(limit),))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        ok = int(r["ok"] or 0)
+        out.append({"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+                    "days": n, "right": ok,
+                    "pct": int(round(100.0 * ok / n)) if n else 0})
+    return out
+
+
+def qotd_top_text(uid=0):
+    rows = qotd_top()
+    head = "<b>ترتيب سؤال اليوم</b>"
+    if not rows:
+        return head + "\n\nمحدش جاوب سؤال اليوم لسه — ابدأ: <code>/qotd</code>"
+    lines = [head, ""]
+    for i, r in enumerate(rows, 1):
+        mark = " ← إنت" if int(uid) and r["uid"] == int(uid) else ""
+        lines.append("%d) %s — <b>%d</b> يوم · دقة %d%%%s"
+                     % (i, esc(r["name"]), r["days"], r["pct"], mark))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ مراجعة سؤال إمبارح وأقرب شهادة
@@ -10873,6 +10947,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("xpneed", cmd_xpneed),
+        CommandHandler("qotdtop", cmd_qotdtop),
         CommandHandler("qotdreview", cmd_qotdreview),
         CommandHandler("certnext", cmd_certnext),
         CommandHandler("assignboard", cmd_assignboard),
@@ -11180,7 +11256,8 @@ def help_lines() -> str:
         "/studentweek (للمشرف) نشاط الطلاب آخر أسبوع\n"        "/dailyweek تحدي اليوم آخر ٧ أيام\n"
         "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
         "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
-        "/certnext أقرب شهادة ليك\n"
+        "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
+        "/qotdtop ترتيب الفصل في سؤال اليوم\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

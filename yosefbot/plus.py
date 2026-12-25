@@ -4713,6 +4713,7 @@ HELP_GROUPS = [
         ("/focus", "ابدأ جلسة"), ("/focuslog", "جلساتي"), ("/hoursplan", "ساعاتي على اليوم"),
         ("/besttime", "أحسن وقت"), ("/focusstreak", "سلسلة التركيز"),
         ("/sessionstats", "إحصائيات جلساتي"),
+        ("/focusgap", "آخر جلسة تركيز"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -4739,6 +4740,7 @@ HELP_GROUPS = [
         ("/missnotes", "غلطات من غير ملاحظة"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/mood", "طاقتي"),
+        ("/moodtrend", "اتجاه طاقتي"),
     ]),
     ("⚙️ إعدادات", [
         ("/settings", "التنبيهات"), ("/remind", "تذكيرات مخصصة"),
@@ -4807,6 +4809,117 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ اتجاه الطاقة و آخر جلسة تركيز
+def mood_trend(weeks=4, st=None):
+    """متوسط طاقتك أسبوع بأسبوع (الأحدث الأول) + دقايق التركيز."""
+    st = st or load()
+    mood = st.get("mood") or {}
+    mins = st.get("minutes_by_day") or {}
+    today_d = dt.date.fromisoformat(today())
+    out = []
+    for w in range(int(weeks)):
+        end = today_d - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        vals, ms = [], []
+        for day, mv in mood.items():
+            try:
+                d = dt.date.fromisoformat(str(day))
+            except ValueError:
+                continue
+            if start <= d <= end:
+                try:
+                    vals.append(int(mv))
+                except (TypeError, ValueError):
+                    pass
+                try:
+                    ms.append(int(mins.get(day) or 0))
+                except (TypeError, ValueError):
+                    pass
+        out.append({"week_start": start.isoformat(), "days": len(vals),
+                    "avg": (sum(vals) / float(len(vals))) if vals else 0.0,
+                    "minutes": sum(ms)})
+    return out
+
+
+def mood_trend_text(weeks=4, st=None):
+    st = st or load()
+    rows = mood_trend(weeks, st)
+    lines = ["🔋 <b>اتجاه طاقتك</b> — آخر %d أسبوع" % int(weeks), ""]
+    if not any(r["days"] for r in rows):
+        lines.append("مفيش تسجيل طاقة لسه.")
+        lines.append("")
+        lines.append("سجّل طاقتك كل يوم: <code>/mood 4</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["days"]:
+            lines.append("• أسبوع %s — مفيش تسجيل" % r["week_start"])
+            continue
+        bar_txt = "█" * max(1, int(round(r["avg"])))
+        lines.append("• أسبوع %s — %s <b>%0.1f</b> من ٥ (%d يوم · %d دقيقة تركيز)"
+                     % (r["week_start"], bar_txt, r["avg"], r["days"], r["minutes"]))
+    have = [r for r in rows if r["days"]]
+    if len(have) >= 2:
+        diff = have[0]["avg"] - have[1]["avg"]
+        lines.append("")
+        if diff >= 0.5:
+            lines.append("💡 طاقتك بتحسن (+%0.1f عن الأسبوع اللي فات) — كمّل." % diff)
+        elif diff <= -0.5:
+            lines.append("💡 طاقتك نازلة (%0.1f) — خد راحة النهارده: <code>/break</code>" % diff)
+        else:
+            lines.append("💡 طاقتك ثابتة — حاول تنام كفاية وتظبط مواعيد المذاكرة.")
+    return "\n".join(lines)
+
+
+def focus_gap(st=None):
+    """آخر جلسة تركيز: إمتى وفاضل كام يوم."""
+    st = st or load()
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    if not log:
+        return {"last": "", "days": None, "count": 0, "best_min": 0}
+    last = ""
+    best = 0
+    for r in log:
+        ts = str(r.get("ts") or "")[:10]
+        if ts > last:
+            last = ts
+        try:
+            best = max(best, int(r.get("min") or 0))
+        except (TypeError, ValueError):
+            pass
+    days = None
+    if last:
+        try:
+            days = (dt.date.fromisoformat(today()) - dt.date.fromisoformat(last)).days
+        except ValueError:
+            days = None
+    return {"last": last, "days": days, "count": len(log), "best_min": best}
+
+
+def focus_gap_text(st=None):
+    st = st or load()
+    g = focus_gap(st)
+    lines = ["⏱ <b>آخر جلسة تركيز</b>", ""]
+    if g["days"] is None:
+        lines.append("لسه ما عملتش جلسة تركيز.")
+        lines.append("")
+        lines.append("ابدأ ٢٥ دقيقة: <code>/focus 25</code>")
+        return "\n".join(lines)
+    if g["days"] == 0:
+        lines.append("عملت جلسة <b>النهارده</b> ✅")
+    else:
+        lines.append("آخر جلسة كانت من <b>%d</b> يوم (%s)." % (g["days"], g["last"]))
+    lines.append("إجمالي جلساتك: <b>%d</b> · أطول جلسة: <b>%d</b> دقيقة"
+                 % (g["count"], g["best_min"]))
+    lines.append("")
+    if g["days"] == 0:
+        lines.append("💡 كمان جلسة واحدة تفرق: <code>/focus 25</code>")
+    elif g["days"] >= 3:
+        lines.append("💡 الرجوع صعب لو استنيت أكتر — ابدأ بـ ١٠ دقايق بس: <code>/focus 10</code>")
+    else:
+        lines.append("💡 عايز ترجع؟ جلسة ٢٥ دقيقة كفاية: <code>/focus 25</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ ملاحظات قبل الامتحان ودرجات الأسبوع
@@ -7994,6 +8107,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodtrend", "/اتجاه_طاقتي"):
+        return (mood_trend_text(4, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusgap", "/آخر_جلسة"):
+        return (focus_gap_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examnotes", "/ملاحظات_الامتحان"):
         sid = args[0] if args else None
