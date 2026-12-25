@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_assignlate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(assign_late_text(), reply_markup=owner_kb())
+
+
+async def cmd_leagueweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        league_week_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_classready(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9876,6 +9891,94 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ المتأخرين في الواجبات وبطولة الأسبوع
+def assign_late(limit=6):
+    """لكل واجب: أسماء اللي لسه ما خلصوش (أو خلصوا جزء)."""
+    out = []
+    rows = list_assignments(active_only=True)
+    students = [(int(r["uid"]), str(r.get("name") or "طالب"))
+                for r in roster_rows(limit=500)]
+    for a in rows:
+        total = assignment_lessons(a)
+        behind = []
+        for uid, name in students:
+            try:
+                done, _tot = assignment_progress(uid, a)
+            except Exception:  # noqa: BLE001
+                done = 0
+            if total and done < total:
+                behind.append({"uid": uid, "name": name, "done": done})
+        behind.sort(key=lambda r: r["done"])
+        out.append({"id": a.get("id"), "level": a.get("level"),
+                    "from": a.get("from_lesson"), "to": a.get("to_lesson"),
+                    "total": total, "due": str(a.get("due") or ""),
+                    "behind": behind})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def assign_late_text():
+    rows = assign_late()
+    head = "<b>المتأخرين في الواجبات</b>"
+    if not rows:
+        return head + "\n\nمفيش واجبات مفتوحة."
+    lines = [head]
+    for a in rows:
+        lines.append("")
+        when = (" · تسليم %s" % a["due"]) if a["due"] else ""
+        lines.append("<b>واجب #%s</b> — مستوى %s (دروس %s-%s)%s"
+                     % (a["id"], a["level"], a["from"], a["to"], when))
+        if not a["behind"]:
+            lines.append("  ✅ الكل خلّصه")
+            continue
+        lines.append("  لسه <b>%d</b> طالب:" % len(a["behind"]))
+        for r in a["behind"][:6]:
+            lines.append("   • %s — %d/%d" % (esc(r["name"]), r["done"], a["total"]))
+        if len(a["behind"]) > 6:
+            lines.append("   • ... و%d غيرهم" % (len(a["behind"]) - 6))
+    return "\n".join(lines)
+
+
+def league_week(uid):
+    """نقاطي في البطولة: الأسبوع ده مقابل اللي فات + الترتيب."""
+    uid = int(uid)
+    wk = week_key()
+    now_pts = league_points(uid, wk)
+    prev_pts = league_points(uid, week_key(today() - dt.timedelta(days=7)))
+    rows = league_rows(200)
+    pos = 0
+    for i, r in enumerate(rows, 1):
+        if int(r["user_id"]) == uid:
+            pos = i
+            break
+    name, nxt = league_tier(now_pts)
+    return {"now": now_pts, "prev": prev_pts, "pos": pos, "total": len(rows),
+            "tier": name, "next": nxt}
+
+
+def league_week_text(uid):
+    d = league_week(uid)
+    lines = ["🏅 <b>بطولة الأسبوع</b>", ""]
+    lines.append("نقاطك الأسبوع ده: <b>%d</b>" % d["now"])
+    lines.append("الأسبوع اللي فات: <b>%d</b>" % d["prev"])
+    diff = d["now"] - d["prev"]
+    if d["prev"]:
+        arrow = "🔼" if diff > 0 else ("🔽" if diff < 0 else "➡️")
+        lines.append("%s الفرق: <b>%+d</b> نقطة" % (arrow, diff))
+    if d["pos"]:
+        lines.append("ترتيبك: <b>%d</b> من %d" % (d["pos"], d["total"]))
+    lines.append("")
+    lines.append("ترتيبك الحالي: <b>%s</b>" % esc(str(d["tier"])))
+    if d["next"] is not None:
+        lines.append("فاضل <b>%d</b> نقطة للترتيب الأعلى." % max(0, int(d["next"]) - d["now"]))
+    else:
+        lines.append("إنت في أعلى ترتيب 🎉")
+    lines.append("")
+    lines.append("اكسب نقاط: <code>/daily</code> + <code>/mock</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ جاهزية الفصل ونقاطي النهارده
@@ -11664,6 +11767,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("assignlate", cmd_assignlate),
+        CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
         CommandHandler("myxp", cmd_myxp),
         CommandHandler("focusdays", cmd_focusdays),
@@ -11995,7 +12100,8 @@ def help_lines() -> str:
         "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/mycerts شهاداتك وأكوادها\n"
         "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/focusdays دقايق تركيزك يوم بيوم\n"
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
-        "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/duels تحدياتك المفتوحة\n"
+        "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
+        "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

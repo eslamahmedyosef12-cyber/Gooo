@@ -4716,6 +4716,7 @@ HELP_GROUPS = [
         ("/focusplan", "خطة تركيز الأسبوع"), ("/planhit", "تنفيذ هدف اليوم"),
         ("/target", "هدف درجة مادة"),
         ("/targetalert", "أهدافي واقعيًا"),
+        ("/targettime", "هدفي والوقت الباقي"),
     ]),
     ("⏱ التركيز", [
         ("/focus", "ابدأ جلسة"), ("/focuslog", "جلساتي"), ("/hoursplan", "ساعاتي على اليوم"),
@@ -4755,6 +4756,7 @@ HELP_GROUPS = [
         ("/reviewall", "طابور المراجعة كله"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/missage", "عمر أخطائك"),
+        ("/missdays", "غلطاتك يوم بيوم"),
         ("/mood", "طاقتي"),
         ("/moodtrend", "اتجاه طاقتي"),
         ("/moodwhy", "سبب طاقتي"),
@@ -4826,6 +4828,96 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ أخطاء الأيام والهدف مع الوقت الباقي
+def miss_days(days=14, st=None):
+    """عدد الغلطات المسجلة كل يوم."""
+    st = st or load()
+    days = max(1, int(days))
+    counts = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if d:
+            counts[d] = counts.get(d, 0) + 1
+    out = []
+    for i in range(days - 1, -1, -1):
+        day = (dt.date.fromisoformat(today()) - dt.timedelta(days=i)).isoformat()
+        out.append({"d": day, "n": counts.get(day, 0)})
+    return out
+
+
+def miss_days_text(days=14, st=None):
+    st = load() if st is None else st
+    rows = miss_days(days, st)
+    total = sum(r["n"] for r in rows)
+    lines = ["📝 <b>غلطاتك يوم بيوم</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش غلطات مسجلة في الفترة دي ✅")
+        lines.append("")
+        lines.append("سجّل: <code>/miss fiqh غفلة</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        if not r["n"] and int(days) > 7:
+            continue
+        bars = int(round(8.0 * r["n"] / peak))
+        lines.append("• %s %s <b>%d</b>" % (r["d"][5:], "█" * bars or "—", r["n"]))
+    active = len([r for r in rows if r["n"]])
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> غلطة في <b>%d</b> يوم" % (total, active))
+    if active and total / float(active) >= 2:
+        lines.append("💡 معدلك غلطتين في اليوم اللي بتذاكر فيه — ابدأ تسجل الأسباب: <code>/missplan</code>")
+    return "\n".join(lines)
+
+
+def target_time(st=None):
+    """لكل مادة ليها هدف: الدرجة المطلوبة والوقت الباقي للامتحان."""
+    st = st or load()
+    exams = {r["k"]: r for r in exam_rows(st)}
+    out = []
+    for sid, pct in (st.get("targets") or {}).items():
+        res = target_needed(sid, st) or {}
+        sec = section(sid) or {}
+        exam = exams.get(sid)
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "target": float(pct), "needed": res.get("needed"),
+                    "have": res.get("have") or 0.0,
+                    "days": exam["days"] if exam else None})
+    out.sort(key=lambda r: (r["days"] if r["days"] is not None else 999,
+                            -(r["needed"] or 0)))
+    return out
+
+
+def target_time_text(st=None):
+    st = load() if st is None else st
+    rows = target_time(st)
+    lines = ["⏳ <b>هدفك والوقت الباقي</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف درجات. حدد: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        when = ("فاضل %d يوم" % r["days"]) if r["days"] is not None and r["days"] >= 0 else (
+            "من غير امتحان مسجل" if r["days"] is None else "الامتحان عدّى")
+        need = r["needed"]
+        if need is None:
+            tail = "الدرجات خلصت"
+        elif need <= 0:
+            tail = "✅ في الهدف"
+        else:
+            tail = "محتاج %d%% في اللي فاضل" % int(round(need))
+        lines.append("• <b>%s</b> — هدف %d%% · عندك %d%% · %s · %s"
+                     % (_esc(r["name"]), int(r["target"]), int(round(r["have"])), tail, when))
+    urgent = [r for r in rows if r["days"] is not None and 0 <= r["days"] <= 7]
+    lines.append("")
+    if urgent:
+        lines.append("🔥 أقرب امتحان: <b>%s</b> بعد %d يوم — <code>/sprint</code>"
+                     % (_esc(urgent[0]["name"]), urgent[0]["days"]))
+    else:
+        lines.append("💡 مفيش امتحان قريب مسجل — سجّله: <code>/exam fiqh 2026-12-31</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ النتايج مقابل الأهداف واتجاه التركيز
@@ -8868,6 +8960,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missdays", "/غلطاتي_يوميًا"):
+        return (miss_days_text(14, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targettime", "/هدفي_والوقت"):
+        return (target_time_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/resulttarget", "/نتايجي_وأهدافي"):
         return (result_target_text(st), {"inline_keyboard": [[
