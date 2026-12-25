@@ -66,6 +66,7 @@ DEFAULT = {
     "hard_goal_week": 0,         # هدف عدد الملفات الصعبة في الأسبوع
     "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
+    "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
 }
 
 
@@ -4741,6 +4742,7 @@ HELP_GROUPS = [
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
         ("/hardgoal", "هدف الصعب الأسبوعي"),
         ("/topics", "ثقتك في كل موضوع"),
+        ("/mb", "بنك غلطاتك واصلاحها"),
         ("/hardnotes", "صعب من غير ملاحظة"),
         ("/misshard", "صعب وغلطت فيه"),
     ]),
@@ -4750,6 +4752,7 @@ HELP_GROUPS = [
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
         ("/energy", "طاقتي وإنتاجي"),
         ("/sleep", "نومك وتأثيره على تركيزك"),
+        ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
@@ -9090,6 +9093,33 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/reviewload", "/حمل_المراجعة"):
+        return (review_load_text(st), {"inline_keyboard": [[
+            {"text": "🔁 ابدأ المراجعة", "callback_data": "p:flash"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mb", "/بنك_الغلطات"):
+        if not args:
+            return (mistake_bank_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if len(args) < 2:
+            return ("سجّل غلطة كده: <code>/mb fiqh نسيت ترتيب الخطوات</code>"
+                    + chr(10) + "ولما تصلحها: <code>/mbfix 1</code>", None, None)
+        sid = args[0].strip()
+        ok, msg = add_mistake_item(sid, " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/mbfix", "/صلحت_غلطة"):
+        if not args:
+            return ("اكتب رقم الغلطة من القائمة: <code>/mbfix 1</code>", None, None)
+        ok, msg = fix_mistake_item(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
@@ -9651,4 +9681,138 @@ def topics_text(st=None):
     else:
         lines.append("")
         lines.append("💡 مفيش موضوع ضعيف مسجل — جرّب تسجل مواضيع أصعب عشان تتابعها.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ حمل المراجعة
+def review_load(days=7, st=None):
+    """كام بطاقة ملاحظات مستحقة كل يوم في الأيام الجاية (وأول يوم بيضم المتأخر)."""
+    st = st or load()
+    cards = flash_cards(st)
+    td = now_local().date()
+    today_s = td.isoformat()
+    overdue = len([c for c in cards if c["due"] < today_s])
+    rows = []
+    for i in range(max(1, int(days))):
+        d = (td + dt.timedelta(days=i)).isoformat()
+        if i == 0:
+            n = len([c for c in cards if c["due"] <= d])
+        else:
+            n = len([c for c in cards if c["due"] == d])
+        rows.append({"d": d, "n": n})
+    return {"rows": rows, "overdue": overdue, "total": len(cards),
+            "week": sum(r["n"] for r in rows)}
+
+
+def review_load_text(st=None, days=7):
+    st = st or load()
+    d = review_load(days, st)
+    lines = ["📚 <b>حمل المراجعة</b> — الأيام الجاية", ""]
+    if not d["total"]:
+        lines.append("مفيش ملاحظات متسجلة عشان تتراجع.")
+        lines.append("")
+        lines.append("اكتب ملاحظة: <code>/note fiqh أول درس</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> بطاقة · الأسبوع ده محتاج <b>%d</b> مراجعة"
+                 % (d["total"], d["week"]))
+    if d["overdue"]:
+        lines.append("⚠️ متأخر عنك <b>%d</b> بطاقة." % d["overdue"])
+    lines.append("")
+    for r in d["rows"]:
+        label = "النهارده" if r["d"] == d["rows"][0]["d"] else r["d"][5:]
+        lines.append("• %s — %s %d" % (label, "█" * min(10, r["n"]), r["n"]))
+    heavy = max(d["rows"], key=lambda r: r["n"]) if d["rows"] else None
+    lines.append("")
+    if heavy and heavy["n"] >= 15:
+        lines.append("⚠️ أثقل يوم %s فيه %d بطاقة — ابدأ بدري عليه."
+                     % (heavy["d"][5:], heavy["n"]))
+    elif d["overdue"]:
+        lines.append("💡 ابدأ بالمتأخر النهارده: <code>/flash</code>")
+    else:
+        lines.append("💡 الحمل متوازن — ٥ دقايق مراجعة كل يوم تكفي.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بنك الغلطات
+def add_mistake_item(sid, what, why="", st=None):
+    """يسجل غلطة بعينها في مادة عشان ترجع لها وتصلحها."""
+    st = st or load()
+    sid = (sid or "").strip()
+    what = (what or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    if not what:
+        return False, "اكتب الغلطة: <code>/mb %s نسيت ترتيب الخطوات</code>" % sid
+    st.setdefault("mistake_bank", []).append(
+        {"d": today(), "sid": sid, "what": what[:160], "why": (why or "")[:60], "fixed": ""})
+    save(st)
+    name = (section(sid) or {}).get("n") or sid
+    return True, "📝 سجلت غلطة في %s: «%s»" % (name, _clip(what, 40))
+
+
+def mistake_bank_rows(st=None, open_only=True):
+    """غلطاتك، الأقدم الأول، مع رقم لكل واحدة مفتوحة."""
+    st = st or load()
+    rows = []
+    n = 0
+    for it in (st.get("mistake_bank") or []):
+        if not isinstance(it, dict):
+            continue
+        if open_only and it.get("fixed"):
+            continue
+        n += 1
+        sid = str(it.get("sid") or "")
+        rows.append({"n": n, "sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                     "what": str(it.get("what") or ""), "d": str(it.get("d") or ""),
+                     "fixed": str(it.get("fixed") or "")})
+    return rows
+
+
+def fix_mistake_item(index, st=None):
+    """يعلّم غلطة إنها اتصلحت بالرقم اللي في القائمة."""
+    st = st or load()
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الغلطة من القائمة: <code>/mbfix 1</code>"
+    rows = mistake_bank_rows(st)
+    if want < 1 or want > len(rows):
+        return False, "مفيش غلطة بالرقم ده — عندك %d غلطة مفتوحة." % len(rows)
+    target = rows[want - 1]
+    for it in (st.get("mistake_bank") or []):
+        if (not it.get("fixed") and str(it.get("sid") or "") == target["sid"]
+                and str(it.get("what") or "") == target["what"]):
+            it["fixed"] = today()
+            save(st)
+            return True, "✅ صلحت غلطة «%s» في %s." % (
+                _clip(target["what"], 40), target["name"])
+    return False, "مش لاقي الغلطة دي — جرّب تحدّث القائمة."
+
+
+def mistake_bank_text(st=None):
+    st = st or load()
+    rows = mistake_bank_rows(st)
+    fixed_week = 0
+    week_start = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    for it in (st.get("mistake_bank") or []):
+        if isinstance(it, dict) and str(it.get("fixed") or "") >= week_start and it.get("fixed"):
+            fixed_week += 1
+    lines = ["🧾 <b>بنك غلطاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش غلطات مفتوحة — تمام 👌")
+        if fixed_week:
+            lines.append("صلحت <b>%d</b> غلطة آخر ٧ أيام." % fixed_week)
+        lines.append("")
+        lines.append("سجّل غلطة كده: <code>/mb fiqh نسيت ترتيب الخطوات</code>")
+        return "\n".join(lines)
+    lines.append("مفتوح: <b>%d</b> غلطة · صلحت آخر ٧ أيام: <b>%d</b>"
+                 % (len(rows), fixed_week))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("%d. %s — %s (%s)" % (r["n"], _clip(r["what"], 46), r["name"],
+                                           r["d"][5:] or "—"))
+    lines.append("")
+    lines.append("صلحت واحدة؟ <code>/mbfix %d</code>" % rows[0]["n"])
+    if len(rows) > 8:
+        lines.append("وفي %d كمان مستنيين." % (len(rows) - 8))
     return "\n".join(lines)

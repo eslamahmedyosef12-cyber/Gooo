@@ -8748,6 +8748,29 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_pace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        pace_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_fixgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = set_fix_goal(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + fix_goal_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(fix_goal_text(uid), reply_markup=_home_kb())
+
+
 async def cmd_weekday(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11864,6 +11887,8 @@ def command_handlers():
         CommandHandler("myplace", cmd_myplace),
         CommandHandler("weekday", cmd_weekday),
         CommandHandler("ranketa", cmd_ranketa),
+        CommandHandler("pace", cmd_pace),
+        CommandHandler("fixgoal", cmd_fixgoal),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12199,7 +12224,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12361,4 +12386,165 @@ def rank_eta_text(uid, days=14):
         lines.append("عايزها في %d يوم؟ محتاج <b>%d</b> XP/يوم."
                      % (target, int(-(-d["left"] // target))))
     lines.append("أسرع طرق النقاط: <code>/daily</code> · <code>/mock</code> · <code>/sprint</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- سرعة المنهج وإمتى تخلصه
+def lesson_pace(uid, weeks=4):
+    """دروسك المخلّصة يوم بيوم من lesson_progress (تاريخ أول فتح لكل درس)."""
+    uid = int(uid)
+    weeks = max(1, int(weeks))
+    start = today() - dt.timedelta(days=7 * weeks - 1)
+    d0, _d1 = day_bounds(start)
+    per = {}
+    for r in _all("SELECT seen_at FROM lesson_progress WHERE user_id=? AND seen_at>=?",
+                  (uid, d0)):
+        day = _local_day_of(str(r.get("seen_at") or ""))
+        if not day:
+            continue
+        k = day.isoformat()
+        per[k] = per.get(k, 0) + 1
+    total = sum(per.values())
+    return {"weeks": weeks, "total": total, "per": per,
+            "per_week": total / float(weeks), "per_day": total / float(7 * weeks)}
+
+
+def pace_forecast(uid, weeks=4):
+    """باقي المنهج، سرعتك الحالية، وإمتى تخلصه — وهل هتخلص قبل الامتحان."""
+    uid = int(uid)
+    left = len(remaining_lessons(uid))
+    p = lesson_pace(uid, weeks)
+    rate = p["per_day"]
+    eta = None
+    if left and rate > 0:
+        days = int(-(-left // rate))
+        eta = today() + dt.timedelta(days=days)
+    out = {"left": left, "done": p["total"], "rate_day": rate,
+           "rate_week": p["per_week"], "eta": eta, "weeks": p["weeks"],
+           "exam": None, "exam_days": None, "need_day": None, "on_track": None}
+    ed = exam_date(uid)
+    if ed:
+        out["exam"] = ed
+        try:
+            dl = max(0, (ed - today()).days)
+        except TypeError:
+            dl = None
+        out["exam_days"] = dl
+        if dl and left:
+            need = left / float(dl)
+            out["need_day"] = need
+            out["on_track"] = bool(rate > 0 and rate >= need)
+    return out
+
+
+def pace_text(uid, weeks=4):
+    d = pace_forecast(uid, weeks)
+    lines = ["🏃 <b>سرعتك في المنهج</b> — آخر %d أسبوع" % int(weeks), ""]
+    lines.append("باقي <b>%d</b> درس · خلّصت <b>%d</b> درس في الفترة دي"
+                 % (d["left"], d["done"]))
+    if not d["left"]:
+        lines.append("")
+        lines.append("🎉 خلّصت المنهج كله — وقت المراجعة والامتحانات التجريبية.")
+        lines.append("<code>/examplan</code> · <code>/mock</code>")
+        return "\n".join(lines)
+    lines.append("")
+    if d["rate_day"] <= 0:
+        lines.append("مفيش دروس جديدة في آخر %d أسبوع — ابدأ من <code>/resume</code>."
+                     % int(weeks))
+        return "\n".join(lines)
+    lines.append("سرعتك: <b>%0.1f</b> درس/يوم (حوالي %0.1f في الأسبوع)"
+                 % (d["rate_day"], d["rate_week"]))
+    if d["eta"]:
+        lines.append("بالسرعة دي تخلص المنهج حوالي <b>%s</b> (بعد %d يوم)."
+                     % (d["eta"].isoformat(), max(0, (d["eta"] - today()).days)))
+    if d["exam_days"] is not None and d["need_day"]:
+        lines.append("")
+        lines.append("امتحانك: <b>%s</b> — فاضل %d يوم."
+                     % (d["exam"].isoformat(), d["exam_days"]))
+        lines.append("محتاج <b>%0.1f</b> درس/يوم عشان تخلص قبله." % d["need_day"])
+        if d["on_track"]:
+            lines.append("✅ إنت ماشي أسرع من كده — تمام، كمّل.")
+        else:
+            lines.append("⚠️ سرعتك الحالية أقل من المطلوب — زوّد درس كل يوم.")
+            lines.append("أو ركّز على الأهم: <code>/examplan</code>")
+    elif d["exam_days"] == 0:
+        lines.append("")
+        lines.append("الامتحان النهارده — سيب الجديد وراجع: <code>/examplan</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- هدف إصلاح الأخطاء
+FIX_GOAL_KEY = "fix_goal"
+
+
+def fixed_recently(uid, days=7):
+    """كام خطأ صلحته في آخر كام يوم (من سجل mistake_fixed)."""
+    uid = int(uid)
+    start = today() - dt.timedelta(days=max(1, int(days)) - 1)
+    d0, _d1 = day_bounds(start)
+    row = _one("SELECT COUNT(*) n FROM px_events WHERE user_id=? "
+               "AND kind='mistake_fixed' AND ts>=?", (uid, d0)) or {}
+    return int(row.get("n") or 0)
+
+
+def open_mistakes(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND mastered=0",
+               (int(uid),)) or {}
+    return int(row.get("n") or 0)
+
+
+def fix_goal(uid) -> int:
+    try:
+        return max(0, int(meta_get("%s:%d" % (FIX_GOAL_KEY, int(uid)), "0") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_fix_goal(uid, value):
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: <code>/fixgoal 6</code>"
+    if n < 0 or n > 100:
+        return False, "الهدف لازم يكون بين ٠ و١٠٠ خطأ في الأسبوع."
+    meta_set("%s:%d" % (FIX_GOAL_KEY, int(uid)), str(n))
+    if n == 0:
+        return True, "اتلغى هدف إصلاح الأخطاء."
+    return True, "🎯 هدفك: <b>%d</b> خطأ تصلحهم في الأسبوع." % n
+
+
+def fix_goal_state(uid) -> dict:
+    uid = int(uid)
+    goal = fix_goal(uid)
+    done = fixed_recently(uid, 7)
+    op = open_mistakes(uid)
+    return {"goal": goal, "done": done, "open": op,
+            "pct": min(100, int(round(100.0 * done / goal))) if goal else 0,
+            "left": max(0, goal - done) if goal else 0}
+
+
+def fix_goal_text(uid):
+    d = fix_goal_state(uid)
+    lines = ["🧹 <b>هدف إصلاح الأخطاء</b> — آخر ٧ أيام", ""]
+    lines.append("أخطاء مفتوحة عندك: <b>%d</b>" % d["open"])
+    if not d["goal"]:
+        lines.append("")
+        lines.append("حدد هدف أسبوعي: <code>/fixgoal 6</code>")
+        lines.append("وبعدها <code>/mistakes</code> تصلح واحد واحد، وأنا أعدّهم.")
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%d</b> · صلحت: <b>%d</b>" % (d["goal"], d["done"]))
+    lines.append(bar(d["pct"]))
+    lines.append("")
+    if d["done"] >= d["goal"]:
+        lines.append("🎉 خلّصت هدفك — زوّده: <code>/fixgoal %d</code>" % (d["goal"] + 1))
+        if d["open"]:
+            lines.append("فاضل %d خطأ مفتوح — كمّل عليهم." % d["open"])
+        else:
+            lines.append("ومفيش أخطاء مفتوحة — نضيف جديد: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> خطأ توصل للهدف." % d["left"])
+    if not d["open"]:
+        lines.append("بس مفيش أخطاء مفتوحة — حل أسئلة الأول: <code>/daily</code>")
+    else:
+        lines.append("أسرع طريقة: <code>/mistakes</code> أو <code>/mmock start</code>")
     return "\n".join(lines)
