@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_duelweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        duel_week_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_focusbest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        focus_best_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_qotdweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12022,6 +12036,8 @@ def command_handlers():
         CommandHandler("goals", cmd_goals),
         CommandHandler("qotdweek", cmd_qotdweek),
         CommandHandler("mistakewin", cmd_mistakewin),
+        CommandHandler("duelweek", cmd_duelweek),
+        CommandHandler("focusbest", cmd_focusbest),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12357,7 +12373,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13574,4 +13590,127 @@ def mistake_window_text(uid, days=7):
             lines.append("")
             lines.append("هدفك الأسبوعي: %d من %d — <code>/fixgoal</code>"
                          % (goal["done"], goal["goal"]))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- مبارزاتك الأسبوع ده
+def duel_week(uid, days=7):
+    """نتايج مبارزاتك في آخر كام يوم + اللي قبله للمقارنة."""
+    uid = int(uid)
+    span = max(1, int(days))
+    cur_start = today() - dt.timedelta(days=span - 1)
+    prev_start = cur_start - dt.timedelta(days=span)
+    c0, _c1 = day_bounds(cur_start)
+    p0, _p1 = day_bounds(prev_start)
+
+    def tally(since, until=None):
+        if until:
+            rows = _all("SELECT host, guest, host_score, guest_score FROM px_duel "
+                        "WHERE (host=? OR guest=?) AND state NOT IN ('waiting','live') "
+                        "AND created>=? AND created<?", (uid, uid, since, until))
+        else:
+            rows = _all("SELECT host, guest, host_score, guest_score FROM px_duel "
+                        "WHERE (host=? OR guest=?) AND state NOT IN ('waiting','live') "
+                        "AND created>=?", (uid, uid, since))
+        w = l = dr = 0
+        for r in rows:
+            mine = int(r["host_score"] or 0) if int(r["host"]) == uid else int(r["guest_score"] or 0)
+            theirs = int(r["guest_score"] or 0) if int(r["host"]) == uid else int(r["host_score"] or 0)
+            if mine > theirs:
+                w += 1
+            elif mine < theirs:
+                l += 1
+            else:
+                dr += 1
+        return {"games": len(rows), "wins": w, "losses": l, "draws": dr,
+                "pct": int(round(100.0 * w / len(rows))) if rows else None}
+
+    waiting = _scalar("SELECT COUNT(*) FROM px_duel WHERE host=? AND state='waiting'", (uid,))
+    return {"days": span, "now": tally(c0), "prev": tally(p0, c0),
+            "waiting": int(waiting or 0)}
+
+
+def duel_week_text(uid, days=7):
+    d = duel_week(uid, days)
+    cur = d["now"]
+    lines = ["⚔️ <b>مبارزاتك</b> — آخر %d يوم" % d["days"], ""]
+    if not cur["games"]:
+        lines.append("مفيش مبارزات خلصت في الفترة دي.")
+        if d["waiting"]:
+            lines.append("عندك <b>%d</b> تحدي مستني خصم — <code>/duels</code>"
+                         % d["waiting"])
+        lines.append("")
+        lines.append("ابدأ تحدي: <code>/duel</code>")
+        return "\n".join(lines)
+    lines.append("لعبت: <b>%d</b> · كسبت <b>%d</b> · خسرت <b>%d</b> · تعادل <b>%d</b>"
+                 % (cur["games"], cur["wins"], cur["losses"], cur["draws"]))
+    lines.append("نسبة الفوز: <b>%d%%</b>" % (cur["pct"] or 0))
+    lines.append(bar(cur["pct"] or 0))
+    if d["waiting"]:
+        lines.append("")
+        lines.append("⏳ <b>%d</b> تحدي مستني خصم — <code>/duels</code>" % d["waiting"])
+    prev = d["prev"]
+    lines.append("")
+    if prev["games"]:
+        lines.append("الأسبوع اللي فات: %d مباراة · %d فوز (%d%%)"
+                     % (prev["games"], prev["wins"], prev["pct"] or 0))
+        diff = (cur["pct"] or 0) - (prev["pct"] or 0)
+        if diff >= 15:
+            lines.append("📈 مستواك في المبارزات اتحسن بـ%d نقطة." % int(diff))
+        elif diff <= -15:
+            lines.append("📉 نزلت %d نقطة — العب مع خصم أقرب لمستواك." % int(abs(diff)))
+        else:
+            lines.append("➖ مستواك ثابت.")
+    else:
+        lines.append("💡 أول مباراة ليك في الفترة دي — كمّل: <code>/duel</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أحسن وقت لجلسات التركيز
+def focus_best(uid, days=30):
+    """جلسات التركيز المكتملة موزعة على ساعات اليوم."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = (today() - dt.timedelta(days=span - 1)).isoformat()
+    buckets = {}
+    total_min = 0
+    sessions = 0
+    for r in _all("SELECT minutes, started FROM px_focus WHERE user_id=? AND state='done' "
+                  "AND substr(started,1,10)>=?", (uid, start)):
+        try:
+            h = int(str(r.get("started") or "")[11:13])
+            m = int(r.get("minutes") or 0)
+        except ValueError:
+            continue
+        b = buckets.setdefault(h, {"n": 0, "m": 0})
+        b["n"] += 1
+        b["m"] += m
+        total_min += m
+        sessions += 1
+    rows = [{"h": h, "n": v["n"], "m": v["m"]} for h, v in sorted(buckets.items())]
+    best = max(rows, key=lambda r: (r["n"], r["m"])) if rows else None
+    return {"days": span, "rows": rows, "sessions": sessions, "minutes": total_min,
+            "avg": (total_min / float(sessions)) if sessions else 0.0, "best": best}
+
+
+def focus_best_text(uid, days=30):
+    d = focus_best(uid, days)
+    lines = ["⏱ <b>أحسن وقت لجلسات التركيز</b> — آخر %d يوم" % d["days"], ""]
+    if not d["sessions"]:
+        lines.append("مفيش جلسات تركيز مكتملة في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus</code>")
+        return "\n".join(lines)
+    lines.append("جلسات مكتملة: <b>%d</b> · إجمالي <b>%d</b> دقيقة"
+                 % (d["sessions"], d["minutes"]))
+    lines.append("متوسط الجلسة: <b>%d</b> دقيقة" % int(round(d["avg"])))
+    lines.append("")
+    for r in d["rows"]:
+        lines.append("• %d:00 — %s %d جلسة (%d دقيقة)"
+                     % (r["h"], "█" * min(10, r["n"]), r["n"], r["m"]))
+    best = d["best"]
+    lines.append("")
+    if best:
+        lines.append("🏆 أحسن ساعة ليك: <b>%d:00</b> — %d جلسة كاملة." % (best["h"], best["n"]))
+        lines.append("خطّط مذاكرتك التقيلة حوالي الساعة دي، وحط أسهل حاجة في غيرها.")
     return "\n".join(lines)

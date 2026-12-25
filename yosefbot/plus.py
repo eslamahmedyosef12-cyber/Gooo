@@ -4696,6 +4696,7 @@ HELP_GROUPS = [
         ("/gpadrag", "أنهي مادة بتنزّل معدلك"),
         ("/topicsstale", "مواضيع محتاجة تحديث ثقتك فيها"),
         ("/brief", "بريف سريع للنهارده"),
+        ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4751,6 +4752,7 @@ HELP_GROUPS = [
         ("/hardgoal", "هدف الصعب الأسبوعي"),
         ("/topics", "ثقتك في كل موضوع"),
         ("/mb", "بنك غلطاتك واصلاحها"),
+        ("/mbwin", "غلطاتك زادت ولا اتصححت"),
         ("/hardnotes", "صعب من غير ملاحظة"),
         ("/misshard", "صعب وغلطت فيه"),
     ]),
@@ -9110,6 +9112,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/needscore", "/الدرجة_المطلوبة"):
+        return (need_score_text(st), {"inline_keyboard": [[
+            {"text": "🎯 أهدافي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbwin", "/غلطاتي_زادت_ولا_اتصلحت"):
+        return (mb_window_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/brief", "/بريف_النهارده"):
         return (brief_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -10887,4 +10897,119 @@ def review_streak_text(st=None):
         lines.append("⚠️ لسه ما راجعتش النهارده — ٥ دقايق تكفي عشان السلسلة تكمل.")
     else:
         lines.append("ابدأ سلسلة جديدة النهارده: <code>/flash</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ الدرجة المطلوبة
+def need_score(sid=None, weight=None, st=None):
+    """الدرجة اللي محتاجها في الامتحان الجاي عشان توصل هدفك في المادة."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    sids = [sid] if sid else [k for k in targets if section(k)]
+    out = []
+    for s in sids:
+        if not section(s):
+            continue
+        target = int(targets.get(s) or 0)
+        g = grade_stats(s, st)
+        cur = g.get("pct")
+        w = float(subject_weight(s, st) or 0)
+        nw = float(weight if weight is not None else w)
+        if not target or cur is None or nw <= 0 or w <= 0:
+            out.append({"sid": s, "name": (section(s) or {}).get("n") or s,
+                        "target": target, "cur": cur, "need": None, "w": w, "nw": nw})
+            continue
+        need = (target * (w + nw) - cur * w) / nw
+        out.append({"sid": s, "name": (section(s) or {}).get("n") or s, "target": target,
+                    "cur": cur, "need": need, "w": w, "nw": nw})
+    return out
+
+
+def need_score_text(st=None):
+    st = load() if st is None else st
+    rows = need_score(st=st)
+    lines = ["🎯 <b>الدرجة اللي محتاجها</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف درجات متظبطة.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    todo = [r for r in rows if r["need"] is not None]
+    missing = [r for r in rows if r["need"] is None]
+    for r in todo:
+        if r["cur"] >= r["target"]:
+            lines.append("✅ <b>%s</b> — متوسطك %d فوق هدفك %d"
+                         % (_esc(r["name"]), int(round(r["cur"])), r["target"]))
+            continue
+        need = r["need"]
+        if need > 100:
+            lines.append("🔴 <b>%s</b> — متوسطك %d وهدفك %d: امتحان واحد مش كفاية."
+                         % (_esc(r["name"]), int(round(r["cur"])), r["target"]))
+        elif need <= 0:
+            lines.append("✅ <b>%s</b> — هدفك في المتناول بأي درجة." % _esc(r["name"]))
+        else:
+            lines.append("• <b>%s</b> — متوسطك %d · محتاج <b>%d</b> في الامتحان الجاي"
+                         % (_esc(r["name"]), int(round(r["cur"])), int(round(need))))
+    for r in missing:
+        lines.append("• <b>%s</b> — هدفك %d بس مفيش درجات كفاية لسه."
+                     % (_esc(r["name"]), r["target"]))
+    lines.append("")
+    hard = [r for r in todo if r["need"] is not None and 0 < r["need"] <= 100]
+    if hard:
+        hard.sort(key=lambda r: -r["need"])
+        lines.append("💡 أعلى درجة مطلوبة: <b>%s</b> (%d)."
+                     % (_esc(hard[0]["name"]), int(round(hard[0]["need"]))))
+        lines.append("راجع أخطاءها: <code>/miss %s غفلة</code> · خطة: <code>/plan</code>"
+                     % hard[0]["sid"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بنك الغلطات: زاد ولا اتصحح
+def mb_window(days=7, st=None):
+    """في آخر كام يوم: غلطات جديدة في البنك، وغلطات اتصححت."""
+    st = st or load()
+    span = max(1, int(days))
+    start = (now_local().date() - dt.timedelta(days=span - 1)).isoformat()
+    added = fixed = 0
+    by_subject = {}
+    for it in (st.get("mistake_bank") or []):
+        if not isinstance(it, dict):
+            continue
+        d = str(it.get("d") or "")[:10]
+        f = str(it.get("fixed") or "")[:10]
+        sid = str(it.get("sid") or "")
+        if d and d >= start:
+            added += 1
+            by_subject[sid] = by_subject.get(sid, 0) + 1
+        if f and f >= start:
+            fixed += 1
+    open_rows = mistake_bank_rows(st)
+    return {"days": span, "added": added, "fixed": fixed, "net": added - fixed,
+            "open": len(open_rows), "by_subject": by_subject}
+
+
+def mb_window_text(st=None):
+    st = load() if st is None else st
+    d = mb_window(st=st)
+    lines = ["🧾 <b>بنك غلطاتك: زاد ولا اتصحح</b> — آخر %d يوم" % d["days"], ""]
+    if not d["added"] and not d["fixed"] and not d["open"]:
+        lines.append("مفيش غلطات في البنك — تمام 👌")
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/mb fiqh نسيت الترتيب</code>")
+        return "\n".join(lines)
+    lines.append("جديد: <b>%d</b> · اتصحح: <b>%d</b>" % (d["added"], d["fixed"]))
+    lines.append("مفتوح دلوقتي: <b>%d</b>" % d["open"])
+    lines.append("")
+    if d["net"] > 0:
+        lines.append("⚠️ البنك بيكبر (+%d) — ابدأ بأقدم غلطة: <code>/mb</code>" % d["net"])
+    elif d["net"] < 0:
+        lines.append("✅ بتقفل أكتر من اللي بتفتحه (%d)." % abs(d["net"]))
+    else:
+        lines.append("➖ متعادل — اقفل غلطة النهارده.")
+    if d["by_subject"]:
+        lines.append("")
+        lines.append("<b>أكتر مادة ظهرت فيها غلطات:</b>")
+        for sid, n in sorted(d["by_subject"].items(), key=lambda kv: -kv[1])[:3]:
+            name = (section(sid) or {}).get("n") or sid
+            lines.append("• %s — %d" % (_esc(name), n))
     return "\n".join(lines)
