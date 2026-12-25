@@ -8734,6 +8734,20 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_mycerts(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        my_certs_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_srsacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        srs_acc_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_levelstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -9823,6 +9837,86 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
+
+
+
+# ------------------------------------------------------------------ شهاداتي ودقة البطاقات لكل مستوى
+def my_certs(uid, limit=12):
+    """شهاداتي: النوع والتاريخ والكود."""
+    uid = int(uid)
+    rows = _all("SELECT kind, ref, code, created FROM px_certs WHERE user_id=? "
+                "ORDER BY created DESC LIMIT ?", (uid, int(limit)))
+    out = []
+    for r in rows:
+        kind = str(r["kind"] or "")
+        label = {"level": "مستوى", "course": "كورس", "sprint": "سباق"}.get(kind, kind or "شهادة")
+        ref = str(r["ref"] or "")
+        if kind == "level" and ref.isdigit():
+            try:
+                ref = "%s — %s" % (ref, str(C.level(int(ref)).get("title") or ""))
+            except Exception:  # noqa: BLE001
+                pass
+        out.append({"kind": kind, "label": label, "ref": ref,
+                    "code": str(r["code"] or ""), "created": str(r["created"] or "")[:10]})
+    return out
+
+
+def my_certs_text(uid):
+    rows = my_certs(uid)
+    head = "🎓 <b>شهاداتي</b>"
+    if not rows:
+        return (head + "\n\nمفيش شهادات لسه.\n"
+                "أول شهادة لما تخلص مستوى: <code>/certnext</code>")
+    lines = [head, "عندك <b>%d</b> شهادة:" % len(rows), ""]
+    for r in rows:
+        lines.append("• %s %s <i>(%s)</i>" % (r["label"], esc(r["ref"]), r["created"]))
+        if r["code"]:
+            lines.append("   كود: <code>%s</code>" % esc(r["code"]))
+    lines.append("")
+    lines.append("الجاي: <code>/certnext</code>")
+    return "\n".join(lines)
+
+
+def srs_accuracy(uid):
+    """دقة بطاقاتك لكل مستوى: مراجعات ناجحة مقابل تعثّرات."""
+    uid = int(uid)
+    rows = _all("SELECT level, COALESCE(SUM(reps),0) r, COALESCE(SUM(lapses),0) l, "
+                "COUNT(*) n FROM px_srs WHERE user_id=? GROUP BY level", (uid,))
+    out = []
+    for r in rows:
+        reps = int(r["r"] or 0)
+        lap = int(r["l"] or 0)
+        total = reps + lap
+        out.append({"level": int(r["level"] or 0), "reps": reps, "lapses": lap,
+                    "cards": int(r["n"] or 0),
+                    "acc": (100.0 * reps / total) if total else None})
+    out.sort(key=lambda r: (r["acc"] if r["acc"] is not None else 100.0, -r["cards"]))
+    return out
+
+
+def srs_acc_text(uid):
+    rows = srs_accuracy(uid)
+    head = "🃏 <b>دقة بطاقاتك لكل مستوى</b>"
+    if not rows:
+        return head + "\n\nلسه ما راجعتش بطاقات.\nجرّب: <code>/cards</code>"
+    lines = [head, ""]
+    total_reps = sum(r["reps"] for r in rows)
+    total = sum(r["reps"] + r["lapses"] for r in rows)
+    lines.append("إجمالي: <b>%d</b> مراجعة · صح <b>%d</b> (%d%%)"
+                 % (total, total_reps, int(round(100.0 * total_reps / total)) if total else 0))
+    lines.append("")
+    for r in rows[:6]:
+        acc = "—" if r["acc"] is None else "%d%%" % int(round(r["acc"]))
+        lines.append("• مستوى %d — <b>%s</b> (%d صح · %d تعثّر · %d بطاقة)"
+                     % (r["level"], acc, r["reps"], r["lapses"], r["cards"]))
+    worst = [r for r in rows if r["acc"] is not None and r["acc"] < 60]
+    if worst:
+        lines.append("")
+        lines.append("💡 أقل مستوى: %d — راجع درسه: <code>/levelready %d</code>"
+                     % (worst[0]["level"], worst[0]["level"]))
+    return "\n".join(lines)
+
+
 
 
 
@@ -11356,6 +11450,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("mycerts", cmd_mycerts),
+        CommandHandler("srsacc", cmd_srsacc),
         CommandHandler("levelstats", cmd_levelstats),
         CommandHandler("xpboard", cmd_xpboard),
         CommandHandler("parentnote", cmd_parentnote),
@@ -11678,7 +11774,8 @@ def help_lines() -> str:
         "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/qotdmissed الأيام اللي فوّتت فيها سؤال اليوم\n"        "/dueltop أبطال التحديات في الفصل\n"
         "/srsdays مراجعة بطاقاتك يوم بيوم\n"        "/parentnote رسالة جاهزة لأهلك عن أسبوعك\n"
         "/qotdarchive أسئلة سؤال اليوم وإجاباتها آخر ٧ أيام\n"        "/xpboard ترتيب نقاط الأسبوع\n"
-        "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/duels تحدياتك المفتوحة\n"
+        "/levelstats (للمشرف) دقة الفصل لكل مستوى\n"        "/mycerts شهاداتك وأكوادها\n"
+        "/srsacc دقة بطاقات المراجعة لكل مستوى\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

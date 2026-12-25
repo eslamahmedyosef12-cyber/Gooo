@@ -4731,6 +4731,7 @@ HELP_GROUPS = [
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
         ("/hardnotes", "صعب من غير ملاحظة"),
+        ("/misshard", "صعب وغلطت فيه"),
     ]),
     ("📊 أرقامك", [
         ("/summary", "ملف إنجازي"), ("/records", "أفضل أرقامك"), ("/stats", "إحصائياتي"),
@@ -4747,6 +4748,7 @@ HELP_GROUPS = [
         ("/missfile", "أخطاء كل ملف"),
         ("/missnotes", "غلطات من غير ملاحظة"),
         ("/reviewmiss", "رجّع ملفات غلطت فيها للمراجعة"),
+        ("/reviewall", "طابور المراجعة كله"),
         ("/missweek", "أسباب أخطائك أسبوع بأسبوع"),
         ("/missage", "عمر أخطائك"),
         ("/mood", "طاقتي"),
@@ -4820,6 +4822,86 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ طابور المراجعة كله والصعب اللي غلطت فيه
+def review_all(st=None, limit=40):
+    """كل الملفات المستحقة للمراجعة (مش ٣ بس) — الأقدم أولًا."""
+    st = st or load()
+    due = []
+    for sid, idx, item in all_items():
+        rec = st["items"].get(key(sid, item.get("t"))) or {}
+        if not rec.get("done"):
+            continue
+        nxt = str(rec.get("next") or "")[:10]
+        if nxt and nxt > today():
+            continue
+        sec = section(sid) or {}
+        due.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "title": item.get("t") or "ملف", "next": nxt,
+                    "hard": bool(rec.get("hard"))})
+    due.sort(key=lambda r: (r["next"] or "0000", 0 if r["hard"] else 1))
+    return due[:int(limit)]
+
+
+def review_all_text(st=None):
+    st = load() if st is None else st
+    rows = review_all(st)
+    lines = ["🔁 <b>طابور المراجعة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات مستحقة للمراجعة النهارده ✅")
+        lines.append("")
+        lines.append("شوف خطتك: <code>/plan</code>")
+        return "\n".join(lines)
+    hard = [r for r in rows if r["hard"]]
+    lines.append("عندك <b>%d</b> ملف مستحق (منهم %d صعب)." % (len(rows), len(hard)))
+    lines.append("")
+    for r in rows[:10]:
+        tag = " · صعب" if r["hard"] else ""
+        lines.append("• %s — %s%s" % (_esc(_clip(r["title"], 38)), _esc(r["name"]), tag))
+    if len(rows) > 10:
+        lines.append("• ... و%d غيرهم" % (len(rows) - 10))
+    lines.append("")
+    lines.append("ابدأ بالأقدم: <code>/review</code>")
+    return "\n".join(lines)
+
+
+def miss_hard(st=None):
+    """ملفات صعبة AND غلطت فيها — أولوية قصوى."""
+    st = st or load()
+    hard = {}
+    for sid, _idx, title, is_done in hard_items(st):
+        hard[(sid, title)] = {"sid": sid, "title": title, "done": bool(is_done)}
+    out = []
+    for r in miss_by_file(None, 120, st):
+        k = (r["sid"], r["file"])
+        if k not in hard:
+            continue
+        rec = hard[k]
+        out.append({"sid": r["sid"], "name": r["name"], "file": r["file"],
+                    "n": r["n"], "why": r["top_why"], "done": rec["done"]})
+    out.sort(key=lambda r: (-r["n"], not r["done"]))
+    return out
+
+
+def miss_hard_text(st=None):
+    st = load() if st is None else st
+    rows = miss_hard(st)
+    lines = ["🚨 <b>صعب + غلطت فيه</b>", ""]
+    if not rows:
+        lines.append("مفيش ملف صعب مسجل عليه غلطة — تمام ✅")
+        lines.append("")
+        lines.append("علّم الصعب: <code>/hard fiqh درس 1</code>")
+        return "\n".join(lines)
+    lines.append("دي أول حاجة تذاكرها (<b>%d</b> ملف):" % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        state = "خلصته" if r["done"] else "لسه"
+        lines.append("• %s — %s · %d غلطة · %s"
+                     % (_esc(_clip(r["file"], 36)), _esc(r["name"]), r["n"], state))
+    lines.append("")
+    lines.append("💡 %s" % MISS_ADVICE.get(rows[0]["why"], "راجع الملف ده الأول."))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ عمر الأخطاء ودرجات قديمة
@@ -8576,6 +8658,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/reviewall", "/طابور_المراجعة"):
+        return (review_all_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/misshard", "/صعبي_وغلطت"):
+        return (miss_hard_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missage", "/عمر_أخطائي"):
         return (miss_age_text(st), {"inline_keyboard": [[
