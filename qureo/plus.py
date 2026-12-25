@@ -8748,6 +8748,21 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_focusdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        focus_drop_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_placeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(place_board_text(), reply_markup=owner_kb())
+
+
 async def cmd_repeatwrong(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11938,6 +11953,8 @@ def command_handlers():
         CommandHandler("savestreak", cmd_savestreak),
         CommandHandler("repeatwrong", cmd_repeatwrong),
         CommandHandler("newstudents", cmd_newstudents),
+        CommandHandler("focusdrop", cmd_focusdrop),
+        CommandHandler("placeboard", cmd_placeboard),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12273,7 +12290,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12930,4 +12947,105 @@ def new_students_text(days=7):
                      % len(idle))
     else:
         lines.append("✅ كل الجدد بدأوا — تمام.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- جلسات التركيز الملغية
+def focus_drops(uid, days=30):
+    """كام جلسة تركيز قفلتها قبل ما تخلص، وإمتى بتلغي أكتر."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = (today() - dt.timedelta(days=span - 1)).isoformat()
+    rows = _all("SELECT minutes, started, state FROM px_focus WHERE user_id=? "
+                "AND substr(started,1,10)>=? AND state IN ('done','cancelled')", (uid, start))
+    done = [r for r in rows if str(r.get("state")) == "done"]
+    canc = [r for r in rows if str(r.get("state")) == "cancelled"]
+    hours = {}
+    for r in canc:
+        try:
+            h = int(str(r.get("started") or "")[11:13])
+        except ValueError:
+            continue
+        hours[h] = hours.get(h, 0) + 1
+    lost = 0
+    for r in canc:
+        try:
+            lost += int(r.get("minutes") or 0)
+        except (TypeError, ValueError):
+            continue
+    total = len(done) + len(canc)
+    top_hour = None
+    if hours:
+        top_hour = max(sorted(hours.items()), key=lambda kv: kv[1])[0]
+    return {"days": span, "done": len(done), "cancelled": len(canc),
+            "rate": int(round(100.0 * len(canc) / total)) if total else 0,
+            "lost": lost, "top_hour": top_hour, "hours": hours}
+
+
+def focus_drop_text(uid, days=30):
+    d = focus_drops(uid, days)
+    lines = ["⏱ <b>جلسات التركيز اللي بتلغيها</b> — آخر %d يوم" % d["days"], ""]
+    if not d["done"] and not d["cancelled"]:
+        lines.append("مفيش جلسات تركيز مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus</code>")
+        return "\n".join(lines)
+    lines.append("خلصت: <b>%d</b> جلسة · قفلت: <b>%d</b>" % (d["done"], d["cancelled"]))
+    lines.append("نسبة الإلغاء: <b>%d%%</b>" % d["rate"])
+    lines.append(bar(100 - d["rate"]))
+    lines.append("")
+    if d["cancelled"]:
+        lines.append("وقت ضاع في جلسات ملغية: <b>%d</b> دقيقة." % d["lost"])
+        if d["top_hour"] is not None:
+            lines.append("أكتر ساعة بتلغي فيها: <b>%d:00</b> — غالبًا وقت مش مناسب."
+                         % d["top_hour"])
+        lines.append("")
+    if d["rate"] >= 50:
+        lines.append("⚠️ نص جلساتك بتتلغي — جرّب جلسة أقصر (١٥ دقيقة) وابدأ بنجاح.")
+    elif d["rate"] >= 25:
+        lines.append("💡 نسبة الإلغاء معقولة — بس ابعد الموبايل عنك في وقت الجلسة.")
+    else:
+        lines.append("✅ بتكمل جلساتك — عادة قوية، كمّل.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- نتايج تحديد المستوى للفصل
+def place_board(limit=200):
+    """كل اللي عملوا اختبار تحديد المستوى ونتايجهم — الأعلى الأول."""
+    out = []
+    for r in _all(
+            "SELECT p.user_id, p.result, p.ts, "
+            "COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name "
+            "FROM px_place p LEFT JOIN students s ON s.user_id=p.user_id "
+            "WHERE p.state='done' ORDER BY p.result DESC, p.ts ASC"):
+        out.append({"uid": int(r.get("user_id") or 0), "name": str(r.get("name") or "طالب"),
+                    "level": int(r.get("result") or 0), "ts": str(r.get("ts") or "")[:10]})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def place_board_text():
+    rows = place_board()
+    lines = ["🧭 <b>نتايج تحديد المستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش حد عمل اختبار تحديد المستوى لسه.")
+        return "\n".join(lines)
+    dist = {}
+    for r in rows:
+        dist[r["level"]] = dist.get(r["level"], 0) + 1
+    avg = sum(r["level"] for r in rows) / float(len(rows))
+    lines.append("عملوا الاختبار: <b>%d</b> · متوسط المستوى: <b>%0.1f</b>"
+                 % (len(rows), avg))
+    lines.append("")
+    for lv in sorted(dist):
+        lines.append("• مستوى %d — %s %d" % (lv, "█" * min(10, dist[lv]), dist[lv]))
+    lines.append("")
+    lines.append("<b>أعلى ٥:</b>")
+    for r in rows[:5]:
+        lines.append("• %s — مستوى %d" % (esc(r["name"]), r["level"]))
+    low = [r for r in rows if r["level"] <= 1]
+    if low:
+        lines.append("")
+        lines.append("⚠️ %d طالب في مستوى ١ أو أقل — محتاجين متابعة." % len(low))
     return "\n".join(lines)

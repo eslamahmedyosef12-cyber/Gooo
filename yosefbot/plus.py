@@ -4691,6 +4691,7 @@ HELP_GROUPS = [
         ("/planreal", "خطتي واقعية؟"),
         ("/turnover", "الملف بياخد كام يوم لحد ما يخلص"),
         ("/planpace", "خطتك محتاجة كام ملف في اليوم"),
+        ("/risksubjects", "أنهي مادة تستحق وقتك الأول"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4756,6 +4757,7 @@ HELP_GROUPS = [
         ("/energy", "طاقتي وإنتاجي"),
         ("/sleep", "نومك وتأثيره على تركيزك"),
         ("/sleepgoal", "هدف ساعات نومك"),
+        ("/sleeptrend", "نومك أسبوع بأسبوع"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
@@ -9100,6 +9102,13 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/risksubjects", "/مواد_الخطر"):
+        return (risk_subjects_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleeptrend", "/نومي_أسبوعيًا"):
+        return (sleep_trend_text(4, st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sleepgoal", "/هدف_النوم"):
         if not args:
             return (sleep_goal_text(st), {"inline_keyboard": [[
@@ -9115,15 +9124,15 @@ def handle_command(text, sections=None):
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicplan", "/خطة_المواضيع"):
-        return (topic_plan_text(st), {"inline_keyboard": [[
+        return (topic_plan_text(7, st), {"inline_keyboard": [[
             {"text": "🔁 ابدأ مراجعة", "callback_data": "p:flash"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/turnover", "/سرعة_الخطة"):
-        return (turnover_text(st), {"inline_keyboard": [[
+        return (turnover_text(30, st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/distracttime", "/إمتى_بتتشتت"):
-        return (distract_hour_text(st), {"inline_keyboard": [[
+        return (distract_hour_text(30, st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examtopics", "/مواضيع_الامتحان"):
@@ -10223,4 +10232,151 @@ def plan_pace_text(st=None):
     else:
         lines.append("")
         lines.append("لسه مفيش ملفات خلصتها وهي في الخطة — محتاج بيانات أكتر.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مواد الخطر
+def subject_risk(st=None, days=30):
+    """ترتيب المواد حسب الخطر: ملفات مفتوحة + غلطات + بعُد الهدف + قرب الامتحان."""
+    st = st or load()
+    td = now_local().date()
+    exams = st.get("exams") or {}
+    items = st.get("items") or {}
+    start = (td - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    miss_count = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if d and d < start:
+            continue
+        sid = str(r.get("sid") or "")
+        miss_count[sid] = miss_count.get(sid, 0) + 1
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        files = list((section_full(sid) or {}).get("items") or [])
+        total = len(files)
+        done = 0
+        for it in files:
+            title = str(it.get("t") or "")
+            rec = items.get(key(sid, title)) or {}
+            if rec.get("done"):
+                done += 1
+        opened = max(0, total - done)
+        misses = miss_count.get(sid, 0)
+        target = int((st.get("targets") or {}).get(sid) or 0)
+        res = (st.get("exam_results") or {}).get(sid) or []
+        avg = None
+        if res:
+            try:
+                avg = 100.0 * sum(float(x.get("s") or 0) for x in res) / sum(
+                    max(1.0, float(x.get("m") or 0)) for x in res)
+            except (TypeError, ValueError):
+                avg = None
+        days = None
+        try:
+            days = (dt.date.fromisoformat(str(exams.get(sid) or "")[:10]) - td).days
+        except (TypeError, ValueError):
+            days = None
+        score = 0.0
+        score += opened * 2.0
+        score += misses * 3.0
+        if target and avg is not None and avg < target:
+            score += (target - avg) * 0.6
+        if days is not None and 0 <= days <= 7:
+            score += 20.0
+        if total and done == 0:
+            score += 10.0
+        rows.append({"sid": sid, "name": sec.get("n") or sid, "total": total,
+                     "done": done, "opened": opened, "misses": misses,
+                     "target": target, "avg": avg, "days": days, "score": score})
+    rows.sort(key=lambda r: (-r["score"], -r["opened"], r["name"]))
+    return rows
+
+
+def risk_subjects_text(st=None, days=30):
+    st = load() if st is None else st
+    rows = [r for r in subject_risk(st, days) if r["score"] > 0]
+    lines = ["🚨 <b>أنهي مادة تستحق وقتك الأول</b>", ""]
+    if not rows:
+        lines.append("مفيش ضغط على أي مادة — تمام 👌")
+        lines.append("")
+        lines.append("شوف خطة النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows[:5], 1):
+        bits = []
+        if r["opened"]:
+            bits.append("%d ملف مفتوح" % r["opened"])
+        if r["misses"]:
+            bits.append("%d غلطة" % r["misses"])
+        if r["target"] and r["avg"] is not None and r["avg"] < r["target"]:
+            bits.append("متوسطك %d تحت هدفك %d" % (int(round(r["avg"])), r["target"]))
+        if r["days"] is not None and 0 <= r["days"] <= 7:
+            bits.append("امتحان بعد %d يوم" % r["days"])
+        lines.append("%d. <b>%s</b> — %s" % (i, _esc(r["name"]), " · ".join(bits) or "محتاجة بداية"))
+    lines.append("")
+    top = rows[0]
+    lines.append("💡 ابدأ بـ<b>%s</b> النهارده." % _esc(top["name"]))
+    lines.append("خطة النهارده: <code>/plan</code> · ترتيب أقرب امتحان: <code>/examorder</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك أسبوع بأسبوع
+def sleep_trend(weeks=4, st=None):
+    st = st or load()
+    sleep = st.get("sleep") or {}
+    td = now_local().date()
+    out = []
+    for w in range(max(1, int(weeks))):
+        end = td - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        vals = []
+        for day, v in sleep.items():
+            try:
+                d = dt.date.fromisoformat(str(day)[:10])
+            except (TypeError, ValueError):
+                continue
+            if start <= d <= end:
+                try:
+                    vals.append(float(v))
+                except (TypeError, ValueError):
+                    pass
+        out.append({"start": start.isoformat(), "days": len(vals),
+                    "avg": (sum(vals) / float(len(vals))) if vals else 0.0})
+    return out
+
+
+def sleep_trend_text(weeks=4, st=None):
+    st = load() if st is None else st
+    rows = sleep_trend(weeks, st)
+    goal = sleep_goal(st)
+    lines = ["😴 <b>نومك أسبوع بأسبوع</b> — آخر %d أسبوع" % int(weeks), ""]
+    if not any(r["days"] for r in rows):
+        lines.append("مفيش نوم مسجل لسه.")
+        lines.append("")
+        lines.append("سجّل كل يوم: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["days"]:
+            lines.append("• أسبوع %s — مفيش تسجيل" % r["start"])
+            continue
+        bar_txt = "█" * max(1, int(round(r["avg"])))
+        goal_txt = ""
+        if goal:
+            goal_txt = " · %s الهدف" % ("فوق ✅" if r["avg"] >= goal else "تحت ⚠️")
+        lines.append("• أسبوع %s — %s <b>%0.1f</b> ساعة (%d ليلة)%s"
+                     % (r["start"], bar_txt, r["avg"], r["days"], goal_txt))
+    have = [r for r in rows if r["days"]]
+    if len(have) >= 2:
+        diff = have[0]["avg"] - have[1]["avg"]
+        lines.append("")
+        if diff >= 0.4:
+            lines.append("📈 نومك بيتحسن (+%0.1f ساعة عن الأسبوع اللي فات)." % diff)
+        elif diff <= -0.4:
+            lines.append("📉 نومك قلّ (%0.1f ساعة) — حاول تظبط مواعيد النوم." % abs(diff))
+        else:
+            lines.append("➖ نومك ثابت — كمّل على نفس النظام.")
     return "\n".join(lines)
