@@ -8734,6 +8734,21 @@ async def cmd_badgeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
         badge_board_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_duels(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        duels_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_streakwarn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(streak_warn_text(), reply_markup=owner_kb())
+
+
 async def cmd_xpneed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -9751,6 +9766,74 @@ async def cmd_code(update: Update, context: ContextTypes.DEFAULT_TYPE):
     text, kb = code_challenge(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb)
 
+
+
+# ------------------------------------------------------------------ تحدي مستني ردك وسلاسل في خطر
+def my_duels(uid):
+    """التحديات المفتوحة: اللي مستنية ردك، واللي مستنية صاحبك."""
+    uid = int(uid)
+    rows = _all("SELECT * FROM px_duel WHERE (host=? OR guest=?) "
+                "AND state IN ('waiting','live') ORDER BY created DESC LIMIT 10",
+                (uid, uid))
+    mine, theirs = [], []
+    for r in rows:
+        side = _duel_side(r, uid)
+        info = {"code": str(r["code"]), "side": side, "state": str(r["state"]),
+                "host": int(r["host"]), "guest": int(r["guest"] or 0)}
+        if info["state"] == "live" and side == "guest":
+            mine.append(info)
+        elif info["state"] == "live":
+            theirs.append(info)
+        else:
+            theirs.append(info)
+    return mine, theirs
+
+
+def duels_text(uid):
+    mine, theirs = my_duels(uid)
+    head = "⚔️ <b>تحدياتك المفتوحة</b>"
+    if not mine and not theirs:
+        return (head + "\n\nمفيش تحديات مفتوحة.\n"
+                "اعمل واحد: <code>/duel</code> وابعت الكود لصاحبك.")
+    lines = [head]
+    if mine:
+        lines.append("")
+        lines.append("<b>مستنية ردك (%d):</b>" % len(mine))
+        for d in mine[:5]:
+            lines.append("• <code>%s</code> — جاوب: <code>/duel %s</code>" % (d["code"], d["code"]))
+    if theirs:
+        lines.append("")
+        lines.append("<b>مستنية صاحبك (%d):</b>" % len(theirs))
+        for d in theirs[:5]:
+            lines.append("• <code>%s</code> — ابعت الكود لصاحبك" % d["code"])
+    return "\n".join(lines)
+
+
+def streak_warn(days=1):
+    """طلاب آخر نشاطهم إمبارح — سلسلتهم في خطر النهارده."""
+    yday = (today() - dt.timedelta(days=int(days))).isoformat()
+    rows = _all(
+        "SELECT s.user_id, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') AS name, "
+        "s.last_active, s.streak FROM students s "
+        "WHERE substr(COALESCE(s.last_active,''), 1, 10) = ? "
+        "ORDER BY s.streak DESC, s.user_id", (yday,))
+    return [{"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+             "last": str(r["last_active"] or "")[:10],
+             "streak": int(r["streak"] or 0)} for r in rows]
+
+
+def streak_warn_text():
+    rows = streak_warn()
+    head = "<b>سلاسل في خطر</b>"
+    if not rows:
+        return head + "\n\nمفيش حد نشاطه كان إمبارح بس — مفيش سلاسل في الخطر ✅"
+    lines = [head, "نشاطهم كان إمبارح ولسه ما دخلوش النهارده:", ""]
+    for r in rows[:10]:
+        tail = (" · سلسلة %d يوم" % r["streak"]) if r["streak"] else ""
+        lines.append("• %s%s" % (esc(r["name"]), tail))
+    lines.append("")
+    lines.append("💡 ابعتلهم تنبيه: <code>/nudge</code>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ فاضل كام للترتيب الأعلى وترتيب سؤال اليوم
@@ -10947,6 +11030,8 @@ def command_handlers():
         CommandHandler("vsclass", cmd_vsclass),
         CommandHandler("mockhistory", cmd_mockhistory),
         CommandHandler("bestrun", cmd_bestrun),
+        CommandHandler("duels", cmd_duels),
+        CommandHandler("streakwarn", cmd_streakwarn),
         CommandHandler("xpneed", cmd_xpneed),
         CommandHandler("qotdtop", cmd_qotdtop),
         CommandHandler("qotdreview", cmd_qotdreview),
@@ -11257,7 +11342,8 @@ def help_lines() -> str:
         "/certboard (للمشرف) شهادات الفصل\n"        "/mockstreak سلسلة المحاكاة اليومية\n"
         "/assignboard (للمشرف) حالة الواجبات\n"        "/qotdreview مراجعة سؤال إمبارح وليه\n"
         "/certnext أقرب شهادة ليك\n"        "/xpneed فاضل كام نقطة للترتيب الأعلى\n"
-        "/qotdtop ترتيب الفصل في سؤال اليوم\n"
+        "/qotdtop ترتيب الفصل في سؤال اليوم\n"        "/duels تحدياتك المفتوحة\n"
+        "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
         "/suggest اقتراحك للمشرف\n"

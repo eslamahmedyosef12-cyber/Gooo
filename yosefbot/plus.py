@@ -4696,6 +4696,7 @@ HELP_GROUPS = [
         ("/gradehistory", "تاريخ درجات مادة"), ("/gpa", "المعدل"),
         ("/graderecent", "آخر درجاتك"),
         ("/gradeweek", "درجاتك الأسبوع ده"),
+        ("/subjectrank", "ترتيب موادك"),
         ("/exam", "تسجيل امتحان"), ("/exams", "امتحاناتي"), ("/examready", "جاهزيتي"),
         ("/examcheck", "امتحانات عدّت"), ("/examresult", "نتيجة امتحان"),
         ("/sprint", "مراجعة قبل الامتحان"), ("/whatif", "لو جبت كذا"),
@@ -4714,6 +4715,7 @@ HELP_GROUPS = [
         ("/besttime", "أحسن وقت"), ("/focusstreak", "سلسلة التركيز"),
         ("/sessionstats", "إحصائيات جلساتي"),
         ("/focusgap", "آخر جلسة تركيز"),
+        ("/sessionsdaily", "تركيزك يوم بيوم"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -4809,6 +4811,99 @@ def streakgoal_text(st=None):
 def _esc(t):
     """تهريب بسيط لـ HTML."""
     return (str(t or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"))
+
+
+# ------------------------------------------------------------------ ترتيب المواد وجلسات كل يوم
+def subject_rank(st=None):
+    """ترتيب موادك بمتوسط الدرجات — الأقوى الأول."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        pcts = []
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if not pcts:
+            continue
+        sec = section(sid) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "avg": sum(pcts) / len(pcts), "n": len(pcts),
+                    "best": max(pcts), "worst": min(pcts)})
+    out.sort(key=lambda r: -r["avg"])
+    return out
+
+
+def subject_rank_text(st=None):
+    st = st or load()
+    rows = subject_rank(st)
+    lines = ["📊 <b>ترتيب موادك</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات كفاية. سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) <b>%s</b> — %d%% (%d درجة · أعلى %d%% · أقل %d%%)"
+                     % (i, _esc(r["name"]), int(round(r["avg"])), r["n"],
+                        int(round(r["best"])), int(round(r["worst"]))))
+    lines.append("")
+    worst = rows[-1]
+    if len(rows) > 1:
+        gap = rows[0]["avg"] - worst["avg"]
+        lines.append("الفرق بين أقوى وأضعف مادة: <b>%d</b> نقطة." % int(round(gap)))
+        lines.append("💡 ابدأ بالأضعف: <code>/target %s %d</code>"
+                     % (worst["sid"], int(min(95, worst["avg"] + 10))))
+    else:
+        lines.append("💡 سجّل درجات مواد تانية عشان المقارنة تبان.")
+    return "\n".join(lines)
+
+
+def sessions_daily(days=7, st=None):
+    """دقايق التركيز لكل يوم في آخر N يوم."""
+    st = st or load()
+    days = max(1, int(days))
+    today_d = dt.date.fromisoformat(today())
+    out = []
+    for i in range(days - 1, -1, -1):
+        day = (today_d - dt.timedelta(days=i)).isoformat()
+        mins = 0
+        for r in (st.get("sessions_log") or []):
+            if not isinstance(r, dict):
+                continue
+            if str(r.get("ts") or "")[:10] != day:
+                continue
+            try:
+                mins += int(r.get("min") or 0)
+            except (TypeError, ValueError):
+                pass
+        out.append({"d": day, "min": mins})
+    return out
+
+
+def sessions_daily_text(days=7, st=None):
+    st = st or load()
+    rows = sessions_daily(days, st)
+    total = sum(r["min"] for r in rows)
+    lines = ["⏱ <b>تركيزك يوم بيوم</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش جلسات في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    peak = max(r["min"] for r in rows)
+    for r in rows:
+        bars = int(round(10.0 * r["min"] / peak)) if peak else 0
+        lines.append("• %s %s <b>%d</b> دقيقة" % (r["d"][5:], "█" * bars or "—", r["min"]))
+    active = len([r for r in rows if r["min"]])
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة في <b>%d</b> يوم · متوسط %d دقيقة/يوم نشط"
+                 % (total, active, int(round(total / float(active))) if active else 0))
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ اتجاه الطاقة و آخر جلسة تركيز
@@ -8107,6 +8202,12 @@ def handle_command(text, sections=None):
                 return msg, None, None
             return msg + "\n\n" + streakgoal_text(st), None, None
         return (streakgoal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectrank", "/ترتيب_موادي"):
+        return (subject_rank_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionsdaily", "/جلساتي_يوم_بيوم"):
+        return (sessions_daily_text(7, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/moodtrend", "/اتجاه_طاقتي"):
         return (mood_trend_text(4, st), {"inline_keyboard": [[
