@@ -67,6 +67,7 @@ DEFAULT = {
     "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
     "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
+    "sleep_goal": 0,             # هدف ساعات النوم في الليلة
 }
 
 
@@ -4689,6 +4690,7 @@ HELP_GROUPS = [
         ("/weekplan", "خطة الأسبوع"), ("/reviewweek", "مراجعات الأسبوع الجاي"),
         ("/planreal", "خطتي واقعية؟"),
         ("/turnover", "الملف بياخد كام يوم لحد ما يخلص"),
+        ("/planpace", "خطتك محتاجة كام ملف في اليوم"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4753,6 +4755,7 @@ HELP_GROUPS = [
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
         ("/energy", "طاقتي وإنتاجي"),
         ("/sleep", "نومك وتأثيره على تركيزك"),
+        ("/sleepgoal", "هدف ساعات نومك"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
@@ -9097,6 +9100,20 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/sleepgoal", "/هدف_النوم"):
+        if not args:
+            return (sleep_goal_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_sleep_goal(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + sleep_goal_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/planpace", "/إيقاع_خطتي"):
+        return (plan_pace_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicplan", "/خطة_المواضيع"):
         return (topic_plan_text(st), {"inline_keyboard": [[
             {"text": "🔁 ابدأ مراجعة", "callback_data": "p:flash"},
@@ -10073,4 +10090,137 @@ def turnover_text(days=30, st=None):
         lines.append("⚡ إيقاعك سريع — اتأكد إنك بتثبّت: <code>/flash</code> بعد كل ملف.")
     else:
         lines.append("💡 إيقاع معقول — حافظ عليه.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ هدف النوم
+def sleep_goal(st=None) -> float:
+    st = st or load()
+    try:
+        return float(st.get("sleep_goal") or 0)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def set_sleep_goal(value, st=None):
+    """يحدد هدف ساعات النوم (٠ يلغي)."""
+    st = st or load()
+    try:
+        h = float(str(value).replace(",", ".").strip())
+    except (TypeError, ValueError):
+        return False, "اكتب الساعات كده: <code>/sleepgoal 7.5</code>"
+    if h < 0 or h > 12:
+        return False, "الهدف لازم يكون بين ٠ و١٢ ساعة."
+    st["sleep_goal"] = round(h, 1)
+    save(st)
+    if h == 0:
+        return True, "اتلغى هدف النوم."
+    return True, "😴 هدف نومك: <b>%0.1f</b> ساعة في الليلة." % h
+
+
+def sleep_goal_stats(days=14, st=None):
+    st = st or load()
+    goal = sleep_goal(st)
+    rows = [r for r in sleep_rows(days, st) if r["h"] is not None]
+    hit = [r for r in rows if goal and r["h"] >= goal]
+    short = [r for r in rows if goal and r["h"] < goal - 0.5]
+    avg = (sum(r["h"] for r in rows) / float(len(rows))) if rows else 0.0
+    return {"goal": goal, "logged": len(rows), "hit": len(hit), "short": len(short),
+            "avg": avg, "days": int(days),
+            "pct": int(round(100.0 * len(hit) / len(rows))) if rows and goal else 0}
+
+
+def sleep_goal_text(st=None):
+    st = st or load()
+    d = sleep_goal_stats(14, st)
+    lines = ["🌙 <b>هدف نومك</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف نوم متظبط.")
+        lines.append("")
+        lines.append("حدده كده: <code>/sleepgoal 7.5</code>")
+        if d["logged"]:
+            lines.append("متوسط نومك دلوقتي: <b>%0.1f</b> ساعة." % d["avg"])
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%0.1f</b> ساعة · متوسطك: <b>%0.1f</b>" % (d["goal"], d["avg"]))
+    if not d["logged"]:
+        lines.append("")
+        lines.append("لسه ما سجلتش نوم — <code>/sleep 7.5</code> كل يوم.")
+        return "\n".join(lines)
+    lines.append("وصّلت الهدف: <b>%d</b> من <b>%d</b> ليلة (%d%%)"
+                 % (d["hit"], d["logged"], d["pct"]))
+    filled = int(round(10.0 * d["pct"] / 100))
+    lines.append("█" * filled + "░" * (10 - filled))
+    lines.append("")
+    if d["avg"] >= d["goal"]:
+        lines.append("✅ متوسطك فوق الهدف — نومك مظبوط.")
+    elif d["avg"] >= d["goal"] - 0.5:
+        lines.append("💡 قريب من الهدف — نام ١٥ دقيقة بدري النهارده.")
+    else:
+        lines.append("⚠️ متوسطك أقل من هدفك بـ%0.1f ساعة." % (d["goal"] - d["avg"]))
+        lines.append("جرّب تقفل الموبايل قبل النوم بنص ساعة.")
+    if d["short"]:
+        lines.append("ليالي قصيرة (أقل من الهدف بنص ساعة+): <b>%d</b>" % d["short"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ إيقاع الخطة
+def plan_pace(st=None):
+    """خطتك الحالية محتاجة كام ملف في اليوم قبل أقرب امتحان."""
+    st = st or load()
+    left = len(plan_left(st, limit=500))
+    td = now_local().date()
+    exams = st.get("exams") or {}
+    near = None
+    for sid, day in exams.items():
+        if not section(sid):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except ValueError:
+            continue
+        days = (d - td).days
+        if days < 0:
+            continue
+        if near is None or days < near["days"]:
+            near = {"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "d": d.isoformat(), "days": days}
+    turn = plan_turnover(30, st)
+    need = None
+    if left and near and near["days"] > 0:
+        need = left / float(near["days"])
+    return {"left": left, "exam": near, "need": need,
+            "rate": (1.0 / turn["avg"]) if turn["avg"] > 0 else 0.0,
+            "avg_days": turn["avg"], "done": turn["n"]}
+
+
+def plan_pace_text(st=None):
+    st = load() if st is None else st
+    d = plan_pace(st)
+    lines = ["🏃 <b>إيقاع خطتك</b>", ""]
+    if not d["left"]:
+        lines.append("مفيش ملفات مفتوحة في خطتك ✅")
+        lines.append("")
+        lines.append("شوف خطة النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("ملفات مفتوحة في الخطة: <b>%d</b>" % d["left"])
+    if d["exam"]:
+        lines.append("أقرب امتحان: <b>%s</b> — %s" % (
+            _esc(d["exam"]["name"]),
+            "النهارده" if d["exam"]["days"] == 0 else "فاضل %d يوم" % d["exam"]["days"]))
+    lines.append("")
+    if d["need"]:
+        lines.append("محتاج <b>%0.1f</b> ملف في اليوم عشان تخلص قبل الامتحان." % d["need"])
+    if d["avg_days"] > 0:
+        lines.append("إيقاعك الحالي: <b>%0.1f</b> ملف في اليوم (الملف بياخد %0.1f يوم)"
+                     % (d["rate"], d["avg_days"]))
+        lines.append("")
+        if d["need"] and d["rate"] < d["need"]:
+            gap = d["need"] - d["rate"]
+            lines.append("⚠️ إنت أبطأ من المطلوب بـ%0.1f ملف/يوم." % gap)
+            lines.append("يا تزوّد ملف كل يوم، يا تشيل ملفات مش أساسية من الخطة.")
+        elif d["need"]:
+            lines.append("✅ إيقاعك كفاية — كمّل.")
+    else:
+        lines.append("")
+        lines.append("لسه مفيش ملفات خلصتها وهي في الخطة — محتاج بيانات أكتر.")
     return "\n".join(lines)

@@ -8748,6 +8748,21 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_repeatwrong(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        repeat_wrong_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_newstudents(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(new_students_text(), reply_markup=owner_kb())
+
+
 async def cmd_srslapses(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11921,6 +11936,8 @@ def command_handlers():
         CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("srslapses", cmd_srslapses),
         CommandHandler("savestreak", cmd_savestreak),
+        CommandHandler("repeatwrong", cmd_repeatwrong),
+        CommandHandler("newstudents", cmd_newstudents),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12256,7 +12273,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12806,4 +12823,111 @@ def save_streak_text(uid):
         lines.append("عندك <b>%d</b> تجميد في الجيب لو غبت يوم." % d["freezes"])
     lines.append("")
     lines.append("أسهل حاجة: <code>/daily</code> — ٥ أسئلة وخلاص.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أسئلة غلطتها أكتر من مرة
+def repeat_wrong_rows(uid, limit=12, min_hits=2):
+    """أسئلة غلطت فيها أكتر من مرة — الأكتر تكرارًا الأول."""
+    out = []
+    for r in _all("SELECT level, qidx, hits, mastered FROM mistakes "
+                  "WHERE user_id=? AND hits>=? ORDER BY hits DESC, level, qidx",
+                  (int(uid), int(min_hits))):
+        out.append({"level": int(r.get("level") or 0), "qidx": int(r.get("qidx") or 0),
+                    "hits": int(r.get("hits") or 0),
+                    "mastered": bool(int(r.get("mastered") or 0))})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def repeat_wrong_total(uid) -> int:
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND hits>=2",
+               (int(uid),)) or {}
+    return int(row.get("n") or 0)
+
+
+def repeat_wrong_text(uid, limit=12):
+    uid = int(uid)
+    total = repeat_wrong_total(uid)
+    rows = repeat_wrong_rows(uid, limit)
+    lines = ["🔂 <b>أسئلة غلطت فيها أكتر من مرة</b>", ""]
+    if not total:
+        lines.append("مفيش سؤال اتكرر غلطك فيه — تمام 👌")
+        lines.append("")
+        lines.append("كمّل: <code>/daily</code> · <code>/mock</code>")
+        return "\n".join(lines)
+    open_rows = [r for r in rows if not r["mastered"]]
+    lines.append("عندك <b>%d</b> سؤال غلطت فيه مرتين أو أكتر." % total)
+    if open_rows:
+        lines.append("منهم <b>%d</b> لسه مفتوح في قائمة أخطائك." % len(open_rows))
+    lines.append("")
+    for r in rows:
+        tag = "✅ اتصلح" if r["mastered"] else "مفتوح"
+        lines.append("• م%d سؤال %d — غلطتها <b>%d</b> مرة (%s)"
+                     % (r["level"], r["qidx"], r["hits"], tag))
+    if total > len(rows):
+        lines.append("و%d سؤال كمان." % (total - len(rows)))
+    lines.append("")
+    worst = rows[0]
+    lines.append("⚠️ أصعب سؤال عليك: م%d سؤال %d — ابدأ بيه."
+                 % (worst["level"], worst["qidx"]))
+    lines.append("💡 التكرار معناه إن الحل مش واضح — راجع شرح الدرس مش الإجابة.")
+    lines.append("<code>/mistakes</code> تصلحهم · <code>/mmock start</code> تدرب عليهم")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- الطلاب الجدد (للمشرف)
+def new_students(days=7, limit=15):
+    """الطلاب اللي سجلوا في آخر كام يوم وتقدمهم."""
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    out = []
+    for r in _all("SELECT user_id, name, grade, created FROM registrations "
+                  "WHERE created>=? ORDER BY created DESC", (d0,)):
+        uid = int(r.get("user_id") or 0)
+        if not uid:
+            continue
+        try:
+            lessons = sum(db.lessons_seen_all(uid).values())
+        except Exception:  # noqa: BLE001
+            lessons = 0
+        try:
+            xp = int(db.xp_of(uid) or 0)
+        except Exception:  # noqa: BLE001
+            xp = 0
+        created = str(r.get("created") or "")[:10]
+        age = None
+        try:
+            age = (today() - dt.date.fromisoformat(created)).days
+        except ValueError:
+            age = None
+        out.append({"uid": uid, "name": str(r.get("name") or "طالب"),
+                    "grade": str(r.get("grade") or ""), "created": created,
+                    "age": age, "lessons": lessons, "xp": xp})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def new_students_text(days=7):
+    rows = new_students(days)
+    lines = ["🆕 <b>الطلاب الجدد</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش تسجيل جديد في الفترة دي.")
+        return "\n".join(lines)
+    idle = [r for r in rows if r["lessons"] == 0]
+    lines.append("سجلوا: <b>%d</b> · لسه ما بدأوش: <b>%d</b>" % (len(rows), len(idle)))
+    lines.append("")
+    for r in rows:
+        age_txt = "النهارده" if r["age"] == 0 else ("امبارح" if r["age"] == 1 else "من %d يوم" % r["age"])
+        lines.append("• <b>%s</b> — %s · %s · %d درس · %d XP"
+                     % (esc(r["name"]), r["grade"] or "—", age_txt, r["lessons"], r["xp"]))
+    lines.append("")
+    if idle:
+        lines.append("⚠️ %d طالب لسه ما فتحوش أي درس — ابعتلهم: <code>/nudge</code>"
+                     % len(idle))
+    else:
+        lines.append("✅ كل الجدد بدأوا — تمام.")
     return "\n".join(lines)
