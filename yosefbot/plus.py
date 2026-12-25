@@ -64,6 +64,8 @@ DEFAULT = {
     "misses": [],                # [{"d": "YYYY-MM-DD", "sid": المادة, "why": سبب الغلط}]
     "mood_why": {},              # "YYYY-MM-DD" -> سبب الطاقة (نص قصير)
     "hard_goal_week": 0,         # هدف عدد الملفات الصعبة في الأسبوع
+    "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
+    "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
 }
 
 
@@ -4738,6 +4740,7 @@ HELP_GROUPS = [
         ("/hard", "الملفات الصعبة"),
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
         ("/hardgoal", "هدف الصعب الأسبوعي"),
+        ("/topics", "ثقتك في كل موضوع"),
         ("/hardnotes", "صعب من غير ملاحظة"),
         ("/misshard", "صعب وغلطت فيه"),
     ]),
@@ -4746,6 +4749,7 @@ HELP_GROUPS = [
         ("/weekstats", "آخر ٧ أيام"), ("/month", "تقرير الشهر"), ("/delta", "تقدمي الأسبوع"),
         ("/consistency", "انتظامي"), ("/heat", "خريطتي"), ("/projection", "توقع مجموعي"),
         ("/energy", "طاقتي وإنتاجي"),
+        ("/sleep", "نومك وتأثيره على تركيزك"),
         ("/recap", "ملخص آخر أسبوع"),
         ("/speed", "سرعتي"), ("/adherence", "التزامي"),
     ]),
@@ -9076,6 +9080,32 @@ def handle_command(text, sections=None):
     if cmd in ("/weaknotes", "/موادي_الضعيفة"):
         return (weak_notes_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleep", "/نومي"):
+        if not args:
+            return (sleep_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = add_sleep(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/topics", "/مواضيعي"):
+        if not args:
+            return (topics_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if len(args) < 3:
+            return ("سجّل ثقتك في موضوع كده: <code>/topics fiqh الوضوء 2</code>"
+                    + chr(10) + "الرقم من ١ (ضعيف) لـ٥ (متقن).", None, None)
+        sid = args[0].strip()
+        conf = args[-1]
+        title = " ".join(args[1:-1]).strip()
+        ok, msg = add_topic(sid, title, conf, st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/missdays", "/غلطاتي_يوميًا"):
         return (miss_days_text(14, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -9448,3 +9478,177 @@ def handle_command(text, sections=None):
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
+
+
+# ------------------------------------------------------------------ ساعات النوم
+def add_sleep(value, st=None, day=None):
+    """يسجل ساعات نوم يوم (الافتراضي النهارده)."""
+    st = st or load()
+    try:
+        h = float(str(value).replace(",", ".").strip())
+    except (TypeError, ValueError):
+        return False, "اكتب ساعات النوم كده: /sleep 7.5"
+    if h <= 0 or h > 16:
+        return False, "الساعات لازم تكون بين ٠ و١٦."
+    day = day or today()
+    st.setdefault("sleep", {})[day] = round(h, 1)
+    save(st)
+    return True, "😴 سجلت <b>%0.1f</b> ساعة نوم ليوم %s." % (h, day)
+
+
+def sleep_rows(days=7, st=None):
+    """صفوف النوم + دقايق تركيز اليوم اللي بعده."""
+    st = st or load()
+    sleep = st.get("sleep") or {}
+    mins = st.get("minutes_by_day") or {}
+    td = dt.date.fromisoformat(today())
+    out = []
+    for i in range(int(days) - 1, -1, -1):
+        d = (td - dt.timedelta(days=i)).isoformat()
+        nxt = (td - dt.timedelta(days=i - 1)).isoformat()
+        raw = sleep.get(d)
+        try:
+            h = float(raw) if raw is not None else None
+        except (TypeError, ValueError):
+            h = None
+        try:
+            nmin = int(mins.get(nxt) or 0)
+        except (TypeError, ValueError):
+            nmin = 0
+        out.append({"d": d, "h": h, "next_min": nmin})
+    return out
+
+
+def sleep_stats(days=14, st=None):
+    """متوسط نومك، وأيام نوم كفاية مقابل أيام نوم قليل، وتركيز اليوم اللي بعدهم."""
+    rows = sleep_rows(days, st)
+    logged = [r for r in rows if r["h"] is not None]
+    good = [r for r in logged if r["h"] >= 7]
+    short = [r for r in logged if r["h"] < 6]
+
+    def avg(rs, k):
+        return (sum(r[k] for r in rs) / float(len(rs))) if rs else 0.0
+
+    return {"days": int(days), "logged": len(logged),
+            "avg": avg(logged, "h"), "good": len(good), "short": len(short),
+            "good_min": avg(good, "next_min"), "short_min": avg(short, "next_min"),
+            "rows": rows}
+
+
+def sleep_text(st=None, days=7):
+    st = st or load()
+    s = sleep_stats(14, st)
+    rows = s["rows"][-int(days):]
+    lines = ["😴 <b>نومك وتأثيره</b> — آخر %d يوم" % int(days), ""]
+    if not s["logged"]:
+        lines.append("مفيش نوم مسجل لسه.")
+        lines.append("")
+        lines.append("سجّل كل يوم كده: <code>/sleep 7.5</code>")
+        lines.append("بعدها هقارن نومك بتركيزك في اليوم اللي بعده.")
+        return "\n".join(lines)
+    for r in rows:
+        if r["h"] is None:
+            lines.append("• %s — مفيش تسجيل" % r["d"][5:])
+            continue
+        lines.append("• %s — <b>%0.1f</b> ساعة · تركيز اليوم اللي بعده: %d دقيقة"
+                     % (r["d"][5:], r["h"], r["next_min"]))
+    lines.append("")
+    lines.append("متوسطك (آخر ١٤ يوم): <b>%0.1f</b> ساعة في %d يوم مسجل"
+                 % (s["avg"], s["logged"]))
+    if s["good"] and s["short"]:
+        diff = s["good_min"] - s["short_min"]
+        lines.append("ليالي ٧ ساعات أو أكتر: %d · تركيز اليوم اللي بعدها %d دقيقة"
+                     % (s["good"], int(round(s["good_min"]))))
+        lines.append("ليالي أقل من ٦ ساعات: %d · تركيز اليوم اللي بعدها %d دقيقة"
+                     % (s["short"], int(round(s["short_min"]))))
+        lines.append("")
+        if diff >= 10:
+            lines.append("💡 لما تنام ٧+ بتذاكر أكتر بـ%d دقيقة في المتوسط." % int(round(diff)))
+        elif diff <= -10:
+            lines.append("💡 تركيزك مش متأثر بقلة النوم قوي — بس النوم المنتظم بيحمي صحتك.")
+        else:
+            lines.append("💡 الفرق صغير — حاول تثبّت مواعيد النوم أكتر.")
+    elif s["logged"] >= 3:
+        lines.append("")
+        lines.append("💡 محتاج ليالي من النوعين (٧+ وأقل من ٦) عشان المقارنة تبان.")
+    if s["avg"] and s["avg"] < 6.5:
+        lines.append("⚠️ متوسط نومك قليل — نام بدري النهارده: النوم أهم من مذاكرة متعبة.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خريطة المواضيع
+CONF_LABELS = {1: "ضعيف جدًا", 2: "ضعيف", 3: "متوسط", 4: "كويس", 5: "متقن"}
+
+
+def add_topic(sid, title, conf, st=None):
+    """يسجل ثقتك في موضوع جوه مادة (١ ضعيف … ٥ متقن)."""
+    st = st or load()
+    sid = (sid or "").strip()
+    title = (title or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    if not title:
+        return False, "اكتب اسم الموضوع: <code>/topics %s الوضوء 2</code>" % sid
+    try:
+        c = int(str(conf).strip())
+    except (TypeError, ValueError):
+        return False, "الرقم من ١ لـ٥: <code>/topics %s %s 2</code>" % (sid, title)
+    if c < 1 or c > 5:
+        return False, "الثقة من ١ (ضعيف جدًا) لـ٥ (متقن)."
+    st.setdefault("topics", {}).setdefault(sid, {})[title] = {"c": c, "d": today()}
+    save(st)
+    return True, "📌 سجلت «%s» في %s — ثقة %d/٥ (%s)." % (
+        title, (section(sid) or {}).get("n") or sid, c, CONF_LABELS.get(c, ""))
+
+
+def topics_rows(st=None):
+    """كل المواضيع المسجلة، الأضعف والأقدم الأول."""
+    st = st or load()
+    out = []
+    for sid, tops in (st.get("topics") or {}).items():
+        if not isinstance(tops, dict):
+            continue
+        name = (section(sid) or {}).get("n") or sid
+        for title, v in tops.items():
+            if not isinstance(v, dict):
+                continue
+            try:
+                c = int(v.get("c") or 0)
+            except (TypeError, ValueError):
+                c = 0
+            if not 1 <= c <= 5:
+                continue
+            out.append({"sid": sid, "name": name, "title": title, "c": c,
+                        "d": str(v.get("d") or "")})
+    out.sort(key=lambda r: (r["c"], r["d"]))
+    return out
+
+
+def topics_text(st=None):
+    st = st or load()
+    rows = topics_rows(st)
+    lines = ["🗂 <b>خريطة ثقتك في المواضيع</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش مواضيع مسجلة.")
+        lines.append("")
+        lines.append("سجّل كل موضوع خلصته: <code>/topics fiqh الوضوء 4</code>")
+        lines.append("من ١ (ضعيف جدًا) لـ٥ (متقن) — وأنا أطلعلك الأضعف الأول.")
+        return "\n".join(lines)
+    weak = [r for r in rows if r["c"] <= 2]
+    solid = [r for r in rows if r["c"] >= 4]
+    lines.append("مواضيعك: <b>%d</b> · محتاجة شغل: <b>%d</b> · متقنة: <b>%d</b>"
+                 % (len(rows), len(weak), len(solid)))
+    lines.append("")
+    lines.append("⬇️ <b>الأضعف الأول:</b>")
+    for r in rows[:6]:
+        lines.append("• %s — %s (%s) · %s"
+                     % (_clip(r["title"], 30), CONF_LABELS.get(r["c"], str(r["c"])),
+                        r["name"], r["d"] or "—"))
+    if weak:
+        lines.append("")
+        lines.append("💡 ابدأ بـ«%s» — راجعه النهارده وسجّله تاني بعد ما تحس إنه ثبت."
+                     % _clip(weak[0]["title"], 30))
+    else:
+        lines.append("")
+        lines.append("💡 مفيش موضوع ضعيف مسجل — جرّب تسجل مواضيع أصعب عشان تتابعها.")
+    return "\n".join(lines)

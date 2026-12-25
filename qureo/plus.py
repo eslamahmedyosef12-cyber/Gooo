@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_weekday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        weekday_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_ranketa(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        rank_eta_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_assignlate(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -11848,6 +11862,8 @@ def command_handlers():
         CommandHandler("bestrun", cmd_bestrun),
         CommandHandler("myfeedback", cmd_myfeedback),
         CommandHandler("myplace", cmd_myplace),
+        CommandHandler("weekday", cmd_weekday),
+        CommandHandler("ranketa", cmd_ranketa),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12183,7 +12199,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -12199,3 +12215,150 @@ def help_lines() -> str:
         "/myexport ملف JSON بكل تقدمك\n"
         "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"
     )
+
+
+# --------------------------------------------------- دقة إجاباتك حسب يوم الأسبوع
+ANSWER_KINDS = ("daily_answer", "srs_answer", "qotd", "drill_answer")
+
+
+def _answer_ok(kind, data) -> bool:
+    """الإجابة صح ولا غلط حسب نوع الحدث المخزّن في px_events."""
+    d = str(data or "").strip().lower()
+    if str(kind) == "drill_answer":
+        return d == "1"
+    return d.endswith("ok")
+
+
+def weekday_stats(uid, days=28):
+    """دقة إجاباتك حسب يوم الأسبوع (٠ = الاثنين) — آخر ٢٨ يوم."""
+    uid = int(uid)
+    span = max(7, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    buckets = {}
+    for r in _all(
+            "SELECT ts, kind, data FROM px_events WHERE user_id=? AND ts>=? "
+            "AND kind IN ('daily_answer','srs_answer','qotd','drill_answer')", (uid, d0)):
+        day = _local_day_of(str(r.get("ts") or ""))
+        if not day:
+            continue
+        b = buckets.setdefault(day.weekday(), [0, 0])
+        b[1] += 1
+        if _answer_ok(str(r.get("kind") or ""), r.get("data")):
+            b[0] += 1
+    out = []
+    for wd in range(7):
+        ok, n = buckets.get(wd, [0, 0])
+        out.append({"wd": wd, "name": WEEKDAYS_AR[wd], "ok": int(ok), "n": int(n),
+                    "pct": int(round(100.0 * ok / n)) if n else None})
+    return out
+
+
+def weekday_best(rows, min_answers=5):
+    """(أحسن يوم، أضعف يوم) من غير الأيام اللي إجاباتها أقل من الحد."""
+    have = [r for r in rows if r["n"] >= int(min_answers) and r["pct"] is not None]
+    if not have:
+        return None, None
+    best = max(have, key=lambda r: (r["pct"], r["n"]))
+    worst = min(have, key=lambda r: (r["pct"], -r["n"]))
+    return best, worst
+
+
+def weekday_text(uid, days=28):
+    rows = weekday_stats(uid, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["📅 <b>إجاباتك حسب يوم الأسبوع</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش إجابات مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ بـ <code>/daily</code> أو <code>/cards</code> وأنا أحسبلك أحسن يوم فيك.")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("• %s — مفيش إجابات" % r["name"])
+            continue
+        lines.append("• %s — %s <b>%d%%</b> (%d إجابة)"
+                     % (r["name"], bar(r["pct"]), r["pct"], r["n"]))
+    lines.append("")
+    lines.append("إجمالي إجاباتك: <b>%d</b>" % total)
+    best, worst = weekday_best(rows)
+    if best:
+        lines.append("🏆 أحسن يوم: <b>%s</b> بدقة %d%%" % (best["name"], best["pct"]))
+        if worst and worst["wd"] != best["wd"] and (best["pct"] - worst["pct"]) >= 10:
+            lines.append("⚠️ أضعف يوم: <b>%s</b> بدقة %d%%" % (worst["name"], worst["pct"]))
+            lines.append("خطّط المراجعة التقيلة في «%s»، وسيب «%s» للبطاقات السهلة."
+                         % (best["name"], worst["name"]))
+        else:
+            lines.append("💡 أداءك متوازن على أيام الأسبوع — كمّل بنفس النظام.")
+    else:
+        lines.append("💡 محتاج ٥ إجابات على الأقل في اليوم عشان أحكم — كمّل شوية.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- توقع الرتبة من سرعة نقاطك
+def xp_per_day(uid, days=14):
+    """نقاط XP يوم بيوم من سجل الأحداث."""
+    uid = int(uid)
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    per = {}
+    for r in _all("SELECT ts, data FROM px_events WHERE user_id=? AND kind='xp' AND ts>=?",
+                  (uid, d0)):
+        day = _local_day_of(str(r.get("ts") or ""))
+        if not day:
+            continue
+        try:
+            v = int(str(r.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+        k = day.isoformat()
+        per[k] = per.get(k, 0) + v
+    total = sum(per.values())
+    return {"days": span, "total": total, "active_days": len(per),
+            "avg": total / float(span), "per": per}
+
+
+def rank_eta(uid, days=14):
+    """رتبتك الحالية، فاضل كام XP، وبسرعة إيه هتوصل اللي بعدها وإمتى."""
+    uid = int(uid)
+    row = _one("SELECT xp FROM students WHERE user_id=?", (uid,)) or {}
+    xp = int(row.get("xp") or 0)
+    name, nxt = rank_of(xp)
+    rate = xp_per_day(uid, days)
+    left = max(0, int(nxt) - xp) if nxt else 0
+    eta = None
+    if nxt and rate["avg"] > 0:
+        need = int(-(-left // rate["avg"]))
+        eta = today() + dt.timedelta(days=max(0, need))
+    return {"xp": xp, "rank": name, "next": nxt, "left": left,
+            "avg": rate["avg"], "total": rate["total"], "active_days": rate["active_days"],
+            "days": rate["days"], "eta": eta}
+
+
+def rank_eta_text(uid, days=14):
+    d = rank_eta(uid, days)
+    lines = ["🚀 <b>رتبتك وإمتى توصل اللي بعدها</b>", ""]
+    lines.append("رتبتك: <b>%s</b> · نقاطك: <b>%d</b>" % (esc(str(d["rank"])), d["xp"]))
+    if d["next"] is None:
+        lines.append("")
+        lines.append("إنت في أعلى رتبة 🎉 — حافظ على دقتك وسلسلتك.")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> XP لرتبة «%s»."
+                 % (d["left"], esc(str(rank_of(int(d["next"]))[0]))))
+    lines.append("")
+    if d["avg"] <= 0:
+        lines.append("مفيش نقاط في آخر %d يوم — ابدأ النهارده:" % d["days"])
+        lines.append("<code>/daily</code> · <code>/mock</code> · <code>/cards</code>")
+        return "\n".join(lines)
+    lines.append("متوسطك: <b>%0.1f</b> XP/يوم (%d XP في %d يوم)"
+                 % (d["avg"], d["total"], d["days"]))
+    if d["eta"] is not None:
+        lines.append("بالسرعة دي توصلها حوالي <b>%s</b> (بعد %d يوم)."
+                     % (d["eta"].isoformat(), max(0, (d["eta"] - today()).days)))
+    lines.append("")
+    for target in (7, 14):
+        lines.append("عايزها في %d يوم؟ محتاج <b>%d</b> XP/يوم."
+                     % (target, int(-(-d["left"] // target))))
+    lines.append("أسرع طرق النقاط: <code>/daily</code> · <code>/mock</code> · <code>/sprint</code>")
+    return "\n".join(lines)
