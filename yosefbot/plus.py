@@ -4693,6 +4693,7 @@ HELP_GROUPS = [
         ("/planpace", "خطتك محتاجة كام ملف في اليوم"),
         ("/risksubjects", "أنهي مادة تستحق وقتك الأول"),
         ("/gradesvsresults", "درجاتك اليومية مقابل امتحاناتك"),
+        ("/gpadrag", "أنهي مادة بتنزّل معدلك"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4760,6 +4761,7 @@ HELP_GROUPS = [
         ("/sleepgoal", "هدف ساعات نومك"),
         ("/sleeptrend", "نومك أسبوع بأسبوع"),
         ("/sleepexam", "نومك قبل الامتحانات ونتايجها"),
+        ("/moodplan", "خطة النهارده على حسب طاقتك"),
         ("/reviewload", "حمل المراجعة الأسبوع ده"),
         ("/distracttime", "إمتى بتتشتت أكتر"),
         ("/examtopics", "تشيك ليست أقرب امتحان"),
@@ -9104,6 +9106,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/gpadrag", "/مين_بينزّل_معدلي"):
+        return (gpa_drag_text(st), {"inline_keyboard": [[
+            {"text": "🧮 معدلي", "callback_data": "p:gpa"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodplan", "/خطة_على_حسب_طاقتي"):
+        return (mood_plan_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradesvsresults", "/درجاتي_في_الاتنين"):
         return (grades_vs_results_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
@@ -10529,4 +10539,121 @@ def sleep_exam_text(st=None):
             lines.append("💡 الفرق صغير — نام ٧+ ساعات قبل أي امتحان كاحتياط.")
     else:
         lines.append("💡 محتاج امتحانات بعد ليالي نوم مختلفة عشان المقارنة تبان.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مين بتنزّل المعدل
+def gpa_drag(st=None):
+    """مساهمة كل مادة في المعدل: مين بتنزّله ومين بترفعه."""
+    st = st or load()
+    rows = gpa_rows(st)
+    gpa = gpa_value(st)
+    if not rows or gpa is None:
+        return {"gpa": gpa, "rows": [], "total_w": 0.0}
+    total_w = sum(r["w"] for r in rows) or 1.0
+    out = []
+    for r in rows:
+        share = r["w"] / float(total_w)
+        out.append({"k": r["k"], "n": r["n"], "pct": r["pct"], "w": r["w"],
+                    "share": share, "effect": share * (r["pct"] - gpa)})
+    out.sort(key=lambda r: r["effect"])
+    return {"gpa": gpa, "rows": out, "total_w": total_w}
+
+
+def gpa_drag_text(st=None):
+    st = load() if st is None else st
+    d = gpa_drag(st)
+    lines = ["⚖️ <b>مين بتنزّل معدلك</b>", ""]
+    if d["gpa"] is None or not d["rows"]:
+        lines.append("مفيش درجات كفاية لحساب المعدل.")
+        lines.append("")
+        lines.append("سجّل درجاتك: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    lines.append("معدلك الحالي: <b>%0.1f%%</b>" % d["gpa"])
+    lines.append("")
+    lines.append("<b>بتنزّله:</b>")
+    down = [r for r in d["rows"] if r["effect"] < 0][:3]
+    if not down:
+        lines.append("• مفيش — كل موادك فوق المعدل 👌")
+    for r in down:
+        lines.append("• %s — %0.1f%% (وزن %0.0f) · بتنزّله <b>%0.1f</b> نقطة"
+                     % (_esc(r["n"]), r["pct"], r["w"], abs(r["effect"])))
+    lines.append("")
+    lines.append("<b>بترفعه:</b>")
+    up = [r for r in d["rows"] if r["effect"] > 0][-3:]
+    up.reverse()
+    if not up:
+        lines.append("• مفيش — كل موادك تحت المعدل")
+    for r in up:
+        lines.append("• %s — %0.1f%% (وزن %0.0f) · بترفعه <b>%0.1f</b> نقطة"
+                     % (_esc(r["n"]), r["pct"], r["w"], r["effect"]))
+    lines.append("")
+    if down:
+        worst = down[0]
+        lines.append("💡 <b>%s</b> بتنزّل معدلك أكتر من غيرها — رفعها بيحرّك المعدل كله."
+                     % _esc(worst["n"]))
+    lines.append("كل الدرجات: <code>/gpa</code> · أهدافك: <code>/target</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطة على حسب طاقتك
+def mood_plan(st=None, day=None):
+    """خطة النهارده مرتّبة على طاقتك: طاقة واطية = السهل الأول."""
+    st = st or load()
+    day = day or today()
+    mood = (st.get("mood") or {}).get(day)
+    try:
+        mood = int(mood) if mood is not None else None
+    except (TypeError, ValueError):
+        mood = None
+    entries = []
+    for sid, _idx, title in (plan_items(3, st) or []):
+        try:
+            hard = bool(is_hard(sid, title, st))
+        except Exception:  # noqa: BLE001
+            hard = False
+        entries.append({"sid": sid, "title": str(title or ""), "hard": hard,
+                        "name": (section(sid) or {}).get("n") or sid})
+    light = [e for e in entries if not e["hard"]]
+    heavy = [e for e in entries if e["hard"]]
+    if mood is not None and mood <= 2:
+        order, mode = light + heavy, "light"
+    elif mood is not None and mood >= 4:
+        order, mode = heavy + light, "heavy"
+    else:
+        order, mode = entries, "normal"
+    return {"mood": mood, "mode": mode, "items": order,
+            "light": len(light), "heavy": len(heavy)}
+
+
+def mood_plan_text(st=None):
+    st = load() if st is None else st
+    d = mood_plan(st)
+    lines = ["🔋 <b>خطة النهارده على حسب طاقتك</b>", ""]
+    if d["mood"] is None:
+        lines.append("مسجلتش طاقتك النهارده — <code>/mood 1..5</code>")
+        lines.append("")
+    else:
+        lines.append("طاقتك النهارده: <b>%d</b> من ٥" % d["mood"])
+    if not d["items"]:
+        lines.append("")
+        lines.append("مفيش ملفات في خطة النهارده — <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("")
+    if d["mode"] == "light":
+        lines.append("طاقتك واطية — ابدأ بالسهل عشان تبدأ:")
+    elif d["mode"] == "heavy":
+        lines.append("طاقتك عالية — ابدأ بالصعب وإنت في القمة:")
+    else:
+        lines.append("ترتيب خطة النهارده:")
+    for i, it in enumerate(d["items"], 1):
+        tag = " · صعب" if it["hard"] else ""
+        lines.append("%d. %s — %s%s" % (i, _clip(it["title"], 40), _esc(it["name"]), tag))
+    lines.append("")
+    if d["mode"] == "light":
+        lines.append("💡 ٢٥ دقيقة كفاية النهارده — مش لازم تخلص كل حاجة.")
+    elif d["mode"] == "heavy":
+        lines.append("💡 خد ملف صعب واحد الأول، وبعديه راحة ٥ دقايق.")
+    else:
+        lines.append("💡 ابدأ بأول ملف وخلاص — ٢٥ دقيقة: <code>/focus</code>")
     return "\n".join(lines)

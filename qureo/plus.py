@@ -8748,6 +8748,21 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_srsdeck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        srs_deck_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_classdigest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_digest_text(), reply_markup=owner_kb())
+
+
 async def cmd_leaguehistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -11972,6 +11987,8 @@ def command_handlers():
         CommandHandler("placeboard", cmd_placeboard),
         CommandHandler("leaguehistory", cmd_leaguehistory),
         CommandHandler("referrals", cmd_referrals),
+        CommandHandler("srsdeck", cmd_srsdeck),
+        CommandHandler("classdigest", cmd_classdigest),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12307,7 +12324,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -13156,4 +13173,135 @@ def referrals_text(days=7):
     lines.append("")
     if rows:
         lines.append("💡 كرّم <b>%s</b> — أكتر واحد بيجيب صحابه." % esc(rows[0]["name"]))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- نضج بطاقات المراجعة
+MATURE_DAYS = 21
+YOUNG_DAYS = 7
+
+
+def srs_deck(uid):
+    """توزيع بطاقاتك: جديدة (لسه ما اتذاكرتش) · بتتعلم · متقنة."""
+    uid = int(uid)
+    new, young, mature = [], [], []
+    for r in _all("SELECT level, qidx, reps, interval_days, lapses FROM px_srs WHERE user_id=?",
+                  (uid,)):
+        reps = int(r.get("reps") or 0)
+        iv = int(r.get("interval_days") or 0)
+        item = {"level": int(r.get("level") or 0), "qidx": int(r.get("qidx") or 0),
+                "reps": reps, "interval": iv, "lapses": int(r.get("lapses") or 0)}
+        if reps <= 0:
+            new.append(item)
+        elif iv >= MATURE_DAYS:
+            mature.append(item)
+        else:
+            young.append(item)
+    total = len(new) + len(young) + len(mature)
+    return {"new": new, "young": young, "mature": mature, "total": total,
+            "pct_mature": int(round(100.0 * len(mature) / total)) if total else 0}
+
+
+def srs_deck_levels(uid):
+    """لكل مستوى: كام بطاقة متقنة من إجمالي بطاقاته."""
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n, "
+                "SUM(CASE WHEN interval_days>=? THEN 1 ELSE 0 END) m FROM px_srs "
+                "WHERE user_id=? GROUP BY level ORDER BY level", (MATURE_DAYS, uid))
+    return [{"level": int(r.get("level") or 0), "cards": int(r.get("n") or 0),
+             "mature": int(r.get("m") or 0)} for r in rows]
+
+
+def srs_deck_text(uid):
+    d = srs_deck(uid)
+    lines = ["🃏 <b>نضج بطاقاتك</b>", ""]
+    if not d["total"]:
+        lines.append("مفيش بطاقات مراجعة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/cards</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي بطاقاتك: <b>%d</b>" % d["total"])
+    lines.append("")
+    lines.append("🆕 جديدة: <b>%d</b>" % len(d["new"]))
+    lines.append("📖 بتتعلم: <b>%d</b>" % len(d["young"]))
+    lines.append("✅ متقنة (فاصل %d يوم+): <b>%d</b>" % (MATURE_DAYS, len(d["mature"])))
+    lines.append("")
+    lines.append(bar(d["pct_mature"]))
+    lines.append("نسبة الإتقان: <b>%d%%</b>" % d["pct_mature"])
+    lv = srs_deck_levels(uid)
+    if lv:
+        lines.append("")
+        best = max(lv, key=lambda r: (r["mature"], -r["level"]))
+        worst = min(lv, key=lambda r: r["mature"])
+        lines.append("أقوى مستوى: <b>م%d</b> (%d متقنة من %d)"
+                     % (best["level"], best["mature"], best["cards"]))
+        if worst["mature"] == 0 and worst["level"] != best["level"]:
+            lines.append("أضعف مستوى: <b>م%d</b> — مفيش ولا بطاقة متقنة فيه." % worst["level"])
+    lines.append("")
+    if d["pct_mature"] >= 60:
+        lines.append("💡 نص بطاقاتك تقريبًا متقنة — تمام، ركّز على الجديد.")
+    elif len(d["new"]) > len(d["mature"]):
+        lines.append("💡 عندك جديد أكتر من المتقن — ابدأ بالجديد شوية كل يوم: <code>/cards</code>")
+    else:
+        lines.append("💡 كمّل مراجعة يومية — ١٠ بطاقات تكفي.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- ملخص الفصل الأسبوعي
+def class_digest(days=7):
+    span = max(1, int(days))
+    start = today() - dt.timedelta(days=span - 1)
+    d0, _d1 = day_bounds(start)
+    new_row = _one("SELECT COUNT(*) n FROM registrations WHERE created>=?", (d0,)) or {}
+    total_row = _one("SELECT COUNT(*) n FROM registrations") or {}
+    act_row = _one("SELECT COUNT(DISTINCT user_id) n FROM px_events WHERE ts>=?", (d0,)) or {}
+    ans_row = _one("SELECT COUNT(*) n FROM px_events WHERE ts>=? AND kind IN "
+                   "('daily_answer','srs_answer','qotd','drill_answer')", (d0,)) or {}
+    ok_row = _one("SELECT COUNT(*) n FROM px_events WHERE ts>=? AND "
+                  "(kind='qotd' AND data='ok' OR kind='srs_answer' AND data='ok' "
+                  "OR kind='daily_answer' AND data LIKE '%:ok' "
+                  "OR kind='drill_answer' AND data='1')", (d0,)) or {}
+    answers = int(ans_row.get("n") or 0)
+    right = int(ok_row.get("n") or 0)
+    exams = 0
+    for r in _all("SELECT value FROM px_meta WHERE key LIKE 'exam:%'"):
+        raw = str(r.get("value") or "")[:10]
+        try:
+            dd = dt.date.fromisoformat(raw)
+        except ValueError:
+            continue
+        if 0 <= (dd - today()).days <= span:
+            exams += 1
+    return {"days": span, "new": int(new_row.get("n") or 0),
+            "total": int(total_row.get("n") or 0), "active": int(act_row.get("n") or 0),
+            "answers": answers, "right": right,
+            "acc": int(round(100.0 * right / answers)) if answers else 0,
+            "exams": exams}
+
+
+def class_digest_text(days=7):
+    d = class_digest(days)
+    lines = ["📊 <b>ملخص الفصل</b> — آخر %d يوم" % d["days"], ""]
+    lines.append("طلاب مسجلين: <b>%d</b> · سجلوا جديد: <b>%d</b>"
+                 % (d["total"], d["new"]))
+    lines.append("نشطوا في الفترة: <b>%d</b>" % d["active"])
+    if d["total"]:
+        lines.append("نسبة النشاط: <b>%d%%</b>"
+                     % int(round(100.0 * d["active"] / d["total"])))
+    lines.append("")
+    lines.append("إجابات الفصل: <b>%d</b> · دقة الفصل: <b>%d%%</b>"
+                 % (d["answers"], d["acc"]))
+    if d["answers"]:
+        lines.append(bar(d["acc"]))
+    if d["exams"]:
+        lines.append("")
+        lines.append("🎯 امتحانات جاية خلال %d يوم: <b>%d</b> طالب" % (d["days"], d["exams"]))
+    lines.append("")
+    idle = d["total"] - d["active"]
+    if idle > 0:
+        lines.append("⚠️ <b>%d</b> طالب مش نشط — ابعتلهم: <code>/nudge</code>" % idle)
+    else:
+        lines.append("✅ كل الفصل نشط — تمام.")
+    if d["acc"] and d["acc"] < 60:
+        lines.append("💡 دقة الفصل واطية — راجع أصعب الأسئلة: <code>/topmissed</code>")
     return "\n".join(lines)
