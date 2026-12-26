@@ -4702,6 +4702,7 @@ HELP_GROUPS = [
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
         ("/planload", "خطة النهارده محتاجة كام دقيقة"),
+        ("/variety", "بتنوّع موادك ولا مادة واحدة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4756,6 +4757,7 @@ HELP_GROUPS = [
         ("/hardweek", "الصعب اللي خلصته الأسبوع ده"),
         ("/stalehard", "الصعب اللي سيبته من زمان"),
         ("/hardgoal", "هدف الصعب الأسبوعي"),
+        ("/hardmix", "الصعب لكل مادة: خلصت كام وفاضل كام"),
         ("/topics", "ثقتك في كل موضوع"),
         ("/mb", "بنك غلطاتك واصلاحها"),
         ("/mbwin", "غلطاتك زادت ولا اتصححت"),
@@ -9120,6 +9122,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/variety", "/تنويع_موادي"):
+        return (variety_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardmix", "/الصعب_لكل_مادة"):
+        return (hard_mix_text(st), {"inline_keyboard": [[
+            {"text": "🔥 الصعب", "callback_data": "p:hard"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planload", "/وقت_خطتي"):
         return (plan_load_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -11512,4 +11522,106 @@ def exam_load_text(st=None):
     if soon:
         lines.append("⚠️ أقرب امتحان فيه شغل: <b>%s</b> — <code>/examtopics</code>"
                      % _esc(soon[0]["name"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تنويع موادك
+def variety(st=None, days=7):
+    """توزيع شغلك على المواد في آخر كام يوم."""
+    st = load() if st is None else st
+    td = now_local().date()
+    start = (td - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    per = {}
+    for k, rec in (st.get("items") or {}).items():
+        done = str((rec or {}).get("done") or "")[:10]
+        if not done or done < start:
+            continue
+        sid = k.partition("::")[0]
+        per[sid] = per.get(sid, 0) + 1
+    total = sum(per.values())
+    rows = []
+    for sid, n in per.items():
+        rows.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid, "n": n,
+                     "pct": int(round(100.0 * n / total)) if total else 0})
+    rows.sort(key=lambda r: -r["n"])
+    subjects = [s.get("k") for s in SECTIONS if s.get("k")]
+    touched = set(per.keys())
+    return {"rows": rows, "total": total, "days": int(days),
+            "subjects": len(subjects), "touched": len(touched),
+            "missing": [s for s in subjects if s not in touched]}
+
+
+def variety_text(st=None):
+    st = load() if st is None else st
+    d = variety(st)
+    lines = ["🎨 <b>تنويع موادك</b> — آخر %d يوم" % d["days"], ""]
+    if not d["total"]:
+        lines.append("مفيش ملفات مخلّصة في الفترة دي.")
+        lines.append("")
+        lines.append("خطة النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("خلّصت <b>%d</b> ملف من <b>%d</b> مادة (عندك %d مادة)."
+                 % (d["total"], d["touched"], d["subjects"]))
+    lines.append("")
+    for r in d["rows"]:
+        lines.append("• %s — %d ملف (%d%%)" % (_esc(r["name"]), r["n"], r["pct"]))
+    lines.append("")
+    top = d["rows"][0]
+    if d["touched"] == 1:
+        lines.append("⚠️ مادة واحدة بس في الفترة دي — جرّب مادة تانية بكرة.")
+    elif top["pct"] >= 70:
+        lines.append("⚠️ %d%% من شغلك في <b>%s</b> لوحدها." % (top["pct"], _esc(top["name"])))
+        lines.append("نوّع شوية — الدماغ بتثبّت أكتر لما تبدّل بين المواد.")
+    else:
+        lines.append("✅ توزيعك متوازن.")
+    if d["missing"]:
+        names = [(section(s) or {}).get("n") or s for s in d["missing"]][:3]
+        lines.append("")
+        lines.append("💡 مواد ما لمستهاش: %s" % "، ".join(_esc(n) for n in names))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ الصعب لكل مادة
+def hard_mix(st=None):
+    """لكل مادة: كام ملف صعب خلصته وكام لسه."""
+    st = load() if st is None else st
+    per = {}
+    for sid, _idx, title, done in (hard_items(st) or []):
+        rec = per.setdefault(sid, {"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                                   "open": 0, "done": 0, "total_files": 0})
+        if done:
+            rec["done"] += 1
+        else:
+            rec["open"] += 1
+    for sid, rec in per.items():
+        rec["total_files"] = len((section_full(sid) or {}).get("items") or [])
+    out = sorted(per.values(), key=lambda r: (-r["open"], -r["done"]))
+    return out
+
+
+def hard_mix_text(st=None):
+    st = load() if st is None else st
+    rows = hard_mix(st)
+    lines = ["🔥 <b>الصعب لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات معلّمة صعبة.")
+        lines.append("")
+        lines.append("علّم ملف صعب من <code>/hard</code>")
+        return "\n".join(lines)
+    total_open = sum(r["open"] for r in rows)
+    total_done = sum(r["done"] for r in rows)
+    lines.append("الصعب كله: <b>%d</b> ملف · خلصت <b>%d</b> · فاضل <b>%d</b>"
+                 % (total_open + total_done, total_done, total_open))
+    lines.append("")
+    for r in rows:
+        share = int(round(100.0 * (r["open"] + r["done"]) / r["total_files"])) if r["total_files"] else 0
+        lines.append("• <b>%s</b> — خلصت %d · فاضل %d (%d%% من ملفاتها صعب)"
+                     % (_esc(r["name"]), r["done"], r["open"], share))
+    lines.append("")
+    if total_open:
+        top = rows[0]
+        lines.append("💡 ابدأ بـ<b>%s</b>: فاضل %d ملف صعب." % (_esc(top["name"]), top["open"]))
+        lines.append("خد أول واحد في جلسة: <code>/focus</code>")
+    else:
+        lines.append("🎉 خلّصت كل الصعب — علّم ملفات جديدة من <code>/hard</code>")
     return "\n".join(lines)

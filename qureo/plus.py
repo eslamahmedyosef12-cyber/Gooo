@@ -8748,6 +8748,20 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_mocklevel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        mock_level_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_journey(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        journey_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 async def cmd_sprintstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12112,6 +12126,8 @@ def command_handlers():
         CommandHandler("classweak", cmd_classweak),
         CommandHandler("sprintstats", cmd_sprintstats),
         CommandHandler("xpbreakdown", cmd_xpbreakdown),
+        CommandHandler("mocklevel", cmd_mocklevel),
+        CommandHandler("journey", cmd_journey),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12447,7 +12463,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -14266,4 +14282,138 @@ def xp_breakdown_text(uid, days=30):
                  % esc(XP_LABELS.get(top["k"], top["k"])))
     if len(d["rows"]) == 1:
         lines.append("جرّب تنوّع: <code>/mock</code> و<code>/cards</code> بيدّوا نقاط أكتر.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- دقة المحاكاة لكل مستوى
+def mock_level(uid, limit=20):
+    """دقتك في أسئلة المحاكاة، مستوى بمستوى (بمقارنة إجاباتك بالإجابة الصح)."""
+    uid = int(uid)
+    per = {}
+    for r in _all("SELECT picked, answers FROM px_mock WHERE user_id=? AND state='done' "
+                  "ORDER BY id DESC LIMIT ?", (uid, int(limit))):
+        try:
+            picked = json.loads(r.get("picked") or "[]")
+            answers = json.loads(r.get("answers") or "{}")
+        except (ValueError, TypeError):
+            continue
+        for i, p in enumerate(picked):
+            key_s = str(i)
+            if key_s not in answers:
+                continue
+            try:
+                lv = int(p[0])
+                qi = int(p[1])
+            except (TypeError, IndexError, ValueError):
+                continue
+            q = q_of(lv, qi) or {}
+            if not q:
+                continue
+            try:
+                right = int(q.get("answer", -1))
+                given = int(answers[key_s])
+            except (TypeError, ValueError):
+                continue
+            b = per.setdefault(lv, {"n": 0, "ok": 0})
+            b["n"] += 1
+            if given == right:
+                b["ok"] += 1
+    out = []
+    for lv, b in per.items():
+        out.append({"level": lv, "n": b["n"], "ok": b["ok"],
+                    "pct": int(round(100.0 * b["ok"] / b["n"])) if b["n"] else 0})
+    out.sort(key=lambda r: (r["pct"], -r["n"]))
+    return out
+
+
+def mock_level_text(uid):
+    rows = mock_level(uid)
+    lines = ["🧪 <b>دقتك في المحاكاة لكل مستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش محاكاة فيها إجابات كفاية.")
+        lines.append("")
+        lines.append("ابدأ: <code>/mock</code>")
+        return "\n".join(lines)
+    total_n = sum(r["n"] for r in rows)
+    total_ok = sum(r["ok"] for r in rows)
+    lines.append("أسئلة محلولة في المحاكاة: <b>%d</b> · دقة <b>%d%%</b>"
+                 % (total_n, int(round(100.0 * total_ok / total_n)) if total_n else 0))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• مستوى %d — %s <b>%d%%</b> (%d من %d)"
+                     % (r["level"], bar(r["pct"]), r["pct"], r["ok"], r["n"]))
+    lines.append("")
+    weak = [r for r in rows if r["n"] >= 3]
+    if weak:
+        lines.append("⚠️ أضعف مستوى في المحاكاة: <b>م%d</b> بدقة %d%%."
+                     % (weak[0]["level"], weak[0]["pct"]))
+        lines.append("محاكاة مركّزة عليه: <code>/weakmock</code>")
+    else:
+        lines.append("💡 محتاج ٣ أسئلة على الأقل في المستوى عشان الحكم يبان.")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- رحلتك من أول يوم
+def journey(uid):
+    """من أول يوم لآخر نشاط: أيام نشاط، سلسلة، وطول الرحلة."""
+    uid = int(uid)
+    first = _scalar("SELECT MIN(created) FROM registrations WHERE user_id=?", (uid,))
+    last = last_activity_at(uid)
+    first_day = _local_day_of(str(first or "")) if first else None
+    last_day = _local_day_of(last) if last else None
+    days = None
+    if first_day:
+        end = last_day or today()
+        days = max(0, (end - first_day).days) + 1
+    days_set = set()
+    for r in _all("SELECT DISTINCT substr(ts,1,10) d FROM px_events WHERE user_id=?", (uid,)):
+        if r.get("d"):
+            days_set.add(str(r["d"]))
+    for r in _all("SELECT seen_at FROM lesson_progress WHERE user_id=?", (uid,)):
+        day = _local_day_of(str(r.get("seen_at") or ""))
+        if day:
+            days_set.add(day.isoformat())
+    for r in _all("SELECT started FROM px_mock WHERE user_id=?", (uid,)):
+        day = _local_day_of(str(r.get("started") or ""))
+        if day:
+            days_set.add(day.isoformat())
+    active_days = len(days_set)
+    lessons = 0
+    try:
+        lessons = sum(db.lessons_seen_all(uid).values())
+    except Exception:  # noqa: BLE001
+        lessons = 0
+    row = _one("SELECT streak, best_streak, xp FROM students WHERE user_id=?", (uid,)) or {}
+    return {"first": first_day.isoformat() if first_day else "",
+            "last": last_day.isoformat() if last_day else "",
+            "days": days, "active_days": int(active_days or 0), "lessons": lessons,
+            "streak": int(row.get("streak") or 0), "best": int(row.get("best_streak") or 0),
+            "xp": int(row.get("xp") or 0)}
+
+
+def journey_text(uid):
+    d = journey(uid)
+    lines = ["🧭 <b>رحلتك</b>", ""]
+    if not d["first"]:
+        lines.append("مفيش تسجيل لسه — سجّل الأول: <code>/start</code>")
+        return "\n".join(lines)
+    lines.append("بدأت: <b>%s</b>" % d["first"])
+    if d["last"]:
+        lines.append("آخر نشاط: <b>%s</b>" % d["last"])
+    if d["days"] is not None:
+        lines.append("طول الرحلة: <b>%d</b> يوم" % d["days"])
+    lines.append("")
+    lines.append("أيام نشاط: <b>%d</b>" % d["active_days"])
+    if d["days"]:
+        rate = int(round(100.0 * d["active_days"] / d["days"]))
+        lines.append("نسبة الانتظام: <b>%d%%</b>" % min(100, rate))
+        lines.append(bar(min(100, rate)))
+    lines.append("دروس فتحتها: <b>%d</b>" % d["lessons"])
+    lines.append("نقاطك: <b>%d</b> XP" % d["xp"])
+    lines.append("سلسلتك: <b>%d</b> · أحسن سلسلة: <b>%d</b>" % (d["streak"], d["best"]))
+    lines.append("")
+    if d["active_days"] and d["days"] and d["active_days"] >= d["days"] * 0.7:
+        lines.append("🔥 إنت منتظم — ده أهم من أي حاجة تانية.")
+    elif d["active_days"]:
+        lines.append("💡 حاول تذاكر يوم بعد يوم على الأقل: <code>/daily</code>")
     return "\n".join(lines)
