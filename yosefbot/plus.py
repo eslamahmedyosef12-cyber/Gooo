@@ -4163,6 +4163,95 @@ def pause_text(st=None):
     return "\n".join(lines)
 
 
+def plan_auto(days=14, st=None):
+    """يوزّع الملفات اللي فاضلة على كل المواد — المواد اللي امتحانها أقرب بتاخد أولوية."""
+    st = load() if st is None else st
+    try:
+        horizon = int(str(days).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأيام: <code>/planauto 14</code>"
+    if horizon < 1 or horizon > 60:
+        return False, "عدد الأيام من ١ لـ ٦٠."
+    t = now_local().date()
+    todo = {}
+    for sid, _idx, item in all_items():
+        title = str(item.get("t") or "")
+        if not title:
+            continue
+        rec = st["items"].get(key(sid, title)) or {}
+        if rec.get("done"):
+            continue
+        todo.setdefault(sid, []).append(title)
+    if not todo:
+        return False, "مفيش ملفات فاضلة تتخطط — كل حاجة خلصت ✅"
+    exams = {}
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            exams[sid] = (dt.date.fromisoformat(str(day)[:10]) - t).days
+        except (TypeError, ValueError):
+            continue
+    busy = {str(v)[:10] for v in (st.get("exams") or {}).values()}
+    slots = []
+    step = 0
+    while len(slots) < horizon and step < horizon * 2:
+        d = t + dt.timedelta(days=step)
+        step += 1
+        if d.isoformat() in busy:
+            continue
+        slots.append(d)
+    if not slots:
+        return False, "كل الأيام الجاية فيها امتحانات — غيّر المواعيد الأول."
+    order = sorted(todo, key=lambda s: (exams.get(s, 999), -len(todo[s]), s))
+    assigned = st.setdefault("plan_assigned", {})
+    total = 0
+    for i, sid in enumerate(order):
+        left = exams.get(sid)
+        share = len(slots)
+        if left is not None and left > 0:
+            share = max(1, min(len(slots), left))
+        files = todo[sid]
+        per = -(-len(files) // share)
+        idx = 0
+        for f in files:
+            day = slots[min(share - 1, idx // max(1, per))]
+            assigned[key(sid, f)] = day.isoformat()
+            idx += 1
+            total += 1
+    save(st)
+    names = " · ".join("%s %d" % ((section(s) or {}).get("n") or s, len(todo[s]))
+                       for s in order[:5])
+    return True, ("📅 اتوزّع <b>%d</b> ملف على <b>%d</b> يوم (الأقرب امتحانًا الأول).\n%s"
+                  % (total, len(slots), names))
+
+
+def hard_from_misses(days=60, confirm="", st=None):
+    """يعلّم الملفات اللي بتغلط فيها كتير كصعب — خطوتين تأكيد."""
+    st = load() if st is None else st
+    rows = miss_by_file(None, days, st) or []
+    picks = [r for r in rows if int(r.get("n") or 0) >= 2]
+    if not picks:
+        return False, "مفيش ملف اتكررت فيه الغلطات (%d يوم) — مفيش حاجة تتعلّم." % int(days)
+    fresh = []
+    for r in picks:
+        sid = str(r.get("sid") or "")
+        title = str(r.get("file") or "")
+        if not sid or not title:
+            continue
+        if is_hard(sid, title, st):
+            continue
+        fresh.append((sid, title, int(r.get("n") or 0)))
+    if not fresh:
+        return False, "الملفات دي متعلّمة صعب خلاص."
+    if str(confirm or "").strip().lower() not in ("yes", "تاكيد", "تأكيد", "confirm"):
+        sample = " · ".join("%s (%d)" % (_clip(t, 30), n) for _s, t, n in fresh[:3])
+        return False, ("⚠️ هعلّم <b>%d</b> ملف صعب: %s\nلو تمام: "
+                       "<code>/hardauto yes</code>" % (len(fresh), sample))
+    for sid, title, _n in fresh:
+        toggle_hard(sid, title, st)
+    save(st)
+    return True, "🔥 اتعلّم <b>%d</b> ملف صعب من غلطاتك." % len(fresh)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5671,6 +5760,8 @@ HELP_GROUPS = [
         ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
+        ("/planauto", "وزّع كل ملفاتك على الأيام تلقائي"),
+        ("/hardauto", "علّم الملفات اللي بتغلط فيها صعب"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10604,6 +10695,20 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + pause_text(load()), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/planauto", "/خطة_تلقائية"):
+        ok, msg = plan_auto(args[0] if args else 14, st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
+    if cmd in ("/hardauto", "/صعب_تلقائي"):
+        ok, msg = hard_from_misses(60, args[0] if args else "", st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        text, kb = hard_text(st)
+        return msg + chr(10) + chr(10) + text, kb, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
