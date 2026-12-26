@@ -4702,9 +4702,11 @@ HELP_GROUPS = [
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
         ("/planload", "خطة النهارده محتاجة كام دقيقة"),
+        ("/startnow", "ابدأ إيه دلوقتي بالظبط"),
         ("/variety", "بتنوّع موادك ولا مادة واحدة"),
         ("/moodday", "طاقتك حسب يوم الأسبوع"),
         ("/sleepday", "نومك حسب يوم الأسبوع"),
+        ("/mbstreak", "سلسلة أيام بتقفل فيها غلطات"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9124,6 +9126,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/mbstreak", "/سلسلة_الغلطات"):
+        return (mb_streak_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/startnow", "/ابدأ_إيه_دلوقتي"):
+        return (start_now_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None)
     if cmd in ("/sleepday", "/نومي_حسب_اليوم"):
         return (sleep_day_text(st), {"inline_keyboard": [[
             {"text": "😴 سجل نومك", "callback_data": "home"},
@@ -11851,3 +11861,139 @@ def add_bank_note(index, body, st=None):
             save(st)
             return True, "📝 اتكتبت ملاحظة على «%s»." % _clip(target["what"], 40)
     return False, "مش لاقي الغلطة دي — جرّب تحدّث القائمة."
+
+
+# ------------------------------------------------------------------ سلسلة إغلاق الغلطات
+def mb_streak(st=None, days=60):
+    """أيام ورا بعض قفلت فيها غلطة واحدة على الأقل من البنك."""
+    st = load() if st is None else st
+    closed = set()
+    for it in (st.get("mistake_bank") or []):
+        if not isinstance(it, dict):
+            continue
+        f = str(it.get("fixed") or "")[:10]
+        if f:
+            closed.add(f)
+    td = now_local().date()
+    probe = td
+    if td.isoformat() not in closed:
+        probe = td - dt.timedelta(days=1)
+    streak = 0
+    while probe.isoformat() in closed and streak < int(days):
+        streak += 1
+        probe = probe - dt.timedelta(days=1)
+    best = 0
+    run = 0
+    prev = None
+    for d in sorted(closed):
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        run = run + 1 if (prev is not None and (dd - prev).days == 1) else 1
+        best = max(best, run)
+        prev = dd
+    return {"streak": streak, "best": best, "days": len(closed),
+            "today": td.isoformat() in closed}
+
+
+def mb_streak_text(st=None):
+    st = load() if st is None else st
+    d = mb_streak(st)
+    open_rows = mistake_bank_rows(st)
+    lines = ["🧾 <b>سلسلة إغلاق الغلطات</b>", ""]
+    if not d["days"] and not open_rows:
+        lines.append("مفيش غلطات في البنك لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/mb fiqh نسيت الترتيب</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك: <b>%d</b> يوم ورا بعض" % d["streak"])
+    lines.append("أطول سلسلة: <b>%d</b> · أيام قفلت فيها غلطات: <b>%d</b>"
+                 % (d["best"], d["days"]))
+    lines.append("مفتوح عندك: <b>%d</b> غلطة" % len(open_rows))
+    lines.append("")
+    if d["today"]:
+        lines.append("✅ قفلت غلطة النهارده — السلسلة مكملة.")
+    elif open_rows:
+        lines.append("⚠️ لسه ما قفلتش غلطة النهارده — <code>/mb</code> واختار واحدة.")
+        lines.append("اقفلها: <code>/mbfix 1</code>")
+    else:
+        lines.append("مفيش غلطات مفتوحة — سجّل غلطة جديدة لما تغلط.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ابدأ إيه دلوقتي
+def start_now(st=None):
+    """اختيار واحد للبداية دلوقتي: امتحان قريب → مادة الامتحان، وإلا الصعب، وإلا أول الخطة."""
+    st = load() if st is None else st
+    td = now_local().date()
+    exams = []
+    for sid, day in (st.get("exams") or {}).items():
+        if not section(sid):
+            continue
+        try:
+            dd = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        days = (dd - td).days
+        if days >= 0:
+            exams.append({"sid": sid, "days": days})
+    exams.sort(key=lambda r: r["days"])
+    near = exams[0] if exams and exams[0]["days"] <= 7 else None
+    items = plan_items(5, st) or []
+    chosen = None
+    reason = ""
+    if near:
+        for sid, _idx, title in items:
+            if sid == near["sid"]:
+                chosen = (sid, title)
+                reason = "امتحان %s فاضل %d يوم" % ((section(near["sid"]) or {}).get("n")
+                                                    or near["sid"], near["days"])
+                break
+        if not chosen:
+            for it in (section_full(near["sid"]) or {}).get("items") or []:
+                rec = st["items"].get(key(near["sid"], it.get("t"))) or {}
+                if not rec.get("done"):
+                    chosen = (near["sid"], it.get("t"))
+                    reason = "أول ملف لسه مفتوح في مادة الامتحان"
+                    break
+    if not chosen:
+        for sid, _idx, title in items:
+            try:
+                hard = bool(is_hard(sid, title, st))
+            except Exception:  # noqa: BLE001
+                hard = False
+            if hard:
+                chosen = (sid, title)
+                reason = "ملف صعب في خطتك — ابدأ بيه وإنت فاضي"
+                break
+    if not chosen and items:
+        chosen = (items[0][0], items[0][2])
+        reason = "أول ملف في خطة النهارده"
+    return {"chosen": chosen, "reason": reason,
+            "name": (section(chosen[0]) or {}).get("n") if chosen else "",
+            "exam": near, "mood": (st.get("mood") or {}).get(today())}
+
+
+def start_now_text(st=None):
+    st = load() if st is None else st
+    d = start_now(st)
+    lines = ["▶️ <b>ابدأ إيه دلوقتي</b>", ""]
+    if not d["chosen"]:
+        lines.append("مفيش ملفات في خطتك — <code>/plan</code> أو ضيف ملف: <code>/add fiqh درس</code>")
+        return "\n".join(lines)
+    lines.append("ابدأ بـ: <b>%s</b> — %s" % (_clip(str(d["chosen"][1]), 44),
+                                              _esc(str(d["name"] or ""))))
+    lines.append("<i>%s</i>" % d["reason"])
+    lines.append("")
+    try:
+        mood = int(d["mood"]) if d["mood"] is not None else None
+    except (TypeError, ValueError):
+        mood = None
+    if mood is not None and mood <= 2:
+        lines.append("طاقتك واطية — ٢٥ دقيقة وخلاص: <code>/focus</code>")
+    elif mood is not None and mood >= 4:
+        lines.append("طاقتك عالية — ٤٥ دقيقة: <code>/focus</code>")
+    else:
+        lines.append("٢٥ دقيقة: <code>/focus</code> — وبعدها قولّي خلّصت.")
+    return "\n".join(lines)
