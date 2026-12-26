@@ -68,6 +68,7 @@ DEFAULT = {
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
     "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
+    "last_backup": "",           # آخر مرة عملت نسخة احتياطية
 }
 
 
@@ -893,7 +894,7 @@ def reminder_due(now=None):
     """تذكير صباحي (بداية اليوم) وتذكير مسائي (خطة النهارده)."""
     st = load()
     rem = st.get("remind") or {}
-    if not rem.get("on", True):
+    if not rem.get("on", True) or paused_today(st):
         return None
     now = now or now_local()
     if rem.get("morning_on", True) and _slot_due(now, rem.get("morning") or "08:00",
@@ -1958,6 +1959,8 @@ def reminders_text(st=None):
 def due_reminders(now=None, st=None):
     """التذكيرات اللي معادها جه النهارده ولسه ما اتبعتتش."""
     st = st or load()
+    if paused_today(st):
+        return []
     now = now or now_local()
     hhmm = now.strftime("%H:%M")
     day = now.date().isoformat()
@@ -4078,6 +4081,88 @@ def clear_plan(confirm="", st=None):
     return True, "🧹 اتفرّغت الخطة — %d ملف بقوا من غير يوم." % len(plan)
 
 
+def mark_backup(st=None):
+    """يسجل إن نسخة احتياطية اتبعتت النهارده."""
+    own = st is None
+    st = st or load()
+    st["last_backup"] = now_local().strftime("%Y-%m-%d %H:%M:%S")
+    if own:
+        save(st)
+    return st["last_backup"]
+
+
+def backup_check_text(st=None):
+    st = load() if st is None else st
+    raw = str(st.get("last_backup") or "")[:10]
+    lines = ["💾 <b>النسخة الاحتياطية</b>", ""]
+    if not raw:
+        lines.append("لسه ما عملتش نسخة احتياطية.")
+        lines.append("")
+        lines.append("اعملها دلوقتي: <code>/backup</code> — الملف بيتحفظ عندك في تليجرام.")
+        return "\n".join(lines)
+    try:
+        age = (now_local().date() - dt.date.fromisoformat(raw)).days
+    except ValueError:
+        age = 999
+    lines.append("آخر نسخة: <b>%s</b> (فاضل %d يوم)." % (raw, max(0, age)))
+    lines.append("")
+    if age <= 7:
+        lines.append("✅ تمام — نسخة حديثة.")
+    elif age <= 30:
+        lines.append("💡 بقالك %d يوم — اعمل نسخة: <code>/backup</code>" % age)
+    else:
+        lines.append("⚠️ بقالك <b>%d</b> يوم من غير نسخة — اعملها حالاً: <code>/backup</code>" % age)
+    return "\n".join(lines)
+
+
+def pause_until(st=None):
+    st = load() if st is None else st
+    return str((st.get("remind") or {}).get("paused_until") or "")[:10]
+
+
+def paused_today(st=None):
+    raw = pause_until(st)
+    return bool(raw) and raw >= today()
+
+
+def set_pause(days, st=None):
+    """يوقف التذكيرات لعدد أيام (أو يرجعها)."""
+    own = st is None
+    st = st or load()
+    rem = st.setdefault("remind", dict(DEFAULT["remind"]))
+    raw = str(days or "").strip().lower()
+    if raw in ("off", "0", "رجوع", "شغل", "resume"):
+        rem.pop("paused_until", None)
+        if own:
+            save(st)
+        return True, "🔔 التذكيرات رجعت شغالة."
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return False, "اكتب عدد أيام: <code>/pause 3</code> أو <code>/pause off</code>"
+    if n < 1 or n > 60:
+        return False, "الإيقاف من ١ لـ ٦٠ يوم."
+    until = (now_local().date() + dt.timedelta(days=n - 1)).isoformat()
+    rem["paused_until"] = until
+    if own:
+        save(st)
+    return True, "⏸ التذكيرات متوقفة لحد <b>%s</b> (%d يوم)." % (until, n)
+
+
+def pause_text(st=None):
+    st = load() if st is None else st
+    until = pause_until(st)
+    lines = ["⏸ <b>التذكيرات</b>", ""]
+    if paused_today(st):
+        lines.append("متوقفة لحد <b>%s</b>." % until)
+        lines.append("ترجعها دلوقتي: <code>/pause off</code>")
+    else:
+        lines.append("شغالة عادي ✅")
+        lines.append("")
+        lines.append("توقفها كام يوم؟ <code>/pause 3</code>")
+    return "\n".join(lines)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5584,6 +5669,8 @@ HELP_GROUPS = [
         ("/statefix", "نضّف المفاتيح القديمة"),
         ("/remindersimport", "ضيف كذا تذكير مرة واحدة"),
         ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
+        ("/backupcheck", "آخر نسخة احتياطية إمتى"),
+        ("/pause", "وقف التذكيرات كام يوم"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9997,6 +10084,7 @@ def handle_command(text, sections=None):
         return ("📥 ابعت ملف النسخة الاحتياطية (yosef-backup.json) وأنا أرجّع كل حاجة.",
                 None, None)
     if cmd in ("/backup", "/save"):
+        mark_backup(st)
         return ("💾 نسخة احتياطية من كل تقدمك جاهزة.", None, "backup")
     if cmd in ("/subject", "/sub"):
         sid = args[0] if args else ""
@@ -10503,6 +10591,19 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
+    if cmd in ("/backupcheck", "/فحص_النسخة"):
+        return (backup_check_text(st), {"inline_keyboard": [[
+            {"text": "💾 اعمل نسخة", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/pause", "/إيقاف_مؤقت"):
+        if not args:
+            return (pause_text(st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_pause(args[0], st=st)
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + pause_text(load()), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
