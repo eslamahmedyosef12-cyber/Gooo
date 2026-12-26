@@ -3882,6 +3882,60 @@ def del_session(index, st=None):
     return True, "🗑 اتشالت جلسة %d دقيقة (%s)." % (mins, str(gone.get("ts") or "")[:16])
 
 
+def fix_all_mistakes(sid, confirm="", st=None):
+    """يقفل كل غلطات مادة مفتوحة — خطوتين: الأول بيقول الكام، والتأكيد بيقفل."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    bank = st.get("mistake_bank") or []
+    open_rows = [it for it in bank if isinstance(it, dict) and not it.get("fixed")
+                 and str(it.get("sid") or "") == sid]
+    if not open_rows:
+        return False, "مفيش غلطات مفتوحة في %s." % (sec.get("n") or sid)
+    if str(confirm or "").strip().lower() not in ("yes", "تاكيد", "تأكيد", "confirm"):
+        return False, ("⚠️ ده هيقفل <b>%d</b> غلطة في %s. لو راجعتهم فعلاً: "
+                       "<code>/mbfixall %s yes</code>" % (len(open_rows), sec.get("n") or sid, sid))
+    for it in open_rows:
+        it["fixed"] = today()
+    st["mistake_bank"] = bank
+    save(st)
+    return True, "✅ اتقفلت <b>%d</b> غلطة في %s." % (len(open_rows), sec.get("n") or sid)
+
+
+def import_exams(blob, st=None):
+    """يحدد تواريخ كذا امتحان مرة واحدة: fiqh 2026-12-28, alg 2027-01-05."""
+    st = load() if st is None else st
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب المادة والتاريخ: <code>/examsimport fiqh 2026-12-28</code>"
+    done, bad = [], []
+    for p in parts:
+        bits = p.replace(":", " ").split()
+        if len(bits) < 2:
+            bad.append(p)
+            continue
+        sid, raw = bits[0], bits[1].replace("/", "-")
+        if not section(sid):
+            bad.append(p)
+            continue
+        try:
+            d = dt.date.fromisoformat(raw)
+        except ValueError:
+            bad.append(p)
+            continue
+        st.setdefault("exams", {})[sid] = d.isoformat()
+        done.append("%s %s" % ((section(sid) or {}).get("n") or sid, d.isoformat()))
+    if not done:
+        return False, "مفيش تاريخ صحيح في اللي كتبته: %s" % _clip(", ".join(bad), 60)
+    save(st)
+    msg = "📅 اتحدد <b>%d</b> امتحان: %s" % (len(done), _clip(" · ".join(done), 90))
+    if bad:
+        msg += chr(10) + "⚠️ اتخطى %d: %s" % (len(bad), _clip(", ".join(bad), 60))
+    return True, msg
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5382,6 +5436,8 @@ HELP_GROUPS = [
         ("/mbwhy", "حط سبب على كذا غلطة مرة واحدة"),
         ("/gradesclear", "صفّر درجات مادة (بتأكيد)"),
         ("/sessiondel", "امسح جلسة تركيز غلط"),
+        ("/mbfixall", "اقفل كل غلطات مادة (بتأكيد)"),
+        ("/examsimport", "حدد تواريخ كذا امتحان مرة واحدة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10259,6 +10315,25 @@ def handle_command(text, sections=None):
             return msg, None, None
         text, kb = sessions_text(st)
         return msg + chr(10) + chr(10) + text, kb, None
+    if cmd in ("/mbfixall", "/اقفل_غلطات_مادة"):
+        if not args:
+            return ("اكتب المادة: <code>/mbfixall fiqh</code> — وهيسألك تأكيد.", None, None)
+        ok, msg = fix_all_mistakes(args[0], args[1] if len(args) > 1 else "", st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
+    if cmd in ("/examsimport", "/امتحانات_بالجملة"):
+        if not args:
+            return ("اكتب المادة والتاريخ: <code>/examsimport fiqh 2026-12-28, alg 2027-01-05</code>",
+                    None, None)
+        ok, msg = import_exams(" ".join(args), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + exams_text(st), {"inline_keyboard": [[
+            {"text": "📅 امتحاناتي", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
