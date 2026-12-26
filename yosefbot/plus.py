@@ -3772,6 +3772,79 @@ def import_targets(blob, st=None):
     return True, msg
 
 
+def import_results(sid, blob, st=None):
+    """يسجل كذا نتيجة امتحان مرة واحدة: 18/20, 15/20."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب النتايج مفصولة بفاصلة: <code>/resultimport fiqh 18/20, 15/20</code>"
+    rows = st.setdefault("exam_results", {}).setdefault(sid, [])
+    added, bad = [], []
+    for p in parts:
+        m = GRADE_RE.match(p.replace(" ", ""))
+        if not m or m.group(3):
+            bad.append(p)
+            continue
+        sc, mx = float(m.group(1)), float(m.group(2))
+        if mx <= 0 or sc < 0 or sc > mx:
+            bad.append(p)
+            continue
+        rows.append({"d": today(), "s": sc, "m": mx})
+        added.append("%g/%g" % (sc, mx))
+    if not added:
+        return False, "مفيش نتيجة صحيحة في اللي كتبته: %s" % _clip(", ".join(bad), 60)
+    save(st)
+    msg = "📝 اتسجلت <b>%d</b> نتيجة في %s: %s" % (
+        len(added), sec.get("n") or sid, _clip(" · ".join(added), 80))
+    if bad:
+        msg += chr(10) + "⚠️ اتخطى %d: %s" % (len(bad), _clip(", ".join(bad), 60))
+    return True, msg
+
+
+def set_miss_reason_bulk(indexes, reason, st=None):
+    """يحط سبب واحد على كذا غلطة مفتوحة بالأرقام اللي في /mb."""
+    st = load() if st is None else st
+    reason = str(reason or "").strip()
+    if not reason:
+        return False, "اكتب السبب: <code>/mbwhy 1,2 نسيان</code>"
+    bank = st.get("mistake_bank") or []
+    wanted = []
+    for raw in str(indexes or "").replace("،", ",").replace(" ", ",").split(","):
+        raw = raw.strip()
+        if not raw:
+            continue
+        try:
+            wanted.append(int(raw))
+        except (TypeError, ValueError):
+            continue
+    if not wanted:
+        return False, "اكتب أرقام الغلطات: <code>/mbwhy 1,2 نسيان</code>"
+    open_pos = []
+    for pos, it in enumerate(bank):
+        if isinstance(it, dict) and not it.get("fixed"):
+            open_pos.append(pos)
+    hit, miss = 0, []
+    key_reason = _miss_reason_key(reason) or reason[:30]
+    for n in wanted:
+        if n < 1 or n > len(open_pos):
+            miss.append(n)
+            continue
+        bank[open_pos[n - 1]]["why"] = key_reason
+        hit += 1
+    if not hit:
+        return False, "مفيش غلطة مفتوحة بالأرقام دي — شوف <code>/mb</code>."
+    st["mistake_bank"] = bank
+    save(st)
+    msg = "🏷 اتحدد سبب «%s» على <b>%d</b> غلطة." % (key_reason, hit)
+    if miss:
+        msg += chr(10) + "⚠️ أرقام مش موجودة: %s" % ", ".join(str(m) for m in miss)
+    return True, msg
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5268,6 +5341,8 @@ HELP_GROUPS = [
         ("/addmany", "ضيف كذا ملف مرة واحدة"),
         ("/mbimport", "سجّل كذا غلطة مرة واحدة"),
         ("/targetsimport", "حدد أهداف كذا مادة مرة واحدة"),
+        ("/resultimport", "سجّل كذا نتيجة امتحان مرة واحدة"),
+        ("/mbwhy", "حط سبب على كذا غلطة مرة واحدة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10107,6 +10182,25 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + targets_text(st), {"inline_keyboard": [[
             {"text": "🎯 أهدافي", "callback_data": "home"}]]}, None
+    if cmd in ("/resultimport", "/نتايج_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب المادة والنتايج: "
+                    "<code>/resultimport fiqh 18/20, 15/20</code>", None, None)
+        ok, msg = import_results(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + exam_result_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "📝 نتايحي", "callback_data": "home"}]]}, None
+    if cmd in ("/mbwhy", "/سبب_الغلطات"):
+        if len(args) < 2:
+            return ("اكتب أرقام الغلطات والسبب: <code>/mbwhy 1,2 نسيان</code>", None, None)
+        ok, msg = set_miss_reason_bulk(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
