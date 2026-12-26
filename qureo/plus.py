@@ -14904,6 +14904,8 @@ def command_handlers():
         CommandHandler("exqueue", cmd_exqueue),
         CommandHandler("mistakereason", cmd_mistakereason),
         CommandHandler("reasonstats", cmd_reasonstats),
+        CommandHandler("reasonsheet", cmd_reasonsheet),
+        CommandHandler("reasonall", cmd_reasonall),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15262,6 +15264,8 @@ def help_lines() -> str:
         "/exqueue الدروس اللي فتحتها وفيها تمارين ناقصة\n"
         "/mistakereason حدد سبب غلطتك (مثال: /mistakereason 3 5 نسيت)\n"
         "/reasonstats أسباب أخطائك وأكترها\n"
+        "/reasonsheet ورقة أخطائك مرتّبة بالسبب\n"
+        "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -17962,3 +17966,106 @@ async def cmd_reasonstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(reason_stats_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+
+# ------------------------------------------------- ورقة الأسباب (دورة ١١٦)
+def q_text_any(lv, qidx):
+    """نص السؤال سواء كان اختيار من متعدد أو كود."""
+    q = q_of(lv, qidx)
+    if q:
+        return str(q.get("q") or "")
+    try:
+        quiz = C.level(int(lv)).get("quiz") or []
+        if 0 <= int(qidx) < len(quiz):
+            return str(quiz[int(qidx)].get("q") or "")
+    except Exception:  # noqa: BLE001
+        pass
+    return ""
+
+
+def reason_sheet_rows(uid, limit_per=3):
+    """أخطاء مفتوحة عليها سبب، متجمّعة بالسبب — [{"reason","n","qs"}]."""
+    _ensure_mistake_reason_col()
+    rows = _all("SELECT level, qidx, hits, reason FROM mistakes "
+                "WHERE user_id=? AND mastered=0 AND reason IS NOT NULL AND reason<>'' "
+                "ORDER BY hits DESC", (int(uid),))
+    groups = {}
+    for r in rows:
+        reason = str(r["reason"])
+        g = groups.setdefault(reason, {"reason": reason, "n": 0, "qs": []})
+        g["n"] += 1
+        if len(g["qs"]) < int(limit_per):
+            g["qs"].append({"lv": int(r["level"]), "qidx": int(r["qidx"]),
+                            "text": q_text_any(int(r["level"]), int(r["qidx"])) or "سؤال",
+                            "hits": int(r["hits"] or 1)})
+    out = list(groups.values())
+    out.sort(key=lambda g: -g["n"])
+    return out
+
+
+def reason_sheet_text(uid):
+    uid = int(uid)
+    groups = reason_sheet_rows(uid)
+    lines = ["🗂️ <b>ورقة أسباب أخطائك</b>", ""]
+    if not groups:
+        lines.append("مفيش أخطاء عليها سبب لسه.")
+        lines.append("حدد السبب: <code>/mistakereason 3 5 نسيت</code>")
+        return "\n".join(lines)
+    total = sum(g["n"] for g in groups)
+    lines.append("<b>%d</b> غلطة مفتوحة عليها سبب." % total)
+    for g in groups[:4]:
+        lines.append("")
+        lines.append("🏷️ <b>%s</b> — %d غلطة" % (esc(g["reason"]), g["n"]))
+        for q in g["qs"]:
+            lines.append("• م%d — %s" % (q["lv"], esc(clip(q["text"], 55))))
+        tip = reason_tip(g["reason"])
+        if tip:
+            lines.append("<i>%s</i>" % tip)
+    if len(groups) > 4:
+        lines.append("")
+        lines.append("<i>و%d سبب كمان — <code>/reasonstats</code></i>" % (len(groups) - 4))
+    lines.append("")
+    lines.append("اقفل اللي فهمته: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+def tag_reason_all(uid, lv, reason):
+    """يحط سبب واحد على كل الأخطاء المفتوحة من غير سبب في مستوى."""
+    uid = int(uid)
+    try:
+        lv = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى والسبب: <code>/reasonall 2 نسيت</code>"
+    text = " ".join(str(reason or "").split())[:20]
+    if not text:
+        return False, "اكتب السبب: <code>/reasonall %d نسيت</code>" % lv
+    _ensure_mistake_reason_col()
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND level=? AND mastered=0 "
+               "AND (reason IS NULL OR reason='')", (uid, lv))
+    n = int((row or {}).get("n") or 0)
+    if not n:
+        return False, "مفيش أخطاء من غير سبب في المستوى %d." % lv
+    _exec("UPDATE mistakes SET reason=? WHERE user_id=? AND level=? AND mastered=0 "
+          "AND (reason IS NULL OR reason='')", (text, uid, lv))
+    return True, "🏷️ اتحط سبب «%s» على <b>%d</b> غلطة في م%d." % (esc(text), n, lv)
+
+
+async def cmd_reasonsheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reason_sheet_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_reasonall(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى والسبب: <code>/reasonall 2 نسيت</code>\n"
+            "أسباب مقترحة: نسيان · فهم · قراءة · تخمين · حساب",
+            reply_markup=_home_kb())
+        return
+    ok, msg = tag_reason_all(update.effective_user.id, args[0], " ".join(args[1:]))
+    await update.message.reply_text(msg, reply_markup=_home_kb())

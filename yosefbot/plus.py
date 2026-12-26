@@ -6187,6 +6187,7 @@ HELP_GROUPS = [
         ("/focustrend", "تركيزك أسبوع بأسبوع"),
         ("/momentum", "زخمك آخر ٣ أيام"), ("/moodwork", "طاقتك مقابل شغلك"),
         ("/fragments", "جلساتك القصيرة"), ("/dayparts", "أجزاء يومك"),
+        ("/dupes", "تكرارات في بياناتك"), ("/subjecttime", "وقت كل مادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11556,6 +11557,14 @@ def handle_command(text, sections=None):
         return (dayparts_text(st), {"inline_keyboard": [[
             {"text": "🕐 أحسن وقت", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/dupes", "/تكراراتي"):
+        return (dupes_text(st), {"inline_keyboard": [[
+            {"text": "🩺 فحص الحالة", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjecttime", "/وقت_كل_مادة"):
+        return (subject_time_text(st), {"inline_keyboard": [[
+            {"text": "🕐 أحسن وقت", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14162,4 +14171,185 @@ def dayparts_text(st=None, days=30):
         lines.append("جرّب جلسة قصيرة في وقت فاضي: <code>/focus 10</code>")
     if best[1] and best[1] * 2 >= total:
         lines.append("أكتر من نص شغلك في جزء واحد — لو ده متعبك، وزّع: <code>/planpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تكرارات (دورة ١١٦)
+def dupes_report(st=None):
+    """تكرارات محتملة: درجات متطابقة، ملفات بنفس الاسم، غلطات وتذكيرات مكررة."""
+    st = st or load()
+    dup_grades = []
+    for sid, rows in (st.get("grades") or {}).items():
+        seen = {}
+        for g in (rows or []):
+            if not isinstance(g, dict):
+                continue
+            k = (str(g.get("s")), str(g.get("m")), str(g.get("t") or ""), str(g.get("d") or ""))
+            seen[k] = seen.get(k, 0) + 1
+        for k, n in seen.items():
+            if n > 1:
+                dup_grades.append({"sid": sid, "n": n, "s": k[0], "m": k[1],
+                                   "t": k[2], "d": k[3]})
+    dup_items = []
+    titles = {}
+    for sid, _idx, item in all_items():
+        t = str((item or {}).get("t") or "").strip()
+        if not t:
+            continue
+        k = (sid, t)
+        titles[k] = titles.get(k, 0) + 1
+    for (sid, t), n in titles.items():
+        if n > 1:
+            dup_items.append({"sid": sid, "t": t, "n": n})
+    dup_misses = []
+    seen_m = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        k = (str(r.get("d") or ""), str(r.get("sid") or ""), str(r.get("why") or ""))
+        seen_m[k] = seen_m.get(k, 0) + 1
+    for k, n in seen_m.items():
+        if n > 1:
+            dup_misses.append({"d": k[0], "sid": k[1], "why": k[2], "n": n})
+    dup_rem = []
+    seen_r = {}
+    for r in (st.get("reminders") or []):
+        if not isinstance(r, dict):
+            continue
+        k = (str(r.get("at") or ""), str(r.get("t") or ""))
+        seen_r[k] = seen_r.get(k, 0) + 1
+    for k, n in seen_r.items():
+        if n > 1:
+            dup_rem.append({"at": k[0], "t": k[1], "n": n})
+    return {"grades": dup_grades, "items": dup_items, "misses": dup_misses,
+            "reminders": dup_rem}
+
+
+def dupes_text(st=None):
+    st = load() if st is None else st
+    d = dupes_report(st)
+    total = (len(d["grades"]) + len(d["items"]) + len(d["misses"]) + len(d["reminders"]))
+    lines = ["🧹 <b>تكرارات في بياناتك</b>", ""]
+    if not total:
+        lines.append("مفيش تكرار واضح — بياناتك نضيفة ✅")
+        lines.append("")
+        lines.append("فحص كامل: <code>/health</code>")
+        return "\n".join(lines)
+    if d["grades"]:
+        lines.append("📝 <b>درجات متطابقة</b>:")
+        for g in d["grades"][:4]:
+            name = (section(g["sid"]) or {}).get("n") or g["sid"]
+            extra = (" · " + _esc(g["t"])) if g["t"] else ""
+            lines.append("• %s — %s/%s%s ×%d <i>(%s)</i>"
+                         % (_esc(name), _esc(g["s"]), _esc(g["m"]), extra,
+                            g["n"], _esc(g["d"])))
+        lines.append("<i>امسح الزيادة: <code>/delgrade</code></i>")
+        lines.append("")
+    if d["items"]:
+        lines.append("📁 <b>ملفات بنفس الاسم في نفس المادة</b>:")
+        for it in d["items"][:4]:
+            name = (section(it["sid"]) or {}).get("n") or it["sid"]
+            lines.append("• %s — «%s» ×%d" % (_esc(name), _esc(_clip(it["t"], 40)), it["n"]))
+        lines.append("<i>راجع: <code>/myitems</code></i>")
+        lines.append("")
+    if d["misses"]:
+        lines.append("⚠️ <b>غلطات مكررة بنفس السبب ونفس اليوم</b>:")
+        for m in d["misses"][:3]:
+            lines.append("• %s — «%s» ×%d <i>(%s)</i>"
+                         % (_esc(m["sid"] or "—"), _esc(_clip(m["why"], 30)), m["n"],
+                            _esc(m["d"])))
+        lines.append("<i>راجع: <code>/mb</code></i>")
+        lines.append("")
+    if d["reminders"]:
+        lines.append("⏰ <b>تذكيرات مكررة</b>:")
+        for r in d["reminders"][:3]:
+            lines.append("• %s — «%s» ×%d" % (_esc(r["at"] or "—"),
+                                             _esc(_clip(r["t"], 30)), r["n"]))
+        lines.append("<i>راجع: <code>/remind list</code></i>")
+        lines.append("")
+    lines.append("الإجمالي: <b>%d</b> تكرار محتمل." % total)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- وقت كل مادة (دورة ١١٦)
+SUBJ_SLOTS = [("الصبح", 5, 11), ("الضهر", 12, 16),
+              ("بالليل", 17, 21), ("بعد نص الليل", 22, 4)]
+
+
+def subject_time_rows(st=None, days=60, min_sessions=2):
+    """وقت كل مادة: أكتر جزء من اليوم بتذاكرها فيه — [(sid، اسم، الجزء، دقايق، إجمالي)]."""
+    st = st or load()
+    try:
+        days = max(1, min(365, int(days)))
+    except (TypeError, ValueError):
+        days = 60
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    owner = {}
+    for sid, _idx, item in all_items():
+        t = str((item or {}).get("t") or "").strip()
+        if t and t not in owner:
+            owner[t] = sid
+    per = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        if len(ts) < 13 or ts[:10] < start:
+            continue
+        sid = owner.get(str(r.get("item") or "").strip())
+        if not sid:
+            continue
+        try:
+            hour = int(ts[11:13])
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        slot = None
+        for label, h1, h2 in SUBJ_SLOTS:
+            inside = (h1 <= hour <= h2) if h1 <= h2 else (hour >= h1 or hour <= h2)
+            if inside:
+                slot = label
+                break
+        if slot is None:
+            continue
+        d = per.setdefault(sid, {"total": 0, "n": 0, "slots": {}})
+        d["total"] += m
+        d["n"] += 1
+        d["slots"][slot] = d["slots"].get(slot, 0) + m
+    out = []
+    for sid, d in per.items():
+        if d["n"] < int(min_sessions) or not d["slots"]:
+            continue
+        slot = max(d["slots"].items(), key=lambda kv: kv[1])
+        name = (section(sid) or {}).get("n") or sid
+        out.append({"sid": sid, "name": name, "slot": slot[0], "slot_min": slot[1],
+                    "total": d["total"], "sessions": d["n"]})
+    out.sort(key=lambda r: -r["total"])
+    return out
+
+
+def subject_time_text(st=None, days=60):
+    st = load() if st is None else st
+    rows = subject_time_rows(st, days)
+    lines = ["🕐 <b>وقت كل مادة</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات مربوطة بمواد في الفترة دي.")
+        lines.append("ابدأ جلسة على ملف: <code>/focus fiqh 25</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        share = int(round(100.0 * r["slot_min"] / r["total"])) if r["total"] else 0
+        lines.append("• <b>%s</b> — أكتر وقت: %s (%d%% من %d دقيقة)"
+                     % (_esc(r["name"]), r["slot"], share, r["total"]))
+    lines.append("")
+    slots = {}
+    for r in rows:
+        slots[r["slot"]] = slots.get(r["slot"], 0) + 1
+    top_slot = max(slots.items(), key=lambda kv: kv[1])[0]
+    lines.append("أغلب موادك بتذاكرها <b>%s</b>." % top_slot)
+    if len(slots) == 1 and len(rows) >= 3:
+        lines.append("كل موادك في نفس الوقت — جرّب مادة واحدة في وقت تاني: <code>/dayparts</code>")
+    else:
+        lines.append("لو مادة درجاتها بتنزل، جرّب تغيّر وقتها: <code>/besttime</code>")
     return "\n".join(lines)
