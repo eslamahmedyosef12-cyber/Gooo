@@ -4415,6 +4415,132 @@ def exam_minutes_text(st=None):
     return "\n".join(lines)
 
 
+def subject_minutes(days=7, st=None):
+    """دقايق التركيز لكل مادة في آخر كام يوم."""
+    st = load() if st is None else st
+    since = (now_local().date() - dt.timedelta(days=max(1, int(days)) - 1)).isoformat()
+    agg = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        if str(r.get("ts") or "")[:10] < since:
+            continue
+        item = str(r.get("item") or "")
+        sid = item.split("::")[0] if "::" in item else ""
+        try:
+            mins = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if mins <= 0:
+            continue
+        k = sid or "_"
+        cur = agg.setdefault(k, {"sid": sid, "min": 0, "n": 0})
+        cur["min"] += mins
+        cur["n"] += 1
+    rows = []
+    for k, v in agg.items():
+        name = (section(v["sid"]) or {}).get("n") if v["sid"] else "من غير مادة"
+        rows.append({"sid": v["sid"], "name": name or v["sid"] or "من غير مادة",
+                     "min": v["min"], "n": v["n"]})
+    rows.sort(key=lambda r: (-r["min"], r["name"]))
+    total = sum(r["min"] for r in rows)
+    return {"days": int(days), "rows": rows, "total": total}
+
+
+def subject_minutes_text(days=7, st=None):
+    st = load() if st is None else st
+    d = subject_minutes(days, st)
+    lines = ["⏱ <b>دقايقك لكل مادة</b>", ""]
+    if not d["total"]:
+        lines.append("مفيش جلسات تركيز في آخر %d يوم." % d["days"])
+        lines.append("")
+        lines.append("سجّل: <code>/logminutes 30 fiqh</code> أو ابدأ <code>/focusnext</code>")
+        return "\n".join(lines)
+    lines.append("الإجمالي: <b>%d</b> دقيقة في %d يوم." % (d["total"], d["days"]))
+    lines.append("")
+    for r in d["rows"][:8]:
+        pct = int(round(100.0 * r["min"] / d["total"]))
+        lines.append("• <b>%s</b> — %d دقيقة (%d%%) · %d جلسة"
+                     % (_esc(str(r["name"])), r["min"], pct, r["n"]))
+    lines.append("")
+    have = {r["sid"] for r in d["rows"] if r["sid"]}
+    idle = [s for s in SECTIONS if s.get("k") not in have]
+    if idle:
+        lines.append("💡 مواد مفيهاش وقت خالص: " + " · ".join(
+            _esc(str(s.get("n") or s.get("k"))) for s in idle[:4]))
+    elif d["rows"] and d["rows"][0]["min"] >= 2 * max(1, d["total"] // 3):
+        lines.append("⚠️ أغلب وقتك في مادة واحدة — نوّع: <code>/variety</code>")
+    else:
+        lines.append("✅ توزيعك متوازن.")
+    return "\n".join(lines)
+
+
+def week_kickoff(st=None):
+    """بداية الأسبوع: حصيلة الأسبوع اللي فات + خطة الأسبوع الجاي في رسالة واحدة."""
+    own = st is None
+    st = st or load()
+    since = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    done = 0
+    for k, rec in (st.get("items") or {}).items():
+        if isinstance(rec, dict) and str(rec.get("done") or "")[:10] >= since:
+            done += 1
+    mins = sum(int(r.get("min") or 0) for r in (st.get("sessions_log") or [])
+               if isinstance(r, dict) and str(r.get("ts") or "")[:10] >= since)
+    grades = 0
+    for _sid, rows in (st.get("grades") or {}).items():
+        for g in (rows or []):
+            if str(g.get("d") or "")[:10] >= since:
+                grades += 1
+    fixed = 0
+    for it in (st.get("mistake_bank") or []):
+        if isinstance(it, dict) and str(it.get("fixed") or "")[:10] >= since:
+            fixed += 1
+    lines = ["🚀 <b>بداية أسبوع جديد</b>", ""]
+    lines.append("الأسبوع اللي فات:")
+    lines.append("• ملفات خلّصتها: <b>%d</b> · دقايق تركيز: <b>%d</b>" % (done, mins))
+    lines.append("• درجات سجلتها: <b>%d</b> · غلطات قفلتها: <b>%d</b>"
+                 % (grades, fixed))
+    left = len([1 for it in (st.get("mistake_bank") or [])
+                if isinstance(it, dict) and not it.get("fixed")])
+    if left:
+        lines.append("• غلطات لسه مفتوحة: <b>%d</b>" % left)
+    lines.append("")
+    plan_now = len(st.get("plan_assigned") or {})
+    if plan_now:
+        lines.append("خطتك الحالية: <b>%d</b> ملف — <code>/planon</code> يشوف يومك." % plan_now)
+    else:
+        ok, msg = plan_auto(14, st)
+        st = load()
+        lines.append("مفيش خطة — " + (msg if ok else msg))
+    lines.append("")
+    tips = []
+    exams = []
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            days = (dt.date.fromisoformat(str(day)[:10]) - now_local().date()).days
+        except (TypeError, ValueError):
+            continue
+        if days >= 0:
+            exams.append((days, sid))
+    exams.sort()
+    if exams:
+        tips.append("أقرب امتحان: %s بعد <b>%d</b> يوم — <code>/examminutes</code>"
+                    % (_esc(str((section(exams[0][1]) or {}).get("n") or exams[0][1])),
+                       exams[0][0]))
+    if left >= 3:
+        tips.append("ابدأ بقفل غلطة: <code>/mb</code>")
+    if mins < 60:
+        tips.append("وقتك قليل — جلسة واحدة النهارده: <code>/focusnext 25</code>")
+    if not tips:
+        tips.append("اختار ملف وابدأ: <code>/startnow</code>")
+    lines.append("خطوتك النهارده:")
+    for t in tips[:3]:
+        lines.append("• %s" % t)
+    if own:
+        save(st)
+    return "\n".join(lines)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5929,6 +6055,8 @@ HELP_GROUPS = [
         ("/mbfrommiss", "حوّل غلطة من السجل لبنك الغلطات"),
         ("/focusnext", "ابدأ جلسة على الملف الجاي"),
         ("/examminutes", "دقايق محتاجة في اليوم لكل امتحان"),
+        ("/weekkickoff", "بداية الأسبوع: حصيلة وخطة"),
+        ("/minutesby", "دقايقك لكل مادة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10906,6 +11034,17 @@ def handle_command(text, sections=None):
     if cmd in ("/examminutes", "/دقايق_الامتحان"):
         return (exam_minutes_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekkickoff", "/بداية_الأسبوع"):
+        return (week_kickoff(st), {"inline_keyboard": [[
+            {"text": "▶️ ابدأ", "callback_data": "p:focus"},
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/minutesby", "/دقايق_موادي"):
+        days = 7
+        if args and str(args[0]).isdigit():
+            days = max(1, min(60, int(args[0])))
+        return (subject_minutes_text(days, st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:focuslog"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
