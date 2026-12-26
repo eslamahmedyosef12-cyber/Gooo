@@ -7197,6 +7197,123 @@ def master_mistake(uid, lv, qidx) -> bool:
         return False
 
 
+# --------------------------------------------------- ملاحظة على الغلطة
+def _ensure_mistake_note_col():
+    try:
+        _exec("ALTER TABLE mistakes ADD COLUMN note TEXT")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def set_mistake_note(uid, lv, qidx, text):
+    """يحفظ سبب الغلطة على السؤال نفسه (مرة واحدة وبتفضل معاه)."""
+    uid = int(uid)
+    try:
+        lv, qidx = int(str(lv).strip()), int(str(qidx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى ورقم السؤال: <code>/mistakenote 3 5 نسيت الترتيب</code>"
+    note = " ".join(str(text or "").split())[:200]
+    if not note:
+        return False, "اكتب الملاحظة: <code>/mistakenote %d %d نسيت الترتيب</code>" % (lv, qidx)
+    _ensure_mistake_note_col()
+    row = _one("SELECT * FROM mistakes WHERE user_id=? AND level=? AND qidx=?",
+               (uid, lv, qidx))
+    if not row:
+        return False, "السؤال ده مش في أخطاءك — الأخطاء بس اللي تقدر تكتب عليها."
+    _exec("UPDATE mistakes SET note=? WHERE user_id=? AND level=? AND qidx=?",
+          (note, uid, lv, qidx))
+    return True, "📝 اتسجلت ملاحظتك على م%d س%d: «%s»" % (lv, qidx, note[:80])
+
+
+def mistake_note_rows(uid, limit=20):
+    """أخطاء مكتوب عليها ملاحظة، الأحدث الأول."""
+    _ensure_mistake_note_col()
+    rows = _all(
+        "SELECT level, qidx, hits, mastered, note, seen_at FROM mistakes "
+        "WHERE user_id=? AND note IS NOT NULL AND note<>'' "
+        "ORDER BY COALESCE(seen_at,'') DESC LIMIT ?", (int(uid), int(limit)))
+    return [{"lv": int(r["level"]), "qidx": int(r["qidx"]), "hits": int(r["hits"] or 0),
+             "mastered": int(r["mastered"] or 0), "note": str(r["note"] or ""),
+             "seen": str(r["seen_at"] or "")[:10]} for r in rows]
+
+
+def mistakenotes_text(uid):
+    uid = int(uid)
+    rows = mistake_note_rows(uid)
+    open_all = _scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0", (uid,)) or 0
+    lines = ["📝 <b>ملاحظاتك على أخطائك</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش ملاحظات على أخطاء.")
+        lines.append("")
+        lines.append("افتح <code>/mistakes</code> واكتب سبب الغلطة: "
+                     "<code>/mistakenote 3 5 نسيت الترتيب</code>")
+        if open_all:
+            lines.append("عندك <b>%d</b> غلطة مفتوحة." % int(open_all))
+        return "\n".join(lines)
+    for r in rows[:10]:
+        mark = "✅" if r["mastered"] else "🔴"
+        lines.append("%s م%d س%d — «%s»" % (mark, r["lv"], r["qidx"], esc(r["note"][:70])))
+    lines.append("")
+    lines.append("ملاحظة على سؤال تاني: <code>/mistakenote المستوى رقم_السؤال النص</code>")
+    return "\n".join(lines)
+
+
+def mistakes_sheet(uid, lv, limit=12):
+    """أخطاء مستوى معيّن مع نص السؤال والإجابة الصح وسببها وملاحظتك."""
+    uid = int(uid)
+    try:
+        lv = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return None
+    _ensure_mistake_note_col()
+    rows = _all(
+        "SELECT qidx, hits, mastered, note FROM mistakes WHERE user_id=? AND level=? "
+        "AND mastered=0 ORDER BY hits DESC, qidx LIMIT ?", (uid, lv, int(limit)))
+    out = []
+    for r in rows:
+        q = q_of(lv, int(r["qidx"]))
+        if not q:
+            continue
+        opts = [str(x) for x in (q.get("options") or [])]
+        try:
+            ans = int(q.get("answer") or 0)
+        except (TypeError, ValueError):
+            ans = 0
+        out.append({"qidx": int(r["qidx"]), "hits": int(r["hits"] or 0),
+                    "q": str(q.get("q") or ""), "opts": opts, "ans": ans,
+                    "why": str(q.get("why") or ""), "note": str(r["note"] or "")})
+    return out
+
+
+def mistakes_sheet_text(uid, lv):
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم المستوى: <code>/mistakesheet 3</code>"
+    rows = mistakes_sheet(uid, lvn)
+    lines = ["📄 <b>ورقة مراجعة أخطاء م%d</b>" % lvn, ""]
+    if rows is None:
+        return "اكتب رقم المستوى: <code>/mistakesheet 3</code>"
+    if not rows:
+        lines.append("مفيش أخطاء مفتوحة في المستوى ده ✅")
+        lines.append("")
+        lines.append("جرّب مستوى تاني، أو شوف كل أخطائك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("<b>%d)</b> %s" % (i, esc(r["q"][:220])))
+        if r["opts"]:
+            lines.append("   ✅ الإجابة: %s" % esc(r["opts"][r["ans"]][:80]))
+        if r["why"]:
+            lines.append("   <i>%s</i>" % esc(r["why"][:200]))
+        if r["note"]:
+            lines.append("   📝 ملاحظتك: %s" % esc(r["note"][:120]))
+        lines.append("   غلطت فيها <b>%d</b> مرة · سؤال س%d" % (r["hits"], r["qidx"]))
+    lines.append("")
+    lines.append("ذاكرها وبعدين اثبتها: <code>/drill %d</code>" % lvn)
+    return "\n".join(lines)
+
+
 def mistake_detail_text(uid, lv, qidx):
     """السؤال كامل + الصح + ليه + عدد مرات الغلط."""
     q = q_of(lv, qidx)
@@ -9076,6 +9193,34 @@ async def cmd_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     ok, msg = live_quiz_answer(update.effective_user.id, args[0], args[1])
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_mistakenote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 3:
+        await update.message.reply_text(mistakenotes_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = set_mistake_note(uid, args[0], args[1], " ".join(args[2:]))
+    if not ok:
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(msg + "\n\n" + mistakenotes_text(uid),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mistakesheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/mistakesheet 3</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        mistakes_sheet_text(update.effective_user.id, args[0]), reply_markup=_home_kb())
 
 
 async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -12513,6 +12658,8 @@ def command_handlers():
         CommandHandler("mocktarget", cmd_mocktarget),
         CommandHandler("livequiz", cmd_livequiz),
         CommandHandler("answer", cmd_answer),
+        CommandHandler("mistakenote", cmd_mistakenote),
+        CommandHandler("mistakesheet", cmd_mistakesheet),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12848,7 +12995,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

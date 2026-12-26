@@ -3574,6 +3574,79 @@ def plan_left(st=None, limit=8):
     return out[:int(limit)]
 
 
+def plan_move(ref, day, st=None):
+    """يحدد يوم ملف في الخطة (أو يشيله منها لو اليوم فاضي/clear)."""
+    st = load() if st is None else st
+    sid, title = _split_file_ref(ref)
+    if not sid or not title:
+        return False, "اكتب الملف واليوم: <code>/planmove fiqh::الوضوء 2026-12-28</code>"
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title in t or t in title]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return False, "مفيش ملف اسمه «%s» في %s." % (title, (section(sid) or {}).get("n") or sid)
+    k = key(sid, title)
+    rec = st["items"].get(k) or {}
+    if rec.get("done"):
+        return False, "الملف ده خلص خلاص — مش محتاج خطة."
+    raw = str(day or "").strip().lower()
+    assigned = st.setdefault("plan_assigned", {})
+    if raw in ("", "clear", "شيل", "الغاء", "إلغاء"):
+        if k not in assigned:
+            return False, "الملف مش في الخطة أصلاً."
+        assigned.pop(k, None)
+        save(st)
+        return True, "🗑 «%s» اتشال من الخطة." % _clip(title, 40)
+    try:
+        want = dt.date.fromisoformat(raw.replace("/", "-"))
+    except ValueError:
+        return False, "اكتب اليوم كده: <code>2026-12-28</code>"
+    assigned[k] = want.isoformat()
+    save(st)
+    left = (want - now_local().date()).days
+    when = ("النهارده" if left == 0 else
+            ("بكرة" if left == 1 else
+             ("فاضل %d يوم" % left if left > 0 else "فات من %d يوم" % abs(left))))
+    return True, "📅 «%s» في الخطة يوم <b>%s</b> (%s)." % (_clip(title, 40), want.isoformat(), when)
+
+
+def edit_grade(sid, index, spec, st=None):
+    """يصلّح درجة مسجلة بالرقم (الدرجة أو المجموع أو الوزن) من غير ما يمسحها."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("grades") or {}).get(sid) or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الدرجة: <code>/gradeset %s 2 17/20</code>" % sid
+    if want < 1 or want > len(rows):
+        return False, "مفيش درجة رقم %d في %s (عندك %d)." % (want, sec.get("t") or sid, len(rows))
+    raw = str(spec or "").strip().replace("٪", "").replace("%", "").replace(" ", "")
+    m = GRADE_RE.match(raw)
+    if not m:
+        return False, "اكتب الدرجة كده: <code>/gradeset %s %d 17/20</code>" % (sid, want)
+    score, total = float(m.group(1)), float(m.group(2))
+    weight = float(m.group(3)) if m.group(3) else 0.0
+    if total <= 0 or score < 0 or score > total:
+        return False, "الدرجة لازم تكون بين ٠ والمجموع."
+    rec = rows[want - 1]
+    old = "%g/%g" % (float(rec.get("s") or 0), float(rec.get("m") or 1))
+    rec["s"], rec["m"] = score, total
+    if weight:
+        rec["w"] = weight
+    st.setdefault("grades", {})[sid] = rows
+    save(st)
+    return True, "✏️ الدرجة %d في %s: %s → <b>%g/%g</b>" % (
+        want, sec.get("t") or sid, old, score, total)
+
+
 def plan_left_text(st=None):
     st = st or load()
     rows = plan_left(st)
@@ -4892,6 +4965,8 @@ HELP_GROUPS = [
         ("/mbdel", "امسح غلطة من بنك الغلطات"),
         ("/movefile", "انقل ملف لمادة تانية"),
         ("/renamefile", "غيّر اسم ملف"),
+        ("/planmove", "حدد يوم ملف في الخطة أو شيله"),
+        ("/gradeset", "صحح درجة مسجلة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9525,6 +9600,26 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + subjects_board_text(st), {"inline_keyboard": [[
             {"text": "📚 المواد", "callback_data": "home"}]]}, None
+    if cmd in ("/planmove", "/حدد_يوم_ملف"):
+        if len(args) < 2:
+            return ("اكتب الملف واليوم: <code>/planmove fiqh::الوضوء 2026-12-28</code>"
+                    " — أو <code>clear</code> تشيله من الخطة", None, None)
+        ok, msg = plan_move(" ".join(args[:-1]), args[-1], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
+    if cmd in ("/gradeset", "/صحح_درجة"):
+        if len(args) < 3:
+            return ("اكتب المادة ورقم الدرجة والدرجة الصح: "
+                    "<code>/gradeset fiqh 2 17/20</code>", None, None)
+        ok, msg = edit_grade(args[0], args[1], args[2], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + grades_detail_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
