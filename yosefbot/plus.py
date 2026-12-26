@@ -4703,6 +4703,7 @@ HELP_GROUPS = [
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
         ("/planload", "خطة النهارده محتاجة كام دقيقة"),
         ("/variety", "بتنوّع موادك ولا مادة واحدة"),
+        ("/moodday", "طاقتك حسب يوم الأسبوع"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4749,7 +4750,7 @@ HELP_GROUPS = [
     ]),
     ("📝 الملاحظات والمراجعة", [
         ("/notes", "ملاحظاتي"), ("/nfind", "بحث في الملاحظات"),
-        ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
+        ("/notestop", "أنهي ملاحظات بتشتغل معاك"), ("/notesreview", "راجع ملاحظاتي"), ("/notesstale", "ملاحظات محتاجة مراجعة"),
         ("/examnotes", "ملاحظات قبل الامتحان"),
         ("/notesweek", "مراجعة ملاحظاتي الأسبوع ده"),
         ("/flash", "بطاقات المراجعة"), ("/recall", "استرجاع نشط"),
@@ -9122,6 +9123,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/moodday", "/طاقتي_حسب_اليوم"):
+        return (mood_day_text(st), {"inline_keyboard": [[
+            {"text": "🔋 سجل طاقتك", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notestop", "/أحسن_ملاحظاتي"):
+        return (notes_top_text(st), {"inline_keyboard": [[
+            {"text": "🔁 راجع ملاحظاتي", "callback_data": "p:flash"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/variety", "/تنويع_موادي"):
         return (variety_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
@@ -11624,4 +11633,120 @@ def hard_mix_text(st=None):
         lines.append("خد أول واحد في جلسة: <code>/focus</code>")
     else:
         lines.append("🎉 خلّصت كل الصعب — علّم ملفات جديدة من <code>/hard</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ طاقتك حسب يوم الأسبوع
+DAY_NAMES = ["السبت", "الأحد", "الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة"]
+
+
+def mood_day(st=None, days=42):
+    """متوسط طاقتك في كل يوم من أيام الأسبوع."""
+    st = load() if st is None else st
+    mood = st.get("mood") or {}
+    td = now_local().date()
+    start = (td - dt.timedelta(days=max(7, int(days)) - 1)).isoformat()
+    per = {}
+    for day, mv in mood.items():
+        d = str(day)[:10]
+        if d < start:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+            v = int(mv)
+        except (TypeError, ValueError):
+            continue
+        idx = (dd.weekday() + 2) % 7  # السبت = 0
+        b = per.setdefault(idx, {"n": 0, "sum": 0})
+        b["n"] += 1
+        b["sum"] += v
+    out = []
+    for idx in range(7):
+        b = per.get(idx)
+        out.append({"i": idx, "name": DAY_NAMES[idx],
+                    "n": b["n"] if b else 0,
+                    "avg": (b["sum"] / float(b["n"])) if b else 0.0})
+    return out
+
+
+def mood_day_text(st=None):
+    st = load() if st is None else st
+    rows = mood_day(st)
+    lines = ["🔋 <b>طاقتك حسب يوم الأسبوع</b>", ""]
+    if not any(r["n"] for r in rows):
+        lines.append("مفيش طاقة مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل كل يوم: <code>/mood 1..5</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("• %s — مفيش تسجيل" % r["name"])
+            continue
+        lines.append("• %s — %s <b>%0.1f</b> من ٥ (%d يوم)"
+                     % (r["name"], "█" * max(1, int(round(r["avg"]))), r["avg"], r["n"]))
+    have = [r for r in rows if r["n"]]
+    if len(have) >= 2:
+        best = max(have, key=lambda r: (r["avg"], r["n"]))
+        worst = min(have, key=lambda r: (r["avg"], -r["n"]))
+        lines.append("")
+        lines.append("🏆 أحسن يوم طاقة: <b>%s</b> (%0.1f)" % (best["name"], best["avg"]))
+        if worst["i"] != best["i"]:
+            lines.append("😴 أقل يوم: <b>%s</b> (%0.1f)" % (worst["name"], worst["avg"]))
+            lines.append("خطّط التقيل في «%s» والخفيف في «%s»." % (best["name"], worst["name"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أنهي ملاحظات بتشتغل
+def notes_top(st=None, limit=6):
+    """لكل مادة: عدد الملاحظات، ومتوسط المراجعات، ونسبة اللي بتفتكرها."""
+    st = load() if st is None else st
+    srs = st.get("notes_srs") or {}
+    per = {}
+    for k, note in (st.get("notes") or {}).items():
+        if not isinstance(note, str) or not note.strip():
+            continue
+        sid = k.partition("::")[0]
+        rec = srs.get(k) or {}
+        b = per.setdefault(sid, {"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                                 "notes": 0, "reps": 0, "reviewed": 0})
+        b["notes"] += 1
+        try:
+            reps = int(rec.get("reps") or 0)
+        except (TypeError, ValueError):
+            reps = 0
+        b["reps"] += reps
+        if rec.get("last"):
+            b["reviewed"] += 1
+    out = []
+    for b in per.values():
+        b["avg_reps"] = (b["reps"] / float(b["notes"])) if b["notes"] else 0.0
+        b["pct"] = int(round(100.0 * b["reviewed"] / b["notes"])) if b["notes"] else 0
+        out.append(b)
+    out.sort(key=lambda r: (-r["avg_reps"], -r["notes"]))
+    return out[:int(limit)]
+
+
+def notes_top_text(st=None):
+    st = load() if st is None else st
+    rows = notes_top(st)
+    lines = ["📝 <b>أنهي ملاحظات بتشتغل معاك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات مكتوبة.")
+        lines.append("")
+        lines.append("اكتب: <code>/note fiqh أول درس</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %d ملاحظة · %d%% اتراجعت · متوسط %0.1f مراجعة"
+                     % (_esc(r["name"]), r["notes"], r["pct"], r["avg_reps"]))
+    lines.append("")
+    best = rows[0]
+    if best["avg_reps"] > 0:
+        lines.append("💡 ملاحظات <b>%s</b> هي اللي بتتراجع أكتر — كمّل عليها."
+                     % _esc(best["name"]))
+    else:
+        lines.append("💡 لسه مفيش ملاحظة اتراجعت — ابدأ: <code>/flash</code>")
+    idle = [r for r in rows if r["pct"] == 0]
+    if idle:
+        lines.append("⚠️ مواد ملاحظاتها ما اتراجعتش: %s"
+                     % "، ".join(_esc(r["name"]) for r in idle[:3]))
     return "\n".join(lines)

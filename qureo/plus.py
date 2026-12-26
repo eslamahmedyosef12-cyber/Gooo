@@ -8748,6 +8748,27 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_classconfused(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_confused_text(), reply_markup=owner_kb())
+
+
+async def cmd_studentdrill(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text("اكتب رقم الطالب: <code>/studentdrill 123456</code>",
+                                        reply_markup=owner_kb())
+        return
+    await update.message.reply_text(student_drill_text(args[0]), reply_markup=owner_kb())
+
+
 async def cmd_mocklevel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12128,6 +12149,8 @@ def command_handlers():
         CommandHandler("xpbreakdown", cmd_xpbreakdown),
         CommandHandler("mocklevel", cmd_mocklevel),
         CommandHandler("journey", cmd_journey),
+        CommandHandler("classconfused", cmd_classconfused),
+        CommandHandler("studentdrill", cmd_studentdrill),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12463,7 +12486,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -14416,4 +14439,93 @@ def journey_text(uid):
         lines.append("🔥 إنت منتظم — ده أهم من أي حاجة تانية.")
     elif d["active_days"]:
         lines.append("💡 حاول تذاكر يوم بعد يوم على الأقل: <code>/daily</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أسئلة الفصل بتغلط فيها (للمشرف)
+def class_confused(limit=8, min_answers=3, max_pct=60):
+    """أسئلة إجاباتها غلط عند أغلب الفصل — تستاهل شرح في الحصة."""
+    out = []
+    for r in _all("SELECT level, qidx, COUNT(*) n, COALESCE(SUM(correct),0) c "
+                  "FROM quiz_answers GROUP BY level, qidx HAVING COUNT(*)>=? "
+                  "ORDER BY (1.0*COALESCE(SUM(correct),0)/COUNT(*)) ASC, COUNT(*) DESC",
+                  (int(min_answers),)):
+        n = int(r.get("n") or 0)
+        c = int(r.get("c") or 0)
+        if not n:
+            continue
+        pct = int(round(100.0 * c / n))
+        if pct > int(max_pct):
+            continue
+        out.append({"level": int(r.get("level") or 0), "qidx": int(r.get("qidx") or 0),
+                    "n": n, "ok": c, "pct": pct,
+                    "q": str((q_of(int(r.get("level") or 0), int(r.get("qidx") or 0)) or {})
+                             .get("q") or "")})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def class_confused_text(limit=8):
+    rows = class_confused(limit)
+    lines = ["🧩 <b>أسئلة الفصل بتغلط فيها</b>", ""]
+    if not rows:
+        lines.append("مفيش سؤال عليه إجابات كفاية لسه.")
+        return "\n".join(lines)
+    for r in rows:
+        head = "• م%d سؤال %d — <b>%d%%</b> صح (%d من %d)" % (
+            r["level"], r["qidx"], r["pct"], r["ok"], r["n"])
+        lines.append(head)
+        if r["q"]:
+            lines.append("  <i>%s</i>" % clip(r["q"], 60))
+    lines.append("")
+    worst = rows[0]
+    lines.append("💡 اشرح <b>م%d سؤال %d</b> في الحصة — %d%% بس جاوبوه صح."
+                 % (worst["level"], worst["qidx"], worst["pct"]))
+    lines.append("تفاصيل الطلاب: <code>/studentdrill رقم_الطالب</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- أضعف مستويات طالب (للمشرف)
+def student_drill(uid, limit=5):
+    uid = int(uid)
+    reg = _one("SELECT name, grade FROM registrations WHERE user_id=?", (uid,))
+    if not reg:
+        return None
+    rows = []
+    for r in _all("SELECT level, COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                  "WHERE user_id=? GROUP BY level", (uid,)):
+        n = int(r.get("n") or 0)
+        c = int(r.get("c") or 0)
+        if not n:
+            continue
+        rows.append({"level": int(r.get("level") or 0), "n": n, "ok": c,
+                     "pct": int(round(100.0 * c / n)),
+                     "mistakes": int(_scalar(
+                         "SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? AND mastered=0",
+                         (uid, int(r.get("level") or 0))) or 0)})
+    rows.sort(key=lambda r: (r["pct"], -r["mistakes"]))
+    return {"name": str(reg.get("name") or "طالب"), "grade": str(reg.get("grade") or ""),
+            "rows": rows[:int(limit)]}
+
+
+def student_drill_text(uid):
+    try:
+        uid = int(str(uid).strip())
+    except (TypeError, ValueError):
+        return "رقم الطالب لازم يكون أرقام: <code>/studentdrill 123456</code>"
+    d = student_drill(uid)
+    if not d:
+        return "مفيش طالب مسجل بالرقم ده."
+    lines = ["🔎 <b>أضعف مستويات %s</b>" % esc(d["name"]), ""]
+    if not d["rows"]:
+        lines.append("مفيش إجابات مسجلة للطالب ده لسه.")
+        return "\n".join(lines)
+    for r in d["rows"]:
+        lines.append("• مستوى <b>%d</b> — دقة <b>%d%%</b> (%d من %d) · أخطاء مفتوحة: %d"
+                     % (r["level"], r["pct"], r["ok"], r["n"], r["mistakes"]))
+    lines.append("")
+    w = d["rows"][0]
+    lines.append("💡 ابدأ معاه بـ<b>مستوى %d</b> (%d%%)." % (w["level"], w["pct"]))
+    lines.append("كارت الطالب كامل: <code>/student %d</code>" % uid)
     return "\n".join(lines)
