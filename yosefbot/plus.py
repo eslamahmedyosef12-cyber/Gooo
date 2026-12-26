@@ -4541,6 +4541,90 @@ def week_kickoff(st=None):
     return "\n".join(lines)
 
 
+def learned_from_session(text, st=None):
+    """يحفظ خلاصة على ملف آخر جلسة تركيز."""
+    st = load() if st is None else st
+    body = " ".join(str(text or "").split())[:300]
+    if not body:
+        return False, "اكتب الخلاصة: <code>/learned النهارده فهمت الفرق بين كذا وكذا</code>"
+    rows = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    if not rows:
+        return False, "مفيش جلسات مسجلة — ابدأ <code>/focusnext</code> الأول."
+    last = rows[-1]
+    item = str(last.get("item") or "")
+    if "::" not in item:
+        return False, "آخر جلسة مش مربوطة بملف — ابدأ جلسة من الملف: <code>/focusnext</code>"
+    sid, _sep, title = item.partition("::")
+    if not section(sid) or not title:
+        return False, "الملف بتاع آخر جلسة مش موجود دلوقتي."
+    notes = st.setdefault("notes", {})
+    k = key(sid, title)
+    old = str(notes.get(k) or "").strip()
+    notes[k] = (old + chr(10) + "• " + body).strip() if old else body
+    st.setdefault("notes_reviewed", {})[k] = today()
+    save(st)
+    return True, "📝 اتضافت الخلاصة على <b>%s</b>." % _clip(title, 40)
+
+
+def file_card_text(ref, st=None):
+    """كارت ملف: حالته، ملاحظاته، مراجعته، وأخطاؤه."""
+    st = load() if st is None else st
+    sid, title = _split_file_ref(ref)
+    if not sid or not title:
+        return "اكتب المادة والملف: <code>/filecard fiqh::الوضوء</code>"
+    sec = section(sid)
+    if not sec:
+        return "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title in t or t in title]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return "مفيش ملف اسمه «%s» في %s." % (title, sec.get("n") or sid)
+    k = key(sid, title)
+    rec = st["items"].get(k) or {}
+    lines = ["📄 <b>%s</b> — %s" % (_esc(_clip(title, 50)), _esc(str(sec.get("n") or sid))), ""]
+    lines.append("الحالة: %s" % ("✅ خلصته (%s)" % str(rec.get("done"))[:10]
+                                if rec.get("done") else "⬜ لسه"))
+    if rec.get("hard"):
+        lines.append("🔥 متعلّم صعب")
+    if rec.get("saved"):
+        lines.append("⭐ محفوظ")
+    lines.append("مراجعات: <b>%d</b>" % int(rec.get("reviews") or 0))
+    if rec.get("next"):
+        lines.append("المراجعة الجاية: <b>%s</b>" % str(rec.get("next"))[:10])
+    if k in (st.get("plan_assigned") or {}):
+        lines.append("في الخطة يوم: <b>%s</b>" % str(st["plan_assigned"][k])[:10])
+    note = str((st.get("notes") or {}).get(k) or "").strip()
+    lines.append("")
+    if note:
+        lines.append("📝 ملاحظتك:")
+        for ln in note.split(chr(10))[:4]:
+            lines.append("   %s" % _esc(ln[:160]))
+    else:
+        lines.append("📝 مفيش ملاحظة — من الكارت: <code>/note %s</code>" % sid)
+    misses = [r for r in (st.get("misses") or [])
+              if isinstance(r, dict) and str(r.get("sid")) == sid
+              and str(r.get("f") or "") == title]
+    if misses:
+        whys = {}
+        for r in misses:
+            w = str(r.get("why") or "غير محدد")
+            whys[w] = whys.get(w, 0) + 1
+        top = sorted(whys.items(), key=lambda kv: -kv[1])[0][0]
+        lines.append("")
+        lines.append("❌ غلطت فيه <b>%d</b> مرة — أكتر سبب: %s"
+                     % (len(misses), _esc(str(top))))
+    lines.append("")
+    if rec.get("done"):
+        lines.append("راجعه: <code>/review</code> · علّم صعب: <code>/hardmark %s::%s</code>"
+                     % (sid, title))
+    else:
+        lines.append("ابدأ جلسة عليه: <code>/focusnext</code>")
+    return "\n".join(lines)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -6057,6 +6141,8 @@ HELP_GROUPS = [
         ("/examminutes", "دقايق محتاجة في اليوم لكل امتحان"),
         ("/weekkickoff", "بداية الأسبوع: حصيلة وخطة"),
         ("/minutesby", "دقايقك لكل مادة"),
+        ("/learned", "خلاصة من آخر جلسة على الملف"),
+        ("/filecard", "كارت ملف: حالته وملاحظاته وأخطاؤه"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -11045,6 +11131,21 @@ def handle_command(text, sections=None):
             days = max(1, min(60, int(args[0])))
         return (subject_minutes_text(days, st), {"inline_keyboard": [[
             {"text": "⏱ جلساتي", "callback_data": "p:focuslog"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/learned", "/خلاصة_الجلسة"):
+        if not args:
+            return ("اكتب الخلاصة: <code>/learned فهمت الفرق بين كذا وكذا</code>", None, None)
+        ok, msg = learned_from_session(" ".join(args), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + notes_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "p:notes"}]]}, None
+    if cmd in ("/filecard", "/كارت_ملف"):
+        if not args:
+            return ("اكتب المادة والملف: <code>/filecard fiqh::الوضوء</code>", None, None)
+        return (file_card_text(" ".join(args), st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
