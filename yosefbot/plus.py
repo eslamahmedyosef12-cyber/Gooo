@@ -3647,6 +3647,48 @@ def edit_grade(sid, index, spec, st=None):
         want, sec.get("t") or sid, old, score, total)
 
 
+def del_note_file(ref, st=None):
+    """يمسح ملاحظة ملف (وبطاقة المراجعة بتاعتها) — للتصحيح مش للحذف العشوائي."""
+    st = load() if st is None else st
+    sid, title = _split_file_ref(ref)
+    if not sid or not title:
+        return False, "اكتب المادة والملف: <code>/notedel fiqh::الوضوء</code>"
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title in t or t in title]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return False, "مفيش ملف اسمه «%s» في %s." % (title, (section(sid) or {}).get("n") or sid)
+    k = key(sid, title)
+    had = bool((st.get("notes") or {}).get(k))
+    if not had:
+        return False, "مفيش ملاحظة على «%s»." % _clip(title, 40)
+    (st.get("notes") or {}).pop(k, None)
+    (st.get("notes_srs") or {}).pop(k, None)
+    (st.get("notes_reviewed") or {}).pop(k, None)
+    save(st)
+    return True, "🗑 اتشالت ملاحظة «%s» (ومعاها بطاقة المراجعة)." % _clip(title, 40)
+
+
+def clear_exam(sid, st=None):
+    """يمسح تاريخ امتحان مادة (لو اتحدد غلط)."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    exams = st.get("exams") or {}
+    if sid not in exams:
+        return False, "مفيش امتحان متسجل لـ %s." % (sec.get("n") or sid)
+    gone = exams.pop(sid)
+    st["exams"] = exams
+    save(st)
+    return True, "🗑 اتشال امتحان %s (كان %s)." % (sec.get("n") or sid, str(gone)[:10])
+
+
 def plan_on(day, st=None):
     """ملفات الخطة في يوم معيّن مع الوقت المتوقع."""
     st = load() if st is None else st
@@ -5056,6 +5098,8 @@ HELP_GROUPS = [
         ("/planspread", "وزّع ملفات مادة على الأيام الجاية"),
         ("/planon", "خطة يوم معيّن"),
         ("/resultfix", "صحح نتيجة امتحان مسجلة"),
+        ("/notedel", "امسح ملاحظة ملف"),
+        ("/examdel", "امسح تاريخ امتحان"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9819,6 +9863,24 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + exam_result_text(args[0], st=st), {
             "inline_keyboard": [[{"text": "📝 نتايحي", "callback_data": "home"}]]}, None
+    if cmd in ("/notedel", "/امسح_ملاحظة"):
+        if not args:
+            return ("اكتب المادة والملف: <code>/notedel fiqh::الوضوء</code>", None, None)
+        ok, msg = del_note_file(" ".join(args), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + notes_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "p:notes"}]]}, None
+    if cmd in ("/examdel", "/امسح_امتحان"):
+        if not args:
+            return ("اكتب المادة: <code>/examdel fiqh</code>", None, None)
+        ok, msg = clear_exam(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + exams_text(st), {"inline_keyboard": [[
+            {"text": "📅 امتحاناتي", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
