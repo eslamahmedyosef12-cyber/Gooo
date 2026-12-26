@@ -1586,6 +1586,59 @@ def add_grade(sid, spec, name="", st=None):
         (name or sec.get("t") or sid), score, total, int(round(100.0 * score / total)))
 
 
+def grade_rows_numbered(sid, st=None):
+    """درجات مادة مرقّمة من الأقدم للأحدث — نفس الترقيم اللي /grades بيوريه."""
+    st = load() if st is None else st
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+    return [{"n": i + 1, "s": r.get("s"), "m": r.get("m"), "t": str(r.get("t") or ""),
+             "d": str(r.get("d") or "")} for i, r in enumerate(rows)]
+
+
+def del_grade(sid, index, st=None):
+    """يحذف درجة اتدخلت غلط بالرقم اللي في /grades."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("grades") or {}).get(sid) or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الدرجة: <code>/delgrade %s 2</code>" % sid
+    if want < 1 or want > len(rows):
+        return False, "مفيش درجة رقم %d في %s (عندك %d)." % (want, sec.get("t") or sid, len(rows))
+    gone = rows.pop(want - 1)
+    st.setdefault("grades", {})[sid] = rows
+    save(st)
+    pct = int(round(100.0 * float(gone.get("s") or 0) / max(1.0, float(gone.get("m") or 1))))
+    return True, "🗑 اتشالت: %s %g/%g (%d%%)%s" % (
+        sec.get("t") or sid, float(gone.get("s") or 0), float(gone.get("m") or 1), pct,
+        (" — %s" % gone.get("t")) if gone.get("t") else "")
+
+
+def del_mistake_item(index, st=None):
+    """يحذف غلطة من البنك بالرقم اللي في /mb (ترقيم المفتوح بس)."""
+    st = load() if st is None else st
+    bank = st.get("mistake_bank") or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الغلطة من <code>/mb</code>: <code>/mbdel 1</code>"
+    seen = 0
+    for pos, it in enumerate(bank):
+        if not isinstance(it, dict) or it.get("fixed"):
+            continue
+        seen += 1
+        if seen == want:
+            gone = bank.pop(pos)
+            st["mistake_bank"] = bank
+            save(st)
+            return True, "🗑 اتشالت من بنك الغلطات: «%s»" % _clip(
+                str(gone.get("what") or ""), 50)
+    return False, "مفيش غلطة مفتوحة رقم %d — شوف القائمة: <code>/mb</code>" % want
+
+
 def grades_detail_text(sid, st=None) -> str:
     st = st or load()
     sec = section(sid) or {"t": sid}
@@ -4707,6 +4760,8 @@ HELP_GROUPS = [
         ("/moodday", "طاقتك حسب يوم الأسبوع"),
         ("/sleepday", "نومك حسب يوم الأسبوع"),
         ("/mbstreak", "سلسلة أيام بتقفل فيها غلطات"),
+        ("/delgrade", "امسح درجة اتسجلت غلط"),
+        ("/mbdel", "امسح غلطة من بنك الغلطات"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9302,6 +9357,25 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/delgrade", "/امسح_درجة"):
+        if len(args) < 2:
+            return ("اكتب المادة ورقم الدرجة: <code>/delgrade fiqh 2</code>"
+                    " — الأرقام من <code>/grades</code>", None, None)
+        ok, msg = del_grade(args[0], args[1], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + grades_detail_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "home"}]]}, None
+    if cmd in ("/mbdel", "/امسح_غلطة"):
+        if not args:
+            return ("اكتب رقم الغلطة من <code>/mb</code>: <code>/mbdel 1</code>", None, None)
+        ok, msg = del_mistake_item(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[

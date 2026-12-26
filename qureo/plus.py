@@ -8774,6 +8774,20 @@ async def cmd_homeworkpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         homework_pace_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_classpairs(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_pairs_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_pairweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(pair_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12204,6 +12218,8 @@ def command_handlers():
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
+        CommandHandler("classpairs", cmd_classpairs),
+        CommandHandler("pairweek", cmd_pairweek),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12539,7 +12555,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -14837,4 +14853,137 @@ def homework_pace_text(uid):
     else:
         lines.append("💡 كمّل واجب #%d: فاضل %d درس." % (soon["id"], soon["left"]))
     lines.append("الدرس الجاي: <code>/resume</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- شركاء المراجعة
+PAIR_WINDOW_DAYS = 14
+
+
+def pair_weak_level(uid):
+    """أضعف مستوى عند الطالب من بياناته الحقيقية، أو None لو مفيش بيانات كفاية."""
+    try:
+        rows = exam_weak_levels(int(uid), limit=1)
+    except Exception:  # noqa: BLE001
+        return None
+    return int(rows[0]["lv"]) if rows else None
+
+
+def class_pairs(days=PAIR_WINDOW_DAYS):
+    """شركاء المراجعة: كل طالبين أضعف مستوى عندهم واحد، من نشاط آخر أسبوعين."""
+    since = (today() - dt.timedelta(days=int(days))).isoformat()
+    active = []
+    for r in roster_rows(limit=200):
+        uid = int(r.get("uid") or 0)
+        if not uid:
+            continue
+        last = str(r.get("last") or "")[:10]
+        if last and last < since:
+            continue
+        lv = pair_weak_level(uid)
+        if not lv:
+            continue
+        active.append({"uid": uid, "name": str(r.get("name") or "طالب"), "lv": lv,
+                       "acc": r.get("acc"), "streak": int(r.get("streak") or 0)})
+    by_lv = {}
+    for s in active:
+        by_lv.setdefault(s["lv"], []).append(s)
+    pairs, alone = [], []
+    for lv in sorted(by_lv):
+        group = sorted(by_lv[lv], key=lambda r: (-(r["acc"] if r["acc"] is not None else -1),
+                                                 r["uid"]))
+        i = 0
+        while i + 1 < len(group):
+            pairs.append({"lv": lv, "a": group[i], "b": group[i + 1]})
+            i += 2
+        if i < len(group):
+            alone.append(group[i])
+    return {"pairs": pairs, "alone": alone, "students": len(active)}
+
+
+def pair_partner(uid):
+    """شريك المراجعة بتاع الطالب (أو None)."""
+    uid = int(uid)
+    d = class_pairs()
+    for p in d["pairs"]:
+        if p["a"]["uid"] == uid:
+            return {"lv": p["lv"], "me": p["a"], "partner": p["b"]}
+        if p["b"]["uid"] == uid:
+            return {"lv": p["lv"], "me": p["b"], "partner": p["a"]}
+    return None
+
+
+def class_pairs_text(uid=None):
+    d = class_pairs()
+    lines = ["👥 <b>شركاء المراجعة</b>", ""]
+    mine = pair_partner(uid) if uid else None
+    if uid and not is_owner(uid):
+        lines = ["👥 <b>شريك المراجعة بتاعك</b>", ""]
+        if not mine:
+            lines.append("لسه مفيش شريك مطابق ليك — محتاج تحل كام سؤال الأول.")
+            lines.append("حل <code>/daily</code> وبعدها شوف تاني.")
+            return "\n".join(lines)
+        lines.append("شريكك: <b>%s</b>" % esc(str(mine["partner"]["name"])))
+        lines.append("المستوى اللي انتو الاتنين ضعيفين فيه: <b>م%d</b>" % mine["lv"])
+        lines.append("")
+        lines.append("اتفقوا تذاكروا المستوى ده مع بعض النهارده:")
+        lines.append("• تمارينه: <code>/drill %d</code>" % mine["lv"])
+        lines.append("• مقارنة الأسبوع: <code>/pairweek</code>")
+        return "\n".join(lines)
+    if not d["students"]:
+        lines.append("لسه مفيش طلاب عندهم إجابات كفاية نحدد منها أضعف مستوى.")
+        lines.append("")
+        lines.append("كل طالب يعمل <code>/daily</code> كام مرة والميزة هتشتغل.")
+        return "\n".join(lines)
+    lines.append("الطلاب اللي عندهم بيانات: <b>%d</b> · أزواج: <b>%d</b>"
+                 % (d["students"], len(d["pairs"])))
+    lines.append("")
+    for p in d["pairs"][:8]:
+        lines.append("• <b>%s</b> × <b>%s</b> — أضعف مستوى: م%d"
+                     % (esc(str(p["a"]["name"])), esc(str(p["b"]["name"])), p["lv"]))
+    if d["alone"]:
+        lines.append("")
+        lines.append("من غير شريك: " + " · ".join(
+            "%s (م%d)" % (esc(str(s["name"])), s["lv"]) for s in d["alone"][:6]))
+    lines.append("")
+    lines.append("💡 الزوج اللي بيذاكر نفس المستوى مع بعض بيغطيه أسرع.")
+    return "\n".join(lines)
+
+
+def pair_week_text(uid):
+    """مقارنة أسبوعك مع أسبوع شريكك من نفس البيانات."""
+    uid = int(uid)
+    mine = pair_partner(uid)
+    lines = ["👥 <b>أسبوعك مقابل شريكك</b>", ""]
+    if not mine:
+        lines.append("مفيش شريك ليك لسه — <code>/classpairs</code> يوريك الوضع.")
+        return "\n".join(lines)
+    me = week_stats(uid)
+    him = week_stats(int(mine["partner"]["uid"]))
+    name = esc(str(mine["partner"]["name"]))
+    lines.append("انت × <b>%s</b> — مستوى م%d" % (name, mine["lv"]))
+    lines.append("")
+    rows = [("إجابات", me["answers"], him["answers"]),
+            ("دروس جديدة", me["lessons"], him["lessons"]),
+            ("نقاط", me["xp"], him["xp"]),
+            ("سلسلة", me["streak"], him["streak"])]
+    for label, a, b in rows:
+        mark = "🟢" if a > b else ("🔴" if a < b else "⚪")
+        lines.append("%s %s: <b>%d</b> · %s: <b>%d</b>" % (mark, label, a, name, b))
+    my_acc = int(round(100.0 * me["correct"] / me["answers"])) if me["answers"] else 0
+    his_acc = int(round(100.0 * him["correct"] / him["answers"])) if him["answers"] else 0
+    lines.append("🎯 دقة: <b>%d%%</b> · %s: <b>%d%%</b>" % (my_acc, name, his_acc))
+    lines.append("")
+    gap = me["answers"] - him["answers"]
+    if not me["answers"] and not him["answers"]:
+        lines.append("انتو الاتنين ما حلّيتوش حاجة الأسبوع ده — ابدأوا بـ<code>/daily</code>.")
+    elif gap > 0:
+        lines.append("متقدم عليه بـ<b>%d</b> إجابة — كمّل." % gap)
+    elif gap < 0:
+        lines.append("هو متقدم عليك بـ<b>%d</b> إجابة — <code>/daily</code> يقلّص الفرق."
+                     % abs(gap))
+    else:
+        lines.append("متعادلين في عدد الإجابات — الدقة هي اللي هتحسم.")
+    if my_acc and his_acc and my_acc < his_acc - 10:
+        lines.append("دقته أعلى — راجع أخطاءك قبل الأسئلة الجديدة: <code>/mistakes</code>")
     return "\n".join(lines)
