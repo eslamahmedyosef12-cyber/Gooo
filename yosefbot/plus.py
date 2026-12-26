@@ -6186,6 +6186,7 @@ HELP_GROUPS = [
         ("/sessionsdaily", "تركيزك يوم بيوم"),
         ("/focustrend", "تركيزك أسبوع بأسبوع"),
         ("/momentum", "زخمك آخر ٣ أيام"), ("/moodwork", "طاقتك مقابل شغلك"),
+        ("/fragments", "جلساتك القصيرة"), ("/dayparts", "أجزاء يومك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11547,6 +11548,14 @@ def handle_command(text, sections=None):
         return (mood_work_text(st), {"inline_keyboard": [[
             {"text": "🔋 طاقتي", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/fragments", "/جلساتي_القصيرة"):
+        return (fragments_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/dayparts", "/أجزاء_يومي"):
+        return (dayparts_text(st), {"inline_keyboard": [[
+            {"text": "🕐 أحسن وقت", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14021,4 +14030,136 @@ def mood_work_text(st=None, days=60):
     if len(rows) < 2:
         lines.append("")
         lines.append("سجل طاقتك كام يوم كمان عشان المقارنة تبقى أوضح: <code>/mood 3</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- جلساتك القصيرة (دورة ١١٥)
+def fragment_stats(st=None, days=30, short=10):
+    """جلسات أقل من short دقيقة في آخر days يوم."""
+    st = st or load()
+    try:
+        days = max(1, min(180, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    out = {"days": days, "short": short, "total": 0, "short_n": 0, "short_min": 0,
+           "long_n": 0, "long_min": 0, "avg": 0}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("ts") or "")[:10]
+        if len(d) != 10 or d < start:
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        out["total"] += 1
+        if m < short:
+            out["short_n"] += 1
+            out["short_min"] += m
+        else:
+            out["long_n"] += 1
+            out["long_min"] += m
+    if out["total"]:
+        out["avg"] = int(round((out["short_min"] + out["long_min"]) / float(out["total"])))
+    return out
+
+
+def fragments_text(st=None, days=30):
+    st = load() if st is None else st
+    f = fragment_stats(st, days)
+    lines = ["⏱ <b>جلساتك القصيرة</b> — آخر %d يوم" % f["days"], ""]
+    if not f["total"]:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("ابدأ واحدة: <code>/focus 25</code>")
+        return "\n".join(lines)
+    share = int(round(100.0 * f["short_n"] / f["total"]))
+    lines.append("جلساتك: <b>%d</b> — متوسط الجلسة <b>%d</b> دقيقة."
+                 % (f["total"], f["avg"]))
+    lines.append("")
+    lines.append("• أقل من %d دقيقة: <b>%d</b> جلسة (%d%%) · %d دقيقة"
+                 % (f["short"], f["short_n"], share, f["short_min"]))
+    lines.append("• %d دقيقة وأكتر: <b>%d</b> جلسة · %d دقيقة"
+                 % (f["short"], f["long_n"], f["long_min"]))
+    lines.append("")
+    if not f["short_n"]:
+        lines.append("مفيش جلسات قصيرة — تركيزك ماشي صح 💪")
+    elif share >= 50:
+        lines.append("أكتر من نص جلساتك قصيرة — التركيز بيتقطع بسرعة.")
+        lines.append("جرّب جلسة واحدة طويلة النهارده: <code>/focus 25</code>")
+    elif share >= 25:
+        lines.append("ربع جلساتك تقريبًا قصيرة — عادي، بس خلّي الأساسي طويل: "
+                     "<code>/focus 25</code>")
+    else:
+        lines.append("نسبة الجلسات القصيرة قليلة — تمام.")
+    if f["avg"] and f["avg"] < 12:
+        lines.append("")
+        lines.append("متوسطك أقل من ١٢ دقيقة — ابدأ بـ١٠ وكمّل: <code>/sprint</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- أجزاء يومك (دورة ١١٥)
+DAY_PARTS = [("الصبح (٥–١١)", 5, 11), ("الضهر (١٢–٤)", 12, 16),
+             ("بالليل (٥–٩)", 17, 21), ("بعد نص الليل (١٠–٤)", 22, 4)]
+
+
+def daypart_rows(st=None, days=30):
+    """دقايق وجلسات كل جزء من اليوم — [(اسم، دقايق، جلسات)]."""
+    st = st or load()
+    try:
+        days = max(1, min(180, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    mins = [0] * len(DAY_PARTS)
+    counts = [0] * len(DAY_PARTS)
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        if len(ts) < 13 or ts[:10] < start:
+            continue
+        try:
+            hour = int(ts[11:13])
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        for i, (_label, h1, h2) in enumerate(DAY_PARTS):
+            inside = (h1 <= hour <= h2) if h1 <= h2 else (hour >= h1 or hour <= h2)
+            if inside:
+                mins[i] += m
+                counts[i] += 1
+                break
+    return [(DAY_PARTS[i][0], mins[i], counts[i]) for i in range(len(DAY_PARTS))]
+
+
+def dayparts_text(st=None, days=30):
+    st = load() if st is None else st
+    rows = daypart_rows(st, days)
+    total = sum(r[1] for r in rows)
+    lines = ["🕐 <b>أجزاء يومك</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش جلسات في الفترة دي — <code>/focus 25</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي <b>%d</b> دقيقة على %d جلسة." % (total, sum(r[2] for r in rows)))
+    lines.append("")
+    for label, m, n in rows:
+        pct = int(round(100.0 * m / total))
+        bars = "█" * max(0, int(round(pct / 10.0)))
+        lines.append("• <b>%s</b> — %d دقيقة (%d%%) · %d جلسة %s"
+                     % (label, m, pct, n, bars))
+    best = max(rows, key=lambda r: r[1])
+    weak = [r for r in rows if not r[1]]
+    lines.append("")
+    lines.append("أكتر وقت بتذاكر فيه: <b>%s</b>." % best[0])
+    if weak:
+        lines.append("مبتذاكرش خالص: %s." % " · ".join(w[0] for w in weak))
+        lines.append("جرّب جلسة قصيرة في وقت فاضي: <code>/focus 10</code>")
+    if best[1] and best[1] * 2 >= total:
+        lines.append("أكتر من نص شغلك في جزء واحد — لو ده متعبك، وزّع: <code>/planpace</code>")
     return "\n".join(lines)

@@ -14902,6 +14902,8 @@ def command_handlers():
         CommandHandler("recapqueue", cmd_recapqueue),
         CommandHandler("exprogress", cmd_exprogress),
         CommandHandler("exqueue", cmd_exqueue),
+        CommandHandler("mistakereason", cmd_mistakereason),
+        CommandHandler("reasonstats", cmd_reasonstats),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15258,6 +15260,8 @@ def help_lines() -> str:
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
         "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/attend (للمشرف) ابدأ حضور الحصة — /attend end تقفله\n"        "/here سجل حضورك بكود الحصة\n"        "/attendhistory سجل الحضور\n"        "/lessonreview دروس مستحقة المراجعة (و /lessonreview done 2 3)\n"        "/attendrisk (للمشرف) حضور أقل من ٧٠٪\n"        "/question اسأل المشرف سؤال (ومن غير كلام تشوف ردودك)\n"        "/questions (للمشرف) أسئلة الطلاب المستنية\n"        "/answerq (للمشرف) ارد على سؤال: /answerq 3 ردك\n"        "/myanswers ردود المشرف على أسئلتك\n"        "/notebook نزّل ملاحظاتك في ملف\n"        "/qstats (للمشرف) حِمل أسئلة الطلاب\n"        "/studentcard (للمشرف) كارت طالب: حضور وأسئلة ومراجعة\n"        "/attendsummary (للمشرف) الحضور أسبوع بأسبوع\n"        "/qreminder (للمشرف) أسئلة مستنية رد من زمان\n"        "/health فحص سريع للبوت\n"        "/classexport (للمشرف) نزّل بيانات الفصل\n"        "/parentweekly تقرير أهلك الأسبوعي (on/off)\n"        "/classmonth (للمشرف) ملخص الفصل في آخر ٣٠ يوم\n"        "/lessonmap خريطة دروس مستوى (مثال: /lessonmap 2)\n"        "/examdate مواعيد امتحانات المستويات (/examdate 3 2027-01-10)\n"        "/attendauto (للمشرف) اقفل الحضور اللي فات وقته\n"        "/levelplan خطة مستوى قبل امتحانه (مثال: /levelplan 3)\n"        "/classexams (للمشرف) تقويم امتحانات الفصل\n"        "/attendboard ترتيب الفصل في الحضور\n"        "/examremind تنبيه يومي قبل امتحانك (on/off)\n"        "/lessonrecap ملخص درس (مثال: /lessonrecap 2 3)\n"        "/recapqueue ملخص الدروس اللي فتحتها الأسبوع ده\n"        "/exprogress تقدّم تمارين مستوى درس درس (مثال: /exprogress 2)\n"
         "/exqueue الدروس اللي فتحتها وفيها تمارين ناقصة\n"
+        "/mistakereason حدد سبب غلطتك (مثال: /mistakereason 3 5 نسيت)\n"
+        "/reasonstats أسباب أخطائك وأكترها\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -17841,3 +17845,120 @@ async def cmd_exqueue(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     text, kb = ex_queue_text(update.effective_user.id)
     await update.message.reply_text(text, reply_markup=kb or _home_kb())
+
+
+# ------------------------------------------------- أسباب الأخطاء (دورة ١١٥)
+def _ensure_mistake_reason_col():
+    try:
+        _exec("ALTER TABLE mistakes ADD COLUMN reason TEXT")
+    except Exception:  # noqa: BLE001
+        pass
+
+
+REASON_TIPS = {
+    "نسيان": "بطاقات المراجعة هي الحل: <code>/cards</code>",
+    "فهم": "ارجع لشرح الدرس الأول: <code>/lessonmap</code>",
+    "قراءة": "اقرا السؤال مرتين قبل ما تختار — <code>/repeatwrong</code> يوريك اللي بيتكرر",
+    "تخمين": "سيب السؤال فاضي بدل التخمين: <code>/mockblank</code>",
+    "حساب": "راجع خطواتك بالورقة قبل ما تختار",
+}
+
+
+def set_mistake_reason(uid, lv, qidx, reason):
+    """يحفظ سبب الغلطة على السؤال نفسه."""
+    uid = int(uid)
+    try:
+        lv, qidx = int(str(lv).strip()), int(str(qidx).strip())
+    except (TypeError, ValueError):
+        return False, ("اكتب المستوى ورقم السؤال والسبب: "
+                       "<code>/mistakereason 3 5 نسيت</code>")
+    text = " ".join(str(reason or "").split())[:20]
+    if not text:
+        return False, "اكتب السبب: <code>/mistakereason %d %d نسيت</code>" % (lv, qidx)
+    _ensure_mistake_reason_col()
+    row = _one("SELECT * FROM mistakes WHERE user_id=? AND level=? AND qidx=?",
+               (uid, lv, qidx))
+    if not row:
+        return False, "السؤال ده مش في أخطاءك — الأخطاء بس اللي تقدر تحدد سببها."
+    _exec("UPDATE mistakes SET reason=? WHERE user_id=? AND level=? AND qidx=?",
+          (text, uid, lv, qidx))
+    return True, "🏷️ اتسجل سبب م%d س%d: «%s»" % (lv, qidx, esc(text))
+
+
+def reason_tip(reason):
+    """نصيحة على حسب نوع السبب — بتفهم المرادفات (نسيت/نسيان)."""
+    text = str(reason or "").strip()
+    if not text:
+        return ""
+    if text in REASON_TIPS:
+        return REASON_TIPS[text]
+    stems = {"نسي": "نسيان", "فهم": "فهم", "قرا": "قراءة",
+             "تخم": "تخمين", "حسا": "حساب"}
+    for stem, key in stems.items():
+        if stem in text:
+            return REASON_TIPS.get(key, "")
+    return ""
+
+
+def mistake_reason_rows(uid, open_only=True):
+    """أسباب الأخطاء مرتّبة بالعدد — [{"reason", "n"}]."""
+    _ensure_mistake_reason_col()
+    sql = ("SELECT reason, COUNT(*) n FROM mistakes WHERE user_id=? "
+           "AND reason IS NOT NULL AND reason<>''")
+    if open_only:
+        sql += " AND mastered=0"
+    sql += " GROUP BY reason ORDER BY n DESC"
+    return [{"reason": str(r["reason"]), "n": int(r["n"] or 0)}
+            for r in _all(sql, (int(uid),))]
+
+
+def reason_stats_text(uid):
+    uid = int(uid)
+    rows = mistake_reason_rows(uid, open_only=True)
+    open_all = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                           (uid,)) or 0)
+    lines = ["🏷️ <b>أسباب أخطائك</b>", ""]
+    if not rows:
+        lines.append("لسه محددتش سبب ولا غلطة.")
+        lines.append("من <code>/mistakes</code> اكتب: <code>/mistakereason 2 5 نسيت</code>")
+        return "\n".join(lines)
+    tagged = sum(r["n"] for r in rows)
+    lines.append("محدد سبب لـ<b>%d</b> من <b>%d</b> غلطة مفتوحة." % (tagged, open_all))
+    lines.append("")
+    for r in rows[:6]:
+        pct = int(round(100.0 * r["n"] / tagged)) if tagged else 0
+        lines.append("• <b>%s</b> — %d غلطة (%d%%)" % (esc(r["reason"]), r["n"], pct))
+    top = rows[0]
+    lines.append("")
+    lines.append("أكتر سبب: <b>%s</b>" % esc(top["reason"]))
+    tip = reason_tip(top["reason"])
+    if tip:
+        lines.append("علاجه: %s" % tip)
+    else:
+        lines.append("لو السبب ده بيتكرر، غيّر طريقة مذاكرة المستوى: <code>/levelplan</code>")
+    if open_all > tagged:
+        lines.append("")
+        lines.append("فاضل <b>%d</b> غلطة من غير سبب — <code>/mistakes</code>."
+                     % (open_all - tagged))
+    return "\n".join(lines)
+
+
+async def cmd_mistakereason(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 3:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم السؤال والسبب: <code>/mistakereason 3 5 نسيت</code>\n"
+            "أسباب مقترحة: نسيان · فهم · قراءة · تخمين · حساب",
+            reply_markup=_home_kb())
+        return
+    ok, msg = set_mistake_reason(update.effective_user.id, args[0], args[1], " ".join(args[2:]))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_reasonstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reason_stats_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
