@@ -6188,6 +6188,7 @@ HELP_GROUPS = [
         ("/momentum", "زخمك آخر ٣ أيام"), ("/moodwork", "طاقتك مقابل شغلك"),
         ("/fragments", "جلساتك القصيرة"), ("/dayparts", "أجزاء يومك"),
         ("/dupes", "تكرارات في بياناتك"), ("/subjecttime", "وقت كل مادة"),
+        ("/filecost", "تكلفة الملف بالدقايق"), ("/gradespread", "تفاوت درجاتي"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11565,6 +11566,14 @@ def handle_command(text, sections=None):
         return (subject_time_text(st), {"inline_keyboard": [[
             {"text": "🕐 أحسن وقت", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/filecost", "/تكلفة_الملف"):
+        return (file_cost_text(st), {"inline_keyboard": [[
+            {"text": "⏱ دقايق موادي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradespread", "/تفاوت_درجاتي"):
+        return (grade_spread_text(st), {"inline_keyboard": [[
+            {"text": "📈 اتجاه درجاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14352,4 +14361,135 @@ def subject_time_text(st=None, days=60):
         lines.append("كل موادك في نفس الوقت — جرّب مادة واحدة في وقت تاني: <code>/dayparts</code>")
     else:
         lines.append("لو مادة درجاتها بتنزل، جرّب تغيّر وقتها: <code>/besttime</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تكلفة الملف (دورة ١١٧)
+def file_cost_rows(st=None, days=60, min_minutes=10):
+    """متوسط الدقايق لكل ملف في كل مادة — [{"sid","name","min","files","avg"}]."""
+    st = st or load()
+    try:
+        days = max(1, min(365, int(days)))
+    except (TypeError, ValueError):
+        days = 60
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    owner = {}
+    for sid, _idx, item in all_items():
+        t = str((item or {}).get("t") or "").strip()
+        if t and t not in owner:
+            owner[t] = sid
+    per = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        if len(ts) < 10 or ts[:10] < start:
+            continue
+        title = str(r.get("item") or "").strip()
+        sid = owner.get(title)
+        if not sid:
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        d = per.setdefault(sid, {"min": 0, "files": set()})
+        d["min"] += m
+        d["files"].add(title)
+    out = []
+    for sid, d in per.items():
+        n = len(d["files"])
+        if not n or d["min"] < int(min_minutes):
+            continue
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "min": d["min"], "files": n,
+                    "avg": int(round(d["min"] / float(n)))})
+    out.sort(key=lambda r: -r["avg"])
+    return out
+
+
+def file_cost_text(st=None, days=60):
+    st = load() if st is None else st
+    rows = file_cost_rows(st, days)
+    lines = ["💸 <b>تكلفة الملف بالدقايق</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات مربوطة بملفات في الفترة دي.")
+        lines.append("ابدأ جلسة على ملف: <code>/focus fiqh 25</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d دقيقة على %d ملف → <b>%d</b> دقيقة/ملف"
+                     % (_esc(r["name"]), r["min"], r["files"], r["avg"]))
+    lines.append("")
+    top = rows[0]
+    if top["avg"] >= 45:
+        lines.append("أغلى مادة عندك <b>%s</b> — %d دقيقة للملف. قسّم الملف على جلستين."
+                     % (_esc(top["name"]), top["avg"]))
+    elif top["avg"] <= 15:
+        lines.append("ملفاتك بتخلص بسرعة (%d دقيقة للملف في %s) — راجع إنك مش بتعدي بسرعة."
+                     % (top["avg"], _esc(top["name"])))
+    else:
+        lines.append("أغلى مادة عندك <b>%s</b> — %d دقيقة للملف."
+                     % (_esc(top["name"]), top["avg"]))
+    if len(rows) > 1:
+        cheap = rows[-1]
+        lines.append("أرخص مادة: <b>%s</b> — %d دقيقة للملف."
+                     % (_esc(cheap["name"]), cheap["avg"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تفاوت الدرجات (دورة ١١٧)
+def grade_spread_rows(st=None, min_grades=2):
+    """لكل مادة: أعلى/أقل/آخر نسبة والفرق بينهم."""
+    st = st or load()
+    out = []
+    for sid, rows in (st.get("grades") or {}).items():
+        vals = []
+        for g in (rows or []):
+            if not isinstance(g, dict):
+                continue
+            try:
+                s, m = float(g.get("s")), float(g.get("m"))
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            vals.append((100.0 * s / m, str(g.get("d") or "")))
+        if len(vals) < int(min_grades):
+            continue
+        vals.sort(key=lambda v: v[1])
+        pcts = [v[0] for v in vals]
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "n": len(pcts), "best": int(round(max(pcts))),
+                    "worst": int(round(min(pcts))), "last": int(round(pcts[-1])),
+                    "avg": int(round(sum(pcts) / len(pcts))),
+                    "spread": int(round(max(pcts) - min(pcts)))})
+    out.sort(key=lambda r: -r["spread"])
+    return out
+
+
+def grade_spread_text(st=None):
+    st = load() if st is None else st
+    rows = grade_spread_rows(st)
+    lines = ["📉 <b>تفاوت درجاتك</b>", ""]
+    if not rows:
+        lines.append("محتاج درجتين على الأقل في مادة عشان أحسب التفاوت.")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        verdict = "مش ثابتة" if r["spread"] >= 25 else ("ثابتة" if r["spread"] <= 10 else "متوسطة")
+        lines.append("• <b>%s</b> — أعلى %d%% · أقل %d%% · آخر %d%% · فرق <b>%d</b> (%s)"
+                     % (_esc(r["name"]), r["best"], r["worst"], r["last"],
+                        r["spread"], verdict))
+    lines.append("")
+    top = rows[0]
+    if top["spread"] >= 25:
+        lines.append("⚠️ <b>%s</b> فيها فرق %d نقطة — مادة بتعتمد على حظك."
+                     % (_esc(top["name"]), top["spread"]))
+        lines.append("راجع أسباب الغلط فيها: <code>/mb</code>")
+    else:
+        lines.append("درجاتك ثابتة نسبيًا — تمام.")
+    lines.append("")
+    lines.append("الاتجاه: <code>/gradetrend</code> · المعدل: <code>/gpa</code>")
     return "\n".join(lines)

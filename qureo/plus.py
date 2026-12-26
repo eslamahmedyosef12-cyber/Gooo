@@ -14906,6 +14906,8 @@ def command_handlers():
         CommandHandler("reasonstats", cmd_reasonstats),
         CommandHandler("reasonsheet", cmd_reasonsheet),
         CommandHandler("reasonall", cmd_reasonall),
+        CommandHandler("answerstreak", cmd_answerstreak),
+        CommandHandler("reasonlevel", cmd_reasonlevel),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15266,6 +15268,8 @@ def help_lines() -> str:
         "/reasonstats أسباب أخطائك وأكترها\n"
         "/reasonsheet ورقة أخطائك مرتّبة بالسبب\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
+        "/answerstreak سلسلة إجاباتك الصح\n"
+        "/reasonlevel أسباب أخطائك لكل مستوى\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18069,3 +18073,125 @@ async def cmd_reasonall(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     ok, msg = tag_reason_all(update.effective_user.id, args[0], " ".join(args[1:]))
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------------------- سلسلة إجاباتك الصح (دورة ١١٧)
+def answer_streak_stats(uid):
+    """سلاسل الإجابات الصح من تاريخ إجابات الطالب."""
+    uid = int(uid)
+    rows = _all("SELECT correct FROM quiz_answers WHERE user_id=? "
+                "ORDER BY answered_at ASC, level ASC, qidx ASC", (uid,))
+    flags = [1 if int(r["correct"] or 0) else 0 for r in rows]
+    total = len(flags)
+    right = sum(flags)
+    best = cur = 0
+    for f in flags:
+        cur = cur + 1 if f else 0
+        best = max(best, cur)
+    live = 0
+    for f in reversed(flags):
+        if not f:
+            break
+        live += 1
+    gaps = []
+    run = 0
+    for f in flags:
+        if f:
+            run += 1
+        else:
+            if run:
+                gaps.append(run)
+            run = 0
+    avg_gap = int(round(sum(gaps) / float(len(gaps)))) if gaps else 0
+    return {"total": total, "right": right, "best": best, "live": live,
+            "avg_gap": avg_gap, "wrong": total - right}
+
+
+def answer_streak_text(uid):
+    d = answer_streak_stats(uid)
+    lines = ["🔥 <b>سلسلة إجاباتك الصح</b>", ""]
+    if not d["total"]:
+        lines.append("لسه مفيش إجابات مسجلة.")
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    acc = int(round(100.0 * d["right"] / d["total"]))
+    lines.append("جاوبت <b>%d</b> سؤال — صح <b>%d</b> (%d%%)."
+                 % (d["total"], d["right"], acc))
+    lines.append("")
+    lines.append("أطول سلسلة صح ورا بعض: <b>%d</b>" % d["best"])
+    lines.append("سلسلتك الحالية: <b>%d</b>%s"
+                 % (d["live"], "" if d["live"] else " — ابدأ واحدة"))
+    if d["avg_gap"]:
+        lines.append("بتغلط تقريبًا كل <b>%d</b> إجابة صح." % d["avg_gap"])
+    lines.append("")
+    if d["live"] and d["live"] >= d["best"] and d["live"] >= 5:
+        lines.append("🎉 سلسلتك الحالية أحسن من أي وقت — كمّل.")
+    elif d["live"]:
+        lines.append("فاضل <b>%d</b> إجابة صح توصل لرقمك القياسي."
+                     % max(1, d["best"] - d["live"] + 1))
+    else:
+        lines.append("راجع آخر غلطة وابدأ سلسلة جديدة: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- أسباب لكل مستوى (دورة ١١٧)
+def reason_level_rows(uid):
+    """أسباب الأخطاء لكل مستوى — [{"lv","total","top","top_n","reasons"}]."""
+    _ensure_mistake_reason_col()
+    rows = _all("SELECT level, reason, COUNT(*) n FROM mistakes "
+                "WHERE user_id=? AND mastered=0 AND reason IS NOT NULL AND reason<>'' "
+                "GROUP BY level, reason", (int(uid),))
+    per = {}
+    for r in rows:
+        lv = int(r["level"])
+        d = per.setdefault(lv, {"lv": lv, "total": 0, "reasons": {}})
+        n = int(r["n"] or 0)
+        d["total"] += n
+        d["reasons"][str(r["reason"])] = n
+    out = []
+    for lv in sorted(per):
+        d = per[lv]
+        top = max(d["reasons"].items(), key=lambda kv: kv[1])
+        out.append({"lv": lv, "total": d["total"], "top": top[0], "top_n": top[1],
+                    "reasons": d["reasons"]})
+    out.sort(key=lambda r: -r["total"])
+    return out
+
+
+def reason_level_text(uid):
+    rows = reason_level_rows(uid)
+    lines = ["📊 <b>أسباب أخطائك لكل مستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء عليها سبب لسه.")
+        lines.append("حدد سبب: <code>/mistakereason 2 5 نسيت</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>م%d</b> — %d غلطة · أكتر سبب: <b>%s</b> (%d)"
+                     % (r["lv"], r["total"], esc(r["top"]), r["top_n"]))
+        others = sorted(((k, v) for k, v in r["reasons"].items() if k != r["top"]),
+                        key=lambda kv: -kv[1])[:2]
+        if others:
+            lines.append("   <i>%s</i>" % " · ".join("%s ×%d" % (esc(k), v) for k, v in others))
+    lines.append("")
+    worst = rows[0]
+    lines.append("ابدأ بمستوى <b>%d</b> — أكبر عدد أخطاء." % worst["lv"])
+    tip = reason_tip(worst["top"])
+    if tip:
+        lines.append("<i>%s</i>" % tip)
+    lines.append("")
+    lines.append("الورقة الكاملة: <code>/reasonsheet</code>")
+    return "\n".join(lines)
+
+
+async def cmd_answerstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(answer_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_reasonlevel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reason_level_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
