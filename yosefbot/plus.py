@@ -3845,6 +3845,43 @@ def set_miss_reason_bulk(indexes, reason, st=None):
     return True, msg
 
 
+def clear_grades(sid, confirm="", st=None):
+    """يمسح كل درجات مادة — خطوتين: الأول بيقول الكام، والتأكيد بيمسح."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("grades") or {}).get(sid) or []
+    if not rows:
+        return False, "مفيش درجات مسجلة في %s أصلاً." % (sec.get("n") or sid)
+    if str(confirm or "").strip().lower() not in ("yes", "تاكيد", "تأكيد", "confirm"):
+        return False, ("⚠️ ده هيمسح <b>%d</b> درجة من %s. لو متأكد: "
+                       "<code>/gradesclear %s yes</code>" % (len(rows), sec.get("n") or sid, sid))
+    st.setdefault("grades", {})[sid] = []
+    save(st)
+    return True, "🗑 اتشالت <b>%d</b> درجة من %s." % (len(rows), sec.get("n") or sid)
+
+
+def del_session(index, st=None):
+    """يمسح جلسة تركيز متسجلة غلط بالرقم من /sessions (الأحدث = ١)."""
+    st = load() if st is None else st
+    rows = st.get("sessions_log") or []
+    try:
+        want = int(str(index).strip().lstrip("#"))
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الجلسة من <code>/sessions</code>: <code>/sessiondel 1</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش جلسة رقم %d (عندك %d جلسة)." % (want, len(rows))
+    pos = len(rows) - want
+    gone = rows.pop(pos)
+    st["sessions_log"] = rows
+    mins = int(gone.get("min") or 0)
+    st["minutes"] = max(0, int(st.get("minutes") or 0) - mins)
+    save(st)
+    return True, "🗑 اتشالت جلسة %d دقيقة (%s)." % (mins, str(gone.get("ts") or "")[:16])
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5343,6 +5380,8 @@ HELP_GROUPS = [
         ("/targetsimport", "حدد أهداف كذا مادة مرة واحدة"),
         ("/resultimport", "سجّل كذا نتيجة امتحان مرة واحدة"),
         ("/mbwhy", "حط سبب على كذا غلطة مرة واحدة"),
+        ("/gradesclear", "صفّر درجات مادة (بتأكيد)"),
+        ("/sessiondel", "امسح جلسة تركيز غلط"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10201,6 +10240,25 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
             {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
+    if cmd in ("/gradesclear", "/صفّر_درجات"):
+        if not args:
+            return ("اكتب المادة: <code>/gradesclear fiqh</code> — وهيسألك تأكيد.", None, None)
+        ok, msg = clear_grades(args[0], args[1] if len(args) > 1 else "", st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + grades_detail_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "home"}]]}, None
+    if cmd in ("/sessiondel", "/امسح_جلسة"):
+        if not args:
+            return ("اكتب رقم الجلسة من <code>/sessions</code>: <code>/sessiondel 1</code>",
+                    None, None)
+        ok, msg = del_session(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        text, kb = sessions_text(st)
+        return msg + chr(10) + chr(10) + text, kb, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
