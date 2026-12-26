@@ -4967,6 +4967,8 @@ HELP_GROUPS = [
         ("/renamefile", "غيّر اسم ملف"),
         ("/planmove", "حدد يوم ملف في الخطة أو شيله"),
         ("/gradeset", "صحح درجة مسجلة"),
+        ("/resultdel", "امسح نتيجة امتحان غلط"),
+        ("/planspread", "وزّع ملفات مادة على الأيام الجاية"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -7711,6 +7713,84 @@ def add_exam_result(sid, score, max_score, st=None):
     return True, "📝 سجلت %d%% في %s." % (pct, sec.get("n") or sid)
 
 
+def result_rows_numbered(sid, st=None):
+    """نتايج مادة مرقّمة من الأقدم للأحدث."""
+    st = load() if st is None else st
+    rows = [r for r in (exam_results(sid, st) or []) if isinstance(r, dict)]
+    return [{"n": i + 1, "d": str(r.get("d") or ""), "s": r.get("s"), "m": r.get("m")}
+            for i, r in enumerate(rows)]
+
+
+def del_exam_result(sid, index, st=None):
+    """يحذف نتيجة امتحان اتسجلت غلط."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("exam_results") or {}).get(sid) or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم النتيجة: <code>/resultdel %s 2</code>" % sid
+    if want < 1 or want > len(rows):
+        return False, "مفيش نتيجة رقم %d في %s (عندك %d)." % (
+            want, sec.get("n") or sid, len(rows))
+    gone = rows.pop(want - 1)
+    st.setdefault("exam_results", {})[sid] = rows
+    save(st)
+    pct = int(round(100.0 * float(gone.get("s") or 0) / max(1.0, float(gone.get("m") or 1))))
+    return True, "🗑 اتشالت نتيجة %s: %d%% (%s)" % (
+        sec.get("n") or sid, pct, str(gone.get("d") or "")[5:])
+
+
+def plan_spread(sid, days, st=None):
+    """يوزّع ملفات مادة لسه ما اتعملتش على الأيام الجاية — يوم بيوم، وبيتخطى أيام الامتحانات."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    try:
+        n = int(str(days).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأيام: <code>/planspread %s 7</code>" % sid
+    if n < 1 or n > 60:
+        return False, "عدد الأيام لازم يكون من ١ لـ ٦٠."
+    todo = []
+    for it in (section_full(sid) or {}).get("items") or []:
+        title = str(it.get("t") or "")
+        if not title:
+            continue
+        rec = st["items"].get(key(sid, title)) or {}
+        if rec.get("done"):
+            continue
+        todo.append(title)
+    if not todo:
+        return False, "كل ملفات %s خلصت — مفيش حاجة تتوزع." % (sec.get("n") or sid)
+    busy = set()
+    for _s, day in (st.get("exams") or {}).items():
+        busy.add(str(day or "")[:10])
+    start = now_local().date()
+    slots = []
+    step = 0
+    while len(slots) < n and step < n * 3:
+        d = start + dt.timedelta(days=step)
+        step += 1
+        if d.isoformat() in busy:
+            continue
+        slots.append(d)
+    if not slots:
+        return False, "كل الأيام الجاية فيها امتحانات — شيل امتحان أو غيّر التاريخ."
+    assigned = st.setdefault("plan_assigned", {})
+    for i, title in enumerate(todo):
+        assigned[key(sid, title)] = slots[i % len(slots)].isoformat()
+    save(st)
+    per_day = -(-len(todo) // len(slots))
+    return True, "📅 وزّعت <b>%d</b> ملف من %s على <b>%d</b> يوم (حوالي %d في اليوم، من %s)." % (
+        len(todo), sec.get("n") or sid, len(slots), per_day, slots[0].isoformat())
+
+
 def exam_result_text(sid=None, st=None):
     st = st or load()
     if sid:
@@ -9620,6 +9700,24 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + grades_detail_text(args[0], st=st), {
             "inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "home"}]]}, None
+    if cmd in ("/resultdel", "/امسح_نتيجة"):
+        if len(args) < 2:
+            return ("اكتب المادة ورقم النتيجة: <code>/resultdel fiqh 2</code>", None, None)
+        ok, msg = del_exam_result(args[0], args[1], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + exam_result_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "📝 نتايحي", "callback_data": "home"}]]}, None
+    if cmd in ("/planspread", "/وزّع_خطتي"):
+        if len(args) < 2:
+            return ("اكتب المادة وعدد الأيام: <code>/planspread fiqh 7</code>", None, None)
+        ok, msg = plan_spread(args[0], args[1], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
