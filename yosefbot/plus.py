@@ -177,6 +177,134 @@ def section(sid):
     return None
 
 
+ITEM_STATE_KEYS = ("items", "notes", "notes_srs", "notes_reviewed", "plan_assigned")
+
+
+def file_titles(sid):
+    """أسماء ملفات مادة: الأصلي الأول وبعده اللي انت ضفته."""
+    out = []
+    for it in (section_full(sid) or {}).get("items") or []:
+        t = str(it.get("t") or "")
+        if t and t not in out:
+            out.append(t)
+    return out
+
+
+def _rekey(st, old_key, new_key):
+    """ينقل كل بيانات الملف من مفتاح لمفتاح في كل خزانات الحالة."""
+    moved = []
+    for k in ITEM_STATE_KEYS:
+        box = st.get(k)
+        if isinstance(box, dict) and old_key in box:
+            box[new_key] = box.pop(old_key)
+            moved.append(k)
+    return moved
+
+
+def _register_own_title(st, sid, title):
+    """يتأكد إن الملف ظاهر في قائمة مادة (لو مش ملف أصلي في المنهج)."""
+    title = str(title or "").strip()
+    if not title or not section(sid):
+        return
+    base = [str(i.get("t") or "") for i in (section(sid) or {}).get("items") or []]
+    if title in base:
+        return
+    rows = st.setdefault("custom_items", {}).setdefault(sid, [])
+    if not isinstance(rows, list):
+        rows = []
+        st["custom_items"][sid] = rows
+    if title not in rows:
+        rows.append(title)
+
+
+def _split_file_ref(text):
+    """'fiqh::درس الوضوء' → ('fiqh', 'درس الوضوء')."""
+    raw = str(text or "")
+    if "::" not in raw:
+        return "", ""
+    sid, title = raw.split("::", 1)
+    return sid.strip(), title.strip()
+
+
+def move_file(ref, new_sid, st=None):
+    """ينقل ملف من مادة لمادة تانية وبياناته معاه."""
+    own = st is None
+    st = st or load()
+    sid, title = _split_file_ref(ref)
+    new_sid = str(new_sid or "").strip()
+    if not sid or not title:
+        return False, "اكتب المادة والملف كده: <code>/movefile fiqh::الوضوء alg</code>"
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    if not section(new_sid):
+        return False, "المادة «%s» مش موجودة." % new_sid
+    if sid == new_sid:
+        return False, "الملف في نفس المادة — استخدم <code>/renamefile</code>."
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title in t or t in title]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return False, "مفيش ملف اسمه «%s» في %s." % (title, (section(sid) or {}).get("n") or sid)
+    if title in file_titles(new_sid):
+        return False, "فيه ملف بنفس الاسم في %s خلاص." % ((section(new_sid) or {}).get("n") or new_sid)
+    base = [str(i.get("t") or "") for i in (section(sid) or {}).get("items") or []]
+    if title in base and title not in (st.get("custom_items") or {}).get(sid, []):
+        return False, "«%s» من ملفات المنهج — بتنقل الملفات اللي انت ضفتها بس." % _clip(title, 40)
+    old_key = key(sid, title)
+    new_key = key(new_sid, title)
+    moved = _rekey(st, old_key, new_key)
+    own_rows = st.get("custom_items") or {}
+    if title in (own_rows.get(sid) or []):
+        own_rows[sid].remove(title)
+    _register_own_title(st, new_sid, title)
+    save(st)
+    name_from = (section(sid) or {}).get("n") or sid
+    name_to = (section(new_sid) or {}).get("n") or new_sid
+    extra = ""
+    if moved:
+        extra = " (نقلت معاه: %s)" % " · ".join(moved)
+    return True, "📦 «%s» اتنقل من %s لـ %s%s" % (_clip(title, 40), name_from, name_to, extra)
+
+
+def rename_file(ref, new_title, st=None):
+    """يغيّر اسم ملف في نفس المادة وبياناته تفضل معاه."""
+    st = st or load()
+    parts = str(ref or "").split("::")
+    if len(parts) < 2:
+        return False, "اكتب المادة والملف كده: <code>/renamefile fiqh::القديم::الجديد</code>"
+    sid = parts[0].strip()
+    old = parts[1].strip()
+    new = str(new_title or "").strip() or (parts[2].strip() if len(parts) > 2 else "")
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    if not old or not new:
+        return False, "اكتب الاسم القديم والجديد: <code>/renamefile fiqh::القديم::الجديد</code>"
+    new = new[:120]
+    titles = file_titles(sid)
+    if old not in titles:
+        near = [t for t in titles if old in t or t in old]
+        if len(near) == 1:
+            old = near[0]
+        else:
+            return False, "مفيش ملف اسمه «%s» في %s." % (old, (section(sid) or {}).get("n") or sid)
+    if new in titles:
+        return False, "فيه ملف بالاسم الجديد ده خلاص."
+    base = [str(i.get("t") or "") for i in (section(sid) or {}).get("items") or []]
+    rows = (st.get("custom_items") or {}).get(sid) or []
+    if old in base and old not in rows:
+        return False, "«%s» من ملفات المنهج — بتقدر تغيّر اسم الملفات اللي انت ضفتها بس." % _clip(old, 40)
+    moved = _rekey(st, key(sid, old), key(sid, new))
+    if old in rows:
+        rows[rows.index(old)] = new
+    else:
+        _register_own_title(st, sid, new)
+    save(st)
+    extra = (" (معاه: %s)" % " · ".join(moved)) if moved else ""
+    return True, "✏️ اتغيّر الاسم: «%s» → «%s»%s" % (_clip(old, 40), _clip(new, 40), extra)
+
+
 def section_full(sid):
     """المادة بملفاتها الأصلية + المخصصة (من غير ما نغيّر ترقيم الأصلي)."""
     sec = section(sid)
@@ -4762,6 +4890,8 @@ HELP_GROUPS = [
         ("/mbstreak", "سلسلة أيام بتقفل فيها غلطات"),
         ("/delgrade", "امسح درجة اتسجلت غلط"),
         ("/mbdel", "امسح غلطة من بنك الغلطات"),
+        ("/movefile", "انقل ملف لمادة تانية"),
+        ("/renamefile", "غيّر اسم ملف"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9376,6 +9506,25 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
             {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
+    if cmd in ("/movefile", "/انقل_ملف"):
+        if len(args) < 2:
+            return ("اكتب المادة والملف والمادة الجديدة: "
+                    "<code>/movefile fiqh::الوضوء alg</code>", None, None)
+        ok, msg = move_file(" ".join(args[:-1]), args[-1], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + subjects_board_text(st), {"inline_keyboard": [[
+            {"text": "📚 المواد", "callback_data": "home"}]]}, None
+    if cmd in ("/renamefile", "/غيّر_اسم_ملف"):
+        if not args:
+            return ("اكتب: <code>/renamefile fiqh::القديم::الجديد</code>", None, None)
+        ok, msg = rename_file(args[0], " ".join(args[1:]) if len(args) > 1 else "", st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + subjects_board_text(st), {"inline_keyboard": [[
+            {"text": "📚 المواد", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[

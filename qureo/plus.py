@@ -979,6 +979,246 @@ def mock_finish(uid, row=None):
     return "\n".join(lines), kb
 
 
+# ------------------------------------------------------------------ هدف المحاكاة
+def mock_target(uid) -> int:
+    try:
+        return max(0, min(100, int(meta_get("mocktarget:%d" % int(uid), "0") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_mock_target(uid, value):
+    raw = str(value or "").strip().replace("%", "")
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return False, "اكتب النسبة: <code>/mocktarget 80</code>"
+    if n < 0 or n > 100:
+        return False, "النسبة لازم تكون من ٠ لـ ١٠٠."
+    meta_set("mocktarget:%d" % int(uid), str(n))
+    if n == 0:
+        return True, "اتلغى هدف المحاكاة."
+    return True, "🎯 هدف المحاكاة: <b>%d%%</b>" % n
+
+
+def mock_target_text(uid) -> str:
+    uid = int(uid)
+    goal = mock_target(uid)
+    last = _one(
+        "SELECT score, total, created FROM exam_results WHERE user_id=? AND kind='mock' "
+        "ORDER BY id DESC LIMIT 1", (uid,))
+    lines = ["🎯 <b>هدف المحاكاة</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف متحدد.")
+        lines.append("")
+        lines.append("حدده: <code>/mocktarget 80</code>")
+        if last and int(last["total"] or 0):
+            pct = int(round(100.0 * int(last["score"]) / int(last["total"])))
+            lines.append("آخر محاكاة: <b>%d%%</b>." % pct)
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%d%%</b>" % goal)
+    if not last or not int(last["total"] or 0):
+        lines.append("لسه ما عملتش محاكاة — <code>/mock</code> ١٠ أسئلة في ١٠ دقايق.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * int(last["score"]) / int(last["total"])))
+    lines.append("آخر محاكاة: <b>%d%%</b> (%d/%d)" % (pct, int(last["score"]), int(last["total"])))
+    lines.append("")
+    if pct >= goal:
+        lines.append("✅ عدّيت الهدف بـ<b>%d</b> نقطة — ارفعه شوية: <code>/mocktarget %d</code>"
+                     % (pct - goal, min(100, goal + 5)))
+    else:
+        lines.append("فاضل <b>%d</b> نقطة على الهدف." % (goal - pct))
+        lines.append("أقرب طريق: راجع أخطاءك <code>/mistakes</code> وبعدين "
+                     "<code>/weakmock</code> من أضعف مستوياتك.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مسابقة الفصل الحيّة
+LIVE_KEY = "livequiz"
+LIVE_N = 5
+LIVE_XP = 2
+
+
+def live_quiz_state():
+    raw = meta_get(LIVE_KEY, "")
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def live_quiz_save(d):
+    meta_set(LIVE_KEY, json.dumps(d, ensure_ascii=False))
+
+
+def _live_pick(lv, n=LIVE_N):
+    """أسئلة اختيار من متعدد من المستوى ده، وبعده من أقرب المستويات."""
+    order = [lv] + [x for x in range(1, C.levels_count() + 1) if x != lv]
+    out = []
+    for cand in order:
+        try:
+            quiz = C.level(cand).get("quiz") or []
+        except Exception:  # noqa: BLE001
+            quiz = []
+        for i, q in enumerate(quiz):
+            if len(out) >= n:
+                break
+            if q.get("t") != "mcq" or not q.get("options"):
+                continue
+            out.append({"lv": cand, "i": i, "q": str(q.get("q") or ""),
+                        "o": [str(x) for x in q["options"]][:4],
+                        "a": int(q.get("answer") or 0), "w": str(q.get("why") or "")})
+        if len(out) >= n:
+            break
+    return out
+
+
+def live_quiz_start(level):
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: <code>/livequiz 3</code>"
+    if lv < 1 or lv > C.levels_count():
+        return False, "المستوى لازم يكون من ١ لـ %d." % C.levels_count()
+    qs = _live_pick(lv)
+    if len(qs) < 2:
+        return False, "مفيش أسئلة كفاية في المحتوى للمستوى ده."
+    live_quiz_save({"on": 1, "lv": lv, "qs": qs, "ans": {},
+                    "st": now().strftime("%Y-%m-%d %H:%M:%S")})
+    return True, "🎬 بدأت مسابقة الفصل — مستوى %d · %d أسئلة." % (lv, len(qs))
+
+
+def live_quiz_answer(uid, qno, letter):
+    """طالب بيجاوب سؤال في المسابقة: (ok, نص)."""
+    uid = int(uid)
+    d = live_quiz_state()
+    if not d or not d.get("on"):
+        return False, "مفيش مسابقة شغالة دلوقتي."
+    try:
+        n = int(str(qno).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم السؤال والحرف: <code>/answer 1 B</code>"
+    qs = d.get("qs") or []
+    if n < 1 or n > len(qs):
+        return False, "مفيش سؤال رقم %d (المسابقة فيها %d سؤال)." % (n, len(qs))
+    pick = str(letter or "").strip().upper()[:1]
+    idx = "ABCD".find(pick)
+    if idx < 0:
+        return False, "اختار حرف من A لـ D: <code>/answer %d B</code>" % n
+    q = qs[n - 1]
+    opts = q.get("o") or []
+    if idx >= len(opts):
+        return False, "السؤال ده فيه %d اختيارات بس." % len(opts)
+    mine = d.setdefault("ans", {}).setdefault(str(uid), {})
+    if str(n) in mine:
+        return False, "جاوبت السؤال %d خلاص — استنى اللي بعده." % n
+    mine[str(n)] = pick
+    live_quiz_save(d)
+    right = (idx == int(q.get("a") or 0))
+    if right:
+        award(uid, LIVE_XP, "liveq", "%d:%s" % (n, pick))
+        head = "✅ <b>صح</b> — سؤال %d" % n
+    else:
+        head = "❌ <b>غلط</b> — سؤال %d" % n
+    lines = [head]
+    if q.get("w"):
+        lines.append("<i>%s</i>" % str(q["w"])[:220])
+    lines.append("كسبت <b>%d XP</b>." % LIVE_XP if right else "السؤال الجاي جاهز.")
+    return True, "\n".join(lines)
+
+
+def live_quiz_board(d=None):
+    d = live_quiz_state() if d is None else d
+    if not d:
+        return []
+    ans = d.get("ans") or {}
+    qs = d.get("qs") or []
+    rows = []
+    for key_uid, picks in ans.items():
+        try:
+            uid = int(key_uid)
+        except (TypeError, ValueError):
+            continue
+        right = 0
+        for n_s, pick in (picks or {}).items():
+            try:
+                q = qs[int(n_s) - 1]
+            except (IndexError, ValueError):
+                continue
+            if "ABCD".find(str(pick)[:1].upper()) == int(q.get("a") or 0):
+                right += 1
+        st = db.get_student(uid) or {}
+        rows.append({"uid": uid, "name": str(st.get("full_name") or "طالب"),
+                     "right": right, "done": len(picks or {})})
+    rows.sort(key=lambda r: (-r["right"], -r["done"], r["name"]))
+    return rows
+
+
+def live_quiz_text(uid=None):
+    d = live_quiz_state()
+    lines = ["🎬 <b>مسابقة الفصل الحيّة</b>", ""]
+    if not d or not d.get("on"):
+        lines.append("مفيش مسابقة شغالة.")
+        lines.append("")
+        lines.append("المشرف يبدأها: <code>/livequiz 3</code>")
+        if d and d.get("last"):
+            lines.append("")
+            lines.append("آخر مسابقة — النتايج:")
+            for i, r in enumerate(d["last"][:5], 1):
+                lines.append("%d. <b>%s</b> — %d صح" % (i, esc(str(r.get("name"))), int(r["right"])))
+        return "\n".join(lines)
+    qs = d.get("qs") or []
+    board = live_quiz_board(d)
+    owner = bool(uid) and is_owner(uid)
+    lines.append("مستوى <b>%d</b> · <b>%d</b> سؤال · مشاركين: <b>%d</b>"
+                 % (int(d.get("lv") or 1), len(qs), len(board)))
+    lines.append("")
+    if owner:
+        for i, q in enumerate(qs, 1):
+            lines.append("<b>%d)</b> %s" % (i, esc(str(q.get("q"))[:200])))
+            for j, o in enumerate(q.get("o") or []):
+                mark = " ✅" if j == int(q.get("a") or 0) else ""
+                lines.append("   %s) %s%s" % ("ABCD"[j], esc(str(o)[:80]), mark))
+        lines.append("")
+    else:
+        for i in range(1, len(qs) + 1):
+            mine = ((d.get("ans") or {}).get(str(uid)) or {}).get(str(i))
+            lines.append("سؤال %d — %s" % (i, ("جاوبت: %s" % mine) if mine else "لسه"))
+        lines.append("")
+        lines.append("جاوب كده: <code>/answer 1 B</code>")
+    if board:
+        lines.append("🏅 <b>الترتيب</b>")
+        for i, r in enumerate(board[:6], 1):
+            lines.append("%d. <b>%s</b> — %d صح من %d" % (i, esc(str(r["name"])),
+                                                          int(r["right"]), int(r["done"])))
+    if owner:
+        lines.append("")
+        lines.append("اقفلها: <code>/livequiz end</code>")
+    return "\n".join(lines)
+
+
+def live_quiz_end():
+    d = live_quiz_state()
+    if not d or not d.get("on"):
+        return "مفيش مسابقة شغالة."
+    board = live_quiz_board(d)
+    live_quiz_save({"on": 0, "lv": d.get("lv"), "last": board})
+    lines = ["🏁 <b>خلصت المسابقة</b> — مستوى %s" % d.get("lv"), ""]
+    if not board:
+        lines.append("محدش جاوب.")
+        return "\n".join(lines)
+    for i, r in enumerate(board[:8], 1):
+        lines.append("%d. <b>%s</b> — %d صح من %d" % (i, esc(str(r["name"])),
+                                                      int(r["right"]), int(r["done"])))
+    top = board[0]
+    lines.append("")
+    lines.append("🥇 الأول: <b>%s</b> بـ%d إجابة صح." % (esc(str(top["name"])), int(top["right"])))
+    return "\n".join(lines)
+
+
 def mock_timeout_scan():
     """الامتحانات اللي عدّى وقتها ولسه مفتوحة — بترجّع [(uid, نص, كيبورد)]."""
     out = []
@@ -8788,6 +9028,56 @@ async def cmd_pairweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+async def cmd_mocktarget(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = set_mock_target(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + mock_target_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(mock_target_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_livequiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not is_owner(uid):
+        await update.message.reply_text(live_quiz_text(uid), reply_markup=_home_kb())
+        return
+    if args and str(args[0]).strip().lower() in ("end", "stop", "انتهي", "خلص"):
+        await update.message.reply_text(live_quiz_end(), reply_markup=owner_kb())
+        return
+    if args:
+        ok, msg = live_quiz_start(args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=owner_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + live_quiz_text(uid),
+                                        reply_markup=owner_kb())
+        return
+    await update.message.reply_text(live_quiz_text(uid), reply_markup=owner_kb())
+
+
+async def cmd_answer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text("اكتب رقم السؤال والحرف: <code>/answer 1 B</code>",
+                                        reply_markup=_home_kb())
+        return
+    ok, msg = live_quiz_answer(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -12220,6 +12510,9 @@ def command_handlers():
         CommandHandler("homeworkpace", cmd_homeworkpace),
         CommandHandler("classpairs", cmd_classpairs),
         CommandHandler("pairweek", cmd_pairweek),
+        CommandHandler("mocktarget", cmd_mocktarget),
+        CommandHandler("livequiz", cmd_livequiz),
+        CommandHandler("answer", cmd_answer),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12555,7 +12848,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
