@@ -3936,6 +3936,96 @@ def import_exams(blob, st=None):
     return True, msg
 
 
+def health_stats(st=None):
+    """أرقام سريعة عن الحالة: حجم البيانات وآخر نشاط."""
+    st = load() if st is None else st
+    items = st.get("items") or {}
+    done = len([1 for r in items.values() if isinstance(r, dict) and r.get("done")])
+    grades = sum(len(v or []) for v in (st.get("grades") or {}).values())
+    results = sum(len(v or []) for v in (st.get("exam_results") or {}).values())
+    bank = [i for i in (st.get("mistake_bank") or []) if isinstance(i, dict)]
+    open_bank = len([i for i in bank if not i.get("fixed")])
+    sessions = st.get("sessions_log") or []
+    mins = sum(int(r.get("min") or 0) for r in sessions if isinstance(r, dict))
+    return {
+        "items": len(items), "done": done,
+        "notes": len(st.get("notes") or {}),
+        "grades": grades, "results": results,
+        "bank": len(bank), "bank_open": open_bank,
+        "exams": len(st.get("exams") or {}),
+        "targets": len(st.get("targets") or {}),
+        "plan": len(st.get("plan_assigned") or {}),
+        "sessions": len(sessions), "minutes": mins,
+        "streak": int(st.get("streak") or 0),
+        "last": str(st.get("last_active") or ""),
+        "reminders": len(st.get("reminders") or []),
+        "xp": int(st.get("xp") or 0),
+    }
+
+
+def health_text(st=None):
+    st = load() if st is None else st
+    h = health_stats(st)
+    lines = ["🩺 <b>فحص الحالة</b>", ""]
+    lines.append("ملفات: <b>%d</b> (خلصت %d) · ملاحظات: <b>%d</b>"
+                 % (h["items"], h["done"], h["notes"]))
+    lines.append("درجات: <b>%d</b> · نتايج امتحانات: <b>%d</b> · امتحانات متحددة: <b>%d</b>"
+                 % (h["grades"], h["results"], h["exams"]))
+    lines.append("بنك الغلطات: <b>%d</b> (مفتوح %d) · أهداف: <b>%d</b>"
+                 % (h["bank"], h["bank_open"], h["targets"]))
+    lines.append("الخطة: <b>%d</b> ملف · تذكيرات: <b>%d</b>"
+                 % (h["plan"], h["reminders"]))
+    lines.append("جلسات تركيز: <b>%d</b> (%d دقيقة) · نقاط: <b>%d</b> · سلسلة: <b>%d</b>"
+                 % (h["sessions"], h["minutes"], h["xp"], h["streak"]))
+    lines.append("آخر نشاط: <b>%s</b>" % (h["last"] or "—"))
+    lines.append("")
+    if not h["items"]:
+        lines.append("💡 ابدأ بضيف ملف: <code>/add fiqh درس</code>")
+    elif h["bank_open"] >= 5:
+        lines.append("⚠️ عندك %d غلطة مفتوحة — ابدأ بواحدة: <code>/mb</code>" % h["bank_open"])
+    else:
+        lines.append("✅ كل حاجة متسجلة ومترتبة.")
+    return "\n".join(lines)
+
+
+def state_fix(st=None):
+    """يشيل المفاتيح القديمة اللي بتشاور على ملفات مش موجودة."""
+    st = load() if st is None else st
+    valid = set()
+    for sid, _idx, item in all_items():
+        valid.add(key(sid, item.get("t") or ""))
+    removed = {}
+    for box_name in ("items", "notes", "notes_srs", "notes_reviewed", "plan_assigned"):
+        box = st.get(box_name)
+        if not isinstance(box, dict):
+            continue
+        dead = [k for k in list(box.keys()) if k not in valid]
+        for k in dead:
+            box.pop(k, None)
+        if dead:
+            removed[box_name] = len(dead)
+    if not removed:
+        return 0, {}
+    save(st)
+    return sum(removed.values()), removed
+
+
+def state_fix_text(st=None):
+    st = load() if st is None else st
+    total, removed = state_fix(st)
+    lines = ["🧹 <b>تنضيف الحالة</b>", ""]
+    if not total:
+        lines.append("مفيش مفاتيح قديمة — كله نضيف ✅")
+        return "\n".join(lines)
+    names = {"items": "ملفات", "notes": "ملاحظات", "notes_srs": "بطاقات",
+             "notes_reviewed": "مراجعات", "plan_assigned": "خطة"}
+    for k, n in removed.items():
+        lines.append("• %s: <b>%d</b>" % (names.get(k, k), n))
+    lines.append("")
+    lines.append("اتشال <b>%d</b> مفتاح بيشاور على ملفات مش موجودة." % total)
+    return "\n".join(lines)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5438,6 +5528,8 @@ HELP_GROUPS = [
         ("/sessiondel", "امسح جلسة تركيز غلط"),
         ("/mbfixall", "اقفل كل غلطات مادة (بتأكيد)"),
         ("/examsimport", "حدد تواريخ كذا امتحان مرة واحدة"),
+        ("/health", "فحص سريع لكل حاجة متسجلة"),
+        ("/statefix", "نضّف المفاتيح القديمة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10334,6 +10426,12 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + exams_text(st), {"inline_keyboard": [[
             {"text": "📅 امتحاناتي", "callback_data": "home"}]]}, None
+    if cmd in ("/health", "/فحص"):
+        return (health_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/statefix", "/نضّف_الحالة"):
+        return (state_fix_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
