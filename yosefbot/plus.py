@@ -3647,6 +3647,66 @@ def edit_grade(sid, index, spec, st=None):
         want, sec.get("t") or sid, old, score, total)
 
 
+def import_grades(sid, blob, st=None):
+    """يسجل كذا درجة مرة واحدة: 18/20, 15/20, 12/20*40."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب الدرجات مفصولة بفاصلة: <code>/gradesimport fiqh 18/20, 15/20</code>"
+    rows = st.setdefault("grades", {}).setdefault(sid, [])
+    added, bad = [], []
+    for p in parts:
+        m = GRADE_RE.match(p.replace(" ", ""))
+        if not m:
+            bad.append(p)
+            continue
+        score, total = float(m.group(1)), float(m.group(2))
+        if total <= 0 or score < 0 or score > total:
+            bad.append(p)
+            continue
+        rows.append({"s": score, "m": total,
+                     "w": float(m.group(3)) if m.group(3) else 0.0,
+                     "t": "", "d": today()})
+        added.append("%g/%g" % (score, total))
+    if not added:
+        return False, "مفيش درجة صحيحة في اللي كتبته: %s" % _clip(", ".join(bad), 60)
+    save(st)
+    msg = "✅ اتسجلت <b>%d</b> درجة في %s: %s" % (
+        len(added), sec.get("n") or sid, _clip(" · ".join(added), 80))
+    if bad:
+        msg += chr(10) + "⚠️ اتخطى %d: %s" % (len(bad), _clip(", ".join(bad), 60))
+    return True, msg
+
+
+def add_many_items(sid, blob, st=None):
+    """يضيف كذا ملف لمادة مرة واحدة."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب الملفات مفصولة بفاصلة: <code>/addmany fiqh الوضوء, الصلاة</code>"
+    added, skipped = [], []
+    for p in parts:
+        ok, _msg = add_custom_item(sid, p, st=st)
+        (added if ok else skipped).append(p)
+    if added:
+        save(st)
+    if not added:
+        return False, "مفيش ملف جديد يتضاف (كلهم موجودين أو فاضيين)."
+    msg = "✅ اتضاف <b>%d</b> ملف في %s: %s" % (
+        len(added), sec.get("n") or sid, _clip(" · ".join(added), 80))
+    if skipped:
+        msg += chr(10) + "⚠️ موجودين خلاص: %s" % _clip(", ".join(skipped), 60)
+    return True, msg
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5139,6 +5199,8 @@ HELP_GROUPS = [
         ("/examdel", "امسح تاريخ امتحان"),
         ("/targetclear", "امسح هدف مادة"),
         ("/hardmark", "علّم/شيل علامة الصعب بالأمر"),
+        ("/gradesimport", "سجّل كذا درجة مرة واحدة"),
+        ("/addmany", "ضيف كذا ملف مرة واحدة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9938,6 +10000,26 @@ def handle_command(text, sections=None):
             return msg, None, None
         text, kb = hard_text(st)
         return msg + chr(10) + chr(10) + text, kb, None
+    if cmd in ("/gradesimport", "/درجات_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب المادة والدرجات: "
+                    "<code>/gradesimport fiqh 18/20, 15/20, 12/20</code>", None, None)
+        ok, msg = import_grades(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + grades_detail_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "🧮 درجاتي", "callback_data": "home"}]]}, None
+    if cmd in ("/addmany", "/ملفات_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب المادة والملفات: <code>/addmany fiqh الوضوء, الصلاة</code>",
+                    None, None)
+        ok, msg = add_many_items(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + subjects_board_text(st), {"inline_keyboard": [[
+            {"text": "📚 المواد", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[

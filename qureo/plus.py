@@ -1280,6 +1280,176 @@ def remove_srs_card(uid, lv, qidx):
         lv, qidx, len(_srs_have(uid)))
 
 
+# --------------------------------------------------- حضور الحصة
+ATTEND_KEY = "attend_session"
+ATTEND_DDL = """CREATE TABLE IF NOT EXISTS px_attend(
+    session TEXT NOT NULL, user_id INTEGER NOT NULL, at TEXT,
+    PRIMARY KEY(session, user_id))"""
+
+
+def _ensure_attend():
+    try:
+        _exec(ATTEND_DDL)
+    except Exception:  # noqa: BLE001
+        pass
+
+
+def attend_state():
+    raw = meta_get(ATTEND_KEY, "")
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    return d if isinstance(d, dict) else None
+
+
+def attend_save(d):
+    meta_set(ATTEND_KEY, json.dumps(d, ensure_ascii=False))
+
+
+def attend_start(minutes=15):
+    """يفتح حضور حصة بكود الطالب بيكتبه."""
+    try:
+        mins = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        mins = 15
+    mins = max(5, min(60, mins))
+    _ensure_attend()
+    now_dt = now()
+    code = now_dt.strftime("%H%M")
+    session = now_dt.strftime("%Y-%m-%d %H:%M")
+    attend_save({"code": code, "session": session, "open": 1, "mins": mins,
+                 "until": (now_dt + dt.timedelta(minutes=mins)).strftime("%Y-%m-%d %H:%M:%S")})
+    return True, ("🙋 <b>حضور الحصة بدأ</b>\n\nالطلاب يكتبوا: <code>/here %s</code>\n"
+                  "مفتوح <b>%d</b> دقيقة." % (code, mins))
+
+
+def attend_mark(uid, code):
+    """الطالب بيسجل حضوره بالكود."""
+    uid = int(uid)
+    d = attend_state()
+    if not d or not d.get("open"):
+        return False, "مفيش حضور شغال دلوقتي."
+    if str(code or "").strip() != str(d.get("code")):
+        return False, "الكود غلط — خد الكود من المشرف."
+    now_s = now().strftime("%Y-%m-%d %H:%M:%S")
+    if now_s > str(d.get("until") or now_s):
+        return False, "وقت الحضور خلص — كلّم المشرف."
+    _ensure_attend()
+    row = _one("SELECT at FROM px_attend WHERE session=? AND user_id=?",
+               (str(d.get("session")), uid))
+    if row:
+        return False, "حضورك متسجل خلاص ✅"
+    _exec("INSERT OR IGNORE INTO px_attend(session,user_id,at) VALUES(?,?,?)",
+          (str(d.get("session")), uid, now().strftime("%Y-%m-%d %H:%M:%S")))
+    note_event(uid, "attend", str(d.get("session")))
+    return True, "✅ حضورك اتسجل — يعطيك العافية."
+
+
+def attend_rows(session):
+    _ensure_attend()
+    rows = _all("SELECT user_id, at FROM px_attend WHERE session=? ORDER BY at",
+                (str(session),))
+    out = []
+    for r in rows:
+        st = db.get_student(int(r["user_id"])) or {}
+        out.append({"uid": int(r["user_id"]),
+                    "name": str(st.get("full_name") or "طالب"),
+                    "at": str(r.get("at") or "")[11:16]})
+    return out
+
+
+def attend_text():
+    d = attend_state()
+    lines = ["🙋 <b>حضور الحصة</b>", ""]
+    if not d or not d.get("open"):
+        lines.append("مفيش حضور شغال.")
+        lines.append("")
+        lines.append("ابدأه: <code>/attend 15</code>")
+        if d and d.get("session"):
+            rows = attend_rows(d.get("session"))
+            lines.append("")
+            lines.append("آخر حصة (%s): حضر <b>%d</b>." % (str(d.get("session"))[5:16], len(rows)))
+        return "\n".join(lines)
+    rows = attend_rows(d.get("session"))
+    total = len(roster_rows(limit=200))
+    lines.append("كود الحضور: <code>%s</code> · مفتوح لحد %s"
+                 % (str(d.get("code")), str(d.get("until"))[11:16]))
+    lines.append("حضر <b>%d</b> من <b>%d</b> طالب." % (len(rows), max(total, len(rows))))
+    lines.append("")
+    if rows:
+        lines.append("✅ حضروا: " + " · ".join(esc(r["name"]) for r in rows[:15]))
+    have = {r["uid"] for r in rows}
+    missing = [r["name"] for r in roster_rows(limit=200) if int(r["uid"]) not in have]
+    if missing:
+        lines.append("")
+        lines.append("⏳ لسه: " + " · ".join(esc(str(n)) for n in missing[:15]))
+    lines.append("")
+    lines.append("اقفل الحضور: <code>/attend end</code>")
+    return "\n".join(lines)
+
+
+def attend_close():
+    d = attend_state()
+    if not d or not d.get("open"):
+        return "مفيش حضور شغال."
+    rows = attend_rows(d.get("session"))
+    attend_save({"code": d.get("code"), "session": d.get("session"), "open": 0,
+                 "mins": d.get("mins"), "until": d.get("until")})
+    total = len(roster_rows(limit=200))
+    lines = ["🔒 <b>الحضور اتقفل</b> — %s" % str(d.get("session"))[5:16], ""]
+    lines.append("حضر <b>%d</b> من <b>%d</b>." % (len(rows), max(total, len(rows))))
+    if rows:
+        lines.append("✅ " + " · ".join(esc(r["name"]) for r in rows[:15]))
+    have = {r["uid"] for r in rows}
+    missing = [r["name"] for r in roster_rows(limit=200) if int(r["uid"]) not in have]
+    if missing:
+        lines.append("")
+        lines.append("❌ غابوا: " + " · ".join(esc(str(n)) for n in missing[:15]))
+    return "\n".join(lines)
+
+
+def attend_history(uid=None):
+    """سجل الحضور: للطالب نسبته، وللمشرف كل الطلاب."""
+    _ensure_attend()
+    sessions = [str(r["session"]) for r in _all(
+        "SELECT DISTINCT session FROM px_attend ORDER BY session DESC LIMIT 30")]
+    total = _scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0
+    if uid and not is_owner(uid):
+        mine = _scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (int(uid),)) or 0
+        lines = ["📋 <b>سجل حضورك</b>", ""]
+        if not total:
+            lines.append("لسه مفيش حصص مسجلة.")
+            return "\n".join(lines)
+        pct = int(round(100.0 * int(mine) / int(total)))
+        lines.append("حضرت <b>%d</b> من <b>%d</b> حصة (%d%%)." % (int(mine), int(total), pct))
+        if pct < 70:
+            lines.append("")
+            lines.append("⚠️ حضورك واطي — الحصة بتفرق في الدرجة.")
+        return "\n".join(lines)
+    lines = ["📋 <b>سجل الحضور</b>", ""]
+    if not total:
+        lines.append("لسه مفيش حصص مسجلة — ابدأ <code>/attend 15</code>.")
+        return "\n".join(lines)
+    lines.append("عدد الحصص المسجلة: <b>%d</b>" % int(total))
+    lines.append("")
+    per = {int(r["user_id"]): int(r["n"]) for r in _all(
+        "SELECT user_id, COUNT(*) n FROM px_attend GROUP BY user_id")}
+    rows = []
+    for s in roster_rows(limit=200):
+        rows.append({"name": s["name"], "n": per.get(int(s["uid"]), 0)})
+    rows.sort(key=lambda r: (-r["n"], r["name"]))
+    for r in rows[:12]:
+        pct = int(round(100.0 * r["n"] / int(total)))
+        lines.append("• <b>%s</b> — %d/%d (%d%%)" % (esc(str(r["name"])), r["n"], int(total), pct))
+    if sessions:
+        lines.append("")
+        lines.append("آخر حصة: %s" % sessions[0][5:16])
+    return "\n".join(lines)
+
+
 def mock_target_text(uid) -> str:
     uid = int(uid)
     goal = mock_target(uid)
@@ -9708,6 +9878,43 @@ async def cmd_srsremove(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
+async def cmd_attend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not is_owner(uid):
+        await update.message.reply_text(attend_text(), reply_markup=_home_kb())
+        return
+    if args and str(args[0]).strip().lower() in ("end", "stop", "اقفل"):
+        await update.message.reply_text(attend_close(), reply_markup=owner_kb())
+        return
+    if args:
+        ok, msg = attend_start(args[0])
+        await update.message.reply_text(msg + "\n\n" + attend_text(), reply_markup=owner_kb())
+        return
+    await update.message.reply_text(attend_text(), reply_markup=owner_kb())
+
+
+async def cmd_here(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب كود الحضور: <code>/here 1030</code>", reply_markup=_home_kb())
+        return
+    ok, msg = attend_mark(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_attendhistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_history(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -13153,6 +13360,9 @@ def command_handlers():
         CommandHandler("lessonnotedel", cmd_lessonnotedel),
         CommandHandler("notefind", cmd_notefind),
         CommandHandler("srsremove", cmd_srsremove),
+        CommandHandler("attend", cmd_attend),
+        CommandHandler("here", cmd_here),
+        CommandHandler("attendhistory", cmd_attendhistory),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -13488,7 +13698,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/attend (للمشرف) ابدأ حضور الحصة — /attend end تقفله\n"        "/here سجل حضورك بكود الحصة\n"        "/attendhistory سجل الحضور\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
