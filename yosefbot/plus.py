@@ -4026,6 +4026,58 @@ def state_fix_text(st=None):
     return "\n".join(lines)
 
 
+def import_reminders(blob, st=None):
+    """يضيف كذا تذكير مرة واحدة: 18:30 فقه, 20:00 جبر."""
+    st = load() if st is None else st
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب الوقت والمادة: <code>/remindersimport 18:30 فقه, 20:00 جبر</code>"
+    rows = st.setdefault("reminders", [])
+    have = {(str(r.get("at") or ""), str(r.get("t") or "")) for r in rows if isinstance(r, dict)}
+    added, bad = [], []
+    for p in parts:
+        bits = p.replace(":", " ").split()
+        if len(bits) < 3:
+            bad.append(p)
+            continue
+        try:
+            hh, mm = int(bits[0]), int(bits[1])
+        except (TypeError, ValueError):
+            bad.append(p)
+            continue
+        if not (0 <= hh <= 23 and 0 <= mm <= 59):
+            bad.append(p)
+            continue
+        at = "%02d:%02d" % (hh, mm)
+        topic = " ".join(bits[2:])[:40]
+        if (at, topic) in have:
+            continue
+        rows.append({"at": at, "t": topic, "on": True, "last": ""})
+        have.add((at, topic))
+        added.append("%s %s" % (at, topic))
+    if not added:
+        return False, "مفيش تذكير جديد يتضاف (الوقت صح والشكل: 18:30 مادة)."
+    save(st)
+    msg = "⏰ اتضاف <b>%d</b> تذكير: %s" % (len(added), _clip(" · ".join(added), 90))
+    if bad:
+        msg += chr(10) + "⚠️ اتخطى %d: %s" % (len(bad), _clip(", ".join(bad), 60))
+    return True, msg
+
+
+def clear_plan(confirm="", st=None):
+    """يفرّغ أيام الخطة كلها — خطوتين تأكيد."""
+    st = load() if st is None else st
+    plan = st.get("plan_assigned") or {}
+    if not plan:
+        return False, "الخطة فاضية أصلاً — مفيش أيام متحددة."
+    if str(confirm or "").strip().lower() not in ("yes", "تاكيد", "تأكيد", "confirm"):
+        return False, ("⚠️ ده هيفرّغ <b>%d</b> ملف من الخطة (الملفات نفسها مش هتتمسح). "
+                       "لو متأكد: <code>/planclear yes</code>" % len(plan))
+    st["plan_assigned"] = {}
+    save(st)
+    return True, "🧹 اتفرّغت الخطة — %d ملف بقوا من غير يوم." % len(plan)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5530,6 +5582,8 @@ HELP_GROUPS = [
         ("/examsimport", "حدد تواريخ كذا امتحان مرة واحدة"),
         ("/health", "فحص سريع لكل حاجة متسجلة"),
         ("/statefix", "نضّف المفاتيح القديمة"),
+        ("/remindersimport", "ضيف كذا تذكير مرة واحدة"),
+        ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10432,6 +10486,23 @@ def handle_command(text, sections=None):
     if cmd in ("/statefix", "/نضّف_الحالة"):
         return (state_fix_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindersimport", "/تذكيرات_بالجملة"):
+        if not args:
+            return ("اكتب الوقت والمادة: "
+                    "<code>/remindersimport 18:30 فقه, 20:00 جبر</code>", None, None)
+        ok, msg = import_reminders(" ".join(args), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + reminders_text(st), {"inline_keyboard": [[
+            {"text": "⏰ تذكيراتي", "callback_data": "home"}]]}, None
+    if cmd in ("/planclear", "/فرّغ_الخطة"):
+        ok, msg = clear_plan(args[0] if args else "", st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
