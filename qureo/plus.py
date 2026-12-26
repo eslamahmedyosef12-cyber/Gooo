@@ -1224,6 +1224,62 @@ def exam_day_text(uid, lv):
     return "\n".join(lines)
 
 
+# --------------------------------------------------- دوّر في ملاحظاتك
+def find_notes(uid, word, limit=12):
+    """يدوّر في ملاحظات الدروس وملاحظات الأخطاء."""
+    uid = int(uid)
+    q = str(word or "").strip().lower()
+    if not q:
+        return []
+    out = []
+    for r in lesson_note_rows(uid, limit=200):
+        if q in (r["note"] or "").lower() or q in (r["title"] or "").lower():
+            out.append({"kind": "درس", "lv": r["lv"], "ref": "م%d · %s" % (r["lv"], r["title"]),
+                        "text": r["note"]})
+    for r in mistake_note_rows(uid, limit=200):
+        if q in (r["note"] or "").lower():
+            out.append({"kind": "غلطة", "lv": r["lv"],
+                        "ref": "م%d س%d" % (r["lv"], r["qidx"]), "text": r["note"]})
+    return out[:int(limit)]
+
+
+def find_notes_text(uid, word):
+    q = str(word or "").strip()
+    lines = ["🔍 <b>دوّر في ملاحظاتك</b>", ""]
+    if not q:
+        lines.append("اكتب كلمة: <code>/notefind كسر</code>")
+        return "\n".join(lines)
+    rows = find_notes(uid, q)
+    if not rows:
+        lines.append("مفيش ملاحظة فيها «%s»." % esc(q[:40]))
+        lines.append("")
+        lines.append("ملاحظاتك: <code>/lessonnote</code> و <code>/mistakenote</code>")
+        return "\n".join(lines)
+    lines.append("لقيت <b>%d</b> ملاحظة فيها «%s»:" % (len(rows), esc(q[:40])))
+    lines.append("")
+    for r in rows:
+        lines.append("• <b>%s</b> (%s) — %s" % (esc(r["ref"]), r["kind"],
+                                                 esc(r["text"][:120])))
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- شيل بطاقة من المراجعة
+def remove_srs_card(uid, lv, qidx):
+    """يشيل سؤال من بطاقات المراجعة (لو اتحط غلط أو بقى سهل)."""
+    uid = int(uid)
+    try:
+        lv, qidx = int(str(lv).strip()), int(str(qidx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى ورقم السؤال: <code>/srsremove 3 5</code>"
+    row = _one("SELECT level, qidx FROM px_srs WHERE user_id=? AND level=? AND qidx=?",
+               (uid, lv, qidx))
+    if not row:
+        return False, "السؤال ده مش في بطاقاتك أصلاً."
+    _exec("DELETE FROM px_srs WHERE user_id=? AND level=? AND qidx=?", (uid, lv, qidx))
+    return True, "🗑 اتشالت البطاقة م%d س%d — فاضل <b>%d</b> بطاقة." % (
+        lv, qidx, len(_srs_have(uid)))
+
+
 def mock_target_text(uid) -> str:
     uid = int(uid)
     goal = mock_target(uid)
@@ -9632,6 +9688,26 @@ async def cmd_lessonnotedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+async def cmd_notefind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        find_notes_text(update.effective_user.id, " ".join(args)), reply_markup=_home_kb())
+
+
+async def cmd_srsremove(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم السؤال: <code>/srsremove 3 5</code>", reply_markup=_home_kb())
+        return
+    ok, msg = remove_srs_card(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -13075,6 +13151,8 @@ def command_handlers():
         CommandHandler("workload", cmd_workload),
         CommandHandler("examday", cmd_examday),
         CommandHandler("lessonnotedel", cmd_lessonnotedel),
+        CommandHandler("notefind", cmd_notefind),
+        CommandHandler("srsremove", cmd_srsremove),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -13410,7 +13488,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"

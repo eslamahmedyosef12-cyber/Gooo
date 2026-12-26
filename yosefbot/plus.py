@@ -3647,6 +3647,43 @@ def edit_grade(sid, index, spec, st=None):
         want, sec.get("t") or sid, old, score, total)
 
 
+def clear_target(sid, st=None):
+    """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    targets = st.get("targets") or {}
+    if sid not in targets:
+        return False, "مفيش هدف متحدد لـ %s." % (sec.get("n") or sid)
+    gone = targets.pop(sid)
+    st["targets"] = targets
+    save(st)
+    return True, "🗑 اتشال هدف %s (كان %d%%)." % (sec.get("n") or sid, int(float(gone or 0)))
+
+
+def hard_mark(ref, st=None):
+    """يعلّم ملف كصعب أو يشيل العلامة بالأمر — (حالة جديدة، نص)."""
+    st = load() if st is None else st
+    sid, title = _split_file_ref(ref)
+    if not sid or not title:
+        return None, "اكتب المادة والملف: <code>/hardmark fiqh::الوضوء</code>"
+    if not section(sid):
+        return None, "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title in t or t in title]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return None, "مفيش ملف اسمه «%s» في %s." % (title, (section(sid) or {}).get("n") or sid)
+    on = toggle_hard(sid, title, st)
+    if on:
+        return True, "🔥 «%s» اتعلّم صعب — هيرجعلك في المراجعة الأول." % _clip(title, 40)
+    return False, "✳️ اتشالت علامة الصعب من «%s»." % _clip(title, 40)
+
+
 def del_note_file(ref, st=None):
     """يمسح ملاحظة ملف (وبطاقة المراجعة بتاعتها) — للتصحيح مش للحذف العشوائي."""
     st = load() if st is None else st
@@ -5100,6 +5137,8 @@ HELP_GROUPS = [
         ("/resultfix", "صحح نتيجة امتحان مسجلة"),
         ("/notedel", "امسح ملاحظة ملف"),
         ("/examdel", "امسح تاريخ امتحان"),
+        ("/targetclear", "امسح هدف مادة"),
+        ("/hardmark", "علّم/شيل علامة الصعب بالأمر"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9881,6 +9920,24 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + exams_text(st), {"inline_keyboard": [[
             {"text": "📅 امتحاناتي", "callback_data": "home"}]]}, None
+    if cmd in ("/targetclear", "/امسح_هدف"):
+        if not args:
+            return ("اكتب المادة: <code>/targetclear fiqh</code>", None, None)
+        ok, msg = clear_target(args[0], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + targets_text(st), {"inline_keyboard": [[
+            {"text": "🎯 أهدافي", "callback_data": "home"}]]}, None
+    if cmd in ("/hardmark", "/علّم_صعب"):
+        if not args:
+            return ("اكتب المادة والملف: <code>/hardmark fiqh::الوضوء</code>", None, None)
+        state, msg = hard_mark(" ".join(args), st=st)
+        st = load()
+        if state is None:
+            return msg, None, None
+        text, kb = hard_text(st)
+        return msg + chr(10) + chr(10) + text, kb, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
