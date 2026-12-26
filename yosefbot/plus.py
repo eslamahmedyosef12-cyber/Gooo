@@ -4704,6 +4704,7 @@ HELP_GROUPS = [
         ("/planload", "خطة النهارده محتاجة كام دقيقة"),
         ("/variety", "بتنوّع موادك ولا مادة واحدة"),
         ("/moodday", "طاقتك حسب يوم الأسبوع"),
+        ("/sleepday", "نومك حسب يوم الأسبوع"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -4761,7 +4762,7 @@ HELP_GROUPS = [
         ("/hardmix", "الصعب لكل مادة: خلصت كام وفاضل كام"),
         ("/topics", "ثقتك في كل موضوع"),
         ("/mb", "بنك غلطاتك واصلاحها"),
-        ("/mbwin", "غلطاتك زادت ولا اتصححت"),
+        ("/mbwin", "غلطاتك زادت ولا اتصححت"), ("/mbnote", "اكتب ملاحظة على غلطة"),
         ("/hardnotes", "صعب من غير ملاحظة"),
         ("/misshard", "صعب وغلطت فيه"),
     ]),
@@ -9123,6 +9124,21 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + sleep_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/sleepday", "/نومي_حسب_اليوم"):
+        return (sleep_day_text(st), {"inline_keyboard": [[
+            {"text": "😴 سجل نومك", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbnote", "/ملاحظة_على_غلطة"):
+        if len(args) < 2:
+            return ("اكتب رقم الغلطة والملاحظة: <code>/mbnote 1 راجع قاعدة كذا</code>",
+                    {"inline_keyboard": [[{"text": "🧾 بنك الغلطات",
+                                           "callback_data": "home"}]]}, None)
+        ok, msg = add_bank_note(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
     if cmd in ("/moodday", "/طاقتي_حسب_اليوم"):
         return (mood_day_text(st), {"inline_keyboard": [[
             {"text": "🔋 سجل طاقتك", "callback_data": "home"},
@@ -9920,6 +9936,7 @@ def mistake_bank_rows(st=None, open_only=True):
         sid = str(it.get("sid") or "")
         rows.append({"n": n, "sid": sid, "name": (section(sid) or {}).get("n") or sid,
                      "what": str(it.get("what") or ""), "d": str(it.get("d") or ""),
+                     "note": str(it.get("note") or ""),
                      "fixed": str(it.get("fixed") or "")})
     return rows
 
@@ -9967,6 +9984,8 @@ def mistake_bank_text(st=None):
     for r in rows[:8]:
         lines.append("%d. %s — %s (%s)" % (r["n"], _clip(r["what"], 46), r["name"],
                                            r["d"][5:] or "—"))
+        if r.get("note"):
+            lines.append("   <i>%s</i>" % _clip(r["note"], 60))
     lines.append("")
     lines.append("صلحت واحدة؟ <code>/mbfix %d</code>" % rows[0]["n"])
     if len(rows) > 8:
@@ -11750,3 +11769,85 @@ def notes_top_text(st=None):
         lines.append("⚠️ مواد ملاحظاتها ما اتراجعتش: %s"
                      % "، ".join(_esc(r["name"]) for r in idle[:3]))
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك حسب يوم الأسبوع
+def sleep_day(st=None, days=42):
+    """متوسط ساعات نومك في كل يوم من أيام الأسبوع (السبت أول)."""
+    st = load() if st is None else st
+    sleep = st.get("sleep") or {}
+    td = now_local().date()
+    start = (td - dt.timedelta(days=max(7, int(days)) - 1)).isoformat()
+    per = {}
+    for day, hv in sleep.items():
+        d = str(day)[:10]
+        if d < start:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+            v = float(hv)
+        except (TypeError, ValueError):
+            continue
+        idx = (dd.weekday() + 2) % 7
+        b = per.setdefault(idx, {"n": 0, "sum": 0.0})
+        b["n"] += 1
+        b["sum"] += v
+    out = []
+    for idx in range(7):
+        b = per.get(idx)
+        out.append({"i": idx, "name": DAY_NAMES[idx],
+                    "n": b["n"] if b else 0,
+                    "avg": (b["sum"] / b["n"]) if b else 0.0})
+    return out
+
+
+def sleep_day_text(st=None):
+    st = load() if st is None else st
+    rows = sleep_day(st)
+    lines = ["😴 <b>نومك حسب يوم الأسبوع</b>", ""]
+    if not any(r["n"] for r in rows):
+        lines.append("مفيش نوم مسجل لسه.")
+        lines.append("")
+        lines.append("سجّل كل يوم: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("• %s — مفيش تسجيل" % r["name"])
+            continue
+        lines.append("• %s — %s <b>%0.1f</b> ساعة (%d ليلة)"
+                     % (r["name"], "█" * max(1, int(round(r["avg"]))), r["avg"], r["n"]))
+    have = [r for r in rows if r["n"]]
+    if len(have) >= 2:
+        best = max(have, key=lambda r: (r["avg"], r["n"]))
+        worst = min(have, key=lambda r: (r["avg"], -r["n"]))
+        lines.append("")
+        lines.append("🏆 أكتر يوم بتنام فيه: <b>%s</b> (%0.1f ساعة)"
+                     % (best["name"], best["avg"]))
+        if worst["i"] != best["i"]:
+            lines.append("⚠️ أقل يوم: <b>%s</b> (%0.1f) — حاول تنام بدري فيه."
+                         % (worst["name"], worst["avg"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملاحظة على غلطة في البنك
+def add_bank_note(index, body, st=None):
+    """يحط ملاحظة على غلطة مفتوحة في بنك الغلطات."""
+    st = st or load()
+    body = str(body or "").strip()
+    if not body:
+        return False, "اكتب نص الملاحظة بعد الرقم."
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الغلطة من القائمة: <code>/mbnote 1 ملاحظتك</code>"
+    rows = mistake_bank_rows(st)
+    if want < 1 or want > len(rows):
+        return False, "مفيش غلطة بالرقم ده — عندك %d غلطة مفتوحة." % len(rows)
+    target = rows[want - 1]
+    for it in (st.get("mistake_bank") or []):
+        if (not it.get("fixed") and str(it.get("sid") or "") == target["sid"]
+                and str(it.get("what") or "") == target["what"]):
+            it["note"] = body[:200]
+            save(st)
+            return True, "📝 اتكتبت ملاحظة على «%s»." % _clip(target["what"], 40)
+    return False, "مش لاقي الغلطة دي — جرّب تحدّث القائمة."

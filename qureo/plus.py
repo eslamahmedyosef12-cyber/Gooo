@@ -8748,6 +8748,29 @@ async def cmd_myplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         my_place_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+async def cmd_tip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        tip_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_mockgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = set_mock_goal(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + mock_goal_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(mock_goal_text(uid), reply_markup=_home_kb())
+
+
 async def cmd_classconfused(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -12151,6 +12174,8 @@ def command_handlers():
         CommandHandler("journey", cmd_journey),
         CommandHandler("classconfused", cmd_classconfused),
         CommandHandler("studentdrill", cmd_studentdrill),
+        CommandHandler("tip", cmd_tip),
+        CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -12486,7 +12511,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/duels تحدياتك المفتوحة\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
         "/levels فهرس المستويات وتقدمك\n"
@@ -14528,4 +14553,124 @@ def student_drill_text(uid):
     w = d["rows"][0]
     lines.append("💡 ابدأ معاه بـ<b>مستوى %d</b> (%d%%)." % (w["level"], w["pct"]))
     lines.append("كارت الطالب كامل: <code>/student %d</code>" % uid)
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- خطوتك الجاية دلوقتي
+def next_tip(uid):
+    """أهم خطوة واحدة دلوقتي — من غير تخمين: أعلى إشارة في بياناتك."""
+    uid = int(uid)
+    tips = []
+    try:
+        if srs_count(uid):
+            tips.append({"k": "cards", "score": 70,
+                         "text": "عندك <b>%d</b> بطاقة مستحقة — ٥ دقايق مراجعة: "
+                                 "<code>/cards</code>" % srs_count(uid)})
+    except Exception:  # noqa: BLE001
+        pass
+    op = open_mistakes(uid)
+    if op:
+        tips.append({"k": "mistakes", "score": 60,
+                     "text": "عندك <b>%d</b> خطأ مفتوح — ابدأ بواحد: <code>/mistakes</code>"
+                             % op})
+    g = streak_guard(uid)
+    if g["streak"] > 0 and not g["safe"] and not g["broken"]:
+        tips.append({"k": "streak", "score": 90,
+                     "text": "سلسلتك (%d يوم) هتقع لو ما ذاكرتش النهارده — "
+                             "<code>/daily</code> ٥ أسئلة وخلاص." % g["streak"]})
+    dl = days_left(uid)
+    if dl is not None and 0 <= dl <= 7:
+        tips.append({"k": "exam", "score": 85,
+                     "text": "فاضل <b>%d</b> يوم على الامتحان — شوف خطة المراجعة: "
+                             "<code>/examplan</code>" % dl})
+    lv = srs_lapse_levels(uid)
+    if lv and lv[0]["lapses"] >= 3:
+        tips.append({"k": "lapses", "score": 50,
+                     "text": "بطاقات مستوى <b>%d</b> بتنساها كتير — راجع شرحه: "
+                             "<code>/drill</code>" % lv[0]["level"]})
+    if not tips:
+        tips.append({"k": "start", "score": 10,
+                     "text": "ابدأ أخف حاجة: <code>/daily</code> — ٥ أسئلة ونقاط."})
+    tips.sort(key=lambda t: -t["score"])
+    return tips[0]
+
+
+def tip_text(uid):
+    t = next_tip(uid)
+    lines = ["🧭 <b>خطوتك الجاية</b>", ""]
+    lines.append(t["text"])
+    lines.append("")
+    lines.append("كل حاجة تانية: <code>/next</code> · <code>/mystats</code>")
+    return "\n".join(lines)
+
+
+# --------------------------------------------------- هدف المحاكاة الأسبوعي
+MOCK_GOAL_KEY = "mock_goal"
+
+
+def mock_goal(uid) -> int:
+    try:
+        return max(0, int(meta_get("%s:%d" % (MOCK_GOAL_KEY, int(uid)), "0") or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_mock_goal(uid, value):
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: <code>/mockgoal 3</code>"
+    if n < 0 or n > 21:
+        return False, "الهدف لازم يكون بين ٠ و٢١ محاكاة في الأسبوع."
+    meta_set("%s:%d" % (MOCK_GOAL_KEY, int(uid)), str(n))
+    if n == 0:
+        return True, "اتلغى هدف المحاكاة."
+    return True, "🎯 هدفك: <b>%d</b> محاكاة في الأسبوع." % n
+
+
+def week_start_local():
+    """أول الأسبوع (السبت) — نفس تقسيم week_days_left."""
+    day = today()
+    return day - dt.timedelta(days=(day.weekday() + 2) % 7)
+
+
+def mock_week(uid):
+    """كام محاكاة كاملة عملتها الأسبوع ده (من السبت)."""
+    uid = int(uid)
+    start = week_start_local()
+    d0, _d1 = day_bounds(start)
+    row = _one("SELECT COUNT(*) n FROM px_mock WHERE user_id=? AND state='done' AND started>=?",
+               (uid, d0)) or {}
+    return int(row.get("n") or 0)
+
+
+def mock_goal_state(uid):
+    uid = int(uid)
+    goal = mock_goal(uid)
+    done = mock_week(uid)
+    days = week_days_left()
+    return {"goal": goal, "done": done, "pct": min(100, int(round(100.0 * done / goal)))
+            if goal else 0, "left": max(0, goal - done), "days": days}
+
+
+def mock_goal_text(uid):
+    d = mock_goal_state(uid)
+    lines = ["🧪 <b>هدف المحاكاة الأسبوعي</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف متظبط.")
+        lines.append("")
+        lines.append("حدده: <code>/mockgoal 3</code> — ٣ محاكاة في الأسبوع.")
+        if d["done"]:
+            lines.append("عملت <b>%d</b> محاكاة الأسبوع ده." % d["done"])
+        return "\n".join(lines)
+    lines.append("عملت: <b>%d</b> من <b>%d</b> محاكاة الأسبوع ده" % (d["done"], d["goal"]))
+    lines.append(bar(d["pct"]))
+    lines.append("")
+    if d["done"] >= d["goal"]:
+        lines.append("🎉 خلّصت هدفك — زوّده: <code>/mockgoal %d</code>" % (d["goal"] + 1))
+    else:
+        per = -(-d["left"] // max(1, d["days"]))
+        lines.append("فاضل <b>%d</b> محاكاة في <b>%d</b> يوم — يعني %d في اليوم."
+                     % (d["left"], d["days"], per))
+        lines.append("ابدأ واحدة: <code>/mock</code> · أو على أضعف مستوياتك: <code>/weakmock</code>")
     return "\n".join(lines)
