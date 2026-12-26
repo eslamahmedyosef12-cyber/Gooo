@@ -3647,6 +3647,91 @@ def edit_grade(sid, index, spec, st=None):
         want, sec.get("t") or sid, old, score, total)
 
 
+def plan_on(day, st=None):
+    """ملفات الخطة في يوم معيّن مع الوقت المتوقع."""
+    st = load() if st is None else st
+    raw = str(day or "").strip().lower()
+    base = now_local().date()
+    if raw in ("", "today", "النهارده", "نهارده"):
+        want = base
+    elif raw in ("tomorrow", "بكرة", "بكره"):
+        want = base + dt.timedelta(days=1)
+    else:
+        try:
+            want = dt.date.fromisoformat(raw.replace("/", "-"))
+        except ValueError:
+            return None
+    rows = []
+    for k, day_s in (st.get("plan_assigned") or {}).items():
+        if str(day_s or "")[:10] != want.isoformat():
+            continue
+        sid, _sep, title = k.partition("::")
+        rec = st["items"].get(k) or {}
+        rows.append({"sid": sid, "title": title or k, "done": bool(rec.get("done")),
+                     "name": (section(sid) or {}).get("n") or sid})
+    rows.sort(key=lambda r: (r["done"], r["sid"], r["title"]))
+    mins = 0
+    for r in rows:
+        if not r["done"]:
+            mins += _avg_minutes_for(r["sid"], st)
+    return {"day": want, "rows": rows, "minutes": mins,
+            "left": len([r for r in rows if not r["done"]])}
+
+
+def plan_on_text(day, st=None):
+    st = load() if st is None else st
+    d = plan_on(day, st)
+    if d is None:
+        return "اكتب اليوم كده: <code>/planon 2026-12-28</code> أو <code>/planon بكرة</code>"
+    lines = ["📅 <b>خطة %s</b>" % d["day"].isoformat(), ""]
+    if not d["rows"]:
+        lines.append("مفيش حاجة متخططة اليوم ده.")
+        lines.append("")
+        lines.append("وزّع ملفات مادة: <code>/planspread fiqh 7</code>")
+        return "\n".join(lines)
+    for r in d["rows"]:
+        lines.append("%s <b>%s</b> — %s" % ("✅" if r["done"] else "⬜",
+                                            _esc(_clip(r["title"], 40)), _esc(r["name"])))
+    lines.append("")
+    if d["left"]:
+        lines.append("فاضل <b>%d</b> ملف · حوالي <b>%d</b> دقيقة." % (d["left"], d["minutes"]))
+        lines.append("ابدأ بيهم: <code>/startnow</code>")
+    else:
+        lines.append("كل اللي في اليوم ده خلص ✅")
+    return "\n".join(lines)
+
+
+def fix_exam_result(sid, index, spec, st=None):
+    """يصلّح نتيجة امتحان مسجلة بالرقم من غير ما يمسحها."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("exam_results") or {}).get(sid) or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم النتيجة: <code>/resultfix %s 1 18/20</code>" % sid
+    if want < 1 or want > len(rows):
+        return False, "مفيش نتيجة رقم %d في %s (عندك %d)." % (
+            want, sec.get("n") or sid, len(rows))
+    raw = str(spec or "").strip().replace(" ", "")
+    m = GRADE_RE.match(raw)
+    if not m:
+        return False, "اكتب الدرجة كده: <code>/resultfix %s %d 18/20</code>" % (sid, want)
+    sc, mx = float(m.group(1)), float(m.group(2))
+    if mx <= 0 or sc < 0 or sc > mx:
+        return False, "الدرجة لازم تكون بين ٠ والمجموع."
+    rec = rows[want - 1]
+    old = "%g/%g" % (float(rec.get("s") or 0), float(rec.get("m") or 1))
+    rec["s"], rec["m"] = sc, mx
+    st.setdefault("exam_results", {})[sid] = rows
+    save(st)
+    return True, "✏️ نتيجة %d في %s: %s → <b>%g/%g</b>" % (
+        want, sec.get("n") or sid, old, sc, mx)
+
+
 def plan_left_text(st=None):
     st = st or load()
     rows = plan_left(st)
@@ -4969,6 +5054,8 @@ HELP_GROUPS = [
         ("/gradeset", "صحح درجة مسجلة"),
         ("/resultdel", "امسح نتيجة امتحان غلط"),
         ("/planspread", "وزّع ملفات مادة على الأيام الجاية"),
+        ("/planon", "خطة يوم معيّن"),
+        ("/resultfix", "صحح نتيجة امتحان مسجلة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -9718,6 +9805,20 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + plan_left_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"}]]}, None
+    if cmd in ("/planon", "/خطة_يوم"):
+        return (plan_on_text(args[0] if args else "", st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/resultfix", "/صحح_نتيجة"):
+        if len(args) < 3:
+            return ("اكتب المادة ورقم النتيجة والدرجة الصح: "
+                    "<code>/resultfix fiqh 1 18/20</code>", None, None)
+        ok, msg = fix_exam_result(args[0], args[1], args[2], st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + exam_result_text(args[0], st=st), {
+            "inline_keyboard": [[{"text": "📝 نتايحي", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
