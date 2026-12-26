@@ -6185,6 +6185,7 @@ HELP_GROUPS = [
         ("/focusgap", "آخر جلسة تركيز"),
         ("/sessionsdaily", "تركيزك يوم بيوم"),
         ("/focustrend", "تركيزك أسبوع بأسبوع"),
+        ("/momentum", "زخمك آخر ٣ أيام"), ("/moodwork", "طاقتك مقابل شغلك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11532,6 +11533,20 @@ def handle_command(text, sections=None):
             rem = set_reminder(at=a)
             return "التذكير اليومي بقى الساعة %s." % rem["time"], None, None
         return "استخدم: /remind on | off | 21:30", None, None
+    if cmd in ("/momentum", "/زخمي"):
+        days = 3
+        if args:
+            try:
+                days = int(args[0])
+            except ValueError:
+                days = 3
+        return (momentum_text(st, days), {"inline_keyboard": [[
+            {"text": "🏆 أرقامي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodwork", "/طاقتي_وشغلي"):
+        return (mood_work_text(st), {"inline_keyboard": [[
+            {"text": "🔋 طاقتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -13841,4 +13856,169 @@ def start_now_text(st=None):
         lines.append("طاقتك عالية — ٤٥ دقيقة: <code>/focus</code>")
     else:
         lines.append("٢٥ دقيقة: <code>/focus</code> — وبعدها قولّي خلّصت.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- زخم الأيام (دورة ١١٤)
+def momentum_window(st=None, days=3):
+    """(آخر N يوم، الـN اللي قبلهم، N) — دقايق/جلسات/ملفات/غلطات."""
+    st = st or load()
+    try:
+        days = int(days)
+    except (TypeError, ValueError):
+        days = 3
+    days = max(1, min(14, days))
+    today_d = dt.date.fromisoformat(today())
+    cur = {"min": 0, "sessions": 0, "files": 0, "misses": 0}
+    prev = {"min": 0, "sessions": 0, "files": 0, "misses": 0}
+    start_cur = (today_d - dt.timedelta(days=days - 1)).isoformat()
+    start_prev = (today_d - dt.timedelta(days=2 * days - 1)).isoformat()
+
+    def bucket(day):
+        day = str(day or "")[:10]
+        if len(day) != 10:
+            return None
+        if day >= start_cur:
+            return cur
+        if day >= start_prev:
+            return prev
+        return None
+
+    for d, m in (st.get("minutes_by_day") or {}).items():
+        b = bucket(d)
+        if b is None:
+            continue
+        try:
+            b["min"] += int(m or 0)
+        except (TypeError, ValueError):
+            pass
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        b = bucket(r.get("ts"))
+        if b is not None:
+            b["sessions"] += 1
+    for v in (st.get("items") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        b = bucket(v.get("done"))
+        if b is not None:
+            b["files"] += 1
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        b = bucket(r.get("d"))
+        if b is not None:
+            b["misses"] += 1
+    return cur, prev, days
+
+
+def momentum_text(st=None, days=3):
+    st = load() if st is None else st
+    cur, prev, days = momentum_window(st, days)
+    lines = ["🚀 <b>زخمك</b> — آخر %d يوم مقابل الـ%d اللي قبلهم" % (days, days), ""]
+    rows = [("دقايق تركيز", "min", "دقيقة"), ("جلسات", "sessions", "جلسة"),
+            ("ملفات خلصتها", "files", "ملف")]
+    up = 0
+    for label, key, unit in rows:
+        a, b = cur[key], prev[key]
+        mark = "🟢" if a > b else ("🔴" if a < b else "⚪")
+        diff = a - b
+        tail = (" (+%d)" % diff) if diff > 0 else ((" (%d)" % diff) if diff < 0 else "")
+        lines.append("%s %s: <b>%d</b> %s · قبلها <b>%d</b>%s"
+                     % (mark, label, a, unit, b, tail))
+        if a > b:
+            up += 1
+    if cur["misses"] or prev["misses"]:
+        lines.append("")
+        lines.append("غلطات مسجلة: <b>%d</b> · قبلها <b>%d</b>"
+                     % (cur["misses"], prev["misses"]))
+    lines.append("")
+    if not any(cur.values()) and not any(prev.values()):
+        lines.append("مفيش نشاط في الفترتين — ابدأ بجلسة ٢٥ دقيقة: <code>/focus 25</code>")
+    elif up >= 2:
+        lines.append("🔼 الزخم طالع في %d من ٣ — كمّل بنفس الإيقاع." % up)
+    elif up == 1:
+        lines.append("➡️ الزخم ثابت تقريبًا — زوّد جلسة واحدة النهارده.")
+    else:
+        lines.append("🔽 الزخم نازل — أصغر خطوة: <code>/startnow</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- طاقتي مقابل شغلي (دورة ١١٤)
+def mood_work_rows(st=None, days=60):
+    """متوسط الدقايق والملفات لكل مستوى طاقة — [(مستوى، أيام، دقايق، ملفات)]."""
+    st = st or load()
+    try:
+        days = max(7, min(180, int(days)))
+    except (TypeError, ValueError):
+        days = 60
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    files = {}
+    for v in (st.get("items") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        d = str(v.get("done") or "")[:10]
+        if d:
+            files[d] = files.get(d, 0) + 1
+    mins = {}
+    for d, m in (st.get("minutes_by_day") or {}).items():
+        try:
+            mins[str(d)[:10]] = int(m or 0)
+        except (TypeError, ValueError):
+            pass
+    buckets = {}
+    for d, val in (st.get("mood") or {}).items():
+        day = str(d)[:10]
+        if len(day) != 10 or day < start:
+            continue
+        try:
+            lvl = int(val)
+        except (TypeError, ValueError):
+            continue
+        if not (1 <= lvl <= 5):
+            continue
+        b = buckets.setdefault(lvl, {"days": 0, "min": 0, "files": 0})
+        b["days"] += 1
+        b["min"] += mins.get(day, 0)
+        b["files"] += files.get(day, 0)
+    out = []
+    for lvl in sorted(buckets):
+        b = buckets[lvl]
+        out.append((lvl, b["days"],
+                    int(round(b["min"] / float(b["days"]))),
+                    round(b["files"] / float(b["days"]), 1)))
+    return out
+
+
+MOOD_WORK_NAMES = {1: "١ — تعبان", 2: "٢ — واطي", 3: "٣ — عادي",
+                   4: "٤ — كويس", 5: "٥ — نشيط"}
+
+
+def mood_work_text(st=None, days=60):
+    st = load() if st is None else st
+    rows = mood_work_rows(st, days)
+    lines = ["🔋 <b>طاقتك مقابل شغلك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("لسه مسجلتش طاقتك كل يوم.")
+        lines.append("سجلها: <code>/mood 4</code> — وبعدها شوف الفرق.")
+        return "\n".join(lines)
+    lines.append("متوسط اليوم لكل مستوى طاقة:")
+    lines.append("")
+    for lvl, n, avg_min, avg_files in rows:
+        lines.append("• <b>%s</b> — %d يوم · %d دقيقة/يوم · %g ملف/يوم"
+                     % (MOOD_WORK_NAMES.get(lvl, str(lvl)), n, avg_min, avg_files))
+    lines.append("")
+    best = max(rows, key=lambda r: (r[2], r[3]))
+    worst = min(rows, key=lambda r: (r[2], r[3]))
+    if best[0] != worst[0] and (best[2] - worst[2]) >= 10:
+        lines.append("أحسن شغل في أيام «%s» (%d دقيقة) وأقل في «%s» (%d دقيقة)."
+                     % (MOOD_WORK_NAMES.get(best[0], best[0]), best[2],
+                        MOOD_WORK_NAMES.get(worst[0], worst[0]), worst[2]))
+        lines.append("في الأيام الواطية قلّل الهدف: <code>/moodplan</code>")
+    else:
+        lines.append("إنتاجك مش متأثر كتير بطاقتك — عاش.")
+    if len(rows) < 2:
+        lines.append("")
+        lines.append("سجل طاقتك كام يوم كمان عشان المقارنة تبقى أوضح: <code>/mood 3</code>")
     return "\n".join(lines)
