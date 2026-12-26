@@ -4323,6 +4323,98 @@ def mb_from_miss(index, days=60, st=None):
     return True, "📝 «%s» بقت في بنك الغلطات — اقفلها من <code>/mb</code>." % _clip(what, 40)
 
 
+def focus_next(minutes=25, st=None):
+    """يبدأ جلسة تركيز على الملف اللي /startnow بيقترحه."""
+    st = load() if st is None else st
+    try:
+        mins = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        return False, "المدة لازم تكون رقم: <code>/focusnext 25</code>"
+    if mins < 5 or mins > 120:
+        return False, "المدة من ٥ لـ ١٢٠ دقيقة."
+    if st.get("focus"):
+        left = int(st["focus"].get("ends") or 0) - int(time.time())
+        if left > 0:
+            return False, "فيه جلسة شغالة فاضلها <b>%d</b> دقيقة." % max(0, left // 60)
+    pick = start_now(st)
+    if not pick.get("chosen"):
+        return False, "مفيش ملفات في خطتك — ضيف ملف الأول: <code>/add fiqh درس</code>"
+    sid, title = pick["chosen"]
+    st["focus"] = {
+        "started": int(time.time()),
+        "ends": int(time.time()) + mins * 60,
+        "minutes": mins,
+        "sid": sid or "",
+        "title": (title or "")[:120],
+    }
+    save(st)
+    return True, ("⏱ بدأت <b>%d</b> دقيقة على: <b>%s</b> — %s\n<i>%s</i>"
+                  % (mins, _clip(str(title), 40), _esc(str(pick.get("name") or "")),
+                     pick.get("reason") or ""))
+
+
+def exam_minutes(st=None):
+    """لكل امتحان قريب: فاضل كام ملف، وكم دقيقة في اليوم محتاجة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for sid, day in (st.get("exams") or {}).items():
+        sec = section(sid)
+        if not sec:
+            continue
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        days = (d - t).days
+        if days < 0:
+            continue
+        left = 0
+        for it in (section_full(sid) or {}).get("items") or []:
+            title = str(it.get("t") or "")
+            if not title:
+                continue
+            if (st["items"].get(key(sid, title)) or {}).get("done"):
+                continue
+            left += 1
+        per = _avg_minutes_for(sid, st)
+        total_min = left * per
+        per_day = -(-total_min // max(1, days + 1))
+        out.append({"sid": sid, "name": sec.get("n") or sid, "days": days,
+                    "left": left, "per": per, "total": total_min, "per_day": per_day})
+    out.sort(key=lambda r: (r["days"], -r["left"]))
+    return out
+
+
+def exam_minutes_text(st=None):
+    st = load() if st is None else st
+    rows = exam_minutes(st)
+    lines = ["⏳ <b>دقايق الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "فاضل %d يوم" % r["days"])
+        lines.append("• <b>%s</b> — %s · فاضل <b>%d</b> ملف"
+                     % (_esc(str(r["name"])), when, r["left"]))
+        if r["left"]:
+            lines.append("   محتاج <b>%d</b> دقيقة في اليوم (≈%d دقيقة للملف)."
+                         % (r["per_day"], r["per"]))
+    lines.append("")
+    first = rows[0]
+    if first["left"] and first["days"] <= 3 and first["per_day"] > 90:
+        lines.append("⚠️ الوقت ضيق على %s — ابدأ حالاً: <code>/focusnext 45</code>"
+                     % _esc(str(first["name"])))
+    elif first["left"]:
+        lines.append("💡 ابدأ بـ<code>/focusnext</code> على %s." % _esc(str(first["name"])))
+    else:
+        lines.append("✅ مفيش ملفات فاضلة قبل الامتحان — راجع بس.")
+    return "\n".join(lines)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5835,6 +5927,8 @@ HELP_GROUPS = [
         ("/hardauto", "علّم الملفات اللي بتغلط فيها صعب"),
         ("/logminutes", "سجّل دقايق مذاكرة يدوي"),
         ("/mbfrommiss", "حوّل غلطة من السجل لبنك الغلطات"),
+        ("/focusnext", "ابدأ جلسة على الملف الجاي"),
+        ("/examminutes", "دقايق محتاجة في اليوم لكل امتحان"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10802,6 +10896,17 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
             {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
+    if cmd in ("/focusnext", "/جلسة_على_الجاي"):
+        ok, msg = focus_next(args[0] if args else 25, st=st)
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + focus_text(), {"inline_keyboard": [[
+            {"text": "✅ خلصت", "callback_data": "p:focus:done"},
+            {"text": "⏱ حالة الجلسة", "callback_data": "p:focus"}]]}, None
+    if cmd in ("/examminutes", "/دقايق_الامتحان"):
+        return (exam_minutes_text(st), {"inline_keyboard": [[
+            {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
