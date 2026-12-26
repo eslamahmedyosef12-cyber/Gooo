@@ -4252,6 +4252,77 @@ def hard_from_misses(days=60, confirm="", st=None):
     return True, "🔥 اتعلّم <b>%d</b> ملف صعب من غلطاتك." % len(fresh)
 
 
+def log_minutes(mins, ref="", st=None):
+    """يسجل دقايق مذاكرة اتعملت بره البوت (بدون مؤقت)."""
+    st = st or load()
+    try:
+        n = int(str(mins).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: <code>/logminutes 30 fiqh</code>"
+    if n < 1 or n > 600:
+        return False, "الدقايق من ١ لـ ٦٠٠."
+    ref = str(ref or "").strip()
+    item_key = ""
+    if ref:
+        sid, title = _split_file_ref(ref)
+        if not sid:
+            sid = ref
+        if not section(sid):
+            return False, "المادة «%s» مش موجودة." % ref
+        if title:
+            titles = file_titles(sid)
+            if title not in titles:
+                near = [t for t in titles if title in t or t in title]
+                if len(near) == 1:
+                    title = near[0]
+                else:
+                    return False, "مفيش ملف اسمه «%s» في %s." % (
+                        title, (section(sid) or {}).get("n") or sid)
+            item_key = key(sid, title)
+        else:
+            item_key = key(sid, (file_titles(sid) or [""])[0]) if file_titles(sid) else ""
+    day = today()
+    st["minutes"] = int(st.get("minutes") or 0) + n
+    by_day = st.setdefault("minutes_by_day", {})
+    by_day[day] = int(by_day.get(day) or 0) + n
+    log = st.setdefault("sessions_log", [])
+    log.append({"ts": now_local().strftime("%Y-%m-%d %H:%M:%S"), "min": n, "item": item_key})
+    if len(log) > SESSION_MAX:
+        st["sessions_log"] = log[-SESSION_MAX:]
+    touch(st)
+    save(st)
+    total_today = int((st.get("minutes_by_day") or {}).get(day) or 0)
+    return True, ("⏱ اتسجلت <b>%d</b> دقيقة.%s\nالنهارده: <b>%d</b> دقيقة."
+                  % (n, (" (" + _clip(item_key.split("::")[-1], 30) + ")") if item_key else "",
+                     total_today))
+
+
+def mb_from_miss(index, days=60, st=None):
+    """يحوّل غلطة من سجل الغلطات لبنك الغلطات (بالرقم من /miss)."""
+    st = load() if st is None else st
+    rows = miss_rows(None, days, st)
+    if not rows:
+        return False, "مفيش غلطات مسجلة في آخر %d يوم." % int(days)
+    try:
+        want = int(str(index).strip().lstrip("#"))
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الغلطة من <code>/miss</code>: <code>/mbfrommiss 1</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش غلطة رقم %d (عندك %d)." % (want, len(rows))
+    r = rows[want - 1]
+    sid = str(r.get("sid") or "")
+    what = str(r.get("f") or "").strip() or str(r.get("why") or "").strip()
+    if not section(sid):
+        return False, "المادة بتاعة الغلطة مش موجودة دلوقتي."
+    if not what:
+        return False, "الغلطة دي مش متسجل معاها الملف — سجّلها من الأول."
+    ok, msg = add_mistake_item(sid, what, str(r.get("why") or ""), st=st)
+    if not ok:
+        return False, msg
+    save(st)
+    return True, "📝 «%s» بقت في بنك الغلطات — اقفلها من <code>/mb</code>." % _clip(what, 40)
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5762,6 +5833,8 @@ HELP_GROUPS = [
         ("/pause", "وقف التذكيرات كام يوم"),
         ("/planauto", "وزّع كل ملفاتك على الأيام تلقائي"),
         ("/hardauto", "علّم الملفات اللي بتغلط فيها صعب"),
+        ("/logminutes", "سجّل دقايق مذاكرة يدوي"),
+        ("/mbfrommiss", "حوّل غلطة من السجل لبنك الغلطات"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10709,6 +10782,26 @@ def handle_command(text, sections=None):
             return msg, None, None
         text, kb = hard_text(st)
         return msg + chr(10) + chr(10) + text, kb, None
+    if cmd in ("/logminutes", "/سجل_دقايق"):
+        if not args:
+            return ("اكتب الدقايق: <code>/logminutes 30</code> أو "
+                    "<code>/logminutes 30 fiqh::الوضوء</code>", None, None)
+        ok, msg = log_minutes(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + focus_log_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:focus"}]]}, None
+    if cmd in ("/mbfrommiss", "/غلطة_من_السجل"):
+        if not args:
+            return ("اكتب رقم الغلطة من <code>/miss</code>: <code>/mbfrommiss 1</code>",
+                    None, None)
+        ok, msg = mb_from_miss(args[0], 60, st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
