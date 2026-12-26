@@ -3707,6 +3707,71 @@ def add_many_items(sid, blob, st=None):
     return True, msg
 
 
+def import_mistakes(sid, blob, st=None):
+    """يسجل كذا غلطة مرة واحدة في بنك الغلطات."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة." % sid
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب الغلطات مفصولة بفاصلة: <code>/mbimport fiqh نسيت الترتيب, غلطت في الإشارة</code>"
+    bank = st.setdefault("mistake_bank", [])
+    have = {str(it.get("what") or "").strip() for it in bank if isinstance(it, dict)}
+    added = []
+    for p in parts:
+        what = p[:160]
+        if what in have:
+            continue
+        bank.append({"d": today(), "sid": sid, "what": what, "why": "", "fixed": ""})
+        have.add(what)
+        added.append(what)
+    if not added:
+        return False, "كل الغلطات دي موجودة في البنك خلاص."
+    save(st)
+    msg = "📝 اتسجلت <b>%d</b> غلطة في %s." % (len(added), sec.get("n") or sid)
+    if len(parts) > len(added):
+        msg += chr(10) + "⚠️ %d كانت موجودة." % (len(parts) - len(added))
+    return True, msg
+
+
+def import_targets(blob, st=None):
+    """يحدد أهداف كذا مادة مرة واحدة: fiqh 90, alg 85."""
+    st = load() if st is None else st
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, "اكتب المادة والنسبة: <code>/targetsimport fiqh 90, alg 85</code>"
+    targets = st.setdefault("targets", {})
+    done, bad = [], []
+    for p in parts:
+        bits = p.replace(":", " ").split()
+        if len(bits) < 2:
+            bad.append(p)
+            continue
+        sid, raw = bits[0], bits[1].replace("%", "")
+        if not section(sid):
+            bad.append(p)
+            continue
+        try:
+            pct = float(raw)
+        except (TypeError, ValueError):
+            bad.append(p)
+            continue
+        if not 0 < pct <= 100:
+            bad.append(p)
+            continue
+        targets[sid] = pct
+        done.append("%s %d%%" % ((section(sid) or {}).get("n") or sid, int(pct)))
+    if not done:
+        return False, "مفيش هدف صحيح في اللي كتبته: %s" % _clip(", ".join(bad), 60)
+    save(st)
+    msg = "🎯 اتحددت <b>%d</b> أهداف: %s" % (len(done), _clip(" · ".join(done), 90))
+    if bad:
+        msg += chr(10) + "⚠️ اتخطى %d: %s" % (len(bad), _clip(", ".join(bad), 60))
+    return True, msg
+
+
 def clear_target(sid, st=None):
     """يمسح هدف مادة (لو اتحدد غلط أو خلاص مش مطلوب)."""
     st = load() if st is None else st
@@ -5201,6 +5266,8 @@ HELP_GROUPS = [
         ("/hardmark", "علّم/شيل علامة الصعب بالأمر"),
         ("/gradesimport", "سجّل كذا درجة مرة واحدة"),
         ("/addmany", "ضيف كذا ملف مرة واحدة"),
+        ("/mbimport", "سجّل كذا غلطة مرة واحدة"),
+        ("/targetsimport", "حدد أهداف كذا مادة مرة واحدة"),
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
@@ -10020,6 +10087,26 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + subjects_board_text(st), {"inline_keyboard": [[
             {"text": "📚 المواد", "callback_data": "home"}]]}, None
+    if cmd in ("/mbimport", "/غلطات_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب المادة والغلطات: "
+                    "<code>/mbimport fiqh نسيت الترتيب, غلطت في الإشارة</code>", None, None)
+        ok, msg = import_mistakes(args[0], " ".join(args[1:]), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + mistake_bank_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"}]]}, None
+    if cmd in ("/targetsimport", "/أهداف_بالجملة"):
+        if not args:
+            return ("اكتب المادة والنسبة: <code>/targetsimport fiqh 90, alg 85</code>",
+                    None, None)
+        ok, msg = import_targets(" ".join(args), st=st)
+        st = load()
+        if not ok:
+            return msg, None, None
+        return msg + chr(10) + chr(10) + targets_text(st), {"inline_keyboard": [[
+            {"text": "🎯 أهدافي", "callback_data": "home"}]]}, None
     if cmd in ("/topics", "/مواضيعي"):
         if not args:
             return (topics_text(st), {"inline_keyboard": [[
