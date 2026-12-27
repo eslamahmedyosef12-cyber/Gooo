@@ -6195,6 +6195,7 @@ HELP_GROUPS = [
         ("/noteadd", "ضيف على ملاحظة ملف"), ("/gradenote", "ملاحظة على درجة"),
         ("/sessionmix", "وقتك مقابل حجم موادك"), ("/neverreviewed", "خلصت وماراجعتهاش"),
         ("/exammissing", "مواد من غير موعد امتحان"), ("/sessionavg", "طول جلساتك لكل مادة"),
+        ("/finishtime", "إمتى هتخلص كل مادة"), ("/noteempty", "ملفات من غير ملاحظة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11646,6 +11647,14 @@ def handle_command(text, sections=None):
         return (session_avg_text(st), {"inline_keyboard": [[
             {"text": "⏱ جلساتي", "callback_data": "p:focuslog"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/finishtime", "/امتى_هخلص"):
+        return (finish_time_text(st), {"inline_keyboard": [[
+            {"text": "📚 مواد", "callback_data": "p:subjects"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/noteempty", "/ملفات_من_غير_ملاحظة"):
+        return (note_empty_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15232,4 +15241,119 @@ def session_avg_text(st=None, days=30):
     if top["avg"] < 15:
         lines.append("")
         lines.append("جلساتك قصيرة بشكل عام — ابدأ بـ<code>/focus 25</code> على مادة واحدة.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- إمتى هتخلص (دورة ١٢٤)
+def finish_time_rows(st=None, days=30):
+    """إمتى تخلص كل مادة بمعدلك الحالي — [{"sid","name","left","per_day","days"}]."""
+    st = st or load()
+    try:
+        days = max(7, min(365, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    done_by_sid = {}
+    done_days = set()
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        d = str(rec.get("done") or "")[:10]
+        if len(d) != 10 or d < start:
+            continue
+        sid = str(k).split("::", 1)[0]
+        done_by_sid[sid] = done_by_sid.get(sid, 0) + 1
+        done_days.add(d)
+    rate = (len([1 for k in (st.get("items") or {})
+                 if isinstance((st.get("items") or {}).get(k), dict)
+                 and str(((st.get("items") or {}).get(k)).get("done") or "")[:10] >= start])
+            / float(max(1, len(done_days)))) if done_days else 0.0
+    out = []
+    for r in subject_progress(st):
+        left = max(0, r["total"] - r["done"])
+        if not left:
+            continue
+        per_day = (done_by_sid.get(r["k"], 0) / float(max(1, len(done_days)))
+                   if done_days else 0.0)
+        out.append({"sid": r["k"], "name": r["n"], "left": left,
+                    "per_day": per_day,
+                    "days": (int(-(-left // per_day)) if per_day > 0 else None)})
+    out.sort(key=lambda r: -(r["days"] or 10 ** 6))
+    return out, rate
+
+
+def finish_time_text(st=None, days=30):
+    st = load() if st is None else st
+    rows, rate = finish_time_rows(st, days)
+    lines = ["🏁 <b>إمتى هتخلص كل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات فاضلة — كل موادك خلصت ✅")
+        return "\n".join(lines)
+    if rate <= 0:
+        lines.append("لسه مفيش ملفات خلصتها في آخر %d يوم." % int(days))
+        lines.append("ابدأ بملف واحد النهارده: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("معدلك: <b>%0.1f</b> ملف في اليوم اللي بتشتغل فيه." % rate)
+    lines.append("")
+    for r in rows[:6]:
+        if r["days"] is None:
+            lines.append("• <b>%s</b> — فاضل %d ملف (مفيش معدل)" % (_esc(r["name"]), r["left"]))
+            continue
+        lines.append("• <b>%s</b> — فاضل %d ملف → حوالي <b>%d</b> يوم شغل"
+                     % (_esc(r["name"]), r["left"], r["days"]))
+    lines.append("")
+    slow = rows[0]
+    if slow["days"] and slow["days"] > 60:
+        lines.append("⚠️ <b>%s</b> محتاجة %d يوم بمعدلك — يا تزوّد ملف في اليوم يا تقلل."
+                     % (_esc(slow["name"]), slow["days"]))
+    else:
+        lines.append("كمّل بنفس المعدل — الأرقام دي على شغلك الفعلي مش على أمنيات.")
+    lines.append("")
+    lines.append("خطة الأسبوع: <code>/weekplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- ملفات من غير ملاحظة (دورة ١٢٤)
+def note_empty_rows(st=None):
+    """ملفات خلصتها من غير أي ملاحظة."""
+    st = st or load()
+    out = []
+    for sid, _idx, item in all_items():
+        title = str((item or {}).get("t") or "")
+        if not title:
+            continue
+        k = key(sid, title)
+        rec = (st.get("items") or {}).get(k) or {}
+        if not rec.get("done"):
+            continue
+        if str((st.get("notes") or {}).get(k) or "").strip():
+            continue
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "title": title, "done": str(rec.get("done") or "")[:10]})
+    out.sort(key=lambda r: r["done"])
+    return out
+
+
+def note_empty_text(st=None):
+    st = load() if st is None else st
+    rows = note_empty_rows(st)
+    lines = ["📝 <b>ملفات خلصتها من غير ملاحظة</b>", ""]
+    if not rows:
+        lines.append("كل ملف خلصته عليه ملاحظة ✅")
+        lines.append("ملاحظاتك: <code>/notes</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> ملف خلصته ومارضيتش تكتب عليه حاجة." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — «%s» <i>(%s)</i>"
+                     % (_esc(r["name"]), _esc(_clip(r["title"], 32)), _esc(r["done"])))
+    lines.append("")
+    first = rows[0]
+    try:
+        first_idx = file_titles(first["sid"]).index(first["title"]) + 1
+    except ValueError:
+        first_idx = 1
+    lines.append("اكتب ملاحظة على أول واحد: "
+                 "<code>/noteadd %s %d ملاحظتك</code>" % (first["sid"], first_idx))
+    lines.append("أو شوف ملاحظاتك: <code>/notes</code>")
     return "\n".join(lines)

@@ -14920,6 +14920,8 @@ def command_handlers():
         CommandHandler("projectinfo", cmd_projectinfo),
         CommandHandler("datacheck", cmd_datacheck),
         CommandHandler("dataclean", cmd_dataclean),
+        CommandHandler("projectstats", cmd_projectstats),
+        CommandHandler("studentdata", cmd_studentdata),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15294,6 +15296,8 @@ def help_lines() -> str:
         "/projectinfo تفاصيل مشروع (مثال: /projectinfo لعبتي)\n"
         "/datacheck فحص بياناتك من صفوف قديمة\n"
         "/dataclean امسح الصفوف اللي بتشاور على محتوى مش موجود\n"
+        "/projectstats حصيلة مشاريعك في المحرر\n"
+        "/studentdata (للمشرف) فحص بيانات طالب معيّن\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18979,3 +18983,99 @@ async def cmd_dataclean(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     _n, msg = data_clean(update.effective_user.id)
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------------------- حصيلة المشاريع (دورة ١٢٤)
+def project_stats(uid):
+    """حصيلة مشاريع الطالب — {"n","chars","langs","last"}."""
+    uid = int(uid)
+    try:
+        rows = _all("SELECT language, length(code) n, updated FROM projects WHERE user_id=?",
+                    (uid,))
+    except Exception:  # noqa: BLE001
+        rows = []
+    langs = {}
+    chars = 0
+    last = ""
+    for r in rows:
+        chars += int(r["n"] or 0)
+        lang = str(r["language"] or "—")
+        langs[lang] = langs.get(lang, 0) + 1
+        up = str(r["updated"] or "")[:10]
+        if up > last:
+            last = up
+    return {"n": len(rows), "chars": chars, "langs": langs, "last": last}
+
+
+def project_stats_text(uid):
+    s = project_stats(uid)
+    lines = ["📊 <b>حصيلة مشاريعك</b>", ""]
+    if not s["n"]:
+        lines.append("لسه مفيش مشاريع محفوظة.")
+        lines.append("ابدأ من المحرر، وبعدها <code>/myprojects</code> هيوريك كل حاجة.")
+        return "\n".join(lines)
+    lines.append("عدد المشاريع: <b>%d</b>" % s["n"])
+    lines.append("إجمالي الكود: <b>%d</b> حرف (تقريبًا %d سطر)"
+                 % (s["chars"], max(1, s["chars"] // 30) if s["chars"] else 0))
+    if s["last"]:
+        lines.append("آخر حفظ: <b>%s</b>" % esc(s["last"]))
+    lines.append("")
+    lines.append("لغاتك:")
+    for lang, n in sorted(s["langs"].items(), key=lambda kv: -kv[1]):
+        lines.append("• <b>%s</b> — %d مشروع" % (esc(lang), n))
+    lines.append("")
+    if len(s["langs"]) == 1:
+        lines.append("كل مشاريعك بلغة واحدة — جرّب مشروع بلغة تانية.")
+    else:
+        lines.append("كويس إنك بتجرّب أكتر من لغة 👌")
+    lines.append("")
+    lines.append("كل مشاريعك: <code>/myprojects</code>")
+    return "\n".join(lines)
+
+
+async def cmd_projectstats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(project_stats_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- فحص بيانات طالب (دورة ١٢٤)
+def student_data_text(uid):
+    """فحص بيانات طالب للمشرف."""
+    try:
+        target = int(str(uid).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم الطالب: <code>/studentdata 123456</code>"
+    row = _one("SELECT user_id, username, full_name FROM students WHERE user_id=?",
+               (target,))
+    if not row:
+        return "الطالب %d مش مسجل." % target
+    name = str(row.get("full_name") or row.get("username") or target)
+    issues = data_issues(target)
+    total = data_issues_total(issues)
+    lines = ["🧪 <b>فحص بيانات %s</b> (%d)" % (esc(name), target), ""]
+    if not total:
+        lines.append("بياناته نضيفة ✅")
+        return "\n".join(lines)
+    names = {"mistakes": "أخطاء", "quiz": "إجابات", "lessons": "دروس", "exercise": "تمارين"}
+    lines.append("فيه <b>%d</b> صف قديم:" % total)
+    for k in ("mistakes", "quiz", "lessons", "exercise"):
+        if issues[k]:
+            lines.append("• %s: <b>%d</b>" % (names[k], len(issues[k])))
+    lines.append("")
+    lines.append("الطالب يقدر ينضفهم بنفسه من <code>/dataclean</code>.")
+    return "\n".join(lines)
+
+
+async def cmd_studentdata(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text("اكتب رقم الطالب: <code>/studentdata 123456</code>",
+                                        reply_markup=owner_kb())
+        return
+    await update.message.reply_text(student_data_text(args[0]), reply_markup=owner_kb())
