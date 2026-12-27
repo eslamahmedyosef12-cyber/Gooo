@@ -14914,6 +14914,8 @@ def command_handlers():
         CommandHandler("coverage", cmd_coverage),
         CommandHandler("hint", cmd_hint),
         CommandHandler("solution", cmd_solution),
+        CommandHandler("exercises", cmd_exercises),
+        CommandHandler("quizleft", cmd_quizleft),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15282,6 +15284,8 @@ def help_lines() -> str:
         "/coverage تغطيتك لمستوى: دروس وتمارين وأسئلة\n"
         "/hint تلميح تمرين (مثال: /hint 2 3)\n"
         "/solution الحل المرجعي لتمرين (مثال: /solution 2 3)\n"
+        "/exercises تمارين درس بحالتها (مثال: /exercises 2 3)\n"
+        "/quizleft أسئلة المستوى اللي لسه ما جاوبتهاش\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18626,4 +18630,115 @@ async def cmd_solution(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         solution_text(update.effective_user.id, args[0], args[1],
                       args[2] if len(args) > 2 else None),
+        reply_markup=_home_kb())
+
+
+# ------------------------------------------------- تمارين الدرس (دورة ١٢١)
+def exercises_text(uid, lv, ls):
+    """قائمة تمارين درس بحالتها — (نص، كيبورد)."""
+    try:
+        lvn, lsn = int(str(lv).strip()), int(str(ls).strip())
+    except (TypeError, ValueError):
+        return ("اكتب المستوى ورقم الدرس: <code>/exercises 2 3</code>", None)
+    try:
+        data = C.level(lvn)
+    except Exception:  # noqa: BLE001
+        return ("المستوى %d مش موجود." % lvn, None)
+    lessons = data.get("lessons") or []
+    if not (1 <= lsn <= len(lessons)):
+        return ("الدرس %d مش موجود في المستوى %d." % (lsn, lvn), None)
+    idx = ex_list(lvn, lsn)
+    if not idx:
+        return ("الدرس ده مفيهوش تمارين.", None)
+    lesson = lessons[lsn - 1]
+    marks = db.exercise_marks(int(uid), lvn, lsn)
+    lines = ["🧩 <b>تمارين م%d · %s</b>"
+             % (lvn, esc(clip(str(lesson.get("title") or ""), 34))), ""]
+    done = 0
+    first_pending = None
+    for k, j in enumerate(idx):
+        state = marks.get(j)
+        mark = "✅" if state == "done" else ("🔁" if state == "review" else "⬜")
+        if state == "done":
+            done += 1
+        elif first_pending is None:
+            first_pending = k
+        prompt = lesson["blocks"][j].get("prompt") or []
+        title = clip(str(prompt[0]) if prompt else "تمرين", 50)
+        lines.append("%s %d) %s" % (mark, k + 1, esc(title)))
+    lines.append("")
+    lines.append("خلصت <b>%d</b> من <b>%d</b>." % (done, len(idx)))
+    if first_pending is None:
+        lines.append("🎉 كل التمارين خلصت — <code>/hint %d %d</code> لو عايز تراجع." % (lvn, lsn))
+    else:
+        lines.append("افتح الناقص: <code>/practice %d %d %d</code>"
+                     % (lvn, lsn, first_pending + 1))
+    kb_rows = []
+    if first_pending is not None:
+        kb_rows.append([InlineKeyboardButton("▶️ التمرين الناقص",
+                        callback_data="lx:%d:%d:%d" % (lvn, lsn, first_pending))])
+    kb_rows.append([InlineKeyboardButton("🏠 الرئيسية", callback_data="home")])
+    return ("\n".join(lines), InlineKeyboardMarkup(kb_rows))
+
+
+async def cmd_exercises(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/exercises 2 3</code>", reply_markup=_home_kb())
+        return
+    text, kb = exercises_text(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(text, reply_markup=kb or _home_kb())
+
+
+# ------------------------------------------------- أسئلة لسه ما اتجاوبتش (دورة ١٢١)
+def quiz_left(uid, lv=None):
+    """أسئلة مستوى لسه ما اتجاوبتش — (المستوى، الإجمالي، المتجاوب، الناقص)."""
+    uid = int(uid)
+    if lv is None or not str(lv).strip():
+        try:
+            lv = int((db.get_student(uid) or {}).get("last_level") or 1)
+        except Exception:  # noqa: BLE001
+            lv = 1
+    lvn = int(str(lv).strip())
+    quiz = C.level(lvn).get("quiz") or []
+    answered = {int(r["qidx"]) for r in _all(
+        "SELECT qidx FROM quiz_answers WHERE user_id=? AND level=?", (uid, lvn))}
+    missing = [i + 1 for i in range(len(quiz)) if i not in answered]
+    return lvn, len(quiz), len(answered), missing
+
+
+def quiz_left_text(uid, lv=None):
+    try:
+        lvn, total, got, missing = quiz_left(uid, lv)
+    except Exception:  # noqa: BLE001
+        return "المستوى %s مش موجود. جرّب: <code>/quizleft 2</code>" % esc(str(lv))
+    lines = ["🎯 <b>أسئلة م%d</b>" % lvn, ""]
+    if not total:
+        lines.append("المستوى ده مفيهوش أسئلة.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * got / total))
+    lines.append("جاوبت <b>%d</b> من <b>%d</b> (%d%%)." % (got, total, pct))
+    lines.append(bar(pct))
+    lines.append("")
+    if not missing:
+        lines.append("🎉 جاوبت كل أسئلة المستوى.")
+        lines.append("راجع أخطاءك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    shown = ", ".join(str(m) for m in missing[:12])
+    lines.append("الأسئلة الناقصة: <b>%s</b>%s"
+                 % (shown, " …" if len(missing) > 12 else ""))
+    lines.append("")
+    lines.append("ابدأ من أول سؤال ناقص: <code>/drill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizleft(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        quiz_left_text(update.effective_user.id, args[0] if args else None),
         reply_markup=_home_kb())

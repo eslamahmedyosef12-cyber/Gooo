@@ -6192,6 +6192,7 @@ HELP_GROUPS = [
         ("/focuslast", "كرر آخر جلسة"), ("/planage", "ملفات قاعدة في خطتك"),
         ("/focusrate", "جلساتك بتحول لملفات؟"), ("/gradescover", "تغطية درجاتك"),
         ("/examclash", "امتحانات متزاحمة"), ("/gradehit", "كم مرة وصلت لهدفك"),
+        ("/noteadd", "ضيف على ملاحظة ملف"), ("/gradenote", "ملاحظة على درجة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11606,6 +11607,27 @@ def handle_command(text, sections=None):
         return (grade_hit_text(st), {"inline_keyboard": [[
             {"text": "🎯 أهدافي", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/noteadd", "/أضف_ملاحظة"):
+        if len(args) < 2:
+            return ("اكتب المادة ورقم الملف: <code>/noteadd fiqh 2</code>\n"
+                    "ولو عايز تضيف: <code>/noteadd fiqh 2 راجع الخطوات</code>", None, None)
+        if len(args) < 3:
+            return (file_note_text(args[0], args[1], st), None, None)
+        ok, msg = append_file_note(args[0], args[1], " ".join(args[2:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📚 المادة", "callback_data": "p:subj:%s" % args[0]},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradenote", "/ملاحظة_على_درجة"):
+        if len(args) < 2:
+            return (grade_notes_text(st), {"inline_keyboard": [[
+                {"text": "📝 درجاتي", "callback_data": "p:grades"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if len(args) < 3:
+            return (grade_note_text(args[0], args[1], st), None, None)
+        ok, msg = set_grade_note(args[0], args[1], " ".join(args[2:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📝 درجاتي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14831,4 +14853,138 @@ def grade_hit_text(st=None):
         lines.append("أهدافك واقعية وبتوصلها — كمّل.")
     lines.append("")
     lines.append("أهدافك: <code>/target fiqh 90</code> · نتايجك: <code>/resulttarget</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- ملاحظة ملف بالزيادة (دورة ١٢١)
+def append_file_note(sid, idx, text, st=None):
+    """يضيف سطر بتاريخ على ملاحظة ملف رقم idx (١-based) — بدل ما يمسحها."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الملف: <code>/noteadd fiqh 2 ملاحظتك</code>"
+    if not (1 <= n <= len(titles)):
+        return False, "مفيش ملف رقم %d في %s." % (n, (section(sid) or {}).get("n") or sid)
+    title = titles[n - 1]
+    body = " ".join(str(text or "").split())[:300]
+    if not body:
+        return False, "اكتب الملاحظة: <code>/noteadd %s %d ملاحظتك</code>" % (sid, n)
+    k = key(sid, title)
+    notes = st.setdefault("notes", {})
+    old = str(notes.get(k) or "").strip()
+    line = "[%s] %s" % (today()[5:], body)
+    notes[k] = ((old + "\n" + line) if old else line)[:900]
+    save(st)
+    return True, "📝 اتضافت على ملاحظة «%s»:\n%s" % (_clip(title, 40), _esc(line))
+
+
+def file_note_text(sid, idx, st=None):
+    """ملاحظة ملف رقم idx — (نص)."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم الملف: <code>/noteadd fiqh 2</code>"
+    if not (1 <= n <= len(titles)):
+        return "مفيش ملف رقم %d في %s." % (n, (section(sid) or {}).get("n") or sid)
+    title = titles[n - 1]
+    note = get_note(sid, title, st)
+    lines = ["📄 <b>%s · %s</b>" % (_esc((section(sid) or {}).get("n") or sid),
+                                    _esc(_clip(title, 40))), ""]
+    if note:
+        lines.append(_esc(note))
+        lines.append("")
+        lines.append("ضيف سطر جديد: <code>/noteadd %s %d ملاحظتك</code>" % (sid, n))
+    else:
+        lines.append("مفيش ملاحظة على الملف ده.")
+        lines.append("اكتب: <code>/noteadd %s %d ملاحظتك</code>" % (sid, n))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- ملاحظة على درجة (دورة ١٢١)
+def set_grade_note(sid, idx, text, st=None):
+    """يسجل سبب فقدان درجات على درجة معيّنة."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = (st.get("grades") or {}).get(sid) or []
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الدرجة: <code>/gradenote fiqh 2 نسيت سؤال ٣</code>"
+    if not (1 <= n <= len(rows)):
+        return False, "مفيش درجة رقم %d في %s." % (n, (section(sid) or {}).get("n") or sid)
+    body = " ".join(str(text or "").split())[:160]
+    if not body:
+        return False, "اكتب السبب: <code>/gradenote %s %d ...</code>" % (sid, n)
+    g = rows[n - 1]
+    if not isinstance(g, dict):
+        return False, "الدرجة دي مش مسجلة صح."
+    g["note"] = body
+    save(st)
+    return True, "📝 على درجة %s (%s/%s): «%s»" % (
+        _esc((section(sid) or {}).get("n") or sid), g.get("s"), g.get("m"), _esc(body))
+
+
+def grade_note_text(sid, idx, st=None):
+    """درجة معيّنة وملاحظتها."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return "المادة «%s» مش موجودة." % sid
+    rows = (st.get("grades") or {}).get(sid) or []
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم الدرجة: <code>/gradenote fiqh 2</code>"
+    if not (1 <= n <= len(rows)):
+        return "مفيش درجة رقم %d في %s." % (n, (section(sid) or {}).get("n") or sid)
+    g = rows[n - 1]
+    if not isinstance(g, dict):
+        return "الدرجة دي مش مسجلة صح."
+    lines = ["📝 <b>%s — درجة %d</b>" % (_esc((section(sid) or {}).get("n") or sid), n), ""]
+    try:
+        pct = int(round(100.0 * float(g.get("s")) / float(g.get("m"))))
+    except (TypeError, ValueError, ZeroDivisionError):
+        pct = 0
+    lines.append("%s/%s (%d%%)%s" % (g.get("s"), g.get("m"), pct,
+                                     (" · " + _esc(str(g.get("t")))) if g.get("t") else ""))
+    if g.get("note"):
+        lines.append("الملاحظة: «%s»" % _esc(str(g.get("note"))))
+    else:
+        lines.append("مفيش ملاحظة — اكتب سبب فقدان الدرجات: "
+                     "<code>/gradenote %s %d ...</code>" % (sid, n))
+    return "\n".join(lines)
+
+
+def grade_notes_text(st=None):
+    """كل الدرجات اللي عليها ملاحظة."""
+    st = load() if st is None else st
+    lines = ["📝 <b>ملاحظاتك على درجاتك</b>", ""]
+    total = 0
+    for sid, rows in (st.get("grades") or {}).items():
+        name = (section(sid) or {}).get("n") or sid
+        for i, g in enumerate(rows or [], 1):
+            if not isinstance(g, dict) or not g.get("note"):
+                continue
+            total += 1
+            lines.append("• <b>%s</b> درجة %d (%s/%s) — «%s»"
+                         % (_esc(name), i, g.get("s"), g.get("m"), _esc(str(g.get("note")))))
+    if not total:
+        lines.append("مفيش ملاحظات على درجات لسه.")
+        lines.append("")
+        lines.append("اكتب: <code>/gradenote fiqh 2 نسيت سؤال ٣</code>")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> ملاحظة." % total)
     return "\n".join(lines)
