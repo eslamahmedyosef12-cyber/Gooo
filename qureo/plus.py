@@ -14910,6 +14910,8 @@ def command_handlers():
         CommandHandler("reasonlevel", cmd_reasonlevel),
         CommandHandler("practice", cmd_practice),
         CommandHandler("acctrend", cmd_acctrend),
+        CommandHandler("typeacc", cmd_typeacc),
+        CommandHandler("coverage", cmd_coverage),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15274,6 +15276,8 @@ def help_lines() -> str:
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
         "/practice افتح تمرين درس مباشرة (مثال: /practice 2 3)\n"
         "/acctrend دقتك أسبوع بأسبوع\n"
+        "/typeacc دقتك في أسئلة الاختيار مقابل أسئلة الكود\n"
+        "/coverage تغطيتك لمستوى: دروس وتمارين وأسئلة\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18342,3 +18346,162 @@ async def cmd_acctrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
     weeks = args[0] if args else 6
     await update.message.reply_text(accuracy_weeks_text(update.effective_user.id, weeks),
                                     reply_markup=_home_kb())
+
+
+# ------------------------------------------------- دقة حسب نوع السؤال (دورة ١١٩)
+def type_accuracy(uid):
+    """دقة إجاباتك حسب نوع السؤال — {"mcq": [عدد، صح], "code": [عدد، صح]}."""
+    uid = int(uid)
+    rows = _all("SELECT level, qidx, correct FROM quiz_answers WHERE user_id=?", (uid,))
+    out = {"mcq": [0, 0], "code": [0, 0]}
+    for r in rows:
+        try:
+            quiz = C.level(int(r["level"])).get("quiz") or []
+            q = quiz[int(r["qidx"])]
+        except Exception:  # noqa: BLE001
+            continue
+        kind = "code" if str(q.get("t")) == "code" else "mcq"
+        out[kind][0] += 1
+        if int(r["correct"] or 0):
+            out[kind][1] += 1
+    return out
+
+
+def type_accuracy_text(uid):
+    d = type_accuracy(uid)
+    names = {"mcq": "اختيار من متعدد", "code": "أسئلة كود"}
+    lines = ["🧠 <b>دقتك حسب نوع السؤال</b>", ""]
+    if not d["mcq"][0] and not d["code"][0]:
+        lines.append("لسه مفيش إجابات مسجلة.")
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    accs = {}
+    for kind in ("mcq", "code"):
+        n, ok = d[kind]
+        if not n:
+            lines.append("• <b>%s</b> — لسه ما جاوبتش ولا سؤال" % names[kind])
+            continue
+        acc = int(round(100.0 * ok / n))
+        accs[kind] = acc
+        lines.append("• <b>%s</b> — <b>%d%%</b> (%d من %d) %s"
+                     % (names[kind], acc, ok, n, "█" * max(1, int(round(acc / 10.0)))))
+    lines.append("")
+    if len(accs) == 2:
+        diff = accs["mcq"] - accs["code"]
+        if diff >= 15:
+            lines.append("أسئلة الكود أضعف بـ<b>%d</b> نقطة — اتمرن: "
+                         "<code>/practice 2 3</code>" % diff)
+        elif diff <= -15:
+            lines.append("الاختيار أضعف بـ<b>%d</b> نقطة — اقرا السؤال كامل قبل ما تختار."
+                         % abs(diff))
+        else:
+            lines.append("دقتك متقاربة في النوعين — تمام.")
+    elif "code" not in accs:
+        lines.append("جرّب أسئلة الكود كمان: <code>/coverage</code> بيوريك الناقص.")
+    lines.append("")
+    lines.append("أسبوع بأسبوع: <code>/acctrend</code>")
+    return "\n".join(lines)
+
+
+async def cmd_typeacc(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(type_accuracy_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- تغطية المستوى (دورة ١١٩)
+def coverage_stats(uid, lv=None):
+    """تغطيتك لمستوى: دروس، تمارين، أسئلة، أسباب أخطاء."""
+    uid = int(uid)
+    if lv is None or not str(lv).strip():
+        try:
+            lv = int((db.get_student(uid) or {}).get("last_level") or 1)
+        except Exception:  # noqa: BLE001
+            lv = 1
+    try:
+        lvn = int(str(lv).strip())
+        rows = level_ex_rows(uid, lvn)
+        data = C.level(lvn)
+    except Exception:  # noqa: BLE001
+        return None
+    lessons = len(data.get("lessons") or [])
+    opened = len([r for r in rows if r["opened"]])
+    ex_total = sum(r["total"] for r in rows)
+    ex_done = sum(r["done"] for r in rows)
+    quiz = data.get("quiz") or []
+    q_total = len(quiz)
+    q_answered = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=? AND level=?",
+                             (uid, lvn)) or 0)
+    open_miss = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? "
+                            "AND mastered=0", (uid, lvn)) or 0)
+    tagged = 0
+    try:
+        _ensure_mistake_reason_col()
+        tagged = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? "
+                             "AND mastered=0 AND reason IS NOT NULL AND reason<>''",
+                             (uid, lvn)) or 0)
+    except Exception:  # noqa: BLE001
+        tagged = 0
+    parts = []
+    if lessons:
+        parts.append(min(1.0, opened / float(lessons)))
+    if ex_total:
+        parts.append(min(1.0, ex_done / float(ex_total)))
+    if q_total:
+        parts.append(min(1.0, q_answered / float(q_total)))
+    if open_miss:
+        parts.append(tagged / float(open_miss))
+    score = int(round(100.0 * sum(parts) / len(parts))) if parts else 0
+    return {"lv": lvn, "lessons": lessons, "opened": opened,
+            "ex_total": ex_total, "ex_done": ex_done,
+            "q_total": q_total, "q_answered": q_answered,
+            "open_miss": open_miss, "tagged": tagged, "score": score}
+
+
+def coverage_text(uid, lv=None):
+    c = coverage_stats(uid, lv)
+    if not c:
+        return "المستوى %s مش موجود. جرّب: <code>/coverage 2</code>" % esc(str(lv))
+    lines = ["🧭 <b>تغطيتك لمستوى %d</b>" % c["lv"], ""]
+    lines.append("%s <b>%d%%</b> تغطية" % (bar(c["score"]), c["score"]))
+    lines.append("")
+    gaps = []
+    if c["lessons"]:
+        pct = int(round(100.0 * c["opened"] / c["lessons"]))
+        lines.append("📖 دروس: <b>%d</b> من %d (%d%%)" % (c["opened"], c["lessons"], pct))
+        if c["opened"] < c["lessons"]:
+            gaps.append(("دروس", pct, "<code>/lessonmap %d</code>" % c["lv"]))
+    if c["ex_total"]:
+        pct = int(round(100.0 * c["ex_done"] / c["ex_total"]))
+        lines.append("🧩 تمارين: <b>%d</b> من %d (%d%%)" % (c["ex_done"], c["ex_total"], pct))
+        if c["ex_done"] < c["ex_total"]:
+            gaps.append(("تمارين", pct, "<code>/exprogress %d</code>" % c["lv"]))
+    if c["q_total"]:
+        pct = int(round(100.0 * c["q_answered"] / c["q_total"]))
+        lines.append("🎯 أسئلة: <b>%d</b> من %d (%d%%)" % (c["q_answered"], c["q_total"], pct))
+        if c["q_answered"] < c["q_total"]:
+            gaps.append(("أسئلة", pct, "<code>/drill</code>"))
+    if c["open_miss"]:
+        pct = int(round(100.0 * c["tagged"] / c["open_miss"]))
+        lines.append("🏷️ أسباب الأخطاء: <b>%d</b> من %d (%d%%)"
+                     % (c["tagged"], c["open_miss"], pct))
+        if c["tagged"] < c["open_miss"]:
+            gaps.append(("أسباب الأخطاء", pct, "<code>/reasonall %d نسيان</code>" % c["lv"]))
+    lines.append("")
+    if gaps:
+        gaps.sort(key=lambda g: g[1])
+        name, pct, cmd = gaps[0]
+        lines.append("أضعف جزء عندك: <b>%s</b> (%d%%) — %s" % (name, pct, cmd))
+    else:
+        lines.append("🎉 المستوى ده متغطي بالكامل — <code>/levelready %d</code>" % c["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_coverage(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        coverage_text(update.effective_user.id, args[0] if args else None),
+        reply_markup=_home_kb())

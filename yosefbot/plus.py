@@ -6190,6 +6190,7 @@ HELP_GROUPS = [
         ("/dupes", "تكرارات في بياناتك"), ("/subjecttime", "وقت كل مادة"),
         ("/filecost", "تكلفة الملف بالدقايق"), ("/gradespread", "تفاوت درجاتي"),
         ("/focuslast", "كرر آخر جلسة"), ("/planage", "ملفات قاعدة في خطتك"),
+        ("/focusrate", "جلساتك بتحول لملفات؟"), ("/gradescover", "تغطية درجاتك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11588,6 +11589,14 @@ def handle_command(text, sections=None):
         return (plan_age_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusrate", "/جلساتي_للملفات"):
+        return (focus_rate_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:focuslog"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradescover", "/تغطية_درجاتي"):
+        return (grades_cover_text(st), {"inline_keyboard": [[
+            {"text": "📝 درجاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14582,4 +14591,122 @@ def plan_age_text(st=None):
         lines.append("حرّكه: <code>/planmove</code> · نضّف الخطة: <code>/planclear</code>")
     else:
         lines.append("كمّلهم بالترتيب: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- جلسات مقابل ملفات (دورة ١١٩)
+def focus_rate_stats(st=None, days=30):
+    """الجلسات مقابل الملفات اللي خلصت في نفس اليوم."""
+    st = st or load()
+    try:
+        days = max(1, min(180, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    sess_day = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("ts") or "")[:10]
+        if len(d) != 10 or d < start:
+            continue
+        sess_day[d] = sess_day.get(d, 0) + 1
+    file_day = {}
+    for v in (st.get("items") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        d = str(v.get("done") or "")[:10]
+        if len(d) != 10 or d < start:
+            continue
+        file_day[d] = file_day.get(d, 0) + 1
+    sessions = sum(sess_day.values())
+    files = sum(file_day.values())
+    both = len([d for d in sess_day if file_day.get(d)])
+    best = None
+    for d, n in sess_day.items():
+        f = file_day.get(d, 0)
+        if f and (best is None or f > best[1]):
+            best = (d, f, n)
+    return {"days": days, "sessions": sessions, "files": files,
+            "sess_days": len(sess_day), "both": both, "best": best}
+
+
+def focus_rate_text(st=None, days=30):
+    st = load() if st is None else st
+    d = focus_rate_stats(st, days)
+    lines = ["⚖️ <b>جلساتك مقابل ملفاتك</b> — آخر %d يوم" % d["days"], ""]
+    if not d["sessions"]:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    lines.append("الجلسات: <b>%d</b> · الملفات اللي خلصت: <b>%d</b>"
+                 % (d["sessions"], d["files"]))
+    if d["files"]:
+        lines.append("يعني كل <b>%0.1f</b> جلسة بتخلّص ملف."
+                     % (d["sessions"] / float(d["files"])))
+    else:
+        lines.append("لسه مفيش ملف اتعلّم إنه خلص بعد جلسة.")
+    lines.append("")
+    if d["sess_days"]:
+        pct = int(round(100.0 * d["both"] / d["sess_days"]))
+        lines.append("من <b>%d</b> يوم فيهم جلسات، <b>%d</b> فيهم ملف خلص (%d%%)."
+                     % (d["sess_days"], d["both"], pct))
+        if pct < 40:
+            lines.append("جلساتك كتير من غير نتيجة — اربط كل جلسة بملف واحد: "
+                         "<code>/focus fiqh 25</code>")
+        elif pct >= 70:
+            lines.append("معدل ممتاز — كل جلسة بتقربك من ملف.")
+        else:
+            lines.append("متوسط — خلّي هدف كل جلسة ملف معيّن.")
+    if d["best"]:
+        lines.append("")
+        lines.append("أحسن يوم: <b>%s</b> — %d ملف في %d جلسة."
+                     % (_esc(d["best"][0]), d["best"][1], d["best"][2]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تغطية الدرجات (دورة ١١٩)
+def grades_cover_rows(st=None):
+    """لكل مادة: عدد الدرجات المسجلة مقابل عدد ملفاتها."""
+    st = st or load()
+    out = []
+    for row in subject_progress(st):
+        sid = row["k"]
+        rows = (st.get("grades") or {}).get(sid) or []
+        n = len([g for g in rows if isinstance(g, dict)])
+        out.append({"sid": sid, "name": row["n"], "grades": n, "files": row["total"],
+                    "per": (round(float(row["total"]) / n, 1) if n else None)})
+    out.sort(key=lambda r: (r["grades"], -r["files"]))
+    return out
+
+
+def grades_cover_text(st=None):
+    st = load() if st is None else st
+    rows = grades_cover_rows(st)
+    lines = ["📝 <b>تغطية درجاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة.")
+        return "\n".join(lines)
+    with_files = [r for r in rows if r["files"]]
+    no_grades = [r for r in with_files if not r["grades"]]
+    lines.append("المواد اللي فيها درجات: <b>%d</b> من %d."
+                 % (len(with_files) - len(no_grades), len(with_files)))
+    lines.append("")
+    for r in rows[:8]:
+        if not r["grades"]:
+            lines.append("• <b>%s</b> — مفيش درجات (%d ملف)" % (_esc(r["name"]), r["files"]))
+        else:
+            lines.append("• <b>%s</b> — %d درجة على %d ملف (درجة كل %g ملف)"
+                         % (_esc(r["name"]), r["grades"], r["files"], r["per"] or 0))
+    lines.append("")
+    if no_grades:
+        lines.append("⚠️ <b>%s</b> من غير أي درجة — معدلك ناقص." % _esc(no_grades[0]["name"]))
+        lines.append("سجّل: <code>/grade %s 18/20</code>" % no_grades[0]["sid"])
+    elif rows and rows[0]["grades"] and rows[0]["per"] and rows[0]["per"] > 3:
+        lines.append("أقل تغطية: <b>%s</b> — درجة كل %g ملف. سجّل درجات أكتر."
+                     % (_esc(rows[0]["name"]), rows[0]["per"]))
+    else:
+        lines.append("تغطية درجاتك كويسة في كل المواد.")
+    lines.append("")
+    lines.append("معدلك: <code>/gpa</code> · درجاتك: <code>/grades</code>")
     return "\n".join(lines)
