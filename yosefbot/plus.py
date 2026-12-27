@@ -6194,6 +6194,7 @@ HELP_GROUPS = [
         ("/examclash", "امتحانات متزاحمة"), ("/gradehit", "كم مرة وصلت لهدفك"),
         ("/noteadd", "ضيف على ملاحظة ملف"), ("/gradenote", "ملاحظة على درجة"),
         ("/sessionmix", "وقتك مقابل حجم موادك"), ("/neverreviewed", "خلصت وماراجعتهاش"),
+        ("/exammissing", "مواد من غير موعد امتحان"), ("/sessionavg", "طول جلساتك لكل مادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11637,6 +11638,14 @@ def handle_command(text, sections=None):
         return (never_reviewed_text(st), {"inline_keyboard": [[
             {"text": "🔁 طابور المراجعة", "callback_data": "p:review"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/exammissing", "/مواد_من_غير_امتحان"):
+        return (exam_missing_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionavg", "/طول_جلساتي"):
+        return (session_avg_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:focuslog"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15116,4 +15125,111 @@ def never_reviewed_text(st=None):
     old = rows[0]
     lines.append("أقدمهم: «%s» — ابدأ بيه." % _esc(_clip(old["title"], 34)))
     lines.append("طابور المراجعة: <code>/reviewall</code> · مراجعة سريعة: <code>/hardrev</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- مواد من غير امتحان (دورة ١٢٣)
+def exam_missing_rows(st=None):
+    """مواد فيها ملفات ومن غير موعد امتحان مسجل."""
+    st = st or load()
+    exams = st.get("exams") or {}
+    out = []
+    for r in subject_progress(st):
+        if not r["total"]:
+            continue
+        if str(exams.get(r["k"]) or "").strip():
+            continue
+        out.append({"sid": r["k"], "name": r["n"], "files": r["total"], "done": r["done"]})
+    out.sort(key=lambda r: -r["files"])
+    return out
+
+
+def exam_missing_text(st=None):
+    st = load() if st is None else st
+    rows = exam_missing_rows(st)
+    total_subj = len([r for r in subject_progress(st) if r["total"]])
+    lines = ["📝 <b>مواد من غير موعد امتحان</b>", ""]
+    if not rows:
+        lines.append("كل موادك ليها موعد امتحان مسجل ✅")
+        lines.append("مواعيدك: <code>/exams</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> من <b>%d</b> مادة من غير موعد." % (len(rows), total_subj))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d ملف (خلصت %d)"
+                     % (_esc(r["name"]), r["files"], r["done"]))
+    lines.append("")
+    lines.append("من غير الموعد، خطتك ومراجعتك مش هتعرف تستنى: "
+                 "<code>/exam %s 2027-01-05</code>" % rows[0]["sid"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- طول جلساتك لكل مادة (دورة ١٢٣)
+def session_avg_rows(st=None, days=30, min_sessions=1):
+    """متوسط طول الجلسة لكل مادة — [{"sid","name","min","n","avg"}]."""
+    st = st or load()
+    try:
+        days = max(1, min(365, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    owner = {}
+    for sid0, _i, item in all_items():
+        t = str((item or {}).get("t") or "").strip()
+        if t and t not in owner:
+            owner[t] = sid0
+    per = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")[:10]
+        if len(ts) != 10 or ts < start:
+            continue
+        sid = str(r.get("sid") or "").strip()
+        if not sid:
+            sid = owner.get(str(r.get("item") or "").strip(), "")
+        if not sid:
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        d = per.setdefault(sid, {"min": 0, "n": 0})
+        d["min"] += m
+        d["n"] += 1
+    out = []
+    for sid, d in per.items():
+        if d["n"] < int(min_sessions):
+            continue
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "min": d["min"], "n": d["n"],
+                    "avg": int(round(d["min"] / float(d["n"])))})
+    out.sort(key=lambda r: -r["avg"])
+    return out
+
+
+def session_avg_text(st=None, days=30):
+    st = load() if st is None else st
+    rows = session_avg_rows(st, days)
+    lines = ["⏱ <b>طول جلساتك لكل مادة</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات مربوطة بمواد في الفترة دي.")
+        lines.append("ابدأ جلسة على مادة: <code>/focus fiqh 25</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — متوسط <b>%d</b> دقيقة (%d جلسة · %d دقيقة)"
+                     % (_esc(r["name"]), r["avg"], r["n"], r["min"]))
+    lines.append("")
+    top = rows[0]
+    low = rows[-1]
+    lines.append("أطول تركيز عندك في <b>%s</b> (%d دقيقة/جلسة)."
+                 % (_esc(top["name"]), top["avg"]))
+    if len(rows) > 1 and top["avg"] - low["avg"] >= 10:
+        lines.append("أقصر جلساتك في <b>%s</b> (%d دقيقة) — جرّب ١٥ دقيقة مرة واحدة."
+                     % (_esc(low["name"]), low["avg"]))
+    if top["avg"] < 15:
+        lines.append("")
+        lines.append("جلساتك قصيرة بشكل عام — ابدأ بـ<code>/focus 25</code> على مادة واحدة.")
     return "\n".join(lines)

@@ -14918,6 +14918,8 @@ def command_handlers():
         CommandHandler("quizleft", cmd_quizleft),
         CommandHandler("myprojects", cmd_myprojects),
         CommandHandler("projectinfo", cmd_projectinfo),
+        CommandHandler("datacheck", cmd_datacheck),
+        CommandHandler("dataclean", cmd_dataclean),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15290,6 +15292,8 @@ def help_lines() -> str:
         "/quizleft أسئلة المستوى اللي لسه ما جاوبتهاش\n"
         "/myprojects مشاريعك في المحرر\n"
         "/projectinfo تفاصيل مشروع (مثال: /projectinfo لعبتي)\n"
+        "/datacheck فحص بياناتك من صفوف قديمة\n"
+        "/dataclean امسح الصفوف اللي بتشاور على محتوى مش موجود\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18860,3 +18864,118 @@ async def cmd_projectinfo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         project_info_text(update.effective_user.id, " ".join(args)),
         reply_markup=_home_kb())
+
+
+# ------------------------------------------------- فحص البيانات (دورة ١٢٣)
+def data_issues(uid):
+    """صفوف بتشاور على محتوى مش موجود (بعد تحديث المنهج مثلًا)."""
+    uid = int(uid)
+    out = {"mistakes": [], "quiz": [], "lessons": [], "exercise": []}
+    quiz_cache = {}
+    lesson_cache = {}
+
+    def quiz_len(lv):
+        if lv not in quiz_cache:
+            try:
+                quiz_cache[lv] = len(C.level(lv).get("quiz") or [])
+            except Exception:  # noqa: BLE001
+                quiz_cache[lv] = None
+        return quiz_cache[lv]
+
+    def lessons_len(lv):
+        if lv not in lesson_cache:
+            try:
+                lesson_cache[lv] = len(C.level(lv).get("lessons") or [])
+            except Exception:  # noqa: BLE001
+                lesson_cache[lv] = None
+        return lesson_cache[lv]
+
+    for r in _all("SELECT level, qidx FROM mistakes WHERE user_id=?", (uid,)):
+        lv, qi = int(r["level"]), int(r["qidx"])
+        n = quiz_len(lv)
+        if n is None or not (0 <= qi < n):
+            out["mistakes"].append((lv, qi))
+    for r in _all("SELECT level, qidx FROM quiz_answers WHERE user_id=?", (uid,)):
+        lv, qi = int(r["level"]), int(r["qidx"])
+        n = quiz_len(lv)
+        if n is None or not (0 <= qi < n):
+            out["quiz"].append((lv, qi))
+    for r in _all("SELECT level, lesson FROM lesson_progress WHERE user_id=?", (uid,)):
+        lv, ls = int(r["level"]), int(r["lesson"])
+        n = lessons_len(lv)
+        if n is None or not (1 <= ls <= n):
+            out["lessons"].append((lv, ls))
+    for r in _all("SELECT level, lesson, ex_index FROM exercise_marks WHERE user_id=?", (uid,)):
+        lv, ls, bi = int(r["level"]), int(r["lesson"]), int(r["ex_index"])
+        n = lessons_len(lv)
+        if n is None or not (1 <= ls <= n):
+            out["exercise"].append((lv, ls, bi))
+            continue
+        try:
+            valid = bi in ex_list(lv, ls)
+        except Exception:  # noqa: BLE001
+            valid = False
+        if not valid:
+            out["exercise"].append((lv, ls, bi))
+    return out
+
+
+def data_issues_total(issues) -> int:
+    return sum(len(v) for v in issues.values())
+
+
+def data_check_text(uid):
+    issues = data_issues(uid)
+    total = data_issues_total(issues)
+    lines = ["🧪 <b>فحص بياناتك</b>", ""]
+    if not total:
+        lines.append("بياناتك نضيفة — كل صف بيشاور على محتوى موجود ✅")
+        return "\n".join(lines)
+    names = {"mistakes": "أخطاء", "quiz": "إجابات أسئلة",
+             "lessons": "دروس مفتوحة", "exercise": "علامات تمارين"}
+    lines.append("لقيت <b>%d</b> صف قديم مش بيشاور على محتوى موجود:" % total)
+    lines.append("")
+    for k in ("mistakes", "quiz", "lessons", "exercise"):
+        if not issues[k]:
+            continue
+        sample = "، ".join("م%d/%d" % (a, b) for a, b, *_ in issues[k][:4])
+        lines.append("• <b>%s</b>: %d <i>(%s)</i>" % (names[k], len(issues[k]), sample))
+    lines.append("")
+    lines.append("امسحهم: <code>/dataclean</code>")
+    lines.append("<i>ده بيحصل لما المنهج يتحدّث وعدد الأسئلة يتغيّر.</i>")
+    return "\n".join(lines)
+
+
+def data_clean(uid):
+    """يمسح الصفوف اللي بتشاور على محتوى مش موجود — (عدد، تفاصيل)."""
+    uid = int(uid)
+    issues = data_issues(uid)
+    total = data_issues_total(issues)
+    if not total:
+        return 0, "مفيش حاجة تتشال — بياناتك نضيفة ✅"
+    for lv, qi in issues["mistakes"]:
+        _exec("DELETE FROM mistakes WHERE user_id=? AND level=? AND qidx=?", (uid, lv, qi))
+    for lv, qi in issues["quiz"]:
+        _exec("DELETE FROM quiz_answers WHERE user_id=? AND level=? AND qidx=?", (uid, lv, qi))
+    for lv, ls in issues["lessons"]:
+        _exec("DELETE FROM lesson_progress WHERE user_id=? AND level=? AND lesson=?",
+              (uid, lv, ls))
+    for lv, ls, bi in issues["exercise"]:
+        _exec("DELETE FROM exercise_marks WHERE user_id=? AND level=? AND lesson=? "
+              "AND ex_index=?", (uid, lv, ls, bi))
+    note_event(uid, "dataclean", str(total))
+    return total, "🧹 اتشال <b>%d</b> صف قديم — بياناتك بقت نضيفة." % total
+
+
+async def cmd_datacheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(data_check_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_dataclean(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    _n, msg = data_clean(update.effective_user.id)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
