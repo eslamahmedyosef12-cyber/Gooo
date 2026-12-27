@@ -6250,6 +6250,7 @@ HELP_GROUPS = [
         ("/planundo", "ارجّع خطتك قبل آخر تغيير"), ("/sessionnotes", "ملاحظات جلساتك"),
         ("/gradebook", "دفتر درجات مادة"),
         ("/planhistory", "آخر تغييرات خطتك"), ("/notesby", "ملاحظاتك مادة بمادة"),
+        ("/mbcauses", "غلطاتك حسب السبب"), ("/plancopy", "انسخ خطة يوم ليوم تاني"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11777,6 +11778,16 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbcauses", "/أسباب_غلطاتي"):
+        return (mb_causes_text(st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plancopy", "/انسخ_خطة_يوم"):
+        if len(args) < 2:
+            return ("اكتب اليومين: <code>/plancopy today tomorrow</code>", None, None)
+        ok, msg = plan_copy_day(args[0], args[1], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planhistory", "/سجل_خطتي"):
         return (plan_history_text(st), {"inline_keyboard": [[
             {"text": "📅 خطتي", "callback_data": "p:plan"},
@@ -16225,3 +16236,76 @@ def notes_by_text(st=None):
     lines.append("")
     lines.append("راجعهم: <code>/notesreview</code> · لمادة: <code>/examnotes fiqh</code>")
     return "\n".join(lines)
+
+
+# ------------------------------------------------- أسباب الغلطات ونسخ خطة يوم (دورة ١٣٤)
+def mb_causes(st=None):
+    """(إجمالي المفتوح، [(السبب، العدد)] مرتب بالأكتر)."""
+    st = load() if st is None else st
+    rows = [it for it in (st.get("mistake_bank") or [])
+            if isinstance(it, dict) and not it.get("fixed")]
+    counts = {}
+    for it in rows:
+        why = str(it.get("why") or "").strip() or "من غير سبب"
+        counts[why] = counts.get(why, 0) + 1
+    out = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))
+    return len(rows), out
+
+
+def mb_causes_text(st=None):
+    st = load() if st is None else st
+    total, rows = mb_causes(st)
+    lines = ["🏷 <b>غلطاتك حسب السبب</b>", ""]
+    if not total:
+        return "\n".join(lines + ["مفيش غلطات مفتوحة — تمام 👌",
+                                   "سجّل غلطة: <code>/mb fiqh نسيت الخطوات</code>"])
+    lines.append("مفتوح: <b>%d</b> غلطة في <b>%d</b> سبب." % (total, len(rows)))
+    lines.append("")
+    for why, n in rows[:6]:
+        pct = int(round(100.0 * n / total))
+        lines.append("• <b>%s</b>: %d (%d%%)" % (_esc(why), n, pct))
+    top_why, top_n = rows[0]
+    lines.append("")
+    if top_why != "من غير سبب":
+        lines.append("أكتر سبب: <b>%s</b> — %d غلطة. ابدأ بيه." % (_esc(top_why), top_n))
+    else:
+        lines.append("اكتب أسباب غلطاتك عشان تعرف تبدأ منين: <code>/mbwhy 1,2 نسيان</code>")
+    lines.append("اقفل واحدة: <code>/mbfix 1</code> · شوفهم: <code>/mb</code>")
+    return "\n".join(lines)
+
+
+def plan_copy_day(src, dst, st=None):
+    """ينسخ خطة يوم ليوم تاني (الملفات اللي في اليوم الهدف مش بتتلمس)."""
+    st = load() if st is None else st
+    a = plan_on(src, st)
+    b = plan_on(dst, st)
+    if a is None:
+        return False, "اليوم «%s» مش مفهوم — جرّب <code>/plancopy today tomorrow</code>" % src
+    if b is None:
+        return False, "اليوم «%s» مش مفهوم — استخدم تاريخ زي 2026-12-30 أو tomorrow" % dst
+    src_day, dst_day = a["day"], b["day"]
+    if src_day == dst_day:
+        return False, "اليومين نفس الحاجة."
+    assigned = st.get("plan_assigned") or {}
+    moved = 0
+    skipped = 0
+    for k, day_s in list(assigned.items()):
+        if str(day_s or "")[:10] != src_day.isoformat():
+            continue
+        if (st.get("items") or {}).get(k, {}).get("done"):
+            skipped += 1
+            continue
+        assigned[k] = dst_day.isoformat()
+        moved += 1
+    if not moved:
+        return False, ("مفيش ملفات فاضلة في خطة %s تنسخها." % src_day.isoformat())
+    st["plan_assigned"] = assigned
+    save(st)
+    msg = "📋 اتنقلت <b>%d</b> ملف من %s لـ %s." % (
+        moved, src_day.isoformat()[5:], dst_day.isoformat()[5:])
+    if skipped:
+        msg += "\nاتساب <b>%d</b> ملف خلصان في مكانه." % skipped
+    left = len([r for r in (plan_on(dst_day.isoformat(), st) or {}).get("rows") or []
+                if not r["done"]])
+    msg += "\nخطة %s بقى فيها <b>%d</b> ملف فاضل." % (dst_day.isoformat()[5:], left)
+    return True, msg
