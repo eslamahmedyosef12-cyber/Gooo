@@ -6214,6 +6214,7 @@ HELP_GROUPS = [
         ("/weekcheck", "شيك ليست الأسبوع"), ("/sleepcost", "تكلفة السهر"),
         ("/delfile", "امسح ملف ضفته"), ("/subjectclean", "نضّف ملفات مادة"),
         ("/notecopy", "انسخ ملاحظة بين ملفين"), ("/noteshort", "ملاحظات قصيرة"),
+        ("/examdone", "سجّل نتيجة امتحان وامسح تاريخه"), ("/planfree", "الأيام الفاضية في خطتك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11724,6 +11725,17 @@ def handle_command(text, sections=None):
         confirm = len(args) > 1 and str(args[1]).lower() in ("yes", "أيوه", "اكد")
         text, kb = subject_clean_text(args[0], confirm, st)
         return (text, kb, None)
+    if cmd in ("/examdone", "/خلصت_امتحان"):
+        if len(args) < 2:
+            return ("اكتب المادة والدرجة: <code>/examdone fiqh 18/20</code>", None, None)
+        ok, msg = exam_done(args[0], args[1], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planfree", "/أيام_فاضية"):
+        return (plan_free_text(st=st), {"inline_keyboard": [[
+            {"text": "🗓 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notecopy", "/انسخ_ملاحظة"):
         if len(args) < 3:
             return ("اكتب المادة ورقم الملفين: <code>/notecopy fiqh 1 2</code>", None, None)
@@ -15832,4 +15844,83 @@ def short_notes_text(st=None, min_len=15):
     lines.append("")
     lines.append("الملاحظة القصيرة بتنسى — اكتب فيها الخطوة اللي هتفتكرها بيها.")
     lines.append("زوّد على ملاحظة: <code>/noteadd %s 1 تفصيلة</code>" % rows[0]["sid"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- امتحان خلص + أيام فاضية (دورة ١٢٩)
+def exam_done(sid, score_arg, st=None):
+    """تسجيل نتيجة امتحان فعلي وشيل تاريخه من القائمة في خطوة واحدة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid
+    raw = str(score_arg or "").replace(" ", "")
+    if "/" not in raw:
+        return False, "اكتب الدرجة كده: <code>/examdone fiqh 18/20</code>"
+    a, b = raw.split("/", 1)
+    ok, msg = add_exam_result(sid, a, b, st)
+    if not ok:
+        return False, msg
+    st = load()
+    had = (st.get("exams") or {}).pop(str(sid), None)
+    save(st)
+    lines = [msg]
+    if had:
+        lines.append("🗑 اتشال تاريخ الامتحان (%s) — متسجلش تاني." % str(had)[:10])
+    nxt = exam_rows(st)[:1]
+    if nxt:
+        lines.append("الجاي: <b>%s</b> — %s · <code>/examplan %s</code>" % (
+            _esc(nxt[0]["n"]), _days_text(nxt[0]["days"]), nxt[0]["k"]))
+    else:
+        lines.append("مفيش امتحانات تانية مسجلة — <code>/exam %s تاريخ</code>" % sid)
+    return True, "\n".join(lines)
+
+
+def plan_free_days(days=14, st=None):
+    """الأيام الجاية: كام ملف في الخطة، وفيها امتحان ولا لأ."""
+    st = load() if st is None else st
+    t = now_local().date()
+    used = {}
+    for _k, day in (st.get("plan_assigned") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        used[d] = used.get(d, 0) + 1
+    exams = {}
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        exams.setdefault(d, []).append((section(sid) or {}).get("n") or sid)
+    out = []
+    for i in range(int(days)):
+        d = t + dt.timedelta(days=i)
+        out.append({"d": d.isoformat(), "wd": DAYS_AR[d.weekday()],
+                    "files": used.get(d, 0), "exams": exams.get(d) or []})
+    return out
+
+
+def plan_free_text(days=14, st=None):
+    st = load() if st is None else st
+    rows = plan_free_days(days, st)
+    free = [r for r in rows if r["files"] == 0 and not r["exams"]]
+    lines = ["🗓 <b>الأيام الفاضية في خطتك</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش أيام جاية."])
+    lines.append("<b>%d</b> يوم فاضي من %d — تقدر تحط فيهم ملفات." % (len(free), len(rows)))
+    lines.append("")
+    for r in free[:5]:
+        lines.append("• %s %s" % (r["d"][5:], r["wd"]))
+    if not free:
+        lines.append("مفيش أيام فاضية — خطتك مليانة، <code>/planload</code> يشوف الحمل.")
+    exam_days = [r for r in rows if r["exams"]]
+    if exam_days:
+        lines.append("")
+        lines.append("⚠️ أيام فيها امتحان:")
+        for r in exam_days[:4]:
+            lines.append("• %s — %s" % (r["d"][5:], "، ".join(_esc(x) for x in r["exams"])))
+    lines.append("")
+    lines.append("وزّع ملفات مادة: <code>/planspread fiqh 3</code>")
     return "\n".join(lines)
