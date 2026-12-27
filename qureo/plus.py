@@ -14924,6 +14924,8 @@ def command_handlers():
         CommandHandler("studentdata", cmd_studentdata),
         CommandHandler("projectlast", cmd_projectlast),
         CommandHandler("exhints", cmd_exhints),
+        CommandHandler("missfind", cmd_missfind),
+        CommandHandler("exfind", cmd_exfind),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15302,6 +15304,8 @@ def help_lines() -> str:
         "/studentdata (للمشرف) فحص بيانات طالب معيّن\n"
         "/projectlast آخر مشروع شغلت عليه\n"
         "/exhints كل تلميحات تمارين درس (مثال: /exhints 2 3)\n"
+        "/missfind دوّر في أخطائك (مثال: /missfind while)\n"
+        "/exfind دوّر في تمارين كل المستويات (مثال: /exfind array)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -19158,3 +19162,124 @@ async def cmd_exhints(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         lesson_hints_text(update.effective_user.id, args[0], args[1]),
         reply_markup=_home_kb())
+
+
+# ------------------------------------------------- بحث في الأخطاء والتمارين (دورة ١٢٦)
+def miss_find_rows(uid, word, limit=15):
+    """أخطاء مفتوحة سؤالها فيه الكلمة — [{"lv","qidx","hits","reason","text"}]."""
+    uid = int(uid)
+    w = str(word or "").strip().lower()
+    if not w:
+        return []
+    _ensure_mistake_reason_col()
+    out = []
+    for r in _all("SELECT level, qidx, hits, reason FROM mistakes "
+                  "WHERE user_id=? AND mastered=0 ORDER BY hits DESC", (uid,)):
+        text = q_text_any(int(r["level"]), int(r["qidx"]))
+        if w in text.lower():
+            out.append({"lv": int(r["level"]), "qidx": int(r["qidx"]),
+                        "hits": int(r["hits"] or 1), "reason": str(r["reason"] or ""),
+                        "text": text})
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def miss_find_text(uid, word):
+    w = " ".join(str(word or "").split())
+    lines = ["🔎 <b>بحث في أخطائك</b>", ""]
+    if not w:
+        lines.append("اكتب كلمة: <code>/missfind while</code>")
+        return "\n".join(lines)
+    rows = miss_find_rows(uid, w)
+    if not rows:
+        lines.append("مفيش أخطاء فيها «%s»." % esc(w))
+        lines.append("شوف كل أخطائك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> نتيجة لـ «%s»:" % (len(rows), esc(w)))
+    lines.append("")
+    for r in rows:
+        extra = (" · 🏷️ %s" % esc(r["reason"])) if r["reason"] else ""
+        lines.append("• م%d — %s <i>(%d غلطة%s)</i>"
+                     % (r["lv"], esc(clip(r["text"] or "سؤال", 60)), r["hits"], extra))
+    lines.append("")
+    lines.append("كل أخطائك: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+def ex_find_rows(uid, word, limit=15):
+    """تمارين نصّها أو تلميحها فيه الكلمة — [{"lv","ls","n","total","text","state"}]."""
+    uid = int(uid)
+    w = str(word or "").strip().lower()
+    if not w:
+        return []
+    try:
+        levels = [int(lv["n"]) for lv in C.index()["levels"]]
+    except Exception:  # noqa: BLE001
+        levels = []
+    out = []
+    marks_cache = {}
+    for lvn in levels:
+        try:
+            data = C.level(lvn)
+        except Exception:  # noqa: BLE001
+            continue
+        for ls, lesson in enumerate(data.get("lessons") or [], 1):
+            blocks = lesson.get("blocks") or []
+            idx = [j for j, b in enumerate(blocks) if b.get("t") == "ex"]
+            for k, j in enumerate(idx):
+                block = blocks[j]
+                blob = " ".join([str(x) for x in (block.get("prompt") or [])]
+                                + [str(block.get("hint") or "")]).lower()
+                if w not in blob:
+                    continue
+                key_ls = (lvn, ls)
+                if key_ls not in marks_cache:
+                    marks_cache[key_ls] = db.exercise_marks(uid, lvn, ls)
+                prompt = block.get("prompt") or []
+                out.append({"lv": lvn, "ls": ls, "n": k + 1, "total": len(idx),
+                            "text": str(prompt[0]) if prompt else "تمرين",
+                            "state": marks_cache[key_ls].get(j)})
+                if len(out) >= int(limit):
+                    return out
+    return out
+
+
+def ex_find_text(uid, word):
+    w = " ".join(str(word or "").split())
+    lines = ["🔎 <b>بحث في التمارين</b>", ""]
+    if not w:
+        lines.append("اكتب كلمة: <code>/exfind array</code>")
+        return "\n".join(lines)
+    rows = ex_find_rows(uid, w)
+    if not rows:
+        lines.append("مفيش تمارين فيها «%s»." % esc(w))
+        lines.append("جرّب كلمة أقصر أو بالإنجليزي.")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> نتيجة لـ «%s»:" % (len(rows), esc(w)))
+    lines.append("")
+    for r in rows:
+        mark = "✅" if r["state"] == "done" else ("🔁" if r["state"] == "review" else "⬜")
+        lines.append("%s م%d · درس %d — تمرين %d: %s"
+                     % (mark, r["lv"], r["ls"], r["n"], esc(clip(r["text"], 55))))
+    lines.append("")
+    first = rows[0]
+    lines.append("افتح أول واحد: <code>/practice %d %d %d</code>"
+                 % (first["lv"], first["ls"], first["n"]))
+    return "\n".join(lines)
+
+
+async def cmd_missfind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        miss_find_text(update.effective_user.id, " ".join(args)), reply_markup=_home_kb())
+
+
+async def cmd_exfind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        ex_find_text(update.effective_user.id, " ".join(args)), reply_markup=_home_kb())

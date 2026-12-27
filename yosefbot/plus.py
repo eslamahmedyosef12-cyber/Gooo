@@ -6211,6 +6211,7 @@ HELP_GROUPS = [
         ("/exammissing", "مواد من غير موعد امتحان"), ("/sessionavg", "طول جلساتك لكل مادة"),
         ("/finishtime", "إمتى هتخلص كل مادة"), ("/noteempty", "ملفات من غير ملاحظة"),
         ("/exampriority", "أولوية امتحاناتك"), ("/remindon", "تذكير ليوم معيّن"),
+        ("/weekcheck", "شيك ليست الأسبوع"), ("/sleepcost", "تكلفة السهر"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11698,6 +11699,14 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekcheck", "/شيك_ليست_الأسبوع"):
+        return (week_check_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepcost", "/تكلفة_السهر"):
+        return (sleep_cost_text(st), {"inline_keyboard": [[
+            {"text": "😴 نومي", "callback_data": "p:sleep"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15533,4 +15542,125 @@ def once_reminders_text(st=None):
                         _esc(_clip(str(r.get("t") or ""), 50))))
     lines.append("")
     lines.append("امسح واحد: <code>/remindon del 1</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- شيك ليست الأسبوع (دورة ١٢٦)
+def week_check_rows(st=None, days=7):
+    """٤ حاجات أساسية في آخر أسبوع — [{"label","ok","detail"}]."""
+    st = st or load()
+    try:
+        days = max(1, min(30, int(days)))
+    except (TypeError, ValueError):
+        days = 7
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    files = 0
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and str(v.get("done") or "")[:10] >= start:
+            files += 1
+    minutes = 0
+    for d, m in (st.get("minutes_by_day") or {}).items():
+        if str(d)[:10] >= start:
+            try:
+                minutes += int(m or 0)
+            except (TypeError, ValueError):
+                pass
+    notes = 0
+    for v in (st.get("notes") or {}).values():
+        if str(v or "").strip():
+            notes += 1
+    reviewed = 0
+    for d in (st.get("notes_reviewed") or {}).values():
+        if str(d or "")[:10] >= start:
+            reviewed += 1
+    fixed = 0
+    for r in (st.get("mistake_bank") or []):
+        if isinstance(r, dict) and str(r.get("fixed") or "")[:10] >= start:
+            fixed += 1
+    rows = [
+        {"label": "خلّصت ٣ ملفات على الأقل", "ok": files >= 3, "detail": "%d ملف" % files},
+        {"label": "جمعت ٩٠ دقيقة تركيز", "ok": minutes >= 90, "detail": "%d دقيقة" % minutes},
+        {"label": "راجعت ٣ ملفات", "ok": reviewed >= 3, "detail": "%d مراجعة" % reviewed},
+        {"label": "صلّحت غلطة من بنك غلطاتك", "ok": fixed >= 1, "detail": "%d غلطة" % fixed},
+        {"label": "عندك ملاحظات مكتوبة", "ok": notes >= 1, "detail": "%d ملاحظة" % notes},
+    ]
+    return rows
+
+
+def week_check_text(st=None, days=7):
+    st = load() if st is None else st
+    rows = week_check_rows(st, days)
+    done = len([r for r in rows if r["ok"]])
+    lines = ["✅ <b>شيك ليست آخر %d يوم</b>" % int(days), ""]
+    for r in rows:
+        lines.append("%s %s <i>(%s)</i>"
+                     % ("✅" if r["ok"] else "⬜", _esc(r["label"]), _esc(r["detail"])))
+    lines.append("")
+    lines.append("خلّصت <b>%d</b> من <b>%d</b>." % (done, len(rows)))
+    left = [r for r in rows if not r["ok"]]
+    if not left:
+        lines.append("🎉 كل حاجة اتعملت — أسبوع كامل.")
+    else:
+        lines.append("الناقص: %s" % _esc(left[0]["label"]))
+        lines.append("ابدأ بالسهل: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تكلفة السهر (دورة ١٢٦)
+def sleep_cost_stats(st=None, days=30):
+    """فرق إنتاجك بين ليالي نوم كفاية وليالي قليلة — dict أو None."""
+    st = st or load()
+    s = sleep_stats(days, st)
+    if s["good"] < 2 or s["short"] < 2:
+        return None
+    files_by_day = {}
+    for v in (st.get("items") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        d = str(v.get("done") or "")[:10]
+        if d:
+            files_by_day[d] = files_by_day.get(d, 0) + 1
+    good_days = [r for r in s["rows"] if r["h"] is not None and r["h"] >= 7]
+    short_days = [r for r in s["rows"] if r["h"] is not None and r["h"] < 6]
+    def avg_files(rs):
+        if not rs:
+            return 0.0
+        tot = 0
+        for r in rs:
+            nxt = (dt.date.fromisoformat(r["d"]) + dt.timedelta(days=1)).isoformat()
+            tot += files_by_day.get(nxt, 0)
+        return tot / float(len(rs))
+    return {"good_min": s["good_min"], "short_min": s["short_min"],
+            "good_files": avg_files(good_days), "short_files": avg_files(short_days),
+            "good": s["good"], "short": s["short"]}
+
+
+def sleep_cost_text(st=None, days=30):
+    st = load() if st is None else st
+    d = sleep_cost_stats(st, days)
+    lines = ["😴 <b>تكلفة السهر</b> — آخر %d يوم" % int(days), ""]
+    if not d:
+        lines.append("محتاج تسجل نومك كام يوم (٧+ ساعات وكام يوم أقل من ٦) عشان أحسب.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    diff_min = int(round(d["good_min"] - d["short_min"]))
+    lines.append("بعد ليالي ٧+ ساعات: <b>%d</b> دقيقة تركيز في المتوسط."
+                 % int(round(d["good_min"])))
+    lines.append("بعد ليالي أقل من ٦: <b>%d</b> دقيقة." % int(round(d["short_min"])))
+    lines.append("")
+    if diff_min > 0:
+        lines.append("🔴 الليلة القصيرة بتكلفك حوالي <b>%d</b> دقيقة تركيز تاني يوم." % diff_min)
+        if d["good_files"] or d["short_files"]:
+            lines.append("ملفات: <b>%0.1f</b> بعد النوم الكويس مقابل <b>%0.1f</b> بعد السهر."
+                         % (d["good_files"], d["short_files"]))
+        lines.append("يعني السهر مش بيوفّر وقت — بياخده من بكرة.")
+    elif diff_min < 0:
+        lines.append("مفاجأة: تركيزك أعلى بعد الليالي القصيرة بـ<b>%d</b> دقيقة."
+                     % abs(diff_min))
+        lines.append("بس ده مش سبب تسهر — راقب النتيجة كام يوم كمان.")
+    else:
+        lines.append("مفيش فرق واضح بين الليالي الكويسة والقصيرة في بياناتك.")
+    lines.append("")
+    lines.append("هدف النوم: <code>/sleepgoal 7.5</code>")
     return "\n".join(lines)
