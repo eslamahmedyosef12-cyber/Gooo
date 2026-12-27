@@ -6260,6 +6260,7 @@ HELP_GROUPS = [
         ("/planby", "خطتك مادة بمادة"),
         ("/plancsv", "خطتك كملف CSV"), ("/examscsv", "امتحاناتك كملف CSV"),
         ("/gradepred", "توقع درجتك الجاية"),
+        ("/sessionbreak", "الراحة بين جلساتك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11794,6 +11795,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionbreak", "/راحتي"):
+        return (session_break_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:sessions"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradepred", "/توقع_درجتي"):
         return (grade_predict_text(st), {"inline_keyboard": [[
             {"text": "🧮 درجاتي", "callback_data": "p:grades"},
@@ -16910,4 +16915,58 @@ def grade_predict_text(st=None):
         lines.append("كمّل كده: <code>/gradeweek</code> يشوف أسبوعك.")
     lines.append("")
     lines.append("الدهان مش حكم — التوقع بيتغير مع أول درجة جديدة.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- الراحة بين الجلسات (دورة ١٤٤)
+def session_breaks(days=7, st=None):
+    """(عدد الفواصل، متوسط الدقايق، أقصر، أطول) من سجل جلساتك."""
+    st = load() if st is None else st
+    since = (now_local() - dt.timedelta(days=int(days))).strftime("%Y-%m-%d %H:%M:%S")
+    stamps = []
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        raw = str(r.get("ts") or "")
+        if raw < since:
+            continue
+        try:
+            stamps.append(dt.datetime.strptime(raw[:19], "%Y-%m-%d %H:%M:%S"))
+        except ValueError:
+            continue
+    stamps.sort()
+    gaps = []
+    for a, b in zip(stamps, stamps[1:]):
+        mins = int(round((b - a).total_seconds() / 60.0))
+        if 0 <= mins <= 600:
+            gaps.append(mins)
+    if not gaps:
+        return {"n": 0, "avg": 0, "short": 0, "long": 0, "sessions": len(stamps),
+                "days": int(days)}
+    return {"n": len(gaps), "avg": int(round(sum(gaps) / len(gaps))), "short": min(gaps),
+            "long": max(gaps), "sessions": len(stamps), "days": int(days)}
+
+
+def session_break_text(st=None):
+    st = load() if st is None else st
+    d = session_breaks(7, st)
+    lines = ["☕ <b>الراحة بين جلساتك</b>", ""]
+    if d["n"] == 0:
+        lines.append("محتاج جلسة تانية على الأقل في الأسبوع ده عشان أحسب الفواصل.")
+        lines.append("")
+        lines.append("سجّل: <code>/logminutes 25</code>")
+        return "\n".join(lines)
+    lines.append("<i>آخر ٧ أيام · %d جلسة</i>" % d["sessions"])
+    lines.append("")
+    lines.append("متوسط الراحة: <b>%d</b> دقيقة" % d["avg"])
+    lines.append("أقصر راحة: %d دقيقة · أطول راحة: %d دقيقة" % (d["short"], d["long"]))
+    lines.append("")
+    if d["avg"] < 5:
+        lines.append("راحتك قصيرة أوي — ٥-١٠ دقايق بين الجلسات بيرجّع تركيزك.")
+    elif d["avg"] > 60:
+        lines.append("الفواصل طويلة — جرّب جلسة أطول شوية بدل الوقفات الكتير.")
+    else:
+        lines.append("إيقاعك متوازن — كمّل كده.")
+    lines.append("")
+    lines.append("جلسة جديدة: <code>/focus</code> · التاريخ: <code>/sessions</code>")
     return "\n".join(lines)
