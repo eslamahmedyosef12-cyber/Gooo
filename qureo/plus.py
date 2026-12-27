@@ -14928,6 +14928,8 @@ def command_handlers():
         CommandHandler("exfind", cmd_exfind),
         CommandHandler("projectrename", cmd_projectrename),
         CommandHandler("projectdel", cmd_projectdel),
+        CommandHandler("projectnew", cmd_projectnew),
+        CommandHandler("projectcode", cmd_projectcode),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15310,6 +15312,8 @@ def help_lines() -> str:
         "/exfind دوّر في تمارين كل المستويات (مثال: /exfind array)\n"
         "/projectrename غيّر اسم مشروع (مثال: /projectrename لعبتي لعبة٢)\n"
         "/projectdel امسح مشروع بالاسم (مثال: /projectdel لعبة٢)\n"
+        "/projectnew ابدأ مشروع جديد (مثال: /projectnew لعبة٣ javascript)\n"
+        "/projectcode شوف كود مشروع (مثال: /projectcode لعبة٣)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -19364,3 +19368,84 @@ async def cmd_projectdel(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     ok, msg = project_delete(update.effective_user.id, " ".join(args))
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------------------- مشروع جديد وكوده (دورة ١٢٨)
+LANGS_OK = ("javascript", "python", "html", "css", "js")
+
+
+def project_create(uid, name, lang="javascript"):
+    uid = int(uid)
+    title = " ".join(str(name or "").split())[:60]
+    if not title:
+        return False, "اكتب اسم المشروع: <code>/projectnew لعبة٣ javascript</code>"
+    language = str(lang or "javascript").strip().lower()
+    if language not in LANGS_OK:
+        return False, "اللغات المتاحة: %s" % "، ".join(LANGS_OK)
+    try:
+        n = int(_scalar("SELECT COUNT(*) FROM projects WHERE user_id=?", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        n = 0
+    if n >= 30:
+        return False, "وصلت ٣٠ مشروع — امسح واحد قديم الأول: <code>/projectdel اسم</code>"
+    try:
+        _exec("INSERT INTO projects(user_id,name,language,code) VALUES(?,?,?,?)",
+              (uid, title, language, ""))
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أعمل المشروع، جرّب تاني."
+    note_event(uid, "project_new", title[:40])
+    url = editor_url()
+    msg = "🆕 اتعمل مشروع «%s» (%s) — اكتب كودك من المحرر." % (esc(title), esc(language))
+    if url:
+        msg += "\n%s" % url
+    return True, msg
+
+
+def project_code_text(uid, name, limit=20):
+    row = project_find(uid, name)
+    if not row:
+        return "مفيش مشروع بالاسم ده. شوف: <code>/myprojects</code>"
+    code = str(row["code"] or "")
+    lines = ["💻 <b>%s</b> (%s)" % (esc(clip(str(row["name"] or ""), 40)),
+                                   esc(str(row["language"] or "—"))), ""]
+    if not code.strip():
+        lines.append("المشروع فاضي — اكتب كودك من المحرر.")
+        return "\n".join(lines)
+    body = code.split("\n")
+    shown = body[:int(limit)]
+    for ln in shown:
+        lines.append("<code>%s</code>" % esc(ln[:120]) if ln.strip() else "")
+    if len(body) > len(shown):
+        lines.append("<i>… و%d سطر كمان</i>" % (len(body) - len(shown)))
+    lines.append("")
+    lines.append("الحجم الكامل: <code>/projectinfo %s</code>" % esc(clip(str(row["name"] or ""), 20)))
+    return "\n".join(lines)
+
+
+async def cmd_projectnew(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب اسم المشروع: <code>/projectnew لعبة٣ javascript</code>\n"
+            "اللغات: javascript · python · html · css",
+            reply_markup=_home_kb())
+        return
+    name = args[0]
+    lang = args[1] if len(args) > 1 else "javascript"
+    ok, msg = project_create(update.effective_user.id, name, lang)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_projectcode(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب اسم المشروع: <code>/projectcode لعبة٣</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        project_code_text(update.effective_user.id, " ".join(args)),
+        reply_markup=_home_kb())

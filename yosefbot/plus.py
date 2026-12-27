@@ -6213,6 +6213,7 @@ HELP_GROUPS = [
         ("/exampriority", "أولوية امتحاناتك"), ("/remindon", "تذكير ليوم معيّن"),
         ("/weekcheck", "شيك ليست الأسبوع"), ("/sleepcost", "تكلفة السهر"),
         ("/delfile", "امسح ملف ضفته"), ("/subjectclean", "نضّف ملفات مادة"),
+        ("/notecopy", "انسخ ملاحظة بين ملفين"), ("/noteshort", "ملاحظات قصيرة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11723,6 +11724,17 @@ def handle_command(text, sections=None):
         confirm = len(args) > 1 and str(args[1]).lower() in ("yes", "أيوه", "اكد")
         text, kb = subject_clean_text(args[0], confirm, st)
         return (text, kb, None)
+    if cmd in ("/notecopy", "/انسخ_ملاحظة"):
+        if len(args) < 3:
+            return ("اكتب المادة ورقم الملفين: <code>/notecopy fiqh 1 2</code>", None, None)
+        ok, msg = copy_note(args[0], args[1], args[2], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📚 المادة", "callback_data": "p:subj:%s" % args[0]},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/noteshort", "/ملاحظات_قصيرة"):
+        return (short_notes_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15750,3 +15762,74 @@ def subject_clean_text(sid, confirm=False, st=None):
         save(st)
     return ("🧹 اتمسح <b>%d</b> ملف من %s." % (removed, _esc(name)),
             {"inline_keyboard": [[{"text": "📚 المادة", "callback_data": "p:subj:%s" % sid}]]})
+
+
+# ------------------------------------------------- انسخ ملاحظة (دورة ١٢٨)
+def copy_note(sid, src_idx, dst_idx, st=None):
+    """ينسخ ملاحظة ملف لملف تاني في نفس المادة."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    titles = file_titles(sid)
+    try:
+        a = int(str(src_idx).strip())
+        b = int(str(dst_idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقمي الملفين: <code>/notecopy fiqh 1 2</code>"
+    for n in (a, b):
+        if not (1 <= n <= len(titles)):
+            return False, "مفيش ملف رقم %d في %s." % (n, (section(sid) or {}).get("n") or sid)
+    if a == b:
+        return False, "الملفين نفس الحاجة."
+    src = get_note(sid, titles[a - 1], st)
+    if not str(src or "").strip():
+        return False, "مفيش ملاحظة على «%s» تنسخها." % _clip(titles[a - 1], 40)
+    dst_key = key(sid, titles[b - 1])
+    old = str((st.get("notes") or {}).get(dst_key) or "").strip()
+    line = "[%s] %s" % (today()[5:], "نسخة من «%s»" % _clip(titles[a - 1], 30))
+    st.setdefault("notes", {})[dst_key] = ((old + "\n" + line + "\n" + str(src))
+                                           if old else (line + "\n" + str(src)))[:900]
+    save(st)
+    return True, "📋 اتنقلت ملاحظة «%s» على «%s»." % (
+        _clip(titles[a - 1], 30), _clip(titles[b - 1], 30))
+
+
+# ------------------------------------------------- ملاحظات قصيرة (دورة ١٢٨)
+def short_notes_rows(st=None, min_len=15):
+    """ملاحظات قصيرة أوي إنها تفيدك بعدين."""
+    st = st or load()
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        text = str(body or "").strip()
+        if not text:
+            continue
+        if len(text) >= int(min_len):
+            continue
+        if "::" not in str(k):
+            continue
+        sid, title = str(k).split("::", 1)
+        if title == "*":
+            continue
+        out.append({"sid": sid, "title": title, "text": text, "n": len(text),
+                    "name": (section(sid) or {}).get("n") or sid})
+    out.sort(key=lambda r: r["n"])
+    return out
+
+
+def short_notes_text(st=None, min_len=15):
+    st = load() if st is None else st
+    rows = short_notes_rows(st, min_len)
+    lines = ["✏️ <b>ملاحظات قصيرة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات قصيرة — ملاحظاتك مفيدة ✅")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> ملاحظة أقصر من %d حرف." % (len(rows), int(min_len)))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — «%s»: «%s»"
+                     % (_esc(r["name"]), _esc(_clip(r["title"], 28)), _esc(_clip(r["text"], 30))))
+    lines.append("")
+    lines.append("الملاحظة القصيرة بتنسى — اكتب فيها الخطوة اللي هتفتكرها بيها.")
+    lines.append("زوّد على ملاحظة: <code>/noteadd %s 1 تفصيلة</code>" % rows[0]["sid"])
+    return "\n".join(lines)
