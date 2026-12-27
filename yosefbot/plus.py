@@ -6259,6 +6259,7 @@ HELP_GROUPS = [
         ("/sessionscsv", "جلساتك كملف CSV"), ("/mbby", "غلطاتك مادة بمادة"),
         ("/planby", "خطتك مادة بمادة"),
         ("/plancsv", "خطتك كملف CSV"), ("/examscsv", "امتحاناتك كملف CSV"),
+        ("/gradepred", "توقع درجتك الجاية"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11793,6 +11794,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradepred", "/توقع_درجتي"):
+        return (grade_predict_text(st), {"inline_keyboard": [[
+            {"text": "🧮 درجاتي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/plancsv", "/خطتي_كملف"):
         return ("📄 خطتك جاهزة كملف CSV", None, "plancsv")
     if cmd in ("/examscsv", "/امتحاناتي_كملف"):
@@ -16841,3 +16846,68 @@ def exams_csv(st=None):
         lines.append('"%s","%s","%s",%d' % (str(r["n"]).replace('"', "'"), r["k"],
                                             str(r["date"])[:10], int(r["days"])))
     return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------- توقع الدرجة الجاية (دورة ١٤٣)
+def grade_predict(st=None, limit=3):
+    """توقع الدرجة الجاية من آخر درجاتك (الأحدث له وزن أكبر)."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for s in SECTIONS:
+        sid = s.get("k") or ""
+        if not sid:
+            continue
+        rows = [g for g in (st.get("grades") or {}).get(sid) or [] if isinstance(g, dict)]
+        pcts = []
+        for g in rows[-int(limit):]:
+            try:
+                s_v, m_v = float(g.get("s") or 0), float(g.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m_v > 0:
+                pcts.append(100.0 * s_v / m_v)
+        if not pcts:
+            continue
+        weights = list(range(1, len(pcts) + 1))
+        pred = sum(p * w for p, w in zip(pcts, weights)) / float(sum(weights))
+        try:
+            target = float(targets.get(sid) or 0)
+        except (TypeError, ValueError):
+            target = 0.0
+        out.append({"sid": sid, "name": s.get("n") or sid, "pred": int(round(pred)),
+                    "last": int(round(pcts[-1])), "n": len(pcts), "target": int(target)})
+    out.sort(key=lambda r: r["pred"])
+    return out
+
+
+def grade_predict_text(st=None):
+    st = load() if st is None else st
+    rows = grade_predict(st)
+    lines = ["🔮 <b>توقع درجتك الجاية</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش درجات كفاية — <code>/grade fiqh 18/20</code>"])
+    lines.append("<i>من آخر ٣ درجات، الأحدث له وزن أكبر.</i>")
+    lines.append("")
+    for r in rows[:8]:
+        part = "• <b>%s</b>: متوقع <b>%d%%</b> (آخرها %d%%)" % (_esc(r["name"]), r["pred"],
+                                                                r["last"])
+        if r["target"]:
+            gap = r["pred"] - r["target"]
+            if gap >= 0:
+                part += " · فوق هدفك ✅"
+            elif gap >= -10:
+                part += " · قريب من هدفك (%d%%)" % r["target"]
+            else:
+                part += " · بعيد عن هدفك (%d%%)" % r["target"]
+        lines.append(part)
+    lines.append("")
+    low = [r for r in rows if r["target"] and r["pred"] < r["target"] - 10]
+    if low:
+        lines.append("ابدأ بـ<b>%s</b>: <code>/gradebook %s</code> يشوف درجاتها."
+                     % (_esc(low[0]["name"]), low[0]["sid"]))
+    else:
+        lines.append("كمّل كده: <code>/gradeweek</code> يشوف أسبوعك.")
+    lines.append("")
+    lines.append("الدهان مش حكم — التوقع بيتغير مع أول درجة جديدة.")
+    return "\n".join(lines)
