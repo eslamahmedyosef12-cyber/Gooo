@@ -46,6 +46,7 @@ DEFAULT = {
     "focus_goal": 0,      # هدف التركيز اليومي بالدقايق
     "plan_assigned": {},  # "sid::title" -> أول يوم ظهر في الخطة
     "plan_undo": {},      # نسخة الخطة اللي قبل آخر تغيير
+    "plan_log": [],       # آخر تغييرات الخطة [{"ts","from","to"}]
     "custom_items": {},   # sid -> [ملفات ضافها المستخدم]
     "last_weekly": "",    # آخر أسبوع اتبعت فيه تقرير الأسبوع
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
@@ -110,6 +111,10 @@ def _plan_shadow(state: dict) -> None:
             return
         if prev and not _PLAN_RESTORE["on"]:
             state["plan_undo"] = prev
+            log = [r for r in (state.get("plan_log") or []) if isinstance(r, dict)]
+            log.append({"ts": now_local().strftime("%Y-%m-%d %H:%M"),
+                        "from": len(prev), "to": len(now_plan)})
+            state["plan_log"] = log[-20:]
         with open(path, "w", encoding="utf-8") as fh:
             json.dump(now_plan, fh, ensure_ascii=False)
     except Exception:  # noqa: BLE001
@@ -6244,6 +6249,7 @@ HELP_GROUPS = [
         ("/planmark", "خلّصت ملف من خطة النهارده"), ("/sessionnote", "ملاحظة على آخر جلسة"),
         ("/planundo", "ارجّع خطتك قبل آخر تغيير"), ("/sessionnotes", "ملاحظات جلساتك"),
         ("/gradebook", "دفتر درجات مادة"),
+        ("/planhistory", "آخر تغييرات خطتك"), ("/notesby", "ملاحظاتك مادة بمادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11771,6 +11777,14 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planhistory", "/سجل_خطتي"):
+        return (plan_history_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesby", "/ملاحظاتي_بمادة"):
+        return (notes_by_text(st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradebook", "/دفتر_درجاتي"):
         if not args:
             return ("اكتب المادة: <code>/gradebook fiqh</code>", None, None)
@@ -16144,3 +16158,70 @@ def _num(x):
     except (TypeError, ValueError):
         return str(x)
     return str(int(f)) if abs(f - int(f)) < 0.01 else ("%g" % f)
+
+
+# ------------------------------------------------- سجل الخطة + ملاحظات بمادة (دورة ١٣٣)
+def plan_history_text(st=None, limit=6):
+    """آخر تغييرات خطتك: إمتى وكم ملف كان وكم بقى."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("plan_log") or []) if isinstance(r, dict)]
+    lines = ["🗂 <b>سجل تغييرات خطتك</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش تغييرات مسجلة لسه — <code>/planauto</code> يوزّع، "
+                                   "وهنا هتشوف كل تغيير."])
+    now_n = len(st.get("plan_assigned") or {})
+    lines.append("دلوقتي في خطتك <b>%d</b> ملف." % now_n)
+    lines.append("")
+    for r in list(reversed(rows))[:int(limit)]:
+        frm, to = int(r.get("from") or 0), int(r.get("to") or 0)
+        arrow = "⬆️" if to > frm else ("⬇️" if to < frm else "=")
+        lines.append("• %s — من %d لـ %d ملف %s" % (str(r.get("ts") or ""), frm, to, arrow))
+    lines.append("")
+    lines.append("ترجّع آخر تغيير: <code>/planundo</code>")
+    return "\n".join(lines)
+
+
+def notes_by_rows(st=None):
+    """عدد الملاحظات لكل مادة + كام واحدة ما اتراجعتش."""
+    st = load() if st is None else st
+    out = []
+    for s in SECTIONS:
+        sid = s.get("k") or ""
+        if not sid:
+            continue
+        total = 0
+        reviewed = 0
+        for k, body in (st.get("notes") or {}).items():
+            if not isinstance(body, str) or not body.strip():
+                continue
+            s_id, _sep, title = str(k).partition("::")
+            if s_id != sid or not title or title == "*":
+                continue
+            total += 1
+            if str((st.get("notes_reviewed") or {}).get(k) or "").strip():
+                reviewed += 1
+        if total:
+            out.append({"sid": sid, "name": s.get("n") or sid, "total": total,
+                        "reviewed": reviewed, "fresh": total - reviewed})
+    out.sort(key=lambda r: -r["total"])
+    return out
+
+
+def notes_by_text(st=None):
+    st = load() if st is None else st
+    rows = notes_by_rows(st)
+    lines = ["📝 <b>ملاحظاتك مادة بمادة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات مسجلة — <code>/note fiqh الوضوء راجع الخطوات</code>")
+        return "\n".join(lines)
+    total = sum(r["total"] for r in rows)
+    fresh = sum(r["fresh"] for r in rows)
+    lines.append("<b>%d</b> ملاحظة في <b>%d</b> مادة · <b>%d</b> ما اتراجعتش."
+                 % (total, len(rows), fresh))
+    lines.append("")
+    for r in rows[:8]:
+        extra = (" · <b>%d</b> جديدة" % r["fresh"]) if r["fresh"] else " · كلها اتراجعت ✅"
+        lines.append("• <b>%s</b>: %d ملاحظة%s" % (_esc(r["name"]), r["total"], extra))
+    lines.append("")
+    lines.append("راجعهم: <code>/notesreview</code> · لمادة: <code>/examnotes fiqh</code>")
+    return "\n".join(lines)
