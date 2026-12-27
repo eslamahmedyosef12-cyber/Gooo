@@ -6255,6 +6255,7 @@ HELP_GROUPS = [
         ("/sessionnoteedit", "عدّل ملاحظة آخر جلسة"), ("/planshift", "زحزح خطتك أيام"),
         ("/mbclosed", "غلطاتك اللي قفلتها"), ("/targetsmissing", "مواد من غير هدف"),
         ("/examsconflict", "امتحانات في نفس اليوم"),
+        ("/gradesmissing", "مواد من غير درجات"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11789,6 +11790,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradesmissing", "/مواد_من_غير_درجات"):
+        return (grades_missing_text(st), {"inline_keyboard": [[
+            {"text": "🧮 درجاتي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mbclosed", "/غلطات_قفلتها"):
         return (mb_closed_text(st=st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -12176,8 +12181,15 @@ def mistake_bank_text(st=None):
                  % (len(rows), fixed_week))
     lines.append("")
     for r in rows[:8]:
-        lines.append("%d. %s — %s (%s)" % (r["n"], _clip(r["what"], 46), r["name"],
-                                           r["d"][5:] or "—"))
+        age = ""
+        try:
+            gap = (now_local().date() - dt.date.fromisoformat(str(r["d"])[:10])).days
+            if gap >= 14:
+                age = " ⏳%d يوم" % gap
+        except (TypeError, ValueError):
+            age = ""
+        lines.append("%d. %s — %s (%s)%s" % (r["n"], _clip(r["what"], 46), r["name"],
+                                             r["d"][5:] or "—", age))
         if r.get("note"):
             lines.append("   <i>%s</i>" % _clip(r["note"], 60))
     lines.append("")
@@ -16641,4 +16653,41 @@ def exam_conflict_text(st=None):
     lines.append("")
     lines.append("خطّط قبلهم: <code>/examplan %s</code> · الدقايق: <code>/examminutes</code>"
                  % (rows[0]["k"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- مواد من غير درجات (دورة ١٣٩)
+def grades_missing(st=None):
+    """مواد لسه مفيهاش أي درجة مسجلة."""
+    st = load() if st is None else st
+    out = []
+    for s in SECTIONS:
+        sid = s.get("k") or ""
+        if not sid:
+            continue
+        rows = [g for g in (st.get("grades") or {}).get(sid) or [] if isinstance(g, dict)]
+        if rows:
+            continue
+        exam = str((st.get("exams") or {}).get(sid) or "")[:10]
+        out.append({"sid": sid, "name": s.get("n") or sid, "exam": exam,
+                    "files": len(s.get("items") or [])})
+    return out
+
+
+def grades_missing_text(st=None):
+    st = load() if st is None else st
+    rows = grades_missing(st)
+    lines = ["🧮 <b>مواد من غير درجات</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["كل موادك فيها درجات مسجلة ✅ <code>/gradeboard</code> يشوفها."])
+    lines.append("<b>%d</b> مادة مفيهاش أي درجة:" % len(rows))
+    lines.append("")
+    for r in rows[:8]:
+        tail = ""
+        if r["exam"]:
+            tail = " · امتحان %s" % r["exam"][5:]
+        lines.append("• <b>%s</b> (%d ملف)%s" % (_esc(r["name"]), r["files"], tail))
+    lines.append("")
+    lines.append("سجّل أول درجة: <code>/grade %s 18/20</code>" % rows[0]["sid"])
+    lines.append("أو كذا واحدة: <code>/gradesimport</code>")
     return "\n".join(lines)

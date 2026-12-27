@@ -14845,6 +14845,7 @@ def command_handlers():
         CommandHandler("mocknotes", cmd_mocknotes),
         CommandHandler("reasonclear", cmd_reasonclear),
         CommandHandler("exnotesfile", cmd_exnotesfile),
+        CommandHandler("myweek", cmd_myweek),
         CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("srslapses", cmd_srslapses),
         CommandHandler("savestreak", cmd_savestreak),
@@ -15316,7 +15317,7 @@ def help_lines() -> str:
         "/streakgoal هدف سلسلة أيامك\n"        "/myxp نقاطك النهارده وترتيبك\n"
         "/classready (للمشرف) جاهزية الفصل للامتحان\n"        "/leagueweek بطولة الأسبوع: نقاطك دلوقتي وقد إيه الشهر اللي فات\n"
         "/assignlate (للمشرف) مين لسه ما خلّصش كل واجب\n"        "/myfeedback الاقتراحات اللي بعتها\n"
-        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/exreviewdone خلّصت مراجعة تمرين (مثال: /exreviewdone 3 2 1)\n"        "/exreviewclear امسح كل علامات المراجعة في مستوى (بتأكيد)\n"        "/projectfile نزّل كود مشروع كملف (مثال: /projectfile لعبة٣)\n"        "/projectdup انسخ مشروع باسم جديد (مثال: /projectdup لعبة٣ لعبة٤)\n"        "/classprojects (للمشرف) مين بيكتب كود في المحرر\n"        "/mocknotes ملاحظاتك على المحاكاة السابقة\n"        "/reasonclear امسح سبب غلطة (مثال: /reasonclear 3 5)\n"        "/exnotesfile نزّل ملاحظات التمارين كملف (مثال: /exnotesfile 3)\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/mocknote ملاحظة على آخر محاكاة (إيه اللي ضيّع الدرجة)\n"        "/mockdel امسح آخر محاكاة اتسجلت غلط\n"        "/mockagain أعِد آخر محاكاة بنفس الأسئلة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/mistakedel امسح غلطة اتسجلت غلط (مثال: /mistakedel 3 5)\n"        "/certcheck اتأكد من شهادة برمزها (مثال: /certcheck QR-3-ABCDE)\n"        "/certget نزّل صورة شهادة من رمزها\n"        "/exnote ملاحظة على تمرين (مثال: /exnote 3 2 1 راجع الخطوة ٢)\n"        "/exnotes ملاحظاتك على تمارين مستوى\n"        "/exnotedel امسح ملاحظة تمرين\n"        "/exnotefind دوّر في ملاحظات التمارين (مثال: /exnotefind كسر)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/noteedit عدّل ملاحظة درس (مثال: /noteedit 3 2 نص جديد)\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/attend (للمشرف) ابدأ حضور الحصة — /attend end تقفله\n"        "/here سجل حضورك بكود الحصة\n"        "/attendhistory سجل الحضور\n"        "/lessonreview دروس مستحقة المراجعة (و /lessonreview done 2 3)\n"        "/attendrisk (للمشرف) حضور أقل من ٧٠٪\n"        "/question اسأل المشرف سؤال (ومن غير كلام تشوف ردودك)\n"        "/questions (للمشرف) أسئلة الطلاب المستنية\n"        "/answerq (للمشرف) ارد على سؤال: /answerq 3 ردك\n"        "/myanswers ردود المشرف على أسئلتك\n"        "/notebook نزّل ملاحظاتك في ملف\n"        "/qstats (للمشرف) حِمل أسئلة الطلاب\n"        "/studentcard (للمشرف) كارت طالب: حضور وأسئلة ومراجعة\n"        "/attendsummary (للمشرف) الحضور أسبوع بأسبوع\n"        "/qreminder (للمشرف) أسئلة مستنية رد من زمان\n"        "/health فحص سريع للبوت\n"        "/classexport (للمشرف) نزّل بيانات الفصل\n"        "/classidle (للمشرف) طلاب مش دخلوا من كذا يوم\n"        "/parentweekly تقرير أهلك الأسبوعي (on/off)\n"        "/classmonth (للمشرف) ملخص الفصل في آخر ٣٠ يوم\n"        "/lessonmap خريطة دروس مستوى (مثال: /lessonmap 2)\n"        "/examdate مواعيد امتحانات المستويات (/examdate 3 2027-01-10)\n"        "/attendauto (للمشرف) اقفل الحضور اللي فات وقته\n"        "/levelplan خطة مستوى قبل امتحانه (مثال: /levelplan 3)\n"        "/classexams (للمشرف) تقويم امتحانات الفصل\n"        "/attendboard ترتيب الفصل في الحضور\n"        "/examremind تنبيه يومي قبل امتحانك (on/off)\n"        "/lessonrecap ملخص درس (مثال: /lessonrecap 2 3)\n"        "/recapqueue ملخص الدروس اللي فتحتها الأسبوع ده\n"        "/exprogress تقدّم تمارين مستوى درس درس (مثال: /exprogress 2)\n"
+        "/myplace نتيجة اختبار تحديد مستواك\n"        "/weekday دقة إجاباتك في كل يوم من أيام الأسبوع\n"        "/ranketa توقع إمتى توصل الرتبة اللي بعدها\n"        "/pace سرعتك في المنهج وإمتى تخلصه\n"        "/fixgoal هدفك في إصلاح الأخطاء (و /fixgoal 6 تحدده)\n"        "/exreview تمارين علّمت عليها «محتاج مراجعة»\n"        "/exreviewdone خلّصت مراجعة تمرين (مثال: /exreviewdone 3 2 1)\n"        "/exreviewclear امسح كل علامات المراجعة في مستوى (بتأكيد)\n"        "/projectfile نزّل كود مشروع كملف (مثال: /projectfile لعبة٣)\n"        "/projectdup انسخ مشروع باسم جديد (مثال: /projectdup لعبة٣ لعبة٤)\n"        "/classprojects (للمشرف) مين بيكتب كود في المحرر\n"        "/mocknotes ملاحظاتك على المحاكاة السابقة\n"        "/reasonclear امسح سبب غلطة (مثال: /reasonclear 3 5)\n"        "/exnotesfile نزّل ملاحظات التمارين كملف (مثال: /exnotesfile 3)\n"        "/myweek حصيلة أسبوعك: إجابات ومحاكاة وبطاقات\n"        "/planhealth خطة المراجعة ماشية في وقتها ولا متأخرة\n"        "/srslapses البطاقات اللي بتنساها كل مرة\n"        "/savestreak أنقذ سلسلتك قبل نص الليل\n"        "/repeatwrong الأسئلة اللي غلطت فيها أكتر من مرة\n"        "/newstudents (للمشرف) الطلاب الجدد وتقدمهم\n"        "/focusdrop جلسات التركيز اللي بتلغيها\n"        "/placeboard (للمشرف) نتايج تحديد المستوى للفصل\n"        "/leaguehistory نقاطك أسبوع بأسبوع\n"        "/referrals (للمشرف) مين بيجيب طلاب بالدعوات\n"        "/srsdeck نضج بطاقاتك: جديد ومتعلم ومتقن\n"        "/classdigest (للمشرف) ملخص الفصل الأسبوعي\n"        "/certqueue (للمشرف) مين قريب من شهادة\n"        "/goals كل أهدافك وحالتها\n"        "/qotdweek سؤال اليوم أسبوع بأسبوع\n"        "/mistakewin أخطاء ظهرت مقابل اللي اتصححت\n"        "/duelweek مبارزاتك الأسبوع ده\n"        "/focusbest أحسن ساعة بتذاكر فيها\n"        "/lessonstreak أيام ورا بعض بتفتح فيها دروس جديدة\n"        "/savedcheck المحفوظات اللي لسه بتغلط فيها\n"        "/weakmock محاكاة من أضعف مستوياتك\n"        "/mockblank الأسئلة اللي بتسيبها فاضية في المحاكاة\n"        "/mocknote ملاحظة على آخر محاكاة (إيه اللي ضيّع الدرجة)\n"        "/mockdel امسح آخر محاكاة اتسجلت غلط\n"        "/mockagain أعِد آخر محاكاة بنفس الأسئلة\n"        "/challenge تحدي شخصي ٣ أيام (مثال: /challenge 30)\n"        "/classweak (للمشرف) أضعف مستويات الفصل\n"        "/sprintstats تاريخ تحدي الستين ثانية\n"        "/xpbreakdown نقاطك جاية منين\n"        "/mocklevel دقتك في المحاكاة لكل مستوى\n"        "/journey رحلتك من أول يوم لحد النهارده\n"        "/classconfused (للمشرف) أسئلة الفصل بتغلط فيها\n"        "/studentdrill (للمشرف) أضعف مستويات طالب معين\n"        "/tip خطوتك الجاية دلوقتي\n"        "/mockgoal هدف المحاكاة الأسبوعي (مثال: /mockgoal 3)\n"        "/classquest تحدي الفصل بالإجابات الصح\n"        "/homeworkpace هل هتلحق الواجب في وقته\n"        "/classpairs شركاء المراجعة (شريك بنفس أضعف مستوى)\n"        "/pairweek أسبوعك مقابل أسبوع شريكك\n"        "/mocktarget هدفك في المحاكاة (مثال: /mocktarget 80)\n"        "/livequiz (للمشرف) مسابقة الفصل الحيّة — /livequiz 3 تبدأ، /livequiz end تقفل\n"        "/answer جاوب سؤال في المسابقة: /answer 1 B\n"        "/mistakenote اكتب سبب غلطتك على السؤال نفسه\n"        "/mistakesheet ورقة مراجعة أخطاء مستوى (مثال: /mistakesheet 3)\n"        "/mistakedel امسح غلطة اتسجلت غلط (مثال: /mistakedel 3 5)\n"        "/certcheck اتأكد من شهادة برمزها (مثال: /certcheck QR-3-ABCDE)\n"        "/certget نزّل صورة شهادة من رمزها\n"        "/exnote ملاحظة على تمرين (مثال: /exnote 3 2 1 راجع الخطوة ٢)\n"        "/exnotes ملاحظاتك على تمارين مستوى\n"        "/exnotedel امسح ملاحظة تمرين\n"        "/exnotefind دوّر في ملاحظات التمارين (مثال: /exnotefind كسر)\n"        "/lessonnote ملاحظتك على درس (مثال: /lessonnote 3 2 راجع المثال)\n"        "/lessonnotesheet ورقة ملاحظاتك في مستوى\n"        "/srsadd ضيف غلطاتك لبطاقات المراجعة (mock أو mistakes)\n"        "/workload حمولة الأيام الجاية: بطاقات ودروس\n"        "/examday ورقة قبل امتحان مستوى (مثال: /examday 3)\n"        "/lessonnotedel امسح ملاحظة درس\n"        "/noteedit عدّل ملاحظة درس (مثال: /noteedit 3 2 نص جديد)\n"        "/notefind دوّر في ملاحظاتك (مثال: /notefind كسر)\n"        "/srsremove شيل بطاقة من المراجعة\n"        "/attend (للمشرف) ابدأ حضور الحصة — /attend end تقفله\n"        "/here سجل حضورك بكود الحصة\n"        "/attendhistory سجل الحضور\n"        "/lessonreview دروس مستحقة المراجعة (و /lessonreview done 2 3)\n"        "/attendrisk (للمشرف) حضور أقل من ٧٠٪\n"        "/question اسأل المشرف سؤال (ومن غير كلام تشوف ردودك)\n"        "/questions (للمشرف) أسئلة الطلاب المستنية\n"        "/answerq (للمشرف) ارد على سؤال: /answerq 3 ردك\n"        "/myanswers ردود المشرف على أسئلتك\n"        "/notebook نزّل ملاحظاتك في ملف\n"        "/qstats (للمشرف) حِمل أسئلة الطلاب\n"        "/studentcard (للمشرف) كارت طالب: حضور وأسئلة ومراجعة\n"        "/attendsummary (للمشرف) الحضور أسبوع بأسبوع\n"        "/qreminder (للمشرف) أسئلة مستنية رد من زمان\n"        "/health فحص سريع للبوت\n"        "/classexport (للمشرف) نزّل بيانات الفصل\n"        "/classidle (للمشرف) طلاب مش دخلوا من كذا يوم\n"        "/parentweekly تقرير أهلك الأسبوعي (on/off)\n"        "/classmonth (للمشرف) ملخص الفصل في آخر ٣٠ يوم\n"        "/lessonmap خريطة دروس مستوى (مثال: /lessonmap 2)\n"        "/examdate مواعيد امتحانات المستويات (/examdate 3 2027-01-10)\n"        "/attendauto (للمشرف) اقفل الحضور اللي فات وقته\n"        "/levelplan خطة مستوى قبل امتحانه (مثال: /levelplan 3)\n"        "/classexams (للمشرف) تقويم امتحانات الفصل\n"        "/attendboard ترتيب الفصل في الحضور\n"        "/examremind تنبيه يومي قبل امتحانك (on/off)\n"        "/lessonrecap ملخص درس (مثال: /lessonrecap 2 3)\n"        "/recapqueue ملخص الدروس اللي فتحتها الأسبوع ده\n"        "/exprogress تقدّم تمارين مستوى درس درس (مثال: /exprogress 2)\n"
         "/exqueue الدروس اللي فتحتها وفيها تمارين ناقصة\n"
         "/mistakereason حدد سبب غلطتك (مثال: /mistakereason 3 5 نسيت)\n"
         "/reasonstats أسباب أخطائك وأكترها\n"
@@ -20339,4 +20340,90 @@ async def cmd_exnotesfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except TelegramError:
         pass
     await update.message.reply_text("مش قادر أبعت الملف دلوقتي — جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- حصيلة الأسبوع (دورة ١٣٩)
+def my_week(uid, days=7):
+    """أرقام آخر ٧ أيام من اللي متسجل فعلًا."""
+    uid = int(uid)
+    days = max(1, int(days))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    ev = {}
+    for r in _all("SELECT kind, COUNT(*) n FROM px_events WHERE user_id=? AND ts>=? "
+                  "GROUP BY kind", (uid, since)):
+        ev[str(r["kind"] or "")] = int(r["n"] or 0)
+    active_days = int(_scalar("SELECT COUNT(DISTINCT substr(ts,1,10)) FROM px_events "
+                              "WHERE user_id=? AND ts>=?", (uid, since)) or 0)
+    daily_done = int(_scalar("SELECT COUNT(*) FROM px_daily WHERE user_id=? AND day>=? "
+                             "AND done IS NOT NULL", (uid, since)) or 0)
+    mocks = _all("SELECT score, total FROM px_mock WHERE user_id=? AND state='done' "
+                 "AND substr(started,1,10)>=?", (uid, since))
+    mock_pcts = [int(round(100.0 * int(m["score"] or 0) / int(m["total"] or 1)))
+                 for m in mocks if int(m["total"] or 0) > 0]
+    cards = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND last>=?",
+                        (uid, since)) or 0)
+    certs = int(_scalar("SELECT COUNT(*) FROM px_certs WHERE user_id=? "
+                        "AND substr(created,1,10)>=?", (uid, since)) or 0)
+    notes = int(_scalar("SELECT COUNT(*) FROM px_lesson_notes WHERE user_id=? "
+                        "AND substr(updated,1,10)>=?", (uid, since)) or 0) if _has_lesson_notes() else 0
+    return {"days": days, "since": since, "events": ev, "active_days": active_days,
+            "daily_done": daily_done, "mocks": len(mock_pcts), "mock_avg":
+            int(round(sum(mock_pcts) / len(mock_pcts))) if mock_pcts else 0,
+            "mock_best": max(mock_pcts) if mock_pcts else 0, "cards": cards,
+            "certs": certs, "notes": notes}
+
+
+def _has_lesson_notes():
+    try:
+        _ensure_lesson_notes()
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def my_week_text(uid, days=7):
+    d = my_week(uid, days)
+    lines = ["📅 <b>حصيلة أسبوعك</b>", ""]
+    lines.append("<i>من %s لـ %s</i>" % (d["since"], today().isoformat()))
+    lines.append("")
+    if not d["active_days"] and not d["mocks"] and not d["cards"] and not d["daily_done"]:
+        lines.append("مفيش نشاط مسجل الأسبوع ده.")
+        lines.append("")
+        lines.append("ابدأ بسهولة: <code>/daily</code> أو <code>/q</code>")
+        return "\n".join(lines)
+    lines.append("📆 أيام نشاط: <b>%d</b> من %d" % (d["active_days"], d["days"]))
+    if d["daily_done"]:
+        lines.append("🎯 تحدي اليوم: <b>%d</b> يوم" % d["daily_done"])
+    if d["mocks"]:
+        line = "⏱ محاكاة: <b>%d</b>" % d["mocks"]
+        line += " · متوسط <b>%d%%</b>" % d["mock_avg"]
+        if d["mock_best"]:
+            line += " · أحسن <b>%d%%</b>" % d["mock_best"]
+        lines.append(line)
+    if d["cards"]:
+        lines.append("🃏 بطاقات راجعتها: <b>%d</b>" % d["cards"])
+    if d["notes"]:
+        lines.append("📝 ملاحظات دروس كتبتها: <b>%d</b>" % d["notes"])
+    if d["certs"]:
+        lines.append("🎓 شهادات جديدة: <b>%d</b>" % d["certs"])
+    proj = d["events"].get("project_new", 0)
+    if proj:
+        lines.append("💻 مشاريع جديدة: <b>%d</b>" % proj)
+    lines.append("")
+    if d["active_days"] >= 5:
+        lines.append("استمرارك حلو — خلّي الشغل ثابت كده.")
+    elif d["active_days"] >= 2:
+        lines.append("لو زوّدت يوم كمان هتحس بالفرق: <code>/daily</code> خفيف.")
+    else:
+        lines.append("الأسبوع كان خفيف — ابدأ بـ <code>/daily</code> النهارده.")
+    lines.append("")
+    lines.append("تفاصيل أكتر: <code>/mystats</code> · <code>/journey</code>")
+    return "\n".join(lines)
+
+
+async def cmd_myweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(my_week_text(update.effective_user.id),
                                     reply_markup=_home_kb())
