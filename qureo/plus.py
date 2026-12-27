@@ -14908,6 +14908,8 @@ def command_handlers():
         CommandHandler("reasonall", cmd_reasonall),
         CommandHandler("answerstreak", cmd_answerstreak),
         CommandHandler("reasonlevel", cmd_reasonlevel),
+        CommandHandler("practice", cmd_practice),
+        CommandHandler("acctrend", cmd_acctrend),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15270,6 +15272,8 @@ def help_lines() -> str:
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
+        "/practice افتح تمرين درس مباشرة (مثال: /practice 2 3)\n"
+        "/acctrend دقتك أسبوع بأسبوع\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18194,4 +18198,147 @@ async def cmd_reasonlevel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(reason_level_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- فتح تمرين مباشرة (دورة ١١٨)
+def ex_list(lv, ls):
+    """فهارس بلوكات التمارين في الدرس."""
+    data = C.level(int(lv))
+    lessons = data.get("lessons") or []
+    if not (1 <= int(ls) <= len(lessons)):
+        return []
+    return [j for j, b in enumerate(lessons[int(ls) - 1].get("blocks") or [])
+            if b.get("t") == "ex"]
+
+
+def practice_entry(uid, lv, ls, n=None):
+    """يفتح تمرين درس مباشرة — (نص، كيبورد)."""
+    uid = int(uid)
+    try:
+        lvn, lsn = int(str(lv).strip()), int(str(ls).strip())
+    except (TypeError, ValueError):
+        return ("اكتب المستوى ورقم الدرس: <code>/practice 2 3</code>", None)
+    try:
+        data = C.level(lvn)
+    except Exception:  # noqa: BLE001
+        return ("المستوى %d مش موجود." % lvn, None)
+    lessons = data.get("lessons") or []
+    if not (1 <= lsn <= len(lessons)):
+        return ("الدرس %d مش موجود في المستوى %d." % (lsn, lvn), None)
+    lesson = lessons[lsn - 1]
+    idx = ex_list(lvn, lsn)
+    if not idx:
+        return ("الدرس ده مفيهوش تمارين.", None)
+    marks = db.exercise_marks(uid, lvn, lsn)
+    pos = None
+    if n is not None and str(n).strip():
+        try:
+            want = int(str(n).strip())
+        except (TypeError, ValueError):
+            want = 0
+        if 1 <= want <= len(idx):
+            pos = want - 1
+    if pos is None:
+        for k, j in enumerate(idx):
+            if j not in marks:
+                pos = k
+                break
+    if pos is None:
+        pos = 0
+    block = lesson["blocks"][idx[pos]]
+    prompt = block.get("prompt") or []
+    lines = ["🧩 <b>م%d · %s — تمرين %d من %d</b>"
+             % (lvn, esc(clip(str(lesson.get("title") or ""), 34)), pos + 1, len(idx)), ""]
+    for line in prompt[:4]:
+        lines.append(esc(clip(str(line), 90)))
+    if not prompt:
+        lines.append("<i>افتح التمرين تشوف نصه كامل.</i>")
+    state = marks.get(idx[pos])
+    if state == "done":
+        lines.append("")
+        lines.append("✅ علّمت التمرين ده إنك حليته.")
+    elif state == "review":
+        lines.append("")
+        lines.append("🔁 علّمت التمرين ده إنه محتاج مراجعة.")
+    kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton("▶️ افتح التمرين", callback_data="lx:%d:%d:%d" % (lvn, lsn, pos)),
+        InlineKeyboardButton("🧩 تقدّم التمارين", callback_data="home")]])
+    return ("\n".join(lines), kb)
+
+
+async def cmd_practice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/practice 2 3</code>\n"
+            "أو تمرين معيّن: <code>/practice 2 3 2</code>", reply_markup=_home_kb())
+        return
+    text, kb = practice_entry(update.effective_user.id, args[0], args[1],
+                             args[2] if len(args) > 2 else None)
+    await update.message.reply_text(text, reply_markup=kb or _home_kb())
+
+
+# ------------------------------------------------- دقتك أسبوع بأسبوع (دورة ١١٨)
+def accuracy_weeks(uid, weeks=6):
+    """دقة إجاباتك أسبوع بأسبوع من سجل المحاولات (الأحدث الأول)."""
+    uid = int(uid)
+    try:
+        weeks = max(1, min(12, int(weeks)))
+    except (TypeError, ValueError):
+        weeks = 6
+    end = today()
+    out = []
+    for w in range(weeks):
+        hi = end - dt.timedelta(days=7 * w)
+        lo = hi - dt.timedelta(days=6)
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+                   "WHERE user_id=? AND date(created)>=? AND date(created)<=?",
+                   (uid, lo.isoformat(), hi.isoformat()))
+        n = int((row or {}).get("n") or 0)
+        ok = int((row or {}).get("ok") or 0)
+        out.append({"start": lo.isoformat(), "end": hi.isoformat(), "n": n, "ok": ok,
+                    "acc": (int(round(100.0 * ok / n)) if n else None)})
+    return out
+
+
+def accuracy_weeks_text(uid, weeks=6):
+    rows = accuracy_weeks(uid, weeks)
+    lines = ["📈 <b>دقتك أسبوع بأسبوع</b>", ""]
+    have = [r for r in rows if r["n"]]
+    if not have:
+        lines.append("مفيش إجابات مسجلة في آخر %d أسبوع." % int(weeks))
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("• %s → %s — مفيش إجابات" % (r["start"][5:], r["end"][5:]))
+            continue
+        bars = "█" * max(1, int(round(r["acc"] / 10.0)))
+        lines.append("• %s → %s — <b>%d%%</b> (%d من %d) %s"
+                     % (r["start"][5:], r["end"][5:], r["acc"], r["ok"], r["n"], bars))
+    lines.append("")
+    if len(have) >= 2:
+        diff = have[0]["acc"] - have[1]["acc"]
+        if diff > 0:
+            lines.append("🔼 دقتك زادت <b>%d</b> نقطة عن الأسبوع اللي فات." % diff)
+        elif diff < 0:
+            lines.append("🔽 دقتك قلت <b>%d</b> نقطة عن الأسبوع اللي فات." % abs(diff))
+        else:
+            lines.append("➡️ دقتك ثابتة زي الأسبوع اللي فات.")
+    weak = min(have, key=lambda r: r["acc"])
+    if weak["acc"] is not None and weak["acc"] < 70:
+        lines.append("أضعف أسبوع: %s → %s (%d%%) — راجع أخطاءه: <code>/mistakes</code>"
+                     % (weak["start"][5:], weak["end"][5:], weak["acc"]))
+    return "\n".join(lines)
+
+
+async def cmd_acctrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    weeks = args[0] if args else 6
+    await update.message.reply_text(accuracy_weeks_text(update.effective_user.id, weeks),
                                     reply_markup=_home_kb())

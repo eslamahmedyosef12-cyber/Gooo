@@ -6189,6 +6189,7 @@ HELP_GROUPS = [
         ("/fragments", "جلساتك القصيرة"), ("/dayparts", "أجزاء يومك"),
         ("/dupes", "تكرارات في بياناتك"), ("/subjecttime", "وقت كل مادة"),
         ("/filecost", "تكلفة الملف بالدقايق"), ("/gradespread", "تفاوت درجاتي"),
+        ("/focuslast", "كرر آخر جلسة"), ("/planage", "ملفات قاعدة في خطتك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11574,6 +11575,19 @@ def handle_command(text, sections=None):
         return (grade_spread_text(st), {"inline_keyboard": [[
             {"text": "📈 اتجاه درجاتي", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focuslast", "/كرر_آخر_جلسة"):
+        last = focus_last_session(st)
+        if not last:
+            return ("مفيش جلسة مسجلة قبل كده — ابدأ واحدة: <code>/focus 25</code>", None, None)
+        mins = max(5, min(120, int(last["min"] or 25)))
+        focus_start(mins, last["sid"] or None, last["title"] or None)
+        title = last["title"] or "من غير ملف"
+        return ("⏱ جلسة <b>%d</b> دقيقة على «%s» — زي آخر مرة." % (mins, _esc(title)),
+                focus_kb(), None)
+    if cmd in ("/planage", "/عمر_خطتي"):
+        return (plan_age_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14492,4 +14506,80 @@ def grade_spread_text(st=None):
         lines.append("درجاتك ثابتة نسبيًا — تمام.")
     lines.append("")
     lines.append("الاتجاه: <code>/gradetrend</code> · المعدل: <code>/gpa</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- كرر آخر جلسة (دورة ١١٨)
+def focus_last_session(st=None):
+    """آخر جلسة مسجلة: {"sid","title","min","ts"} أو None."""
+    st = st or load()
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    if not log:
+        return None
+    last = log[-1]
+    title = str(last.get("item") or "").strip()
+    try:
+        mins = int(last.get("min") or 0)
+    except (TypeError, ValueError):
+        mins = 0
+    sid = ""
+    if title:
+        for s, _i, it in all_items():
+            if str((it or {}).get("t") or "").strip() == title:
+                sid = s
+                break
+    return {"sid": sid, "title": title, "min": mins, "ts": str(last.get("ts") or "")}
+
+
+# ------------------------------------------------- عمر ملفات الخطة (دورة ١١٨)
+def plan_age_rows(st=None):
+    """ملفات اتحددت في الخطة ولسه ما اتعملتش — [{"sid","title","day","age"}]."""
+    st = st or load()
+    out = []
+    today_d = dt.date.fromisoformat(today())
+    for k, day in (st.get("plan_assigned") or {}).items():
+        key_s = str(k)
+        if "::" not in key_s:
+            continue
+        sid, title = key_s.split("::", 1)
+        rec = (st.get("items") or {}).get(key_s) or {}
+        if rec.get("done"):
+            continue
+        try:
+            d0 = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        age = (today_d - d0).days
+        if age < 0:
+            continue
+        out.append({"sid": sid, "title": title, "day": str(day)[:10], "age": age})
+    out.sort(key=lambda r: -r["age"])
+    return out
+
+
+def plan_age_text(st=None):
+    st = load() if st is None else st
+    rows = plan_age_rows(st)
+    lines = ["🕰️ <b>ملفات قاعدة في خطتك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات قديمة قاعدة في الخطة ✅")
+        lines.append("خطتك: <code>/plan</code>")
+        return "\n".join(lines)
+    avg = int(round(sum(r["age"] for r in rows) / float(len(rows))))
+    old = [r for r in rows if r["age"] >= 7]
+    lines.append("<b>%d</b> ملف لسه ما اتعملش، متوسط قعدتهم <b>%d</b> يوم." % (len(rows), avg))
+    if old:
+        lines.append("منهم <b>%d</b> قاعدين أسبوع أو أكتر." % len(old))
+    lines.append("")
+    for r in rows[:6]:
+        name = (section(r["sid"]) or {}).get("n") or r["sid"]
+        lines.append("• %s — «%s» <i>(%d يوم)</i>"
+                     % (_esc(name), _esc(_clip(r["title"], 34)), r["age"]))
+    lines.append("")
+    if old:
+        lines.append("أقدمهم: «%s» — قرر: تخلصه النهارده أو تشيله من الخطة."
+                     % _esc(_clip(rows[0]["title"], 34)))
+        lines.append("حرّكه: <code>/planmove</code> · نضّف الخطة: <code>/planclear</code>")
+    else:
+        lines.append("كمّلهم بالترتيب: <code>/plan</code>")
     return "\n".join(lines)
