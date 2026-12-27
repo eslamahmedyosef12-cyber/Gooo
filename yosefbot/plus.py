@@ -6257,6 +6257,7 @@ HELP_GROUPS = [
         ("/examsconflict", "امتحانات في نفس اليوم"),
         ("/gradesmissing", "مواد من غير درجات"),
         ("/sessionscsv", "جلساتك كملف CSV"), ("/mbby", "غلطاتك مادة بمادة"),
+        ("/planby", "خطتك مادة بمادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11791,6 +11792,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planby", "/خطتي_بمادة"):
+        return (plan_by_subject_text(st), {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessionscsv", "/جلساتي_كملف"):
         return ("📄 سجل جلساتك جاهز كملف CSV", None, "sessions")
     if cmd in ("/mbby", "/غلطاتي_بمادة"):
@@ -16755,4 +16760,49 @@ def mb_by_subject_text(st=None):
         lines.append("")
         lines.append("ابدأ بـ<b>%s</b>: <code>/mb</code> يشوف الغلطات بالأرقام."
                      % _esc(worst[0]["name"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- خطتك مادة بمادة (دورة ١٤١)
+def plan_by_subject(st=None):
+    """لكل مادة: كام ملف في الخطة، كام خلص، وكام فاضل."""
+    st = load() if st is None else st
+    agg = {}
+    for k, day in (st.get("plan_assigned") or {}).items():
+        sid = str(k).split("::")[0]
+        if not sid:
+            continue
+        rec = agg.setdefault(sid, {"total": 0, "done": 0})
+        rec["total"] += 1
+        if (st.get("items") or {}).get(k, {}).get("done"):
+            rec["done"] += 1
+    out = []
+    for sid, rec in agg.items():
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "total": rec["total"], "done": rec["done"],
+                    "left": rec["total"] - rec["done"]})
+    out.sort(key=lambda r: (-r["left"], -r["total"], r["sid"]))
+    return out
+
+
+def plan_by_subject_text(st=None):
+    st = load() if st is None else st
+    rows = plan_by_subject(st)
+    lines = ["🗂 <b>خطتك مادة بمادة</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["خطتك فاضية — <code>/planfill</code> أو <code>/planauto</code>"])
+    total = sum(r["total"] for r in rows)
+    done = sum(r["done"] for r in rows)
+    lines.append("في الخطة: <b>%d</b> ملف · خلصت <b>%d</b>" % (total, done))
+    lines.append("")
+    for r in rows[:8]:
+        pct = int(round(100.0 * r["done"] / r["total"])) if r["total"] else 0
+        lines.append("• <b>%s</b>: %d ملف · خلصت %d%% · فاضل %d" % (
+            _esc(r["name"]), r["total"], pct, r["left"]))
+    lines.append("")
+    if rows[0]["left"]:
+        lines.append("أكتر حاجة متأخرة: <b>%s</b> — <code>/planon today</code> يشوف يومك."
+                     % _esc(rows[0]["name"]))
+    else:
+        lines.append("كل اللي في خطتك خلص 🎉 — <code>/planfill</code> يضيف الجديد.")
     return "\n".join(lines)
