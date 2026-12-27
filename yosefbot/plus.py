@@ -6261,6 +6261,7 @@ HELP_GROUPS = [
         ("/plancsv", "خطتك كملف CSV"), ("/examscsv", "امتحاناتك كملف CSV"),
         ("/gradepred", "توقع درجتك الجاية"),
         ("/sessionbreak", "الراحة بين جلساتك"),
+        ("/notesfile", "ملاحظات مادة كملف"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11795,6 +11796,13 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesfile", "/ملاحظاتي_كملف"):
+        if not args:
+            return ("اكتب المادة: <code>/notesfile fiqh</code>", None, None)
+        ok, msg, path = notes_export(args[0], st)
+        if not ok:
+            return (msg, None, None)
+        return (msg, None, "notes:%s" % args[0].strip())
     if cmd in ("/sessionbreak", "/راحتي"):
         return (session_break_text(st), {"inline_keyboard": [[
             {"text": "⏱ جلساتي", "callback_data": "p:sessions"},
@@ -16970,3 +16978,44 @@ def session_break_text(st=None):
     lines.append("")
     lines.append("جلسة جديدة: <code>/focus</code> · التاريخ: <code>/sessions</code>")
     return "\n".join(lines)
+
+
+# ------------------------------------------------- ملاحظات مادة كملف (دورة ١٤٥)
+def notes_export(sid, st=None):
+    """يكتب ملف ملاحظات مادة — (تم؟، رسالة، مسار الملف)."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة — <code>/board</code> يشوف الأكواد." % sid, None
+    rows = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        s_id, _sep, title = str(k).partition("::")
+        if s_id != sid or not title or title == "*":
+            continue
+        reviewed = str((st.get("notes_reviewed") or {}).get(k) or "")[:10]
+        rows.append((title, body.strip(), reviewed))
+    if not rows:
+        return False, ("مفيش ملاحظات على %s — <code>/note %s اسم_الملف ملاحظتك</code>"
+                       % (sec.get("n") or sid, sid)), None
+    rows.sort(key=lambda r: r[0])
+    name = sec.get("n") or sid
+    lines = ["ملاحظات %s" % name, "=" * (9 + len(name)), ""]
+    for title, body, reviewed in rows:
+        lines.append("• %s" % title)
+        lines.append("  %s" % body.replace("\n", "\n  "))
+        lines.append("  آخر مراجعة: %s" % (reviewed or "لسه ما اتراجعتش"))
+        lines.append("")
+    path = Path(DATA_DIR) / ("notes_%s.txt" % sid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("\n".join(lines).strip() + "\n", encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أجهّز الملف، جرّب تاني.", None
+    return True, "📄 %d ملاحظة في %s جاهزة في الملف." % (len(rows), name), str(path)
+
+
+def notes_export_path(sid):
+    return Path(DATA_DIR) / ("notes_%s.txt" % str(sid or "").strip())

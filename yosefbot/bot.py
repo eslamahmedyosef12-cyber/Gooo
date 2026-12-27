@@ -843,6 +843,18 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C5 خطة الأسبوع ومواعيد الامتحانات — افتحه في جوجل كالندر"},
                {"document": ("yosef-plan.ics", payload)}, mime="text/calendar")
         return
+    if isinstance(doc, str) and doc.startswith("notes:"):
+        sid = doc.split(":", 1)[1]
+        path = plus.notes_export_path(sid)
+        try:
+            payload = path.read_bytes()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الملاحظات فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 ملاحظات المادة — للمراجعة قبل الامتحان"},
+               {"document": ("notes-%s.txt" % sid, payload)})
+        return
     if doc == "plancsv":
         try:
             payload = plus.plan_csv()
