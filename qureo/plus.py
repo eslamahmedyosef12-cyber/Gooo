@@ -14926,6 +14926,8 @@ def command_handlers():
         CommandHandler("exhints", cmd_exhints),
         CommandHandler("missfind", cmd_missfind),
         CommandHandler("exfind", cmd_exfind),
+        CommandHandler("projectrename", cmd_projectrename),
+        CommandHandler("projectdel", cmd_projectdel),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15306,6 +15308,8 @@ def help_lines() -> str:
         "/exhints كل تلميحات تمارين درس (مثال: /exhints 2 3)\n"
         "/missfind دوّر في أخطائك (مثال: /missfind while)\n"
         "/exfind دوّر في تمارين كل المستويات (مثال: /exfind array)\n"
+        "/projectrename غيّر اسم مشروع (مثال: /projectrename لعبتي لعبة٢)\n"
+        "/projectdel امسح مشروع بالاسم (مثال: /projectdel لعبة٢)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -19283,3 +19287,80 @@ async def cmd_exfind(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     await update.message.reply_text(
         ex_find_text(update.effective_user.id, " ".join(args)), reply_markup=_home_kb())
+
+
+# ------------------------------------------------- إدارة المشاريع (دورة ١٢٧)
+def project_find(uid, name):
+    """يلاقي مشروع بالاسم (مطابق أو جزئي) — الصف أو None."""
+    uid = int(uid)
+    want = str(name or "").strip()
+    if not want:
+        return None
+    try:
+        rows = _all("SELECT id, name, language, code, created, updated FROM projects "
+                    "WHERE user_id=? ORDER BY updated DESC", (uid,))
+    except Exception:  # noqa: BLE001
+        return None
+    for r in rows:
+        if str(r["name"] or "") == want:
+            return r
+    for r in rows:
+        if want.lower() in str(r["name"] or "").lower():
+            return r
+    return None
+
+
+def project_rename(uid, name, new_name):
+    uid = int(uid)
+    new = " ".join(str(new_name or "").split())[:60]
+    if not new:
+        return False, "اكتب الاسم الجديد: <code>/projectrename لعبتي لعبة٢</code>"
+    row = project_find(uid, name)
+    if not row:
+        return False, "مفيش مشروع بالاسم ده. شوف: <code>/myprojects</code>"
+    try:
+        _exec("UPDATE projects SET name=?, updated=CURRENT_TIMESTAMP WHERE id=? AND user_id=?",
+              (new, int(row["id"]), uid))
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أغيّر الاسم، جرّب تاني."
+    return True, "✏️ «%s» بقى «%s»." % (esc(clip(str(row["name"] or ""), 30)), esc(new))
+
+
+def project_delete(uid, name):
+    uid = int(uid)
+    row = project_find(uid, name)
+    if not row:
+        return False, "مفيش مشروع بالاسم ده. شوف: <code>/myprojects</code>"
+    try:
+        _exec("DELETE FROM projects WHERE id=? AND user_id=?", (int(row["id"]), uid))
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أمسح المشروع، جرّب تاني."
+    chars = len(str(row["code"] or ""))
+    return True, "🗑 اتمسح مشروع «%s» (%d حرف كود)." % (
+        esc(clip(str(row["name"] or ""), 30)), chars)
+
+
+async def cmd_projectrename(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب الاسم القديم والجديد: <code>/projectrename لعبتي لعبة٢</code>",
+            reply_markup=_home_kb())
+        return
+    ok, msg = project_rename(update.effective_user.id, args[0], " ".join(args[1:]))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_projectdel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب اسم المشروع: <code>/projectdel لعبة٢</code>\n"
+            "كل مشاريعك: <code>/myprojects</code>", reply_markup=_home_kb())
+        return
+    ok, msg = project_delete(update.effective_user.id, " ".join(args))
+    await update.message.reply_text(msg, reply_markup=_home_kb())

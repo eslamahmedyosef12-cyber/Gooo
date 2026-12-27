@@ -6212,6 +6212,7 @@ HELP_GROUPS = [
         ("/finishtime", "إمتى هتخلص كل مادة"), ("/noteempty", "ملفات من غير ملاحظة"),
         ("/exampriority", "أولوية امتحاناتك"), ("/remindon", "تذكير ليوم معيّن"),
         ("/weekcheck", "شيك ليست الأسبوع"), ("/sleepcost", "تكلفة السهر"),
+        ("/delfile", "امسح ملف ضفته"), ("/subjectclean", "نضّف ملفات مادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11707,6 +11708,21 @@ def handle_command(text, sections=None):
         return (sleep_cost_text(st), {"inline_keyboard": [[
             {"text": "😴 نومي", "callback_data": "p:sleep"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/delfile", "/امسح_ملف"):
+        if len(args) < 2:
+            return ("اكتب المادة ورقم الملف: <code>/delfile fiqh 4</code>\n"
+                    "أرقام الملفات: <code>/myitems fiqh</code>", None, None)
+        ok, msg = delete_file(args[0], args[1], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📁 ملفات المادة", "callback_data": "p:subj:%s" % args[0]},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectclean", "/نضّف_مادة"):
+        if len(args) < 1:
+            return ("اكتب المادة: <code>/subjectclean fiqh</code>\n"
+                    "وللتأكيد: <code>/subjectclean fiqh yes</code>", None, None)
+        confirm = len(args) > 1 and str(args[1]).lower() in ("yes", "أيوه", "اكد")
+        text, kb = subject_clean_text(args[0], confirm, st)
+        return (text, kb, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15664,3 +15680,73 @@ def sleep_cost_text(st=None, days=30):
     lines.append("")
     lines.append("هدف النوم: <code>/sleepgoal 7.5</code>")
     return "\n".join(lines)
+
+
+# ------------------------------------------------- امسح ملف ضفته (دورة ١٢٧)
+def delete_file(sid, idx, st=None):
+    """يمسح ملف من الملفات اللي انت ضفتها (الأصلي مش بيتمسح)."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    rows = custom_items(sid, st)
+    if not rows:
+        return False, "مفيش ملفات ضفتها في %s." % ((section(sid) or {}).get("n") or sid)
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الملف: <code>/delfile %s 1</code>" % sid
+    if not (1 <= n <= len(rows)):
+        return False, "مفيش ملف ضفته رقم %d (عندك %d)." % (n, len(rows))
+    title = rows[n - 1]
+    if not remove_custom_item(sid, title, st):
+        return False, "معرفتش أمسح الملف."
+    save(st)
+    return True, "🗑 اتمسح «%s» من %s (ومعاه حالته وملاحظاته)." % (
+        _clip(title, 40), (section(sid) or {}).get("n") or sid)
+
+
+# ------------------------------------------------- نضّف ملفات مادة (دورة ١٢٧)
+def subject_clean_rows(sid, st=None):
+    """ملفات ضفتها ومارضيتش تلمسها — (الصفوف)."""
+    st = st or load()
+    rows = custom_items(sid, st)
+    out = []
+    for title in rows:
+        k = key(sid, title)
+        rec = (st.get("items") or {}).get(k) or {}
+        note = str((st.get("notes") or {}).get(k) or "").strip()
+        touched = bool(rec.get("done") or rec.get("reviews") or note
+                       or (st.get("plan_assigned") or {}).get(k))
+        if touched:
+            continue
+        out.append({"title": title, "idx": rows.index(title) + 1})
+    return out
+
+
+def subject_clean_text(sid, confirm=False, st=None):
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return ("المادة «%s» مش موجودة." % sid, None)
+    name = (section(sid) or {}).get("n") or sid
+    rows = subject_clean_rows(sid, st)
+    if not rows:
+        return ("مفيش ملفات ضفتها ومارضيتش تلمسها في %s ✅" % name, None)
+    if not confirm:
+        lines = ["🧹 <b>%s — ملفات ممكن تتشال</b>" % _esc(name), ""]
+        for r in rows:
+            lines.append("• %d) %s" % (r["idx"], _esc(_clip(r["title"], 40))))
+        lines.append("")
+        lines.append("مفيش عليهم شغل ولا ملاحظات ولا خطة.")
+        lines.append("للتأكيد: <code>/subjectclean %s yes</code>" % sid)
+        return ("\n".join(lines), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "p:subj:%s" % sid}]]})
+    removed = 0
+    for r in rows:
+        if remove_custom_item(sid, r["title"], st):
+            removed += 1
+    if removed:
+        save(st)
+    return ("🧹 اتمسح <b>%d</b> ملف من %s." % (removed, _esc(name)),
+            {"inline_keyboard": [[{"text": "📚 المادة", "callback_data": "p:subj:%s" % sid}]]})
