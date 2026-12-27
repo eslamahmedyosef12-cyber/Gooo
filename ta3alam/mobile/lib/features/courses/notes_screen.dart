@@ -4,6 +4,35 @@ import '../../core/notes.dart';
 import '../courses/course_repository.dart';
 import '../courses/lesson_screen.dart';
 
+/// بيرشّح الملاحظات بكلمة البحث: نص الملاحظة، أو اسم الدرس، أو اسم الكورس.
+/// دالة نقية (من غير واجهة) عشان تتختبر لوحدها.
+List<MapEntry<String, String>> filterNotes(
+  List<MapEntry<String, String>> notes,
+  Map<String, List<String>> meta,
+  String query, {
+  String Function(String slug)? courseName,
+}) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return notes;
+  final out = <MapEntry<String, String>>[];
+  for (final e in notes) {
+    if (e.value.toLowerCase().contains(q) || e.key.toLowerCase().contains(q)) {
+      out.add(e);
+      continue;
+    }
+    final m = meta[e.key] ?? const <String>[];
+    final title = m.length > 1 ? m[1] : '';
+    if (title.toLowerCase().contains(q)) {
+      out.add(e);
+      continue;
+    }
+    final slug = m.isNotEmpty ? m[0] : '';
+    final cname = courseName == null ? slug : courseName(slug);
+    if (cname.toLowerCase().contains(q)) out.add(e);
+  }
+  return out;
+}
+
 /// كل ملاحظات المتعلم في مكان واحد — بيفتح الدرس صاحب الملاحظة بضغطة.
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
@@ -16,11 +45,19 @@ class _NotesScreenState extends State<NotesScreen> {
   List<MapEntry<String, String>> _notes = const [];
   Map<String, List<String>> _meta = {};
   bool _loading = true;
+  String _q = '';
+  final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
@@ -83,10 +120,13 @@ class _NotesScreenState extends State<NotesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final filtered = filterNotes(_notes, _meta, _q, courseName: CourseRepository.name);
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        appBar: AppBar(title: const Text('ملاحظاتي')),
+        appBar: AppBar(
+          title: Text(_q.isEmpty ? 'ملاحظاتي' : 'ملاحظاتي (${filtered.length} من ${_notes.length})'),
+        ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : _notes.isEmpty
@@ -98,37 +138,82 @@ class _NotesScreenState extends State<NotesScreen> {
                           style: TextStyle(color: Colors.white60, height: 1.7)),
                     ),
                   )
-                : ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
-                    itemCount: _notes.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, i) {
-                      final id = _notes[i].key;
-                      final text = _notes[i].value;
-                      final m = _meta[id] ?? const ['', ''];
-                      final title = m.length > 1 && m[1].isNotEmpty ? m[1] : 'درس';
-                      final course = m.isNotEmpty && m[0].isNotEmpty ? CourseRepository.name(m[0]) : '';
-                      return Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () => _open(id),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
-                              if (course.isNotEmpty)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: Text(course,
-                                      style: const TextStyle(color: Colors.white38, fontSize: 11.5)),
-                                ),
-                              const SizedBox(height: 8),
-                              Text(text, style: const TextStyle(height: 1.7, fontSize: 13.5)),
-                            ]),
+                : Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                        child: TextField(
+                          controller: _searchCtrl,
+                          textInputAction: TextInputAction.search,
+                          onChanged: (v) => setState(() => _q = v),
+                          decoration: InputDecoration(
+                            hintText: 'دوّر في ملاحظاتك…',
+                            prefixIcon: const Icon(Icons.search, size: 20),
+                            suffixIcon: _q.isEmpty
+                                ? null
+                                : IconButton(
+                                    icon: const Icon(Icons.close, size: 18),
+                                    tooltip: 'مسح البحث',
+                                    onPressed: () {
+                                      _searchCtrl.clear();
+                                      setState(() => _q = '');
+                                    },
+                                  ),
+                            isDense: true,
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                           ),
                         ),
-                      );
-                    },
+                      ),
+                      Expanded(
+                        child: filtered.isEmpty
+                            ? Center(
+                                child: Padding(
+                                  padding: const EdgeInsets.all(24),
+                                  child: Text('مفيش ملاحظة فيها «$_q».',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(color: Colors.white60, height: 1.7)),
+                                ),
+                              )
+                            : ListView.separated(
+                                padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                                itemBuilder: (context, i) {
+                                  final id = filtered[i].key;
+                                  final text = filtered[i].value;
+                                  final m = _meta[id] ?? const ['', ''];
+                                  final title = m.length > 1 && m[1].isNotEmpty ? m[1] : 'درس';
+                                  final course =
+                                      m.isNotEmpty && m[0].isNotEmpty ? CourseRepository.name(m[0]) : '';
+                                  return Card(
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(12),
+                                      onTap: () => _open(id),
+                                      child: Padding(
+                                        padding: const EdgeInsets.all(14),
+                                        child: Column(
+                                            crossAxisAlignment: CrossAxisAlignment.start,
+                                            children: [
+                                              Text(title,
+                                                  style: const TextStyle(fontWeight: FontWeight.bold)),
+                                              if (course.isNotEmpty)
+                                                Padding(
+                                                  padding: const EdgeInsets.only(top: 2),
+                                                  child: Text(course,
+                                                      style: const TextStyle(
+                                                          color: Colors.white38, fontSize: 11.5)),
+                                                ),
+                                              const SizedBox(height: 8),
+                                              Text(text,
+                                                  style: const TextStyle(height: 1.7, fontSize: 13.5)),
+                                            ]),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                      ),
+                    ],
                   ),
       ),
     );
