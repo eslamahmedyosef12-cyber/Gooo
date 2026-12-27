@@ -6251,6 +6251,7 @@ HELP_GROUPS = [
         ("/gradebook", "دفتر درجات مادة"),
         ("/planhistory", "آخر تغييرات خطتك"), ("/notesby", "ملاحظاتك مادة بمادة"),
         ("/mbcauses", "غلطاتك حسب السبب"), ("/plancopy", "انسخ خطة يوم ليوم تاني"),
+        ("/planclearday", "فرّغ يوم من خطتك"), ("/planfill", "حط الملفات اللي مش في الخطة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11778,6 +11779,18 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planclearday", "/فرّغ_يوم"):
+        if not args:
+            return ("اكتب اليوم: <code>/planclearday tomorrow</code>", None, None)
+        ok, msg = plan_clear_day(args[0], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planfill", "/املأ_خطتي"):
+        ok, msg = plan_fill(args[0] if args else "14", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mbcauses", "/أسباب_غلطاتي"):
         return (mb_causes_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -16308,4 +16321,78 @@ def plan_copy_day(src, dst, st=None):
     left = len([r for r in (plan_on(dst_day.isoformat(), st) or {}).get("rows") or []
                 if not r["done"]])
     msg += "\nخطة %s بقى فيها <b>%d</b> ملف فاضل." % (dst_day.isoformat()[5:], left)
+    return True, msg
+
+
+# ------------------------------------------------- تفريغ يوم وملء الأيام (دورة ١٣٥)
+def plan_clear_day(day, st=None):
+    """يفرّغ يوم من الخطة (الملفات الخلصانة مش بتتلمس)."""
+    st = load() if st is None else st
+    d = plan_on(day, st)
+    if d is None:
+        return False, "اليوم «%s» مش مفهوم — جرّب today أو tomorrow أو 2026-12-30" % day
+    want = d["day"].isoformat()
+    assigned = st.get("plan_assigned") or {}
+    removed = kept = 0
+    for k, day_s in list(assigned.items()):
+        if str(day_s or "")[:10] != want:
+            continue
+        if (st.get("items") or {}).get(k, {}).get("done"):
+            kept += 1
+            continue
+        del assigned[k]
+        removed += 1
+    if not removed:
+        return False, "مفيش ملفات فاضلة في %s تفرّغها." % want[5:]
+    st["plan_assigned"] = assigned
+    save(st)
+    msg = "🧹 اتفضّى <b>%d</b> ملف من خطة %s." % (removed, want[5:])
+    if kept:
+        msg += "\nاتساب <b>%d</b> ملف خلصان في مكانه." % kept
+    msg += "\nترجّعها: <code>/planundo</code>"
+    return True, msg
+
+
+def plan_fill(days=14, st=None):
+    """يحط الملفات اللي مش في الخطة خالص في الأيام الفاضية."""
+    st = load() if st is None else st
+    try:
+        horizon = int(str(days).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأيام: <code>/planfill 14</code>"
+    if horizon < 1 or horizon > 60:
+        return False, "عدد الأيام من ١ لـ ٦٠."
+    assigned = st.get("plan_assigned") or {}
+    loose = []
+    for sid, _idx, item in all_items():
+        title = str(item.get("t") or "")
+        if not title:
+            continue
+        k = key(sid, title)
+        if k in assigned:
+            continue
+        if (st.get("items") or {}).get(k, {}).get("done"):
+            continue
+        loose.append((sid, title))
+    if not loose:
+        return False, "كل ملفاتك الفاضلة معمولها خطة — تمام ✅"
+    free = [r for r in plan_free_days(horizon, st) if r["files"] == 0 and not r["exams"]]
+    if not free:
+        return False, ("مفيش أيام فاضية في الـ%d يوم الجايين — <code>/planfree</code> يشوف "
+                       "الأيام، و<code>/planclearday</code> يفرّغ يوم." % horizon)
+    per_day = 2
+    slots = []
+    for r in free:
+        slots.extend([r["d"]] * per_day)
+    placed = 0
+    for (sid, title), day in zip(loose, slots):
+        assigned[key(sid, title)] = day
+        placed += 1
+    st["plan_assigned"] = assigned
+    save(st)
+    left = len(loose) - placed
+    msg = "📅 اتحط <b>%d</b> ملف في %d يوم فاضي (ملفين كل يوم)." % (placed, len(free))
+    if left:
+        msg += "\nفاضل <b>%d</b> ملف بره الخطة — كبّر المدة: <code>/planfill 30</code>" % left
+    msg += "\nترجّعها: <code>/planundo</code>"
     return True, msg
