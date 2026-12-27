@@ -6215,6 +6215,7 @@ HELP_GROUPS = [
         ("/delfile", "امسح ملف ضفته"), ("/subjectclean", "نضّف ملفات مادة"),
         ("/notecopy", "انسخ ملاحظة بين ملفين"), ("/noteshort", "ملاحظات قصيرة"),
         ("/examdone", "سجّل نتيجة امتحان وامسح تاريخه"), ("/planfree", "الأيام الفاضية في خطتك"),
+        ("/planmark", "خلّصت ملف من خطة النهارده"), ("/sessionnote", "ملاحظة على آخر جلسة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11732,6 +11733,18 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planmark", "/خلّصت_ملف"):
+        if len(args) < 1:
+            return ("اكتب المادة ورقم الملف: <code>/planmark fiqh 1</code>", None, None)
+        ok, msg = plan_mark(args[0], args[1] if len(args) > 1 else "1", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionnote", "/ملاحظة_جلسة"):
+        ok, msg = session_note(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:sessions"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planfree", "/أيام_فاضية"):
         return (plan_free_text(st=st), {"inline_keyboard": [[
             {"text": "🗓 خطتي", "callback_data": "p:plan"},
@@ -15924,3 +15937,53 @@ def plan_free_text(days=14, st=None):
     lines.append("")
     lines.append("وزّع ملفات مادة: <code>/planspread fiqh 3</code>")
     return "\n".join(lines)
+
+
+# ------------------------------------------------- خلّصت ملف + ملاحظة جلسة (دورة ١٣٠)
+def plan_mark(sid, n=1, st=None):
+    """يعلّم ملف من خطة النهارده خلصان من غير ما تفتح المادة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة — /board يشوف الأكواد." % sid
+    name = sec.get("n") or sid
+    day = plan_on("today", st)
+    rows = [r for r in ((day or {}).get("rows") or []) if r["sid"] == sid and not r["done"]]
+    if not rows:
+        return False, ("مفيش ملفات %s في خطة النهارده — <code>/planspread %s 3</code> "
+                       "أو <code>/planmove %s::اسم 1</code>" % (_esc(name), sid, sid))
+    try:
+        idx = int(str(n).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الملف: <code>/planmark %s 1</code>" % sid
+    if not (1 <= idx <= len(rows)):
+        return False, "فيه <b>%d</b> ملف بس لـ%s في خطة النهارده." % (len(rows), _esc(name))
+    title = rows[idx - 1]["title"]
+    mark(sid, title)
+    st = load()
+    left = len([r for r in (plan_on("today", st) or {}).get("rows") or []
+                if r["sid"] == sid and not r["done"]])
+    msg = "✅ خلّصت «%s»." % _esc(_clip(title, 40))
+    if left:
+        msg += "\nفاضل <b>%d</b> ملف لـ%s النهارده." % (left, _esc(name))
+    else:
+        msg += "\n%s خلصت خطة النهارده 🎉" % _esc(name)
+    return True, msg
+
+
+def session_note(text, st=None):
+    """ملاحظة على آخر جلسة تركيز: عملت إيه فعلًا."""
+    st = load() if st is None else st
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    if not log:
+        return False, "مفيش جلسة مسجلة — سجّل دقايق الأول: <code>/logminutes 25</code>"
+    note = " ".join(str(text or "").split())[:200]
+    if not note:
+        return False, "اكتب الملاحظة: <code>/sessionnote خلصت أول ٣ صفحات</code>"
+    last = log[-1]
+    last["n"] = note
+    st["sessions_log"] = log
+    save(st)
+    return True, "📝 اتكتبت على آخر جلسة (%s دقيقة): <i>%s</i>" % (
+        last.get("min") or 0, _esc(note))
