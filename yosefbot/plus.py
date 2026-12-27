@@ -49,6 +49,7 @@ DEFAULT = {
     "last_weekly": "",    # آخر أسبوع اتبعت فيه تقرير الأسبوع
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
     "reminders": [],      # [{"at": "18:30", "t": "فقه", "on": True, "last": "YYYY-MM-DD"}]
+    "once_reminders": [],  # [{"date": "YYYY-MM-DD", "at": "18:30", "t": "نص", "sent": ""}]
     "targets": {},        # sid -> النسبة اللي بيحلم بيها
     "exam_results": {},   # sid -> [{"d": تاريخ, "s": الدرجة, "m": من كام}]
     "notes_reviewed": {}, # "sid::title" -> تاريخ آخر مراجعة
@@ -1995,6 +1996,19 @@ def due_reminders(now=None, st=None):
         r["last"] = day
         changed = True
         out.append("⏰ %s" % r.get("t"))
+    for r in (st.get("once_reminders") or []):
+        if not isinstance(r, dict):
+            continue
+        if str(r.get("date") or "")[:10] != day:
+            continue
+        if r.get("sent") == day:
+            continue
+        at = str(r.get("at") or "").strip()
+        if at and at > hhmm:
+            continue
+        r["sent"] = day
+        changed = True
+        out.append("📅 %s" % r.get("t"))
     if changed:
         save(st)
     return out
@@ -6196,6 +6210,7 @@ HELP_GROUPS = [
         ("/sessionmix", "وقتك مقابل حجم موادك"), ("/neverreviewed", "خلصت وماراجعتهاش"),
         ("/exammissing", "مواد من غير موعد امتحان"), ("/sessionavg", "طول جلساتك لكل مادة"),
         ("/finishtime", "إمتى هتخلص كل مادة"), ("/noteempty", "ملفات من غير ملاحظة"),
+        ("/exampriority", "أولوية امتحاناتك"), ("/remindon", "تذكير ليوم معيّن"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11655,6 +11670,34 @@ def handle_command(text, sections=None):
         return (note_empty_text(st), {"inline_keyboard": [[
             {"text": "📝 ملاحظاتي", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/exampriority", "/أولوية_امتحاناتي"):
+        return (exam_priority_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindon", "/تذكير_بيوم"):
+        if not args:
+            return (once_reminders_text(st), {"inline_keyboard": [[
+                {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"},
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        if args[0].lower() in ("del", "delete", "امسح"):
+            if len(args) < 2:
+                return ("اكتب رقم التذكير: <code>/remindon del 1</code>", None, None)
+            ok, msg = del_once_reminder(args[1])
+            return (msg, {"inline_keyboard": [[
+                {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"}]]}, None)
+        if len(args) < 2:
+            return ("اكتب التاريخ والنص: <code>/remindon 2027-01-05 امتحان الفقه</code>",
+                    None, None)
+        date_s = args[0]
+        rest = list(args[1:])
+        at = ""
+        if rest and ":" in rest[0] and len(rest[0]) <= 5:
+            at = rest[0]
+            rest = rest[1:]
+        ok, msg = add_once_reminder(date_s, " ".join(rest), at, st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "⏰ تذكيراتي", "callback_data": "p:reminders"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -15356,4 +15399,138 @@ def note_empty_text(st=None):
     lines.append("اكتب ملاحظة على أول واحد: "
                  "<code>/noteadd %s %d ملاحظتك</code>" % (first["sid"], first_idx))
     lines.append("أو شوف ملاحظاتك: <code>/notes</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- أولوية الامتحانات (دورة ١٢٥)
+def exam_priority_rows(st=None):
+    """امتحاناتك مرتّبة بالإلحاح مع الفاضل من كل مادة — [{"sid","name","day","days","left","total"}]."""
+    st = st or load()
+    today_d = dt.date.fromisoformat(today())
+    prog = {r["k"]: r for r in subject_progress(st)}
+    out = []
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        days = (d - today_d).days
+        if days < 0:
+            continue
+        p = prog.get(sid) or {}
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "day": d.isoformat(), "days": days,
+                    "left": max(0, int(p.get("total") or 0) - int(p.get("done") or 0)),
+                    "total": int(p.get("total") or 0)})
+    out.sort(key=lambda r: (r["days"], -r["left"]))
+    return out
+
+
+def exam_priority_text(st=None):
+    st = load() if st is None else st
+    rows = exam_priority_rows(st)
+    lines = ["📌 <b>أولوية امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        if r["days"] == 0:
+            when = "النهارده"
+        elif r["days"] == 1:
+            when = "بكرة"
+        else:
+            when = "بعد %d يوم" % r["days"]
+        per_day = ""
+        if r["left"] and r["days"]:
+            per_day = " · %0.1f ملف/يوم" % (r["left"] / float(r["days"]))
+        lines.append("• <b>%s</b> — %s (%s) · فاضل <b>%d</b> من %d%s"
+                     % (_esc(r["name"]), when, _esc(r["day"][5:]), r["left"], r["total"],
+                        per_day))
+    lines.append("")
+    top = rows[0]
+    if top["days"] == 0:
+        lines.append("🔴 <b>%s</b> النهارده — ذاكر له بس." % _esc(top["name"]))
+    elif top["left"] and top["days"] and (top["left"] / float(top["days"])) > 3:
+        lines.append("🔴 <b>%s</b> محتاجة %0.1f ملف في اليوم — ابدأ بيها."
+                     % (_esc(top["name"]), top["left"] / float(top["days"])))
+    else:
+        lines.append("ابدأ بـ<b>%s</b> — أقرب امتحان." % _esc(top["name"]))
+    lines.append("خطة المادة: <code>/examplan %s</code>" % top["sid"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تذكير ليوم معيّن (دورة ١٢٥)
+def add_once_reminder(date_s, text, at="", st=None):
+    """تذكير مرة واحدة في يوم محدد."""
+    st = st or load()
+    raw = str(date_s or "").strip().replace("/", "-")
+    try:
+        d = dt.date.fromisoformat(raw[:10])
+    except (TypeError, ValueError):
+        return False, "التاريخ لازم يكون بالشكل ده: <code>/remindon 2027-01-05 نص</code>"
+    body = " ".join(str(text or "").split())[:120]
+    if not body:
+        return False, "اكتب التذكير: <code>/remindon 2027-01-05 امتحان الفقه</code>"
+    today_d = dt.date.fromisoformat(today())
+    if d < today_d:
+        return False, "التاريخ ده فات."
+    at_s = str(at or "").strip()[:5]
+    if at_s and (len(at_s) < 4 or ":" not in at_s):
+        return False, "الوقت لازم يكون بالشكل ده: 18:30"
+    rows = st.setdefault("once_reminders", [])
+    rows.append({"date": d.isoformat(), "at": at_s, "t": body, "sent": ""})
+    rows.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("at") or "")))
+    save(st)
+    days = (d - today_d).days
+    when = ("النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days))
+    return True, "⏰ اتسجل تذكير %s (%s)%s: «%s»" % (
+        when, d.isoformat(), (" الساعة " + at_s) if at_s else "", _esc(body))
+
+
+def once_reminder_rows(st=None):
+    """التذكيرات اللي جاية ليوم معيّن — (الصفوف، تواريخها)."""
+    st = st or load()
+    today_s = today()
+    rows = [r for r in (st.get("once_reminders") or [])
+            if isinstance(r, dict) and str(r.get("date") or "")[:10] >= today_s]
+    rows.sort(key=lambda r: (str(r.get("date") or ""), str(r.get("at") or "")))
+    return rows
+
+
+def del_once_reminder(idx, st=None):
+    """يمسح تذكير برقمه (١-based)."""
+    st = st or load()
+    rows = st.get("once_reminders") or []
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم التذكير: <code>/remindon del 1</code>"
+    today_s = today()
+    live = [r for r in rows if isinstance(r, dict) and str(r.get("date") or "")[:10] >= today_s]
+    if not (1 <= n <= len(live)):
+        return False, "مفيش تذكير رقم %d." % n
+    target = live[n - 1]
+    st["once_reminders"] = [r for r in rows if r is not target]
+    save(st)
+    return True, "🗑 اتمسح تذكير «%s»." % _esc(_clip(str(target.get("t") or ""), 40))
+
+
+def once_reminders_text(st=None):
+    st = load() if st is None else st
+    rows = once_reminder_rows(st)
+    lines = ["📅 <b>تذكيرات أيام معيّنة</b>", ""]
+    if not rows:
+        lines.append("مفيش تذكيرات ليوم معيّن.")
+        lines.append("")
+        lines.append("أضف: <code>/remindon 2027-01-05 امتحان الفقه</code>")
+        lines.append("أو بوقت: <code>/remindon 2027-01-05 18:30 راجع الباب</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        at = str(r.get("at") or "").strip()
+        lines.append("%d) <b>%s</b>%s — %s"
+                     % (i, _esc(str(r.get("date") or "")), (" " + at) if at else "",
+                        _esc(_clip(str(r.get("t") or ""), 50))))
+    lines.append("")
+    lines.append("امسح واحد: <code>/remindon del 1</code>")
     return "\n".join(lines)

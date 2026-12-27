@@ -14922,6 +14922,8 @@ def command_handlers():
         CommandHandler("dataclean", cmd_dataclean),
         CommandHandler("projectstats", cmd_projectstats),
         CommandHandler("studentdata", cmd_studentdata),
+        CommandHandler("projectlast", cmd_projectlast),
+        CommandHandler("exhints", cmd_exhints),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15298,6 +15300,8 @@ def help_lines() -> str:
         "/dataclean امسح الصفوف اللي بتشاور على محتوى مش موجود\n"
         "/projectstats حصيلة مشاريعك في المحرر\n"
         "/studentdata (للمشرف) فحص بيانات طالب معيّن\n"
+        "/projectlast آخر مشروع شغلت عليه\n"
+        "/exhints كل تلميحات تمارين درس (مثال: /exhints 2 3)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -19079,3 +19083,78 @@ async def cmd_studentdata(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=owner_kb())
         return
     await update.message.reply_text(student_data_text(args[0]), reply_markup=owner_kb())
+
+
+# ------------------------------------------------- آخر مشروع (دورة ١٢٥)
+def project_last_text(uid):
+    rows = my_projects(uid, 1)
+    if not rows:
+        lines = ["💻 <b>آخر مشروع</b>", "", "لسه مفيش مشاريع محفوظة."]
+        url = editor_url()
+        if url:
+            lines.append("افتح المحرر: %s" % url)
+        return "\n".join(lines)
+    body = project_info_text(uid, rows[0]["name"])
+    return "💻 <b>آخر مشروع شغلت عليه</b>\n\n" + body
+
+
+async def cmd_projectlast(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(project_last_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- كل تلميحات درس (دورة ١٢٥)
+def lesson_hints_text(uid, lv, ls):
+    """كل تلميحات تمارين درس — (نص)."""
+    try:
+        lvn, lsn = int(str(lv).strip()), int(str(ls).strip())
+    except (TypeError, ValueError):
+        return "اكتب المستوى ورقم الدرس: <code>/exhints 2 3</code>"
+    try:
+        data = C.level(lvn)
+    except Exception:  # noqa: BLE001
+        return "المستوى %d مش موجود." % lvn
+    lessons = data.get("lessons") or []
+    if not (1 <= lsn <= len(lessons)):
+        return "الدرس %d مش موجود في المستوى %d." % (lsn, lvn)
+    idx = ex_list(lvn, lsn)
+    if not idx:
+        return "الدرس ده مفيهوش تمارين."
+    lesson = lessons[lsn - 1]
+    marks = db.exercise_marks(int(uid), lvn, lsn)
+    lines = ["💡 <b>تلميحات تمارين م%d · %s</b>"
+             % (lvn, esc(clip(str(lesson.get("title") or ""), 34))), ""]
+    with_hint = 0
+    for k, j in enumerate(idx):
+        block = lesson["blocks"][j]
+        state = marks.get(j)
+        mark = "✅" if state == "done" else ("🔁" if state == "review" else "⬜")
+        prompt = block.get("prompt") or []
+        head = clip(str(prompt[0]) if prompt else "تمرين", 60)
+        lines.append("%s <b>%d)</b> %s" % (mark, k + 1, esc(head)))
+        hint = str(block.get("hint") or "").strip()
+        if hint:
+            with_hint += 1
+            lines.append("   💡 %s" % esc(clip(hint, 160)))
+        else:
+            lines.append("   <i>مفيش تلميح — جرّب الحل:</i> <code>/solution %d %d %d</code>"
+                         % (lvn, lsn, k + 1))
+    lines.append("")
+    lines.append("<b>%d</b> من <b>%d</b> تمرين عندهم تلميح." % (with_hint, len(idx)))
+    lines.append("افتح التمارين: <code>/exercises %d %d</code>" % (lvn, lsn))
+    return "\n".join(lines)
+
+
+async def cmd_exhints(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/exhints 2 3</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        lesson_hints_text(update.effective_user.id, args[0], args[1]),
+        reply_markup=_home_kb())
