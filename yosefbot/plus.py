@@ -6243,6 +6243,7 @@ HELP_GROUPS = [
         ("/examdone", "سجّل نتيجة امتحان وامسح تاريخه"), ("/planfree", "الأيام الفاضية في خطتك"),
         ("/planmark", "خلّصت ملف من خطة النهارده"), ("/sessionnote", "ملاحظة على آخر جلسة"),
         ("/planundo", "ارجّع خطتك قبل آخر تغيير"), ("/sessionnotes", "ملاحظات جلساتك"),
+        ("/gradebook", "دفتر درجات مادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -7434,9 +7435,12 @@ def exam_notes(sid=None, st=None):
     return sid, out
 
 
-def exam_notes_text(st=None):
-    st = st or load()
-    sid, rows = exam_notes(st=st)
+def exam_notes_text(sid=None, st=None):
+    st = load() if st is None else st
+    want = str(sid or "").strip()
+    if want and not section(want):
+        return ("المادة «%s» مش موجودة — <code>/board</code> يشوف الأكواد." % want)
+    sid, rows = exam_notes(want or None, st=st)
     sec = section(sid) or {} if sid else {}
     head = "📝 <b>ملاحظات قبل الامتحان</b>"
     if sid:
@@ -11290,7 +11294,7 @@ def handle_command(text, sections=None):
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examnotes", "/ملاحظات_الامتحان"):
         sid = args[0] if args else None
-        return (exam_notes_text(st), {"inline_keyboard": [[
+        return (exam_notes_text(sid, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradeweek", "/درجاتي_الأسبوع"):
         return (grade_week_text(st), {"inline_keyboard": [[
@@ -11766,6 +11770,12 @@ def handle_command(text, sections=None):
         ok, msg = plan_mark(args[0], args[1] if len(args) > 1 else "1", st)
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradebook", "/دفتر_درجاتي"):
+        if not args:
+            return ("اكتب المادة: <code>/gradebook fiqh</code>", None, None)
+        return (gradebook_text(args[0], st), {"inline_keyboard": [[
+            {"text": "📊 درجاتي", "callback_data": "p:grades"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planundo", "/ارجّع_خطتي"):
         ok, msg = plan_undo(st)
@@ -16066,3 +16076,71 @@ def session_notes_text(st=None, limit=6):
         lines.append(head)
         lines.append("   «%s»" % _esc(_clip(str(r.get("n") or ""), 90)))
     return "\n".join(lines)
+
+
+# ------------------------------------------------- دفتر درجات مادة (دورة ١٣٢)
+def gradebook(sid, st=None):
+    """(صفوف درجات مادة مرتبة بالتاريخ، رسالة الخطأ لو فيه)."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return None, "المادة «%s» مش موجودة — <code>/board</code> يشوف الأكواد." % sid
+    out = []
+    for r in (st.get("grades") or {}).get(sid) or []:
+        if not isinstance(r, dict):
+            continue
+        try:
+            s = float(r.get("s") or 0)
+            m = float(r.get("m") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        out.append({"d": str(r.get("d") or "")[:10], "t": str(r.get("t") or ""),
+                    "s": s, "m": m, "pct": int(round(100.0 * s / m))})
+    out.sort(key=lambda x: x["d"])
+    return out, ""
+
+
+def gradebook_text(sid, st=None):
+    st = load() if st is None else st
+    rows, err = gradebook(sid, st)
+    if err:
+        return err
+    sid = str(sid or "").strip()
+    name = (section(sid) or {}).get("n") or sid
+    lines = ["📒 <b>دفتر درجات %s</b>" % _esc(name), ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة في المادة دي.")
+        lines.append("")
+        lines.append("سجّل درجة: <code>/grade %s 18/20</code>" % sid)
+        return "\n".join(lines)
+    for r in rows[-10:]:
+        label = (" " + _esc(_clip(r["t"], 18))) if r["t"] else ""
+        lines.append("• %s%s — <b>%d%%</b> (%s/%s)" % (
+            r["d"][5:] or r["d"], label, r["pct"], _num(r["s"]), _num(r["m"])))
+    pcts = [r["pct"] for r in rows]
+    avg = int(round(sum(pcts) / len(pcts)))
+    best = max(rows, key=lambda r: r["pct"])
+    worst = min(rows, key=lambda r: r["pct"])
+    lines.append("")
+    lines.append("المتوسط: <b>%d%%</b> من <b>%d</b> درجة" % (avg, len(rows)))
+    lines.append("أحسن: %d%% (%s) · أقل: %d%% (%s)" % (
+        best["pct"], best["d"][5:] or best["d"], worst["pct"], worst["d"][5:] or worst["d"]))
+    if len(rows) >= 3:
+        last3 = pcts[-3:]
+        if last3[2] > last3[0]:
+            lines.append("الاتجاه: بتتحسن ⬆️")
+        elif last3[2] < last3[0]:
+            lines.append("الاتجاه: بينزل ⬇️ — راجع <code>/gradetrend</code>")
+        else:
+            lines.append("الاتجاه: ثابت =")
+    return "\n".join(lines)
+
+
+def _num(x):
+    try:
+        f = float(x)
+    except (TypeError, ValueError):
+        return str(x)
+    return str(int(f)) if abs(f - int(f)) < 0.01 else ("%g" % f)
