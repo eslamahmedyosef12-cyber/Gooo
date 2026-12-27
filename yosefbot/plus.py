@@ -6252,6 +6252,7 @@ HELP_GROUPS = [
         ("/planhistory", "آخر تغييرات خطتك"), ("/notesby", "ملاحظاتك مادة بمادة"),
         ("/mbcauses", "غلطاتك حسب السبب"), ("/plancopy", "انسخ خطة يوم ليوم تاني"),
         ("/planclearday", "فرّغ يوم من خطتك"), ("/planfill", "حط الملفات اللي مش في الخطة"),
+        ("/sessionnoteedit", "عدّل ملاحظة آخر جلسة"), ("/planshift", "زحزح خطتك أيام"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11779,6 +11780,16 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionnoteedit", "/عدّل_ملاحظة_جلسة"):
+        ok, msg = session_note_edit(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:sessions"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planshift", "/زحزح_خطتي"):
+        ok, msg = plan_shift(args[0] if args else "1", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planclearday", "/فرّغ_يوم"):
         if not args:
             return ("اكتب اليوم: <code>/planclearday tomorrow</code>", None, None)
@@ -16394,5 +16405,73 @@ def plan_fill(days=14, st=None):
     msg = "📅 اتحط <b>%d</b> ملف في %d يوم فاضي (ملفين كل يوم)." % (placed, len(free))
     if left:
         msg += "\nفاضل <b>%d</b> ملف بره الخطة — كبّر المدة: <code>/planfill 30</code>" % left
+    msg += "\nترجّعها: <code>/planundo</code>"
+    return True, msg
+
+
+# ------------------------------------------------- تعديل ملاحظة جلسة وزحزحة الخطة (دورة ١٣٦)
+def session_note_edit(text, st=None):
+    """يعدّل ملاحظة آخر جلسة، أو يمسحها لو النص "-"."""
+    st = load() if st is None else st
+    log = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    if not log:
+        return False, "مفيش جلسة مسجلة — سجّل دقايق الأول: <code>/logminutes 25</code>"
+    last = log[-1]
+    old = str(last.get("n") or "").strip()
+    if not old:
+        return False, ("آخر جلسة مفيهاش ملاحظة — اكتبها: "
+                       "<code>/sessionnote خلصت أول ٣ صفحات</code>")
+    new = " ".join(str(text or "").split())
+    if new == "-":
+        last.pop("n", None)
+        st["sessions_log"] = log
+        save(st)
+        return True, "🗑 اتشالت ملاحظة آخر جلسة."
+    if not new:
+        return False, ("آخر ملاحظة: <i>%s</i>\nلتعدّلها: <code>/sessionnoteedit النص الجديد</code>\n"
+                       "لمسحها: <code>/sessionnoteedit -</code>" % _esc(_clip(old, 90)))
+    last["n"] = new[:200]
+    st["sessions_log"] = log
+    save(st)
+    return True, "✏️ اتعدلت ملاحظة آخر جلسة: <i>%s</i>" % _esc(_clip(new, 90))
+
+
+def plan_shift(days=1, st=None):
+    """يزحزح خطة الأيام الجاية كذا يوم للأمام (أو للخلف بالسالب)."""
+    st = load() if st is None else st
+    try:
+        n = int(str(days).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأيام: <code>/planshift 1</code> (أو <code>-1</code> للخلف)"
+    if n == 0:
+        return False, "صفر مش زحزحة."
+    if abs(n) > 30:
+        return False, "الزحزحة من -٣٠ لـ ٣٠ يوم."
+    assigned = st.get("plan_assigned") or {}
+    if not assigned:
+        return False, "خطتك فاضية — <code>/planfill</code> أو <code>/planauto</code> الأول."
+    today_d = now_local().date()
+    moved = skipped = 0
+    for k, day_s in list(assigned.items()):
+        try:
+            d = dt.date.fromisoformat(str(day_s or "")[:10])
+        except (TypeError, ValueError):
+            continue
+        if d < today_d:
+            skipped += 1
+            continue
+        if (st.get("items") or {}).get(k, {}).get("done"):
+            skipped += 1
+            continue
+        assigned[k] = (d + dt.timedelta(days=n)).isoformat()
+        moved += 1
+    if not moved:
+        return False, "مفيش ملفات فاضلة في الأيام الجاية تزحزحها."
+    st["plan_assigned"] = assigned
+    save(st)
+    word = "قدّم" if n < 0 else "أخّر"
+    msg = "🗓 %s <b>%d</b> ملف %d يوم." % (word, moved, abs(n))
+    if skipped:
+        msg += "\nاتساب <b>%d</b> ملف (خلصان أو عدّى يومه)." % skipped
     msg += "\nترجّعها: <code>/planundo</code>"
     return True, msg
