@@ -6191,6 +6191,7 @@ HELP_GROUPS = [
         ("/filecost", "تكلفة الملف بالدقايق"), ("/gradespread", "تفاوت درجاتي"),
         ("/focuslast", "كرر آخر جلسة"), ("/planage", "ملفات قاعدة في خطتك"),
         ("/focusrate", "جلساتك بتحول لملفات؟"), ("/gradescover", "تغطية درجاتك"),
+        ("/examclash", "امتحانات متزاحمة"), ("/gradehit", "كم مرة وصلت لهدفك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11597,6 +11598,14 @@ def handle_command(text, sections=None):
         return (grades_cover_text(st), {"inline_keyboard": [[
             {"text": "📝 درجاتي", "callback_data": "home"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examclash", "/امتحانات_متزاحمة"):
+        return (exam_clash_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradehit", "/عدّات_هدفي"):
+        return (grade_hit_text(st), {"inline_keyboard": [[
+            {"text": "🎯 أهدافي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14709,4 +14718,117 @@ def grades_cover_text(st=None):
         lines.append("تغطية درجاتك كويسة في كل المواد.")
     lines.append("")
     lines.append("معدلك: <code>/gpa</code> · درجاتك: <code>/grades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- امتحانات متزاحمة (دورة ١٢٠)
+def exam_clash_rows(st=None, window=2):
+    """امتحانات في نفس اليوم أو قريبين — (كل الامتحانات، الأزواج المتزاحمة)."""
+    st = st or load()
+    items = []
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        items.append({"sid": sid, "day": d})
+    items.sort(key=lambda r: r["day"])
+    pairs = []
+    for i in range(len(items) - 1):
+        gap = (items[i + 1]["day"] - items[i]["day"]).days
+        if gap <= int(window):
+            pairs.append({"a": items[i], "b": items[i + 1], "gap": gap})
+    return items, pairs
+
+
+def exam_clash_text(st=None, window=2):
+    st = load() if st is None else st
+    items, pairs = exam_clash_rows(st, window)
+    lines = ["📅 <b>امتحانات متزاحمة</b>", ""]
+    if not items:
+        lines.append("مفيش امتحانات مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> امتحان مسجل." % len(items))
+    lines.append("")
+    if not pairs:
+        lines.append("مفيش امتحانات في نفس اليوم أو قريبين — تمام ✅")
+        return "\n".join(lines)
+    for p in pairs[:6]:
+        na = (section(p["a"]["sid"]) or {}).get("n") or p["a"]["sid"]
+        nb = (section(p["b"]["sid"]) or {}).get("n") or p["b"]["sid"]
+        if p["gap"] == 0:
+            lines.append("🔴 <b>%s</b> و<b>%s</b> في نفس اليوم (%s)"
+                         % (_esc(na), _esc(nb), p["a"]["day"].isoformat()))
+        else:
+            lines.append("⚠️ <b>%s</b> (%s) و<b>%s</b> (%s) — بينهم %d يوم"
+                         % (_esc(na), p["a"]["day"].isoformat(),
+                            _esc(nb), p["b"]["day"].isoformat(), p["gap"]))
+    lines.append("")
+    worst = min(pairs, key=lambda p: p["gap"])
+    if worst["gap"] == 0:
+        lines.append("ابدأ تحضير الاتنين من دلوقتي، ووزّع الوقت بينهم بالتساوي.")
+    else:
+        lines.append("خطّط مراجعة الاتنين بدري: <code>/examplan %s</code>"
+                     % worst["a"]["sid"])
+    lines.append("ترتيب امتحاناتك: <code>/exams</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- عدّات الهدف (دورة ١٢٠)
+def grade_hit_rows(st=None):
+    """كم مرة وصلت لهدف المادة — [{"sid","name","target","n","hit","pct"}]."""
+    st = st or load()
+    out = []
+    for sid, t in (st.get("targets") or {}).items():
+        try:
+            target = float(t)
+        except (TypeError, ValueError):
+            continue
+        if target <= 0:
+            continue
+        pcts = []
+        for g in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(g, dict):
+                continue
+            try:
+                s, m = float(g.get("s")), float(g.get("m"))
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            pcts.append(100.0 * s / m)
+        if not pcts:
+            continue
+        hit = len([p for p in pcts if p >= target])
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "target": int(round(target)), "n": len(pcts), "hit": hit,
+                    "pct": int(round(100.0 * hit / len(pcts)))})
+    out.sort(key=lambda r: r["pct"])
+    return out
+
+
+def grade_hit_text(st=None):
+    st = load() if st is None else st
+    rows = grade_hit_rows(st)
+    lines = ["🎯 <b>كم مرة وصلت لهدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف ولا درجات كفاية.")
+        lines.append("حدد هدف: <code>/target fiqh 90</code> وسجّل درجة: "
+                     "<code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        icon = "🟢" if r["pct"] >= 70 else ("🟡" if r["pct"] >= 40 else "🔴")
+        lines.append("%s <b>%s</b> — وصلت %d من %d درجة لهدف %d%% (%d%%)"
+                     % (icon, _esc(r["name"]), r["hit"], r["n"], r["target"], r["pct"]))
+    lines.append("")
+    worst = rows[0]
+    if worst["pct"] < 40:
+        lines.append("🔴 <b>%s</b> بعيدة عن هدفك — هدف %d%% ومعظم درجاتك أقل."
+                     % (_esc(worst["name"]), worst["target"]))
+        lines.append("لو الهدف عالي أوي عدّله: <code>/target %s 80</code>" % worst["sid"])
+    else:
+        lines.append("أهدافك واقعية وبتوصلها — كمّل.")
+    lines.append("")
+    lines.append("أهدافك: <code>/target fiqh 90</code> · نتايجك: <code>/resulttarget</code>")
     return "\n".join(lines)

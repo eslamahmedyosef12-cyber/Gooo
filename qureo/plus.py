@@ -14912,6 +14912,8 @@ def command_handlers():
         CommandHandler("acctrend", cmd_acctrend),
         CommandHandler("typeacc", cmd_typeacc),
         CommandHandler("coverage", cmd_coverage),
+        CommandHandler("hint", cmd_hint),
+        CommandHandler("solution", cmd_solution),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15278,6 +15280,8 @@ def help_lines() -> str:
         "/acctrend دقتك أسبوع بأسبوع\n"
         "/typeacc دقتك في أسئلة الاختيار مقابل أسئلة الكود\n"
         "/coverage تغطيتك لمستوى: دروس وتمارين وأسئلة\n"
+        "/hint تلميح تمرين (مثال: /hint 2 3)\n"
+        "/solution الحل المرجعي لتمرين (مثال: /solution 2 3)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18504,4 +18508,122 @@ async def cmd_coverage(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     await update.message.reply_text(
         coverage_text(update.effective_user.id, args[0] if args else None),
+        reply_markup=_home_kb())
+
+
+# ------------------------------------------------- تلميح وحل تمرين (دورة ١٢٠)
+def ex_pick(uid, lv, ls, n=None):
+    """يختار تمرين من درس — (dict، "") أو (None، رسالة الخطأ)."""
+    try:
+        lvn, lsn = int(str(lv).strip()), int(str(ls).strip())
+    except (TypeError, ValueError):
+        return None, "اكتب المستوى ورقم الدرس: <code>/hint 2 3</code>"
+    try:
+        data = C.level(lvn)
+    except Exception:  # noqa: BLE001
+        return None, "المستوى %d مش موجود." % lvn
+    lessons = data.get("lessons") or []
+    if not (1 <= lsn <= len(lessons)):
+        return None, "الدرس %d مش موجود في المستوى %d." % (lsn, lvn)
+    idx = ex_list(lvn, lsn)
+    if not idx:
+        return None, "الدرس ده مفيهوش تمارين."
+    pos = None
+    if n is not None and str(n).strip():
+        try:
+            want = int(str(n).strip())
+        except (TypeError, ValueError):
+            want = 0
+        if 1 <= want <= len(idx):
+            pos = want - 1
+    if pos is None:
+        marks = db.exercise_marks(int(uid), lvn, lsn)
+        for k, j in enumerate(idx):
+            if j not in marks:
+                pos = k
+                break
+    if pos is None:
+        pos = 0
+    lesson = lessons[lsn - 1]
+    return {"lv": lvn, "ls": lsn, "pos": pos, "total": len(idx),
+            "block": lesson["blocks"][idx[pos]],
+            "title": str(lesson.get("title") or "")}, ""
+
+
+def hint_text(uid, lv, ls, n=None):
+    p, err = ex_pick(uid, lv, ls, n)
+    if not p:
+        return err
+    block = p["block"]
+    prompt = block.get("prompt") or []
+    hint = str(block.get("hint") or "").strip()
+    lines = ["💡 <b>تلميح م%d · تمرين %d من %d</b>" % (p["lv"], p["pos"] + 1, p["total"]), ""]
+    if prompt:
+        lines.append("<i>%s</i>" % esc(clip(str(prompt[0]), 90)))
+        lines.append("")
+    if hint:
+        lines.append("التلميح: %s" % esc(hint))
+    else:
+        lines.append("التمرين ده مفيهوش تلميح.")
+        lines.append("جرّب تشوف الحل: <code>/solution %d %d %d</code>"
+                     % (p["lv"], p["ls"], p["pos"] + 1))
+    lines.append("")
+    lines.append("افتح التمرين: <code>/practice %d %d %d</code>"
+                 % (p["lv"], p["ls"], p["pos"] + 1))
+    return "\n".join(lines)
+
+
+def solution_text(uid, lv, ls, n=None):
+    p, err = ex_pick(uid, lv, ls, n)
+    if not p:
+        return err
+    block = p["block"]
+    sol = block.get("solution") or []
+    prompt = block.get("prompt") or []
+    lines = ["📘 <b>حل تمرين م%d · تمرين %d من %d</b>"
+             % (p["lv"], p["pos"] + 1, p["total"]), ""]
+    if prompt:
+        lines.append("<i>%s</i>" % esc(clip(str(prompt[0]), 90)))
+        lines.append("")
+    if sol:
+        lines.append("<b>الحل المرجعي:</b>")
+        for line in sol[:8]:
+            lines.append("<code>%s</code>" % esc(clip(str(line), 120)))
+        if len(sol) > 8:
+            lines.append("<i>… و%d سطر كمان</i>" % (len(sol) - 8))
+    else:
+        lines.append("التمرين ده مفيهوش حل مرجعي (تمرين تشغيل).")
+    lines.append("")
+    lines.append("جرّب تحله بنفسك الأول: <code>/practice %d %d %d</code>"
+                 % (p["lv"], p["ls"], p["pos"] + 1))
+    return "\n".join(lines)
+
+
+async def cmd_hint(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/hint 2 3</code>\n"
+            "أو تمرين معيّن: <code>/hint 2 3 2</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        hint_text(update.effective_user.id, args[0], args[1],
+                  args[2] if len(args) > 2 else None),
+        reply_markup=_home_kb())
+
+
+async def cmd_solution(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/solution 2 3</code>\n"
+            "أو تمرين معيّن: <code>/solution 2 3 2</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        solution_text(update.effective_user.id, args[0], args[1],
+                      args[2] if len(args) > 2 else None),
         reply_markup=_home_kb())
