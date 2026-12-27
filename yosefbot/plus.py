@@ -6254,6 +6254,7 @@ HELP_GROUPS = [
         ("/planclearday", "فرّغ يوم من خطتك"), ("/planfill", "حط الملفات اللي مش في الخطة"),
         ("/sessionnoteedit", "عدّل ملاحظة آخر جلسة"), ("/planshift", "زحزح خطتك أيام"),
         ("/mbclosed", "غلطاتك اللي قفلتها"), ("/targetsmissing", "مواد من غير هدف"),
+        ("/examsconflict", "امتحانات في نفس اليوم"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -10678,6 +10679,9 @@ def handle_command(text, sections=None):
         return (week_focus_text(st), {"inline_keyboard": [[
             {"text": "⏱ ابدأ جلسة", "callback_data": "p:focus"}]]}, None)
     if cmd in ("/help", "/أوامر", "/commands"):
+        if args:
+            return (help_search(" ".join(args), st), {"inline_keyboard": [[
+                {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         return (help_text(st), {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -11780,6 +11784,10 @@ def handle_command(text, sections=None):
         ok, msg = plan_mark(args[0], args[1] if len(args) > 1 else "1", st)
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examsconflict", "/امتحانات_متزاحمة"):
+        return (exam_conflict_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mbclosed", "/غلطات_قفلتها"):
         return (mb_closed_text(st=st), {"inline_keyboard": [[
@@ -16572,4 +16580,65 @@ def targets_missing_text(st=None):
     lines.append("")
     lines.append("حدد هدف: <code>/target %s 85</code>" % rows[0]["sid"])
     lines.append("أو الكل مرة واحدة: <code>/targetsimport</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- بحث في الأوامر وامتحانات متزاحمة (دورة ١٣٨)
+def help_search(query, st=None):
+    """يدوّر في سطور الدليل — عشان تلاقي الأمر من كلمة."""
+    q = " ".join(str(query or "").split()).strip().lower()
+    if not q:
+        return "اكتب كلمة تدوّر بيها: <code>/help خطة</code>"
+    hits = []
+    for line in help_text(st).splitlines():
+        if q in line.lower():
+            hits.append(line.strip())
+    lines = ["🔎 <b>نتايج البحث في الأوامر</b>", ""]
+    if not hits:
+        return "\n".join(lines + ["مفيش أمر فيه «%s»." % _esc(_clip(q, 30)),
+                                   "الأوامر كلها: <code>/help</code>"])
+    lines.append("<b>%d</b> نتيجة لـ «%s»:" % (len(hits), _esc(_clip(q, 30))))
+    lines.append("")
+    for h in hits[:12]:
+        lines.append(h)
+    return "\n".join(lines)
+
+
+def exam_conflicts(st=None):
+    """امتحانات في نفس اليوم أو ورا بعض من غير يوم فاضي."""
+    st = load() if st is None else st
+    rows = exam_rows(st)
+    same = {}
+    for r in rows:
+        same.setdefault(r["date"], []).append(r)
+    out = {"same": [v for v in same.values() if len(v) > 1], "tight": []}
+    for a, b in zip(rows, rows[1:]):
+        try:
+            gap = (dt.date.fromisoformat(b["date"]) - dt.date.fromisoformat(a["date"])).days
+        except (TypeError, ValueError):
+            continue
+        if gap == 1:
+            out["tight"].append((a, b))
+    return out
+
+
+def exam_conflict_text(st=None):
+    st = load() if st is None else st
+    data = exam_conflicts(st)
+    rows = exam_rows(st)
+    lines = ["⚠️ <b>امتحانات متزاحمة</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش امتحانات مسجلة — <code>/exam fiqh 2027-01-05</code>"])
+    if not data["same"] and not data["tight"]:
+        return "\n".join(lines + ["امتحاناتك موزّعة كويس — مفيش يومين ورا بعض ✅",
+                                   "شوفها: <code>/exam</code>"])
+    for group in data["same"]:
+        names = "، ".join(_esc(g["n"]) for g in group)
+        lines.append("🔴 <b>%s</b>: %s في نفس اليوم." % (group[0]["date"][5:], names))
+    for a, b in data["tight"]:
+        lines.append("🟠 <b>%s</b> %s، وبعدها <b>%s</b> %s — يوم واحد بس بينهم." % (
+            a["date"][5:], _esc(a["n"]), b["date"][5:], _esc(b["n"])))
+    lines.append("")
+    lines.append("خطّط قبلهم: <code>/examplan %s</code> · الدقايق: <code>/examminutes</code>"
+                 % (rows[0]["k"]))
     return "\n".join(lines)
