@@ -6253,6 +6253,7 @@ HELP_GROUPS = [
         ("/mbcauses", "غلطاتك حسب السبب"), ("/plancopy", "انسخ خطة يوم ليوم تاني"),
         ("/planclearday", "فرّغ يوم من خطتك"), ("/planfill", "حط الملفات اللي مش في الخطة"),
         ("/sessionnoteedit", "عدّل ملاحظة آخر جلسة"), ("/planshift", "زحزح خطتك أيام"),
+        ("/mbclosed", "غلطاتك اللي قفلتها"), ("/targetsmissing", "مواد من غير هدف"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11780,6 +11781,13 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbclosed", "/غلطات_قفلتها"):
+        return (mb_closed_text(st=st), {"inline_keyboard": [[
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetsmissing", "/مواد_من_غير_هدف"):
+        return (targets_missing_text(st), {"inline_keyboard": [[
+            {"text": "🎯 أهدافي", "callback_data": "p:grades"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessionnoteedit", "/عدّل_ملاحظة_جلسة"):
         ok, msg = session_note_edit(" ".join(args), st)
         return (msg, {"inline_keyboard": [[
@@ -16475,3 +16483,93 @@ def plan_shift(days=1, st=None):
         msg += "\nاتساب <b>%d</b> ملف (خلصان أو عدّى يومه)." % skipped
     msg += "\nترجّعها: <code>/planundo</code>"
     return True, msg
+
+
+# ------------------------------------------------- غلطات مقفولة ومواد من غير هدف (دورة ١٣٧)
+def mb_closed(days=30, st=None):
+    """الغلطات اللي قفلتها في آخر كام يوم."""
+    st = load() if st is None else st
+    since = (now_local().date() - dt.timedelta(days=int(days))).isoformat()
+    out = []
+    for it in (st.get("mistake_bank") or []):
+        if not isinstance(it, dict):
+            continue
+        fixed = str(it.get("fixed") or "")[:10]
+        if not fixed or fixed < since:
+            continue
+        sid = str(it.get("sid") or "")
+        out.append({"d": fixed, "what": str(it.get("what") or ""),
+                    "why": str(it.get("why") or ""), "name": (section(sid) or {}).get("n") or sid})
+    out.sort(key=lambda r: r["d"], reverse=True)
+    return out
+
+
+def mb_closed_text(days=30, st=None):
+    st = load() if st is None else st
+    rows = mb_closed(days, st)
+    lines = ["✅ <b>غلطات قفلتها</b>", ""]
+    if not rows:
+        return "\n".join(lines + [
+            "مفيش غلطات مقفولة في آخر %d يوم." % int(days),
+            "اقفل واحدة: <code>/mbfix 1</code> (الأرقام من <code>/mb</code>)"])
+    lines.append("<b>%d</b> غلطة قفلتها في آخر %d يوم:" % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:10]:
+        extra = (" · <i>%s</i>" % _esc(_clip(r["why"], 18))) if r["why"] else ""
+        lines.append("• %s — %s (%s)%s" % (r["d"][5:], _esc(_clip(r["what"], 40)),
+                                           _esc(r["name"]), extra))
+    if len(rows) > 10:
+        lines.append("… و%d كمان." % (len(rows) - 10))
+    lines.append("")
+    lines.append("شوف المفتوح: <code>/mb</code> · الأسباب: <code>/mbcauses</code>")
+    return "\n".join(lines)
+
+
+def targets_missing(st=None):
+    """مواد لسه مفيهاش هدف درجة."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for s in SECTIONS:
+        sid = s.get("k") or ""
+        if not sid:
+            continue
+        try:
+            has = float(targets.get(sid) or 0)
+        except (TypeError, ValueError):
+            has = 0.0
+        if has > 0:
+            continue
+        grades = [g for g in (st.get("grades") or {}).get(sid) or [] if isinstance(g, dict)]
+        last = ""
+        pct = None
+        if grades:
+            g = grades[-1]
+            try:
+                s_v, m_v = float(g.get("s") or 0), float(g.get("m") or 0)
+                pct = int(round(100.0 * s_v / m_v)) if m_v else None
+            except (TypeError, ValueError):
+                pct = None
+            last = str(g.get("d") or "")[:10]
+        out.append({"sid": sid, "name": s.get("n") or sid, "pct": pct, "last": last,
+                    "files": len((s.get("items") or []))})
+    return out
+
+
+def targets_missing_text(st=None):
+    st = load() if st is None else st
+    rows = targets_missing(st)
+    lines = ["🎯 <b>مواد من غير هدف</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["كل موادك ليها هدف محدد ✅ <code>/gradeboard</code> يشوفها."])
+    lines.append("<b>%d</b> مادة مفيهاش هدف:" % len(rows))
+    lines.append("")
+    for r in rows[:8]:
+        tail = ""
+        if r["pct"] is not None:
+            tail = " · آخر درجة %d%% (%s)" % (r["pct"], r["last"][5:] or r["last"])
+        lines.append("• <b>%s</b>%s" % (_esc(r["name"]), tail))
+    lines.append("")
+    lines.append("حدد هدف: <code>/target %s 85</code>" % rows[0]["sid"])
+    lines.append("أو الكل مرة واحدة: <code>/targetsimport</code>")
+    return "\n".join(lines)
