@@ -6256,6 +6256,7 @@ HELP_GROUPS = [
         ("/mbclosed", "غلطاتك اللي قفلتها"), ("/targetsmissing", "مواد من غير هدف"),
         ("/examsconflict", "امتحانات في نفس اليوم"),
         ("/gradesmissing", "مواد من غير درجات"),
+        ("/sessionscsv", "جلساتك كملف CSV"), ("/mbby", "غلطاتك مادة بمادة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11790,6 +11791,12 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionscsv", "/جلساتي_كملف"):
+        return ("📄 سجل جلساتك جاهز كملف CSV", None, "sessions")
+    if cmd in ("/mbby", "/غلطاتي_بمادة"):
+        return (mb_by_subject_text(st), {"inline_keyboard": [[
+            {"text": "🧾 بنك الغلطات", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradesmissing", "/مواد_من_غير_درجات"):
         return (grades_missing_text(st), {"inline_keyboard": [[
             {"text": "🧮 درجاتي", "callback_data": "p:grades"},
@@ -16690,4 +16697,62 @@ def grades_missing_text(st=None):
     lines.append("")
     lines.append("سجّل أول درجة: <code>/grade %s 18/20</code>" % rows[0]["sid"])
     lines.append("أو كذا واحدة: <code>/gradesimport</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- جلساتي CSV وغلطاتي بمادة (دورة ١٤٠)
+def sessions_csv(st=None):
+    """CSV بكل جلساتك: الوقت، الدقايق، الملف، الملاحظة."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("sessions_log") or []) if isinstance(r, dict)]
+    lines = ["ts,minutes,file,note"]
+    for r in rows:
+        item = str(r.get("item") or "")
+        title = item.split("::")[-1] if "::" in item else item
+        note = str(r.get("n") or "").replace('"', "'").replace("\n", " ")
+        lines.append('"%s",%d,"%s","%s"' % (str(r.get("ts") or ""), int(r.get("min") or 0),
+                                            title.replace('"', "'"), note))
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def mb_by_subject(st=None):
+    """(المفتوح لكل مادة، المقفول لكل مادة) مرتب بالمفتوح."""
+    st = load() if st is None else st
+    bank = [it for it in (st.get("mistake_bank") or []) if isinstance(it, dict)]
+    agg = {}
+    for it in bank:
+        sid = str(it.get("sid") or "")
+        rec = agg.setdefault(sid, {"open": 0, "closed": 0})
+        if it.get("fixed"):
+            rec["closed"] += 1
+        else:
+            rec["open"] += 1
+    out = []
+    for sid, rec in agg.items():
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "open": rec["open"], "closed": rec["closed"]})
+    out.sort(key=lambda r: (-r["open"], -r["closed"], r["sid"]))
+    return out
+
+
+def mb_by_subject_text(st=None):
+    st = load() if st is None else st
+    rows = mb_by_subject(st)
+    lines = ["📊 <b>غلطاتك مادة بمادة</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش غلطات مسجلة — <code>/mb fiqh نسيت الخطوات</code>"])
+    total_open = sum(r["open"] for r in rows)
+    total_closed = sum(r["closed"] for r in rows)
+    lines.append("مفتوح: <b>%d</b> · مقفول: <b>%d</b>" % (total_open, total_closed))
+    lines.append("")
+    for r in rows[:8]:
+        if not r["open"] and not r["closed"]:
+            continue
+        lines.append("• <b>%s</b> — مفتوح %d · مقفول %d" % (_esc(r["name"]), r["open"],
+                                                          r["closed"]))
+    worst = [r for r in rows if r["open"]]
+    if worst:
+        lines.append("")
+        lines.append("ابدأ بـ<b>%s</b>: <code>/mb</code> يشوف الغلطات بالأرقام."
+                     % _esc(worst[0]["name"]))
     return "\n".join(lines)
