@@ -6193,6 +6193,7 @@ HELP_GROUPS = [
         ("/focusrate", "جلساتك بتحول لملفات؟"), ("/gradescover", "تغطية درجاتك"),
         ("/examclash", "امتحانات متزاحمة"), ("/gradehit", "كم مرة وصلت لهدفك"),
         ("/noteadd", "ضيف على ملاحظة ملف"), ("/gradenote", "ملاحظة على درجة"),
+        ("/sessionmix", "وقتك مقابل حجم موادك"), ("/neverreviewed", "خلصت وماراجعتهاش"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11628,6 +11629,14 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📝 درجاتي", "callback_data": "p:grades"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionmix", "/وقتي_وحجم_موادي"):
+        return (session_mix_text(st), {"inline_keyboard": [[
+            {"text": "⏱ دقايق موادي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/neverreviewed", "/خلصت_وماراجعتهاش"):
+        return (never_reviewed_text(st), {"inline_keyboard": [[
+            {"text": "🔁 طابور المراجعة", "callback_data": "p:review"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd == "/export":
         return ("📄 ملف تقدمك جاهز.", None, "export")
     return None
@@ -14987,4 +14996,124 @@ def grade_notes_text(st=None):
         return "\n".join(lines)
     lines.append("")
     lines.append("الإجمالي: <b>%d</b> ملاحظة." % total)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- وقتك مقابل حجم موادك (دورة ١٢٢)
+def session_mix_rows(st=None, days=30):
+    """وقت كل مادة مقابل حجمها — (الصفوف، إجمالي الدقايق)."""
+    st = st or load()
+    try:
+        days = max(1, min(365, int(days)))
+    except (TypeError, ValueError):
+        days = 30
+    start = (dt.date.fromisoformat(today()) - dt.timedelta(days=days - 1)).isoformat()
+    owner = {}
+    for sid0, _i, item in all_items():
+        t = str((item or {}).get("t") or "").strip()
+        if t and t not in owner:
+            owner[t] = sid0
+    by = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")[:10]
+        if len(ts) != 10 or ts < start:
+            continue
+        sid = str(r.get("sid") or "").strip()
+        if not sid:
+            sid = owner.get(str(r.get("item") or "").strip(), "")
+        if not sid:
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+        if m <= 0:
+            continue
+        by[sid] = by.get(sid, 0) + m
+    total = sum(by.values())
+    rows = []
+    for r in subject_progress(st):
+        m = int(by.get(r["k"], 0))
+        rows.append({"sid": r["k"], "name": r["n"], "min": m, "files": r["total"],
+                     "share": (100.0 * m / total if total else 0.0)})
+    ftotal = sum(r["files"] for r in rows) or 0
+    for r in rows:
+        r["fileshare"] = (100.0 * r["files"] / ftotal if ftotal else 0.0)
+        r["gap"] = r["share"] - r["fileshare"]
+    rows.sort(key=lambda r: r["gap"])
+    return rows, total
+
+
+def session_mix_text(st=None, days=30):
+    st = load() if st is None else st
+    rows, total = session_mix_rows(st, days)
+    lines = ["⚖️ <b>وقتك مقابل حجم موادك</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش جلسات مربوطة بمواد في الفترة دي.")
+        lines.append("ابدأ جلسة على مادة: <code>/focus fiqh 25</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي <b>%d</b> دقيقة على %d مادة." % (total, len([r for r in rows if r["min"]])))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d%% من وقتك · %d%% من ملفاتك <i>(%d دقيقة)</i>"
+                     % (_esc(r["name"]), int(round(r["share"])),
+                        int(round(r["fileshare"])), r["min"]))
+    lines.append("")
+    under = [r for r in rows if r["gap"] <= -10 and r["files"]]
+    over = [r for r in rows if r["gap"] >= 10]
+    if under:
+        w = under[0]
+        lines.append("⚠️ <b>%s</b> كبيرة (%d ملف) وخدت %d%% بس من وقتك — ادّيها جلسة."
+                     % (_esc(w["name"]), w["files"], int(round(w["share"]))))
+    if over:
+        lines.append("أكتر مادة واخدة وقت زيادة عن حجمها: <b>%s</b>."
+                     % _esc(over[-1]["name"]))
+    if not under and not over:
+        lines.append("توزيع وقتك متوازن مع حجم موادك ✅")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- خلصت وماراجعتهاش (دورة ١٢٢)
+def never_reviewed_rows(st=None):
+    """ملفات خلصتها وماراجعتهاش ولا مرة — [{"sid","name","title","done"}]."""
+    st = st or load()
+    out = []
+    for sid, _idx, item in all_items():
+        title = str((item or {}).get("t") or "")
+        if not title:
+            continue
+        rec = (st.get("items") or {}).get(key(sid, title)) or {}
+        if not rec.get("done"):
+            continue
+        try:
+            reviews = int(rec.get("reviews") or 0)
+        except (TypeError, ValueError):
+            reviews = 0
+        if reviews > 0:
+            continue
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "title": title, "done": str(rec.get("done") or "")[:10]})
+    out.sort(key=lambda r: r["done"])
+    return out
+
+
+def never_reviewed_text(st=None):
+    st = load() if st is None else st
+    rows = never_reviewed_rows(st)
+    lines = ["🔁 <b>خلصت وماراجعتهاش</b>", ""]
+    if not rows:
+        lines.append("كل ملف خلصته دخل المراجعة ✅")
+        lines.append("طابور المراجعة: <code>/reviewall</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> ملف خلصته وماراجعتهوش ولا مرة." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — «%s» <i>(خلص %s)</i>"
+                     % (_esc(r["name"]), _esc(_clip(r["title"], 32)), _esc(r["done"])))
+    lines.append("")
+    old = rows[0]
+    lines.append("أقدمهم: «%s» — ابدأ بيه." % _esc(_clip(old["title"], 34)))
+    lines.append("طابور المراجعة: <code>/reviewall</code> · مراجعة سريعة: <code>/hardrev</code>")
     return "\n".join(lines)

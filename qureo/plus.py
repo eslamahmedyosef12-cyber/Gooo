@@ -14916,6 +14916,8 @@ def command_handlers():
         CommandHandler("solution", cmd_solution),
         CommandHandler("exercises", cmd_exercises),
         CommandHandler("quizleft", cmd_quizleft),
+        CommandHandler("myprojects", cmd_myprojects),
+        CommandHandler("projectinfo", cmd_projectinfo),
         CommandHandler("assignlate", cmd_assignlate),
         CommandHandler("leagueweek", cmd_leagueweek),
         CommandHandler("classready", cmd_classready),
@@ -15286,6 +15288,8 @@ def help_lines() -> str:
         "/solution الحل المرجعي لتمرين (مثال: /solution 2 3)\n"
         "/exercises تمارين درس بحالتها (مثال: /exercises 2 3)\n"
         "/quizleft أسئلة المستوى اللي لسه ما جاوبتهاش\n"
+        "/myprojects مشاريعك في المحرر\n"
+        "/projectinfo تفاصيل مشروع (مثال: /projectinfo لعبتي)\n"
         "/duels تحدياتك المفتوحة\n"
         "/streakwarn (للمشرف) سلاسل الطلاب في الخطر\n"
         "/duel تحدي صديق بكود — /duel ABCDE للانضمام\n"
@@ -18741,4 +18745,118 @@ async def cmd_quizleft(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     await update.message.reply_text(
         quiz_left_text(update.effective_user.id, args[0] if args else None),
+        reply_markup=_home_kb())
+
+
+# ------------------------------------------------- مشاريع المحرر (دورة ١٢٢)
+def editor_url():
+    """رابط المحرر لو متظبط، وإلا فاضي."""
+    import os as _os
+    from pathlib import Path as _Path
+    url = (_os.getenv("WEBAPP_URL") or "").strip()
+    if not url:
+        f = _Path(__file__).resolve().parent / "data" / "webapp_url.txt"
+        try:
+            if f.exists():
+                url = f.read_text(encoding="utf-8").strip()
+        except OSError:
+            url = ""
+    return url if url.startswith("https://") else ""
+
+
+def my_projects(uid, limit=10):
+    """مشاريع الطالب في المحرر — [{"name","lang","chars","updated"}]."""
+    uid = int(uid)
+    try:
+        rows = _all("SELECT name, language, length(code) n, updated FROM projects "
+                    "WHERE user_id=? ORDER BY updated DESC LIMIT ?", (uid, int(limit)))
+    except Exception:  # noqa: BLE001
+        return []
+    return [{"name": str(r["name"] or "بدون اسم"), "lang": str(r["language"] or ""),
+             "chars": int(r["n"] or 0), "updated": str(r["updated"] or "")[:10]}
+            for r in rows]
+
+
+def my_projects_text(uid):
+    rows = my_projects(uid)
+    total = int(_scalar("SELECT COUNT(*) FROM projects WHERE user_id=?", (int(uid),)) or 0)
+    lines = ["💻 <b>مشاريعك في المحرر</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش مشاريع محفوظة.")
+        url = editor_url()
+        if url:
+            lines.append("افتح المحرر واكتب أول برنامج: %s" % url)
+        else:
+            lines.append("افتح المحرر من البوت واكتب أول برنامج.")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> مشروع." % total)
+    lines.append("")
+    for r in rows:
+        lines.append("• <b>%s</b> — %s · %d حرف · <i>%s</i>"
+                     % (esc(clip(r["name"], 30)), esc(r["lang"] or "—"),
+                        r["chars"], esc(r["updated"] or "—")))
+    lines.append("")
+    lines.append("تفاصيل مشروع: <code>/projectinfo %s</code>" % esc(clip(rows[0]["name"], 20)))
+    return "\n".join(lines)
+
+
+def project_info_text(uid, name):
+    uid = int(uid)
+    want = str(name or "").strip()
+    if not want:
+        return "اكتب اسم المشروع: <code>/projectinfo لعبتي</code>"
+    try:
+        rows = _all("SELECT name, language, code, created, updated FROM projects "
+                    "WHERE user_id=? ORDER BY updated DESC", (uid,))
+    except Exception:  # noqa: BLE001
+        rows = []
+    if not rows:
+        return "لسه مفيش مشاريع محفوظة. ابدأ من المحرر."
+    hit = None
+    for r in rows:
+        if str(r["name"] or "") == want:
+            hit = r
+            break
+    if hit is None:
+        for r in rows:
+            if want.lower() in str(r["name"] or "").lower():
+                hit = r
+                break
+    if hit is None:
+        names = "، ".join(esc(str(r["name"] or "—")) for r in rows[:5])
+        return "مفيش مشروع بالاسم ده. عندك: %s" % names
+    code = str(hit["code"] or "")
+    lines = ["💻 <b>%s</b>" % esc(clip(str(hit["name"] or "بدون اسم"), 40)), ""]
+    lines.append("اللغة: <b>%s</b>" % esc(str(hit["language"] or "—")))
+    lines.append("الحجم: <b>%d</b> حرف · <b>%d</b> سطر"
+                 % (len(code), len([ln for ln in code.split("\n") if ln.strip()])))
+    lines.append("آخر تعديل: %s · أول حفظ: %s"
+                 % (esc(str(hit["updated"] or "—")[:10]), esc(str(hit["created"] or "—")[:10])))
+    url = editor_url()
+    if url:
+        lines.append("")
+        lines.append("افتحه: %s" % url)
+    lines.append("")
+    lines.append("كل مشاريعك: <code>/myprojects</code>")
+    return "\n".join(lines)
+
+
+async def cmd_myprojects(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(my_projects_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_projectinfo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب اسم المشروع: <code>/projectinfo لعبتي</code>\n"
+            "أو شوف كلهم: <code>/myprojects</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        project_info_text(update.effective_user.id, " ".join(args)),
         reply_markup=_home_kb())
