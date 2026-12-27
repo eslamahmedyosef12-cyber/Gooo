@@ -45,6 +45,7 @@ DEFAULT = {
     "sessions_log": [],   # سجل الجلسات: [{"ts": iso, "min": n}]
     "focus_goal": 0,      # هدف التركيز اليومي بالدقايق
     "plan_assigned": {},  # "sid::title" -> أول يوم ظهر في الخطة
+    "plan_undo": {},      # نسخة الخطة اللي قبل آخر تغيير
     "custom_items": {},   # sid -> [ملفات ضافها المستخدم]
     "last_weekly": "",    # آخر أسبوع اتبعت فيه تقرير الأسبوع
     "daily_goal": {"files": 1},  # هدف اليوم: كام ملف
@@ -91,10 +92,35 @@ def load() -> dict:
 _SAVE_LOCK = __import__("threading").Lock()
 
 
+_PLAN_RESTORE = {"on": False}
+
+
+def _plan_shadow(state: dict) -> None:
+    """يحفظ نسخة الخطة اللي قبل آخر تغيير عشان /planundo."""
+    try:
+        path = STATE_PATH + ".plan"
+        prev = {}
+        try:
+            with open(path, "r", encoding="utf-8") as fh:
+                prev = json.load(fh) or {}
+        except Exception:  # noqa: BLE001
+            prev = {}
+        now_plan = state.get("plan_assigned") or {}
+        if prev == now_plan:
+            return
+        if prev and not _PLAN_RESTORE["on"]:
+            state["plan_undo"] = prev
+        with open(path, "w", encoding="utf-8") as fh:
+            json.dump(now_plan, fh, ensure_ascii=False)
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def save(state: dict) -> None:
     try:
         with _SAVE_LOCK:
             os.makedirs(DATA_DIR, exist_ok=True)
+            _plan_shadow(state)
             tmp = STATE_PATH + ".tmp"
             with open(tmp, "w", encoding="utf-8") as fh:
                 json.dump(state, fh, ensure_ascii=False)
@@ -6216,6 +6242,7 @@ HELP_GROUPS = [
         ("/notecopy", "انسخ ملاحظة بين ملفين"), ("/noteshort", "ملاحظات قصيرة"),
         ("/examdone", "سجّل نتيجة امتحان وامسح تاريخه"), ("/planfree", "الأيام الفاضية في خطتك"),
         ("/planmark", "خلّصت ملف من خطة النهارده"), ("/sessionnote", "ملاحظة على آخر جلسة"),
+        ("/planundo", "ارجّع خطتك قبل آخر تغيير"), ("/sessionnotes", "ملاحظات جلساتك"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11740,6 +11767,15 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "📅 خطة النهارده", "callback_data": "p:plan"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planundo", "/ارجّع_خطتي"):
+        ok, msg = plan_undo(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "📅 خطتي", "callback_data": "p:plan"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionnotes", "/ملاحظات_جلساتي"):
+        return (session_notes_text(st), {"inline_keyboard": [[
+            {"text": "⏱ جلساتي", "callback_data": "p:sessions"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessionnote", "/ملاحظة_جلسة"):
         ok, msg = session_note(" ".join(args), st)
         return (msg, {"inline_keyboard": [[
@@ -15987,3 +16023,46 @@ def session_note(text, st=None):
     save(st)
     return True, "📝 اتكتبت على آخر جلسة (%s دقيقة): <i>%s</i>" % (
         last.get("min") or 0, _esc(note))
+
+
+# ------------------------------------------------- رجّع الخطة + ملاحظات الجلسات (دورة ١٣١)
+def plan_undo(st=None):
+    """يرجّع الخطة اللي كانت قبل آخر تغيير (نقل/توزيع/تفريغ)."""
+    st = load() if st is None else st
+    prev = st.get("plan_undo") or {}
+    if not isinstance(prev, dict) or not prev:
+        return False, "مفيش تغيير في الخطة أرجع منه — <code>/planauto</code> أو <code>/planspread</code> الأول."
+    cur = st.get("plan_assigned") or {}
+    st["plan_assigned"] = dict(prev)
+    st["plan_undo"] = {}
+    _PLAN_RESTORE["on"] = True
+    try:
+        save(st)
+    finally:
+        _PLAN_RESTORE["on"] = False
+    return True, "↩️ رجّعت خطتك زي ما كانت قبل آخر تغيير (%d ملف بدل %d)." % (
+        len(prev), len(cur))
+
+
+def session_notes_text(st=None, limit=6):
+    """آخر ملاحظاتك على جلسات التركيز."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("sessions_log") or [])
+            if isinstance(r, dict) and str(r.get("n") or "").strip()]
+    lines = ["📝 <b>ملاحظات جلساتك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات على جلسات لسه.")
+        lines.append("")
+        lines.append("بعد ما تذاكر: <code>/sessionnote خلصت أول ٣ صفحات</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> ملاحظة مسجلة — آخرهم:" % len(rows))
+    lines.append("")
+    for r in list(reversed(rows))[:int(limit)]:
+        item = str(r.get("item") or "")
+        title = item.split("::")[-1] if "::" in item else ""
+        head = "• %s · %s دقيقة" % (str(r.get("ts") or "")[:16], int(r.get("min") or 0))
+        if title:
+            head += " · %s" % _esc(_clip(title, 24))
+        lines.append(head)
+        lines.append("   «%s»" % _esc(_clip(str(r.get("n") or ""), 90)))
+    return "\n".join(lines)
