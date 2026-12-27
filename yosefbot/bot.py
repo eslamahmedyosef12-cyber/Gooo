@@ -843,6 +843,26 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C5 خطة الأسبوع ومواعيد الامتحانات — افتحه في جوجل كالندر"},
                {"document": ("yosef-plan.ics", payload)}, mime="text/calendar")
         return
+    if doc == "plancsv":
+        try:
+            payload = plus.plan_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الخطة فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 خطتك: اليوم والمادة والملف وحالته"},
+               {"document": ("yosef-plan.csv", payload)})
+        return
+    if doc == "examscsv":
+        try:
+            payload = plus.exams_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الامتحانات فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 امتحاناتك ومواعيدها"},
+               {"document": ("yosef-exams.csv", payload)})
+        return
     if doc == "sessions":
         try:
             payload = plus.sessions_csv()

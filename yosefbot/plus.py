@@ -6258,6 +6258,7 @@ HELP_GROUPS = [
         ("/gradesmissing", "مواد من غير درجات"),
         ("/sessionscsv", "جلساتك كملف CSV"), ("/mbby", "غلطاتك مادة بمادة"),
         ("/planby", "خطتك مادة بمادة"),
+        ("/plancsv", "خطتك كملف CSV"), ("/examscsv", "امتحاناتك كملف CSV"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11792,6 +11793,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plancsv", "/خطتي_كملف"):
+        return ("📄 خطتك جاهزة كملف CSV", None, "plancsv")
+    if cmd in ("/examscsv", "/امتحاناتي_كملف"):
+        return ("📄 امتحاناتك جاهزة كملف CSV", None, "examscsv")
     if cmd in ("/planby", "/خطتي_بمادة"):
         return (plan_by_subject_text(st), {"inline_keyboard": [[
             {"text": "📅 خطتي", "callback_data": "p:plan"},
@@ -16806,3 +16811,33 @@ def plan_by_subject_text(st=None):
     else:
         lines.append("كل اللي في خطتك خلص 🎉 — <code>/planfill</code> يضيف الجديد.")
     return "\n".join(lines)
+
+
+# ------------------------------------------------- خطة وامتحانات كملفات CSV (دورة ١٤٢)
+def plan_csv(st=None):
+    """CSV بخطتك: اليوم، المادة، الملف، خلص ولا لأ."""
+    st = load() if st is None else st
+    rows = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        sid, _sep, title = str(k).partition("::")
+        rec = (st.get("items") or {}).get(k) or {}
+        rows.append({"day": str(day or "")[:10], "sid": sid,
+                     "name": (section(sid) or {}).get("n") or sid,
+                     "title": title or k, "done": "1" if rec.get("done") else "0"})
+    rows.sort(key=lambda r: (r["day"], r["name"], r["title"]))
+    lines = ["day,subject,file,done"]
+    for r in rows:
+        lines.append('"%s","%s","%s",%s' % (r["day"], r["name"].replace('"', "'"),
+                                            r["title"].replace('"', "'"), r["done"]))
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def exams_csv(st=None):
+    """CSV بامتحاناتك: المادة، التاريخ، فاضل كام يوم."""
+    st = load() if st is None else st
+    rows = exam_rows(st)
+    lines = ["subject,code,date,days_left"]
+    for r in rows:
+        lines.append('"%s","%s","%s",%d' % (str(r["n"]).replace('"', "'"), r["k"],
+                                            str(r["date"])[:10], int(r["days"])))
+    return ("\n".join(lines) + "\n").encode("utf-8")
