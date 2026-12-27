@@ -6262,6 +6262,7 @@ HELP_GROUPS = [
         ("/gradepred", "توقع درجتك الجاية"),
         ("/sessionbreak", "الراحة بين جلساتك"),
         ("/notesfile", "ملاحظات مادة كملف"),
+        ("/subjectnotes", "كل ملاحظات مادة في رسالة"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11796,6 +11797,12 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectnotes", "/ملاحظات_مادة"):
+        if not args:
+            return ("اكتب المادة: <code>/subjectnotes fiqh</code>", None, None)
+        return (subject_notes_text(args[0], st), {"inline_keyboard": [[
+            {"text": "📝 ملاحظاتي", "callback_data": "home"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notesfile", "/ملاحظاتي_كملف"):
         if not args:
             return ("اكتب المادة: <code>/notesfile fiqh</code>", None, None)
@@ -17019,3 +17026,52 @@ def notes_export(sid, st=None):
 
 def notes_export_path(sid):
     return Path(DATA_DIR) / ("notes_%s.txt" % str(sid or "").strip())
+
+
+# ------------------------------------------------- كل ملاحظات مادة (دورة ١٤٦)
+def subject_notes_rows(sid, st=None):
+    """(العنوان، الملاحظة، آخر مراجعة) لكل ملاحظات مادة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    out = []
+    for k, body in (st.get("notes") or {}).items():
+        if not isinstance(body, str) or not body.strip():
+            continue
+        s_id, _sep, title = str(k).partition("::")
+        if s_id != sid or not title or title == "*":
+            continue
+        out.append({"title": title, "body": body.strip(),
+                    "reviewed": str((st.get("notes_reviewed") or {}).get(k) or "")[:10]})
+    out.sort(key=lambda r: r["title"])
+    return out
+
+
+def subject_notes_text(sid, st=None):
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return "المادة «%s» مش موجودة — <code>/board</code> يشوف الأكواد." % sid
+    rows = subject_notes_rows(sid, st)
+    name = sec.get("n") or sid
+    lines = ["📝 <b>ملاحظات %s</b>" % _esc(name), ""]
+    if not rows:
+        lines.append("مفيش ملاحظات في المادة دي.")
+        lines.append("")
+        lines.append("اكتب: <code>/note %s اسم_الملف ملاحظتك</code>" % sid)
+        return "\n".join(lines)
+    fresh = [r for r in rows if not r["reviewed"]]
+    lines.append("<b>%d</b> ملاحظة" % len(rows)
+                 + ("، منهم <b>%d</b> ما اتراجعتش." % len(fresh) if fresh else "."))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• <b>%s</b>" % _esc(_clip(r["title"], 40)))
+        lines.append("   <i>%s</i>" % _esc(_clip(r["body"], 110)))
+        if r["reviewed"]:
+            lines.append("   آخر مراجعة: %s" % r["reviewed"][5:])
+    if len(rows) > 8:
+        lines.append("… و%d ملاحظة كمان — نزّلهم: <code>/notesfile %s</code>"
+                     % (len(rows) - 8, sid))
+    lines.append("")
+    lines.append("راجعهم: <code>/notesreview</code>")
+    return "\n".join(lines)
