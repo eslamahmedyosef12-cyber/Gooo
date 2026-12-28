@@ -14931,6 +14931,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("reflectprompt", cmd_reflectprompt),
+        CommandHandler("sleepplan", cmd_sleepplan),
         CommandHandler("classsleep", cmd_classsleep),
         CommandHandler("offlinestreak", cmd_offlinestreak),
         CommandHandler("weekstart", cmd_weekstart),
@@ -15478,6 +15480,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/reflectprompt سؤال تأمل الأسبوع\n"
+        "/sleepplan وقت النوم المناسب (مثال: /sleepplan 06:30)\n"
         "/classsleep (للمشرف) نوم الفصل\n"
         "/offlinestreak سلسلة أيام مذاكرتك برّه البوت\n"
         "/weekstart حصيلة أسبوعك اللي فات وأهداف الجديد\n"
@@ -21856,6 +21860,105 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- سؤال تأمل (دورة ١٦٦)
+REFLECT_PROMPTS = [
+    "إيه أكتر حاجة ضيّعت وقتك الأسبوع ده؟",
+    "إيه أحسن حاجة عملتها في مذاكرتك الأسبوع ده؟",
+    "أنهي مادة حاسس إنك بتتأخر فيها؟ وإيه أول خطوة؟",
+    "إمتى كنت مركز أكتر؟ إيه اللي كان مختلف؟",
+    "إيه اللي كنت متوقع تخلصه ولسه ما خلصتوش؟ وليه؟",
+    "إيه العادة اللي عايز تبدأها الأسبوع الجاي؟",
+    "أنهي سؤال أو فكرة لسه مش واضحة؟",
+    "إيه اللي هتعمله مختلف الأسبوع الجاي؟",
+]
+
+
+def reflect_prompt(week=None):
+    """سؤال تأمل ثابت لكل أسبوع."""
+    wk = str(week or week_key())
+    try:
+        y, wn = wk.split("-W")
+        idx = (int(y) * 53 + int(wn)) % len(REFLECT_PROMPTS)
+    except (TypeError, ValueError):
+        idx = 0
+    return REFLECT_PROMPTS[idx]
+
+
+def reflect_prompt_text(uid):
+    uid = int(uid)
+    cur = week_key()
+    done = _one("SELECT body FROM px_reflect WHERE user_id=? AND week=?", (uid, cur))
+    lines = ["📝 <b>سؤال تأمل الأسبوع</b>", "", "«%s»" % reflect_prompt(), ""]
+    if done:
+        lines.append("✅ سجلت تأملك للأسبوع ده.")
+        lines.append("<i>تشوفه: /reflections · تعدّله: /reflect نص جديد</i>")
+    else:
+        lines.append("جاوب في سطرين: <code>/reflect جوابك هنا</code>")
+        lines.append("<i>التأمل بيخليك تشوف اللي بيتحسن.</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- خطة النوم (دورة ١٦٦)
+def wake_time(uid):
+    """وقت الصحيان (HH:MM) أو فاضي."""
+    raw = str(meta_get("wake_%d" % int(uid), "") or "").strip()
+    return raw
+
+
+def set_wake_time(uid, value):
+    raw = str(value or "").strip()
+    if not raw:
+        return False, "اكتب وقت صحيانك: <code>/sleepplan 06:30</code>"
+    parts = raw.replace("٫", ":").split(":")
+    try:
+        h, m = int(parts[0]), int(parts[1]) if len(parts) > 1 else 0
+    except (TypeError, ValueError):
+        return False, "اكتب الوقت كده: <code>/sleepplan 06:30</code>"
+    if h < 0 or h > 23 or m < 0 or m > 59:
+        return False, "الوقت مش صح — مثال: <code>/sleepplan 06:30</code>"
+    meta_set("wake_%d" % int(uid), "%02d:%02d" % (h, m))
+    return True, "⏰ وقت صحيانك بقى <b>%02d:%02d</b>." % (h, m)
+
+
+def sleep_plan(uid):
+    """وقت النوم المقترح حسب الصحيان والهدف."""
+    wake = wake_time(uid)
+    goal = sleep_goal(uid) or SLEEP_TARGET
+    if not wake:
+        return {"wake": "", "goal": goal, "bed": ""}
+    try:
+        h, m = [int(x) for x in wake.split(":")]
+    except (TypeError, ValueError):
+        return {"wake": "", "goal": goal, "bed": ""}
+    total = h * 60 + m - int(round(goal * 60)) - 15  # ١٥ دقيقة قبل النوم
+    total = total % (24 * 60)
+    return {"wake": wake, "goal": goal,
+            "bed": "%02d:%02d" % (total // 60, total % 60)}
+
+
+def sleep_plan_text(uid):
+    p = sleep_plan(uid)
+    lines = ["🛏 <b>خطة نومك</b>", ""]
+    if not p["wake"]:
+        lines.append("حدد وقت صحيانك الأول: <code>/sleepplan 06:30</code>")
+        lines.append("")
+        lines.append("هدف نومك الحالي: <b>%g</b> ساعة (غيّره: /sleepgoal 7.5)" % p["goal"])
+        return "\n".join(lines)
+    lines.append("بتصحى <b>%s</b> · هدفك <b>%g</b> ساعة." % (p["wake"], p["goal"]))
+    lines.append("")
+    lines.append("🛏 نام الساعة <b>%s</b> عشان تصحى مرتاح." % p["bed"])
+    lines.append("(حسبت ١٥ دقيقة قبل النوم + هدفك)")
+    s = sleep_trend(uid, 7)
+    if s["logged"]:
+        lines.append("")
+        lines.append("متوسط نومك آخر أسبوع: <b>%g</b> ساعة (%d ليلة)." % (s["avg"], s["logged"]))
+        if s["avg"] < p["goal"] - 0.3:
+            lines.append("⚠️ إنت أقل من هدفك — ابدأ من الليلة.")
+    lines.append("")
+    lines.append("<i>سجّل نومك: /sleep 7.5 · نومك يوم بيوم: /sleeptrend</i>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- نوم الفصل (دورة ١٦٥)
 def class_sleep_rows(days=7):
     """لكل طالب: متوسط نومه وعدد الليالي المسجلة."""
@@ -22389,6 +22492,27 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_reflectprompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reflect_prompt_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_sleepplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(sleep_plan_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = set_wake_time(uid, args[0])
+    if ok:
+        msg += "\n\n" + sleep_plan_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
 async def cmd_classsleep(update: Update, context: ContextTypes.DEFAULT_TYPE):

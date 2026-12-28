@@ -6303,6 +6303,8 @@ HELP_GROUPS = [
         ("/bookgap", "كتب وقفت فيها من كام يوم"),
         ("/bookgoal", "هدف الصفحات اليومي (مثال: /bookgoal 10)"),
         ("/bookstreak", "سلسلة أيام القراءة"),
+        ("/dayend", "حصيلة النهارده في رسالة"),
+        ("/planprep", "تحضير خطة النهارده: إيه اللي على كل ملف"),
         ("/mbfixed", "غلطات صلحتها آخر أسبوع"),
         ("/tnoteweek", "كلام المدرس آخر أسبوع"),
         ("/mbsheet", "ورقة غلطاتك المفتوحة كملف"),
@@ -8186,6 +8188,123 @@ def mb_fixed_text(days=7, st=None):
                   if isinstance(i, dict) and not i.get("fixed")])
     if open_n:
         lines.append("فاضل مفتوح: <b>%d</b> · /mb" % open_n)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ حصيلة يومك (دورة ١٦٦)
+def day_end_rows(st=None):
+    """كل حاجة عملتها النهارده."""
+    st = st or load()
+    day = today()
+    files = []
+    for k, v in (st.get("items") or {}).items():
+        if isinstance(v, dict) and str(v.get("done") or "")[:10] == day:
+            files.append(str(k).split("::", 1)[-1])
+    sessions = [r for r in (st.get("sessions_log") or [])
+                if isinstance(r, dict) and str(r.get("ts") or "")[:10] == day]
+    doubts = [r for r in (st.get("doubts") or [])
+              if isinstance(r, dict) and str(r.get("done") or "")[:10] == day]
+    fixed = [r for r in (st.get("mistake_bank") or [])
+             if isinstance(r, dict) and str(r.get("fixed") or "")[:10] == day]
+    notes = [r for r in (st.get("teacher_notes") or [])
+             if isinstance(r, dict) and str(r.get("d") or "")[:10] == day]
+    return {"day": day, "files": files,
+            "minutes": int((st.get("minutes_by_day") or {}).get(day) or 0),
+            "sessions": len(sessions),
+            "doubts": len(doubts), "fixed": len(fixed),
+            "tnotes": len(notes), "pages": book_pages_today(st)}
+
+
+def day_end_text(st=None):
+    st = st or load()
+    d = day_end_rows(st)
+    lines = ["🌇 <b>حصيلة النهارده — %s</b>" % d["day"], ""]
+    did = 0
+    if d["files"]:
+        did += 1
+        lines.append("📂 ملفات خلصتها: <b>%d</b> — %s" % (
+            len(d["files"]), "، ".join(_clip(x, 22) for x in d["files"][:3])))
+    if d["minutes"]:
+        did += 1
+        lines.append("⏱ دقايق مذاكرة: <b>%d</b> في %d جلسة" % (d["minutes"], d["sessions"]))
+    elif d["sessions"]:
+        did += 1
+        lines.append("⏱ جلسات: <b>%d</b>" % d["sessions"])
+    if d["pages"]:
+        did += 1
+        lines.append("📖 صفحات قرأتها: <b>%d</b>" % d["pages"])
+    if d["fixed"]:
+        did += 1
+        lines.append("✅ غلطات صلحتها: <b>%d</b>" % d["fixed"])
+    if d["doubts"]:
+        did += 1
+        lines.append("❓ أسئلة قفلتها: <b>%d</b>" % d["doubts"])
+    if d["tnotes"]:
+        did += 1
+        lines.append("🗣 ملاحظات مدرس سجلتها: <b>%d</b>" % d["tnotes"])
+    if not did:
+        lines.append("لسه مفيش حاجة مسجلة النهارده.")
+        lines.append("")
+        lines.append("ابدأ بحاجة صغيرة: <code>/plan</code> أو <code>/focus 25</code>")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("🔥 السلسلة: <b>%d</b> يوم · ⚡ %d XP" % (
+        int(st.get("streak") or 0), int(st.get("xp") or 0)))
+    nx = next_class(st)
+    if nx:
+        sec = section(nx["sid"]) or {}
+        when = "النهارده" if nx["step"] == 0 else ("بكرة" if nx["step"] == 1 else
+                                                  "بعد %d يوم" % nx["step"])
+        lines.append("⏭ أول حصة: <b>%s</b> %s (الحصة %d)" % (
+            sec.get("n") or nx["sid"], when, nx["p"]))
+    lines.append("")
+    lines.append("<i>قفل يومك: /night · حصيلة الأسبوع: /weekstats</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تحضير خطة النهارده (دورة ١٦٦)
+def plan_prep_rows(st=None, n=5):
+    """كل ملف في خطة النهارده وإيه اللي عليه قبل ما تبدأ."""
+    st = st or load()
+    out = []
+    for sid, _idx, title in plan_items(n, st):
+        sec = section(sid) or {}
+        note = str((st.get("notes") or {}).get(key(sid, title)) or "").strip()
+        doubts = [d for d in (st.get("doubts") or [])
+                  if isinstance(d, dict) and str(d.get("sid") or "") == sid and not d.get("done")]
+        tnotes = tnote_rows(sid, st, 3)
+        books = [b for b in book_rows(st) if str(b.get("sid") or "") == sid]
+        out.append({"sid": sid, "n": sec.get("n") or sid, "title": title,
+                    "note": note, "doubts": len(doubts),
+                    "tnotes": len(tnotes), "books": len(books)})
+    return out
+
+
+def plan_prep_text(st=None):
+    st = st or load()
+    rows = plan_prep_rows(st)
+    lines = ["🧭 <b>تحضير خطة النهارده</b>", ""]
+    if not rows:
+        lines.append("خطتك فاضية — كل الملفات خلصت ✅")
+        lines.append("")
+        lines.append("<i>خطة جديدة: /planauto</i>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        bits = []
+        if r["note"]:
+            bits.append("عليه ملاحظة")
+        if r["doubts"]:
+            bits.append("%d سؤال" % r["doubts"])
+        if r["tnotes"]:
+            bits.append("%d كلام مدرس" % r["tnotes"])
+        if r["books"]:
+            bits.append("%d كتاب" % r["books"])
+        lines.append("<b>%d. %s</b> — %s" % (i, r["n"], _clip(r["title"], 40)))
+        lines.append("   %s" % (" · ".join(bits) if bits else "مفيش حاجة عليه — ابدأ فيه"))
+    first = rows[0]
+    lines.append("")
+    lines.append("ابدأ بـ <b>%s — %s</b>." % (first["n"], _clip(first["title"], 34)))
+    lines.append("<i>افتح الملف: /plan · كلام المدرس: /tnoteweek</i>")
     return "\n".join(lines)
 
 
@@ -13887,6 +14006,14 @@ def handle_command(text, sections=None):
     if cmd in ("/mbfixed", "/غلطات_اتصلحت"):
         return (mb_fixed_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
             {"text": "📝 بنك الغلطات", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/dayend", "/حصيلة_يومي"):
+        return (day_end_text(st), {"inline_keyboard": [[
+            {"text": "🌙 خطة الليلة", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planprep", "/تحضير_خطتي"):
+        return (plan_prep_text(st), {"inline_keyboard": [[
+            {"text": "📌 خطتي", "callback_data": "home"}],
             [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
