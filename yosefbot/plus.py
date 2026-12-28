@@ -76,6 +76,7 @@ DEFAULT = {
     "book_log": [],             # [{"d": تاريخ, "name": الكتاب, "page": n}] سجل صفحاتك
     "timetable": [],            # [{"d": 0-6, "p": الحصة, "sid": المادة}] جدول الحصص
     "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
+    "teacher_notes": [],        # [{"d","sid","t"}] كلام المدرس المهم
 }
 
 
@@ -6291,6 +6292,9 @@ HELP_GROUPS = [
         ("/classsheet", "ورقة جدول حصصك كملف"),
         ("/booksheet", "ورقة كتبك الفاضلة كملف"),
         ("/plansheet", "ورقة خطتك النهارده كملف"),
+        ("/tnote", "سجّل اللي المدرس قاله (مثال: /tnote fiqh ركز على السهو)"),
+        ("/tnotes", "ملاحظات المدرس لكل مادة"),
+        ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
         ("/bookhistory", "تاريخ صفحات كتاب (مثال: /bookhistory 1)"),
         ("/mbrepeat", "غلطات بتتكرر بنفس المعنى"),
         ("/classswap", "انقل حصة ليوم تاني (مثال: /classswap 1 الثلاثاء 3)"),
@@ -7501,6 +7505,108 @@ def book_history_text(index, st=None):
     if days and last > first:
         lines.append("متوسط: <b>%g</b> صفحة في يوم المذاكرة." % round((last - first) / float(days), 1))
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملاحظات المدرس (دورة ١٥٩)
+def tnote_add(sid, text, st=None):
+    """يسجل حاجة المدرس قالها وركّز عليها."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    body = " ".join(str(text or "").split())[:240]
+    if len(body) < 3:
+        return False, "اكتب اللي المدرس قاله: <code>/tnote fiqh ركز على أحكام السهو</code>"
+    rows = st.setdefault("teacher_notes", [])
+    rows.append({"d": today(), "sid": sid, "t": body})
+    save(st)
+    return True, "🗣 اتسجلت في %s (عندك %d ملاحظة)." % (
+        sec.get("n") or sid, len([r for r in rows if isinstance(r, dict)
+                                  and str(r.get("sid") or "") == sid]))
+
+
+def tnote_rows(sid=None, st=None, limit=10):
+    st = st or load()
+    rows = [r for r in (st.get("teacher_notes") or []) if isinstance(r, dict)]
+    if sid:
+        rows = [r for r in rows if str(r.get("sid") or "") == str(sid)]
+    rows.sort(key=lambda r: str(r.get("d") or ""), reverse=True)
+    return rows[:int(limit)]
+
+
+def tnotes_text(sid=None, st=None):
+    st = st or load()
+    head = "🗣 <b>ملاحظات المدرس</b>"
+    if sid:
+        sec = section(str(sid)) or {}
+        head += " — %s" % (sec.get("n") or sid)
+    rows = tnote_rows(sid, st)
+    lines = [head, ""]
+    if not rows:
+        lines.append("مفيش ملاحظات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/tnote fiqh ركز على أحكام السهو</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        sec = section(str(r.get("sid") or "")) or {}
+        lines.append("<b>%d.</b> %s" % (i, _clip(str(r.get("t") or ""), 80)))
+        lines.append("   %s · %s" % (sec.get("n") or r.get("sid"), str(r.get("d") or "")))
+    lines.append("")
+    lines.append("عندك <b>%d</b> ملاحظة." % len(rows))
+    return "\n".join(lines)
+
+
+def tnotes_before_class(st=None):
+    """ملاحظات المدرس لمادة حصتها قريبة."""
+    st = st or load()
+    out = []
+    for sid in {str(r.get("sid") or "") for r in class_rows(st)}:
+        step = next_class_day(sid, st)
+        if step is None or step > 2:
+            continue
+        notes = tnote_rows(sid, st, 3)
+        if not notes:
+            continue
+        out.append({"sid": sid, "n": (section(sid) or {}).get("n") or sid,
+                    "step": step, "notes": notes})
+    out.sort(key=lambda r: r["step"])
+    return out
+
+
+# ------------------------------------------------------------------ قفل كذا سؤال (دورة ١٥٩)
+def doubts_done_many(blob, st=None):
+    """يقفل كذا سؤال مرة واحدة: /doubtsdone 1,3,5."""
+    st = load() if st is None else st
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").replace(" ", ",").split(",")
+             if p.strip()]
+    nums = []
+    for p in parts:
+        try:
+            nums.append(int(p))
+        except (TypeError, ValueError):
+            continue
+    if not nums:
+        return False, "اكتب أرقام الأسئلة: <code>/doubtsdone 1,3</code>"
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict) and not r.get("done")]
+    closed, skipped = [], []
+    for n in sorted(set(nums)):
+        if n < 1 or n > len(rows):
+            skipped.append(n)
+            continue
+        target = rows[n - 1]
+        for r in st.get("doubts") or []:
+            if r is target:
+                r["done"] = today()
+                closed.append(_clip(str(r.get("q") or ""), 40))
+                break
+    if not closed:
+        return False, "مفيش أرقام صح — شوف القائمة: /doubts"
+    save(st)
+    msg = "✅ اتقفلوا <b>%d</b> سؤال." % len(closed)
+    if skipped:
+        msg += "\n⚠️ أرقام مش موجودة: %s" % ", ".join(str(x) for x in skipped[:5])
+    return True, msg
 
 
 def help_text(st=None):
@@ -13124,6 +13230,21 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         return (book_history_text(args[0], st=st),
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnote", "/كلام_المدرس"):
+        if len(args) < 2:
+            return ("اكتب: <code>/tnote fiqh ركز على أحكام السهو</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = tnote_add(args[0], " ".join(args[1:]), st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnotes", "/ملاحظات_المدرس"):
+        return (tnotes_text(args[0] if args else None, st), {"inline_keyboard": [[
+            {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtsdone", "/قفل_أسئلة"):
+        if not args:
+            return ("اكتب أرقام الأسئلة: <code>/doubtsdone 1,3</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = doubts_done_many(" ".join(args), st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},

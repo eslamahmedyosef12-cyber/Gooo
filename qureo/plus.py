@@ -14901,6 +14901,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("parentmonth", cmd_parentmonth),
+        CommandHandler("sleepexam", cmd_sleepexam),
         CommandHandler("offlineadd", cmd_offlineadd),
         CommandHandler("offlinetopics", cmd_offlinetopics),
         CommandHandler("cardsoffline", cmd_cardsoffline),
@@ -15435,6 +15437,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/parentmonth تقرير أهلك عن آخر ٣٠ يوم\n"
+        "/sleepexam نومك قبل الامتحان\n"
         "/offlineadd سجّل كذا جلسة مرة واحدة (مثال: /offlineadd 3:45, 4:30)\n"
         "/offlinetopics أكتر حاجة بتذاكرها برّه البوت\n"
         "/cardsoffline راجعت كام بطاقة برّه البوت (مثال: /cardsoffline 5)\n"
@@ -21776,6 +21780,117 @@ def cards_offline_done(uid, n, grade=1):
     else:
         msg += "\nخلصت كل البطاقات المستحقة النهارده ✅"
     return True, msg
+
+
+# ------------------------------------------------- تقرير الأهل الشهري (دورة ١٥٩)
+def month_stats(uid, days=30):
+    """حصيلة آخر كام يوم من الأحداث الحقيقية."""
+    uid = int(uid)
+    days = max(7, min(90, int(days)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+               "WHERE user_id=? AND date(created)>=?", (uid, since)) or {}
+    answers = int(row.get("n") or 0)
+    correct = int(row.get("ok") or 0)
+    focus = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) n FROM px_focus "
+                 "WHERE user_id=? AND state='done' AND substr(started,1,10)>=?",
+                 (uid, since)) or {}
+    lessons = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? "
+                   "AND date(seen_at)>=?", (uid, since)) or {}
+    active = _scalar("SELECT COUNT(DISTINCT date(created)) FROM attempts "
+                     "WHERE user_id=? AND date(created)>=?", (uid, since))
+    return {"days": days, "answers": answers, "correct": correct,
+            "acc": int(round(100.0 * correct / answers)) if answers else 0,
+            "focus": int(focus.get("m") or 0), "sessions": int(focus.get("n") or 0),
+            "lessons": int(lessons.get("n") or 0),
+            "active_days": int(active or 0)}
+
+
+def parent_month_text(uid) -> str:
+    """تقرير شهري جاهز لولي الأمر."""
+    uid = int(uid)
+    st = dict(db.get_student(uid) or {})
+    reg = dict(db.get_registration(uid) or {})
+    name = reg.get("name") or st.get("full_name") or "الطالب"
+    m = month_stats(uid, 30)
+    off = offline_stats(uid, 30)
+    sl = sleep_trend(uid, 30)
+    lines = ["👨‍👩‍👦 <b>تقرير ولي الأمر — آخر ٣٠ يوم</b>", "",
+             "الطالب: <b>%s</b>" % esc(name),
+             "المستوى الحالي: <b>%d</b> · الرتبة: <b>%s</b>" % (
+                 reached_level(uid), rank_of(db.xp_of(uid))[0]),
+             "",
+             "• إجابات: <b>%d</b> · دقة: <b>%d%%</b>" % (m["answers"], m["acc"]),
+             "• دروس جديدة: <b>%d</b>" % m["lessons"],
+             "• دقايق تركيز: <b>%d</b> في %d جلسة" % (m["focus"], m["sessions"]),
+             "• أيام نشاط: <b>%d</b> من ٣٠" % m["active_days"]]
+    if off["total"]:
+        lines.append("• مذاكرة برّه البوت: <b>%s</b>" % _mins_hm(off["total"]))
+    if sl["logged"]:
+        lines.append("• متوسط النوم: <b>%g</b> ساعة" % sl["avg"])
+    lines.append("• السلسلة الحالية: <b>%d</b> يوم" % int(st.get("streak") or 0))
+    ex = [e for e in level_exams(uid) if e["days"] >= 0]
+    if ex:
+        lines.append("• أقرب امتحان: م%d بعد <b>%d</b> يوم" % (ex[0]["lv"], ex[0]["days"]))
+    lines.append("")
+    if not m["answers"]:
+        lines.append("💡 الخطة: يبدأ بحل ٥ أسئلة في اليوم — البداية أهم من الكمية.")
+    elif m["active_days"] < 10:
+        lines.append("💡 الخطة: %d يوم نشاط من ٣٠ — الانتظام أهم حاجة الشهر الجاي."
+                     % m["active_days"])
+    elif m["acc"] < 60:
+        lines.append("💡 الخطة: يراجع بطاقاته قبل الأسئلة الجديدة — دقته هتطلع.")
+    else:
+        lines.append("💡 الخطة: يكمل بنفس الانتظام، ويزوّد امتحان محاكاة كل أسبوع.")
+    lines.append("")
+    lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
+    return "\n".join(lines)
+
+
+async def cmd_parentmonth(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_month_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- نومك قبل الامتحان (دورة ١٥٩)
+def sleep_exam_text(uid) -> str:
+    uid = int(uid)
+    ex = exam_date(uid)
+    lines = ["😴 <b>نومك والامتحان</b>", ""]
+    if not ex:
+        lines.append("مسجلتش تاريخ امتحان لسه.")
+        lines.append("")
+        lines.append("حدده: <code>/exam 2027-01-10</code>")
+        return "\n".join(lines)
+    left = days_left(uid)
+    lines.append("امتحانك بعد <b>%d</b> يوم (%s)." % (left, str(ex)[:10]))
+    s = sleep_trend(uid, 7)
+    lines.append("")
+    if not s["logged"]:
+        lines.append("مسجلتش نومك آخر أسبوع — سجّله عشان تعرف حالك: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    goal = sleep_goal(uid) or SLEEP_TARGET
+    lines.append("آخر ٧ ليالي: متوسط <b>%g</b> ساعة." % s["avg"])
+    lines.append("هدفك: %g ساعة · ليالي أقل من ٦: <b>%d</b>" % (goal, s["short"]))
+    lines.append("")
+    if s["avg"] < 6.5:
+        lines.append("⚠️ نومك قليل قبل الامتحان — السهر مش بيزوّد مذاكرة، "
+                     "بيقلل اللي بتفتكره.")
+        lines.append("💡 نام %g ساعات على الأقل في الـ ٥ أيام الجاية." % goal)
+    elif s["short"] >= 3:
+        lines.append("⚠️ عندك %d ليالي قليلة — ظبّط ميعاد النوم قبل الامتحان." % s["short"])
+    else:
+        lines.append("👌 نومك مظبوط — كمّل كده لحد الامتحان.")
+    return "\n".join(lines)
+
+
+async def cmd_sleepexam(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(sleep_exam_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
 
 
 async def cmd_offlineadd(update: Update, context: ContextTypes.DEFAULT_TYPE):
