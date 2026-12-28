@@ -6233,6 +6233,7 @@ HELP_GROUPS = [
         ("/confexam", "ثقتك في مواد امتحاناتك الجاية"),
         ("/confgoal", "هدف أسبوعي لتحسين ثقتك"),
         ("/confwork", "ثقتك مقابل الوقت اللي بتحطه"),
+        ("/confplan", "خطة مذاكرة على ثقتك وامتحاناتك"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -12898,6 +12899,67 @@ def conf_notes_text(st=None):
     return "\n".join(lines)
 
 
+def conf_plan_rows(st=None):
+    """موادك مرتّبة بأولوية المذاكرة: ثقة ضعيفة + امتحان قريب."""
+    st = st or load()
+    exams = {str(r.get("k") or ""): int(r.get("days") or 0) for r in exam_rows(st)}
+    rows = []
+    for r in conf_rows_sub(st):
+        sid = r["sid"]
+        days = exams.get(sid)
+        score = 0.0
+        why = []
+        if r["score"] <= 2:
+            score += (3 - r["score"]) * 2
+            why.append("ثقة %d/5" % r["score"])
+        if days is not None and days >= 0:
+            if days <= 7:
+                score += 3
+            elif days <= 14:
+                score += 2
+            elif days <= 30:
+                score += 1
+            if days <= 14:
+                why.append("امتحان بعد %d يوم" % days)
+        rows.append({"sid": sid, "n": r["n"], "score": r["score"],
+                     "days": days, "pri": score, "why": why})
+    rows.sort(key=lambda r: (-r["pri"], r["score"]))
+    return rows
+
+
+def conf_plan_text(st=None):
+    """خطة مذاكرة مرتّبة على ثقتك ومواعيد امتحاناتك."""
+    st = st or load()
+    rows = conf_plan_rows(st)
+    lines = ["\U0001F5D3 <b>خطة المذاكرة على ثقتك</b>", ""]
+    if not rows:
+        lines.append("لسه ما قيّمتش مواد — قيّم مادة وبعدها الخطة هتتبني.")
+        lines.append("مثال: <code>/confidence fiqh 3</code>")
+        return "\n".join(lines)
+    top = [r for r in rows if r["pri"] > 0][:3]
+    if not top:
+        lines.append("ثقتك كويسة في موادك ومفيش امتحانات قريبة \U0001F44F")
+        lines.append("لو عايز تراجع براحتك: <code>/weekplan</code>")
+        return "\n".join(lines)
+    lines.append("ابدأ بالترتيب ده:")
+    for i, r in enumerate(top, 1):
+        lines.append("")
+        lines.append("<b>%d. %s</b> — %s" % (i, _esc(r["n"]), " · ".join(r["why"]) or "مراجعة"))
+        if r["score"] <= 2:
+            lines.append("   <code>/sprint %s</code> · <code>/itemhistory %s</code>"
+                         % (r["sid"], r["sid"]))
+        else:
+            lines.append("   <code>/itemhistory %s</code>" % r["sid"])
+        lines.append("   جلسة: <code>/focus %s 25</code>" % r["sid"])
+    rest = len([r for r in rows if r["pri"] > 0]) - len(top)
+    if rest > 0:
+        lines.append("")
+        lines.append("… وفيه <b>%d</b> مادة كمان بعد كده." % rest)
+    lines.append("")
+    lines.append("غيّر تقييمك بعد كل جلسة: <code>/confidence %s 4</code>" % top[0]["sid"])
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12959,6 +13021,10 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confplan", "/خطة_الثقة"):
+        return (conf_plan_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confwork", "/ثقة_ووقت"):
         return (conf_work_text(14, st),
                 {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
@@ -15961,6 +16027,10 @@ def brief_text(st=None):
     else:
         lines.append("مفيش ملفات في الخطة — <code>/plan</code>")
     lines.append("")
+    _crows = [r for r in conf_rows_sub(st) if r["score"] <= 2]
+    if _crows:
+        lines.append("🎚 أضعف ثقة: <b>%s</b> (%d/5) — <code>/confplan</code>"
+                     % (_esc(_crows[0]["n"]), _crows[0]["score"]))
     if d["due"]["due"]:
         lines.append("🔁 بطاقات مستحقة النهارده: <b>%d</b>" % d["due"]["due"])
     else:

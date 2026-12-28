@@ -10532,6 +10532,30 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = "الرسم اتعمل بس الإرسال فشل — جرّب تاني.", _home_kb()
             else:
                 text, kb = levels_chart_text(u.id), _home_kb()
+        elif key.startswith("px:conf:"):
+            parts = key.split(":")
+            if len(parts) >= 5:
+                try:
+                    lvn, lsn, sc = int(parts[2]), int(parts[3]), int(parts[4])
+                except ValueError:
+                    text, kb = conf_text(u.id), conf_kb(u.id)
+                else:
+                    ok, msg = set_lesson_conf(u.id, lvn, lsn, sc)
+                    text = msg + "\n\n" + conf_text(u.id)
+                    kb = conf_kb(u.id)
+            elif len(parts) >= 4:
+                try:
+                    lvn, lsn = int(parts[2]), int(parts[3])
+                except ValueError:
+                    text, kb = conf_text(u.id), conf_kb(u.id)
+                else:
+                    text, kb = conf_rate_prompt(u.id, lvn, lsn)
+            else:
+                text, kb = conf_text(u.id), conf_kb(u.id)
+        elif key == "px:confidence":
+            text, kb = conf_text(u.id), conf_kb(u.id)
+        elif key == "px:confplan":
+            text, kb = conf_plan_text(u.id), conf_kb(u.id)
         elif key.startswith("px:examplan"):
             sub = key.split(":")[2] if key.count(":") >= 2 else ""
             if sub == "done":
@@ -15586,8 +15610,8 @@ async def cmd_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
 async def cmd_confidence(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
-    await update.message.reply_text(
-        conf_text(update.effective_user.id), reply_markup=_home_kb())
+    uid = update.effective_user.id
+    await update.message.reply_text(conf_text(uid), reply_markup=conf_kb(uid))
 
 
 async def cmd_confboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -15624,6 +15648,7 @@ def conf_plan_text(uid):
     days = [picked[i:i + per_day] for i in range(0, len(picked), per_day)][:7]
     lines.append("عندك <b>%d</b> درس ثقتك فيهم ضعيفة — وزّعتهم على <b>%d</b> يوم."
                  % (len(picked), len(days)))
+    done_days = conf_plan_done_days(uid)
     for i, chunk in enumerate(days):
         d = start + dt.timedelta(days=i)
         if i == 0:
@@ -15632,13 +15657,18 @@ def conf_plan_text(uid):
             label = "بكرة"
         else:
             label = WEEKDAYS_AR[d.weekday()]
+        mark = "\u2705 " if d.isoformat() in done_days else ""
         lines.append("")
-        lines.append("<b>%s %d/%d</b>" % (label, d.day, d.month))
+        lines.append("<b>%s%s %d/%d</b>" % (mark, label, d.day, d.month))
         for r in chunk:
             lines.append("  • م%d درس %d — %s %s <code>/lessonrecap %d %d</code>" % (
                 r["lv"], r["ls"], CONF_FACES.get(r["score"], "\U0001F642"),
                 esc(r["t"]), r["lv"], r["ls"]))
     lines.append("")
+    if today().isoformat() in done_days:
+        lines.append("\u2705 مهام النهارده متسجلة — شغلك ماشي.")
+    else:
+        lines.append("\u2705 خلّصت مهام النهارده: <code>/confplan done</code>")
     lines.append("بعد ما تراجع، ارفع تقييمك: <code>/rate 3 2 4</code>")
     return "\n".join(lines)
 
@@ -15678,8 +15708,13 @@ def exam_conf_text(uid):
 async def cmd_confplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
-    await update.message.reply_text(
-        conf_plan_text(update.effective_user.id), reply_markup=_home_kb())
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args and args[0].strip().lower() in ("done", "خلصت", "تم"):
+        text = conf_plan_done(uid)
+        await update.message.reply_text(text, reply_markup=conf_kb(uid))
+        return
+    await update.message.reply_text(conf_plan_text(uid), reply_markup=conf_kb(uid))
 
 
 async def cmd_examconf(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -16086,6 +16121,67 @@ async def cmd_confalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(conf_alert_text(), reply_markup=owner_kb())
+
+
+CONF_PLAN_PREFIX = "confplan_done:%d"
+
+
+def conf_plan_done_days(uid):
+    try:
+        raw = meta_get(CONF_PLAN_PREFIX % int(uid), "")
+        data = json.loads(raw) if raw else []
+    except (TypeError, ValueError):
+        data = []
+    return [str(x) for x in data] if isinstance(data, list) else []
+
+
+def conf_plan_done(uid):
+    """الطالب بيعلّم مهام النهارده في خطة الثقة كإنها خلصت."""
+    uid = int(uid)
+    weak = conf_weak_rows(uid, 2)
+    if not weak:
+        return "مفيش دروس ضعيفة عشان تعلّمها — <code>/confidence</code>"
+    done = conf_plan_done_days(uid)
+    today_s = today().isoformat()
+    if today_s in done:
+        return "\u2705 النهارده متسجل خلاص — كمّل بكرة."
+    done.append(today_s)
+    meta_set(CONF_PLAN_PREFIX % uid, json.dumps(done[-60:], ensure_ascii=False))
+    return conf_plan_text(uid)
+
+
+def conf_kb(uid):
+    """أزرار تقييم سريع لأضعف ٣ دروس."""
+    rows = []
+    for r in conf_weak_rows(uid, 2)[:3]:
+        rows.append([InlineKeyboardButton(
+            "\U0001F39A م%d درس %d — %s" % (r["lv"], r["ls"], r["t"][:20]),
+            callback_data="px:conf:%d:%d" % (r["lv"], r["ls"]))])
+    rows.append([InlineKeyboardButton("\U0001F5D3 خطة الثقة", callback_data="px:confplan")])
+    rows.append([InlineKeyboardButton("\U0001F3E0 الرئيسية", callback_data="home")])
+    return InlineKeyboardMarkup(rows)
+
+
+def conf_score_kb(lv, ls):
+    row1 = [InlineKeyboardButton("%d %s" % (n, CONF_FACES.get(n, "")),
+                                 callback_data="px:conf:%d:%d:%d" % (lv, ls, n))
+            for n in (1, 2, 3)]
+    row2 = [InlineKeyboardButton("%d %s" % (n, CONF_FACES.get(n, "")),
+                                 callback_data="px:conf:%d:%d:%d" % (lv, ls, n))
+            for n in (4, 5)]
+    return InlineKeyboardMarkup([row1, row2,
+                                 [InlineKeyboardButton("\U0001F519 رجوع", callback_data="px:confidence")]])
+
+
+def conf_rate_prompt(uid, lv, ls):
+    try:
+        title, _pts = lesson_points(int(lv), int(ls))
+    except (OSError, ValueError, KeyError, TypeError):
+        title = ""
+    if not title:
+        return conf_text(uid), conf_kb(uid)
+    return ("\U0001F39A ثقتك في \u00ab%s\u00bb (م%d درس %d) كام؟" % (esc(title), int(lv), int(ls)),
+            conf_score_kb(int(lv), int(ls)))
 
 
 def help_lines() -> str:
