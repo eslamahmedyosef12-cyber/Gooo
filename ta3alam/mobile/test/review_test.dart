@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:taalam/core/backup.dart';
 import 'package:taalam/core/local_accounts.dart';
 import 'package:taalam/core/progress.dart';
 import 'package:taalam/core/review.dart';
@@ -113,5 +114,14 @@ void main() {
     );
     await p.setString(Progress.doneAtKey('rust_l2'), DateTime.now().toIso8601String());
     expect(await ReviewStore.dueCount(), 1);
+  });
+
+  test('مراجعة النهارده بتدخل في النسخة الاحتياطية', () async {
+    SharedPreferences.setMockInitialValues(<String, Object>{});
+    LocalAccounts.activeKey = 'user.g@example.com';
+    await ReviewStore.markReviewed('php_l1');
+    final json = await ProgressBackup.exportJson();
+    expect(json.contains('ta3_review_at_'), true, reason: 'تاريخ المراجعة لازم يتنقل مع النسخة');
+    expect(json.contains('ta3_review_n_'), true, reason: 'مرحلة المراجعة لازم تتنقل مع النسخة');
   });
 }
