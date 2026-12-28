@@ -1,63 +1,76 @@
 {
-  "team": "X Engineering OS",
-  "cycle": 1,
-  "cycle_hours": 8,
-  "updated_at": "2026-12-29T00:35:00+02:00",
-  "current_app": "ta3alam",
-  "apps": {
-    "ta3alam": {
-      "display": "تعلّم TA3ALAM",
-      "source": "ta3alam/mobile (Flutter) + .github/workflows/ta3alam.yml",
-      "release_owner": "ta3alam-v1.2.5",
-      "current_version": "1.2.5",
-      "previous_version": "1.2.4",
-      "rollback_tag": "ta3alam-rollback-1.2.4",
-      "rollback_commit": "a711929",
-      "signing": {
-        "key": "GitHub Actions secret TA_KEYSTORE_B64 (alias من ta.jks)",
-        "reference_cert_sha256": "04f55cd78dbd1f94a30c192f6a0093ec7650a15687d7f983bafe5c651eb9aa2e",
-        "verified_on": "1.2.4 (المرجع) — فحص 1.2.5 لسه"
-      },
-      "backup": {
-        "version": "1.2.4",
-        "apk_url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/ta3alam-v1.2.4/TA3ALAM-1.2.4.apk",
-        "size": 57865558,
-        "sha256": "cb3c4d8b00cc59d8fd1cd70ad5a154e10c6ce479d6bf4c3fd2944f10b739e936"
-      },
-      "tests": "flutter analyze (0 errors) + flutter test 37/37",
-      "status": "منشور — فحص التوقيع والحجم للـAPK الجديد جاري"
-    },
-    "goo-hub-store": {
-      "display": "متجر GOO Hub (goo-hub.surge.sh)",
-      "status": "مراجعة دورة X-2 خلصت: 38 كارت، 38/38 لينك APK سليم، 38/38 أيقونة سليمة، كل الفيدات متطابقة مع الكروت",
-      "defects_open": [
-        "كارت تعلّم لسه 1.2.4 والمستودع فيه 1.2.5",
-        "حقل updated=2026-12-20 بينما أحدث snapshot 2026-12-29",
-        "كارت rifqa: لينك الموقع بيوصل لصفحة «الموقع متوقف مؤقتًا»",
-        "library.updated = 2026-12-09 (متأخر عن باقي الكتالوج)"
-      ],
-      "owner_note": "الإصلاحات دي ملك وكيل الهاپ (agent-01M9TWK5SA9FH3P61DB4HWTXGV) — فريق X بيراجع وبيبعت التقرير لـmain"
-    }
+ "team": "X Engineering OS",
+ "cycle": 1,
+ "cycle_hours": 8,
+ "updated_at": "2026-12-29T00:35:00+02:00",
+ "current_app": "ta3alam",
+ "apps": {
+  "ta3alam": {
+   "display": "تعلّم TA3ALAM",
+   "source": "ta3alam/mobile (Flutter) + .github/workflows/ta3alam.yml",
+   "release_owner": "ta3alam-v1.2.5",
+   "current_version": "1.2.5",
+   "previous_version": "1.2.4",
+   "rollback_tag": "ta3alam-rollback-1.2.4",
+   "rollback_commit": "a711929",
+   "signing": {
+    "key": "GitHub Actions secret TA_KEYSTORE_B64 (alias من ta.jks)",
+    "reference_cert_sha256": "04f55cd78dbd1f94a30c192f6a0093ec7650a15687d7f983bafe5c651eb9aa2e",
+    "verified_on": "1.2.5 (٢٩ ديسمبر ١٢:٣٨ص) — بصمة الشهادة = 1.2.4"
+   },
+   "backup": {
+    "version": "1.2.4",
+    "apk_url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/ta3alam-v1.2.4/TA3ALAM-1.2.4.apk",
+    "size": 57865558,
+    "sha256": "cb3c4d8b00cc59d8fd1cd70ad5a154e10c6ce479d6bf4c3fd2944f10b739e936"
+   },
+   "tests": "flutter analyze (0 errors) + flutter test 37/37",
+   "status": "منشور ومتحقق (APK 57,898,406 بايت، توقيع مطابق لـ1.2.4، releases/latest بيرجّع 1.2.5)",
+   "release_artifact": {
+    "size": 57898406,
+    "sha256": "a98ac152e8e8667c3d0f1214fa2e378e70bc018540a2e9ecbf55824cc2acec2e",
+    "verified_via": "تنزيل حقيقي + فحص الشهادة من APK signing block",
+    "caveat": "رابط الأصل العادي بيرجّع نسخة قديمة من كاش الـCDN بعد استبدال الإصدار؛ الفحص الصحيح بـcache-buster. الإصدار المنشور نفسه (asset id) هو الصح."
+   },
+   "updated_at": "2026-12-29T00:40:00+02:00"
   },
-  "apps_without_source": [
-    "goonet", "twist", "goo-hub", "goo-library", "manhag", "goostudyai", "keyboard (مصدره متاح كـzip في الإصدار goo-keyboard-v14)"
-  ],
-  "cycle_log": [
-    {
-      "cycle": 1,
-      "app": "ta3alam",
-      "at": "2026-12-29T00:22:00+02:00",
-      "feature": "مراجعة النهارده (مراجعة متباعدة من بيانات حقيقية)",
-      "tests": "37/37",
-      "release": "ta3alam-v1.2.5",
-      "report": "teamx/cycles/cycle-001.md"
-    },
-    {
-      "cycle": 2,
-      "app": "goo-hub-store",
-      "at": "2026-12-29T00:35:00+02:00",
-      "feature": "مراجعة متجر كاملة بالأدلة (مش تطوير)",
-      "report": "teamx/cycles/cycle-002.md"
-    }
-  ]
+  "goo-hub-store": {
+   "display": "متجر GOO Hub (goo-hub.surge.sh)",
+   "status": "مراجعة دورة X-2 خلصت: 38 كارت، 38/38 لينك APK سليم، 38/38 أيقونة سليمة، كل الفيدات متطابقة مع الكروت",
+   "defects_open": [
+    "كارت تعلّم لسه 1.2.4 والمستودع فيه 1.2.5",
+    "حقل updated=2026-12-20 بينما أحدث snapshot 2026-12-29",
+    "كارت rifqa: لينك الموقع بيوصل لصفحة «الموقع متوقف مؤقتًا»",
+    "library.updated = 2026-12-09 (متأخر عن باقي الكتالوج)"
+   ],
+   "owner_note": "الإصلاحات دي ملك وكيل الهاپ (agent-01M9TWK5SA9FH3P61DB4HWTXGV) — فريق X بيراجع وبيبعت التقرير لـmain"
+  }
+ },
+ "apps_without_source": [
+  "goonet",
+  "twist",
+  "goo-hub",
+  "goo-library",
+  "manhag",
+  "goostudyai",
+  "keyboard (مصدره متاح كـzip في الإصدار goo-keyboard-v14)"
+ ],
+ "cycle_log": [
+  {
+   "cycle": 1,
+   "app": "ta3alam",
+   "at": "2026-12-29T00:22:00+02:00",
+   "feature": "مراجعة النهارده (مراجعة متباعدة من بيانات حقيقية)",
+   "tests": "37/37",
+   "release": "ta3alam-v1.2.5",
+   "report": "teamx/cycles/cycle-001.md"
+  },
+  {
+   "cycle": 2,
+   "app": "goo-hub-store",
+   "at": "2026-12-29T00:35:00+02:00",
+   "feature": "مراجعة متجر كاملة بالأدلة (مش تطوير)",
+   "report": "teamx/cycles/cycle-002.md"
+  }
+ ]
 }
