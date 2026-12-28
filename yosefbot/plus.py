@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "conf_hist": [],     # تاريخ تقييمات الثقة [{"d","k","s"}]
     "conf": {},          # sid -> ثقتك في المادة (1 لـ 5)
     "_snap": None,      # نسخة قبل آخر أمر مبوّظ (عشان /undo)
     "items": {},          # "sid::title" -> {"done": iso, "reviews": n, "next": iso, "saved": bool}
@@ -6226,6 +6227,8 @@ HELP_GROUPS = [
         ("/chart", "دقايق تركيزك آخر ٧ أيام"), ("/undo", "تراجع عن آخر أمر بوّظ بيانات"),
         ("/confidence", "ثقتك في موادك (مثال: /confidence fiqh 4)"),
         ("/warmup", "تسخين 5 دقايق من أصعب ملفاتك"),
+        ("/conftrend", "اتجاه ثقتك أسبوع بأسبوع"),
+        ("/confexam", "ثقتك في مواد امتحاناتك الجاية"),
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
@@ -12500,6 +12503,9 @@ def set_subject_conf(sid, score, st=None):
     if sc < 1 or sc > 5:
         return False, "درجة الثقة من 1 لـ 5."
     st.setdefault("conf", {})[sid] = sc
+    hist = st.setdefault("conf_hist", [])
+    hist.append({"d": today(), "k": sid, "s": sc})
+    st["conf_hist"] = hist[-300:]
     save(st)
     return True, "\u2705 ثقتك في <b>%s</b>: %d/5 %s" % (
         _esc(sec.get("n") or sid), sc, CONF_FACES2.get(sc, ""))
@@ -12593,6 +12599,89 @@ def warmup_text(st=None):
     return "\n".join(lines)
 
 
+def conf_trend_text(st=None):
+    """متوسط ثقتك أسبوع بأسبوع (آخر 4 أسابيع)."""
+    st = st or load()
+    rows = [r for r in (st.get("conf_hist") or []) if isinstance(r, dict)]
+    lines = ["\U0001F4C8 <b>اتجاه ثقتك أسبوع بأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش تاريخ تقييمات لسه.")
+        lines.append("قيّم مادة: <code>/confidence fiqh 4</code>")
+        return "\n".join(lines)
+    t0 = dt.date.fromisoformat(today())
+    buckets = {}
+    for r in rows:
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+        except (TypeError, ValueError):
+            continue
+        age = (t0 - d).days
+        if age < 0 or age >= 28:
+            continue
+        w = age // 7
+        b = buckets.setdefault(w, [0, 0])
+        b[0] += sc
+        b[1] += 1
+    if not buckets:
+        lines.append("التقييمات كلها أقدم من 4 أسابيع.")
+        lines.append("قيّم مادة من جديد: <code>/confidence fiqh 4</code>")
+        return "\n".join(lines)
+    names = {0: "الأسبوع ده", 1: "الأسبوع اللي فات",
+             2: "قبل أسبوعين", 3: "قبل 3 أسابيع"}
+    prev = None
+    for w in range(3, -1, -1):
+        b = buckets.get(w)
+        if not b:
+            continue
+        avg = b[0] / float(b[1])
+        bar = "\u2588" * int(round(avg * 2))
+        delta = ""
+        if prev is not None and abs(avg - prev) >= 0.3:
+            delta = " \u2191" if avg > prev else " \u2193"
+        lines.append("%s %s <b>%.1f</b>/5%s" % (names.get(w, "أسبوع"), bar, avg, delta))
+        prev = avg
+    low = [r for r in conf_rows_sub(st) if r["score"] <= 2]
+    lines.append("")
+    if low:
+        lines.append("ثقتك لسه ضعيفة في: " + " · ".join(_esc(r["n"]) for r in low[:4]))
+    else:
+        lines.append("مفيش مادة ثقتك فيها ضعيفة دلوقتي \U0001F44F")
+    return "\n".join(lines)
+
+
+def conf_exam_text(st=None):
+    """امتحاناتك الجاية وثقتك في كل مادة قبلها."""
+    st = st or load()
+    conf = {}
+    for sid, v in (st.get("conf") or {}).items():
+        try:
+            conf[sid] = int(v)
+        except (TypeError, ValueError):
+            continue
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines = ["\U0001F3AF <b>ثقتك قبل امتحاناتك</b>", ""]
+    if not exams:
+        lines.append("مفيش امتحانات جاية متسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for e in exams[:5]:
+        sid = str(e.get("k") or "")
+        days = int(e.get("days") or 0)
+        when = "النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days)
+        sc = conf.get(sid)
+        lines.append("<b>%s</b> — %s" % (_esc(str(e.get("n") or sid)), when))
+        if sc is None:
+            lines.append("  • لسه ما قيّمتش ثقتك: <code>/confidence %s 3</code>" % sid)
+        elif sc <= 2:
+            lines.append("  • ثقتك %d/5 %s — ابدأ بيها: <code>/sprint %s</code> · <code>/exampriority</code>"
+                         % (sc, CONF_FACES2.get(sc, ""), sid))
+        else:
+            lines.append("  • ثقتك %d/5 %s — كمّل مراجعة عادية." % (sc, CONF_FACES2.get(sc, "")))
+        lines.append("")
+    return "\n".join(lines).rstrip()
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12625,6 +12714,13 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_text_sub(st),
                 {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/conftrend", "/اتجاه_الثقة"):
+        return (conf_trend_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confexam", "/ثقة_الامتحان"):
+        return (conf_exam_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F4DD امتحاناتي", "callback_data": "p:exams"},
                                       {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/warmup", "/تسخين"):
         return (warmup_text(st),

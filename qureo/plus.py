@@ -15027,6 +15027,8 @@ def command_handlers():
         CommandHandler("confboard", cmd_confboard),
         CommandHandler("confplan", cmd_confplan),
         CommandHandler("examconf", cmd_examconf),
+        CommandHandler("conftrend", cmd_conftrend),
+        CommandHandler("confmiss", cmd_confmiss),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15456,6 +15458,9 @@ def set_lesson_conf(uid, lv, lesson, score):
     d = _conf_map(uid)
     d["%d:%d" % (lvn, lsn)] = sc
     _conf_save(uid, d)
+    hist = conf_hist(uid)
+    hist.append({"d": today().isoformat(), "lv": lvn, "ls": lsn, "s": sc})
+    meta_set(CONF_H_PREFIX % int(uid), json.dumps(hist[-400:], ensure_ascii=False))
     return True, "\u2705 سجلت ثقتك في \u00ab%s\u00bb: %d/\u0665" % (title, sc)
 
 
@@ -15673,6 +15678,136 @@ async def cmd_examconf(update: Update, context: ContextTypes.DEFAULT_TYPE):
         exam_conf_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+CONF_H_PREFIX = "confh:%d"
+
+
+def conf_hist(uid):
+    """تاريخ تقييمات الثقة (آخر ٤٠٠)."""
+    try:
+        raw = meta_get(CONF_H_PREFIX % int(uid), "")
+        data = json.loads(raw) if raw else []
+    except (TypeError, ValueError):
+        data = []
+    return [x for x in data if isinstance(x, dict)] if isinstance(data, list) else []
+
+
+def conf_trend_text(uid):
+    """متوسط ثقتك أسبوع بأسبوع (آخر ٤ أسابيع)."""
+    uid = int(uid)
+    rows = conf_hist(uid)
+    lines = ["\U0001F4C8 <b>اتجاه ثقتك أسبوع بأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش تاريخ تقييمات لسه.")
+        lines.append("قيّم دروسك: <code>/rate 3 2 4</code>")
+        return "\n".join(lines)
+    t0 = today()
+    buckets = {}
+    for r in rows:
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+        except (TypeError, ValueError):
+            continue
+        age = (t0 - d).days
+        if age < 0 or age >= 28:
+            continue
+        w = age // 7
+        b = buckets.setdefault(w, [0, 0])
+        b[0] += sc
+        b[1] += 1
+    if not buckets:
+        lines.append("التقييمات كلها أقدم من ٤ أسابيع.")
+        lines.append("قيّم درس من جديد: <code>/rate 3 2 4</code>")
+        return "\n".join(lines)
+    names = {0: "الأسبوع ده", 1: "الأسبوع اللي فات",
+             2: "قبل أسبوعين", 3: "قبل ٣ أسابيع"}
+    prev = None
+    for w in range(3, -1, -1):
+        b = buckets.get(w)
+        if not b:
+            continue
+        avg = b[0] / float(b[1])
+        width = int(round(avg * 2))
+        bar = "\u2588" * width
+        delta = ""
+        if prev is not None:
+            diff = avg - prev
+            if abs(diff) >= 0.3:
+                delta = " \u2191" if diff > 0 else " \u2193"
+        lines.append("%s %s <b>%.1f</b>/5%s" % (names.get(w, "أسبوع"), bar, avg, delta))
+        prev = avg
+    low_now = [r for r in conf_rows(uid) if int(r["score"]) <= 2]
+    lines.append("")
+    if low_now:
+        lines.append("لسه عندك <b>%d</b> درس ثقتك فيهم ضعيفة — <code>/confplan</code>" % len(low_now))
+    else:
+        lines.append("مفيش درس ثقتك فيه ضعيفة دلوقتي \U0001F44F")
+    return "\n".join(lines)
+
+
+def conf_miss_text(uid, limit=6):
+    """مستويات فيها ثقة ضعيفة وأخطاء مفتوحة مع بعض — أولوية المراجعة."""
+    uid = int(uid)
+    lines = ["\U0001F3AF <b>أولوية المراجعة: ثقة ضعيفة + أخطاء</b>", ""]
+    try:
+        miss = _all("SELECT level, COUNT(*) AS c FROM mistakes "
+                    "WHERE user_id=? AND mastered=0 GROUP BY level", (uid,))
+    except sqlite3.Error:
+        miss = []
+    counts = {}
+    for r in miss:
+        try:
+            counts[int(r["level"])] = int(r["c"])
+        except (TypeError, ValueError, KeyError):
+            continue
+    weak = {}
+    for r in conf_rows(uid):
+        if int(r["score"]) <= 2:
+            weak.setdefault(int(r["lv"]), []).append(r)
+    if not weak:
+        lines.append("مفيش دروس ثقتك فيهم ضعيفة.")
+        lines.append("قيّم دروسك: <code>/rate 3 2 4</code>")
+        return "\n".join(lines)
+    rows = []
+    for lv, lessons in weak.items():
+        rows.append({"lv": lv, "lessons": lessons, "misses": counts.get(lv, 0)})
+    rows.sort(key=lambda r: (-r["misses"], len(r["lessons"])))
+    shown = 0
+    for r in rows:
+        if shown >= limit:
+            break
+        shown += 1
+        head = "مستوى %d — %d درس ثقتك فيه ضعيفة" % (r["lv"], len(r["lessons"]))
+        if r["misses"]:
+            head += " · <b>%d</b> غلطة مفتوحة" % r["misses"]
+        lines.append("")
+        lines.append(head)
+        for lesson in r["lessons"][:3]:
+            lines.append("  • درس %d — %s <code>/lessonrecap %d %d</code>" % (
+                lesson["ls"], esc(lesson["t"]), r["lv"], lesson["ls"]))
+    with_miss = [r for r in rows if r["misses"]]
+    lines.append("")
+    if with_miss:
+        lines.append("ابدأ بالمستويات اللي فوق — الثقة الضعيفة + الأخطاء مع بعض.")
+    else:
+        lines.append("مفيش أخطاء مفتوحة في المستويات دي — المراجعة هتثبّت بس.")
+    return "\n".join(lines)
+
+
+async def cmd_conftrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        conf_trend_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_confmiss(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        conf_miss_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -15732,6 +15867,8 @@ def help_lines() -> str:
         "/confboard (للمشرف) ثقة الفصل في الدروس\n"
         "/confplan خطة مراجعة الدروس اللي ثقتك فيها ضعيفة\n"
         "/examconf ثقتك في دروس الامتحان الجاي\n"
+        "/conftrend اتجاه ثقتك أسبوع بأسبوع\n"
+        "/confmiss أولوية المراجعة: ثقة ضعيفة + أخطاء\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
