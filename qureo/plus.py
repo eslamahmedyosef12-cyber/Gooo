@@ -3061,6 +3061,10 @@ def week_text(uid) -> str:
         f"🎯 هدفك الأسبوعي: {s['lessons']}/{week_goal(uid)} درس",
         f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
     ]
+    _sl = sleep_trend(uid, 7)
+    if _sl["logged"]:
+        lines.append("😴 متوسط نومك: <b>%g</b> ساعة (%d ليلة مسجلة)"
+                     % (_sl["avg"], _sl["logged"]))
     _off = offline_stats(uid, 7)
     if _off["total"]:
         lines.append("📚 برّه البوت: <b>%s</b> في <b>%d</b> جلسة" % (
@@ -14897,6 +14901,7 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("sleepgoal", cmd_sleepgoal),
         CommandHandler("sleeptrend", cmd_sleeptrend),
         CommandHandler("focusgoal", cmd_focusgoal),
         CommandHandler("exampaper", cmd_exampaper),
@@ -15424,6 +15429,7 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/sleepgoal هدف ساعات نومك (مثال: /sleepgoal 7.5)\n"
         "/sleeptrend نومك يوم بيوم (مثال: /sleeptrend 14)\n"
         "/focusgoal هدف التركيز اليومي بالدقايق (مثال: /focusgoal 60)\n"
         "/exampaper نزّل ورقة امتحان من أضعف مستوياتك\n"
@@ -21497,11 +21503,51 @@ def sleep_add(uid, hours, day=None):
     msg = "😴 اتسجل نوم %g ساعة." % round(h, 1)
     if h < 6:
         msg += "\nده قليل — النوم أقل من ٦ ساعات بيقلل تركيزك في المراجعة."
-    elif h < SLEEP_TARGET:
-        msg += "\nتمام، بس هدفك ٨ ساعات."
+    elif h < (sleep_goal(uid) or SLEEP_TARGET):
+        msg += "\nتمام، بس هدفك %g ساعات." % (sleep_goal(uid) or SLEEP_TARGET)
     else:
         msg += "\nممتاز — ده اللي مخك محتاجه."
     return True, msg
+
+
+def sleep_goal(uid):
+    """هدف ساعات النوم في الليلة (الافتراضي ٨)."""
+    raw = meta_get("sleep_goal_%d" % int(uid), "")
+    if raw in ("", None):
+        return SLEEP_TARGET
+    try:
+        return max(0.0, float(str(raw).strip()))
+    except (TypeError, ValueError):
+        return SLEEP_TARGET
+
+
+def set_sleep_goal(uid, hours):
+    try:
+        h = float(str(hours).strip().replace("،", ".").replace(",", "."))
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الساعات: <code>/sleepgoal 7.5</code>"
+    if h < 0 or h > 14:
+        return False, "الهدف من ٠ لـ ١٤ ساعة."
+    meta_set("sleep_goal_%d" % int(uid), str(round(h, 1)))
+    if not h:
+        return True, "اتلغى هدف النوم (هستخدم ٨ ساعات كمرجع)."
+    return True, "😴 هدف نومك بقى <b>%g</b> ساعة في الليلة." % round(h, 1)
+
+
+def sleep_goal_line(uid):
+    """سطر مقارنة نومك بهدفك، أو فاضي لو مفيش تسجيل."""
+    s = sleep_trend(uid, 7)
+    if not s["logged"]:
+        return ""
+    goal = sleep_goal(uid) or SLEEP_TARGET
+    diff = s["avg"] - goal
+    if abs(diff) < 0.3:
+        return "😴 متوسط نومك %g ساعة — عند هدفك (%g) ✅" % (s["avg"], goal)
+    if diff < 0:
+        return "😴 متوسط نومك %g ساعة — أقل من هدفك (%g) بـ %g ساعة" % (
+            s["avg"], goal, round(abs(diff), 1))
+    return "😴 متوسط نومك %g ساعة — فوق هدفك (%g) بـ %g ساعة" % (
+        s["avg"], goal, round(diff, 1))
 
 
 def sleep_rows(uid, days=7):
@@ -21547,6 +21593,9 @@ def sleep_trend_text(uid, days=7):
     lines.append("")
     lines.append("المتوسط: <b>%g</b> ساعة · سجلت <b>%d</b> من %d ليلة."
                  % (s["avg"], s["logged"], s["days"]))
+    gl = sleep_goal_line(uid)
+    if gl:
+        lines.append(gl)
     if s["short"]:
         lines.append("⚠️ ليالي أقل من ٦ ساعات: <b>%d</b> — دي اللي بتضيّع تركيزك." % s["short"])
     else:
@@ -21572,6 +21621,29 @@ async def cmd_sleep(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ok, msg = sleep_add(uid, args[0])
     if ok:
         msg += "\n\n" + sleep_trend_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_sleepgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        gl = sleep_goal_line(uid)
+        msg = "😴 هدف نومك: <b>%g</b> ساعة في الليلة." % (sleep_goal(uid) or SLEEP_TARGET)
+        if gl:
+            msg += "\n\n" + gl
+        else:
+            msg += "\n\nسجّل نومك: <code>/sleep 7.5</code>"
+        msg += "\n\n<i>غيّر الهدف: /sleepgoal 7.5</i>"
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    ok, msg = set_sleep_goal(uid, args[0])
+    if ok:
+        gl = sleep_goal_line(uid)
+        if gl:
+            msg += "\n\n" + gl
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
