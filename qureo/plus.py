@@ -14901,6 +14901,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("offlineadd", cmd_offlineadd),
+        CommandHandler("offlinetopics", cmd_offlinetopics),
         CommandHandler("cardsoffline", cmd_cardsoffline),
         CommandHandler("sleepmiss", cmd_sleepmiss),
         CommandHandler("reviewsheet", cmd_reviewsheet),
@@ -15433,6 +15435,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/offlineadd سجّل كذا جلسة مرة واحدة (مثال: /offlineadd 3:45, 4:30)\n"
+        "/offlinetopics أكتر حاجة بتذاكرها برّه البوت\n"
         "/cardsoffline راجعت كام بطاقة برّه البوت (مثال: /cardsoffline 5)\n"
         "/sleepmiss الليالي اللي مسجلتش فيها نوم\n"
         "/reviewsheet نزّل ورقة بطاقاتك المستحقة للمراجعة\n"
@@ -21266,6 +21270,75 @@ def time_balance_text(uid, days=7):
     return "\n".join(lines)
 
 
+def offline_add_many(uid, blob, day=None):
+    """يسجّل كذا جلسة مرة واحدة: «3:45, 4:30» — مستوى:دقايق."""
+    uid = int(uid)
+    parts = [p.strip() for p in str(blob or "").replace("،", ",").split(",") if p.strip()]
+    if not parts:
+        return False, ("اكتب المستوى والدقايق: <code>/offlineadd 3:45, 4:30</code>")
+    ok_n, total, errors = 0, 0, []
+    for part in parts:
+        sep = ":" if ":" in part else (" " if " " in part else None)
+        if not sep:
+            errors.append(part)
+            continue
+        lv, _s, mins = part.partition(sep)
+        ok, _msg = offline_add(uid, lv.strip(), mins.strip(), "", day=day)
+        if ok:
+            ok_n += 1
+            try:
+                total += int(str(mins).strip())
+            except (TypeError, ValueError):
+                pass
+        else:
+            errors.append(part)
+    if not ok_n:
+        return False, "مفيش جلسة اتسجلت — الشكل: <code>/offlineadd 3:45, 4:30</code>"
+    msg = "📚 اتسجلت <b>%d</b> جلسة بإجمالي <b>%s</b>." % (ok_n, _mins_hm(total))
+    if errors:
+        msg += "\n⚠️ اللي مش فاهمه: %s" % esc(", ".join(errors[:3]))
+    return True, msg
+
+
+def offline_topics(uid, days=30, limit=8):
+    """أكتر اللي بتذاكره برّه البوت (من الملاحظة اللي بتكتبها مع الجلسة)."""
+    uid = int(uid)
+    rows = offline_rows(uid, days)
+    buckets = {}
+    for r in rows:
+        src = " ".join(str(r["src"] or "").split())
+        if not src:
+            continue
+        key = src.lower()
+        b = buckets.setdefault(key, {"src": src, "minutes": 0, "n": 0})
+        b["minutes"] += int(r["minutes"] or 0)
+        b["n"] += 1
+    out = sorted(buckets.values(), key=lambda b: -b["minutes"])
+    return out[:int(limit)]
+
+
+def offline_topics_text(uid, days=30):
+    try:
+        days = max(1, min(365, int(str(days).strip())))
+    except (TypeError, ValueError):
+        days = 30
+    rows = offline_topics(uid, days)
+    lines = ["🏷 <b>بتذاكر إيه برّه البوت — آخر %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مسجلتش ملاحظات مع جلساتك، أو مفيش جلسات في الفترة دي.")
+        lines.append("")
+        lines.append("سجّل ومعاك الملاحظة: <code>/offline 3 45 الفقه الميراث</code>")
+        return "\n".join(lines)
+    total = sum(r["minutes"] for r in rows)
+    for i, r in enumerate(rows, 1):
+        share = int(round(100.0 * r["minutes"] / max(1, total)))
+        lines.append("%d. <b>%s</b> — %s (%d جلسة · %d%%)" % (
+            i, esc(clip(r["src"], 40)), _mins_hm(r["minutes"]), r["n"], share))
+    lines.append("")
+    lines.append("<i>كل جلسة جديدة: /offlineadd 3:45, 4:30</i>")
+    return "\n".join(lines)
+
+
 def offline_sheet_file(uid, days=30):
     """ملف نصي بسجل المذاكرة برّه البوت."""
     uid = int(uid)
@@ -21703,6 +21776,30 @@ def cards_offline_done(uid, n, grade=1):
     else:
         msg += "\nخلصت كل البطاقات المستحقة النهارده ✅"
     return True, msg
+
+
+async def cmd_offlineadd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب جلساتك مرة واحدة: <code>/offlineadd 3:45, 4:30</code>\n"
+            "(المستوى:الدقايق، وبينهم فاصلة)", reply_markup=_home_kb())
+        return
+    ok, msg = offline_add_many(update.effective_user.id, " ".join(args))
+    if ok:
+        msg += "\n\n" + offline_stats_text(update.effective_user.id)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_offlinetopics(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        offline_topics_text(update.effective_user.id, args[0] if args else 30),
+        reply_markup=_home_kb())
 
 
 async def cmd_cardsoffline(update: Update, context: ContextTypes.DEFAULT_TYPE):

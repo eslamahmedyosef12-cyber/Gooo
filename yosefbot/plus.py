@@ -73,6 +73,7 @@ DEFAULT = {
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
     "books": [],                # [{"sid","name","pages","page","d","upd"}] كتبك
+    "book_log": [],             # [{"d": تاريخ, "name": الكتاب, "page": n}] سجل صفحاتك
     "timetable": [],            # [{"d": 0-6, "p": الحصة, "sid": المادة}] جدول الحصص
     "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
 }
@@ -6289,6 +6290,8 @@ HELP_GROUPS = [
         ("/doubtsheet", "ورقة أسئلتك للمدرس كملف"),
         ("/classsheet", "ورقة جدول حصصك كملف"),
         ("/booksheet", "ورقة كتبك الفاضلة كملف"),
+        ("/plansheet", "ورقة خطتك النهارده كملف"),
+        ("/bookhistory", "تاريخ صفحات كتاب (مثال: /bookhistory 1)"),
         ("/mbrepeat", "غلطات بتتكرر بنفس المعنى"),
         ("/classswap", "انقل حصة ليوم تاني (مثال: /classswap 1 الثلاثاء 3)"),
         ("/doubtstale", "أسئلة مستنية من زمان (مثال: /doubtstale 14)"),
@@ -6421,6 +6424,9 @@ def book_set_page(index, page, st=None):
         return False, "الصفحة لازم تكون من ٠ لـ %d." % pages
     b["page"] = page
     b["upd"] = today()
+    log = [r for r in (st.get("book_log") or []) if isinstance(r, dict)]
+    log.append({"d": today(), "name": str(b.get("name") or ""), "page": page})
+    st["book_log"] = log[-400:]
     st["books"] = books
     save(st)
     days, pace, left, eta = _book_pace(b)
@@ -7408,6 +7414,92 @@ def mb_repeat_text(threshold=0.82, st=None):
     lines.append("")
     lines.append("عندك <b>%d</b> غلطة بتتكرر — دي أول حاجة تصلحها." % len(groups))
     lines.append("<i>اقفلها: /mbfixall أو /mbdel رقم</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ورقة خطتك (دورة ١٥٨)
+def plan_sheet_txt(st=None):
+    """ورقة خطة النهارده وبكرة — للطباعة."""
+    st = load() if st is None else st
+    done, total, pct = overall(st)
+    plan = plan_items(5, st)
+    exams = exam_rows(st)
+    out = ["خطتي", "=" * 24, "التاريخ: %s" % today(),
+           "الإنجاز الكلي: %d%% (%d/%d)" % (pct, done, total), ""]
+    if exams:
+        near = exams[0]
+        out.append("أقرب امتحان: %s — بعد %d يوم (%s)" % (
+            near["n"], int(near["days"]), str(near["date"])[:10]))
+    out.append("")
+    out.append("— خطة النهارده —")
+    if plan:
+        for i, (sid, _idx, title) in enumerate(plan, 1):
+            sec = section(sid) or {}
+            out.append("  [ ] %d) %s — %s" % (i, sec.get("n") or sid, title))
+    else:
+        out.append("  (كل الملفات خلصت)")
+    out.append("")
+    review = review_items(5, st)
+    if review:
+        out.append("— مراجعة مستحقة —")
+        for sid, _idx, title in review:
+            sec = section(sid) or {}
+            out.append("  [ ] %s — %s" % (sec.get("n") or sid, title))
+        out.append("")
+    lessons = class_prep_rows(now_local().date() + dt.timedelta(days=1), st)
+    if lessons:
+        out.append("— حصص بكرة —")
+        for r in lessons:
+            out.append("  الحصة %d: %s" % (r["p"], r["n"]))
+        out.append("")
+    out.append("(بعد ما تخلص ملف: /plan وعلّم عليه)")
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------------------------ تاريخ صفحات كتابك (دورة ١٥٨)
+def book_history_rows(index, st=None):
+    """سجل تحديثات كتاب: كل مرة حدّثت الصفحة."""
+    st = st or load()
+    books = st.get("books") or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return None, "اكتب رقم الكتاب: <code>/bookhistory 1</code>"
+    if want < 1 or want > len(books):
+        return None, "مفيش كتاب رقم %d — شوف القائمة: /books" % want
+    name = str((books[want - 1] or {}).get("name") or "")
+    rows = [r for r in (st.get("book_log") or [])
+            if isinstance(r, dict) and str(r.get("name") or "") == name]
+    return {"name": name, "rows": rows}, ""
+
+
+def book_history_text(index, st=None):
+    data, err = book_history_rows(index, st)
+    if err:
+        return err
+    rows = data["rows"]
+    lines = ["📈 <b>تاريخ «%s»</b>" % _clip(data["name"], 40), ""]
+    if not rows:
+        lines.append("مفيش تحديثات مسجلة لسه.")
+        lines.append("")
+        lines.append("<i>حدّث صفحتك: <code>/book %s 45</code></i>" % index)
+        return "\n".join(lines)
+    prev = None
+    for r in rows[-10:]:
+        page = int(r.get("page") or 0)
+        if prev is None:
+            lines.append("%s · صفحة %d" % (str(r.get("d") or ""), page))
+        else:
+            diff = page - prev
+            lines.append("%s · صفحة %d (%+d)" % (str(r.get("d") or ""), page, diff))
+        prev = page
+    first = int(rows[0].get("page") or 0)
+    last = int(rows[-1].get("page") or 0)
+    days = len({str(r.get("d") or "") for r in rows})
+    lines.append("")
+    lines.append("من صفحة %d لصفحة %d في %d يوم تحديث." % (first, last, max(1, days)))
+    if days and last > first:
+        lines.append("متوسط: <b>%g</b> صفحة في يوم المذاكرة." % round((last - first) / float(days), 1))
     return "\n".join(lines)
 
 
@@ -13022,6 +13114,16 @@ def handle_command(text, sections=None):
         return (mb_repeat_text(st=st), {"inline_keyboard": [[
             {"text": "📝 بنك الغلطات", "callback_data": "home"}],
             [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plansheet", "/ورقة_خطتي"):
+        return ("📄 ورقة خطتك جاهزة كملف — اطبعها وعلّم على اللي خلصته.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "plansheet")
+    if cmd in ("/bookhistory", "/تاريخ_كتابي"):
+        if not args:
+            return ("اكتب رقم الكتاب: <code>/bookhistory 1</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return (book_history_text(args[0], st=st),
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
