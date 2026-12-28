@@ -564,6 +564,11 @@ def plan_text(st=None):
             lines.append("%d. %s — %s" % (n, (s or {}).get("n") or sid, title))
     else:
         lines.append("كل الملفات خلصتها ✅ — راجع بقى من «🔁 مراجعة».")
+    _weak = [r for r in conf_rows_sub(st) if r["score"] <= 2]
+    if _weak:
+        lines.append("")
+        lines.append("🎚 أضعف ثقة: <b>%s</b> (%d/5) — راجعها: <code>/sprint %s</code>"
+                     % (_esc(_weak[0]["n"]), _weak[0]["score"], _weak[0]["sid"]))
     lines.append("")
     lines.append("سلسلتك: 🔥 %d يوم · نقاطك: %d XP" % (int(st.get("streak") or 0), int(st.get("xp") or 0)))
     return "\n".join(lines)
@@ -6234,6 +6239,7 @@ HELP_GROUPS = [
         ("/confgoal", "هدف أسبوعي لتحسين ثقتك"),
         ("/confwork", "ثقتك مقابل الوقت اللي بتحطه"),
         ("/confplan", "خطة مذاكرة على ثقتك وامتحاناتك"),
+        ("/confclear", "امسح تقييمات ثقتك (/confclear yes)"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -12960,6 +12966,19 @@ def conf_plan_text(st=None):
     return "\n".join(lines)
 
 
+def conf_clear(st=None):
+    """يمسح تقييمات الثقة (بعد تأكيد)."""
+    st = st or load()
+    rows = conf_rows_sub(st)
+    if not rows:
+        return "مفيش تقييمات عشان تمسحها."
+    st["conf"] = {}
+    save(st)
+    return ("\U0001F5D1 اتمسحت <b>%d</b> مادة من تقييماتك. ابدأ من جديد: "
+            "<code>/confidence fiqh 3</code>\nتاريخ تقييماتك لسه محفوظ في "
+            "<code>/conftrend</code>." % len(rows))
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13020,6 +13039,12 @@ def handle_command(text, sections=None):
             return (msg + "\n\n" + conf_goal_text(load()),
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confclear", "/امسح_الثقة"):
+        if not args or args[0].strip().lower() not in ("yes", "أكد", "اكد", "تم"):
+            return ("ده هيمسح كل تقييمات الثقة. لو متأكد: <code>/confclear yes</code>",
+                    {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (conf_clear(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confplan", "/خطة_الثقة"):
         return (conf_plan_text(st),

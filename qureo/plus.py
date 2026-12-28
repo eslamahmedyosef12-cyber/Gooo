@@ -8109,13 +8109,18 @@ def readiness(uid) -> dict:
     best = _one("SELECT COALESCE(MAX(score),0) s FROM px_mock WHERE user_id=? AND state='done'",
                 (uid,)) or {}
     mock_score = float(best.get("s") or 0)
-    parts = [(acc, 0.45 if n else 0.0), (coverage, 0.35), (mock_score, 0.20 if mock_score else 0.0)]
+    confs = [int(r["score"]) for r in conf_rows(uid)]
+    conf_pct = (100.0 * sum(confs) / (5.0 * len(confs))) if confs else 0.0
+    parts = [(acc, 0.40 if n else 0.0), (coverage, 0.30),
+             (mock_score, 0.15 if mock_score else 0.0),
+             (conf_pct, 0.15 if confs else 0.0)]
     weight = sum(w for _v, w in parts) or 1.0
     score = int(round(sum(v * w for v, w in parts) / weight))
     left = days_left(uid)
     return {"score": max(0, min(100, score)), "acc": int(round(acc)), "answers": n,
             "coverage": int(round(coverage)), "done": done, "remaining": rem,
-            "mock": int(round(mock_score)), "days_left": left}
+            "mock": int(round(mock_score)), "days_left": left,
+            "conf": int(round(conf_pct)), "conf_n": len(confs)}
 
 
 def readiness_text(uid):
@@ -8137,6 +8142,9 @@ def readiness_text(uid):
         lines.append("⏱ أفضل محاكاة: <b>%d%%</b>" % r["mock"])
     else:
         lines.append("⏱ لسه مجرّبتش امتحان محاكاة — جرّبه عشان التقدير يبقى أدق.")
+    if r.get("conf_n"):
+        lines.append("🎚 ثقتك في دروسك: <b>%d%%</b> (من %d تقييم) — <code>/confidence</code>"
+                     % (r["conf"], r["conf_n"]))
     lines.append("")
     if r["score"] >= 75:
         lines.append("💪 جاهز كويس — حافظ على المراجعة اليومية.")
@@ -15064,6 +15072,7 @@ def command_handlers():
         CommandHandler("confgoal", cmd_confgoal),
         CommandHandler("confnote", cmd_confnote),
         CommandHandler("confalert", cmd_confalert),
+        CommandHandler("confclear", cmd_confclear),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16184,6 +16193,30 @@ def conf_rate_prompt(uid, lv, ls):
             conf_score_kb(int(lv), int(ls)))
 
 
+def conf_clear(uid):
+    """يمسح كل تقييمات الثقة (بعد تأكيد)."""
+    uid = int(uid)
+    rows = conf_rows(uid)
+    if not rows:
+        return "مفيش تقييمات عشان تمسحها."
+    _conf_save(uid, {})
+    return ("\U0001F5D1 اتمسحت <b>%d</b> تقييم. ابدأ من جديد: <code>/rate 3 2 4</code>\n"
+            "تاريخ تقييماتك لسه محفوظ في <code>/conftrend</code>." % len(rows))
+
+
+async def cmd_confclear(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args or args[0].strip().lower() not in ("yes", "أكد", "اكد", "تم"):
+        await update.message.reply_text(
+            "ده هيمسح كل تقييمات الثقة. لو متأكد: <code>/confclear yes</code>",
+            reply_markup=_home_kb())
+        return
+    await update.message.reply_text(conf_clear(uid), reply_markup=conf_kb(uid))
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16248,6 +16281,7 @@ def help_lines() -> str:
         "/confgoal هدف أسبوعي لتحسين ثقتك في الدروس\n"
         "/confnote اكتب سبب ضعف ثقتك في درس (/confnote 3 2 مش فاهم)\n"
         "/confalert (للمشرف) طلاب ثقتهم نزلت الأسبوع ده\n"
+        "/confclear امسح كل تقييمات ثقتك (/confclear yes)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
