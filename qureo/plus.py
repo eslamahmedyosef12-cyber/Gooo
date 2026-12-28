@@ -7654,6 +7654,11 @@ def parent_report_text(uid) -> str:
         "• نقاط: <b>%d</b> · أيام تحدي: <b>%d/7</b>" % (wk["xp"], wk["daily_days"]),
         "• إجابات: <b>%d</b> · دقة: <b>%d%%</b>" % (wk["answers"], acc),
         "• دقايق مذاكرة بالتركيز: <b>%d</b>" % fs["week"],
+    ]
+    _offp = offline_stats(uid, 7)
+    if _offp["total"]:
+        lines.append("• مذاكرة برّه البوت (كتاب/ورق): <b>%s</b>" % _mins_hm(_offp["total"]))
+    lines += [
         "• السلسلة: <b>%d</b> يوم (أفضل %d)" % (wk["streak"], wk["best_streak"]),
     ]
     _ensure_attend()
@@ -14885,6 +14890,7 @@ def command_handlers():
         CommandHandler("offlinestats", cmd_offlinestats),
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
+        CommandHandler("classoffline", cmd_classoffline),
         CommandHandler("timebalance", cmd_timebalance),
         CommandHandler("offlinesheet", cmd_offlinesheet),
         CommandHandler("planhealth", cmd_planhealth),
@@ -15407,6 +15413,7 @@ def help_lines() -> str:
         "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
+        "/classoffline (للمشرف) مذاكرة الفصل برّه البوت\n"
         "/timebalance ميزان وقتك جوه البوت وبرّه (مثال: /timebalance 30)\n"
         "/offlinesheet نزّل سجل مذاكرتك برّه البوت كملف\n"
     )
@@ -21261,6 +21268,68 @@ def offline_sheet_file(uid, days=30):
     except Exception:  # noqa: BLE001
         return None, "معرفتش أجهّز الملف، جرّب تاني."
     return str(path), "offline_log.txt"
+
+
+def class_offline_rows(days=7, limit=10):
+    """ترتيب الفصل في المذاكرة برّه البوت."""
+    days = max(1, min(90, int(days)))
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    rows = _all("SELECT r.user_id, r.name, COALESCE(SUM(o.minutes),0) m, "
+                "COUNT(o.id) c FROM registrations r LEFT JOIN px_offline o "
+                "ON o.user_id=r.user_id AND o.day>=? "
+                "GROUP BY r.user_id ORDER BY m DESC, r.name ASC", (start,))
+    out = [{"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+            "minutes": int(r["m"] or 0), "sessions": int(r["c"] or 0)} for r in rows]
+    return out[:int(limit)]
+
+
+def class_offline_stats(days=7):
+    rows = class_offline_rows(days, limit=1000)
+    logged = [r for r in rows if r["minutes"] > 0]
+    total = sum(r["minutes"] for r in rows)
+    return {"days": max(1, int(days)), "students": len(rows), "logged": len(logged),
+            "total": total,
+            "avg": int(round(total / float(len(logged)))) if logged else 0}
+
+
+def class_offline_text(days=7):
+    s = class_offline_stats(days)
+    lines = ["📚 <b>مذاكرة الفصل برّه البوت — آخر %d يوم</b>" % s["days"], ""]
+    if not s["students"]:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    if not s["logged"]:
+        lines.append("مفيش طالب سجّل مذاكرة برّه البوت في الفترة دي.")
+        lines.append("")
+        lines.append("<i>الطلاب يسجلوا: <code>/offline 3 45</code></i>")
+        return "\n".join(lines)
+    lines.append("سجّلوا: <b>%d</b> من <b>%d</b> طالب · الإجمالي <b>%s</b>"
+                 % (s["logged"], s["students"], _mins_hm(s["total"])))
+    lines.append("متوسط الطالب اللي بيسجل: <b>%d</b> دقيقة" % s["avg"])
+    lines.append("")
+    lines.append("<b>أعلى ٥:</b>")
+    for i, r in enumerate(class_offline_rows(days, limit=5), 1):
+        if r["minutes"] <= 0:
+            break
+        lines.append("  %d. %s — %s (%d جلسة)"
+                     % (i, esc(r["name"]), _mins_hm(r["minutes"]), r["sessions"]))
+    rest = s["students"] - s["logged"]
+    if rest:
+        lines.append("")
+        lines.append("⚠️ <b>%d</b> طالب ما سجّلوش ولا دقيقة برّه البوت." % rest)
+    return "\n".join(lines)
+
+
+async def cmd_classoffline(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(class_offline_text(args[0] if args else 7),
+                                    reply_markup=_home_kb())
 
 
 async def cmd_timebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):

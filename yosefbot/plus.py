@@ -6280,6 +6280,8 @@ HELP_GROUPS = [
         ("/doubtdone", "قفل سؤال سألته"),
         ("/classprep", "تحضير حصص بكرة (و /classprep today)"),
         ("/bookplan", "كام صفحة في اليوم تخلص الكتاب (مثال: /bookplan 1 2027-01-15)"),
+        ("/doubtsprep", "أسئلتك مرتّبة بأقرب حصة"),
+        ("/classgap", "مواد في جدولك ومش بتذاكرها"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -6829,6 +6831,124 @@ def book_plan_text(index, date_str, st=None):
                      % (round(pace, 1), need - int(pace)))
     lines.append("")
     lines.append("<i>حدّث صفحتك: <code>/book %d 45</code></i>" % want)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسئلتك قبل الحصة (دورة ١٥٢)
+def next_class_day(sid, st=None, from_day=None):
+    """أقرب يوم في الجدول فيه حصة للمادة (كام يوم من النهارده)."""
+    st = st or load()
+    start = from_day or now_local().date()
+    days = sorted({int(r.get("d") or 0) for r in class_rows(st)
+                   if str(r.get("sid") or "") == str(sid)})
+    if not days:
+        return None
+    for step in range(8):
+        d = start + dt.timedelta(days=step)
+        if d.weekday() in days:
+            return step
+    return None
+
+
+def doubts_prep_rows(st=None):
+    """كل سؤال مفتوح مع أقرب حصة لمادته."""
+    st = st or load()
+    out = []
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict) or r.get("done"):
+            continue
+        sid = str(r.get("sid") or "")
+        step = next_class_day(sid, st)
+        sec = section(sid) or {}
+        out.append({"q": str(r.get("q") or ""), "sid": sid,
+                    "n": sec.get("n") or sid, "in": step})
+    out.sort(key=lambda r: (99 if r["in"] is None else r["in"], r["n"]))
+    return out
+
+
+def doubts_prep_text(st=None):
+    st = st or load()
+    rows = doubts_prep_rows(st)
+    lines = ["📌 <b>أسئلتك مرتّبة بالحصص</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة مفتوحة.")
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["in"] is None:
+            when = "مفيش حصة في جدولك"
+        elif r["in"] == 0:
+            when = "حصتها النهارده"
+        elif r["in"] == 1:
+            when = "حصتها بكرة"
+        else:
+            when = "حصتها بعد %d يوم" % r["in"]
+        lines.append("• <b>%s</b> — %s" % (r["n"], when))
+        lines.append("   %s" % _clip(r["q"], 70))
+    soon = [r for r in rows if r["in"] in (0, 1)]
+    lines.append("")
+    if soon:
+        lines.append("⚠️ <b>%d</b> سؤال حصته قريبة — جهّزه قبل الحصة." % len(soon))
+    else:
+        lines.append("عندك <b>%d</b> سؤال مستني." % len(rows))
+    if not any(r["in"] is not None for r in rows):
+        lines.append("<i>ضيف جدولك عشان أعرف أقرب حصة: <code>/class add الأحد 1 fiqh</code></i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مواد في جدولك ومش بتذاكرها (دورة ١٥٢)
+def class_gap_rows(days=7, st=None):
+    """مواد ليها حصص في الجدول — وعدد ملفاتها اللي خلّصتها في آخر كام يوم."""
+    st = st or load()
+    days = max(1, int(days))
+    start = (now_local().date() - dt.timedelta(days=days - 1)).isoformat()
+    done_by = {}
+    for k, v in (st.get("items") or {}).items():
+        if not (isinstance(v, dict) and v.get("done")):
+            continue
+        if str(v.get("done"))[:10] < start:
+            continue
+        sid = str(k).split("::")[0]
+        done_by[sid] = done_by.get(sid, 0) + 1
+    out = []
+    seen = []
+    for r in class_rows(st):
+        sid = str(r.get("sid") or "")
+        if sid in seen:
+            continue
+        seen.append(sid)
+        sec = section(sid) or {}
+        out.append({"sid": sid, "n": sec.get("n") or sid,
+                    "done": done_by.get(sid, 0), "left": _left_files(sid, st),
+                    "lessons": len([1 for x in class_rows(st)
+                                    if str(x.get("sid") or "") == sid])})
+    out.sort(key=lambda r: (r["done"], -r["left"]))
+    return out
+
+
+def class_gap_text(days=7, st=None):
+    st = st or load()
+    days = max(1, min(60, int(days)))
+    rows = class_gap_rows(days, st)
+    lines = ["🕳 <b>مواد في جدولك — آخر %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش حصص في جدولك لسه.")
+        lines.append("")
+        lines.append("<i>ضيف: <code>/class add الأحد 1 fiqh</code></i>")
+        return "\n".join(lines)
+    quiet = [r for r in rows if r["done"] == 0]
+    for r in rows:
+        mark = "⚠️" if r["done"] == 0 else "✅"
+        lines.append("%s <b>%s</b> — خلّصت %d ملف · فاضل %d · %d حصة/أسبوع"
+                     % (mark, r["n"], r["done"], r["left"], r["lessons"]))
+    lines.append("")
+    if quiet:
+        lines.append("⚠️ <b>%d</b> مادة ليهم حصص وما خلّصتش فيهم ولا ملف الأسبوع ده: %s"
+                     % (len(quiet), "، ".join(r["n"] for r in quiet[:4])))
+        lines.append("<i>ابدأ بملف واحد منهم النهارده: /plan</i>")
+    else:
+        lines.append("كل مواد جدولك اتحركت الأسبوع ده 👌")
     return "\n".join(lines)
 
 
@@ -12391,6 +12511,14 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         return (book_plan_text(args[0], args[1], st=st),
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtsprep", "/أسئلتي_بالحصص"):
+        return (doubts_prep_text(st=st), {"inline_keyboard": [[
+            {"text": "❓ كل الأسئلة", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classgap", "/مواد_مهملة"):
+        return (class_gap_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
+            {"text": "🗓 الجدول", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
