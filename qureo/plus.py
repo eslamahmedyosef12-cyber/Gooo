@@ -14931,6 +14931,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("classsleep", cmd_classsleep),
+        CommandHandler("offlinestreak", cmd_offlinestreak),
         CommandHandler("weekstart", cmd_weekstart),
         CommandHandler("classreflect", cmd_classreflect),
         CommandHandler("searchall", cmd_searchall),
@@ -15476,6 +15478,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/classsleep (للمشرف) نوم الفصل\n"
+        "/offlinestreak سلسلة أيام مذاكرتك برّه البوت\n"
         "/weekstart حصيلة أسبوعك اللي فات وأهداف الجديد\n"
         "/classreflect (للمشرف) مين كتب تأمل الأسبوع\n"
         "/searchall بحث في الدروس والملاحظات والأخطاء مرة واحدة\n"
@@ -21852,6 +21856,104 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- نوم الفصل (دورة ١٦٥)
+def class_sleep_rows(days=7):
+    """لكل طالب: متوسط نومه وعدد الليالي المسجلة."""
+    days = max(1, min(90, int(days)))
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    rows = _all("SELECT r.user_id, r.name, COALESCE(AVG(s.hours),0) avg_h, "
+                "COUNT(s.day) n FROM registrations r LEFT JOIN px_sleep s "
+                "ON s.user_id=r.user_id AND s.day>=? "
+                "GROUP BY r.user_id ORDER BY n DESC, avg_h ASC", (start,))
+    return [{"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+             "avg": round(float(r["avg_h"] or 0), 1), "n": int(r["n"] or 0)} for r in rows]
+
+
+def class_sleep_text(days=7):
+    days = max(1, min(90, int(days)))
+    rows = class_sleep_rows(days)
+    lines = ["🌙 <b>نوم الفصل — آخر %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    logged = [r for r in rows if r["n"]]
+    if not logged:
+        lines.append("مفيش طالب سجّل نومه في الفترة دي.")
+        lines.append("")
+        lines.append("<i>الطلاب يسجلوا: <code>/sleep 7.5</code></i>")
+        return "\n".join(lines)
+    short = [r for r in logged if r["avg"] < 6]
+    lines.append("سجلوا: <b>%d</b> من <b>%d</b> طالب." % (len(logged), len(rows)))
+    lines.append("متوسط الفصل: <b>%g</b> ساعة." % round(
+        sum(r["avg"] for r in logged) / float(len(logged)), 1))
+    lines.append("")
+    lines.append("<b>أقل نوم:</b>")
+    for r in sorted(logged, key=lambda x: x["avg"])[:5]:
+        lines.append("  • %s — %g ساعة (%d ليلة)" % (esc(r["name"]), r["avg"], r["n"]))
+    if short:
+        lines.append("")
+        lines.append("⚠️ <b>%d</b> طالب متوسط نومهم أقل من ٦ ساعات." % len(short))
+    no_log = [r for r in rows if not r["n"]]
+    if no_log:
+        lines.append("🕳 <b>%d</b> طالب ما سجلوش نوم خالص." % len(no_log))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- سلسلة المذاكرة برّه البوت (دورة ١٦٥)
+def offline_streak(uid):
+    """أيام ورا بعض سجلت فيها مذاكرة برّه البوت."""
+    uid = int(uid)
+    rows = offline_rows(uid, 90)
+    days = {str(r["day"]) for r in rows}
+    if not days:
+        return {"cur": 0, "best": 0, "last": ""}
+    base = today()
+    cur = 0
+    d = base
+    # لو النهارده لسه ما اتسجلش، نعد من إمبارح
+    if d.isoformat() not in days:
+        d = base - dt.timedelta(days=1)
+    while d.isoformat() in days:
+        cur += 1
+        d = d - dt.timedelta(days=1)
+    best = 0
+    run = 0
+    prev = None
+    for day in sorted(days):
+        try:
+            x = dt.date.fromisoformat(day)
+        except ValueError:
+            continue
+        if prev is not None and (x - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = x
+    return {"cur": cur, "best": max(best, cur),
+            "last": max(days) if days else ""}
+
+
+def offline_streak_text(uid):
+    s = offline_streak(uid)
+    lines = ["🔥 <b>سلسلة المذاكرة برّه البوت</b>", ""]
+    if not s["cur"] and not s["best"]:
+        lines.append("لسه ما سجلتش مذاكرة برّه البوت.")
+        lines.append("")
+        lines.append("سجّل: <code>/offline 3 45</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك دلوقتي: <b>%d</b> يوم." % s["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم." % s["best"])
+    if s["last"]:
+        lines.append("آخر يوم سجلت فيه: <b>%s</b>." % s["last"])
+    lines.append("")
+    if s["cur"]:
+        lines.append("كمّل النهارده عشان السلسلة متكسرش: <code>/offline 3 30</code>")
+    else:
+        lines.append("السلسلة اتكسرت — ابدأ من جديد بجلسة صغيرة.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- بداية الأسبوع (دورة ١٦٤)
 def week_start_text(uid):
     """حصيلة آخر ٧ أيام + اقتراح أهداف الأسبوع الجديد."""
@@ -22287,6 +22389,25 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_classsleep(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(class_sleep_text(args[0] if args else 7),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_offlinestreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(offline_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
 
 
 async def cmd_weekstart(update: Update, context: ContextTypes.DEFAULT_TYPE):

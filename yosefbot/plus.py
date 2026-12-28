@@ -6302,6 +6302,8 @@ HELP_GROUPS = [
         ("/bookspeed", "سرعة قراءتك لكل كتاب"),
         ("/bookgap", "كتب وقفت فيها من كام يوم"),
         ("/bookgoal", "هدف الصفحات اليومي (مثال: /bookgoal 10)"),
+        ("/bookstreak", "سلسلة أيام القراءة"),
+        ("/mbfixed", "غلطات صلحتها آخر أسبوع"),
         ("/tnoteweek", "كلام المدرس آخر أسبوع"),
         ("/mbsheet", "ورقة غلطاتك المفتوحة كملف"),
         ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
@@ -8093,6 +8095,97 @@ def tnote_week_text(days=7, st=None):
     lines.append("")
     lines.append("جديد: <b>%d</b> ملاحظة في %d مادة." % (len(rows), len(by_subject)))
     lines.append("<i>الورقة للطباعة: /tnotesheet</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سلسلة القراءة (دورة ١٦٥)
+def book_streak(st=None):
+    """أيام ورا بعض حدّثت فيها صفحة في أي كتاب."""
+    st = st or load()
+    days = {str(r.get("d") or "") for r in (st.get("book_log") or []) if isinstance(r, dict)}
+    days = {d for d in days if d}
+    if not days:
+        return {"cur": 0, "best": 0, "last": ""}
+    base = now_local().date()
+    cur = 0
+    d = base
+    if d.isoformat() not in days:
+        d = base - dt.timedelta(days=1)
+    while d.isoformat() in days:
+        cur += 1
+        d = d - dt.timedelta(days=1)
+    best, run, prev = 0, 0, None
+    for day in sorted(days):
+        try:
+            x = dt.date.fromisoformat(day)
+        except ValueError:
+            continue
+        if prev is not None and (x - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = x
+    return {"cur": cur, "best": max(best, cur), "last": max(days)}
+
+
+def book_streak_text(st=None):
+    st = st or load()
+    s = book_streak(st)
+    lines = ["🔥 <b>سلسلة القراءة</b>", ""]
+    if not s["cur"] and not s["best"]:
+        lines.append("لسه ما حدّثتش صفحة في أي كتاب.")
+        lines.append("")
+        lines.append("ابدأ: <code>/book 1 5</code> — ٥ صفحات النهارده.")
+        return "\n".join(lines)
+    lines.append("سلسلتك دلوقتي: <b>%d</b> يوم." % s["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم." % s["best"])
+    lines.append("آخر يوم قرأت فيه: <b>%s</b>." % s["last"])
+    lines.append("")
+    if s["cur"]:
+        lines.append("كمّل النهارده: <code>/books</code> وحدّث صفحتك.")
+    else:
+        lines.append("السلسلة اتكسرت — ٣ صفحات النهارده تكفي للبداية.")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ غلطات صلحتها الأسبوع ده (دورة ١٦٥)
+def mb_fixed_rows(days=7, st=None):
+    st = st or load()
+    days = max(1, int(days))
+    start = (now_local().date() - dt.timedelta(days=days - 1)).isoformat()
+    out = []
+    for it in (st.get("mistake_bank") or []):
+        if not isinstance(it, dict):
+            continue
+        fixed = str(it.get("fixed") or "")[:10]
+        if not fixed or fixed < start:
+            continue
+        sec = section(str(it.get("sid") or "")) or {}
+        out.append({"what": str(it.get("what") or ""), "d": fixed,
+                    "n": sec.get("n") or str(it.get("sid") or "")})
+    out.sort(key=lambda r: r["d"], reverse=True)
+    return out
+
+
+def mb_fixed_text(days=7, st=None):
+    st = st or load()
+    days = max(1, min(120, int(days)))
+    rows = mb_fixed_rows(days, st)
+    lines = ["✅ <b>غلطات صلحتها — آخر %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش غلطات اتقفلت في الفترة دي.")
+        lines.append("")
+        lines.append("<i>اقفل غلطة: /mbdel رقم · أو /mbfixall</i>")
+        return "\n".join(lines)
+    for r in rows[:12]:
+        lines.append("• %s <i>(%s · %s)</i>" % (_clip(r["what"], 60), r["n"], r["d"]))
+    lines.append("")
+    lines.append("صلحت <b>%d</b> غلطة — كمّل." % len(rows))
+    open_n = len([i for i in (st.get("mistake_bank") or [])
+                  if isinstance(i, dict) and not i.get("fixed")])
+    if open_n:
+        lines.append("فاضل مفتوح: <b>%d</b> · /mb" % open_n)
     return "\n".join(lines)
 
 
@@ -13786,6 +13879,14 @@ def handle_command(text, sections=None):
     if cmd in ("/tnoteweek", "/كلام_المدرس_الأسبوع"):
         return (tnote_week_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
             {"text": "🗣 كل الملاحظات", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookstreak", "/سلسلة_القراءة"):
+        return (book_streak_text(st), {"inline_keyboard": [[
+            {"text": "📖 كتبي", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbfixed", "/غلطات_اتصلحت"):
+        return (mb_fixed_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
+            {"text": "📝 بنك الغلطات", "callback_data": "home"}],
             [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
