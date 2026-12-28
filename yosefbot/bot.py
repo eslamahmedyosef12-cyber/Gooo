@@ -895,6 +895,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C4 أسئلتك للمدرس — اطبعها وخدها معاك"},
                {"document": ("yosef-doubts.txt", payload)})
         return
+    if doc == "mbsheet":
+        try:
+            payload = plus.mb_sheet_txt()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الغلطات فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 بنك غلطاتك المفتوحة"},
+               {"document": ("yosef-mistakes.txt", payload)})
+        return
     if doc == "tnotesheet":
         try:
             payload = plus.tnotes_sheet_txt()

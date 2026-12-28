@@ -6299,6 +6299,8 @@ HELP_GROUPS = [
         ("/tnotesheet", "ورقة كلام المدرس كملف"),
         ("/doubtstats", "حصيلة أسئلتك للمدرس"),
         ("/bookspeed", "سرعة قراءتك لكل كتاب"),
+        ("/bookgap", "كتب وقفت فيها من كام يوم"),
+        ("/mbsheet", "ورقة غلطاتك المفتوحة كملف"),
         ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
         ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
         ("/bookhistory", "تاريخ صفحات كتاب (مثال: /bookhistory 1)"),
@@ -7923,6 +7925,80 @@ def doubt_stats_text(st=None):
         lines.append("")
         lines.append("كل أسئلتك اتقفلت 👌")
     return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ كتب وقفت فيها (دورة ١٦٣)
+def book_gap_rows(days=7, st=None):
+    """كتب لسه فاضلة ومحدّثتهاش من كام يوم."""
+    st = st or load()
+    days = max(1, int(days))
+    today_d = now_local().date()
+    out = []
+    for i, b in enumerate(book_rows(st), 1):
+        pages = int(b.get("pages") or 0)
+        page = int(b.get("page") or 0)
+        left = max(0, pages - page)
+        if not left:
+            continue
+        upd = str(b.get("upd") or b.get("d") or "")[:10]
+        try:
+            gap = (today_d - dt.date.fromisoformat(upd)).days
+        except (TypeError, ValueError):
+            gap = days
+        out.append({"i": i, "name": str(b.get("name") or ""),
+                    "sid": str(b.get("sid") or ""), "left": left, "gap": gap})
+    out.sort(key=lambda r: -r["gap"])
+    return [r for r in out if r["gap"] >= days]
+
+
+def book_gap_text(days=7, st=None):
+    st = st or load()
+    days = max(1, min(120, int(days)))
+    rows = book_gap_rows(days, st)
+    lines = ["⏸ <b>كتب وقفت فيها — أكتر من %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش كتب واقفة 👌")
+        lines.append("<i>كتبك: /books</i>")
+        return "\n".join(lines)
+    for r in rows:
+        sec = section(r["sid"]) or {}
+        lines.append("• <b>%s</b> — %s" % (_clip(r["name"], 35), sec.get("n") or r["sid"]))
+        lines.append("   فاضل %d صفحة · آخر تحديث من <b>%d</b> يوم" % (r["left"], r["gap"]))
+    lines.append("")
+    lines.append("عندك <b>%d</b> كتاب واقف — ابدأ بواحد بس: <code>/book %d 5</code>"
+                 % (len(rows), rows[0]["i"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ورقة بنك الغلطات (دورة ١٦٣)
+def mb_sheet_txt(st=None):
+    """ورقة غلطاتك المفتوحة مرتّبة بالمادة — للطباعة."""
+    st = load() if st is None else st
+    bank = [i for i in (st.get("mistake_bank") or [])
+            if isinstance(i, dict) and not i.get("fixed")]
+    out = ["بنك غلطاتي المفتوحة", "=" * 24, "التاريخ: %s" % today(),
+           "عدد الغلطات: %d" % len(bank), ""]
+    if not bank:
+        out.append("مفيش غلطات مفتوحة ✅")
+        return ("\n".join(out) + "\n").encode("utf-8")
+    by_subject = {}
+    for it in bank:
+        by_subject.setdefault(str(it.get("sid") or ""), []).append(it)
+    n = 0
+    for sid in sorted(by_subject):
+        sec = section(sid) or {}
+        out.append("")
+        out.append("— %s (%d) —" % (sec.get("n") or sid, len(by_subject[sid])))
+        for it in by_subject[sid]:
+            n += 1
+            out.append("  [ ] %d) %s" % (n, str(it.get("what") or "")))
+            why = str(it.get("why") or "").strip()
+            if why:
+                out.append("        السبب: %s" % why)
+            out.append("        تاريخها: %s" % str(it.get("d") or ""))
+    out.append("")
+    out.append("(بعد ما تصلحها: /mbdel رقم أو /mbfixall)")
+    return ("\n".join(out) + "\n").encode("utf-8")
 
 
 def help_text(st=None):
@@ -13595,6 +13671,14 @@ def handle_command(text, sections=None):
         return (doubt_stats_text(st), {"inline_keyboard": [[
             {"text": "❓ كل الأسئلة", "callback_data": "home"}],
             [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookgap", "/كتب_واقفة"):
+        return (book_gap_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
+            {"text": "📖 كتبي", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbsheet", "/ورقة_غلطاتي"):
+        return ("📄 ورقة غلطاتك المفتوحة جاهزة كملف.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "mbsheet")
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},

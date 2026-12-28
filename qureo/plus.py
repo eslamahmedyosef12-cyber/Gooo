@@ -3064,6 +3064,9 @@ def week_text(uid) -> str:
         f"🎯 هدفك الأسبوعي: {s['lessons']}/{week_goal(uid)} درس",
         f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
     ]
+    _cgl = card_goal_line(uid)
+    if _cgl:
+        lines.append(_cgl)
     _sl = sleep_trend(uid, 7)
     if _sl["logged"]:
         lines.append("😴 متوسط نومك: <b>%g</b> ساعة (%d ليلة مسجلة)"
@@ -14928,6 +14931,7 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("searchall", cmd_searchall),
         CommandHandler("cardgoal", cmd_cardgoal),
         CommandHandler("classcards", cmd_classcards),
         CommandHandler("duelrematch", cmd_duelrematch),
@@ -15470,6 +15474,7 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/searchall بحث في الدروس والملاحظات والأخطاء مرة واحدة\n"
         "/cardgoal هدف بطاقاتك اليومي (مثال: /cardgoal 10)\n"
         "/classcards (للمشرف) بطاقات الفصل المتأخرة\n"
         "/duelrematch أعِد تحدي بنفس الأسئلة (مثال: /duelrematch ABCDE)\n"
@@ -21843,6 +21848,75 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- بحث شامل (دورة ١٦٣)
+def search_all(uid, word):
+    """بحث واحد في الدروس والملاحظات والأخطاء والتمارين."""
+    uid = int(uid)
+    q = " ".join(str(word or "").split())
+    out = {"word": q, "lessons": [], "notes": [], "mistakes": [], "exercises": []}
+    if not q:
+        return out
+    try:
+        out["lessons"] = search_content(q)[:5]
+    except Exception:  # noqa: BLE001
+        out["lessons"] = []
+    try:
+        out["notes"] = find_notes(uid, q, limit=5)
+    except Exception:  # noqa: BLE001
+        out["notes"] = []
+    try:
+        out["mistakes"] = miss_find_rows(uid, q, limit=5)
+    except Exception:  # noqa: BLE001
+        out["mistakes"] = []
+    try:
+        out["exercises"] = ex_find_rows(uid, q, limit=5)
+    except Exception:  # noqa: BLE001
+        out["exercises"] = []
+    return out
+
+
+def search_all_text(uid, word):
+    r = search_all(uid, word)
+    q = r["word"]
+    lines = ["🔎 <b>بحث في كل حاجة</b>", ""]
+    if not q:
+        lines.append("اكتب كلمة: <code>/searchall while</code>")
+        return "\n".join(lines)
+    total = len(r["lessons"]) + len(r["notes"]) + len(r["mistakes"]) + len(r["exercises"])
+    if not total:
+        lines.append("مفيش نتايج لـ «%s» في حاجة." % esc(q))
+        lines.append("")
+        lines.append("جرّب كلمة أقصر: <code>/searchall array</code>")
+        return "\n".join(lines)
+    lines.append("لقيت <b>%d</b> نتيجة لـ «%s»:" % (total, esc(q)))
+    if r["lessons"]:
+        lines.append("")
+        lines.append("<b>📖 دروس (%d):</b>" % len(r["lessons"]))
+        for lv, ls, title in r["lessons"]:
+            lines.append("  • م%d درس %d — %s" % (lv, ls, esc(clip(title, 40))))
+    if r["notes"]:
+        lines.append("")
+        lines.append("<b>📝 ملاحظات (%d):</b>" % len(r["notes"]))
+        for n in r["notes"]:
+            lines.append("  • %s (%s) — %s" % (esc(str(n.get("ref") or "")),
+                                               str(n.get("kind") or ""),
+                                               esc(clip(str(n.get("text") or ""), 60))))
+    if r["mistakes"]:
+        lines.append("")
+        lines.append("<b>❌ أخطاء (%d):</b>" % len(r["mistakes"]))
+        for m in r["mistakes"]:
+            lines.append("  • م%d — %s" % (m["lv"], esc(clip(m["text"], 60))))
+    if r["exercises"]:
+        lines.append("")
+        lines.append("<b>💻 تمارين (%d):</b>" % len(r["exercises"]))
+        for e in r["exercises"]:
+            label = e.get("title") or e.get("text") or ""
+            lines.append("  • م%s — %s" % (e.get("lv"), esc(clip(str(label), 55))))
+    lines.append("")
+    lines.append("<i>بحث في الدروس لوحده: /search</i>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- هدف البطاقات اليومي (دورة ١٦٢)
 def cards_done_today(uid):
     """كام بطاقة راجعتها النهارده (جوه أو برّه البوت)."""
@@ -22133,6 +22207,14 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_searchall(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        search_all_text(update.effective_user.id, " ".join(args)), reply_markup=_home_kb())
 
 
 async def cmd_cardgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
