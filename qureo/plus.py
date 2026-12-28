@@ -14901,6 +14901,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("cardsoffline", cmd_cardsoffline),
+        CommandHandler("sleepmiss", cmd_sleepmiss),
         CommandHandler("reviewsheet", cmd_reviewsheet),
         CommandHandler("sleepbest", cmd_sleepbest),
         CommandHandler("sleepgoal", cmd_sleepgoal),
@@ -15431,6 +15433,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/cardsoffline راجعت كام بطاقة برّه البوت (مثال: /cardsoffline 5)\n"
+        "/sleepmiss الليالي اللي مسجلتش فيها نوم\n"
         "/reviewsheet نزّل ورقة بطاقاتك المستحقة للمراجعة\n"
         "/sleepbest نومك حسب يوم الأسبوع\n"
         "/sleepgoal هدف ساعات نومك (مثال: /sleepgoal 7.5)\n"
@@ -21667,6 +21671,55 @@ def review_sheet_file(uid, limit=30):
     return str(path), "review_sheet.txt"
 
 
+def cards_offline_done(uid, n, grade=1):
+    """راجعت كام بطاقة برّه البوت: قدّم موعدها من غير نقاط."""
+    uid = int(uid)
+    try:
+        n = int(str(n).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد البطاقات اللي راجعتها: <code>/cardsoffline 5</code>"
+    if n < 1 or n > 60:
+        return False, "العدد من ١ لـ ٦٠."
+    due = srs_due(uid)
+    if not due:
+        return False, "مفيش بطاقات مستحقة النهارده — تمام 👌"
+    picked = due[:n]
+    for row in picked:
+        lv, qi = int(row["level"]), int(row["qidx"])
+        ease = float(row["ease"] or 2.5)
+        interval = int(row["interval_days"] or 0)
+        reps = int(row["reps"] or 0)
+        interval = 1 if reps == 0 else max(1, int(round(interval * ease)))
+        interval = min(interval, 120)
+        _exec("UPDATE px_srs SET interval_days=?, reps=reps+1, due=?, last=? "
+              "WHERE user_id=? AND level=? AND qidx=?",
+              (interval, (today() + dt.timedelta(days=interval)).isoformat(),
+               today().isoformat(), uid, lv, qi))
+    note_event(uid, "srs_offline", str(len(picked)))
+    left = srs_count(uid)
+    msg = ("📚 اتقدّمت <b>%d</b> بطاقة من اللي راجعتها برّه البوت." % len(picked))
+    if left:
+        msg += "\nفاضل <b>%d</b> بطاقة مستحقة النهارده." % left
+    else:
+        msg += "\nخلصت كل البطاقات المستحقة النهارده ✅"
+    return True, msg
+
+
+async def cmd_cardsoffline(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب عدد البطاقات اللي راجعتها برّه البوت: "
+            "<code>/cardsoffline 5</code>\n"
+            "ونزّل الورقة الأول: <code>/reviewsheet</code>",
+            reply_markup=_home_kb())
+        return
+    ok, msg = cards_offline_done(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_reviewsheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21740,6 +21793,43 @@ def sleep_by_weekday_text(uid, weeks=4):
     else:
         lines.append("نومك ثابت على طول الأسبوع 👌")
     return "\n".join(lines)
+
+
+def sleep_missing(uid, days=7):
+    """الأيام اللي مسجلتش فيها نوم في آخر كام يوم."""
+    uid = int(uid)
+    days = max(1, min(60, int(days)))
+    rows = sleep_rows(uid, days)
+    base = today()
+    return [(base - dt.timedelta(days=days - 1 - i)).isoformat()
+            for i in range(days)
+            if (base - dt.timedelta(days=days - 1 - i)).isoformat() not in rows]
+
+
+def sleep_missing_text(uid, days=7):
+    days = max(1, min(60, int(days)))
+    missing = sleep_missing(uid, days)
+    lines = ["🕳 <b>ليالي مش مسجلة — آخر %d يوم</b>" % days, ""]
+    if not missing:
+        lines.append("مسجل كل الليالي 👌")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ليلة:" % len(missing))
+    for d in missing[:10]:
+        lines.append("  • %s" % d)
+    if len(missing) > 10:
+        lines.append("  و<b>%d</b> كمان." % (len(missing) - 10))
+    lines.append("")
+    lines.append("سجّل بسرعة: <code>/sleep 7.5</code>")
+    return "\n".join(lines)
+
+
+async def cmd_sleepmiss(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        sleep_missing_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
 
 
 async def cmd_sleepbest(update: Update, context: ContextTypes.DEFAULT_TYPE):

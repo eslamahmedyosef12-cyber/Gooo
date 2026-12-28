@@ -6288,6 +6288,8 @@ HELP_GROUPS = [
         ("/classnext", "حصتك الجاية وإيه اللي محتاجه"),
         ("/doubtsheet", "ورقة أسئلتك للمدرس كملف"),
         ("/classsheet", "ورقة جدول حصصك كملف"),
+        ("/booksheet", "ورقة كتبك الفاضلة كملف"),
+        ("/mbrepeat", "غلطات بتتكرر بنفس المعنى"),
         ("/classswap", "انقل حصة ليوم تاني (مثال: /classswap 1 الثلاثاء 3)"),
         ("/doubtstale", "أسئلة مستنية من زمان (مثال: /doubtstale 14)"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
@@ -7313,6 +7315,100 @@ def class_sheet_txt(st=None):
     out.append("")
     out.append("إجمالي: %d حصة في الأسبوع" % len(rows))
     return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------------------------ ورقة كتبك (دورة ١٥٧)
+def book_sheet_txt(st=None):
+    """ورقة كتبك بصفحاتها الفاضلة — للطباعة."""
+    st = load() if st is None else st
+    books = book_rows(st)
+    out = ["كتبي — الصفحات الفاضلة", "=" * 24, "التاريخ: %s" % today(), ""]
+    if not books:
+        out.append("مفيش كتب مسجلة.")
+        return ("\n".join(out) + "\n").encode("utf-8")
+    total = 0
+    for i, b in enumerate(books, 1):
+        pages = int(b.get("pages") or 0)
+        page = int(b.get("page") or 0)
+        _d, pace, left, eta = _book_pace(b)
+        total += left
+        sec = section(str(b.get("sid") or "")) or {}
+        out.append("%d) %s — %s" % (i, str(b.get("name") or ""), sec.get("n") or b.get("sid")))
+        out.append("   الصفحة %d من %d · فاضل %d" % (page, pages, left))
+        if pace > 0 and left:
+            out.append("   سرعتك %g صفحة/يوم · تخلص في %d يوم" % (round(pace, 1), eta))
+        out.append("")
+    out.append("إجمالي الفاضل: %d صفحة في %d كتاب." % (total, len(books)))
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------------------------ الغلطة المتكررة (دورة ١٥٧)
+def _norm_mistake(text):
+    """تطبيع نص الغلطة عشان نقارن."""
+    s = " ".join(str(text or "").split()).lower()
+    for ch in "،,.؟?!:;\"'()[]{}":
+        s = s.replace(ch, " ")
+    return " ".join(s.split())
+
+
+def mb_repeat_groups(threshold=0.82, st=None):
+    """مجموعات الغلطات اللي بتتكرر بنفس المعنى (نص متشابه)."""
+    import difflib
+
+    st = st or load()
+    bank = [i for i in (st.get("mistake_bank") or []) if isinstance(i, dict)]
+    items = []
+    for i, it in enumerate(bank):
+        norm = _norm_mistake(it.get("what"))
+        if len(norm) < 4:
+            continue
+        items.append({"i": i, "norm": norm, "sid": str(it.get("sid") or ""),
+                      "what": str(it.get("what") or ""), "d": str(it.get("d") or ""),
+                      "fixed": str(it.get("fixed") or "")})
+    used = set()
+    groups = []
+    for a in range(len(items)):
+        if a in used:
+            continue
+        group = [a]
+        for b in range(a + 1, len(items)):
+            if b in used:
+                continue
+            ratio = difflib.SequenceMatcher(None, items[a]["norm"], items[b]["norm"]).ratio()
+            if ratio >= float(threshold):
+                group.append(b)
+        if len(group) > 1:
+            used.update(group)
+            groups.append([items[x] for x in group])
+    groups.sort(key=lambda g: (-len(g), g[0]["d"]))
+    return groups
+
+
+def mb_repeat_text(threshold=0.82, st=None):
+    st = st or load()
+    groups = mb_repeat_groups(threshold, st)
+    lines = ["🔁 <b>غلطات بتتكرر عندك</b>", ""]
+    if not groups:
+        lines.append("مفيش غلطات متشابهة متكررة 👌")
+        lines.append("<i>بنك غلطاتك: /mb</i>")
+        return "\n".join(lines)
+    open_n = 0
+    for gi, g in enumerate(groups, 1):
+        sec = section(g[0]["sid"]) or {}
+        opened = [x for x in g if not x["fixed"]]
+        if opened:
+            open_n += 1
+        lines.append("<b>%d.</b> %s — %d مرة %s" % (
+            gi, sec.get("n") or g[0]["sid"], len(g),
+            "(لسه مفتوحة)" if opened else "(اتقفلت)"))
+        for x in g[:3]:
+            lines.append("   • %s" % _clip(x["what"], 60))
+        if len(g) > 3:
+            lines.append("   و<b>%d</b> كمان." % (len(g) - 3))
+    lines.append("")
+    lines.append("عندك <b>%d</b> غلطة بتتكرر — دي أول حاجة تصلحها." % len(groups))
+    lines.append("<i>اقفلها: /mbfixall أو /mbdel رقم</i>")
+    return "\n".join(lines)
 
 
 def help_text(st=None):
@@ -12918,6 +13014,14 @@ def handle_command(text, sections=None):
         return ("📄 جدول حصصك جاهز كملف — اطبعه وعلّقه.",
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
                 "classsheet")
+    if cmd in ("/booksheet", "/ورقة_كتبي"):
+        return ("📄 ورقة كتبك جاهزة كملف — اطبعها وعلّم على صفحاتك.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "booksheet")
+    if cmd in ("/mbrepeat", "/غلطات_متكررة"):
+        return (mb_repeat_text(st=st), {"inline_keyboard": [[
+            {"text": "📝 بنك الغلطات", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
