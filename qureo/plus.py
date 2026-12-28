@@ -3058,6 +3058,10 @@ def week_text(uid) -> str:
         f"🎯 هدفك الأسبوعي: {s['lessons']}/{week_goal(uid)} درس",
         f"🏅 رتبتك: {rank}" + (f" — فاضل {nxt - db.xp_of(uid)} XP للرتبة اللي بعدها" if nxt else ""),
     ]
+    _off = offline_stats(uid, 7)
+    if _off["total"]:
+        lines.append("📚 برّه البوت: <b>%s</b> في <b>%d</b> جلسة" % (
+            _mins_hm(_off["total"]), _off["count"]))
     _pend = pending_assignments(uid)
     _total_a = len(list_assignments())
     if _total_a:
@@ -14879,6 +14883,8 @@ def command_handlers():
         CommandHandler("mistakenotes", cmd_mistakenotes),
         CommandHandler("offline", cmd_offline),
         CommandHandler("offlinestats", cmd_offlinestats),
+        CommandHandler("offlinegoal", cmd_offlinegoal),
+        CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("srslapses", cmd_srslapses),
         CommandHandler("savestreak", cmd_savestreak),
@@ -15397,6 +15403,8 @@ def help_lines() -> str:
         "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"
         "/offline سجّل مذاكرة برّه البوت (مثال: /offline 3 45)\n"
         "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
+        "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
+        "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
     )
 
 
@@ -21061,6 +21069,55 @@ def offline_stats(uid, days=7):
             "by_level": by_level, "by_day": by_day}
 
 
+def offline_goal(uid):
+    """هدف دقايق المذاكرة برّه البوت في الأسبوع."""
+    raw = meta_get("offline_goal_%d" % int(uid), "0")
+    try:
+        return max(0, int(str(raw).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_offline_goal(uid, minutes):
+    """يحدد هدف أسبوعي بالدقايق (٠ يلغي الهدف)."""
+    try:
+        minutes = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: <code>/offlinegoal 300</code>"
+    if minutes < 0 or minutes > 5000:
+        return False, "الهدف من ٠ لـ ٥٠٠٠ دقيقة."
+    meta_set("offline_goal_%d" % int(uid), str(minutes))
+    if not minutes:
+        return True, "اتلغى هدف المذاكرة برّه البوت."
+    return True, "🎯 هدفك بقى <b>%s</b> في الأسبوع برّه البوت." % _mins_hm(minutes)
+
+
+def offline_del_last(uid):
+    """يمسح آخر تسجيل مذاكرة برّه البوت (لو اتسجل بالغلط)."""
+    uid = int(uid)
+    row = _one("SELECT id, level, minutes, day FROM px_offline WHERE user_id=? "
+               "ORDER BY id DESC LIMIT 1", (uid,))
+    if not row:
+        return False, "مفيش تسجيلات تمسحها."
+    _exec("DELETE FROM px_offline WHERE id=?", (int(row["id"]),))
+    return True, ("🗑 اتشال آخر تسجيل: <b>%d</b> دقيقة على المستوى %d (%s)."
+                  % (int(row["minutes"] or 0), int(row["level"] or 0), str(row["day"])))
+
+
+def offline_goal_line(uid, days=7):
+    """سطر تقدم الهدف الأسبوعي، أو فاضي لو مفيش هدف."""
+    goal = offline_goal(uid)
+    if not goal:
+        return ""
+    done = offline_stats(uid, days)["total"]
+    pct = int(round(100.0 * done / max(1, goal)))
+    filled = min(10, int(round(pct / 10.0)))
+    bar = "█" * filled + "░" * (10 - filled)
+    if done >= goal:
+        return "🎯 هدف الأسبوع: %s — <b>%d%%</b> ✅" % (bar, pct)
+    return "🎯 هدف الأسبوع: %s <b>%d%%</b> (%d من %d دقيقة)" % (bar, pct, done, goal)
+
+
 def _mins_hm(m):
     """٩٠ → «ساعة و٣٠ دقيقة»."""
     m = int(m)
@@ -21101,6 +21158,10 @@ def offline_stats_text(uid, days=7):
     if busy < s["days"]:
         lines.append("أيام مفيهاش مذاكرة برّه: <b>%d</b> من %d."
                      % (s["days"] - busy, s["days"]))
+    gl = offline_goal_line(uid)
+    if gl:
+        lines.append("")
+        lines.append(gl)
     lines.append("")
     lines.append("<i>سجّل يوميًا عشان تشوف وقتك الحقيقي: <code>/offline 3 45</code></i>")
     return "\n".join(lines)
@@ -21117,6 +21178,32 @@ async def cmd_offline(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ok, msg = offline_add(uid, args[0], args[1], " ".join(args[2:]))
     if ok:
         msg += "\n\n" + offline_stats_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_offlinegoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        gl = offline_goal_line(uid)
+        msg = gl or ("مفيش هدف لسه. حدده: <code>/offlinegoal 300</code> "
+                     "(٥ ساعات في الأسبوع برّه البوت)")
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    ok, msg = set_offline_goal(uid, args[0])
+    if ok:
+        gl = offline_goal_line(uid)
+        if gl:
+            msg += "\n\n" + gl
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_offlinedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    ok, msg = offline_del_last(update.effective_user.id)
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 

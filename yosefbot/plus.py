@@ -73,6 +73,8 @@ DEFAULT = {
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
     "books": [],                # [{"sid","name","pages","page","d","upd"}] كتبك
+    "timetable": [],            # [{"d": 0-6, "p": الحصة, "sid": المادة}] جدول الحصص
+    "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
 }
 
 
@@ -6270,6 +6272,12 @@ HELP_GROUPS = [
         ("/books", "كل كتبك وتقدمك فيها"),
         ("/bookdel", "امسح كتاب من القائمة"),
         ("/journaltrend", "تأملاتك وحصيلتك أسبوع بأسبوع"),
+        ("/class", "حصص النهارده (و add تضيف حصة)"),
+        ("/classes", "جدول حصصك كامل"),
+        ("/classdel", "امسح حصة من الجدول"),
+        ("/doubt", "سجّل سؤال للمدرس (و /doubts تشوفهم)"),
+        ("/doubts", "أسئلتك المفتوحة للمدرس"),
+        ("/doubtdone", "قفل سؤال سألته"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -6510,6 +6518,217 @@ def journal_trend_text(weeks=6, st=None):
         lines.append("أسابيع من غير تأمل: <b>%d</b> من آخر ٤." % len(missing))
     lines.append("")
     lines.append("<i>التأمل بيوريك اللي بيتحسن وانت مش واخد بالك: /reflect</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ جدول الحصص (دورة ١٥٠)
+DAY_KEYS = {"sat": 5, "sun": 6, "mon": 0, "tue": 1, "wed": 2, "thu": 3, "fri": 4,
+            "السبت": 5, "الأحد": 6, "الاحد": 6, "الاثنين": 0, "الاتنين": 0,
+            "الثلاثاء": 1, "الأربعاء": 2, "الاربعاء": 2, "الخميس": 3, "الجمعة": 4}
+DAY_AR = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء", 3: "الخميس", 4: "الجمعة",
+          5: "السبت", 6: "الأحد"}
+WEEK_ORDER = [5, 6, 0, 1, 2, 3, 4]  # الأسبوع عندنا يبدأ بالسبت
+
+
+def day_of_key(word):
+    """يحوّل اسم اليوم (عربي أو إنجليزي) لرقم، أو None."""
+    w = str(word or "").strip().lower()
+    return DAY_KEYS.get(w)
+
+
+def class_rows(st=None):
+    st = st or load()
+    rows = [r for r in (st.get("timetable") or []) if isinstance(r, dict)]
+    return sorted(rows, key=lambda r: (WEEK_ORDER.index(int(r.get("d") or 0))
+                                       if int(r.get("d") or 0) in WEEK_ORDER else 9,
+                                       int(r.get("p") or 0)))
+
+
+def class_add(day_word, period, sid, st=None):
+    """يضيف حصة للجدول: /class add الأحد 2 fiqh."""
+    st = load() if st is None else st
+    d = day_of_key(day_word)
+    if d is None:
+        return False, ("اكتب اليوم: السبت، الأحد، الاثنين، الثلاثاء، الأربعاء، الخميس، الجمعة.\n"
+                       "مثال: <code>/class add الأحد 2 fiqh</code>")
+    try:
+        p = int(str(period).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الحصة: <code>/class add الأحد 2 fiqh</code>"
+    if p < 1 or p > 12:
+        return False, "رقم الحصة من ١ لـ ١٢."
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    rows = st.setdefault("timetable", [])
+    for r in rows:
+        if isinstance(r, dict) and int(r.get("d") or 0) == d and int(r.get("p") or 0) == p:
+            r["sid"] = sid
+            save(st)
+            return True, "🔄 اتغيّرت حصة %s رقم %d لـ %s." % (
+                DAY_AR[d], p, sec.get("n") or sid)
+    rows.append({"d": d, "p": p, "sid": sid})
+    save(st)
+    return True, "📅 اتضافت حصة %s — الحصة %d: %s." % (DAY_AR[d], p, sec.get("n") or sid)
+
+
+def class_del(index, st=None):
+    """يمسح حصة بالرقم اللي في /classes."""
+    st = load() if st is None else st
+    rows = class_rows(st)
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الحصة من <code>/classes</code>: <code>/classdel 1</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش حصة رقم %d — شوف الجدول: /classes" % want
+    target = rows[want - 1]
+    allrows = st.get("timetable") or []
+    for pos, r in enumerate(allrows):
+        if isinstance(r, dict) and r is target:
+            allrows.pop(pos)
+            break
+    else:
+        for pos, r in enumerate(allrows):
+            if (isinstance(r, dict) and int(r.get("d") or 0) == int(target.get("d") or 0)
+                    and int(r.get("p") or 0) == int(target.get("p") or 0)):
+                allrows.pop(pos)
+                break
+    st["timetable"] = allrows
+    save(st)
+    sec = section(str(target.get("sid") or "")) or {}
+    return True, "🗑 اتشالت حصة %s رقم %d (%s)." % (
+        DAY_AR.get(int(target.get("d") or 0), ""), int(target.get("p") or 0),
+        sec.get("n") or target.get("sid") or "")
+
+
+def _left_files(sid, st):
+    """عدد الملفات اللي لسه ما خلصتش في مادة."""
+    st = st or {}
+    items = st.get("items") or {}
+    n = 0
+    for k, v in items.items():
+        if not str(k).startswith(str(sid) + "::"):
+            continue
+        if not (isinstance(v, dict) and v.get("done")):
+            n += 1
+    return n
+
+
+def today_classes_text(st=None):
+    st = st or load()
+    wd = now_local().date().weekday()
+    rows = [r for r in class_rows(st) if int(r.get("d") or 0) == wd]
+    lines = ["📅 <b>حصص النهارده — %s</b>" % DAY_AR[wd], ""]
+    if not rows:
+        lines.append("مفيش حصص مسجلة النهارده.")
+        lines.append("")
+        lines.append("ضيف: <code>/class add %s 1 fiqh</code>" % DAY_AR[wd])
+        return "\n".join(lines)
+    for r in rows:
+        sec = section(str(r.get("sid") or "")) or {}
+        left = _left_files(str(r.get("sid") or ""), st)
+        tail = (" · فاضل %d ملف" % left) if left else " · جاهز ✅"
+        lines.append("• الحصة %d — <b>%s</b>%s" % (int(r.get("p") or 0),
+                                                   sec.get("n") or r.get("sid"), tail))
+    lines.append("")
+    lines.append("<i>الجدول كامل: /classes</i>")
+    return "\n".join(lines)
+
+
+def classes_text(st=None):
+    st = st or load()
+    rows = class_rows(st)
+    lines = ["🗓 <b>جدول حصصك</b>", ""]
+    if not rows:
+        lines.append("مفيش حصص مسجلة.")
+        lines.append("")
+        lines.append("ضيف: <code>/class add الأحد 1 fiqh</code>")
+        return "\n".join(lines)
+    wd = now_local().date().weekday()
+    for d in WEEK_ORDER:
+        day_rows = [r for r in rows if int(r.get("d") or 0) == d]
+        if not day_rows:
+            continue
+        head = "<b>%s</b>%s" % (DAY_AR[d], " ← النهارده" if d == wd else "")
+        lines.append(head)
+        for r in day_rows:
+            sec = section(str(r.get("sid") or "")) or {}
+            lines.append("   %d. %s" % (int(r.get("p") or 0), sec.get("n") or r.get("sid")))
+    lines.append("")
+    lines.append("إجمالي: <b>%d</b> حصة في الأسبوع." % len(rows))
+    lines.append("<i>امسح حصة برقمها في /classes: /classdel 2</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسئلة المدرس (دورة ١٥٠)
+def doubt_rows(st=None, sid=None):
+    st = st or load()
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict)]
+    if sid:
+        rows = [r for r in rows if str(r.get("sid") or "") == str(sid)]
+    return rows
+
+
+def doubt_add(sid, text, st=None):
+    """يسجل سؤال هتسأله للمدرس في مادة."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    body = " ".join(str(text or "").split())[:200]
+    if len(body) < 3:
+        return False, "اكتب سؤالك: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>"
+    rows = st.setdefault("doubts", [])
+    rows.append({"d": today(), "sid": sid, "q": body, "done": ""})
+    save(st)
+    left = len([r for r in rows if isinstance(r, dict) and not r.get("done")])
+    return True, "❓ اتسجل سؤالك في %s (عندك %d سؤال مفتوح)." % (
+        sec.get("n") or sid, left)
+
+
+def doubt_done(index, st=None):
+    """يعلّم سؤال إنك سألته وخلصت منه."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict) and not r.get("done")]
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم السؤال من <code>/doubts</code>: <code>/doubtdone 1</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش سؤال مفتوح رقم %d — شوف القائمة: /doubts" % want
+    target = rows[want - 1]
+    for r in st.get("doubts") or []:
+        if r is target:
+            r["done"] = today()
+            break
+    save(st)
+    return True, "✅ اتقفل السؤال: «%s»" % _clip(str(target.get("q") or ""), 50)
+
+
+def doubts_text(sid=None, st=None):
+    st = st or load()
+    rows = [r for r in doubt_rows(st, sid) if not r.get("done")]
+    head = "❓ <b>أسئلتك للمدرس</b>"
+    if sid:
+        sec = section(str(sid)) or {}
+        head += " — %s" % (sec.get("n") or sid)
+    lines = [head, ""]
+    if not rows:
+        lines.append("مفيش أسئلة مفتوحة.")
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        sec = section(str(r.get("sid") or "")) or {}
+        lines.append("<b>%d.</b> %s <i>(%s · %s)</i>" % (
+            i, _clip(str(r.get("q") or ""), 70), sec.get("n") or r.get("sid"),
+            str(r.get("d") or "")))
+    lines.append("")
+    lines.append("عندك <b>%d</b> سؤال مستني تسأله." % len(rows))
+    lines.append("<i>بعد ما تسأل: /doubtdone 1</i>")
     return "\n".join(lines)
 
 
@@ -12019,6 +12238,48 @@ def handle_command(text, sections=None):
     if cmd in ("/journaltrend", "/تأملاتي"):
         return (journal_trend_text(st=st), {"inline_keyboard": [[
             {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classes", "/جدولي"):
+        return (classes_text(st), {"inline_keyboard": [[
+            {"text": "📅 حصص النهارده", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/class", "/حصة"):
+        if not args:
+            return (today_classes_text(st), {"inline_keyboard": [[
+                {"text": "🗓 الجدول", "callback_data": "home"}],
+                [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        if args[0].strip() in ("add", "ضيف", "أضف"):
+            if len(args) < 4:
+                return ("اكتب: <code>/class add الأحد 2 fiqh</code>",
+                        {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+            ok, msg = class_add(args[1], args[2], args[3], st=st)
+            return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return ("عرض حصص النهارده: /class · الجدول: /classes · إضافة: "
+                "<code>/class add الأحد 2 fiqh</code>",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classdel", "/امسح_حصة"):
+        if not args:
+            return ("اكتب رقم الحصة: <code>/classdel 1</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = class_del(args[0], st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubt", "/سؤال"):
+        if not args:
+            return (doubts_text(st=st), {"inline_keyboard": [[
+                {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        if len(args) < 2:
+            return ("اكتب: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = doubt_add(args[0], " ".join(args[1:]), st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubts", "/أسئلتي"):
+        return (doubts_text(st=st), {"inline_keyboard": [[
+            {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtdone", "/سألت"):
+        if not args:
+            return ("اكتب رقم السؤال: <code>/doubtdone 1</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = doubt_done(args[0], st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
