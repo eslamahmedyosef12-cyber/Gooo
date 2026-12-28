@@ -14885,6 +14885,8 @@ def command_handlers():
         CommandHandler("offlinestats", cmd_offlinestats),
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
+        CommandHandler("timebalance", cmd_timebalance),
+        CommandHandler("offlinesheet", cmd_offlinesheet),
         CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("srslapses", cmd_srslapses),
         CommandHandler("savestreak", cmd_savestreak),
@@ -15405,6 +15407,8 @@ def help_lines() -> str:
         "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
+        "/timebalance ميزان وقتك جوه البوت وبرّه (مثال: /timebalance 30)\n"
+        "/offlinesheet نزّل سجل مذاكرتك برّه البوت كملف\n"
     )
 
 
@@ -21179,6 +21183,111 @@ async def cmd_offline(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if ok:
         msg += "\n\n" + offline_stats_text(uid)
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def time_balance(uid, days=7):
+    """وقتك جوه البوت (جلسات التركيز) مقابل برّه البوت (الكتاب/الورق)."""
+    uid = int(uid)
+    try:
+        days = int(str(days).strip())
+    except (TypeError, ValueError):
+        days = 7
+    days = max(1, min(90, days))
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    row = _one("SELECT COALESCE(SUM(minutes),0) m, COUNT(*) c FROM px_focus "
+               "WHERE user_id=? AND state='done' AND substr(started,1,10)>=?",
+               (uid, start)) or {}
+    off = offline_stats(uid, days)
+    return {"days": days, "inside": int(row.get("m") or 0),
+            "inside_n": int(row.get("c") or 0),
+            "outside": off["total"], "outside_n": off["count"]}
+
+
+def time_balance_text(uid, days=7):
+    b = time_balance(uid, days)
+    total = b["inside"] + b["outside"]
+    lines = ["⚖️ <b>ميزان وقتك — آخر %d يوم</b>" % b["days"], ""]
+    if not total:
+        lines.append("مسجلتش وقت مذاكرة في الفترة دي — لا جوه ولا برّه.")
+        lines.append("")
+        lines.append("جوه: <code>/focus</code> · برّه: <code>/offline 3 45</code>")
+        return "\n".join(lines)
+    pin = int(round(100.0 * b["inside"] / total))
+    pout = 100 - pin
+    filled = min(10, int(round(pin / 10.0)))
+    lines.append("جوه البوت: <b>%s</b> (%d جلسة)" % (_mins_hm(b["inside"]), b["inside_n"]))
+    lines.append("برّه البوت: <b>%s</b> (%d جلسة)" % (_mins_hm(b["outside"]), b["outside_n"]))
+    lines.append("")
+    lines.append("%s %d%% جوه · %d%% برّه" % ("█" * filled + "░" * (10 - filled), pin, pout))
+    lines.append("")
+    if b["outside"] >= b["inside"] * 2 and b["outside"]:
+        lines.append("📚 أكتر وقتك برّه البوت — تمام، بس سجّل جلسة تركيز جوه كمان "
+                     "عشان تاخد نقاط وبطاقات مراجعة.")
+    elif b["inside"] >= b["outside"] * 2 and b["inside"]:
+        lines.append("📱 أكتر وقتك جوه البوت — جرّب مذاكرة من الكتاب وسجّلها "
+                     "<code>/offline 3 45</code> عشان الميزان يبقى حقيقي.")
+    else:
+        lines.append("👌 ميزانك متوازن — نص وقتك جوه ونصه برّه.")
+    return "\n".join(lines)
+
+
+def offline_sheet_file(uid, days=30):
+    """ملف نصي بسجل المذاكرة برّه البوت."""
+    uid = int(uid)
+    try:
+        days = int(str(days).strip())
+    except (TypeError, ValueError):
+        days = 30
+    days = max(1, min(365, days))
+    rows = offline_rows(uid, days)
+    if not rows:
+        return None, "مفيش تسجيلات مذاكرة برّه البوت في آخر %d يوم." % days
+    s = offline_stats(uid, days)
+    lines = ["سجل المذاكرة برّه البوت — آخر %d يوم" % days, "=" * 30,
+             "الإجمالي: %d دقيقة في %d جلسة" % (s["total"], s["count"]), ""]
+    for r in rows:
+        src = str(r["src"] or "").strip()
+        lines.append("%s · مستوى %d · %d دقيقة%s" % (
+            str(r["day"]), int(r["level"] or 0), int(r["minutes"] or 0),
+            (" · " + src) if src else ""))
+    lines.append("")
+    for lv, m in sorted(s["by_level"].items(), key=lambda kv: -kv[1]):
+        lines.append("المستوى %d: %d دقيقة" % (lv, m))
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("offline_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "offline_log.txt"
+
+
+async def cmd_timebalance(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        time_balance_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
+async def cmd_offlinesheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    path, info = offline_sheet_file(update.effective_user.id, args[0] if args else 30)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📄 سجل مذاكرتك برّه البوت.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي — جرّب تاني.",
+                                    reply_markup=_home_kb())
 
 
 async def cmd_offlinegoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
