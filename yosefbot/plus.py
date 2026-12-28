@@ -6295,6 +6295,8 @@ HELP_GROUPS = [
         ("/tnote", "سجّل اللي المدرس قاله (مثال: /tnote fiqh ركز على السهو)"),
         ("/tnotes", "ملاحظات المدرس لكل مادة"),
         ("/tnotedel", "امسح ملاحظة مدرس (مثال: /tnotedel 1)"),
+        ("/tnotefind", "دوّر في كلام المدرس (مثال: /tnotefind سهو)"),
+        ("/bookspeed", "سرعة قراءتك لكل كتاب"),
         ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
         ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
         ("/bookhistory", "تاريخ صفحات كتاب (مثال: /bookhistory 1)"),
@@ -7739,6 +7741,94 @@ def tnote_del(index, st=None):
     st["teacher_notes"] = allrows
     save(st)
     return True, "🗑 اتشالت: «%s»" % _clip(str(target.get("t") or ""), 50)
+
+
+# ------------------------------------------------------------------ سرعة كتبك (دورة ١٦١)
+def book_speed_rows(st=None):
+    """لكل كتاب: كام صفحة في يوم المذاكرة، وإمتى خلص."""
+    st = st or load()
+    out = []
+    for i, b in enumerate(book_rows(st), 1):
+        name = str(b.get("name") or "")
+        log = [r for r in (st.get("book_log") or [])
+               if isinstance(r, dict) and str(r.get("name") or "") == name]
+        pages = int(b.get("pages") or 0)
+        page = int(b.get("page") or 0)
+        days = len({str(r.get("d") or "") for r in log})
+        first = int(log[0].get("page") or 0) if log else 0
+        moved = max(0, page - first)
+        speed = round(moved / float(max(1, days)), 1) if days else 0.0
+        left = max(0, pages - page)
+        eta = int(-(-left // speed)) if speed > 0 else 0
+        out.append({"i": i, "name": name, "page": page, "pages": pages,
+                    "days": days, "speed": speed, "left": left, "eta": eta,
+                    "sid": str(b.get("sid") or "")})
+    return out
+
+
+def book_speed_text(st=None):
+    st = st or load()
+    rows = book_speed_rows(st)
+    lines = ["⚡ <b>سرعة كتبك</b>", ""]
+    if not rows:
+        lines.append("مفيش كتب مسجلة.")
+        lines.append("")
+        lines.append("ضيف كتاب: <code>/book add fiqh الفقه الميسر 120</code>")
+        return "\n".join(lines)
+    for r in rows:
+        sec = section(r["sid"]) or {}
+        lines.append("<b>%d. %s</b> — %s" % (r["i"], _clip(r["name"], 35),
+                                             sec.get("n") or r["sid"]))
+        if not r["days"]:
+            lines.append("   لسه ما حدّثتش صفحتك — /book %d 10" % r["i"])
+            continue
+        lines.append("   %g صفحة/يوم في %d يوم · فاضل %d" % (r["speed"], r["days"], r["left"]))
+        if r["left"] and r["eta"]:
+            lines.append("   تخلص في <b>%d</b> يوم بالسرعة دي." % r["eta"])
+    done = [r for r in rows if not r["left"]]
+    if done:
+        lines.append("")
+        lines.append("🎉 خلّصت: %s" % "، ".join(_clip(r["name"], 25) for r in done))
+    slow = [r for r in rows if r["days"] and r["left"] and r["speed"] < 2]
+    if slow:
+        lines.append("")
+        lines.append("⚠️ بطيء في: %s — جرّب تقرا ٣ صفحات في اليوم."
+                     % "، ".join(_clip(r["name"], 25) for r in slow[:3]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بحث في كلام المدرس (دورة ١٦١)
+def tnote_find(query, st=None, limit=10):
+    st = st or load()
+    q = " ".join(str(query or "").split()).lower()
+    if len(q) < 2:
+        return [], "اكتب كلمة تدوّر عليها: <code>/tnotefind سهو</code>"
+    out = []
+    for r in tnote_rows(None, st, 1000):
+        body = str(r.get("t") or "")
+        sec = section(str(r.get("sid") or "")) or {}
+        name = sec.get("n") or str(r.get("sid") or "")
+        if q in body.lower() or q in name.lower():
+            out.append({"t": body, "n": name, "d": str(r.get("d") or "")})
+    return out[:int(limit)], ""
+
+
+def tnote_find_text(query, st=None):
+    rows, err = tnote_find(query, st)
+    if err:
+        return err
+    lines = ["🔍 <b>كلام المدرس فيه «%s»</b>" % _clip(str(query).strip(), 30), ""]
+    if not rows:
+        lines.append("مفيش ملاحظة فيها الكلمة دي.")
+        lines.append("")
+        lines.append("<i>كل الملاحظات: /tnotes</i>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("<b>%d.</b> %s" % (i, _clip(r["t"], 80)))
+        lines.append("   %s · %s" % (r["n"], r["d"]))
+    lines.append("")
+    lines.append("لقيت <b>%d</b> ملاحظة." % len(rows))
+    return "\n".join(lines)
 
 
 def help_text(st=None):
@@ -13393,6 +13483,16 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         ok, msg = tnote_del(args[0], st=st)
         return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookspeed", "/سرعة_كتبي"):
+        return (book_speed_text(st), {"inline_keyboard": [[
+            {"text": "📖 كتبي", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnotefind", "/دوّر_في_كلام_المدرس"):
+        if not args:
+            return ("اكتب كلمة تدوّر عليها: <code>/tnotefind سهو</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return (tnote_find_text(" ".join(args), st=st),
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},

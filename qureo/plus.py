@@ -8243,6 +8243,30 @@ def duel_create(uid):
     return text, kb
 
 
+def duel_rematch(uid, code):
+    """يعيد نفس التحدي (نفس الأسئلة) بكود جديد."""
+    uid = int(uid)
+    row = _one("SELECT * FROM px_duel WHERE code=?", (str(code or "").strip().upper(),))
+    if not row:
+        return False, "مفيش تحدي بالكود ده."
+    if int(row["host"]) != uid and int(row["guest"] or 0) != uid:
+        return False, "التحدي ده مش بتاعك."
+    if str(row["state"]) != "done":
+        return False, "التحدي ده لسه ما خلصش — اخلصوه الأول."
+    if duel_active(uid):
+        return False, "عندك تحدي شغال دلوقتي — اخلصه الأول."
+    new_code = _duel_code()
+    if not new_code:
+        return False, "مش قادر أعمل كود دلوقتي — جرّب تاني."
+    _exec("INSERT INTO px_duel(code,host,picked) VALUES(?,?,?)",
+          (new_code, uid, row["picked"]))
+    note_event(uid, "duel_rematch", new_code)
+    return True, ("🔁 <b>إعادة تحدي</b>\n\n"
+                  "الكود الجديد: <code>%s</code>\n"
+                  "نفس الأسئلة بالظبط — ابعت الكود لصاحبك: <code>/duel %s</code>"
+                  % (new_code, new_code))
+
+
 def duel_join(uid, code):
     uid = int(uid)
     code = (code or "").strip().upper()
@@ -14904,6 +14928,7 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("duelrematch", cmd_duelrematch),
         CommandHandler("reflect", cmd_reflect),
         CommandHandler("reflections", cmd_reflections),
         CommandHandler("reflectstreak", cmd_reflectstreak),
@@ -15443,6 +15468,7 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/duelrematch أعِد تحدي بنفس الأسئلة (مثال: /duelrematch ABCDE)\n"
         "/reflect تأملك الأسبوعي (و /reflections تشوف اللي فات)\n"
         "/reflectstreak سلسلة أسابيع تأملك\n"
         "/parentmonth تقرير أهلك عن آخر ٣٠ يوم\n"
@@ -16529,6 +16555,22 @@ def all_goals(uid):
     if st["goal"]:
         out.append({"k": "fix", "name": "أخطاء تصلحها الأسبوع ده",
                     "done": st["done"], "goal": st["goal"]})
+    try:
+        og = int(offline_goal(uid) or 0)
+        if og:
+            out.append({"k": "offline", "name": "مذاكرة برّه البوت (دقايق)",
+                        "done": offline_stats(uid, 7)["total"], "goal": og})
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        sg2 = float(sleep_goal(uid) or 0)
+        sl = sleep_trend(uid, 7)
+        if sg2 and sl["logged"]:
+            out.append({"k": "sleep", "name": "نومك بالليالي (ساعة)",
+                        "done": int(round(sl["avg"] * 10)),
+                        "goal": int(round(sg2 * 10))})
+    except Exception:  # noqa: BLE001
+        pass
     try:
         sg = int(get_streak_goal(uid) or 0)
     except Exception:  # noqa: BLE001
@@ -21970,6 +22012,18 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_duelrematch(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب كود التحدي: <code>/duelrematch ABCDE</code>", reply_markup=_home_kb())
+        return
+    ok, msg = duel_rematch(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
 async def cmd_reflect(update: Update, context: ContextTypes.DEFAULT_TYPE):
