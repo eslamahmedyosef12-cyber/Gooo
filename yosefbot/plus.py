@@ -6263,6 +6263,7 @@ HELP_GROUPS = [
         ("/sessionbreak", "الراحة بين جلساتك"),
         ("/notesfile", "ملاحظات مادة كملف"),
         ("/subjectnotes", "كل ملاحظات مادة في رسالة"),
+        ("/examsweek", "امتحانات الأسبوع الجاي وحالتها"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11797,6 +11798,10 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
+        return (exams_week_text(st), {"inline_keyboard": [[
+            {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
+            {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/subjectnotes", "/ملاحظات_مادة"):
         if not args:
             return ("اكتب المادة: <code>/subjectnotes fiqh</code>", None, None)
@@ -17074,4 +17079,50 @@ def subject_notes_text(sid, st=None):
                      % (len(rows) - 8, sid))
     lines.append("")
     lines.append("راجعهم: <code>/notesreview</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- امتحانات الأسبوع الجاي (دورة ١٤٧)
+def exams_week(days=7, st=None):
+    """امتحانات الأسبوع الجاي مع كام ملف فاضل في كل مادة."""
+    st = load() if st is None else st
+    out = []
+    for r in exam_rows(st):
+        if r["days"] < 0 or r["days"] > int(days):
+            continue
+        sid = r["k"]
+        left = 0
+        for it in (section_full(sid) or {}).get("items") or []:
+            title = str(it.get("t") or "")
+            if not title:
+                continue
+            if (st.get("items") or {}).get(key(sid, title), {}).get("done"):
+                continue
+            left += 1
+        out.append({"k": sid, "n": r["n"], "date": r["date"], "days": r["days"], "left": left})
+    return out
+
+
+def exams_week_text(st=None):
+    st = load() if st is None else st
+    rows = exams_week(7, st)
+    lines = ["📅 <b>امتحانات الأسبوع الجاي</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش امتحانات في الأسبوع الجاي — تمام 👌",
+                                   "كل امتحاناتك: <code>/exam</code>"])
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                 else "فاضل %d يوم" % r["days"])
+        line = "• <b>%s</b> — %s (%s)" % (_esc(r["n"]), r["date"][5:], when)
+        if r["left"]:
+            line += " · فاضل <b>%d</b> ملف" % r["left"]
+        else:
+            line += " · ملفاتك خلصت ✅"
+        lines.append(line)
+    lines.append("")
+    worst = max(rows, key=lambda r: r["left"])
+    if worst["left"]:
+        lines.append("الأولوية: <b>%s</b> — <code>/examplan %s</code>"
+                     % (_esc(worst["n"]), worst["k"]))
+    lines.append("دقايق كل امتحان: <code>/examminutes</code>")
     return "\n".join(lines)
