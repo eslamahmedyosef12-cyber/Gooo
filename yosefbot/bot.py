@@ -934,6 +934,19 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
         upload("sendDocument", {"chat_id": chat_id, "caption": "\U0001F4C4 تقدمك في المكتبة"},
                {"document": ("yosef-progress.csv", payload)})
         return
+    if isinstance(doc, tuple) and len(doc) == 2 and doc[0] == "exampack":
+        try:
+            payload, err = plus.exam_pack_txt(doc[1])
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "ملف التحضير فشل: %s" % type(exc).__name__)
+            return
+        if payload is None:
+            send(chat_id, err)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 ملف تحضير الامتحان"},
+               {"document": ("yosef-exampack-%s.txt" % doc[1], payload)})
+        return
     if isinstance(doc, tuple):
         sid, index = doc
         section = find_section(sid)

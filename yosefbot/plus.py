@@ -6294,6 +6294,8 @@ HELP_GROUPS = [
         ("/plansheet", "ورقة خطتك النهارده كملف"),
         ("/tnote", "سجّل اللي المدرس قاله (مثال: /tnote fiqh ركز على السهو)"),
         ("/tnotes", "ملاحظات المدرس لكل مادة"),
+        ("/tnotedel", "امسح ملاحظة مدرس (مثال: /tnotedel 1)"),
+        ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
         ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
         ("/bookhistory", "تاريخ صفحات كتاب (مثال: /bookhistory 1)"),
         ("/mbrepeat", "غلطات بتتكرر بنفس المعنى"),
@@ -7607,6 +7609,136 @@ def doubts_done_many(blob, st=None):
     if skipped:
         msg += "\n⚠️ أرقام مش موجودة: %s" % ", ".join(str(x) for x in skipped[:5])
     return True, msg
+
+
+# ------------------------------------------------------------------ ملف تحضير الامتحان (دورة ١٦٠)
+def exam_pack_txt(sid, st=None):
+    """ملف واحد فيه كل حاجة عن مادة قبل امتحانها."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return None, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    name = sec.get("n") or sid
+    out = ["ملف تحضير: %s" % name, "=" * 28, "التاريخ: %s" % today(), ""]
+
+    # الامتحان
+    ex = [r for r in exam_rows(st) if r["k"] == sid]
+    if ex:
+        out.append("الامتحان: %s — بعد %d يوم" % (str(ex[0]["date"])[:10], int(ex[0]["days"])))
+    else:
+        out.append("الامتحان: مش محدد (حدده: /exam %s 2027-01-10)" % sid)
+
+    # الهدف وآخر الدرجات
+    target = (st.get("targets") or {}).get(sid)
+    if target:
+        out.append("هدفك في المادة: %s%%" % target)
+    grades = [g for g in ((st.get("grades") or {}).get(sid) or []) if isinstance(g, dict)]
+    if grades:
+        last = grades[-1]
+        try:
+            pct = int(round(100.0 * float(last.get("s") or 0) / max(1.0, float(last.get("m") or 1))))
+        except (TypeError, ValueError):
+            pct = 0
+        out.append("آخر درجة: %g/%g (%d%%) — %s" % (
+            float(last.get("s") or 0), float(last.get("m") or 1), pct, str(last.get("d") or "")))
+
+    # الملفات الفاضلة
+    left = _left_files(sid, st)
+    out.append("")
+    out.append("— الملفات —")
+    if left:
+        out.append("فاضل %d ملف:" % left)
+        n = 0
+        for title in file_titles(sid):
+            v = (st.get("items") or {}).get(key(sid, title)) or {}
+            if isinstance(v, dict) and v.get("done"):
+                continue
+            n += 1
+            if n > 12:
+                out.append("  ...")
+                break
+            out.append("  [ ] %s" % title)
+    else:
+        out.append("كل الملفات خلصت ✅")
+
+    # المواضيع الضعيفة
+    topics = ((st.get("topics") or {}).get(sid) or {})
+    weak = [(k, v.get("c")) for k, v in topics.items()
+            if isinstance(v, dict) and int(v.get("c") or 0) <= 2]
+    if weak:
+        out.append("")
+        out.append("— مواضيع ثقتك فيها ضعيفة —")
+        for k, c in weak[:8]:
+            out.append("  • %s (ثقة %s/5)" % (k, c))
+
+    # الغلطات المفتوحة
+    bank = [i for i in (st.get("mistake_bank") or [])
+            if isinstance(i, dict) and str(i.get("sid") or "") == sid and not i.get("fixed")]
+    if bank:
+        out.append("")
+        out.append("— غلطات مفتوحة (%d) —" % len(bank))
+        for it in bank[:10]:
+            out.append("  • %s" % str(it.get("what") or ""))
+
+    # الأسئلة
+    doubts = [d for d in (st.get("doubts") or [])
+              if isinstance(d, dict) and str(d.get("sid") or "") == sid and not d.get("done")]
+    if doubts:
+        out.append("")
+        out.append("— أسئلة للمدرس (%d) —" % len(doubts))
+        for d in doubts[:8]:
+            out.append("  • %s" % str(d.get("q") or ""))
+
+    # ملاحظات المدرس
+    tnotes = tnote_rows(sid, st, 6)
+    if tnotes:
+        out.append("")
+        out.append("— كلام المدرس —")
+        for r in tnotes:
+            out.append("  • %s (%s)" % (str(r.get("t") or ""), str(r.get("d") or "")))
+
+    # الكتب
+    books = [b for b in book_rows(st) if str(b.get("sid") or "") == sid]
+    if books:
+        out.append("")
+        out.append("— كتب المادة —")
+        for b in books:
+            _d, pace, bl, eta = _book_pace(b)
+            out.append("  • %s: صفحة %d من %d · فاضل %d" % (
+                str(b.get("name") or ""), int(b.get("page") or 0),
+                int(b.get("pages") or 0), bl))
+
+    out.append("")
+    out.append("(خطة المادة: /plan · أضعف المستويات: /weaknotes · الامتحانات: /exams)")
+    return ("\n".join(out) + "\n").encode("utf-8"), ""
+
+
+# ------------------------------------------------------------------ مسح ملاحظة مدرس (دورة ١٦٠)
+def tnote_del(index, st=None):
+    st = load() if st is None else st
+    rows = tnote_rows(None, st, 1000)
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الملاحظة من <code>/tnotes</code>: <code>/tnotedel 1</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش ملاحظة رقم %d — شوف القائمة: /tnotes" % want
+    target = rows[want - 1]
+    allrows = st.get("teacher_notes") or []
+    for pos, r in enumerate(allrows):
+        if r is target:
+            allrows.pop(pos)
+            break
+    else:
+        for pos, r in enumerate(allrows):
+            if (isinstance(r, dict) and str(r.get("t") or "") == str(target.get("t") or "")
+                    and str(r.get("d") or "") == str(target.get("d") or "")):
+                allrows.pop(pos)
+                break
+    st["teacher_notes"] = allrows
+    save(st)
+    return True, "🗑 اتشالت: «%s»" % _clip(str(target.get("t") or ""), 50)
 
 
 def help_text(st=None):
@@ -13244,6 +13376,22 @@ def handle_command(text, sections=None):
             return ("اكتب أرقام الأسئلة: <code>/doubtsdone 1,3</code>",
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         ok, msg = doubts_done_many(" ".join(args), st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/exampack", "/ملف_الامتحان"):
+        if not args:
+            return ("اكتب كود المادة: <code>/exampack fiqh</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        payload, err = exam_pack_txt(args[0], st)
+        if payload is None:
+            return (err, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return ("📄 ملف تحضير الامتحان جاهز كملف.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                ("exampack:%s" % args[0]))
+    if cmd in ("/tnotedel", "/امسح_ملاحظة_مدرس"):
+        if not args:
+            return ("اكتب رقم الملاحظة: <code>/tnotedel 1</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = tnote_del(args[0], st=st)
         return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[

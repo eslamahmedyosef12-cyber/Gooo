@@ -249,6 +249,9 @@ CREATE TABLE IF NOT EXISTS px_squad(
 CREATE TABLE IF NOT EXISTS px_badges(
     user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, code));
+CREATE TABLE IF NOT EXISTS px_reflect(
+    user_id INTEGER NOT NULL, week TEXT NOT NULL, body TEXT NOT NULL,
+    ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, week));
 CREATE TABLE IF NOT EXISTS px_sleep(
     user_id INTEGER NOT NULL, day TEXT NOT NULL, hours REAL NOT NULL,
     ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, day));
@@ -14901,6 +14904,9 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("reflect", cmd_reflect),
+        CommandHandler("reflections", cmd_reflections),
+        CommandHandler("reflectstreak", cmd_reflectstreak),
         CommandHandler("parentmonth", cmd_parentmonth),
         CommandHandler("sleepexam", cmd_sleepexam),
         CommandHandler("offlineadd", cmd_offlineadd),
@@ -15437,6 +15443,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/reflect تأملك الأسبوعي (و /reflections تشوف اللي فات)\n"
+        "/reflectstreak سلسلة أسابيع تأملك\n"
         "/parentmonth تقرير أهلك عن آخر ٣٠ يوم\n"
         "/sleepexam نومك قبل الامتحان\n"
         "/offlineadd سجّل كذا جلسة مرة واحدة (مثال: /offlineadd 3:45, 4:30)\n"
@@ -21782,6 +21790,123 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- تأملك الأسبوعي (دورة ١٦٠)
+def set_reflection(uid, text, week=None):
+    """يحفظ تأمل الأسبوع (واحد لكل أسبوع)."""
+    uid = int(uid)
+    body = " ".join(str(text or "").split())[:600]
+    if len(body) < 8:
+        return False, ("اكتب سطرين على الأقل: <code>/reflect إيه اللي كان صعب؟ "
+                       "وإيه اللي اتعلمته؟</code>")
+    wk = str(week or week_key())
+    old_row = _one("SELECT body FROM px_reflect WHERE user_id=? AND week=?", (uid, wk))
+    _exec("INSERT INTO px_reflect(user_id, week, body, ts) VALUES(?,?,?,?) "
+          "ON CONFLICT(user_id, week) DO UPDATE SET body=excluded.body, ts=excluded.ts",
+          (uid, wk, body, now().strftime("%Y-%m-%d %H:%M:%S")))
+    if old_row:
+        return True, "📓 اتحدّث تأمل الأسبوع ده."
+    return True, "📓 سجلت تأمل الأسبوع ده."
+
+
+def reflection_rows(uid, limit=8):
+    uid = int(uid)
+    return _all("SELECT week, body, ts FROM px_reflect WHERE user_id=? "
+                "ORDER BY week DESC LIMIT ?", (uid, int(limit)))
+
+
+def reflections_text(uid, limit=6):
+    uid = int(uid)
+    rows = reflection_rows(uid, limit)
+    lines = ["📓 <b>تأملاتك الأسبوعية</b>", ""]
+    cur = week_key()
+    have = {str(r["week"]) for r in rows}
+    if cur in have:
+        lines.append("✅ سجلت تأمل الأسبوع ده.")
+    else:
+        lines.append("✍️ لسه ما كتبتش تأمل الأسبوع ده.")
+        lines.append("<code>/reflect إيه اللي كان صعب؟ وإيه اللي اتعلمته؟</code>")
+    if not rows:
+        lines.append("")
+        lines.append("💡 التأمل بيوريك اللي بيتحسن وانت مش واخد بالك.")
+        return "\n".join(lines)
+    lines.append("")
+    for r in rows:
+        wk = str(r["week"])
+        m = {}
+        try:
+            _y, _wn = wk.split("-W")
+            _mon = dt.date.fromisocalendar(int(_y), int(_wn), 1)
+            m = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+                     "WHERE user_id=? AND date(created)>=? AND date(created)<?",
+                     (uid, _mon.isoformat(),
+                      (_mon + dt.timedelta(days=7)).isoformat())) or {}
+        except (TypeError, ValueError):
+            m = {}
+        n = int(m.get("n") or 0)
+        acc = int(round(100.0 * int(m.get("ok") or 0) / n)) if n else 0
+        tail = (" · %d إجابة (%d%%)" % (n, acc)) if n else " · مفيش إجابات مسجلة"
+        lines.append("<b>%s</b>%s" % (wk, tail))
+        lines.append(esc(clip(str(r["body"]), 220)))
+        lines.append("")
+    if len(rows) >= 2:
+        lines.append("💡 قارن تأملك ده باللي فات — هتلاقي حاجات اتغيرت.")
+    return "\n".join(lines).strip()
+
+
+def reflect_streak(uid):
+    """عدد الأسابيع ورا بعض اللي سجلت فيها تأمل."""
+    uid = int(uid)
+    weeks = {str(r["week"]) for r in reflection_rows(uid, 60)}
+    if not weeks:
+        return {"cur": 0, "best": 0}
+    base = today()
+    cur = 0
+    d = base
+    while week_key(d) in weeks:
+        cur += 1
+        d = d - dt.timedelta(days=7)
+    # لو الأسبوع الحالي لسه ما اتسجلش، نعد من الأسبوع اللي فات
+    if cur == 0:
+        d = base - dt.timedelta(days=7)
+        while week_key(d) in weeks:
+            cur += 1
+            d = d - dt.timedelta(days=7)
+    best = 0
+    run = 0
+    prev = None
+    for w in sorted(weeks):
+        y, wn = w.split("-W")
+        try:
+            monday = dt.date.fromisocalendar(int(y), int(wn), 1)
+        except (TypeError, ValueError):
+            continue
+        if prev is not None and (monday - prev).days == 7:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = monday
+    return {"cur": cur, "best": max(best, cur)}
+
+
+def reflect_streak_text(uid):
+    s = reflect_streak(uid)
+    lines = ["🔥 <b>سلسلة تأملك الأسبوعي</b>", ""]
+    if not s["cur"] and not s["best"]:
+        lines.append("لسه ما سجلتش تأمل ولا مرة.")
+        lines.append("")
+        lines.append("ابدأ: <code>/reflect إيه اللي كان صعب الأسبوع ده؟</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك دلوقتي: <b>%d</b> أسبوع." % s["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> أسبوع." % s["best"])
+    lines.append("")
+    if week_key() in {str(r["week"]) for r in reflection_rows(uid, 60)}:
+        lines.append("✅ الأسبوع ده متسجل — كمّل.")
+    else:
+        lines.append("⏳ فاضل تأمل الأسبوع ده عشان السلسلة تكمل.")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- تقرير الأهل الشهري (دورة ١٥٩)
 def month_stats(uid, days=30):
     """حصيلة آخر كام يوم من الأحداث الحقيقية."""
@@ -21845,6 +21970,41 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_reflect(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب تأمل الأسبوع: <code>/reflect إيه اللي كان صعب؟ وإيه اللي اتعلمته؟</code>\n"
+            "تشوف اللي فات: <code>/reflections</code>",
+            reply_markup=_home_kb())
+        return
+    ok, msg = set_reflection(update.effective_user.id, " ".join(args))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_reflections(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    limit = 6
+    if args:
+        try:
+            limit = max(1, min(20, int(str(args[0]).strip())))
+        except (TypeError, ValueError):
+            limit = 6
+    await update.message.reply_text(reflections_text(update.effective_user.id, limit),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_reflectstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reflect_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
 
 
 async def cmd_parentmonth(update: Update, context: ContextTypes.DEFAULT_TYPE):
