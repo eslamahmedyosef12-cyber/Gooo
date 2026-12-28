@@ -15022,6 +15022,9 @@ def command_handlers():
         CommandHandler("classconfused", cmd_classconfused),
         CommandHandler("studentdrill", cmd_studentdrill),
         CommandHandler("tip", cmd_tip),
+        CommandHandler("rate", cmd_rate),
+        CommandHandler("confidence", cmd_confidence),
+        CommandHandler("confboard", cmd_confboard),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15414,6 +15417,169 @@ def schedule(app) -> None:
         pass
 
 
+# --------------------------------------------------- ثقة الطالب في الدروس
+CONF_PREFIX = "conf:%d"
+CONF_FACES = {1: "\U0001F630", 2: "\U0001F615", 3: "\U0001F642", 4: "\U0001F603", 5: "\U0001F929"}
+
+
+def _conf_map(uid):
+    try:
+        raw = meta_get(CONF_PREFIX % int(uid), "")
+        d = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def _conf_save(uid, d):
+    meta_set(CONF_PREFIX % int(uid), json.dumps(d, ensure_ascii=False))
+
+
+def set_lesson_conf(uid, lv, lesson, score):
+    """الطالب بيقيّم ثقته في درس من ١ لـ ٥."""
+    try:
+        lvn = int(str(lv).strip())
+        lsn = int(str(lesson).strip())
+        sc = int(str(score).strip())
+    except (TypeError, ValueError):
+        return False, ("الصيغة: <code>/rate 3 2 4</code> — مستوى ودرس ودرجة ثقة من ١ لـ ٥.")
+    if sc < 1 or sc > 5:
+        return False, "درجة الثقة من ١ لـ ٥."
+    try:
+        title, _pts = lesson_points(lvn, lsn)
+    except (OSError, ValueError, KeyError, TypeError):
+        title = ""
+    if not title:
+        return False, "مفيش درس رقم %d في مستوى %d." % (lsn, lvn)
+    d = _conf_map(uid)
+    d["%d:%d" % (lvn, lsn)] = sc
+    _conf_save(uid, d)
+    return True, "\u2705 سجلت ثقتك في \u00ab%s\u00bb: %d/\u0665" % (title, sc)
+
+
+def conf_rows(uid):
+    """تقييمات الطالب مرتّبة من الأقل ثقة."""
+    d = _conf_map(uid)
+    rows = []
+    for k, v in d.items():
+        try:
+            lvn, lsn = [int(x) for x in str(k).split(":")[:2]]
+            sc = int(v)
+        except (TypeError, ValueError):
+            continue
+        title, _ = lesson_points(lvn, lsn)
+        if not title:
+            continue
+        rows.append({"lv": lvn, "ls": lsn, "score": sc, "t": title})
+    rows.sort(key=lambda r: (r["score"], r["lv"], r["ls"]))
+    return rows
+
+
+def conf_text(uid):
+    rows = conf_rows(uid)
+    lines = ["\U0001F39A <b>ثقتك في الدروس</b>", ""]
+    if not rows:
+        lines.append("لسه ما قيّمتش دروس.")
+        lines.append("")
+        lines.append("قيّم درس خلصته: <code>/rate 3 2 4</code> (مستوى ٣، درس ٢، ثقة ٤ من ٥).")
+        return "\n".join(lines)
+    avg = sum(r["score"] for r in rows) / float(len(rows))
+    low = [r for r in rows if r["score"] <= 2]
+    lines.append("قيّمت <b>%d</b> درس · متوسط ثقتك <b>%.1f</b>/5" % (len(rows), avg))
+    if low:
+        lines.append("")
+        lines.append("\u26a0\ufe0f دروس محتاجة مراجعة (%d):" % len(low))
+        for r in low[:6]:
+            lines.append("• %s %s — م%d درس %d · <code>/lessonrecap %d %d</code>" % (
+                CONF_FACES.get(r["score"], "\U0001F642"), esc(r["t"]),
+                r["lv"], r["ls"], r["lv"], r["ls"]))
+        if len(low) > 6:
+            lines.append("… وفيه %d كمان." % (len(low) - 6))
+    else:
+        lines.append("")
+        lines.append("مفيش درس ثقتك فيه ضعيفة \U0001F44F")
+    lines.append("")
+    lines.append("سجّل أو غيّر: <code>/rate 3 2 5</code>")
+    return "\n".join(lines)
+
+
+def class_conf_text(limit=8):
+    """متوسط ثقة الفصل في كل درس — أقل الدروس أولاً."""
+    agg = {}
+    students = 0
+    try:
+        rows_u = _all("SELECT user_id FROM students")
+    except sqlite3.Error:
+        rows_u = []
+    for row in rows_u:
+        try:
+            uid = int(row["user_id"])
+        except (TypeError, ValueError):
+            continue
+        d = _conf_map(uid)
+        if not d:
+            continue
+        students += 1
+        for k, v in d.items():
+            try:
+                sc = int(v)
+                lvn, lsn = [int(x) for x in str(k).split(":")[:2]]
+            except (TypeError, ValueError):
+                continue
+            a = agg.setdefault((lvn, lsn), [0, 0])
+            a[0] += sc
+            a[1] += 1
+    lines = ["\U0001F39A <b>ثقة الفصل في الدروس</b>", ""]
+    if not agg:
+        lines.append("مفيش تقييمات من الطلاب لسه — الطالب بيكتب /confidence.")
+        return "\n".join(lines)
+    rows = []
+    for (lvn, lsn), (total, n) in agg.items():
+        title, _ = lesson_points(lvn, lsn)
+        rows.append({"lv": lvn, "ls": lsn, "avg": total / float(n), "n": n,
+                     "t": title or ""})
+    rows.sort(key=lambda r: (r["avg"], -r["n"]))
+    lines.append("من <b>%d</b> طالب قيّموا دروسهم." % students)
+    lines.append("")
+    lines.append("أقل الدروس ثقة:")
+    for r in rows[:limit]:
+        lines.append("• م%d درس %d — %s · <b>%.1f</b>/5 من %d" % (
+            r["lv"], r["ls"], esc(r["t"]), r["avg"], r["n"]))
+    return "\n".join(lines)
+
+
+async def cmd_rate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 3:
+        await update.message.reply_text(
+            "الصيغة: <code>/rate 3 2 4</code> — مستوى، درس، ثقة من ١ لـ ٥.\n"
+            "تشوف تقييماتك: /confidence", reply_markup=_home_kb())
+        return
+    ok, msg = set_lesson_conf(update.effective_user.id, args[0], args[1], args[2])
+    if not ok:
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        msg + "\n\n" + conf_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_confidence(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        conf_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_confboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_conf_text(), reply_markup=owner_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -15468,6 +15634,9 @@ def help_lines() -> str:
         "/mistakereason حدد سبب غلطتك (مثال: /mistakereason 3 5 نسيت)\n"
         "/reasonstats أسباب أخطائك وأكترها\n"
         "/reasonsheet ورقة أخطائك مرتّبة بالسبب\n"
+        "/rate قيّم ثقتك في درس (/rate 3 2 4)\n"
+        "/confidence دروس ثقتك فيها ضعيفة\n"
+        "/confboard (للمشرف) ثقة الفصل في الدروس\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

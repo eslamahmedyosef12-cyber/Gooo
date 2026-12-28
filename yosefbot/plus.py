@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "_snap": None,      # نسخة قبل آخر أمر مبوّظ (عشان /undo)
     "items": {},          # "sid::title" -> {"done": iso, "reviews": n, "next": iso, "saved": bool}
     "xp": 0,
     "streak": 0,
@@ -6221,6 +6222,7 @@ HELP_GROUPS = [
         ("/plancheck", "خطتي والامتحانات"),
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
+        ("/chart", "دقايق تركيزك آخر ٧ أيام"), ("/undo", "تراجع عن آخر أمر بوّظ بيانات"),
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
@@ -12412,6 +12414,71 @@ def handle_callback(data, sections=None):
     return None, None, None
 
 
+# --------------------------------------------------- تراجع + مخطط الأسبوع
+UNDO_CMDS = ("/gradesclear", "/mbfixall", "/planclear", "/delfile", "/examdel",
+             "/targetclear", "/sessiondel", "/resultdel", "/notedel", "/mbdel",
+             "/subjectclean")
+
+
+def snap_before(st, cmd):
+    """نسخة من الحالة قبل أمر بيبوّظ بيانات — عشان /undo."""
+    try:
+        snap = json.loads(json.dumps(
+            {k: v for k, v in st.items() if k != "_snap"}, ensure_ascii=False))
+    except (TypeError, ValueError):
+        return
+    st["_snap"] = {"cmd": cmd, "at": now_local().strftime("%Y-%m-%d %H:%M"), "state": snap}
+    save(st)
+
+
+def undo_last(st=None):
+    """يرجّع الحالة اللي كانت قبل آخر أمر مبوّظ."""
+    st = load() if st is None else st
+    snap = st.get("_snap") or {}
+    state = snap.get("state")
+    if not isinstance(state, dict) or not state:
+        return ("مفيش حاجة أتراجع عنها.\n"
+                "التراجع بيشتغل بعد أوامر زي /gradesclear و /mbfixall و /planclear.")
+    save(state)
+    return ("\u21a9\ufe0f رجّعت بياناتك زي ما كانت قبل <b>%s</b> (الساعة %s)."
+            % (_esc(str(snap.get("cmd") or "الأمر")), _esc(str(snap.get("at") or ""))))
+
+
+def week_chart_text(st=None):
+    """مخطط نصي لدقايق التركيز آخر ٧ أيام."""
+    st = load() if st is None else st
+    rows = sessions_daily(7, st)
+    total = sum(int(r.get("min") or 0) for r in rows)
+    lines = ["\U0001F4CA <b>دقايق تركيزك آخر ٧ أيام</b>", ""]
+    if not total:
+        lines.append("مفيش جلسات تركيز مسجلة الأسبوع ده.")
+        lines.append("ابدأ جلسة: /focus")
+        return "\n".join(lines)
+    best = max(rows, key=lambda r: int(r.get("min") or 0))
+    top = int(best.get("min") or 0) or 1
+    for r in rows:
+        mins = int(r.get("min") or 0)
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or ""))
+            name = DAY_AR[d.weekday()]
+        except (ValueError, IndexError):
+            name = str(r.get("d") or "")
+        width = int(round(10.0 * mins / top))
+        bar = ("\u2588" * width) if width else "\u00b7"
+        lines.append("%s %s <b>%d</b>" % (name, bar, mins))
+    try:
+        bd = dt.date.fromisoformat(str(best.get("d") or ""))
+        bname = DAY_AR[bd.weekday()]
+    except (ValueError, IndexError):
+        bname = ""
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة · أحسن يوم: %s (%d)"
+                 % (total, bname, int(best.get("min") or 0)))
+    avg = total / 7.0
+    lines.append("المتوسط اليومي: <b>%.0f</b> دقيقة" % avg)
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12423,6 +12490,17 @@ def handle_command(text, sections=None):
     cmd = parts[0].split("@")[0].lower()
     args = parts[1:]
     st = load()
+
+    if cmd in UNDO_CMDS:
+        snap_before(st, cmd)
+
+    if cmd in ("/undo", "/تراجع"):
+        return (undo_last(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/chart", "/مخطط"):
+        return (week_chart_text(st),
+                {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
 
     if cmd in ("/plan", "/today"):
         return plan_text(st), _list_kb(plan_items(3, st)), None
