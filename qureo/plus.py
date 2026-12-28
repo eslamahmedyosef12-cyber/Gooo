@@ -7537,11 +7537,43 @@ def reminder_targets():
         if in_quiet(uid) or blocked_reason(uid):
             continue
         meta_set("remind_sent:%d" % uid, day)
-        out.append((uid, "⏰ <b>وقت المذاكرة</b>\n\nدقيقتين بس: افتح تحدي اليوم وخد XP.",
+        out.append((uid, daily_reminder_text(uid),
                     InlineKeyboardMarkup(
                         [[InlineKeyboardButton("🎯 تحدي اليوم", callback_data="px:daily")],
                          [InlineKeyboardButton("🏠 الرئيسية", callback_data="home")]])))
     return out
+
+
+# ------------------------------------------------- تذكير يومي من بياناتك (دورة ١٦٧)
+def daily_reminder_text(uid):
+    """رسالة التذكير اليومي: المستحق النهارده والأرقام الحقيقية."""
+    uid = int(uid)
+    due = srs_count(uid)
+    cgl = card_goal_line(uid)
+    lines = ["⏰ <b>وقت المذاكرة</b>", ""]
+    if due:
+        lines.append("🃏 عندك <b>%d</b> بطاقة مستحقة النهارده." % due)
+    if cgl:
+        lines.append(cgl)
+    _ensure_mistake_reason_col()
+    open_m = _scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                     (uid,))
+    if open_m:
+        lines.append("❌ أخطاء مفتوحة: <b>%d</b> — واحد منهم بس: <code>/mistakes</code>"
+                     % int(open_m or 0))
+    ex = exam_date(uid)
+    if ex:
+        left = days_left(uid)
+        if 0 <= left <= 14:
+            lines.append("📅 فاضل <b>%d</b> يوم للامتحان." % left)
+    sgl = sleep_goal_line(uid)
+    if sgl:
+        lines.append(sgl)
+    if not due and not open_m and not ex:
+        lines.append("دقيقتين بس: افتح تحدي اليوم وخد XP.")
+    lines.append("")
+    lines.append("<i>تحدي اليوم: /daily · بطاقاتك: /cards · خطتك: /next</i>")
+    return "\n".join(lines)
 
 
 # ------------------------------------------------------------------ مقارنة أسبوع بأسبوع
@@ -14931,6 +14963,7 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("remindpreview", cmd_remindpreview),
         CommandHandler("reflectprompt", cmd_reflectprompt),
         CommandHandler("sleepplan", cmd_sleepplan),
         CommandHandler("classsleep", cmd_classsleep),
@@ -15480,6 +15513,7 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/remindpreview شوف شكل تذكيرك اليومي\n"
         "/reflectprompt سؤال تأمل الأسبوع\n"
         "/sleepplan وقت النوم المناسب (مثال: /sleepplan 06:30)\n"
         "/classsleep (للمشرف) نوم الفصل\n"
@@ -22492,6 +22526,20 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_remindpreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    at = reminder_at(update.effective_user.id)
+    head = "👀 <b>ده شكل تذكيرك اليومي</b>"
+    if at and at != "off":
+        head += " (بيوصلك %s)" % at
+    elif at == "off":
+        head += " (التذكير مقفول — شغّله: <code>/remindme 19:30</code>)"
+    await update.message.reply_text(
+        head + "\n\n" + daily_reminder_text(update.effective_user.id),
+        reply_markup=_home_kb())
 
 
 async def cmd_reflectprompt(update: Update, context: ContextTypes.DEFAULT_TYPE):

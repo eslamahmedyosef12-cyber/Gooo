@@ -958,6 +958,18 @@ def reminder_due(now=None):
             lines.append("")
             lines.append("⏳ عندك <b>%d</b> ملف فات من خطتك — أقدمهم: %s"
                          % (len(over), _clip(over[0][2], 34)))
+        lessons = class_prep_rows(now_local().date(), st)
+        if lessons:
+            lines.append("")
+            lines.append("📅 حصص النهارده: %d" % len(lessons))
+            need = [r for r in lessons if r["left"] or r["doubts"]]
+            for r in need[:3]:
+                bits = []
+                if r["left"]:
+                    bits.append("فاضل %d ملف" % r["left"])
+                if r["doubts"]:
+                    bits.append("%d سؤال" % r["doubts"])
+                lines.append("• %s — %s" % (r["n"], " · ".join(bits)))
         exams = exam_rows(st)
         if exams:
             near = exams[0]
@@ -972,6 +984,18 @@ def reminder_due(now=None):
         if exams:
             near = exams[0]
             text += "\n\n⏳ %s: %s" % (near["n"], _days_text(near["days"]))
+        goal_pages = int(st.get("book_goal") or 0)
+        if goal_pages:
+            done_pages = book_pages_today(st)
+            if done_pages >= goal_pages:
+                text += "\n\n📄 هدف الصفحات: خلصته (%d/%d) ✅" % (done_pages, goal_pages)
+            else:
+                text += "\n\n📄 هدف الصفحات: %d من %d — فاضل %d." % (
+                    done_pages, goal_pages, goal_pages - done_pages)
+        new_notes = tnote_week_rows(1, st)
+        if new_notes:
+            text += "\n\n🗣 كلام مدرس النهارده: <b>%d</b> — %s" % (
+                len(new_notes), _clip(str(new_notes[0].get("t") or ""), 40))
         rev = notes_review_stats(st)
         if rev["never"]:
             text += "\n\n🗂 عندك <b>%d</b> ملاحظة عمرها ما اتراجعت — /notesreview" % rev["never"]
