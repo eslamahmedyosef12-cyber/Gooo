@@ -249,6 +249,9 @@ CREATE TABLE IF NOT EXISTS px_squad(
 CREATE TABLE IF NOT EXISTS px_badges(
     user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, code));
+CREATE TABLE IF NOT EXISTS px_sleep(
+    user_id INTEGER NOT NULL, day TEXT NOT NULL, hours REAL NOT NULL,
+    ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, day));
 CREATE TABLE IF NOT EXISTS px_offline(
     id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
     level INTEGER NOT NULL, minutes INTEGER NOT NULL, src TEXT DEFAULT '',
@@ -14893,6 +14896,8 @@ def command_handlers():
         CommandHandler("offlinestats", cmd_offlinestats),
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
+        CommandHandler("sleep", cmd_sleep),
+        CommandHandler("sleeptrend", cmd_sleeptrend),
         CommandHandler("focusgoal", cmd_focusgoal),
         CommandHandler("exampaper", cmd_exampaper),
         CommandHandler("classoffline", cmd_classoffline),
@@ -15418,6 +15423,8 @@ def help_lines() -> str:
         "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
+        "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/sleeptrend نومك يوم بيوم (مثال: /sleeptrend 14)\n"
         "/focusgoal هدف التركيز اليومي بالدقايق (مثال: /focusgoal 60)\n"
         "/exampaper نزّل ورقة امتحان من أضعف مستوياتك\n"
         "/classoffline (للمشرف) مذاكرة الفصل برّه البوت\n"
@@ -21468,6 +21475,113 @@ def exam_paper_file(uid, per_level=4):
     except Exception:  # noqa: BLE001
         return None, "معرفتش أجهّز الملف، جرّب تاني."
     return str(path), "exam_paper.txt"
+
+
+# ------------------------------------------------- نومك (دورة ١٥٤)
+SLEEP_TARGET = 8.0
+
+
+def sleep_add(uid, hours, day=None):
+    """يسجّل ساعات نوم ليلة معيّنة (الافتراضي: ليلة النهارده)."""
+    uid = int(uid)
+    try:
+        h = float(str(hours).strip().replace("،", ".").replace(",", "."))
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الساعات: <code>/sleep 7.5</code>"
+    if h < 0 or h > 24:
+        return False, "الساعات من ٠ لـ ٢٤."
+    day = str(day or today())
+    _exec("INSERT INTO px_sleep(user_id, day, hours) VALUES(?,?,?) "
+          "ON CONFLICT(user_id, day) DO UPDATE SET hours=excluded.hours",
+          (uid, day, round(h, 1)))
+    msg = "😴 اتسجل نوم %g ساعة." % round(h, 1)
+    if h < 6:
+        msg += "\nده قليل — النوم أقل من ٦ ساعات بيقلل تركيزك في المراجعة."
+    elif h < SLEEP_TARGET:
+        msg += "\nتمام، بس هدفك ٨ ساعات."
+    else:
+        msg += "\nممتاز — ده اللي مخك محتاجه."
+    return True, msg
+
+
+def sleep_rows(uid, days=7):
+    """ساعات النوم لكل يوم في آخر كام يوم — {يوم: ساعات}."""
+    uid = int(uid)
+    days = max(1, min(90, int(days)))
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    rows = _all("SELECT day, hours FROM px_sleep WHERE user_id=? AND day>=?",
+                (uid, start))
+    return {str(r["day"]): float(r["hours"] or 0) for r in rows}
+
+
+def sleep_trend(uid, days=7):
+    uid = int(uid)
+    days = max(1, min(90, int(days)))
+    rows = sleep_rows(uid, days)
+    base = today()
+    out = []
+    for i in range(days):
+        d = (base - dt.timedelta(days=days - 1 - i)).isoformat()
+        out.append({"day": d, "hours": rows.get(d)})
+    logged = [r["hours"] for r in out if r["hours"] is not None]
+    return {"days": days, "rows": out, "logged": len(logged),
+            "avg": round(sum(logged) / len(logged), 1) if logged else 0.0,
+            "short": len([h for h in logged if h < 6])}
+
+
+def sleep_trend_text(uid, days=7):
+    s = sleep_trend(uid, days)
+    lines = ["😴 <b>نومك — آخر %d يوم</b>" % s["days"], ""]
+    if not s["logged"]:
+        lines.append("مسجلتش نومك لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code> — ساعات نومك امبارح بالليل.")
+        return "\n".join(lines)
+    for r in s["rows"]:
+        d = r["day"][5:]
+        if r["hours"] is None:
+            lines.append("%s · — " % d)
+            continue
+        mark = "⚠️" if r["hours"] < 6 else ("✅" if r["hours"] >= SLEEP_TARGET else "🙂")
+        lines.append("%s · %g ساعة %s" % (d, r["hours"], mark))
+    lines.append("")
+    lines.append("المتوسط: <b>%g</b> ساعة · سجلت <b>%d</b> من %d ليلة."
+                 % (s["avg"], s["logged"], s["days"]))
+    if s["short"]:
+        lines.append("⚠️ ليالي أقل من ٦ ساعات: <b>%d</b> — دي اللي بتضيّع تركيزك." % s["short"])
+    else:
+        lines.append("مفيش ليالي قليلة — نومك منتظم 👌")
+    ex = exam_date(uid)
+    if ex:
+        left = days_left(uid)
+        if 0 <= left <= 7:
+            lines.append("")
+            lines.append("📅 فاضل <b>%d</b> يوم للامتحان — نام ٧-٨ ساعات، "
+                         "السهر مش هيزوّد مذاكرة." % left)
+    return "\n".join(lines)
+
+
+async def cmd_sleep(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(sleep_trend_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = sleep_add(uid, args[0])
+    if ok:
+        msg += "\n\n" + sleep_trend_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_sleeptrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        sleep_trend_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
 
 
 async def cmd_focusgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):

@@ -6284,6 +6284,8 @@ HELP_GROUPS = [
         ("/classgap", "مواد في جدولك ومش بتذاكرها"),
         ("/classload", "أيامك المزحومة مقابل مذاكرتك"),
         ("/doubtfind", "دوّر في أسئلتك (مثال: /doubtfind كسر)"),
+        ("/classfree", "أيام مفيش فيها حصص وبتذاكر فيها ولا لأ"),
+        ("/doubtstale", "أسئلة مستنية من زمان (مثال: /doubtstale 14)"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -7054,6 +7056,87 @@ def doubt_find_text(query, st=None):
         lines.append("   %s · %s" % (r["n"], r["d"]))
     lines.append("")
     lines.append("لقيت <b>%d</b> سؤال." % len(rows))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أيامك الفاضية (دورة ١٥٤)
+def class_free_rows(st=None, weeks=4):
+    """أيام مفيش فيها حصص، وكام مرة ذاكرت فيها في آخر كام أسبوع."""
+    st = st or load()
+    busy = {int(r.get("d") or 0) for r in class_rows(st)}
+    mins = st.get("minutes_by_day") or {}
+    today_d = now_local().date()
+    out = []
+    for d in WEEK_ORDER:
+        if d in busy:
+            continue
+        days = [today_d - dt.timedelta(days=b) for b in range(7 * int(weeks))
+                if (today_d - dt.timedelta(days=b)).weekday() == d]
+        studied = len([1 for x in days if int(mins.get(x.isoformat()) or 0) > 0])
+        out.append({"d": d, "studied": studied, "total": len(days)})
+    return out
+
+
+def class_free_text(st=None):
+    st = st or load()
+    rows = class_free_rows(st)
+    lines = ["🆓 <b>أيامك الفاضية — آخر ٤ أسابيع</b>", ""]
+    if not rows:
+        lines.append("كل أيام أسبوعك فيها حصص — مفيش يوم فاضي.")
+        lines.append("<i>شوف الجدول: /classes</i>")
+        return "\n".join(lines)
+    for r in rows:
+        pct = int(round(100.0 * r["studied"] / max(1, r["total"])))
+        mark = "✅" if pct >= 50 else ("⚠️" if pct == 0 else "🙂")
+        lines.append("%s <b>%s</b> — ذاكرت فيه %d من %d مرة (%d%%)"
+                     % (mark, DAY_AR[r["d"]], r["studied"], r["total"], pct))
+    idle = [r for r in rows if r["studied"] == 0]
+    lines.append("")
+    if idle:
+        lines.append("⚠️ أيام فاضية تمامًا ومفيش فيها مذاكرة: %s"
+                     % "، ".join(DAY_AR[r["d"]] for r in idle))
+        lines.append("<i>حط فيهم مراجعة خفيفة: /plan</i>")
+    else:
+        lines.append("كل أيامك الفاضية بتذاكر فيها 👌")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسئلة قديمة مستنية (دورة ١٥٤)
+def doubt_stale_rows(days=7, st=None):
+    """أسئلة مفتوحة من أكتر من كام يوم."""
+    st = st or load()
+    days = max(1, int(days))
+    limit_day = (now_local().date() - dt.timedelta(days=days)).isoformat()
+    out = []
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict) or r.get("done"):
+            continue
+        d = str(r.get("d") or "")
+        if not d or d > limit_day:
+            continue
+        sec = section(str(r.get("sid") or "")) or {}
+        out.append({"q": str(r.get("q") or ""), "d": d,
+                    "n": sec.get("n") or str(r.get("sid") or ""),
+                    "age": (now_local().date() - dt.date.fromisoformat(d)).days})
+    out.sort(key=lambda r: -r["age"])
+    return out
+
+
+def doubt_stale_text(days=7, st=None):
+    st = st or load()
+    days = max(1, min(365, int(days)))
+    rows = doubt_stale_rows(days, st)
+    lines = ["⏳ <b>أسئلة مستنية أكتر من %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش أسئلة قديمة — تمام 👌")
+        lines.append("<i>كل أسئلتك: /doubts</i>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("<b>%d.</b> %s" % (i, _clip(r["q"], 70)))
+        lines.append("   %s · مستني <b>%d</b> يوم" % (r["n"], r["age"]))
+    lines.append("")
+    lines.append("عندك <b>%d</b> سؤال قديم — اسأل واحد منهم بكرة." % len(rows))
+    lines.append("<i>بعد ما تسأل: /doubtdone 1</i>")
     return "\n".join(lines)
 
 
@@ -12634,6 +12717,14 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         return (doubt_find_text(" ".join(args), st=st),
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classfree", "/أيامي_الفاضية"):
+        return (class_free_text(st), {"inline_keyboard": [[
+            {"text": "🗓 الجدول", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtstale", "/أسئلة_قديمة"):
+        return (doubt_stale_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
+            {"text": "❓ كل الأسئلة", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
