@@ -249,6 +249,11 @@ CREATE TABLE IF NOT EXISTS px_squad(
 CREATE TABLE IF NOT EXISTS px_badges(
     user_id INTEGER NOT NULL, code TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, code));
+CREATE TABLE IF NOT EXISTS px_offline(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER NOT NULL,
+    level INTEGER NOT NULL, minutes INTEGER NOT NULL, src TEXT DEFAULT '',
+    day TEXT NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE INDEX IF NOT EXISTS idx_px_offline_user ON px_offline(user_id, day);
 """
 
 
@@ -14872,6 +14877,8 @@ def command_handlers():
         CommandHandler("levelnotes", cmd_levelnotes),
         CommandHandler("certname", cmd_certname),
         CommandHandler("mistakenotes", cmd_mistakenotes),
+        CommandHandler("offline", cmd_offline),
+        CommandHandler("offlinestats", cmd_offlinestats),
         CommandHandler("planhealth", cmd_planhealth),
         CommandHandler("srslapses", cmd_srslapses),
         CommandHandler("savestreak", cmd_savestreak),
@@ -15388,6 +15395,8 @@ def help_lines() -> str:
         "/parent تقرير جاهز تبعته لأهلك\n"
         "/myexport ملف JSON بكل تقدمك\n"
         "/remindme 19:30 تذكير يومي بالوقت اللي تحبه\n"
+        "/offline سجّل مذاكرة برّه البوت (مثال: /offline 3 45)\n"
+        "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
     )
 
 
@@ -21002,6 +21011,122 @@ def mistake_notes_text(uid, lv=None):
     lines.append("شوف الكل: <code>/mistakes</code> · نزّل ورقة: <code>/mistakesheetfile %s</code>"
                  % (lv if lv not in (None, "") else 1))
     return "\n".join(lines)
+
+
+# ------------------------------------------------- مذاكرة برّه البوت (دورة ١٤٩)
+OFFLINE_MAX = 600
+
+
+def offline_add(uid, lv, minutes, src="", day=None):
+    """يسجّل دقايق مذاكرة من الكتاب/الورق على مستوى معيّن."""
+    uid = int(uid)
+    try:
+        lv = int(str(lv).strip())
+        minutes = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        return False, ("اكتب المستوى والدقايق: <code>/offline 3 45</code> "
+                       "(٤٥ دقيقة على المستوى ٣)")
+    if lv < 1 or lv > 99:
+        return False, "رقم المستوى من ١ لـ ٩٩."
+    if minutes < 1 or minutes > OFFLINE_MAX:
+        return False, "الدقايق من ١ لـ %d." % OFFLINE_MAX
+    src = " ".join(str(src or "").split())[:40]
+    day = str(day or today())
+    _exec("INSERT INTO px_offline(user_id, level, minutes, src, day) VALUES(?,?,?,?,?)",
+          (uid, lv, minutes, src, day))
+    return True, ("📚 اتسجلت <b>%d</b> دقيقة مذاكرة برّه البوت على المستوى %d."
+                  % (minutes, lv))
+
+
+def offline_rows(uid, days=7):
+    """سجلات المذاكرة برّه البوت في آخر كام يوم، الأحدث الأول."""
+    uid = int(uid)
+    days = max(1, int(days))
+    start = (today() - dt.timedelta(days=days - 1)).isoformat()
+    return _all("SELECT level, minutes, src, day FROM px_offline "
+                "WHERE user_id=? AND day>=? ORDER BY day DESC, id DESC",
+                (uid, start))
+
+
+def offline_stats(uid, days=7):
+    rows = offline_rows(uid, days)
+    total = 0
+    by_level, by_day = {}, {}
+    for r in rows:
+        m = int(r["minutes"] or 0)
+        total += m
+        by_level[int(r["level"])] = by_level.get(int(r["level"]), 0) + m
+        by_day[str(r["day"])] = by_day.get(str(r["day"]), 0) + m
+    return {"days": max(1, int(days)), "total": total, "count": len(rows),
+            "by_level": by_level, "by_day": by_day}
+
+
+def _mins_hm(m):
+    """٩٠ → «ساعة و٣٠ دقيقة»."""
+    m = int(m)
+    if m < 60:
+        return "%d دقيقة" % m
+    h, rest = m // 60, m % 60
+    if not rest:
+        return "%d ساعة" % h
+    return "%d ساعة و%d دقيقة" % (h, rest)
+
+
+def offline_stats_text(uid, days=7):
+    uid = int(uid)
+    try:
+        days = int(str(days).strip())
+    except (TypeError, ValueError):
+        days = 7
+    days = max(1, min(90, days))
+    s = offline_stats(uid, days)
+    lines = ["📚 <b>مذاكرة برّه البوت — آخر %d يوم</b>" % s["days"], ""]
+    if not s["count"]:
+        lines.append("مسجلتش أي مذاكرة برّه البوت في الفترة دي.")
+        lines.append("")
+        lines.append("سجّل: <code>/offline 3 45</code> — ٤٥ دقيقة على المستوى ٣")
+        return "\n".join(lines)
+    lines.append("الإجمالي: <b>%s</b> في <b>%d</b> جلسة."
+                 % (_mins_hm(s["total"]), s["count"]))
+    lines.append("متوسط اليوم: <b>%d</b> دقيقة." % round(s["total"] / float(s["days"])))
+    lines.append("")
+    lines.append("<b>لكل مستوى:</b>")
+    for lv, m in sorted(s["by_level"].items(), key=lambda kv: -kv[1])[:6]:
+        share = int(round(100.0 * m / max(1, s["total"])))
+        lines.append("  • المستوى %d — %s (%d%%)" % (lv, _mins_hm(m), share))
+    best_day = max(s["by_day"].items(), key=lambda kv: kv[1])
+    lines.append("")
+    lines.append("أحسن يوم: <b>%s</b> بـ%s." % (best_day[0], _mins_hm(best_day[1])))
+    busy = len(s["by_day"])
+    if busy < s["days"]:
+        lines.append("أيام مفيهاش مذاكرة برّه: <b>%d</b> من %d."
+                     % (s["days"] - busy, s["days"]))
+    lines.append("")
+    lines.append("<i>سجّل يوميًا عشان تشوف وقتك الحقيقي: <code>/offline 3 45</code></i>")
+    return "\n".join(lines)
+
+
+async def cmd_offline(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(offline_stats_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = offline_add(uid, args[0], args[1], " ".join(args[2:]))
+    if ok:
+        msg += "\n\n" + offline_stats_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_offlinestats(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        offline_stats_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
 
 
 async def cmd_mistakenotes(update: Update, context: ContextTypes.DEFAULT_TYPE):

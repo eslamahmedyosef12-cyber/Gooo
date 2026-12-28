@@ -72,6 +72,7 @@ DEFAULT = {
     "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
+    "books": [],                # [{"sid","name","pages","page","d","upd"}] كتبك
 }
 
 
@@ -6265,6 +6266,10 @@ HELP_GROUPS = [
         ("/subjectnotes", "كل ملاحظات مادة في رسالة"),
         ("/examsweek", "امتحانات الأسبوع الجاي وحالتها"),
         ("/cancel", "إلغاء ملاحظة مستنية"),
+        ("/book", "كتبك بصفحاتها (add / رقم وصفحة)"),
+        ("/books", "كل كتبك وتقدمك فيها"),
+        ("/bookdel", "امسح كتاب من القائمة"),
+        ("/journaltrend", "تأملاتك وحصيلتك أسبوع بأسبوع"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -6326,6 +6331,186 @@ HELP_GROUPS = [
         ("/export", "تصدير"), ("/backup", "نسخة احتياطية"),
     ]),
 ]
+
+
+# ------------------------------------------------------------------ كتبك بصفحاتها (دورة ١٤٩)
+def book_rows(st=None):
+    st = st or load()
+    return [r for r in (st.get("books") or []) if isinstance(r, dict)]
+
+
+def _book_pace(b):
+    """صفحات في اليوم وإمتى تخلص (من تاريخ الإضافة)."""
+    try:
+        start = dt.date.fromisoformat(str(b.get("d") or today()))
+    except (TypeError, ValueError):
+        start = now_local().date()
+    days = max(1, (now_local().date() - start).days + 1)
+    page = int(b.get("page") or 0)
+    pages = int(b.get("pages") or 0)
+    pace = page / float(days)
+    left = max(0, pages - page)
+    eta = int(-(-left // pace)) if pace > 0 else 0
+    return days, pace, left, eta
+
+
+def book_add(sid, name, pages, st=None):
+    """يضيف كتاب لمادة بعدد صفحاته."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    name = " ".join(str(name or "").split())[:60]
+    if not name:
+        return False, "اكتب اسم الكتاب: <code>/book add fiqh الفقه الميسر 120</code>"
+    try:
+        pages = int(str(pages).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الصفحات: <code>/book add fiqh الفقه الميسر 120</code>"
+    if pages < 1 or pages > 5000:
+        return False, "عدد الصفحات من ١ لـ ٥٠٠٠."
+    books = st.setdefault("books", [])
+    for b in books:
+        if isinstance(b, dict) and str(b.get("name") or "") == name and b.get("sid") == sid:
+            return False, "الكتاب ده متسجل خلاص في %s." % (sec.get("n") or sid)
+    books.append({"sid": sid, "name": name, "pages": pages, "page": 0,
+                  "d": today(), "upd": today()})
+    save(st)
+    return True, "📖 اتسجل «%s» في %s — %d صفحة." % (name, sec.get("n") or sid, pages)
+
+
+def book_set_page(index, page, st=None):
+    """يحدد الصفحة اللي وقفت عندها في كتاب بالرقم اللي في /books."""
+    st = load() if st is None else st
+    books = st.get("books") or []
+    try:
+        want = int(str(index).strip())
+        page = int(str(page).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الكتاب والصفحة: <code>/book 1 45</code>"
+    if want < 1 or want > len(books):
+        return False, "مفيش كتاب رقم %d — شوف القائمة: /books" % want
+    b = books[want - 1]
+    if not isinstance(b, dict):
+        return False, "الكتاب ده مش سليم — امسحه وضيفه تاني: /bookdel %d" % want
+    pages = int(b.get("pages") or 0)
+    if page < 0 or page > pages:
+        return False, "الصفحة لازم تكون من ٠ لـ %d." % pages
+    b["page"] = page
+    b["upd"] = today()
+    st["books"] = books
+    save(st)
+    days, pace, left, eta = _book_pace(b)
+    pct = int(round(100.0 * page / max(1, pages)))
+    msg = "📖 «%s» — صفحة %d من %d (%d%%)." % (str(b.get("name") or ""), page, pages, pct)
+    if left:
+        msg += chr(10) + "فاضل <b>%d</b> صفحة · سرعتك %g صفحة/يوم · تخلص في <b>%d</b> يوم." % (
+            left, round(pace, 1), eta)
+    else:
+        msg += chr(10) + "🎉 خلصت الكتاب!"
+    return True, msg
+
+
+def book_del(index, st=None):
+    """يمسح كتاب من القائمة."""
+    st = load() if st is None else st
+    books = st.get("books") or []
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الكتاب: <code>/bookdel 1</code>"
+    if want < 1 or want > len(books):
+        return False, "مفيش كتاب رقم %d — شوف القائمة: /books" % want
+    gone = books.pop(want - 1)
+    st["books"] = books
+    save(st)
+    return True, "🗑 اتشال: «%s»" % _clip(str((gone or {}).get("name") or ""), 50)
+
+
+def books_text(st=None):
+    st = st or load()
+    books = book_rows(st)
+    lines = ["📖 <b>كتبك</b>", ""]
+    if not books:
+        lines.append("مفيش كتب مسجلة.")
+        lines.append("")
+        lines.append("ضيف كتاب: <code>/book add fiqh الفقه الميسر 120</code>")
+        return "\n".join(lines)
+    total_left = 0
+    for i, b in enumerate(books, 1):
+        pages = int(b.get("pages") or 0)
+        page = int(b.get("page") or 0)
+        days, pace, left, eta = _book_pace(b)
+        total_left += left
+        sec = section(str(b.get("sid") or "")) or {}
+        pct = int(round(100.0 * page / max(1, pages)))
+        lines.append("<b>%d.</b> %s — %s" % (i, _clip(str(b.get("name") or ""), 40),
+                                            sec.get("n") or b.get("sid") or ""))
+        lines.append("   %d/%d صفحة (%d%%) · فاضل %d" % (page, pages, pct, left))
+        if pace > 0 and left:
+            lines.append("   %g صفحة/يوم · تخلص في %d يوم" % (round(pace, 1), eta))
+    lines.append("")
+    lines.append("إجمالي الفاضل: <b>%d</b> صفحة في %d كتاب." % (total_left, len(books)))
+    lines.append("<i>حدّث صفحتك: /book 1 45 · امسح: /bookdel 1</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تأملاتك أسبوع بأسبوع (دورة ١٤٩)
+def journal_trend_rows(weeks=6, st=None):
+    st = st or load()
+    today_d = now_local().date()
+    j = st.get("journal") or {}
+    mins = st.get("minutes_by_day") or {}
+    done_days = []
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and v.get("done"):
+            done_days.append(str(v["done"])[:10])
+    out = []
+    for i in range(int(weeks)):
+        d = today_d - dt.timedelta(days=7 * i)
+        monday = d - dt.timedelta(days=d.weekday())
+        days = [(monday + dt.timedelta(days=x)).isoformat() for x in range(7)]
+        focus = sum(int(mins.get(x) or 0) for x in days)
+        files = len([1 for x in done_days if x in days])
+        w = week_label(d)
+        out.append({"w": w, "focus": focus, "files": files,
+                    "reflected": w in j, "text": str(j.get(w) or "")})
+    return out
+
+
+def journal_trend_text(weeks=6, st=None):
+    st = st or load()
+    rows = journal_trend_rows(weeks, st)
+    lines = ["📈 <b>تأملاتك وحصيلتك أسبوع بأسبوع</b>", ""]
+    if not any(r["reflected"] or r["focus"] or r["files"] for r in rows):
+        lines.append("لسه مفيش بيانات في الأسابيع الأخيرة.")
+        lines.append("")
+        lines.append("اكتب تأمل الأسبوع: <code>/reflect إيه اللي كان صعب؟</code>")
+        return "\n".join(lines)
+    lines.append("<b>الأسبوع · تركيز · ملفات · تأمل</b>")
+    for r in rows:
+        lines.append("%s · %d د · %d ملف · %s" % (
+            r["w"], r["focus"], r["files"], "✅" if r["reflected"] else "—"))
+    cur, prev = rows[0], rows[1] if len(rows) > 1 else None
+    lines.append("")
+    if prev:
+        df = cur["focus"] - prev["focus"]
+        if df > 0:
+            lines.append("تركيزك أعلى من الأسبوع اللي فات بـ <b>%d</b> دقيقة." % df)
+        elif df < 0:
+            lines.append("تركيزك أقل من الأسبوع اللي فات بـ <b>%d</b> دقيقة." % abs(df))
+        else:
+            lines.append("تركيزك زي الأسبوع اللي فات بالظبط.")
+    best = max(rows, key=lambda r: r["focus"])
+    if best["focus"]:
+        lines.append("أحسن أسبوع في التركيز: <b>%s</b> (%d دقيقة)." % (best["w"], best["focus"]))
+    missing = [r["w"] for r in rows[:4] if not r["reflected"]]
+    if missing:
+        lines.append("أسابيع من غير تأمل: <b>%d</b> من آخر ٤." % len(missing))
+    lines.append("")
+    lines.append("<i>التأمل بيوريك اللي بيتحسن وانت مش واخد بالك: /reflect</i>")
+    return "\n".join(lines)
 
 
 def help_text(st=None):
@@ -11807,6 +11992,33 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         return ("مفيش حاجة مستنية تتلغي.",
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/books", "/كتبي"):
+        return (books_text(st), {"inline_keyboard": [[
+            {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/book", "/كتاب"):
+        if not args:
+            return (books_text(st), {"inline_keyboard": [[
+                {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        if args[0].strip() in ("add", "ضيف", "أضف"):
+            if len(args) < 4:
+                return ("اكتب: <code>/book add fiqh الفقه الميسر 120</code>",
+                        {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+            ok, msg = book_add(args[1], " ".join(args[2:-1]), args[-1], st=st)
+            return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        if len(args) < 2:
+            return ("اكتب رقم الكتاب والصفحة: <code>/book 1 45</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = book_set_page(args[0], args[1], st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookdel", "/امسح_كتاب"):
+        if not args:
+            return ("اكتب رقم الكتاب: <code>/bookdel 1</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = book_del(args[0], st=st)
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/journaltrend", "/تأملاتي"):
+        return (journal_trend_text(st=st), {"inline_keyboard": [[
+            {"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
