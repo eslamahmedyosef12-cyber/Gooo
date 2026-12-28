@@ -7139,6 +7139,9 @@ def focus_text(uid):
     lines.append("\nالنهارده: <b>%d دقيقة</b> في %d جلسة" % (s["today"], s["sessions_today"]))
     lines.append("الأسبوع: <b>%d دقيقة</b> · الإجمالي: <b>%d دقيقة</b> في %d جلسة"
                  % (s["week"], s["total"], s["sessions"]))
+    _fg = focus_goal_line(uid)
+    if _fg:
+        lines.append(_fg)
     lines.append("\n٢٥ دقيقة = ١٥ XP · ٤٥ = ٢٧ XP · ٦٠ = ٣٦ XP")
     rows = [[
         InlineKeyboardButton("⏱ ٢٥ دقيقة", callback_data="px:focus:25"),
@@ -14890,6 +14893,8 @@ def command_handlers():
         CommandHandler("offlinestats", cmd_offlinestats),
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
+        CommandHandler("focusgoal", cmd_focusgoal),
+        CommandHandler("exampaper", cmd_exampaper),
         CommandHandler("classoffline", cmd_classoffline),
         CommandHandler("timebalance", cmd_timebalance),
         CommandHandler("offlinesheet", cmd_offlinesheet),
@@ -15413,6 +15418,8 @@ def help_lines() -> str:
         "/offlinestats وقتك برّه البوت لكل مستوى (مثال: /offlinestats 30)\n"
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
+        "/focusgoal هدف التركيز اليومي بالدقايق (مثال: /focusgoal 60)\n"
+        "/exampaper نزّل ورقة امتحان من أضعف مستوياتك\n"
         "/classoffline (للمشرف) مذاكرة الفصل برّه البوت\n"
         "/timebalance ميزان وقتك جوه البوت وبرّه (مثال: /timebalance 30)\n"
         "/offlinesheet نزّل سجل مذاكرتك برّه البوت كملف\n"
@@ -21329,6 +21336,176 @@ async def cmd_classoffline(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     args = list(getattr(context, "args", None) or [])
     await update.message.reply_text(class_offline_text(args[0] if args else 7),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- هدف التركيز اليومي (دورة ١٥٣)
+def focus_goal(uid):
+    """هدف دقايق التركيز في اليوم."""
+    raw = meta_get("focus_goal_%d" % int(uid), "0")
+    try:
+        return max(0, int(str(raw).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_focus_goal(uid, minutes):
+    try:
+        minutes = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: <code>/focusgoal 60</code>"
+    if minutes < 0 or minutes > 600:
+        return False, "الهدف من ٠ لـ ٦٠٠ دقيقة في اليوم."
+    meta_set("focus_goal_%d" % int(uid), str(minutes))
+    if not minutes:
+        return True, "اتلغى هدف التركيز اليومي."
+    return True, "🎯 هدف تركيزك اليومي بقى <b>%d</b> دقيقة." % minutes
+
+
+def focus_goal_line(uid):
+    """سطر تقدم هدف التركيز، أو فاضي لو مفيش هدف."""
+    goal = focus_goal(uid)
+    if not goal:
+        return ""
+    done = focus_stats(uid)["today"]
+    pct = int(round(100.0 * done / max(1, goal)))
+    filled = min(10, int(round(pct / 10.0)))
+    bar = "█" * filled + "░" * (10 - filled)
+    if done >= goal:
+        return "🎯 هدف التركيز: %s <b>%d%%</b> ✅" % (bar, pct)
+    return "🎯 هدف التركيز: %s <b>%d%%</b> (%d من %d دقيقة)" % (bar, pct, done, goal)
+
+
+def focus_goal_text(uid):
+    goal = focus_goal(uid)
+    s = focus_stats(uid)
+    lines = ["🎯 <b>هدف التركيز اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف لسه.")
+        lines.append("")
+        lines.append("حدده: <code>/focusgoal 60</code> — ساعة تركيز في اليوم.")
+        lines.append("النهارده عملت <b>%d</b> دقيقة لحد دلوقتي." % s["today"])
+        return "\n".join(lines)
+    line = focus_goal_line(uid)
+    lines.append(line)
+    lines.append("")
+    lines.append("النهارده: <b>%d</b> دقيقة في %d جلسة." % (s["today"], s["sessions_today"]))
+    left = goal - s["today"]
+    if left > 0:
+        lines.append("فاضل <b>%d</b> دقيقة — جلسة واحدة تقدر تخلصها." % left)
+        lines.append("<i>ابدأ جلسة: /focus</i>")
+    else:
+        lines.append("خلصت هدفك النهارده — كمان جلسة تبقى فوق الهدف 💪")
+    lines.append("")
+    lines.append("<i>الأسبوع: %d دقيقة · غيّر الهدف: /focusgoal 90</i>" % s["week"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- ورقة امتحان من أضعف مستوياتك (دورة ١٥٣)
+def exam_paper_rows(uid, per_level=4, max_levels=5):
+    """أسئلة ورقة امتحان من أضعف مستويات الطالب."""
+    uid = int(uid)
+    weak = exam_weak_levels(uid, limit=max_levels)
+    if not weak:
+        lv = max(1, reached_level(uid))
+        weak = [{"lv": lv, "acc": None, "misses": 0}]
+    out = []
+    for w in weak[:max_levels]:
+        lv = int(w["lv"])
+        try:
+            quiz = C.level(lv).get("quiz") or []
+        except Exception:  # noqa: BLE001
+            continue
+        picked = 0
+        for i, q in enumerate(quiz):
+            if picked >= per_level:
+                break
+            if q.get("t") != "mcq" or not q.get("options"):
+                continue
+            out.append({"lv": lv, "qidx": i, "q": str(q.get("q") or ""),
+                        "options": list(q.get("options") or []),
+                        "answer": int(q.get("answer") or 0),
+                        "acc": w.get("acc")})
+            picked += 1
+    return out
+
+
+def exam_paper_file(uid, per_level=4):
+    """ملف ورقة امتحان: أسئلة من أضعف مستوياتك + مفتاح الإجابة."""
+    uid = int(uid)
+    rows = exam_paper_rows(uid, per_level=per_level)
+    if not rows:
+        return None, "مفيش أسئلة كفاية في المحتوى عشان أجهّز ورقة."
+    lines = ["ورقة امتحان — من أضعف مستوياتك", "=" * 30,
+             "عدد الأسئلة: %d" % len(rows), ""]
+    lv_now = None
+    n = 0
+    key = []
+    for r in rows:
+        if r["lv"] != lv_now:
+            lv_now = r["lv"]
+            acc = r["acc"]
+            head = "المستوى %d" % lv_now
+            if acc is not None:
+                head += " (دقتك %d%%)" % int(round(100 * acc))
+            lines.append("")
+            lines.append("— %s —" % head)
+        n += 1
+        lines.append("%d) %s" % (n, r["q"]))
+        for j, opt in enumerate(r["options"]):
+            lines.append("   %s) %s" % ("ABCDEFG"[j] if j < 7 else str(j + 1), opt))
+        key.append("%d) %s" % (n, "ABCDEFG"[r["answer"]] if r["answer"] < 7 else r["answer"] + 1))
+        lines.append("")
+    lines.append("")
+    lines.append("مفتاح الإجابة")
+    lines.append("-" * 14)
+    lines.extend(key)
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("exampaper_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "exam_paper.txt"
+
+
+async def cmd_focusgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(focus_goal_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = set_focus_goal(uid, args[0])
+    if ok:
+        msg += "\n\n" + focus_goal_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_exampaper(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    per = 4
+    if args:
+        try:
+            per = max(1, min(10, int(str(args[0]).strip())))
+        except (TypeError, ValueError):
+            per = 4
+    path, info = exam_paper_file(update.effective_user.id, per)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(
+            document=open(path, "rb"), filename=info,
+            caption="📝 ورقة امتحان من أضعف مستوياتك + مفتاح الإجابة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي — جرّب تاني.",
                                     reply_markup=_home_kb())
 
 

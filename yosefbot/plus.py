@@ -6282,6 +6282,8 @@ HELP_GROUPS = [
         ("/bookplan", "كام صفحة في اليوم تخلص الكتاب (مثال: /bookplan 1 2027-01-15)"),
         ("/doubtsprep", "أسئلتك مرتّبة بأقرب حصة"),
         ("/classgap", "مواد في جدولك ومش بتذاكرها"),
+        ("/classload", "أيامك المزحومة مقابل مذاكرتك"),
+        ("/doubtfind", "دوّر في أسئلتك (مثال: /doubtfind كسر)"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -6949,6 +6951,109 @@ def class_gap_text(days=7, st=None):
         lines.append("<i>ابدأ بملف واحد منهم النهارده: /plan</i>")
     else:
         lines.append("كل مواد جدولك اتحركت الأسبوع ده 👌")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أثقل يوم في جدولك (دورة ١٥٣)
+def class_load_rows(st=None):
+    """لكل يوم في الأسبوع: عدد الحصص، دقايق التركيز المسجلة فيه، والملفات اللي خلّصتها."""
+    st = st or load()
+    per_day = {}
+    for r in class_rows(st):
+        d = int(r.get("d") or 0)
+        per_day[d] = per_day.get(d, 0) + 1
+    mins = st.get("minutes_by_day") or {}
+    done = {}
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and v.get("done"):
+            day = str(v["done"])[:10]
+            done[day] = done.get(day, 0) + 1
+    today_d = now_local().date()
+    out = []
+    for d in WEEK_ORDER:
+        days = []
+        for back in range(28):
+            x = today_d - dt.timedelta(days=back)
+            if x.weekday() == d:
+                days.append(x.isoformat())
+        focus = sum(int(mins.get(x) or 0) for x in days)
+        files = sum(int(done.get(x) or 0) for x in days)
+        out.append({"d": d, "lessons": per_day.get(d, 0), "focus": focus,
+                    "files": files, "weeks": 4})
+    return out
+
+
+def class_load_text(st=None):
+    st = st or load()
+    rows = class_load_rows(st)
+    lines = ["📊 <b>جدولك مقابل مذاكرتك — آخر ٤ أسابيع</b>", ""]
+    if not any(r["lessons"] for r in rows):
+        lines.append("مفيش حصص في جدولك لسه.")
+        lines.append("")
+        lines.append("<i>ضيف: <code>/class add الأحد 1 fiqh</code></i>")
+        return "\n".join(lines)
+    lines.append("<b>اليوم · حصص · تركيز · ملفات</b>")
+    for r in rows:
+        if not r["lessons"] and not r["focus"] and not r["files"]:
+            continue
+        lines.append("%s · %d · %d د · %d" % (DAY_AR[r["d"]], r["lessons"],
+                                              r["focus"], r["files"]))
+    busy = [r for r in rows if r["lessons"] >= 3]
+    quiet = [r for r in busy if r["focus"] == 0]
+    lines.append("")
+    if quiet:
+        lines.append("⚠️ أيام عليك فيها <b>٣ حصص أو أكتر</b> وما فيش تركيز مسجل: %s"
+                     % "، ".join(DAY_AR[r["d"]] for r in quiet))
+        lines.append("<i>سجّل جلسة: /focus · أو برّه البوت: /logminutes 30 fiqh</i>")
+    elif busy:
+        lines.append("أيامك المزحومة فيها تركيز مسجل 👌")
+    heaviest = max(rows, key=lambda r: (r["lessons"], -r["focus"]))
+    if heaviest["lessons"]:
+        lines.append("أثقل يوم عندك: <b>%s</b> — %d حصة." % (
+            DAY_AR[heaviest["d"]], heaviest["lessons"]))
+    best = max(rows, key=lambda r: r["focus"])
+    if best["focus"]:
+        lines.append("أكتر يوم بتذاكر فيه: <b>%s</b> — %d دقيقة في ٤ أسابيع."
+                     % (DAY_AR[best["d"]], best["focus"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بحث في أسئلتك (دورة ١٥٣)
+def doubt_find(query, st=None, limit=10):
+    """يدوّر في أسئلتك (المفتوحة والمقفولة)."""
+    st = st or load()
+    q = " ".join(str(query or "").split()).lower()
+    if len(q) < 2:
+        return [], "اكتب كلمة تدوّر عليها: <code>/doubtfind كسر</code>"
+    out = []
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict):
+            continue
+        body = str(r.get("q") or "")
+        sec = section(str(r.get("sid") or "")) or {}
+        name = sec.get("n") or str(r.get("sid") or "")
+        if q in body.lower() or q in name.lower():
+            out.append({"q": body, "n": name, "d": str(r.get("d") or ""),
+                        "done": str(r.get("done") or "")})
+    return out[:int(limit)], ""
+
+
+def doubt_find_text(query, st=None):
+    rows, err = doubt_find(query, st)
+    if err:
+        return err
+    lines = ["🔍 <b>أسئلتك فيها «%s»</b>" % _clip(str(query).strip(), 30), ""]
+    if not rows:
+        lines.append("مفيش سؤال فيه الكلمة دي.")
+        lines.append("")
+        lines.append("<i>كل الأسئلة: /doubts</i>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        mark = "✅" if r["done"] else "❓"
+        lines.append("%s <b>%d.</b> %s" % (mark, i, _clip(r["q"], 70)))
+        lines.append("   %s · %s" % (r["n"], r["d"]))
+    lines.append("")
+    lines.append("لقيت <b>%d</b> سؤال." % len(rows))
     return "\n".join(lines)
 
 
@@ -12519,6 +12624,16 @@ def handle_command(text, sections=None):
         return (class_gap_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
             {"text": "🗓 الجدول", "callback_data": "home"}],
             [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classload", "/حمولة_الأسبوع"):
+        return (class_load_text(st), {"inline_keyboard": [[
+            {"text": "🗓 الجدول", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtfind", "/دوّر_في_أسئلتي"):
+        if not args:
+            return ("اكتب كلمة تدوّر عليها: <code>/doubtfind كسر</code>",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return (doubt_find_text(" ".join(args), st=st),
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
