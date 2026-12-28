@@ -15025,6 +15025,8 @@ def command_handlers():
         CommandHandler("rate", cmd_rate),
         CommandHandler("confidence", cmd_confidence),
         CommandHandler("confboard", cmd_confboard),
+        CommandHandler("confplan", cmd_confplan),
+        CommandHandler("examconf", cmd_examconf),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15580,6 +15582,97 @@ async def cmd_confboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(class_conf_text(), reply_markup=owner_kb())
 
 
+def conf_weak_rows(uid, max_score=2):
+    """دروس الطالب اللي ثقته فيها ضعيفة."""
+    return [r for r in conf_rows(uid) if int(r["score"]) <= int(max_score)]
+
+
+def conf_plan_text(uid):
+    """خطة ٧ أيام مبنية على الدروس اللي ثقتك فيها ضعيفة."""
+    uid = int(uid)
+    weak = conf_weak_rows(uid, 2)
+    lines = ["\U0001F5D3 <b>خطة الدروس اللي ثقتك فيها ضعيفة</b>", ""]
+    if not weak:
+        rated = conf_rows(uid)
+        if not rated:
+            lines.append("لسه ما قيّمتش دروس.")
+            lines.append("")
+            lines.append("قيّم درس خلصته: <code>/rate 3 2 4</code> — والخطة هتتبني لوحدها.")
+        else:
+            lines.append("كل الدروس اللي قيّمتها ثقتك فيها ٣ أو أكتر \U0001F44F")
+            lines.append("تشوف تقييماتك: /confidence")
+        return "\n".join(lines)
+    picked = weak[:14]
+    per_day = max(1, -(-len(picked) // 7))
+    start = today()
+    days = [picked[i:i + per_day] for i in range(0, len(picked), per_day)][:7]
+    lines.append("عندك <b>%d</b> درس ثقتك فيهم ضعيفة — وزّعتهم على <b>%d</b> يوم."
+                 % (len(picked), len(days)))
+    for i, chunk in enumerate(days):
+        d = start + dt.timedelta(days=i)
+        if i == 0:
+            label = "النهارده"
+        elif i == 1:
+            label = "بكرة"
+        else:
+            label = WEEKDAYS_AR[d.weekday()]
+        lines.append("")
+        lines.append("<b>%s %d/%d</b>" % (label, d.day, d.month))
+        for r in chunk:
+            lines.append("  • م%d درس %d — %s %s <code>/lessonrecap %d %d</code>" % (
+                r["lv"], r["ls"], CONF_FACES.get(r["score"], "\U0001F642"),
+                esc(r["t"]), r["lv"], r["ls"]))
+    lines.append("")
+    lines.append("بعد ما تراجع، ارفع تقييمك: <code>/rate 3 2 4</code>")
+    return "\n".join(lines)
+
+
+def exam_conf_text(uid):
+    """ورقة قبل الامتحان: مواعيد مستوياتك والدروس اللي ثقتك فيها ضعيفة."""
+    uid = int(uid)
+    exams = [e for e in level_exams(uid) if int(e.get("days") or 0) >= 0]
+    lines = ["\U0001F3AF <b>ثقتك قبل الامتحان</b>", ""]
+    if not exams:
+        lines.append("مفيش مواعيد امتحانات مستويات متسجلة.")
+        lines.append("سجّل: <code>/examdate 3 2027-01-10</code>")
+        lines.append("وتشوف تقييماتك: /confidence")
+        return "\n".join(lines)
+    by_lv = {}
+    for r in conf_rows(uid):
+        by_lv.setdefault(int(r["lv"]), []).append(r)
+    for e in exams[:3]:
+        lv = int(e["lv"])
+        days = int(e["days"])
+        when = "النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days)
+        lines.append("<b>مستوى %d</b> — %s (%s)" % (lv, when, e["date"]))
+        rows = by_lv.get(lv) or []
+        low = [r for r in rows if int(r["score"]) <= 2]
+        if not rows:
+            lines.append("  • لسه ما قيّمتش دروسه — <code>/rate %d 1 3</code>" % lv)
+        elif low:
+            lines.append("  • راجع الأول: " + " · ".join(
+                "درس %d (%s)" % (r["ls"], esc(r["t"])) for r in low[:4]))
+        else:
+            lines.append("  • كل دروسه ثقتك فيها كويسة \u2705")
+        lines.append("  • خطة المستوى: <code>/levelplan %d</code>" % lv)
+        lines.append("")
+    return "\n".join(lines).rstrip()
+
+
+async def cmd_confplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        conf_plan_text(update.effective_user.id), reply_markup=_home_kb())
+
+
+async def cmd_examconf(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        exam_conf_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -15637,6 +15730,8 @@ def help_lines() -> str:
         "/rate قيّم ثقتك في درس (/rate 3 2 4)\n"
         "/confidence دروس ثقتك فيها ضعيفة\n"
         "/confboard (للمشرف) ثقة الفصل في الدروس\n"
+        "/confplan خطة مراجعة الدروس اللي ثقتك فيها ضعيفة\n"
+        "/examconf ثقتك في دروس الامتحان الجاي\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

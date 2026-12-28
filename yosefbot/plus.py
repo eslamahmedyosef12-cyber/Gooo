@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "conf": {},          # sid -> ثقتك في المادة (1 لـ 5)
     "_snap": None,      # نسخة قبل آخر أمر مبوّظ (عشان /undo)
     "items": {},          # "sid::title" -> {"done": iso, "reviews": n, "next": iso, "saved": bool}
     "xp": 0,
@@ -6223,6 +6224,8 @@ HELP_GROUPS = [
         ("/planfix", "رتّب خطتي المتأخرة"),
         ("/night", "روتين قبل النوم"), ("/break", "نصيحة راحة"),
         ("/chart", "دقايق تركيزك آخر ٧ أيام"), ("/undo", "تراجع عن آخر أمر بوّظ بيانات"),
+        ("/confidence", "ثقتك في موادك (مثال: /confidence fiqh 4)"),
+        ("/warmup", "تسخين 5 دقايق من أصعب ملفاتك"),
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
@@ -12479,6 +12482,117 @@ def week_chart_text(st=None):
     return "\n".join(lines)
 
 
+# --------------------------------------------------- ثقة المواد + تسخين
+CONF_FACES2 = {1: "\U0001F630", 2: "\U0001F615", 3: "\U0001F642", 4: "\U0001F603", 5: "\U0001F929"}
+
+
+def set_subject_conf(sid, score, st=None):
+    """يسجل ثقتك في مادة من 1 لـ 5."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "مفيش مادة بالكود ده. شوف المواد: /board"
+    try:
+        sc = int(str(score).strip())
+    except (TypeError, ValueError):
+        return False, "الصيغة: <code>/confidence fiqh 4</code> — من 1 لـ 5."
+    if sc < 1 or sc > 5:
+        return False, "درجة الثقة من 1 لـ 5."
+    st.setdefault("conf", {})[sid] = sc
+    save(st)
+    return True, "\u2705 ثقتك في <b>%s</b>: %d/5 %s" % (
+        _esc(sec.get("n") or sid), sc, CONF_FACES2.get(sc, ""))
+
+
+def conf_rows_sub(st=None):
+    """ثقتك في كل مادة مرتّبة من الأقل."""
+    st = st or load()
+    out = []
+    for sid, v in (st.get("conf") or {}).items():
+        try:
+            sc = int(v)
+        except (TypeError, ValueError):
+            continue
+        sec = section(sid) or {}
+        out.append({"sid": sid, "n": sec.get("n") or sid, "score": sc})
+    out.sort(key=lambda r: (r["score"], r["sid"]))
+    return out
+
+
+def conf_text_sub(st=None):
+    st = st or load()
+    rows = conf_rows_sub(st)
+    lines = ["\U0001F39A <b>ثقتك في موادك</b>", ""]
+    if not rows:
+        lines.append("لسه ما قيّمتش مواد.")
+        lines.append("قيّم مادة: <code>/confidence fiqh 4</code> (من 1 لـ 5).")
+        return "\n".join(lines)
+    avg = sum(r["score"] for r in rows) / float(len(rows))
+    low = [r for r in rows if r["score"] <= 2]
+    lines.append("متوسط ثقتك <b>%.1f</b>/5 في %d مادة." % (avg, len(rows)))
+    lines.append("")
+    if low:
+        lines.append("\u26a0\ufe0f مواد محتاجة وقت أكتر:")
+        for r in low:
+            lines.append("• %s %s — %d/5 · <code>/sprint %s</code> · <code>/itemhistory %s</code>" % (
+                CONF_FACES2.get(r["score"], ""), _esc(r["n"]), r["score"], r["sid"], r["sid"]))
+    else:
+        lines.append("مفيش مادة ثقتك فيها ضعيفة \U0001F44F")
+    high = [r for r in rows if r["score"] >= 4]
+    if high:
+        lines.append("")
+        lines.append("ثقتك عالية في: " + " · ".join(_esc(r["n"]) for r in high[:4]))
+    lines.append("")
+    lines.append("غيّر تقييمك: <code>/confidence fiqh 5</code>")
+    return "\n".join(lines)
+
+
+def warmup_text(st=None):
+    """تسخين 5 دقايق: مراجعة سريعة من أصعب ملفاتك وأخطائك."""
+    st = st or load()
+    items = plan_items(3, st)
+    sid = items[0][0] if items else None
+    if not sid:
+        hard_all = hard_items(st)
+        sid = hard_all[0][0] if hard_all else None
+    lines = ["\U0001F525 <b>تسخين 5 دقايق</b>", ""]
+    if not sid:
+        lines.append("مفيش ملفات مفتوحة — شوف /board وابدأ بملف.")
+        return "\n".join(lines)
+    name = (section(sid) or {}).get("n") or sid
+    lines.append("المادة: <b>%s</b>" % _esc(name))
+    prompts = []
+    for row in hard_items(st):
+        if len(prompts) >= 3:
+            break
+        if row[0] != sid or row[3]:
+            continue
+        prompts.append("اشرح «%s» لنفسك في سطرين من غير ما تفتح الملف." % _esc(row[2]))
+    for r in miss_rows(sid, 30, st):
+        if len(prompts) >= 5:
+            break
+        f = str(r.get("f") or "").strip()
+        why = str(r.get("why") or "").strip()
+        if f:
+            prompts.append("افتكر غلطتك في «%s»%s — إيه اللي ضيّعها؟" % (
+                _esc(f), (" (" + _esc(why) + ")") if why else ""))
+        else:
+            prompts.append("افتكر غلطتك الأخيرة في %s — إيه سببها؟" % _esc(name))
+    if not prompts:
+        for row in items[:3]:
+            if row[0] == sid:
+                prompts.append("راجع «%s» بسرعة قبل ما تبدأ." % _esc(row[2]))
+    if not prompts:
+        prompts.append("افتح أول ملف في %s واقرأ عنوانه بصوت عالي." % _esc(name))
+    lines.append("")
+    for i, pr in enumerate(prompts[:5], 1):
+        lines.append("%d. %s" % (i, pr))
+    lines.append("")
+    lines.append("خلصت؟ <code>/focus</code> جلسة كاملة")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12499,6 +12613,21 @@ def handle_command(text, sections=None):
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/chart", "/مخطط"):
         return (week_chart_text(st),
+                {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+
+    if cmd in ("/confidence", "/ثقة"):
+        if args:
+            ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
+            if not ok:
+                return (msg, {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+            return (msg + "\n\n" + conf_text_sub(load()),
+                    {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (conf_text_sub(st),
+                {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/warmup", "/تسخين"):
+        return (warmup_text(st),
                 {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
                                       {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
 
