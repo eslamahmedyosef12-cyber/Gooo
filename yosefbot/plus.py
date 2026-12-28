@@ -6264,6 +6264,7 @@ HELP_GROUPS = [
         ("/notesfile", "ملاحظات مادة كملف"),
         ("/subjectnotes", "كل ملاحظات مادة في رسالة"),
         ("/examsweek", "امتحانات الأسبوع الجاي وحالتها"),
+        ("/cancel", "إلغاء ملاحظة مستنية"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
     ]),
     ("📝 الملاحظات والمراجعة", [
@@ -11798,6 +11799,14 @@ def handle_command(text, sections=None):
         return (exam_conflict_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/cancel", "/إلغاء"):
+        pend = st.get("pending_note")
+        cancel_pending_note()
+        if pend:
+            return ("❌ اتلغت — مفيش ملاحظة اتسجلت.",
+                    {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        return ("مفيش حاجة مستنية تتلغي.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
