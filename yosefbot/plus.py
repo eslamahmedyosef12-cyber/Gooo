@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "conf_goal": 2,      # هدف أسبوعي: كام مادة تحسّن ثقتها
     "conf_hist": [],     # تاريخ تقييمات الثقة [{"d","k","s"}]
     "conf": {},          # sid -> ثقتك في المادة (1 لـ 5)
     "_snap": None,      # نسخة قبل آخر أمر مبوّظ (عشان /undo)
@@ -6229,6 +6230,8 @@ HELP_GROUPS = [
         ("/warmup", "تسخين 5 دقايق من أصعب ملفاتك"),
         ("/conftrend", "اتجاه ثقتك أسبوع بأسبوع"),
         ("/confexam", "ثقتك في مواد امتحاناتك الجاية"),
+        ("/confgoal", "هدف أسبوعي لتحسين ثقتك"),
+        ("/confwork", "ثقتك مقابل الوقت اللي بتحطه"),
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
@@ -12682,6 +12685,116 @@ def conf_exam_text(st=None):
     return "\n".join(lines).rstrip()
 
 
+def conf_goal_get(st=None):
+    st = st or load()
+    try:
+        return max(1, min(10, int(st.get("conf_goal") or 2)))
+    except (TypeError, ValueError):
+        return 2
+
+
+def set_conf_goal(value, st=None):
+    """هدف أسبوعي لتحسين ثقتك في المواد."""
+    st = st or load()
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: <code>/confgoal 2</code> — عدد المواد اللي عايز تحسّنها."
+    if n < 1 or n > 10:
+        return False, "الهدف من 1 لـ 10 مواد."
+    st["conf_goal"] = n
+    save(st)
+    return True, "\u2705 هدفك: تحسّن ثقتك في <b>%d</b> مادة." % n
+
+
+def conf_goal_stats(st=None):
+    """مواد كانت ثقتها ضعيفة واتحسنت، ومواد لسه ضعيفة."""
+    st = st or load()
+    t0 = dt.date.fromisoformat(today())
+    ever = []
+    for r in (st.get("conf_hist") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+        except (TypeError, ValueError):
+            continue
+        age = (t0 - d).days
+        if age < 0 or age > 30 or sc > 2:
+            continue
+        k = str(r.get("k") or "")
+        if k and k not in ever:
+            ever.append(k)
+    now = {r["sid"]: r["score"] for r in conf_rows_sub(st)}
+    improved = [k for k in ever if now.get(k, 0) >= 3]
+    still = [k for k in ever if now.get(k, 0) <= 2]
+    return {"goal": conf_goal_get(st), "improved": improved, "still": still}
+
+
+def conf_goal_text(st=None):
+    st = st or load()
+    data = conf_goal_stats(st)
+    goal = data["goal"]
+    done = len(data["improved"])
+    pct = int(round(100.0 * min(done, goal) / goal)) if goal else 0
+    lines = ["\U0001F3AF <b>هدف الثقة الأسبوعي</b>", ""]
+    lines.append("الهدف: تحسّن <b>%d</b> مادة — خلّصت <b>%d</b> (%d%%)" % (goal, done, pct))
+    filled = int(round(pct / 10.0))
+    lines.append("\u2588" * filled + "\u2591" * (10 - filled))
+    if done >= goal:
+        lines.append("")
+        lines.append("\U0001F389 خلّصت هدفك — <code>/confgoal %d</code> لو عايز ترفعه." % (goal + 1))
+    lines.append("")
+    if data["still"]:
+        names = {r["sid"]: r["n"] for r in conf_rows_sub(st)}
+        lines.append("لسه محتاج شغل: " + " · ".join(
+            _esc(names.get(k, k)) for k in data["still"][:5]))
+        lines.append("ابدأ بواحدة: <code>/sprint %s</code>" % data["still"][0])
+    else:
+        lines.append("مفيش مادة ضعيفة مسجلة في آخر 30 يوم \U0001F44F")
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/confgoal 3</code> · التقييم: <code>/confidence fiqh 4</code>")
+    return "\n".join(lines)
+
+
+def conf_work_text(days=14, st=None):
+    """ثقتك في كل مادة مقابل الوقت اللي بتحطه فيها."""
+    st = st or load()
+    days = max(1, int(days))
+    mins = minutes_by_subject(st, days)
+    rows = conf_rows_sub(st)
+    lines = ["\u2696\ufe0f <b>ثقتك مقابل وقتك</b> — آخر %d يوم" % days, ""]
+    if not rows:
+        lines.append("لسه ما قيّمتش مواد.")
+        lines.append("قيّم مادة: <code>/confidence fiqh 4</code>")
+        return "\n".join(lines)
+    total = sum(int(v) for v in mins.values())
+    avg = (total / float(len(rows))) if rows else 0
+    gaps = []
+    for r in rows:
+        m = int(mins.get(r["sid"], 0))
+        note = ""
+        if r["score"] <= 2:
+            gaps.append(r)
+            if avg == 0 or m < avg:
+                note = " \u26a0\ufe0f وقت قليل لثقة ضعيفة"
+            else:
+                note = " \u26a0\ufe0f ثقة ضعيفة — كمّل بنفس الوقت"
+        elif r["score"] >= 4 and m >= avg and avg:
+            note = " \u2705 كويس"
+        lines.append("• <b>%s</b> — ثقة %d/5 · <b>%d</b> دقيقة%s"
+                     % (_esc(r["n"]), r["score"], m, note))
+    lines.append("")
+    if gaps:
+        lines.append("ابدأ بـ: " + " · ".join("<code>/focus %s 25</code>" % g["sid"] for g in gaps[:2]))
+    elif total:
+        lines.append("توزيع وقتك ماشي مع ثقتك \U0001F44F")
+    else:
+        lines.append("مفيش جلسات مسجلة الفترة دي — <code>/focus fiqh 25</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12714,6 +12827,19 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_text_sub(st),
                 {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confgoal", "/هدف_الثقة"):
+        if args:
+            ok, msg = set_conf_goal(args[0], st)
+            if not ok:
+                return (msg, {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+            return (msg + "\n\n" + conf_goal_text(load()),
+                    {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (conf_goal_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confwork", "/ثقة_ووقت"):
+        return (conf_work_text(14, st),
+                {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
                                       {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/conftrend", "/اتجاه_الثقة"):
         return (conf_trend_text(st),

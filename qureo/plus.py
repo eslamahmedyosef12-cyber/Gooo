@@ -7722,6 +7722,14 @@ def parent_report_text(uid) -> str:
     if _ex:
         lines.append("• أقرب امتحان: م%d بعد <b>%d</b> يوم (%s)"
                      % (_ex[0]["lv"], _ex[0]["days"], _ex[0]["date"][5:]))
+    _conf = conf_rows(uid)
+    if _conf:
+        _avg = sum(r["score"] for r in _conf) / float(len(_conf))
+        _weak = [r for r in _conf if int(r["score"]) <= 2]
+        lines.append("• ثقته في دروسه: <b>%.1f</b>/5 في %d درس" % (_avg, len(_conf)))
+        if _weak:
+            lines.append("• دروس محتاجة دعم: <b>%d</b> (أولها م%d درس %d)"
+                         % (len(_weak), _weak[0]["lv"], _weak[0]["ls"]))
     lines.append("")
     if rem and wk["lessons"] == 0:
         lines.append("💡 الخطة: يبدأ بدرس واحد النهارده — تحدي اليوم بياخد دقيقتين.")
@@ -15029,6 +15037,7 @@ def command_handlers():
         CommandHandler("examconf", cmd_examconf),
         CommandHandler("conftrend", cmd_conftrend),
         CommandHandler("confmiss", cmd_confmiss),
+        CommandHandler("confgoal", cmd_confgoal),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15808,6 +15817,103 @@ async def cmd_confmiss(update: Update, context: ContextTypes.DEFAULT_TYPE):
         conf_miss_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+# --------------------------------------------------- هدف الثقة الأسبوعي
+CONF_GOAL_PREFIX = "confgoal:%d"
+
+
+def conf_goal_get(uid):
+    try:
+        return max(1, min(20, int(meta_get(CONF_GOAL_PREFIX % int(uid), "3") or 3)))
+    except (TypeError, ValueError):
+        return 3
+
+
+def set_conf_goal(uid, value):
+    """هدف أسبوعي: كام درس ضعيف تحسّن."""
+    uid = int(uid)
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم: <code>/confgoal 3</code> — عدد الدروس اللي عايز تحسّنها."
+    if n < 1 or n > 20:
+        return False, "الهدف من 1 لـ 20 درس."
+    meta_set(CONF_GOAL_PREFIX % uid, str(n))
+    return True, "\u2705 هدفك: تحسّن <b>%d</b> درس في الثقة." % n
+
+
+def conf_goal_stats(uid):
+    """كام درس كان ضعيف في آخر 30 يوم واتحسن، وكام لسه ضعيف."""
+    uid = int(uid)
+    t0 = today()
+    ever_weak = []
+    for r in conf_hist(uid):
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+            lvn = int(r.get("lv"))
+            lsn = int(r.get("ls"))
+        except (TypeError, ValueError):
+            continue
+        if (t0 - d).days > 30 or (t0 - d).days < 0:
+            continue
+        if sc <= 2:
+            k = "%d:%d" % (lvn, lsn)
+            if k not in ever_weak:
+                ever_weak.append(k)
+    now = {"%d:%d" % (r["lv"], r["ls"]): int(r["score"]) for r in conf_rows(uid)}
+    improved = [k for k in ever_weak if now.get(k, 0) >= 3]
+    still = [k for k in ever_weak if now.get(k, 0) <= 2]
+    return {"goal": conf_goal_get(uid), "improved": improved, "still": still}
+
+
+def conf_goal_text(uid):
+    uid = int(uid)
+    st = conf_goal_stats(uid)
+    goal = st["goal"]
+    improved = st["improved"]
+    still = st["still"]
+    done = len(improved)
+    pct = int(round(100.0 * min(done, goal) / goal)) if goal else 0
+    lines = ["\U0001F3AF <b>هدف الثقة الأسبوعي</b>", ""]
+    lines.append("الهدف: تحسّن <b>%d</b> درس — خلّصت <b>%d</b> (%d%%)" % (goal, done, pct))
+    filled = int(round(pct / 10.0))
+    lines.append("\u2588" * filled + "\u2591" * (10 - filled))
+    if done >= goal:
+        lines.append("")
+        lines.append("\U0001F389 خلّصت هدفك — <code>/confgoal %d</code> لو عايز ترفعه." % (goal + 1))
+    lines.append("")
+    if still:
+        lines.append("لسه محتاج شغل (%d):" % len(still))
+        titles = {"%d:%d" % (r["lv"], r["ls"]): r for r in conf_rows(uid)}
+        for k in still[:5]:
+            r = titles.get(k)
+            if not r:
+                continue
+            lines.append("• م%d درس %d — %s <code>/lessonrecap %d %d</code>" % (
+                r["lv"], r["ls"], esc(r["t"]), r["lv"], r["ls"]))
+    else:
+        lines.append("مفيش درس ضعيف مسجل في آخر 30 يوم \U0001F44F")
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/confgoal 5</code> · التقييم: <code>/rate 3 2 4</code>")
+    return "\n".join(lines)
+
+
+async def cmd_confgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = set_conf_goal(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + conf_goal_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(conf_goal_text(uid), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -15869,6 +15975,7 @@ def help_lines() -> str:
         "/examconf ثقتك في دروس الامتحان الجاي\n"
         "/conftrend اتجاه ثقتك أسبوع بأسبوع\n"
         "/confmiss أولوية المراجعة: ثقة ضعيفة + أخطاء\n"
+        "/confgoal هدف أسبوعي لتحسين ثقتك في الدروس\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
