@@ -6296,6 +6296,8 @@ HELP_GROUPS = [
         ("/tnotes", "ملاحظات المدرس لكل مادة"),
         ("/tnotedel", "امسح ملاحظة مدرس (مثال: /tnotedel 1)"),
         ("/tnotefind", "دوّر في كلام المدرس (مثال: /tnotefind سهو)"),
+        ("/tnotesheet", "ورقة كلام المدرس كملف"),
+        ("/doubtstats", "حصيلة أسئلتك للمدرس"),
         ("/bookspeed", "سرعة قراءتك لكل كتاب"),
         ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
         ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
@@ -7828,6 +7830,98 @@ def tnote_find_text(query, st=None):
         lines.append("   %s · %s" % (r["n"], r["d"]))
     lines.append("")
     lines.append("لقيت <b>%d</b> ملاحظة." % len(rows))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ورقة كلام المدرس (دورة ١٦٢)
+def tnotes_sheet_txt(st=None):
+    """ورقة ملاحظات المدرس مرتّبة بالمادة وأقرب حصة — للطباعة."""
+    st = load() if st is None else st
+    rows = tnote_rows(None, st, 200)
+    out = ["كلام المدرس — ملاحظاتي", "=" * 26, "التاريخ: %s" % today(),
+           "عدد الملاحظات: %d" % len(rows), ""]
+    if not rows:
+        out.append("مفيش ملاحظات مسجلة.")
+        return ("\n".join(out) + "\n").encode("utf-8")
+    by_subject = {}
+    for r in rows:
+        by_subject.setdefault(str(r.get("sid") or ""), []).append(r)
+
+    def _order(sid):
+        step = next_class_day(sid, st)
+        return (step is None, step or 0, sid)
+
+    for sid in sorted(by_subject, key=_order):
+        sec = section(sid) or {}
+        step = next_class_day(sid, st)
+        if step is None:
+            when = "مفيش حصة في الجدول"
+        elif step == 0:
+            when = "الحصة النهارده"
+        elif step == 1:
+            when = "الحصة بكرة"
+        else:
+            when = "الحصة بعد %d يوم" % step
+        out.append("")
+        out.append("— %s (%s) —" % (sec.get("n") or sid, when))
+        for r in by_subject[sid]:
+            out.append("  • %s   [%s]" % (str(r.get("t") or ""), str(r.get("d") or "")))
+    out.append("")
+    out.append("(زوّد ملاحظة: /tnote fiqh النص)")
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------------------------ حصيلة أسئلتك (دورة ١٦٢)
+def doubt_stats(st=None):
+    st = st or load()
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict)]
+    today_d = now_local().date()
+    open_rows, closed = [], 0
+    ages = []
+    by_subject = {}
+    for r in rows:
+        sid = str(r.get("sid") or "")
+        sec = section(sid) or {}
+        name = sec.get("n") or sid
+        if r.get("done"):
+            closed += 1
+            continue
+        open_rows.append(r)
+        by_subject[name] = by_subject.get(name, 0) + 1
+        d = str(r.get("d") or "")
+        try:
+            ages.append(max(0, (today_d - dt.date.fromisoformat(d)).days))
+        except (TypeError, ValueError):
+            continue
+    return {"total": len(rows), "open": len(open_rows), "closed": closed,
+            "avg_age": round(sum(ages) / float(len(ages)), 1) if ages else 0.0,
+            "oldest": max(ages) if ages else 0, "by_subject": by_subject}
+
+
+def doubt_stats_text(st=None):
+    st = st or load()
+    s = doubt_stats(st)
+    lines = ["📊 <b>حصيلة أسئلتك للمدرس</b>", ""]
+    if not s["total"]:
+        lines.append("مسجلتش أي سؤال لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>")
+        return "\n".join(lines)
+    lines.append("سجلت <b>%d</b> سؤال · قفلت <b>%d</b> · فاضل <b>%d</b>."
+                 % (s["total"], s["closed"], s["open"]))
+    if s["open"]:
+        lines.append("متوسط عمر السؤال المفتوح: <b>%g</b> يوم · الأقدم: <b>%d</b> يوم."
+                     % (s["avg_age"], s["oldest"]))
+        lines.append("")
+        lines.append("<b>لكل مادة:</b>")
+        for name, n in sorted(s["by_subject"].items(), key=lambda kv: -kv[1])[:6]:
+            lines.append("  • %s — <b>%d</b> سؤال مفتوح" % (name, n))
+        if s["oldest"] >= 7:
+            lines.append("")
+            lines.append("⏳ عندك سؤال مستني من <b>%d</b> يوم — شوفه: /doubtstale" % s["oldest"])
+    else:
+        lines.append("")
+        lines.append("كل أسئلتك اتقفلت 👌")
     return "\n".join(lines)
 
 
@@ -13493,6 +13587,14 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         return (tnote_find_text(" ".join(args), st=st),
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnotesheet", "/ورقة_كلام_المدرس"):
+        return ("📄 ورقة كلام المدرس جاهزة كملف — اطبعها قبل الحصص.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "tnotesheet")
+    if cmd in ("/doubtstats", "/حصيلة_أسئلتي"):
+        return (doubt_stats_text(st), {"inline_keyboard": [[
+            {"text": "❓ كل الأسئلة", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},

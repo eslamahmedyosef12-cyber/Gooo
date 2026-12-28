@@ -14928,6 +14928,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("cardgoal", cmd_cardgoal),
+        CommandHandler("classcards", cmd_classcards),
         CommandHandler("duelrematch", cmd_duelrematch),
         CommandHandler("reflect", cmd_reflect),
         CommandHandler("reflections", cmd_reflections),
@@ -15468,6 +15470,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/cardgoal هدف بطاقاتك اليومي (مثال: /cardgoal 10)\n"
+        "/classcards (للمشرف) بطاقات الفصل المتأخرة\n"
         "/duelrematch أعِد تحدي بنفس الأسئلة (مثال: /duelrematch ABCDE)\n"
         "/reflect تأملك الأسبوعي (و /reflections تشوف اللي فات)\n"
         "/reflectstreak سلسلة أسابيع تأملك\n"
@@ -16560,6 +16564,13 @@ def all_goals(uid):
         if og:
             out.append({"k": "offline", "name": "مذاكرة برّه البوت (دقايق)",
                         "done": offline_stats(uid, 7)["total"], "goal": og})
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        cg = int(card_goal(uid) or 0)
+        if cg:
+            out.append({"k": "cards", "name": "بطاقات النهارده",
+                        "done": cards_done_today(uid), "goal": cg})
     except Exception:  # noqa: BLE001
         pass
     try:
@@ -21832,6 +21843,116 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- هدف البطاقات اليومي (دورة ١٦٢)
+def cards_done_today(uid):
+    """كام بطاقة راجعتها النهارده (جوه أو برّه البوت)."""
+    uid = int(uid)
+    row = _one("SELECT COUNT(*) n FROM px_srs WHERE user_id=? AND last=?",
+               (uid, today().isoformat())) or {}
+    return int(row.get("n") or 0)
+
+
+def card_goal(uid):
+    raw = meta_get("card_goal_%d" % int(uid), "0")
+    try:
+        return max(0, int(str(raw).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_card_goal(uid, n):
+    try:
+        n = int(str(n).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد البطاقات: <code>/cardgoal 10</code>"
+    if n < 0 or n > 200:
+        return False, "الهدف من ٠ لـ ٢٠٠ بطاقة في اليوم."
+    meta_set("card_goal_%d" % int(uid), str(n))
+    if not n:
+        return True, "اتلغى هدف البطاقات اليومي."
+    return True, "🎯 هدفك بقى <b>%d</b> بطاقة في اليوم." % n
+
+
+def card_goal_line(uid):
+    goal = card_goal(uid)
+    if not goal:
+        return ""
+    done = cards_done_today(uid)
+    pct = int(round(100.0 * done / max(1, goal)))
+    filled = min(10, int(round(pct / 10.0)))
+    bar = "█" * filled + "░" * (10 - filled)
+    if done >= goal:
+        return "🎯 بطاقات النهارده: %s <b>%d%%</b> ✅" % (bar, pct)
+    return "🎯 بطاقات النهارده: %s <b>%d%%</b> (%d من %d)" % (bar, pct, done, goal)
+
+
+def card_goal_text(uid):
+    uid = int(uid)
+    goal = card_goal(uid)
+    done = cards_done_today(uid)
+    due = srs_count(uid)
+    lines = ["🃏 <b>هدف البطاقات اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف لسه.")
+        lines.append("")
+        lines.append("حدده: <code>/cardgoal 10</code> — ١٠ بطاقات في اليوم.")
+        lines.append("مستحق النهارده: <b>%d</b> بطاقة." % due)
+        return "\n".join(lines)
+    lines.append(card_goal_line(uid))
+    lines.append("")
+    lines.append("راجعت النهارده: <b>%d</b> · فاضل مستحق: <b>%d</b>" % (done, due))
+    left = goal - done
+    if left > 0:
+        lines.append("فاضل <b>%d</b> بطاقة على الهدف." % left)
+        lines.append("<i>راجع: /cards · أو نزّل ورقة: /reviewsheet</i>")
+    else:
+        lines.append("خلصت هدفك النهارده ✅")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- بطاقات الفصل المتأخرة (دورة ١٦٢)
+def class_cards_rows(limit=100):
+    """لكل طالب: عدد البطاقات المستحقة عليه."""
+    rows = _all("SELECT r.user_id, r.name, "
+                "(SELECT COUNT(*) FROM px_srs s WHERE s.user_id=r.user_id AND s.due<=?) n "
+                "FROM registrations r ORDER BY n DESC, r.name ASC",
+                (today().isoformat(),))
+    return [{"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+             "due": int(r["n"] or 0)} for r in rows][:int(limit)]
+
+
+def class_cards_stats():
+    rows = class_cards_rows(1000)
+    behind = [r for r in rows if r["due"] >= 10]
+    return {"students": len(rows), "behind": len(behind),
+            "total_due": sum(r["due"] for r in rows),
+            "top": rows[:5]}
+
+
+def class_cards_text():
+    s = class_cards_stats()
+    lines = ["🃏 <b>بطاقات الفصل المتأخرة</b>", ""]
+    if not s["students"]:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    if not s["total_due"]:
+        lines.append("مفيش بطاقات مستحقة على حد — الفصل متظبط 👌")
+        return "\n".join(lines)
+    lines.append("إجمالي المستحق: <b>%d</b> بطاقة · طلاب عليهم ١٠ أو أكتر: <b>%d</b>"
+                 % (s["total_due"], s["behind"]))
+    lines.append("")
+    lines.append("<b>أعلى ٥:</b>")
+    for i, r in enumerate(s["top"], 1):
+        if not r["due"]:
+            break
+        lines.append("  %d. %s — <b>%d</b> بطاقة" % (i, esc(r["name"]), r["due"]))
+    if s["behind"]:
+        lines.append("")
+        lines.append("⚠️ <b>%d</b> طالب وراهم ١٠ بطاقات أو أكتر — ذكّرهم بالمراجعة."
+                     % s["behind"])
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- تأملك الأسبوعي (دورة ١٦٠)
 def set_reflection(uid, text, week=None):
     """يحفظ تأمل الأسبوع (واحد لكل أسبوع)."""
@@ -22012,6 +22133,30 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_cardgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(card_goal_text(uid), reply_markup=_home_kb())
+        return
+    ok, msg = set_card_goal(uid, args[0])
+    if ok:
+        msg += "\n\n" + card_goal_text(uid)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_classcards(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_cards_text(), reply_markup=_home_kb())
 
 
 async def cmd_duelrematch(update: Update, context: ContextTypes.DEFAULT_TYPE):
