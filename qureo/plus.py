@@ -15038,6 +15038,8 @@ def command_handlers():
         CommandHandler("conftrend", cmd_conftrend),
         CommandHandler("confmiss", cmd_confmiss),
         CommandHandler("confgoal", cmd_confgoal),
+        CommandHandler("confnote", cmd_confnote),
+        CommandHandler("confalert", cmd_confalert),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15525,7 +15527,7 @@ def class_conf_text(limit=8):
     students = 0
     try:
         rows_u = _all("SELECT user_id FROM students")
-    except sqlite3.Error:
+    except Exception:  # noqa: BLE001
         rows_u = []
     for row in rows_u:
         try:
@@ -15761,7 +15763,7 @@ def conf_miss_text(uid, limit=6):
     try:
         miss = _all("SELECT level, COUNT(*) AS c FROM mistakes "
                     "WHERE user_id=? AND mastered=0 GROUP BY level", (uid,))
-    except sqlite3.Error:
+    except Exception:  # noqa: BLE001
         miss = []
     counts = {}
     for r in miss:
@@ -15914,6 +15916,178 @@ async def cmd_confgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(conf_goal_text(uid), reply_markup=_home_kb())
 
 
+CONF_N_PREFIX = "confn:%d"
+
+
+def _conf_notes(uid):
+    try:
+        raw = meta_get(CONF_N_PREFIX % int(uid), "")
+        d = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        d = {}
+    return d if isinstance(d, dict) else {}
+
+
+def set_conf_lesson_note(uid, lv, lesson, text):
+    """الطالب بيكتب سبب إن ثقته في درس ضعيفة."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+        lsn = int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return False, "الصيغة: <code>/confnote 3 2 مش فاهم الكسور</code>"
+    body = " ".join(str(text or "").split())[:200]
+    if len(body) < 3:
+        return False, "اكتب السبب: <code>/confnote 3 2 مش فاهم الكسور</code>"
+    try:
+        title, _pts = lesson_points(lvn, lsn)
+    except (OSError, ValueError, KeyError, TypeError):
+        title = ""
+    if not title:
+        return False, "مفيش درس رقم %d في مستوى %d." % (lsn, lvn)
+    d = _conf_notes(uid)
+    d["%d:%d" % (lvn, lsn)] = {"t": body, "d": today().isoformat()}
+    meta_set(CONF_N_PREFIX % uid, json.dumps(d, ensure_ascii=False))
+    return True, "\u2705 سجلت سبب ضعف ثقتك في \u00ab%s\u00bb." % title
+
+
+def conf_notes_text(uid):
+    uid = int(uid)
+    notes = _conf_notes(uid)
+    lines = ["\U0001F4DD <b>أسباب ضعف ثقتك</b>", ""]
+    if not notes:
+        lines.append("لسه ما كتبتش أسباب.")
+        lines.append("اكتب: <code>/confnote 3 2 مش فاهم الكسور</code>")
+        return "\n".join(lines)
+    conf = {"%d:%d" % (r["lv"], r["ls"]): int(r["score"]) for r in conf_rows(uid)}
+    shown = 0
+    for k, rec in notes.items():
+        try:
+            lvn, lsn = [int(x) for x in str(k).split(":")[:2]]
+        except (TypeError, ValueError):
+            continue
+        try:
+            title, _pts = lesson_points(lvn, lsn)
+        except (OSError, ValueError, KeyError, TypeError):
+            title = ""
+        sc = conf.get(k)
+        extra = (" — ثقة %d/5" % sc) if sc else ""
+        lines.append("• م%d درس %d — %s%s" % (lvn, lsn, esc(title or ""), extra))
+        lines.append("  %s <i>(%s)</i>" % (esc(str((rec or {}).get("t") or "")),
+                                          esc(str((rec or {}).get("d") or ""))))
+        shown += 1
+        if shown >= 12:
+            break
+    lines.append("")
+    lines.append("امسح سبب: <code>/confnote 3 2 -</code>")
+    return "\n".join(lines)
+
+
+def conf_alert_text(limit=10):
+    """للمشرف: طلاب ثقتهم نزلت الأسبوع ده أو عندهم دروس ضعيفة كتير."""
+    t0 = today()
+    rows = []
+    try:
+        students = _all("SELECT user_id FROM students")
+    except Exception:  # noqa: BLE001
+        students = []
+    for row in students:
+        try:
+            uid = int(row["user_id"])
+        except (TypeError, ValueError):
+            continue
+        hist = conf_hist(uid)
+        if not hist:
+            continue
+        this_w = []
+        last_w = []
+        for r in hist:
+            try:
+                d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+                sc = int(r.get("s"))
+            except (TypeError, ValueError):
+                continue
+            age = (t0 - d).days
+            if 0 <= age < 7:
+                this_w.append(sc)
+            elif 7 <= age < 14:
+                last_w.append(sc)
+        if not this_w:
+            continue
+        avg_now = sum(this_w) / float(len(this_w))
+        avg_before = (sum(last_w) / float(len(last_w))) if last_w else None
+        weak = len([r for r in conf_rows(uid) if int(r["score"]) <= 2])
+        drop = (avg_before - avg_now) if avg_before is not None else 0.0
+        if drop >= 0.7 or weak >= 4:
+            name = str(uid)
+            try:
+                row_n = _one("SELECT full_name FROM students WHERE user_id=?", (uid,))
+                if row_n and row_n["full_name"]:
+                    name = str(row_n["full_name"])
+            except (KeyError, TypeError, ValueError):
+                pass
+            rows.append({"uid": uid, "name": name, "now": avg_now,
+                         "before": avg_before, "drop": drop, "weak": weak})
+    lines = ["\U0001F6A8 <b>ثقة الطلاب — محتاجين متابعة</b>", ""]
+    if not rows:
+        lines.append("مفيش حد نزلت ثقته الأسبوع ده \U0001F44F")
+        return "\n".join(lines)
+    rows.sort(key=lambda r: (-r["drop"], -r["weak"]))
+    lines.append("طلاب ثقتهم نزلت أو عندهم دروس ضعيفة كتير:")
+    lines.append("")
+    for r in rows[:limit]:
+        bits = []
+        if r["before"] is not None:
+            bits.append("من %.1f لـ %.1f" % (r["before"], r["now"]))
+        else:
+            bits.append("%.1f" % r["now"])
+        bits.append("%d درس ضعيف" % r["weak"])
+        lines.append("• <b>%s</b> — %s · <code>/studentdrill %d</code>"
+                     % (esc(str(r["name"])), " · ".join(bits), r["uid"]))
+    if len(rows) > limit:
+        lines.append("… وفيه %d كمان." % (len(rows) - limit))
+    return "\n".join(lines)
+
+
+async def cmd_confnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    kb = _home_kb()
+    if len(args) < 2:
+        await update.message.reply_text(conf_notes_text(uid), reply_markup=kb)
+        return
+    lv, lesson = args[0], args[1]
+    body = " ".join(args[2:]).strip()
+    if body == "-":
+        notes = _conf_notes(uid)
+        try:
+            key = "%d:%d" % (int(lv), int(lesson))
+        except (TypeError, ValueError):
+            key = None
+        if key and key in notes:
+            notes.pop(key)
+            meta_set(CONF_N_PREFIX % uid, json.dumps(notes, ensure_ascii=False))
+            await update.message.reply_text("\U0001F5D1 اتمسح السبب.", reply_markup=kb)
+            return
+        await update.message.reply_text("مفيش سبب مسجل للدرس ده.", reply_markup=kb)
+        return
+    ok, msg = set_conf_lesson_note(uid, lv, lesson, body)
+    if not ok:
+        await update.message.reply_text(msg, reply_markup=kb)
+        return
+    await update.message.reply_text(msg + "\n\n" + conf_notes_text(uid), reply_markup=kb)
+
+
+async def cmd_confalert(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(conf_alert_text(), reply_markup=owner_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -15976,6 +16150,8 @@ def help_lines() -> str:
         "/conftrend اتجاه ثقتك أسبوع بأسبوع\n"
         "/confmiss أولوية المراجعة: ثقة ضعيفة + أخطاء\n"
         "/confgoal هدف أسبوعي لتحسين ثقتك في الدروس\n"
+        "/confnote اكتب سبب ضعف ثقتك في درس (/confnote 3 2 مش فاهم)\n"
+        "/confalert (للمشرف) طلاب ثقتهم نزلت الأسبوع ده\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

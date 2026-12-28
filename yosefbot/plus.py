@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "conf_notes": {},     # sid -> {"t": سبب ضعف الثقة, "d": تاريخ}
     "conf_goal": 2,      # هدف أسبوعي: كام مادة تحسّن ثقتها
     "conf_hist": [],     # تاريخ تقييمات الثقة [{"d","k","s"}]
     "conf": {},          # sid -> ثقتك في المادة (1 لـ 5)
@@ -6232,6 +6233,8 @@ HELP_GROUPS = [
         ("/confexam", "ثقتك في مواد امتحاناتك الجاية"),
         ("/confgoal", "هدف أسبوعي لتحسين ثقتك"),
         ("/confwork", "ثقتك مقابل الوقت اللي بتحطه"),
+        ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
+        ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
     ("📚 الملفات والمواد", [
         ("/board", "المواد"), ("/itemhistory", "تاريخ ملفات مادة"),
@@ -12795,6 +12798,106 @@ def conf_work_text(days=14, st=None):
     return "\n".join(lines)
 
 
+def findall_text(query, st=None):
+    """بحث واحد في كل حاجة: ملفات وملاحظات وأخطاء وأسئلة وكلام مدرسين وكتب."""
+    st = st or load()
+    q = " ".join(str(query or "").split()).strip().lower()
+    lines = ["\U0001F50E <b>بحث في كل حاجة</b> — \u00ab%s\u00bb" % _esc(q), ""]
+    if len(q) < 2:
+        lines.append("اكتب كلمتين على الأقل: <code>/findall كسر</code>")
+        return "\n".join(lines)
+
+    def hit(*parts):
+        return any(q in str(pp or "").lower() for pp in parts)
+
+    found = []
+    for sid, idx, item in all_items():
+        t = item.get("t") or ""
+        if hit(t):
+            found.append(("\U0001F4C4 ملف", t, (section(sid) or {}).get("n") or sid))
+
+    for k, v in (st.get("notes") or {}).items():
+        body = v if isinstance(v, str) else str((v or {}).get("t") or "")
+        if hit(body):
+            title = str(k).split("::")[-1]
+            found.append(("\U0001F4DD ملاحظة", title, body[:60]))
+
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        if hit(r.get("f"), r.get("why")):
+            found.append(("\u274c غلطة", str(r.get("f") or r.get("why") or ""),
+                          (section(str(r.get("sid") or "")) or {}).get("n") or str(r.get("sid") or "")))
+
+    for r in (st.get("doubts") or []):
+        if isinstance(r, dict) and hit(r.get("q")):
+            found.append(("\u2753 سؤال", str(r.get("q") or "")[:60],
+                          (section(str(r.get("sid") or "")) or {}).get("n") or str(r.get("sid") or "")))
+
+    for r in (st.get("teacher_notes") or []):
+        if isinstance(r, dict) and hit(r.get("t")):
+            found.append(("\U0001F5E3 كلام مدرس", str(r.get("t") or "")[:60],
+                          (section(str(r.get("sid") or "")) or {}).get("n") or str(r.get("sid") or "")))
+
+    for r in (st.get("books") or []):
+        if isinstance(r, dict) and hit(r.get("name")):
+            found.append(("\U0001F4DA كتاب", str(r.get("name") or ""),
+                          (section(str(r.get("sid") or "")) or {}).get("n") or str(r.get("sid") or "")))
+
+    if not found:
+        lines.append("مفيش حاجة فيها الكلمة دي.")
+        lines.append("جرّب كلمة أقصر أو شوف /search للبحث في الملاحظات.")
+        return "\n".join(lines)
+
+    counts = {}
+    for kind, _label, _where in found:
+        counts[kind] = counts.get(kind, 0) + 1
+    lines.append("لقيت <b>%d</b> نتيجة: %s" % (
+        len(found), " · ".join("%s %d" % (k, v) for k, v in counts.items())))
+    lines.append("")
+    for kind, label, where in found[:12]:
+        lines.append("%s — %s <i>(%s)</i>" % (kind, _esc(label), _esc(where)))
+    if len(found) > 12:
+        lines.append("… وفيه <b>%d</b> كمان — ضيّق البحث." % (len(found) - 12))
+    return "\n".join(lines)
+
+
+def set_conf_note(sid, text, st=None):
+    """سبب إن ثقتك في المادة ضعيفة."""
+    st = st or load()
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "مفيش مادة بالكود ده. شوف المواد: /board"
+    body = " ".join(str(text or "").split())[:200]
+    if len(body) < 3:
+        return False, "اكتب السبب: <code>/confnote fiqh مش فاهم باب البيوع</code>"
+    st.setdefault("conf_notes", {})[sid] = {"t": body, "d": today()}
+    save(st)
+    return True, "\u2705 سجلت سبب ضعف ثقتك في <b>%s</b>." % _esc(sec.get("n") or sid)
+
+
+def conf_notes_text(st=None):
+    st = st or load()
+    rows = st.get("conf_notes") or {}
+    lines = ["\U0001F4DD <b>أسباب ضعف ثقتك</b>", ""]
+    if not rows:
+        lines.append("لسه ما كتبتش أسباب.")
+        lines.append("اكتب: <code>/confnote fiqh مش فاهم باب البيوع</code>")
+        return "\n".join(lines)
+    conf = {r["sid"]: r["score"] for r in conf_rows_sub(st)}
+    for sid, rec in rows.items():
+        name = (section(sid) or {}).get("n") or sid
+        score = conf.get(sid)
+        extra = (" — ثقة %d/5" % score) if score else ""
+        lines.append("• <b>%s</b>%s" % (_esc(name), extra))
+        lines.append("  %s <i>(%s)</i>" % (_esc(str((rec or {}).get("t") or "")),
+                                          _esc(str((rec or {}).get("d") or ""))))
+    lines.append("")
+    lines.append("امسح سبب: <code>/confnote fiqh -</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -12828,6 +12931,25 @@ def handle_command(text, sections=None):
         return (conf_text_sub(st),
                 {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
                                       {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/findall", "/دور_في_كل_حاجة"):
+        return (findall_text(" ".join(args), st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confnote", "/سبب_الثقة"):
+        kb = {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
+        if not args:
+            return (conf_notes_text(st), kb, None)
+        sid = args[0]
+        body = " ".join(args[1:]).strip()
+        if body == "-":
+            notes = dict(st.get("conf_notes") or {})
+            if sid in notes:
+                notes.pop(sid)
+                st["conf_notes"] = notes
+                save(st)
+                return ("\U0001F5D1 اتمسح سبب %s." % sid, kb, None)
+            return ("مفيش سبب مسجل للمادة دي.", kb, None)
+        ok, msg = set_conf_note(sid, body, st)
+        return ((msg + "\n\n" + conf_notes_text(load())) if ok else msg, kb, None)
     if cmd in ("/confgoal", "/هدف_الثقة"):
         if args:
             ok, msg = set_conf_goal(args[0], st)

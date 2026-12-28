@@ -76,7 +76,8 @@ def main():
     t = plus.daily_reminder_text(A)
     check("فيه النوم", "نومك" in t or "هدفك" in t, t[:800])
 
-    # تذكير حقيقي
+    # تذكير حقيقي (بنقفل الهدوء عشان الاختبار مايعتمدش على الساعة)
+    plus.set_quiet(A, "off")
     plus.set_reminder_at(A, "00:01")
     out = plus.reminder_targets()
     mine = [x for x in out if x[0] == A]
