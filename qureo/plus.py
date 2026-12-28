@@ -14931,6 +14931,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("weekstart", cmd_weekstart),
+        CommandHandler("classreflect", cmd_classreflect),
         CommandHandler("searchall", cmd_searchall),
         CommandHandler("cardgoal", cmd_cardgoal),
         CommandHandler("classcards", cmd_classcards),
@@ -15474,6 +15476,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/weekstart حصيلة أسبوعك اللي فات وأهداف الجديد\n"
+        "/classreflect (للمشرف) مين كتب تأمل الأسبوع\n"
         "/searchall بحث في الدروس والملاحظات والأخطاء مرة واحدة\n"
         "/cardgoal هدف بطاقاتك اليومي (مثال: /cardgoal 10)\n"
         "/classcards (للمشرف) بطاقات الفصل المتأخرة\n"
@@ -21848,6 +21852,82 @@ def cards_offline_done(uid, n, grade=1):
     return True, msg
 
 
+# ------------------------------------------------- بداية الأسبوع (دورة ١٦٤)
+def week_start_text(uid):
+    """حصيلة آخر ٧ أيام + اقتراح أهداف الأسبوع الجديد."""
+    uid = int(uid)
+    s = week_stats(uid)
+    acc = int(round(100 * s["correct"] / s["answers"])) if s["answers"] else 0
+    due = srs_count(uid)
+    off = offline_stats(uid, 7)
+    sl = sleep_trend(uid, 7)
+    lines = ["🚀 <b>بداية أسبوع جديد</b>", "", "<b>حصيلة آخر ٧ أيام:</b>"]
+    lines.append("• دروس جديدة: <b>%d</b> · إجابات: <b>%d</b> (دقة %d%%)"
+                 % (s["lessons"], s["answers"], acc))
+    lines.append("• تحدي اليوم: <b>%d/7</b> · محاكاة: <b>%d</b>" % (s["daily_days"], s["exams"]))
+    lines.append("• بطاقات مستحقة دلوقتي: <b>%d</b>" % due)
+    if off["total"]:
+        lines.append("• مذاكرة برّه البوت: <b>%s</b>" % _mins_hm(off["total"]))
+    if sl["logged"]:
+        lines.append("• متوسط نومك: <b>%g</b> ساعة" % sl["avg"])
+    lines.append("")
+    lines.append("<b>اقتراح الأسبوع:</b>")
+    tips = []
+    if s["lessons"] < 3:
+        tips.append("دروس: <code>/weekgoal %d</code> — هدف خفيف تقدر توصله."
+                    % max(3, int(week_goal(uid) or 3)))
+    if due > 20:
+        tips.append("بطاقات: <code>/cardgoal 10</code> — %d بطاقة مستحقة كتير." % due)
+    elif due:
+        tips.append("بطاقات: <code>/cardgoal %d</code> — خلّص المستحق." % min(20, due))
+    if not off["total"]:
+        tips.append("مذاكرة برّه: <code>/offlinegoal 180</code> — سجّل الكتاب والورق.")
+    if acc and acc < 60:
+        tips.append("دقتك %d%% — ابدأ ببطاقات المراجعة قبل الأسئلة الجديدة." % acc)
+    if s["daily_days"] < 4:
+        tips.append("حافظ على السلسلة: <code>/daily</code> بياخد دقيقتين.")
+    if not tips:
+        tips.append("كمّل بنفس الانتظام — زوّد محاكاة واحدة: <code>/mock</code>")
+    for tip in tips[:4]:
+        lines.append("• %s" % tip)
+    lines.append("")
+    lines.append("<i>خطة الأسبوع: /weekplan · تأملك: /reflect</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------- تأملات الفصل (دورة ١٦٤)
+def class_reflect_rows(week=None):
+    """طلاب كتبوا تأمل الأسبوع ده ولا لأ."""
+    wk = str(week or week_key())
+    rows = _all("SELECT r.user_id, r.name, "
+                "(SELECT COUNT(*) FROM px_reflect f WHERE f.user_id=r.user_id AND f.week=?) n "
+                "FROM registrations r ORDER BY n DESC, r.name ASC", (wk,))
+    return [{"uid": int(r["user_id"]), "name": str(r["name"] or "طالب"),
+             "done": int(r["n"] or 0) > 0} for r in rows]
+
+
+def class_reflect_text():
+    rows = class_reflect_rows()
+    lines = ["📓 <b>تأملات الفصل — %s</b>" % week_key(), ""]
+    if not rows:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    done = [r for r in rows if r["done"]]
+    missing = [r for r in rows if not r["done"]]
+    pct = int(round(100.0 * len(done) / len(rows)))
+    lines.append("كتبوا تأملهم: <b>%d</b> من <b>%d</b> (%d%%)" % (len(done), len(rows), pct))
+    if done:
+        lines.append("")
+        lines.append("<b>كتبوا:</b> %s" % "، ".join(esc(r["name"]) for r in done[:8]))
+    if missing:
+        lines.append("")
+        lines.append("<b>لسه ما كتبوش (%d):</b> %s"
+                     % (len(missing), "، ".join(esc(r["name"]) for r in missing[:8])))
+        lines.append("")
+        lines.append("<i>ذكّرهم: <code>/reflect إيه اللي كان صعب الأسبوع ده؟</code></i>")
+    return "\n".join(lines)
+
+
 # ------------------------------------------------- بحث شامل (دورة ١٦٣)
 def search_all(uid, word):
     """بحث واحد في الدروس والملاحظات والأخطاء والتمارين."""
@@ -22207,6 +22287,23 @@ def parent_month_text(uid) -> str:
     lines.append("")
     lines.append("<i>التقرير ده معمول أوتوماتيك من نشاطه في بوت QUREO.</i>")
     return "\n".join(lines)
+
+
+async def cmd_weekstart(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(week_start_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_classreflect(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_reflect_text(), reply_markup=_home_kb())
 
 
 async def cmd_searchall(update: Update, context: ContextTypes.DEFAULT_TYPE):

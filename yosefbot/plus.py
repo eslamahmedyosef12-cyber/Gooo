@@ -74,6 +74,7 @@ DEFAULT = {
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
     "books": [],                # [{"sid","name","pages","page","d","upd"}] كتبك
     "book_log": [],             # [{"d": تاريخ, "name": الكتاب, "page": n}] سجل صفحاتك
+    "book_goal": 0,             # هدف الصفحات في اليوم
     "timetable": [],            # [{"d": 0-6, "p": الحصة, "sid": المادة}] جدول الحصص
     "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
     "teacher_notes": [],        # [{"d","sid","t"}] كلام المدرس المهم
@@ -6300,6 +6301,8 @@ HELP_GROUPS = [
         ("/doubtstats", "حصيلة أسئلتك للمدرس"),
         ("/bookspeed", "سرعة قراءتك لكل كتاب"),
         ("/bookgap", "كتب وقفت فيها من كام يوم"),
+        ("/bookgoal", "هدف الصفحات اليومي (مثال: /bookgoal 10)"),
+        ("/tnoteweek", "كلام المدرس آخر أسبوع"),
         ("/mbsheet", "ورقة غلطاتك المفتوحة كملف"),
         ("/exampack", "ملف تحضير امتحان مادة (مثال: /exampack fiqh)"),
         ("/doubtsdone", "اقفل كذا سؤال مرة واحدة (مثال: /doubtsdone 1,3)"),
@@ -7999,6 +8002,98 @@ def mb_sheet_txt(st=None):
     out.append("")
     out.append("(بعد ما تصلحها: /mbdel رقم أو /mbfixall)")
     return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# ------------------------------------------------------------------ هدف الصفحات (دورة ١٦٤)
+def book_pages_today(st=None):
+    """كام صفحة اتقدمت النهارده في كل كتبك (من سجل الصفحات)."""
+    st = st or load()
+    day = today()
+    total = 0
+    for b in book_rows(st):
+        name = str(b.get("name") or "")
+        log = [r for r in (st.get("book_log") or [])
+               if isinstance(r, dict) and str(r.get("name") or "") == name]
+        todays = [int(r.get("page") or 0) for r in log if str(r.get("d") or "") == day]
+        if not todays:
+            continue
+        before = [int(r.get("page") or 0) for r in log if str(r.get("d") or "") < day]
+        base = max(before) if before else 0
+        total += max(0, max(todays) - base)
+    return total
+
+
+def set_book_goal(pages, st=None):
+    own = st is None
+    st = st or load()
+    try:
+        n = int(str(pages).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الصفحات: <code>/bookgoal 10</code>"
+    if n < 0 or n > 500:
+        return False, "الهدف من ٠ لـ ٥٠٠ صفحة في اليوم."
+    st["book_goal"] = n
+    save(st)
+    if not n:
+        return True, "اتلغى هدف الصفحات اليومي."
+    return True, "🎯 هدفك بقى <b>%d</b> صفحة في اليوم." % n
+
+
+def book_goal_text(st=None):
+    st = st or load()
+    goal = int(st.get("book_goal") or 0)
+    done = book_pages_today(st)
+    lines = ["📄 <b>هدف الصفحات اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف لسه.")
+        lines.append("")
+        lines.append("حدده: <code>/bookgoal 10</code> — ١٠ صفحات في اليوم.")
+        lines.append("النهارده اتقدمت <b>%d</b> صفحة." % done)
+        return "\n".join(lines)
+    pct = int(round(100.0 * done / max(1, goal)))
+    filled = min(10, int(round(pct / 10.0)))
+    bar = "█" * filled + "░" * (10 - filled)
+    lines.append("%s <b>%d%%</b> — %d من %d صفحة" % (bar, pct, done, goal))
+    lines.append("")
+    if done >= goal:
+        lines.append("خلصت هدفك النهارده ✅")
+    else:
+        lines.append("فاضل <b>%d</b> صفحة." % (goal - done))
+        lines.append("<i>حدّث صفحتك: /books · أو اقرا وقوللي: /book 1 45</i>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ كلام المدرس الأسبوع ده (دورة ١٦٤)
+def tnote_week_rows(days=7, st=None):
+    st = st or load()
+    days = max(1, int(days))
+    start = (now_local().date() - dt.timedelta(days=days - 1)).isoformat()
+    rows = [r for r in tnote_rows(None, st, 1000) if str(r.get("d") or "") >= start]
+    return rows
+
+
+def tnote_week_text(days=7, st=None):
+    st = st or load()
+    days = max(1, min(60, int(days)))
+    rows = tnote_week_rows(days, st)
+    lines = ["🗣 <b>كلام المدرس — آخر %d يوم</b>" % days, ""]
+    if not rows:
+        lines.append("مفيش ملاحظات جديدة.")
+        lines.append("")
+        lines.append("سجّل: <code>/tnote fiqh ركز على السهو</code>")
+        return "\n".join(lines)
+    by_subject = {}
+    for r in rows:
+        by_subject.setdefault(str(r.get("sid") or ""), []).append(r)
+    for sid, items in sorted(by_subject.items(), key=lambda kv: -len(kv[1])):
+        sec = section(sid) or {}
+        lines.append("<b>%s</b> (%d):" % (sec.get("n") or sid, len(items)))
+        for it in items[:4]:
+            lines.append("  • %s" % _clip(str(it.get("t") or ""), 70))
+    lines.append("")
+    lines.append("جديد: <b>%d</b> ملاحظة في %d مادة." % (len(rows), len(by_subject)))
+    lines.append("<i>الورقة للطباعة: /tnotesheet</i>")
+    return "\n".join(lines)
 
 
 def help_text(st=None):
@@ -13679,6 +13774,19 @@ def handle_command(text, sections=None):
         return ("📄 ورقة غلطاتك المفتوحة جاهزة كملف.",
                 {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
                 "mbsheet")
+    if cmd in ("/bookgoal", "/هدف_الصفحات"):
+        if not args:
+            return (book_goal_text(st), {"inline_keyboard": [[
+                {"text": "📖 كتبي", "callback_data": "home"}],
+                [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = set_book_goal(args[0], st=st)
+        if ok:
+            msg += chr(10) + chr(10) + book_goal_text(load())
+        return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnoteweek", "/كلام_المدرس_الأسبوع"):
+        return (tnote_week_text(args[0] if args else 7, st=st), {"inline_keyboard": [[
+            {"text": "🗣 كل الملاحظات", "callback_data": "home"}],
+            [{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
