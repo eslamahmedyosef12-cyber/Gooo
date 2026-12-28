@@ -6286,6 +6286,8 @@ HELP_GROUPS = [
         ("/doubtfind", "دوّر في أسئلتك (مثال: /doubtfind كسر)"),
         ("/classfree", "أيام مفيش فيها حصص وبتذاكر فيها ولا لأ"),
         ("/classnext", "حصتك الجاية وإيه اللي محتاجه"),
+        ("/doubtsheet", "ورقة أسئلتك للمدرس كملف"),
+        ("/classsheet", "ورقة جدول حصصك كملف"),
         ("/classswap", "انقل حصة ليوم تاني (مثال: /classswap 1 الثلاثاء 3)"),
         ("/doubtstale", "أسئلة مستنية من زمان (مثال: /doubtstale 14)"),
         ("/focustats", "تركيزي لكل مادة"), ("/efficiency", "كفاءة وقتي"),
@@ -7250,6 +7252,67 @@ def class_swap(index, day_word, period, st=None):
     return True, "🔀 اتنقلت حصة %s من %s %d لـ %s %d." % (
         sec.get("n") or target.get("sid"), DAY_AR.get(old_day, ""), old_p,
         DAY_AR[d], p)
+
+
+# ------------------------------------------------------------------ ورقات للطباعة (دورة ١٥٦)
+def doubts_sheet_txt(st=None):
+    """ورقة أسئلتك المفتوحة مرتّبة بالمادة وأقرب حصة — للطباعة."""
+    st = st or load()
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict) and not r.get("done")]
+    head = ["ورقة أسئلتي للمدرس", "=" * 24, "التاريخ: %s" % today(),
+            "عدد الأسئلة: %d" % len(rows), ""]
+    if not rows:
+        head.append("مفيش أسئلة مفتوحة.")
+        return ("\n".join(head) + "\n").encode("utf-8")
+    by_subject = {}
+    for r in rows:
+        sid = str(r.get("sid") or "")
+        by_subject.setdefault(sid, []).append(r)
+    n = 0
+    for sid in sorted(by_subject, key=lambda s: (next_class_day(s, st) is None,
+                                                 next_class_day(s, st) or 0)):
+        sec = section(sid) or {}
+        step = next_class_day(sid, st)
+        if step is None:
+            when = "مفيش حصة في الجدول"
+        elif step == 0:
+            when = "الحصة النهارده"
+        elif step == 1:
+            when = "الحصة بكرة"
+        else:
+            when = "الحصة بعد %d يوم" % step
+        head.append("")
+        head.append("— %s (%s) —" % (sec.get("n") or sid, when))
+        for r in by_subject[sid]:
+            n += 1
+            head.append("%d) %s" % (n, str(r.get("q") or "")))
+            head.append("   سجلته: %s" % str(r.get("d") or ""))
+    head.append("")
+    head.append("(بعد ما تسأل: /doubtdone رقم السؤال)")
+    return ("\n".join(head) + "\n").encode("utf-8")
+
+
+def class_sheet_txt(st=None):
+    """ورقة جدول حصصك الأسبوعي — للطباعة."""
+    st = load() if st is None else st
+    rows = class_rows(st)
+    out = ["جدول حصصي الأسبوعي", "=" * 24, "التاريخ: %s" % today(), ""]
+    if not rows:
+        out.append("مفيش حصص مسجلة.")
+        return ("\n".join(out) + "\n").encode("utf-8")
+    wd = now_local().date().weekday()
+    for d in WEEK_ORDER:
+        day_rows = [r for r in rows if int(r.get("d") or 0) == d]
+        if not day_rows:
+            continue
+        out.append("")
+        out.append("— %s%s —" % (DAY_AR[d], " (النهارده)" if d == wd else ""))
+        for r in day_rows:
+            sec = section(str(r.get("sid") or "")) or {}
+            out.append("  الحصة %d: %s" % (int(r.get("p") or 0), sec.get("n") or r.get("sid")))
+    out.append("")
+    out.append("إجمالي: %d حصة في الأسبوع" % len(rows))
+    return ("\n".join(out) + "\n").encode("utf-8")
 
 
 def help_text(st=None):
@@ -12847,6 +12910,14 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
         ok, msg = class_swap(args[0], args[1], args[2], st=st)
         return (msg, {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtsheet", "/ورقة_أسئلتي"):
+        return ("📄 ورقة أسئلتك للمدرس جاهزة كملف — اطبعها وخدها معاك.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "doubtsheet")
+    if cmd in ("/classsheet", "/ورقة_جدولي"):
+        return ("📄 جدول حصصك جاهز كملف — اطبعه وعلّقه.",
+                {"inline_keyboard": [[{"text": "🏠 رجوع", "callback_data": "home"}]]},
+                "classsheet")
     if cmd in ("/examsweek", "/امتحانات_الأسبوع"):
         return (exams_week_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},

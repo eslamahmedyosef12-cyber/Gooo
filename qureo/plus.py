@@ -14901,6 +14901,8 @@ def command_handlers():
         CommandHandler("offlinegoal", cmd_offlinegoal),
         CommandHandler("offlinedel", cmd_offlinedel),
         CommandHandler("sleep", cmd_sleep),
+        CommandHandler("reviewsheet", cmd_reviewsheet),
+        CommandHandler("sleepbest", cmd_sleepbest),
         CommandHandler("sleepgoal", cmd_sleepgoal),
         CommandHandler("sleeptrend", cmd_sleeptrend),
         CommandHandler("focusgoal", cmd_focusgoal),
@@ -15429,6 +15431,8 @@ def help_lines() -> str:
         "/offlinegoal هدفك الأسبوعي برّه البوت (مثال: /offlinegoal 300)\n"
         "/offlinedel امسح آخر تسجيل مذاكرة برّه البوت\n"
         "/sleep سجّل ساعات نومك (مثال: /sleep 7.5)\n"
+        "/reviewsheet نزّل ورقة بطاقاتك المستحقة للمراجعة\n"
+        "/sleepbest نومك حسب يوم الأسبوع\n"
         "/sleepgoal هدف ساعات نومك (مثال: /sleepgoal 7.5)\n"
         "/sleeptrend نومك يوم بيوم (مثال: /sleeptrend 14)\n"
         "/focusgoal هدف التركيز اليومي بالدقايق (مثال: /focusgoal 60)\n"
@@ -21622,6 +21626,134 @@ async def cmd_sleep(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if ok:
         msg += "\n\n" + sleep_trend_text(uid)
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------------------- ورقة مراجعة البطاقات (دورة ١٥٦)
+def review_sheet_file(uid, limit=30):
+    """ملف بطاقاتك المستحقة النهارده: الأسئلة الأول ومفتاح الإجابة في الآخر."""
+    uid = int(uid)
+    try:
+        limit = max(1, min(60, int(str(limit).strip())))
+    except (TypeError, ValueError):
+        limit = 30
+    rows = srs_due(uid)[:limit]
+    if not rows:
+        return None, "مفيش بطاقات مستحقة النهارده — ارجع بكرة أو ضيف من أخطائك: /srsadd"
+    lines = ["ورقة مراجعة البطاقات — %s" % today().isoformat(), "=" * 32,
+             "بطاقات مستحقة: %d" % len(rows), ""]
+    key = []
+    for i, r in enumerate(rows, 1):
+        lv, qi = int(r["level"]), int(r["qidx"])
+        q = q_of(lv, qi) or {}
+        lines.append("%d) [م%d س%d] %s" % (i, lv, qi + 1,
+                                          str(q.get("q") or "(السؤال غير متاح)")))
+        for j, opt in enumerate(q.get("options") or []):
+            lines.append("   %s) %s" % ("ABCDEFG"[j] if j < 7 else str(j + 1), opt))
+        ans = int(q.get("answer") or 0)
+        letter = "ABCDEFG"[ans] if ans < 7 else str(ans + 1)
+        key.append("%d) %s" % (i, letter))
+        lines.append("")
+    lines.append("")
+    lines.append("مفتاح الإجابة")
+    lines.append("-" * 14)
+    lines.extend(key)
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("reviewsheet_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "review_sheet.txt"
+
+
+async def cmd_reviewsheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    path, info = review_sheet_file(update.effective_user.id, args[0] if args else 30)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(
+            document=open(path, "rb"), filename=info,
+            caption="📄 ورقة بطاقاتك المستحقة — راجعها برّه البوت.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي — جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------- نومك حسب يوم الأسبوع (دورة ١٥٦)
+WEEKDAY_AR = {0: "الاثنين", 1: "الثلاثاء", 2: "الأربعاء", 3: "الخميس",
+              4: "الجمعة", 5: "السبت", 6: "الأحد"}
+
+
+def sleep_by_weekday(uid, weeks=4):
+    """متوسط نومك في كل يوم أسبوع على آخر كام أسبوع."""
+    uid = int(uid)
+    rows = sleep_rows(uid, max(7, int(weeks) * 7))
+    buckets = {}
+    for day, hours in rows.items():
+        try:
+            d = dt.date.fromisoformat(str(day))
+        except ValueError:
+            continue
+        b = buckets.setdefault(d.weekday(), [])
+        b.append(float(hours or 0))
+    out = []
+    for wd in range(7):
+        vals = buckets.get(wd) or []
+        out.append({"wd": wd, "n": len(vals),
+                    "avg": round(sum(vals) / len(vals), 1) if vals else None})
+    return out
+
+
+def sleep_by_weekday_text(uid, weeks=4):
+    rows = sleep_by_weekday(uid, weeks)
+    logged = [r for r in rows if r["n"]]
+    lines = ["🌙 <b>نومك حسب يوم الأسبوع — آخر %d أسابيع</b>" % int(weeks), ""]
+    if not logged:
+        lines.append("مسجلتش نومك لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    goal = sleep_goal(uid) or SLEEP_TARGET
+    for r in rows:
+        if not r["n"]:
+            continue
+        mark = "⚠️" if r["avg"] < 6 else ("✅" if r["avg"] >= goal else "🙂")
+        lines.append("%s <b>%s</b> — %g ساعة (%d ليلة)" % (
+            mark, WEEKDAY_AR[r["wd"]], r["avg"], r["n"]))
+    worst = min(logged, key=lambda r: r["avg"])
+    best = max(logged, key=lambda r: r["avg"])
+    lines.append("")
+    if worst["wd"] != best["wd"]:
+        lines.append("أقل ليلة: <b>%s</b> (%g ساعة) · أحسن ليلة: <b>%s</b> (%g ساعة)"
+                     % (WEEKDAY_AR[worst["wd"]], worst["avg"],
+                        WEEKDAY_AR[best["wd"]], best["avg"]))
+        if worst["avg"] < 6:
+            lines.append("💡 حاول تنام بدري ليلة %s — دي اللي بتسحب تركيزك."
+                         % WEEKDAY_AR[worst["wd"]])
+    else:
+        lines.append("نومك ثابت على طول الأسبوع 👌")
+    return "\n".join(lines)
+
+
+async def cmd_sleepbest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    weeks = 4
+    if args:
+        try:
+            weeks = max(1, min(12, int(str(args[0]).strip())))
+        except (TypeError, ValueError):
+            weeks = 4
+    await update.message.reply_text(sleep_by_weekday_text(update.effective_user.id, weeks),
+                                    reply_markup=_home_kb())
 
 
 async def cmd_sleepgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
