@@ -15106,6 +15106,8 @@ def command_handlers():
         CommandHandler("whatsnew", cmd_whatsnew),
         CommandHandler("examparent", cmd_examparent),
         CommandHandler("examkitfile", cmd_examkitfile),
+        CommandHandler("examlog", cmd_examlog),
+        CommandHandler("examplanfile", cmd_examplanfile),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17864,6 +17866,146 @@ async def cmd_examkitfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def exam_log(uid):
+    """سجل كل مستوى: نتيجتك الحقيقية، إحساسك، دقة تمرينك، وأخطاءك."""
+    uid = int(uid)
+    feels = {}
+    raw = meta_get("%s:%d" % (FEEL_KEY, uid), "")
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if isinstance(data, dict):
+        for k, v in data.items():
+            try:
+                feels[int(k)] = str(v)
+            except (TypeError, ValueError):
+                continue
+    scores = {}
+    for r in real_exams(uid):
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        if total > 0:
+            scores[int(r["level"])] = 100.0 * score / total
+    exams = {int(e["lv"]): e for e in level_exams(uid)}
+    out = []
+    for lvn in sorted(set(list(scores) + list(feels))):
+        acc = practice_accuracy(uid, lvn)
+        miss = mistakes_sheet(uid, lvn, limit=50) or []
+        e = exams.get(lvn)
+        out.append({"lv": lvn, "pct": scores.get(lvn), "feel": feels.get(lvn),
+                    "acc": acc, "miss": len(miss),
+                    "days": int(e["days"]) if e else None})
+    return out
+
+
+def exam_log_text(uid):
+    rows = exam_log(uid)
+    lines = ["\U0001F4D6 <b>سجل مستوياتك</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش نتايج ولا إحساس مسجل.")
+        lines.append("")
+        lines.append("سجّل نتيجتك: <code>/realexam 2 17/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("<b>مستوى %d</b>" % r["lv"])
+        if r["pct"] is not None:
+            lines.append("  📝 نتيجتك: <b>%d%%</b>" % int(round(r["pct"])))
+        else:
+            lines.append("  📝 نتيجتك: مش مسجلة")
+        if r["feel"]:
+            lines.append("  🧠 إحساسك: %s" % FEEL_AR.get(r["feel"], r["feel"]))
+        if r["acc"] is not None:
+            lines.append("  🎯 دقة تمرينك: %d%%" % int(round(r["acc"])))
+        lines.append("  ✏️ أخطاء مفتوحة: %d" % r["miss"])
+        if r["days"] is not None and r["days"] >= 0:
+            lines.append("  📅 امتحان جاي: بعد %d يوم" % r["days"])
+        lines.append("")
+    lines.append("قارن إحساسك بنتيجتك: <code>/examfeel</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examlog(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_log_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_plan_file(uid, lv):
+    """خطة مستوى قبل الامتحان كملف نصي للطباعة."""
+    uid = int(uid)
+    d = level_plan(uid, lv)
+    if d is None:
+        return None, "اكتب رقم المستوى: <code>/examplanfile 3</code>"
+    lvn = int(d["lv"])
+    meta = exam_meta(uid, lvn) or {}
+    exam = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            exam = e
+            break
+    lines = ["خطة مستوى %d" % lvn, "=" * 24, "اتولد: %s" % str(today()), ""]
+    if exam:
+        lines.append("الامتحان: %s (فاضل %d يوم)" % (str(exam["date"])[:10], int(exam["days"])))
+        if str(meta.get("time") or "").strip():
+            lines.append("الوقت: %s" % str(meta["time"]).strip())
+        if str(meta.get("place") or "").strip():
+            lines.append("المكان: %s" % str(meta["place"]).strip())
+    else:
+        lines.append("الامتحان: مش محدد")
+    lines.append("")
+    lines.append("الدروس: خلصت %d من %d، فاضل %d" % (
+        int(d.get("done") or 0), int(d.get("total") or 0), int(d.get("left") or 0)))
+    if d.get("per_day"):
+        lines.append("محتاج %0.1f درس في اليوم" % float(d["per_day"]))
+    left = [r for r in (lesson_map(uid, lvn) or []) if not r.get("done")]
+    if left:
+        lines.append("")
+        lines.append("الدروس الفاضلة:")
+        for r in left[:20]:
+            lines.append("  - درس %s: %s" % (r.get("n"), str(r.get("title") or "")))
+    miss = mistakes_sheet(uid, lvn, limit=10) or []
+    if miss:
+        lines.append("")
+        lines.append("أهم الأخطاء:")
+        for i, r in enumerate(miss, 1):
+            lines.append("  %d) %s (×%d)" % (i, str(r.get("q") or "")[:70], int(r.get("hits") or 1)))
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("examplan_%d_%d" % (uid, lvn))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "exam_plan_%d.txt" % lvn
+
+
+async def cmd_examplanfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examplanfile 3</code>", reply_markup=_home_kb())
+        return
+    path, info = exam_plan_file(update.effective_user.id, args[0])
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗓 خطة المستوى جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17953,6 +18095,8 @@ def help_lines() -> str:
         "/whatsnew آخر الميزات اللي اتضافت (/whatsnew)\n"
         "/examparent رسالة للأهل قبل الامتحان (/examparent 3)\n"
         "/examkitfile شنطة الامتحان كملف للطباعة (/examkitfile)\n"
+        "/examlog سجل مستوياتك: نتيجتك وإحساسك وأخطاءك (/examlog)\n"
+        "/examplanfile خطة مستوى كملف للطباعة (/examplanfile 3)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

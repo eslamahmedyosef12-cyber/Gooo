@@ -6206,6 +6206,8 @@ HELP_GROUPS = [
         ("/whatsnew", "آخر الميزات اللي اتضافت"),
         ("/examstress", "أسابيع الامتحانات مقابل العادي"),
         ("/exampredict", "المتوقع في امتحانك من تاريخك"),
+        ("/planboost", "رصّ كل المتأخرات على الأيام الجاية"),
+        ("/sleepdebtplan", "نومك لحد الامتحان: كام ساعة كل ليلة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14497,6 +14499,121 @@ def exam_predict_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ رصّ المتأخرات
+def plan_boost(st=None, days=None):
+    """يوزّع كل المتأخرات على الأيام الجاية لكل مادة ورا بعض."""
+    st = load() if st is None else st
+    left = plan_left(st, limit=200)
+    if not left:
+        return {"subjects": [], "total": 0, "days": 0}
+    sids = []
+    for r in left:
+        if r["sid"] and r["sid"] not in sids:
+            sids.append(r["sid"])
+    span = days
+    if span is None:
+        days_to_exam = None
+        for r in exam_rows(st):
+            sid = str(r.get("k") or r.get("sid") or "")
+            if sid in sids:
+                try:
+                    d = int(r.get("days"))
+                except (TypeError, ValueError):
+                    continue
+                if d > 0 and (days_to_exam is None or d < days_to_exam):
+                    days_to_exam = d
+        span = days_to_exam if days_to_exam else 7
+    try:
+        span = max(1, min(30, int(span)))
+    except (TypeError, ValueError):
+        span = 7
+    out = []
+    for sid in sids:
+        n_left = len([r for r in left if r["sid"] == sid])
+        try:
+            ok, _msg = plan_spread(sid, span)
+        except Exception:  # noqa: BLE001
+            ok = False
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "left": n_left, "ok": bool(ok)})
+    return {"subjects": out, "total": len(left), "days": span}
+
+
+def plan_boost_text(st=None, days=None):
+    st = load() if st is None else st
+    d = plan_boost(st, days)
+    lines = ["\U0001F680 <b>رصّ المتأخرات</b>", ""]
+    if not d["total"]:
+        lines.append("مفيش متأخرات في الخطة \u2705")
+        return "\n".join(lines)
+    lines.append("وزّعت <b>%d</b> ملف على <b>%d</b> يوم." % (d["total"], d["days"]))
+    lines.append("")
+    for r in d["subjects"]:
+        mark = "✅" if r["ok"] else "⚠️"
+        lines.append("%s <b>%s</b> · %d ملف" % (mark, _esc(r["name"]), r["left"]))
+    lines.append("")
+    lines.append("شوف الخطة: <code>/plan</code> · الأسبوع: <code>/weekplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ دين النوم قبل الامتحان
+def sleep_debt_plan(st=None, days=None):
+    """خطة نوم لحد الامتحان الجاي: كام ساعة كل ليلة عشان تسدد الدين."""
+    st = load() if st is None else st
+    goal = float(sleep_goal(st) or 0)
+    debt = sleep_debt(goal=goal, days=14, st=st)
+    owed = 0.0
+    try:
+        owed = float(debt.get("debt") or 0)
+    except (TypeError, ValueError):
+        owed = 0.0
+    owed = owed if owed > 0 else 0.0
+    nxt = None
+    for r in exam_rows(st):
+        try:
+            d = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if d >= 0 and (nxt is None or d < nxt["days"]):
+            nxt = {"days": d, "date": str(r.get("date") or "")[:10],
+                   "sid": str(r.get("k") or r.get("sid") or "")}
+    if days is None:
+        days = (nxt["days"] if nxt and nxt["days"] > 0 else 7)
+    try:
+        days = max(1, min(30, int(days)))
+    except (TypeError, ValueError):
+        days = 7
+    extra = (owed / float(days)) if owed else 0.0
+    per_night = goal + extra
+    return {"goal": goal, "owed": owed, "days": days, "per_night": per_night,
+            "exam": nxt}
+
+
+def sleep_debt_plan_text(st=None, days=None):
+    st = load() if st is None else st
+    d = sleep_debt_plan(st, days)
+    lines = ["\U0001F634 <b>نومك لحد الامتحان</b>", ""]
+    if not d["goal"]:
+        lines.append("محددتش هدف نوم. حدده: <code>/sleepgoal 7.5</code>")
+        return "\n".join(lines)
+    if d["exam"]:
+        lines.append("الامتحان الجاي بعد <b>%d</b> يوم." % d["exam"]["days"])
+    else:
+        lines.append("مفيش امتحان مسجل، هنحسب على %d يوم." % d["days"])
+    lines.append("")
+    if d["owed"] >= 1:
+        lines.append("عليك دين نوم <b>%0.1f</b> ساعة." % d["owed"])
+        lines.append("عشان تسدده قبل الامتحان: <b>%0.1f</b> ساعة كل ليلة."
+                     % d["per_night"])
+        lines.append("يعني تنام بدري بحوالي <b>%d</b> دقيقة عن المعتاد."
+                     % int(round((d["per_night"] - d["goal"]) * 60)))
+    else:
+        lines.append("مفيش دين نوم، كمّل على <b>%0.1f</b> ساعة في الليلة ✅" % d["goal"])
+    lines.append("")
+    lines.append("سجّل نومك: <code>/sleep 7.5</code> · تفاصيل: <code>/sleepdebt</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14570,6 +14687,12 @@ def handle_command(text, sections=None):
     if cmd in ("/exampredict", "/توقع_الدرجة"):
         return (exam_predict_text(st), {"inline_keyboard": [[
             {"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
+    if cmd in ("/planboost", "/رص_المتأخرات"):
+        return (plan_boost_text(st, args[0] if args else None), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/sleepdebtplan", "/نوم_لحد_الامتحان"):
+        return (sleep_debt_plan_text(st, args[0] if args else None), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
