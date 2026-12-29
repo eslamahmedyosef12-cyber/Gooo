@@ -787,7 +787,12 @@ def focus_finished_prompt(st=None):
     title = str(pend.get("title") or "")
     if not title:
         return None
-    return "⏱ عاش! جلسة التركيز خلصت.\n\nخلّصت <b>%s</b>؟" % _clip(title, 50)
+    text = "⏱ عاش! جلسة التركيز خلصت.\n\nخلّصت <b>%s</b>؟" % _clip(title, 50)
+    sid = str(pend.get("sid") or "")
+    if sid:
+        text += ("\n\n🎚 وبعدها قيّم ثقتك في المادة: <code>/confidence %s 4</code>"
+                 % sid)
+    return text
 
 
 def mark_pending_focus(st=None):
@@ -6240,6 +6245,7 @@ HELP_GROUPS = [
         ("/confwork", "ثقتك مقابل الوقت اللي بتحطه"),
         ("/confplan", "خطة مذاكرة على ثقتك وامتحاناتك"),
         ("/confclear", "امسح تقييمات ثقتك (/confclear yes)"),
+        ("/confquick", "تقييم ثقتك بأزرار سريعة"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -12229,6 +12235,13 @@ def handle_callback(data, sections=None):
         return (readiness_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "conf":
+        sid = parts[2] if len(parts) > 2 else ""
+        val = parts[3] if len(parts) > 3 else ""
+        ok, msg = set_subject_conf(sid, val, st)
+        st = load()
+        text = (msg + "\n\n" if ok else msg + "\n\n") + conf_quick_text(st)
+        return (text, conf_quick_kb(st), None)
     if head == "board":
         return (subjects_board_text(st), subjects_board_kb(st), None)
     if head == "twoweeks":
@@ -12979,6 +12992,38 @@ def conf_clear(st=None):
             "<code>/conftrend</code>." % len(rows))
 
 
+def conf_quick_kb(st=None):
+    """أزرار تقييم سريع لكل مادة."""
+    st = st or load()
+    rows = []
+    for r in conf_rows_sub(st)[:6]:
+        row = []
+        for n in (1, 2, 3, 4, 5):
+            row.append({"text": "%s %d" % (CONF_FACES2.get(n, ""), n),
+                        "callback_data": "p:conf:%s:%d" % (r["sid"], n)})
+        rows.append(row)
+    if not rows:
+        rows.append([{"text": "\U0001F4DA المواد", "callback_data": "p:board"}])
+    rows.append([{"text": "\U0001F519 رجوع", "callback_data": "home"}])
+    return {"inline_keyboard": rows}
+
+
+def conf_quick_text(st=None):
+    """شاشة تقييم سريع: زر لكل درجة لكل مادة."""
+    st = st or load()
+    rows = conf_rows_sub(st)
+    lines = ["\U0001F39A <b>تقييم سريع</b>", ""]
+    if not rows:
+        lines.append("لسه ما قيّمتش مواد.")
+        lines.append("من غير أزرار: <code>/confidence fiqh 4</code>")
+        return "\n".join(lines)
+    lines.append("دوس على الدرجة اللي تناسب ثقتك في المادة:")
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — دلوقتي %d/5" % (_esc(r["n"]), r["score"]))
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13040,6 +13085,8 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confquick", "/تقييم_سريع"):
+        return (conf_quick_text(st), conf_quick_kb(st), None)
     if cmd in ("/confclear", "/امسح_الثقة"):
         if not args or args[0].strip().lower() not in ("yes", "أكد", "اكد", "تم"):
             return ("ده هيمسح كل تقييمات الثقة. لو متأكد: <code>/confclear yes</code>",

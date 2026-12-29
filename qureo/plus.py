@@ -10560,6 +10560,10 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
                     text, kb = conf_rate_prompt(u.id, lvn, lsn)
             else:
                 text, kb = conf_text(u.id), conf_kb(u.id)
+        elif key == "px:confoff":
+            set_conf_prompt(u.id, "off")
+            text, kb = ("\U0001F515 تمام — مش هسألك تقييم تاني. "
+                        "تشغله وقت ما تحب: <code>/confprompt on</code>"), _home_kb()
         elif key == "px:confidence":
             text, kb = conf_text(u.id), conf_kb(u.id)
         elif key == "px:confplan":
@@ -15073,6 +15077,7 @@ def command_handlers():
         CommandHandler("confnote", cmd_confnote),
         CommandHandler("confalert", cmd_confalert),
         CommandHandler("confclear", cmd_confclear),
+        CommandHandler("confprompt", cmd_confprompt),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15333,6 +15338,11 @@ def schedule(app) -> None:
                 continue
             await _sleep(0.05)
 
+    async def conf_prompt_job(ctx):
+        for uid, text, kb in conf_prompt_targets():
+            await _send(ctx.bot, uid, text, kb)
+            await _sleep(0.05)
+
     async def nudge_job(ctx):
         for uid, text, kb in nudge_targets():
             try:
@@ -15445,6 +15455,7 @@ def schedule(app) -> None:
         jq.run_repeating(remind_job, interval=300, first=130, name="px_remind")
         jq.run_repeating(badge_job, interval=300, first=320, name="px_badges")
         jq.run_repeating(nudge_job, interval=3600, first=150, name="px_nudges")
+        jq.run_repeating(conf_prompt_job, interval=3600, first=540, name="px_conf_prompt")
 
         async def rank_job(ctx):
             for uid, rank_name in pending_rank_notices():
@@ -16217,6 +16228,89 @@ async def cmd_confclear(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(conf_clear(uid), reply_markup=conf_kb(uid))
 
 
+CONF_PROMPT_PREFIX = "confprompt:%d"
+CONF_PROMPT_SENT = "confprompt_sent:%d"
+
+
+def conf_prompt_on(uid):
+    return str(meta_get(CONF_PROMPT_PREFIX % int(uid), "1")) != "0"
+
+
+def set_conf_prompt(uid, value):
+    """الطالب بيقفل/يشغّل سؤال التقييم بعد الدرس."""
+    uid = int(uid)
+    raw = str(value or "").strip().lower()
+    if raw in ("on", "1", "شغل", "تشغيل", "yes"):
+        meta_set(CONF_PROMPT_PREFIX % uid, "1")
+        return True, ("\u2705 اتشغّل — هسألك تقيّم ثقتك بعد الدرس "
+                      "(مرة واحدة في اليوم).")
+    if raw in ("off", "0", "قفل", "اطفي", "no"):
+        meta_set(CONF_PROMPT_PREFIX % uid, "0")
+        return True, "\U0001F515 اتقفل سؤال التقييم."
+    return False, "اكتب <code>/confprompt on</code> أو <code>off</code>."
+
+
+def conf_prompt_targets():
+    """طلاب خلّصوا درس النهارده ولسه ما قيّموهوش — مرة واحدة في اليوم."""
+    day = today().isoformat()
+    out = []
+    try:
+        rows = _all("SELECT user_id, last_level, last_lesson FROM students")
+    except Exception:  # noqa: BLE001
+        rows = []
+    for row in rows:
+        try:
+            uid = int(row["user_id"])
+            lv = int(row["last_level"] or 1)
+            ls = int(row["last_lesson"] or 1)
+        except (TypeError, ValueError, KeyError):
+            continue
+        if not conf_prompt_on(uid):
+            continue
+        if str(meta_get(CONF_PROMPT_SENT % uid, "")) == day:
+            continue
+        if "%d:%d" % (lv, ls) in _conf_map(uid):
+            continue
+        if in_quiet(uid) or blocked_reason(uid):
+            continue
+        try:
+            title, _pts = lesson_points(lv, ls)
+        except (OSError, ValueError, KeyError, TypeError):
+            title = ""
+        if not title:
+            continue
+        meta_set(CONF_PROMPT_SENT % uid, day)
+        text = ("\U0001F39A خلّصت \u00ab%s\u00bb (م%d درس %d)؟\n"
+                "قيّم ثقتك فيه:" % (esc(title), lv, ls))
+        kb = InlineKeyboardMarkup([[
+            InlineKeyboardButton("%d %s" % (n, CONF_FACES.get(n, "")),
+                                 callback_data="px:conf:%d:%d:%d" % (lv, ls, n))
+            for n in (1, 2, 3)],
+            [InlineKeyboardButton("%d %s" % (n, CONF_FACES.get(n, "")),
+                                  callback_data="px:conf:%d:%d:%d" % (lv, ls, n))
+             for n in (4, 5)],
+            [InlineKeyboardButton("\U0001F515 بلاش السؤال ده", callback_data="px:confoff")]])
+        out.append((uid, text, kb))
+    return out
+
+
+async def cmd_confprompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = set_conf_prompt(uid, args[0])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    state = "شغال ✅" if conf_prompt_on(uid) else "مقفول \U0001F515"
+    await update.message.reply_text(
+        "\U0001F39A <b>سؤال التقييم بعد الدرس</b>\n\n"
+        "الحالة: <b>%s</b>\n\nهسألك مرة واحدة في اليوم تقيّم ثقتك في الدرس اللي خلّصته.\n"
+        "تشغله: <code>/confprompt on</code> · تقفله: <code>/confprompt off</code>" % state,
+        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16282,6 +16376,7 @@ def help_lines() -> str:
         "/confnote اكتب سبب ضعف ثقتك في درس (/confnote 3 2 مش فاهم)\n"
         "/confalert (للمشرف) طلاب ثقتهم نزلت الأسبوع ده\n"
         "/confclear امسح كل تقييمات ثقتك (/confclear yes)\n"
+        "/confprompt سؤال التقييم بعد الدرس (on/off)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
