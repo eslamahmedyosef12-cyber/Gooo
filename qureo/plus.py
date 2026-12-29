@@ -15100,6 +15100,8 @@ def command_handlers():
         CommandHandler("accdrop", cmd_accdrop),
         CommandHandler("notesstale", cmd_notesstale),
         CommandHandler("mockplan", cmd_mockplan),
+        CommandHandler("examfeel", cmd_examfeel),
+        CommandHandler("examweek", cmd_examweek),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17464,6 +17466,183 @@ async def cmd_mockplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
+FEEL_KEY = "examfeel"
+FEEL_AR = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+FEEL_ALIAS = {"سهل": "easy", "ساهل": "easy", "easy": "easy",
+              "متوسط": "ok", "عادي": "ok", "ok": "ok", "medium": "ok",
+              "صعب": "hard", "وحش": "hard", "hard": "hard"}
+
+
+def exam_feel_set(uid, lv, feel):
+    """يسجل إحساسك بعد امتحان مستوى (سهل/متوسط/صعب)."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examfeel 3 سهل</code>"
+    f = FEEL_ALIAS.get(str(feel or "").strip().lower())
+    if not f:
+        return False, "اكتب إحساسك: سهل أو متوسط أو صعب."
+    raw = meta_get("%s:%d" % (FEEL_KEY, uid), "")
+    data = {}
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    data[str(lvn)] = f
+    meta_set("%s:%d" % (FEEL_KEY, uid), json.dumps(data, ensure_ascii=False))
+    return True, "📝 سجلت إن امتحان مستوى %d كان <b>%s</b>." % (lvn, FEEL_AR.get(f, f))
+
+
+def exam_feel_rows(uid):
+    """إحساسك مقابل نتيجتك الحقيقية لكل مستوى."""
+    uid = int(uid)
+    raw = meta_get("%s:%d" % (FEEL_KEY, uid), "")
+    data = {}
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    scores = {}
+    for r in real_exams(uid):
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        if total > 0:
+            scores[int(r["level"])] = 100.0 * score / total
+    out = []
+    for k, f in data.items():
+        try:
+            lvn = int(k)
+        except (TypeError, ValueError):
+            continue
+        out.append({"lv": lvn, "feel": f, "pct": scores.get(lvn)})
+    out.sort(key=lambda r: r["lv"])
+    return out
+
+
+def exam_feel_text(uid):
+    rows = exam_feel_rows(uid)
+    lines = ["🧠 <b>إحساسك مقابل نتيجتك</b>", ""]
+    if not rows:
+        lines.append("مسجلتش إحساسك بعد أي امتحان لسه.")
+        lines.append("")
+        lines.append("بعد الامتحان اكتب: <code>/examfeel 3 صعب</code>")
+        return "\n".join(lines)
+    known = [r for r in rows if r["pct"] is not None]
+    for r in rows:
+        feel = FEEL_AR.get(r["feel"], r["feel"])
+        if r["pct"] is None:
+            lines.append("• مستوى %d: حسّيته <b>%s</b> · النتيجة لسه ما اتسجلتش"
+                         % (r["lv"], feel))
+            continue
+        pct = int(round(r["pct"]))
+        if r["feel"] == "hard" and pct >= 70:
+            tag = "أحسن من إحساسك 👏"
+        elif r["feel"] == "easy" and pct < 60:
+            tag = "الإحساس خدعك ⚠️"
+        else:
+            tag = "متوافق مع إحساسك"
+        lines.append("• مستوى %d: حسّيته <b>%s</b> · نتيجتك %d%% · %s"
+                     % (r["lv"], feel, pct, tag))
+    hard_high = [r for r in known if r["feel"] == "hard" and r["pct"] >= 70]
+    easy_low = [r for r in known if r["feel"] == "easy" and r["pct"] < 60]
+    if hard_high or easy_low:
+        lines.append("")
+    if hard_high:
+        lines.append("إحساسك بيقلل من مستواك، متخافش قبل الامتحان 💪")
+    if easy_low:
+        lines.append("لما تحس إنه سهل، راجع تاني، يمكن بتستعجل.")
+    if len(known) >= 2 and not hard_high and not easy_low:
+        lines.append("")
+        lines.append("تقديرك لنفسك مظبوط، كمّل.")
+    return "\n".join(lines)
+
+
+async def cmd_examfeel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) >= 2:
+        ok, msg = exam_feel_set(update.effective_user.id, args[0], args[1])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(exam_feel_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_week(uid, days=7):
+    """امتحانات الأسبوع الجاي يوم بيوم مع حالة كل مستوى."""
+    uid = int(uid)
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 7
+    kit = kit_items(uid)
+    kit_left = len([it for it in kit if not it.get("done")])
+    out = []
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d < 0 or d > span:
+            continue
+        lvn = int(e["lv"])
+        meta = exam_meta(uid, lvn) or {}
+        miss = mistakes_sheet(uid, lvn, limit=50) or []
+        out.append({"lv": lvn, "days": d, "date": str(e["date"])[:10],
+                    "time": str(meta.get("time") or ""),
+                    "place": str(meta.get("place") or ""),
+                    "miss": len(miss), "kit_left": kit_left})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def exam_week_text(uid, days=7):
+    rows = exam_week(uid, days)
+    lines = ["🗓 <b>امتحانات الأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات في الأيام الـ%d الجايين." % int(days))
+        lines.append("")
+        lines.append("حدد موعد: <code>/examdate 3 2027-02-01</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["days"] == 0:
+            when = "النهارده 🔥"
+        elif r["days"] == 1:
+            when = "بكرة"
+        else:
+            when = "بعد %d يوم" % r["days"]
+        lines.append("<b>م%d</b> · %s · %s" % (r["lv"], when, r["date"]))
+        bits = []
+        if r["time"]:
+            bits.append("⏰ %s" % r["time"])
+        if r["place"]:
+            bits.append("📍 %s" % r["place"])
+        if bits:
+            lines.append("  " + " · ".join(bits))
+        lines.append("  ✏️ أخطاء مفتوحة: <b>%d</b>" % r["miss"])
+        if r["kit_left"]:
+            lines.append("  🎒 ناقص في الشنطة: %d · <code>/kitcheck</code>" % r["kit_left"])
+        lines.append("  🔥 تسخين: <code>/examwarm %d</code>" % r["lv"])
+    lines.append("")
+    lines.append("تشيك ليست كامل: <code>/examcheck %d</code>" % rows[0]["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_examweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        exam_week_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17547,6 +17726,8 @@ def help_lines() -> str:
         "/accdrop دقة تمرينك آخر أسبوع مقابل الأقدم (/accdrop)\n"
         "/notesstale ملاحظات دروس محتاجة مراجعة (/notesstale)\n"
         "/mockplan جدول محاكاة قبل الامتحان (/mockplan 3)\n"
+        "/examfeel إحساسك بعد الامتحان مقابل نتيجتك (/examfeel 3 صعب)\n"
+        "/examweek امتحانات الأسبوع يوم بيوم (/examweek)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

@@ -6200,6 +6200,8 @@ HELP_GROUPS = [
         ("/slipday", "أكتر يوم أسبوع بتأجل فيه"),
         ("/examafter", "رحّل اللي فاضل بعد ما الامتحان يعدي"),
         ("/weekclose", "اقفل أسبوعك وظبط هدف الأسبوع الجاي"),
+        ("/targetreview", "أهدافك مظبوطة على متوسطك ولا محتاجة تعديل"),
+        ("/examagenda", "٣ خطوات مرتبة لمادة قبل امتحانها"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14081,6 +14083,160 @@ def week_close_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ مراجعة الأهداف
+def target_review(st=None, apply=False):
+    """يقترح أهداف جديدة على متوسط درجاتك الحقيقي."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    sids = []
+    for k in list(targets.keys()) + list((st.get("grades") or {}).keys()):
+        if k not in sids and section(k):
+            sids.append(k)
+    out = []
+    for sid in sids:
+        g = grade_stats(sid, st)
+        cur = g.get("pct")
+        n = int(g.get("n") or 0)
+        old = targets.get(sid)
+        row = {"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+               "cur": cur, "n": n, "old": int(old) if old else None, "suggest": None,
+               "why": ""}
+        if cur is None or n < 2:
+            row["why"] = "محتاج درجتين على الأقل"
+            out.append(row)
+            continue
+        new = max(50, min(98, int(round(cur + 5))))
+        row["suggest"] = new
+        if old and abs(new - int(old)) < 3:
+            row["why"] = "هدفك قريب من متوسطك"
+        elif old and new > int(old):
+            row["why"] = "متوسطك عدّى هدفك"
+        elif old and new < int(old):
+            row["why"] = "هدفك بعيد عن متوسطك"
+        else:
+            row["why"] = "مفيش هدف متسجل"
+        out.append(row)
+    if apply:
+        changed = 0
+        for r in out:
+            if r["suggest"] and (r["old"] is None or abs(r["suggest"] - r["old"]) >= 3):
+                st.setdefault("targets", {})[r["sid"]] = r["suggest"]
+                changed += 1
+        if changed:
+            save(st)
+        return out, changed
+    return out, 0
+
+
+def target_review_text(st=None, apply=False):
+    st = load() if st is None else st
+    rows, changed = target_review(st, apply=apply)
+    lines = ["\U0001F3AF <b>مراجعة أهدافك</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد بأهداف أو درجات لسه.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    if changed:
+        lines.append("طبّقت <b>%d</b> هدف جديد \u2705" % changed)
+        lines.append("")
+    for r in rows:
+        if r["cur"] is None or r["suggest"] is None:
+            lines.append("• <b>%s</b> · %s" % (_esc(r["name"]), r["why"]))
+            continue
+        cur = int(round(r["cur"]))
+        if r["old"] is None:
+            lines.append("• <b>%s</b> · متوسطك %d · أقترح هدف <b>%d</b>"
+                         % (_esc(r["name"]), cur, r["suggest"]))
+        elif abs(r["suggest"] - r["old"]) < 3:
+            lines.append("• <b>%s</b> · متوسطك %d وهدفك %d · مظبوط"
+                         % (_esc(r["name"]), cur, r["old"]))
+        else:
+            lines.append("• <b>%s</b> · متوسطك %d · هدفك %d، أقترح <b>%d</b>"
+                         % (_esc(r["name"]), cur, r["old"], r["suggest"]))
+    if not apply:
+        todo = [r for r in rows if r["suggest"] and
+                (r["old"] is None or abs(r["suggest"] - r["old"]) >= 3)]
+        if todo:
+            lines.append("")
+            lines.append("طبّقهم كلهم: <code>/targetreview apply</code>")
+            lines.append("أو واحد واحد: <code>/target fiqh 92</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أجندة مادة قبل الامتحان
+def exam_agenda(sid, st=None):
+    """٣ خطوات مرتبة لمادة قبل امتحانها: ملف متأخر، بطاقات مستحقة، سؤال مفتوح."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return None, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    exam = None
+    for r in exam_rows(st):
+        if str(r.get("k") or r.get("sid") or "") == sid:
+            exam = r
+            break
+    left = [r for r in plan_left(st, limit=99) if r["sid"] == sid]
+    left.sort(key=lambda r: -int(r.get("age") or 0))
+    t = now_local().date().isoformat()
+    srs = st.get("notes_srs") or {}
+    due = []
+    for k in (st.get("notes") or {}):
+        if not k.startswith(sid + "::"):
+            continue
+        d = str((srs.get(k) or {}).get("due") or "")[:10]
+        if not d or d <= t:
+            due.append(k)
+    doubts = [r for r in (st.get("doubts") or [])
+              if isinstance(r, dict) and not r.get("done")
+              and str(r.get("sid") or "") == sid]
+    return {"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+            "days": (int(exam.get("days")) if exam and exam.get("days") is not None else None),
+            "file": (left[0] if left else None), "left": len(left),
+            "cards": len(due), "doubts": len(doubts)}, ""
+
+
+def exam_agenda_text(sid, st=None):
+    st = load() if st is None else st
+    d, err = exam_agenda(sid, st)
+    if d is None:
+        return err
+    lines = ["\U0001F4CB <b>أجندة %s</b>" % _esc(d["name"]), ""]
+    if d["days"] is not None:
+        if d["days"] == 0:
+            lines.append("الامتحان النهارده \U0001F525")
+        elif d["days"] == 1:
+            lines.append("الامتحان بكرة")
+        else:
+            lines.append("فاضل <b>%d</b> يوم على الامتحان" % d["days"])
+        lines.append("")
+    step = 1
+    if d["file"]:
+        lines.append("%d\uFE0F\u20E3 ابدأ بـ <b>%s</b> (متأخر %d يوم)"
+                     % (step, _esc(str(d["file"]["title"])[:40]),
+                        int(d["file"].get("age") or 0)))
+        step += 1
+    elif d["left"]:
+        lines.append("%d\uFE0F\u20E3 فاضل <b>%d</b> ملف في الخطة" % (step, d["left"]))
+        step += 1
+    if d["cards"]:
+        lines.append("%d\uFE0F\u20E3 افتح <b>%d</b> بطاقة مستحقة: <code>/flash</code>"
+                     % (step, d["cards"]))
+        step += 1
+    if d["doubts"]:
+        lines.append("%d\uFE0F\u20E3 اسأل المدرس <b>%d</b> سؤال: <code>/doubts</code>"
+                     % (step, d["doubts"]))
+        step += 1
+    if step == 1:
+        lines.append("مفيش ملفات ولا بطاقات ولا أسئلة مفتوحة في المادة دي \u2705")
+        lines.append("اعمل مراجعة سريعة: <code>/examkit %s</code>" % d["sid"])
+    else:
+        lines.append("")
+        lines.append("خلصت التلاتة؟ شوف <code>/exampack %s</code>" % d["sid"])
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14130,6 +14286,14 @@ def handle_command(text, sections=None):
     if cmd in ("/weekclose", "/قفل_الأسبوع"):
         return (week_close_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 خطتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetreview", "/مراجعة_الأهداف"):
+        return (target_review_text(st, apply=bool(args and args[0].lower() in ("apply", "طبق"))),
+                {"inline_keyboard": [[{"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
+    if cmd in ("/examagenda", "/أجندة_الامتحان"):
+        if not args:
+            return ("اكتب المادة: <code>/examagenda fiqh</code>", None, None)
+        return (exam_agenda_text(args[0], st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
