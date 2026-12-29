@@ -15090,6 +15090,8 @@ def command_handlers():
         CommandHandler("examkit", cmd_examkit),
         CommandHandler("classkit", cmd_classkit),
         CommandHandler("kitcheck", cmd_kitcheck),
+        CommandHandler("examtime", cmd_examtime),
+        CommandHandler("examplace", cmd_examplace),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16610,6 +16612,9 @@ def kit_text(uid):
         when = ("النهارده" if e["days"] == 0
                 else ("بكرة" if e["days"] == 1 else "بعد %d يوم" % e["days"]))
         lines.append("امتحان مستوى %d — %s (%s)" % (e["lv"], when, e["date"]))
+        _meta = exam_meta_line(uid, e["lv"])
+        if _meta:
+            lines.append("\U0001F4CD " + _meta)
     else:
         lines.append("مفيش امتحان متسجل — <code>/examdate 3 2027-01-10</code>")
     lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
@@ -16812,6 +16817,146 @@ async def cmd_kitcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
         kit_check_text(update.effective_user.id), reply_markup=_home_kb())
 
 
+EXAMMETA_PREFIX = "exammeta:%d"
+
+
+def exam_meta(uid, lv=None):
+    """معلومات امتحان المستوى: {"time": "09:00", "place": "قاعة 3"}."""
+    try:
+        raw = meta_get(EXAMMETA_PREFIX % int(uid), "")
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    if lv is None:
+        return data
+    try:
+        rec = data.get(str(int(lv))) or {}
+    except (TypeError, ValueError):
+        return {}
+    return rec if isinstance(rec, dict) else {}
+
+
+def _exam_meta_save(uid, data):
+    meta_set(EXAMMETA_PREFIX % int(uid), json.dumps(data, ensure_ascii=False))
+
+
+def set_exam_time(uid, lv, value):
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examtime 3 09:00</code>"
+    raw = str(value or "").strip()
+    if raw.lower() in ("clear", "امسح", "-"):
+        data = exam_meta(uid)
+        rec = data.get(str(lvn)) or {}
+        rec.pop("time", None)
+        if rec:
+            data[str(lvn)] = rec
+        else:
+            data.pop(str(lvn), None)
+        _exam_meta_save(uid, data)
+        return True, "\U0001F5D1 اتمسح وقت امتحان مستوى %d." % lvn
+    m = re.match(r"^(\d{1,2})[:.](\d{2})$", raw)
+    if not m:
+        return False, "اكتب الوقت كده: <code>/examtime 3 09:00</code>"
+    hh, mm = int(m.group(1)), int(m.group(2))
+    if hh > 23 or mm > 59:
+        return False, "الوقت غلط — الساعة من 0 لـ 23 والدقايق من 0 لـ 59."
+    data = exam_meta(uid)
+    rec = data.get(str(lvn)) or {}
+    rec["time"] = "%02d:%02d" % (hh, mm)
+    data[str(lvn)] = rec
+    _exam_meta_save(uid, data)
+    return True, "\u2705 وقت امتحان مستوى %d: <b>%02d:%02d</b>" % (lvn, hh, mm)
+
+
+def set_exam_place(uid, lv, value):
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examplace 3 قاعة 3</code>"
+    body = " ".join(str(value or "").split())[:60]
+    data = exam_meta(uid)
+    if body.lower() in ("clear", "امسح", "-"):
+        rec = data.get(str(lvn)) or {}
+        rec.pop("place", None)
+        if rec:
+            data[str(lvn)] = rec
+        else:
+            data.pop(str(lvn), None)
+        _exam_meta_save(uid, data)
+        return True, "\U0001F5D1 اتمسح مكان امتحان مستوى %d." % lvn
+    if len(body) < 2:
+        return False, "اكتب المكان: <code>/examplace 3 قاعة 3</code>"
+    rec = data.get(str(lvn)) or {}
+    rec["place"] = body
+    data[str(lvn)] = rec
+    _exam_meta_save(uid, data)
+    return True, "\u2705 مكان امتحان مستوى %d: <b>%s</b>" % (lvn, esc(body))
+
+
+def exam_meta_line(uid, lv):
+    """سطر مختصر بوقت ومكان الامتحان (أو فاضي)."""
+    rec = exam_meta(uid, lv)
+    bits = []
+    if rec.get("time"):
+        bits.append("الساعة <b>%s</b>" % esc(str(rec["time"])))
+    if rec.get("place"):
+        bits.append("في <b>%s</b>" % esc(str(rec["place"])))
+    return " · ".join(bits)
+
+
+def exam_meta_text(uid):
+    """كل مواعيد وأماكن امتحاناتك المسجلة."""
+    data = exam_meta(uid)
+    lines = ["📍 <b>مواعيد وأماكن امتحاناتك</b>", ""]
+    if not data:
+        lines.append("لسه ما سجلتش حاجة.")
+        lines.append("")
+        lines.append("<code>/examtime 3 09:00</code> · <code>/examplace 3 قاعة 3</code>")
+        return "\n".join(lines)
+    for k in sorted(data, key=lambda x: int(x) if str(x).isdigit() else 0):
+        rec = data.get(k) or {}
+        bits = []
+        if rec.get("time"):
+            bits.append("الساعة <b>%s</b>" % esc(str(rec["time"])))
+        if rec.get("place"):
+            bits.append("في <b>%s</b>" % esc(str(rec["place"])))
+        lines.append("• مستوى %s — %s" % (k, " · ".join(bits) or "مفيش تفاصيل"))
+    lines.append("")
+    lines.append("غيّر: <code>/examtime 3 10:30</code> · <code>/examplace 3 قاعة 5</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examtime(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(exam_meta_text(update.effective_user.id),
+                                        reply_markup=_home_kb())
+        return
+    ok, msg = set_exam_time(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_examplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "الصيغة: <code>/examplace 3 قاعة 3</code> — مستوى والمكان.",
+            reply_markup=_home_kb())
+        return
+    ok, msg = set_exam_place(update.effective_user.id, args[0], " ".join(args[1:]))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16885,6 +17030,8 @@ def help_lines() -> str:
         "/examkit شنطة الامتحان (add / done / reset)\n"
         "/classkit (للمشرف) شنطة الامتحان لكل طالب\n"
         "/kitcheck فحص سريع: ناقص إيه في شنطتك\n"
+        "/examtime وقت امتحان مستوى (/examtime 3 09:00)\n"
+        "/examplace مكان امتحان مستوى (/examplace 3 قاعة 3)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

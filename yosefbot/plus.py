@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "exam_info": {},      # sid -> {"time": "09:00", "place": "قاعة 3"}
     "kit_remind_day": "",  # آخر يوم اتبعت فيه تذكير الشنطة
     "exam_kit": [],       # [{"t": نص, "done": bool}] شنطة الامتحان
     "conf_notes": {},     # sid -> {"t": سبب ضعف الثقة, "d": تاريخ}
@@ -6259,6 +6260,8 @@ HELP_GROUPS = [
         ("/ops", "حالة التشغيل والبصمة واللوج"),
         ("/examkit", "شنطة الامتحان (add / done / reset)"),
         ("/kitcheck", "فحص سريع: ناقص إيه في شنطتك"),
+        ("/examtime", "وقت امتحان مادة (/examtime fiqh 09:00)"),
+        ("/examplace", "مكان امتحان مادة (/examplace fiqh قاعة 3)"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13255,6 +13258,9 @@ def kit_text(st=None):
         e = exams[0]
         lines.append("أقرب امتحان: <b>%s</b> — %s" % (_esc(str(e.get("n") or "")),
                                                      _days_text(int(e.get("days") or 0))))
+        _info = exam_info_line(str(e.get("k") or ""), st)
+        if _info:
+            lines.append("\U0001F4CD " + _info)
     else:
         lines.append("مفيش امتحان متسجل — <code>/exam fiqh 2027-01-10</code>")
     lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
@@ -13358,6 +13364,109 @@ def kit_reminder_text(st=None, now=None):
                "\n".join("\u2b1c " + _esc(t) for t in missing[:6])))
 
 
+def exam_info(st=None, sid=None):
+    """وقت ومكان امتحان مادة: {"time": ..., "place": ...}."""
+    st = st or load()
+    data = st.get("exam_info") or {}
+    if not isinstance(data, dict):
+        data = {}
+    if sid is None:
+        return data
+    rec = data.get(str(sid)) or {}
+    return rec if isinstance(rec, dict) else {}
+
+
+def exam_info_line(sid, st=None):
+    rec = exam_info(st, sid)
+    bits = []
+    if rec.get("time"):
+        bits.append("الساعة <b>%s</b>" % _esc(str(rec["time"])))
+    if rec.get("place"):
+        bits.append("في <b>%s</b>" % _esc(str(rec["place"])))
+    return " · ".join(bits)
+
+
+def set_exam_time(sid, value, st=None):
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "مفيش مادة بالكود ده. شوف المواد: /board"
+    raw = str(value or "").strip()
+    data = dict(exam_info(st) or {})
+    rec = dict(data.get(sid) or {})
+    if raw.lower() in ("clear", "امسح", "-"):
+        rec.pop("time", None)
+        if rec:
+            data[sid] = rec
+        else:
+            data.pop(sid, None)
+        st["exam_info"] = data
+        save(st)
+        return True, "\U0001F5D1 اتمسح وقت امتحان المادة."
+    m = re.match(r"^(\d{1,2})[:.](\d{2})$", raw)
+    if not m:
+        return False, "اكتب الوقت كده: <code>/examtime fiqh 09:00</code>"
+    hh, mm = int(m.group(1)), int(m.group(2))
+    if hh > 23 or mm > 59:
+        return False, "الوقت غلط — الساعة من 0 لـ 23 والدقايق من 0 لـ 59."
+    rec["time"] = "%02d:%02d" % (hh, mm)
+    data[sid] = rec
+    st["exam_info"] = data
+    save(st)
+    return True, "\u2705 وقت امتحان <b>%s</b>: <b>%02d:%02d</b>" % (
+        _esc((section(sid) or {}).get("n") or sid), hh, mm)
+
+
+def set_exam_place(sid, value, st=None):
+    st = st or load()
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "مفيش مادة بالكود ده. شوف المواد: /board"
+    body = " ".join(str(value or "").split())[:60]
+    data = dict(exam_info(st) or {})
+    rec = dict(data.get(sid) or {})
+    if body.lower() in ("clear", "امسح", "-"):
+        rec.pop("place", None)
+        if rec:
+            data[sid] = rec
+        else:
+            data.pop(sid, None)
+        st["exam_info"] = data
+        save(st)
+        return True, "\U0001F5D1 اتمسح مكان امتحان المادة."
+    if len(body) < 2:
+        return False, "اكتب المكان: <code>/examplace fiqh قاعة 3</code>"
+    rec["place"] = body
+    data[sid] = rec
+    st["exam_info"] = data
+    save(st)
+    return True, "\u2705 مكان امتحان <b>%s</b>: <b>%s</b>" % (
+        _esc((section(sid) or {}).get("n") or sid), _esc(body))
+
+
+def exam_info_text(st=None):
+    st = st or load()
+    data = exam_info(st) or {}
+    lines = ["\U0001F4CD <b>مواعيد وأماكن امتحاناتك</b>", ""]
+    if not data:
+        lines.append("لسه ما سجلتش حاجة.")
+        lines.append("")
+        lines.append("<code>/examtime fiqh 09:00</code> · <code>/examplace fiqh قاعة 3</code>")
+        return "\n".join(lines)
+    for sid, rec in data.items():
+        name = (section(sid) or {}).get("n") or sid
+        bits = []
+        if isinstance(rec, dict):
+            if rec.get("time"):
+                bits.append("الساعة <b>%s</b>" % _esc(str(rec["time"])))
+            if rec.get("place"):
+                bits.append("في <b>%s</b>" % _esc(str(rec["place"])))
+        lines.append("• <b>%s</b> — %s" % (_esc(name), " · ".join(bits) or "مفيش تفاصيل"))
+    lines.append("")
+    lines.append("غيّر: <code>/examtime fiqh 10:30</code> · <code>/examplace fiqh قاعة 5</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13419,6 +13528,18 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examtime", "/وقت_الامتحان"):
+        kb = {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
+        if len(args) < 2:
+            return (exam_info_text(st), kb, None)
+        ok, msg = set_exam_time(args[0], args[1], st)
+        return (msg, kb, None)
+    if cmd in ("/examplace", "/مكان_الامتحان"):
+        kb = {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
+        if len(args) < 2:
+            return (exam_info_text(st), kb, None)
+        ok, msg = set_exam_place(args[0], " ".join(args[1:]), st)
+        return (msg, kb, None)
     if cmd in ("/kitcheck", "/فحص_الشنطة"):
         return (kit_check_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F392 الشنطة", "callback_data": "p:kit"},
