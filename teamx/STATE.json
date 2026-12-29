@@ -2,7 +2,7 @@
  "team": "X Engineering OS",
  "cycle": 3,
  "cycle_hours": 8,
- "updated_at": "2026-12-29T06:52:00+02:00",
+ "updated_at": "2026-12-29T06:56:00+02:00",
  "current_app": "ta3alam",
  "apps": {
   "ta3alam": {
@@ -19,20 +19,20 @@
     "verified_on": "1.2.5 (٢٩ ديسمبر ١٢:٣٨ص) — بصمة الشهادة = 1.2.4"
    },
    "backup": {
-    "version": "1.2.4",
-    "apk_url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/ta3alam-v1.2.4/TA3ALAM-1.2.4.apk",
-    "size": 57865558,
-    "sha256": "cb3c4d8b00cc59d8fd1cd70ad5a154e10c6ce479d6bf4c3fd2944f10b739e936"
+    "version": "1.2.5",
+    "apk_url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/ta3alam-v1.2.5/TA3ALAM-1.2.5.apk",
+    "size": 57898406,
+    "sha256": "a98ac152e8e8667c3d0f1214fa2e378e70bc018540a2e9ecbf55824cc2acec2e"
    },
    "tests": "flutter analyze (بوابة CI) + flutter test (منهم data_saver_test)",
-   "status": "قيد البناء في CI — 1.2.6",
+   "status": "منشور ومتحقق — APK 57,898,406 بايت، التوقيع مطابق لـ1.2.5 (04f55cd7…9aa2e)، releases/latest بيرجّع 1.2.6",
    "release_artifact": {
     "size": 57898406,
-    "sha256": "a98ac152e8e8667c3d0f1214fa2e378e70bc018540a2e9ecbf55824cc2acec2e",
-    "verified_via": "تنزيل حقيقي + فحص الشهادة من APK signing block",
-    "caveat": "رابط الأصل العادي بيرجّع نسخة قديمة من كاش الـCDN بعد استبدال الإصدار؛ الفحص الصحيح بـcache-buster. الإصدار المنشور نفسه (asset id) هو الصح."
+    "sha256": "5c029d38f03ff327ac8114b515169f3c1198a871c7d945025ac6e6b4c9c6d1bc",
+    "verified_via": "تنزيل حقيقي بـcache-buster + apksigner verify --print-certs",
+    "url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/ta3alam-v1.2.6/TA3ALAM-1.2.6.apk"
    },
-   "updated_at": "2026-12-29T06:52:00+02:00"
+   "updated_at": "2026-12-29T06:56:00+02:00"
   },
   "goo-hub-store": {
    "display": "متجر GOO Hub (goo-hub.surge.sh)",
