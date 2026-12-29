@@ -15108,6 +15108,8 @@ def command_handlers():
         CommandHandler("examkitfile", cmd_examkitfile),
         CommandHandler("examlog", cmd_examlog),
         CommandHandler("examplanfile", cmd_examplanfile),
+        CommandHandler("examcheckin", cmd_examcheckin),
+        CommandHandler("duelsuggest", cmd_duelsuggest),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18006,6 +18008,131 @@ async def cmd_examplanfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+CHECKIN_KEY = "examcheckin"
+
+
+def exam_checkin(uid):
+    """يسجل مذاكرة النهارده ويرجّع السلسلة قبل الامتحان."""
+    uid = int(uid)
+    raw = meta_get("%s:%d" % (CHECKIN_KEY, uid), "")
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    days = [str(x)[:10] for x in (data.get("days") or []) if str(x).strip()]
+    t = today()
+    iso = t.isoformat()
+    added = False
+    if iso not in days:
+        days.append(iso)
+        added = True
+    days = sorted(set(days))[-120:]
+    data["days"] = days
+    meta_set("%s:%d" % (CHECKIN_KEY, uid), json.dumps(data, ensure_ascii=False))
+    have = set(days)
+    streak = 0
+    d = t
+    while d.isoformat() in have:
+        streak += 1
+        d = d - dt.timedelta(days=1)
+    nxt = None
+    for e in level_exams(uid):
+        dd = int(e["days"])
+        if dd >= 0 and (nxt is None or dd < nxt):
+            nxt = dd
+    return {"added": added, "streak": streak, "total": len(days), "days_left": nxt}
+
+
+def exam_checkin_text(uid):
+    d = exam_checkin(uid)
+    lines = ["\u2705 <b>مذاكرة النهارده</b>", ""]
+    if d["added"]:
+        lines.append("اتسجلت النهارده.")
+    else:
+        lines.append("مسجل النهارده خلاص.")
+    lines.append("سلسلتك: <b>%d</b> يوم ورا بعض." % d["streak"])
+    if d["days_left"] is not None:
+        lines.append("فاضل <b>%d</b> يوم على أقرب امتحان." % d["days_left"])
+        if d["streak"] >= 3:
+            lines.append("")
+            lines.append("كمّل، السلسلة دي بتفرق في الامتحان \U0001F4AA")
+        else:
+            lines.append("")
+            lines.append("هدف بسيط: ٣ أيام ورا بعض قبل الامتحان.")
+    else:
+        lines.append("مفيش امتحان مسجل، حدد موعد: <code>/examdate 3 2027-02-01</code>")
+    lines.append("")
+    lines.append("خطة النهارده: <code>/examplan</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examcheckin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_checkin_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def duel_suggest(uid, limit=3):
+    """أقرب زملاء مستواه في الدقة — تحدي عادل."""
+    uid = int(uid)
+    mine = practice_accuracy(uid)
+    if mine is None:
+        return None, "محتاج تجاوب شوية أسئلة الأول عشان أقدر أقارن."
+    rows = _all(
+        "SELECT user_id, COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+        "WHERE user_id<>? GROUP BY user_id HAVING COUNT(*)>=5", (uid,))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        if not n:
+            continue
+        acc = 100.0 * float(r["c"] or 0) / n
+        if abs(acc - mine) > 12:
+            continue
+        st = db.get_student(int(r["user_id"])) or {}
+        name = str(st.get("full_name") or st.get("username") or "").strip()
+        if not name:
+            continue
+        out.append({"uid": int(r["user_id"]), "name": name,
+                    "acc": acc, "n": n, "diff": abs(acc - mine)})
+    out.sort(key=lambda r: r["diff"])
+    return out[:int(limit)], ""
+
+
+def duel_suggest_text(uid, limit=3):
+    rows, err = duel_suggest(uid, limit)
+    if rows is None:
+        return err
+    mine = practice_accuracy(uid)
+    lines = ["\u2694\uFE0F <b>مين تحدي معاه</b>", ""]
+    lines.append("دقتك: <b>%d%%</b>" % int(round(mine)))
+    lines.append("")
+    if not rows:
+        lines.append("مفيش زميل قريب من دقتك دلوقتي، اعمل كود وابعته لأي حد: <code>/duel</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> · دقته %d%% (%d سؤال)"
+                     % (esc(r["name"][:30]), int(round(r["acc"])), r["n"]))
+    lines.append("")
+    lines.append("اعمل كود وابعتهوله: <code>/duel</code>")
+    return "\n".join(lines)
+
+
+async def cmd_duelsuggest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    try:
+        lim = int(args[0]) if args else 3
+    except (TypeError, ValueError):
+        lim = 3
+    await update.message.reply_text(duel_suggest_text(update.effective_user.id, lim),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18097,6 +18224,8 @@ def help_lines() -> str:
         "/examkitfile شنطة الامتحان كملف للطباعة (/examkitfile)\n"
         "/examlog سجل مستوياتك: نتيجتك وإحساسك وأخطاءك (/examlog)\n"
         "/examplanfile خطة مستوى كملف للطباعة (/examplanfile 3)\n"
+        "/examcheckin سجل مذاكرة النهارده وسلسلتك (/examcheckin)\n"
+        "/duelsuggest زملاء قريبين من دقتك للتحدي (/duelsuggest)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

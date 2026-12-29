@@ -6208,6 +6208,8 @@ HELP_GROUPS = [
         ("/exampredict", "المتوقع في امتحانك من تاريخك"),
         ("/planboost", "رصّ كل المتأخرات على الأيام الجاية"),
         ("/sleepdebtplan", "نومك لحد الامتحان: كام ساعة كل ليلة"),
+        ("/mbcards", "حوّل غلطاتك لبطاقات مراجعة"),
+        ("/examkitday", "تذكير ليلة الامتحان تجهّز الشنطة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14614,6 +14616,109 @@ def sleep_debt_plan_text(st=None, days=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ غلطاتك كبطاقات
+def mb_cards(st=None):
+    """يحوّل غلطاتك اللي ما اتصلحتش لبطاقات مراجعة."""
+    st = load() if st is None else st
+    bank = [r for r in (st.get("mistake_bank") or []) if isinstance(r, dict)]
+    notes = st.setdefault("notes", {})
+    srs = st.setdefault("notes_srs", {})
+    added = 0
+    skipped = 0
+    for i, r in enumerate(bank, 1):
+        if str(r.get("fixed") or "").strip():
+            continue
+        sid = str(r.get("sid") or "").strip()
+        what = str(r.get("what") or "").strip()
+        why = str(r.get("why") or "").strip()
+        if not sid or not section(sid) or len(what) < 3:
+            continue
+        title = "غلطة %d" % i
+        k = key(sid, title)
+        if k in notes:
+            skipped += 1
+            continue
+        body = what
+        if why:
+            body = "%s — السبب: %s" % (what, why)
+        notes[k] = body[:300]
+        srs[k] = {"due": today(), "reps": 0, "last": ""}
+        added += 1
+    if added:
+        save(st)
+    return {"added": added, "skipped": skipped,
+            "open": len([r for r in bank if not str(r.get("fixed") or "").strip()])}
+
+
+def mb_cards_text(st=None):
+    st = load() if st is None else st
+    d = mb_cards(st)
+    lines = ["\U0001F5C2 <b>غلطاتك كبطاقات</b>", ""]
+    if not d["open"]:
+        lines.append("مفيش غلطات مفتوحة في بنك الغلطات \u2705")
+        lines.append("")
+        lines.append("ضيف غلطة: <code>/mb fiqh نسيت التشهد</code>")
+        return "\n".join(lines)
+    if d["added"]:
+        lines.append("عملت <b>%d</b> بطاقة من غلطاتك." % d["added"])
+    else:
+        lines.append("كل غلطاتك المفتوحة عندها بطاقة خلاص.")
+    if d["skipped"]:
+        lines.append("(فيه %d كانت موجودة قبل كده)" % d["skipped"])
+    lines.append("")
+    lines.append("راجعهم: <code>/flash</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ليلة الشنطة
+def exam_kit_day(st=None):
+    """يحط تذكير ليلة الامتحان تجهّز الشنطة."""
+    st = load() if st is None else st
+    nxt = None
+    for r in exam_rows(st):
+        try:
+            d = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if d >= 0 and (nxt is None or d < nxt["days"]):
+            nxt = {"days": d, "date": str(r.get("date") or "")[:10],
+                   "sid": str(r.get("k") or r.get("sid") or "")}
+    if nxt is None:
+        return {"ok": False, "msg": "مفيش امتحان جاي مسجل. سجّل: <code>/exam fiqh 2027-01-05</code>"}
+    if nxt["days"] == 0:
+        return {"ok": False, "msg": "الامتحان النهارده، جهّز الشنطة دلوقتي: <code>/kitcheck</code>"}
+    try:
+        dd = dt.date.fromisoformat(nxt["date"])
+    except (TypeError, ValueError):
+        return {"ok": False, "msg": "تاريخ الامتحان مش واضح."}
+    night = dd - dt.timedelta(days=1)
+    name = (section(nxt["sid"]) or {}).get("n") or nxt["sid"]
+    body = "جهّز شنطة امتحان %s" % name
+    rows = st.setdefault("once_reminders", [])
+    for r in rows:
+        if isinstance(r, dict) and str(r.get("date") or "")[:10] == night.isoformat()                 and body in str(r.get("t") or ""):
+            return {"ok": True, "exists": True, "date": night.isoformat(),
+                    "sid": nxt["sid"], "name": name}
+    ok, msg = add_once_reminder(night.isoformat(), body, at="20:00", st=st)
+    return {"ok": bool(ok), "exists": False, "date": night.isoformat(),
+            "sid": nxt["sid"], "name": name, "msg": msg}
+
+
+def exam_kit_day_text(st=None):
+    st = load() if st is None else st
+    d = exam_kit_day(st)
+    if not d.get("ok"):
+        return d.get("msg") or "مش قادر أحدد الميعاد."
+    lines = ["\U0001F45F <b>ليلة الشنطة</b>", ""]
+    if d.get("exists"):
+        lines.append("التذكير موجود خلاص: <b>%s</b> الساعة 20:00." % d["date"])
+    else:
+        lines.append("حطيت تذكير <b>%s</b> الساعة 20:00 تجهّز الشنطة." % d["date"])
+    lines.append("")
+    lines.append("الشنطة نفسها: <code>/kitcheck</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14693,6 +14798,12 @@ def handle_command(text, sections=None):
     if cmd in ("/sleepdebtplan", "/نوم_لحد_الامتحان"):
         return (sleep_debt_plan_text(st, args[0] if args else None), {"inline_keyboard": [[
             {"text": "\U0001F634 نومي", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbcards", "/غلطاتي_كبطاقات"):
+        return (mb_cards_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 بطاقات", "callback_data": "home"}]]}, None)
+    if cmd in ("/examkitday", "/ليلة_الشنطة"):
+        return (exam_kit_day_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
