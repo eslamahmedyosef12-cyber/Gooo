@@ -1777,6 +1777,27 @@ def grade_stats(sid, st=None) -> dict:
     return {"n": len(rows), "pct": pct, "best": max(pcts), "worst": min(pcts)}
 
 
+def _grade_warn(sid, st=None):
+    """تنبيه قصير بعد تسجيل درجة: نازلة عن هدفك أو أوطى درجة في آخر ٥."""
+    st = load() if st is None else st
+    rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+            if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+    if len(rows) < 2:
+        return ""
+    pcts = [100.0 * float(r["s"]) / float(r["m"]) for r in rows]
+    last = pcts[-1]
+    bits = []
+    target = float((st.get("targets") or {}).get(sid) or 0)
+    if target and last < target - 10:
+        bits.append("⚠️ أقل من هدفك (%d%%) بـ %d نقطة."
+                    % (int(target), int(round(target - last))))
+    if len(pcts) >= 3 and last <= min(pcts[-5:]) and pcts.count(last) == 1:
+        bits.append("دي أوطى درجة في آخر %d." % min(5, len(pcts)))
+    if not bits:
+        return ""
+    return "\n" + "\n".join(bits) + "\nراجع غلطاتها: <code>/miss %s</code>" % sid
+
+
 def add_grade(sid, spec, name="", st=None):
     """يسجل درجة زي 18/20 أو 18/20*40 (وزن)."""
     st = st or load()
@@ -1797,8 +1818,10 @@ def add_grade(sid, spec, name="", st=None):
         "t": (name or "").strip()[:20], "d": today(),
     })
     save(st)
-    return True, "✅ اتسجلت: %s %g/%g (%d%%)" % (
+    warn = _grade_warn(sid, st)
+    msg = "✅ اتسجلت: %s %g/%g (%d%%)" % (
         (name or sec.get("t") or sid), score, total, int(round(100.0 * score / total)))
+    return True, (msg + warn) if warn else msg
 
 
 def grade_rows_numbered(sid, st=None):
@@ -6223,6 +6246,8 @@ HELP_GROUPS = [
         ("/weekwins", "حصيلة أسبوعك: ملفات ودقايق ودرجات"),
         ("/examclock", "خطة يوم الامتحان بالساعة"),
         ("/subjectlog", "سجل كل مادة: نتايجك وإحساسك"),
+        ("/confgap", "ثقتك مقابل درجاتك — فين الفرق"),
+        ("/subjectlogcsv", "سجل المواد كملف CSV"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15483,6 +15508,95 @@ def subject_log_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ ثقتك مقابل درجاتك
+CONF_AR = {1: "واطية جدًا", 2: "واطية", 3: "متوسطة", 4: "حلوة", 5: "عالية"}
+
+
+def conf_gap_rows(st=None):
+    """مواد ثقتك فيها مش على قد درجاتك — أو درجاتك مش على قد ثقتك."""
+    st = load() if st is None else st
+    conf = st.get("conf") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        try:
+            c = int(conf.get(sid) or 0)
+        except (TypeError, ValueError):
+            c = 0
+        if not 1 <= c <= 5:
+            continue
+        g = grade_stats(sid, st)
+        if g.get("pct") is None or g.get("n", 0) < 1:
+            continue
+        pct = float(g["pct"])
+        if c <= 2 and pct >= 75:
+            kind = "under"
+        elif c >= 4 and pct < 60:
+            kind = "over"
+        else:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "conf": c, "pct": pct, "n": g["n"], "kind": kind})
+    out.sort(key=lambda r: abs(r["pct"] - 60), reverse=True)
+    return out
+
+
+def conf_gap_text(st=None):
+    """فين إحساسك بالظلم أو بالاطمئنان الزيادة."""
+    st = load() if st is None else st
+    rows = conf_gap_rows(st)
+    lines = ["\U0001F9ED <b>ثقتك مقابل درجاتك</b>", ""]
+    if not rows:
+        lines.append("ثقتك ماشية مع درجاتك — مفيش فرق يستاهل تنبيه.")
+        lines.append("")
+        lines.append("قيّم ثقتك: <code>/confidence fiqh 3</code>")
+        return "\n".join(lines)
+    under = [r for r in rows if r["kind"] == "under"]
+    over = [r for r in rows if r["kind"] == "over"]
+    if under:
+        lines.append("<b>ثقتك واطية ودرجاتك أحسن</b> — اطمن شوية:")
+        for r in under[:4]:
+            lines.append("• <b>%s</b> — ثقة %d/5 (%s) · درجاتك %d%% من %d درجة"
+                         % (_esc(r["name"]), r["conf"], CONF_AR.get(r["conf"], ""),
+                            int(round(r["pct"])), r["n"]))
+    if over:
+        if under:
+            lines.append("")
+        lines.append("<b>ثقتك عالية ودرجاتك أقل</b> — خد بالك:")
+        for r in over[:4]:
+            lines.append("• <b>%s</b> — ثقة %d/5 (%s) · درجاتك %d%% من %d درجة"
+                         % (_esc(r["name"]), r["conf"], CONF_AR.get(r["conf"], ""),
+                            int(round(r["pct"])), r["n"]))
+        lines.append("")
+        lines.append("المواد دي محتاجة مراجعة أعمق: <code>/missplan %s</code>"
+                     % over[0]["sid"])
+    lines.append("")
+    lines.append("سجل النتايج: <code>/examresult fiqh 17/20</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سجل المواد كملف
+def subject_log_csv(st=None) -> bytes:
+    """سجل كل مادة (نتايج + درجات + إحساس + أيام للامتحان) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "code", "exam_avg", "exam_count", "daily_avg",
+                "daily_count", "feel", "exam_in_days", "target"])
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    for r in subject_log(st):
+        w.writerow([r["name"], r["sid"],
+                    "" if r["avg"] is None else int(round(r["avg"])), r["n"],
+                    "" if r["daily"] is None else int(round(r["daily"])),
+                    int((grade_stats(r["sid"], st) or {}).get("n") or 0),
+                    ar.get(r["feel"] or "", r["feel"] or ""),
+                    "" if r["days"] is None else r["days"],
+                    (st.get("targets") or {}).get(r["sid"]) or ""])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15609,6 +15723,12 @@ def handle_command(text, sections=None):
     if cmd in ("/subjectlog", "/سجل_المواد"):
         return (subject_log_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
+    if cmd in ("/confgap", "/ثقة_مقابل_درجاتي"):
+        return (conf_gap_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectlogcsv", "/سجل_المواد_ملف"):
+        return ("\U0001F4C4 سجل موادك جاهز", None, "subjectlog")
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

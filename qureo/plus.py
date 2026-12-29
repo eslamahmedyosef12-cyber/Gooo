@@ -15122,6 +15122,9 @@ def command_handlers():
         CommandHandler("examkitbuy", cmd_examkitbuy),
         CommandHandler("examclock", cmd_examclock),
         CommandHandler("quizpace", cmd_quizpace),
+        CommandHandler("quizhour", cmd_quizhour),
+        CommandHandler("mistakeage", cmd_mistakeage),
+        CommandHandler("mockgap", cmd_mockgap),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18910,6 +18913,210 @@ async def cmd_quizpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ ساعة التمرين
+def quiz_hour(uid, days=30):
+    """دقة التمرين حسب ساعة اليوم: {hour: {"n": n, "c": صح}} من quiz_answers."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    tz = now().tzinfo or dt.timezone.utc
+    out = {}
+    for r in _all("SELECT correct, answered_at FROM quiz_answers WHERE user_id=?", (uid,)):
+        ts = str(r.get("answered_at") or "").replace("Z", "")
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        when = when.astimezone(tz)
+        if when.date().isoformat() < since:
+            continue
+        b = out.setdefault(int(when.hour), {"n": 0, "c": 0})
+        b["n"] += 1
+        b["c"] += 1 if int(r.get("correct") or 0) else 0
+    return out
+
+
+def quiz_hour_text(uid, days=30):
+    """أحسن وأوحش ساعة بتحل فيها — من دقة إجاباتك الحقيقية."""
+    uid = int(uid)
+    hist = quiz_hour(uid, days)
+    lines = ["🕐 <b>أحسن ساعة تمرين ليك</b>", ""]
+    rows = [(h, b) for h, b in hist.items() if b["n"] >= 3]
+    if not rows:
+        lines.append("محتاج ٣ إجابات على الأقل في نفس الساعة عشان أحسبها صح.")
+        lines.append("حلّ شوية تمرين وأنا أجمّعهالك: <code>/practice</code>")
+        return "\n".join(lines)
+    rows.sort(key=lambda x: (-(100.0 * x[1]["c"] / x[1]["n"]), -x[1]["n"]))
+    best_h, best = rows[0]
+    lines.append("أعلى دقة: <b>%02d:00 — %02d:00</b> · %d%% (%d من %d)"
+                 % (best_h, (best_h + 1) % 24,
+                    int(round(100.0 * best["c"] / best["n"])), best["c"], best["n"]))
+    if len(rows) > 1:
+        worst_h, worst = rows[-1]
+        wp = int(round(100.0 * worst["c"] / worst["n"]))
+        bp = int(round(100.0 * best["c"] / best["n"]))
+        if bp - wp >= 10:
+            lines.append("أقل دقة: <b>%02d:00 — %02d:00</b> · %d%% (%d من %d)"
+                         % (worst_h, (worst_h + 1) % 24, wp, worst["c"], worst["n"]))
+            lines.append("")
+            lines.append("يعني بتغلط أكتر بـ <b>%d نقطة</b> في الساعة دي — "
+                         "خلّي التمرين الصعب في وقتك الأحسن." % (bp - wp))
+    total_n = sum(b["n"] for b in hist.values())
+    total_c = sum(b["c"] for b in hist.values())
+    if total_n:
+        lines.append("")
+        lines.append("إجمالي آخر %d يوم: <b>%d سؤال</b> بدقة %d%%."
+                     % (int(days), total_n, int(round(100.0 * total_c / total_n))))
+    lines.append("")
+    lines.append("ترتيب كل الساعات: <code>/besthour</code> · سرعتك: <code>/quizpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ عمر الأخطاء
+def mistake_age(uid):
+    """أعمار الأخطاء المفتوحة: باكتساب الأيام اللي عدّت من آخر مرة شفتها."""
+    uid = int(uid)
+    t = today()
+    buckets = {"جديد": 0, "متوسط": 0, "قديم": 0, "منسي": 0}
+    oldest = []
+    for r in _all("SELECT level, qidx, hits, seen_at FROM mistakes "
+                  "WHERE user_id=? AND mastered=0", (uid,)):
+        seen = str(r.get("seen_at") or "")[:10]
+        try:
+            d = dt.date.fromisoformat(seen)
+        except (ValueError, TypeError):
+            continue
+        age = (t - d).days
+        if age <= 7:
+            buckets["جديد"] += 1
+        elif age <= 21:
+            buckets["متوسط"] += 1
+        elif age <= 45:
+            buckets["قديم"] += 1
+        else:
+            buckets["منسي"] += 1
+        oldest.append({"level": int(r["level"]), "qidx": int(r["qidx"]),
+                       "age": age, "hits": int(r.get("hits") or 0)})
+    oldest.sort(key=lambda x: (-x["age"], -x["hits"]))
+    return buckets, oldest
+
+
+def mistake_age_text(uid):
+    """أخطاؤك المفتوحة كبرت قد إيه — وإيه اللي أولى تراجعه دلوقتي."""
+    uid = int(uid)
+    buckets, oldest = mistake_age(uid)
+    total = sum(buckets.values())
+    lines = ["⏳ <b>عمر أخطائك</b>", ""]
+    if not total:
+        lines.append("مفيش أخطاء مفتوحة — نضيف!")
+        lines.append("غلطة بتحصل في التمرين بتتسجل لوحدها، وشوفها في <code>/mistakes</code>.")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> غلطة مفتوحة:" % total)
+    for k in ("جديد", "متوسط", "قديم", "منسي"):
+        if buckets[k]:
+            lines.append("• %s: <b>%d</b>" % (k, buckets[k]))
+    lines.append("")
+    if buckets["منسي"]:
+        lines.append("⚠️ <b>%d</b> غلطة عدّى عليها أكتر من ٤٥ يوم — "
+                     "دي اللي بتضيع منك في الامتحان." % buckets["منسي"])
+    elif buckets["قديم"]:
+        lines.append("خد بالك: <b>%d</b> غلطة قديمة محتاجة مراجعة." % buckets["قديم"])
+    top = [r for r in oldest if r["age"] >= 8][:3]
+    if top:
+        lines.append("")
+        lines.append("<b>ابدأ بيهم:</b>")
+        for r in top:
+            lines.append("• م%d سؤال %d — عدّى %d يوم · %d مرة غلط · "
+                         "<code>/mistake %d %d</code>"
+                         % (r["level"], r["qidx"], r["age"], r["hits"],
+                            r["level"], r["qidx"]))
+    lines.append("")
+    lines.append("افتح ورقة مستوى: <code>/mistakesheet %d</code>"
+                 % (oldest[0]["level"] if oldest else 1))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تمرين مقابل امتحان
+def mock_gap(uid):
+    """دقة التمرين مقابل دقة الامتحانات (محاكاة + حقيقية)."""
+    uid = int(uid)
+    rows = _all("SELECT correct FROM quiz_answers WHERE user_id=?", (uid,))
+    prac_n = len(rows)
+    prac_c = sum(1 for r in rows if int(r.get("correct") or 0))
+    prac = (100.0 * prac_c / prac_n) if prac_n else None
+    mrows = _all("SELECT score, total FROM px_mock WHERE user_id=? AND state='done' "
+                 "AND total>0", (uid,))
+    mock_n = len(mrows)
+    mock = (sum(100.0 * float(r["score"]) / float(r["total"]) for r in mrows) / mock_n
+            if mock_n else None)
+    rrows = _all("SELECT score, total FROM px_realexam WHERE user_id=? AND total>0", (uid,))
+    real_n = len(rrows)
+    real = (sum(100.0 * float(r["score"]) / float(r["total"]) for r in rrows) / real_n
+            if real_n else None)
+    return {"prac": prac, "prac_n": prac_n, "mock": mock, "mock_n": mock_n,
+            "real": real, "real_n": real_n}
+
+
+def mock_gap_text(uid):
+    """بتتمرن أحسن من الامتحان ولا العكس؟"""
+    uid = int(uid)
+    d = mock_gap(uid)
+    lines = ["⚖️ <b>تمرينك مقابل امتحانك</b>", ""]
+    if d["prac"] is None:
+        lines.append("لسه مفيش تمرين مسجل. حلّ ٥ أسئلة: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("دقة التمرين: <b>%d%%</b> (%d سؤال)" % (int(round(d["prac"])), d["prac_n"]))
+    if d["mock"] is not None:
+        lines.append("الامتحانات التجريبية: <b>%d%%</b> (%d امتحان)"
+                     % (int(round(d["mock"])), d["mock_n"]))
+    if d["real"] is not None:
+        lines.append("امتحاناتك الحقيقية: <b>%d%%</b> (%d امتحان)"
+                     % (int(round(d["real"])), d["real_n"]))
+    if d["mock"] is None and d["real"] is None:
+        lines.append("")
+        lines.append("اعمل امتحان تجريبي عشان تعرف الفرق: <code>/mock</code>")
+        return "\n".join(lines)
+    exam = d["mock"] if d["mock"] is not None else d["real"]
+    gap = d["prac"] - exam
+    lines.append("")
+    if gap >= 12:
+        lines.append("⚠️ بتتمرن أحسن من امتحانك بـ <b>%d نقطة</b>. "
+                     "المشكلة مش في الفهم — دي ضغطة وقت. "
+                     "جرّب <code>/examwarm</code> وامتحن نفسك بوقت." % int(round(gap)))
+    elif gap <= -12:
+        lines.append("👏 امتحانك أحسن من تمرينك بـ <b>%d نقطة</b>. "
+                     "يعني التمرين بتحله على مهل — قرّب وقتك: <code>/sprint</code>."
+                     % int(round(-gap)))
+    else:
+        lines.append("مستواك في التمرين والامتحان قريب (%+d نقطة) — "
+                     "ده مؤشر إن مستواك ثابت." % int(round(gap)))
+    lines.append("")
+    lines.append("خطط المراجعة: <code>/reviewplan</code> · أخطاءك: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizhour(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_hour_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mistakeage(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_age_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mockgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mock_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19015,6 +19222,9 @@ def help_lines() -> str:
         "/examkitbuy قايمة الشنطة الناقصة كملف (/examkitbuy)\n"
         "/examclock خطة يوم الامتحان بالساعة (/examclock 3)\n"
         "/quizpace سرعة تمرينك آخر أسبوعين (/quizpace)\n"
+        "/quizhour أحسن ساعة بتحل فيها بدقة (/quizhour)\n"
+        "/mistakeage عمر أخطائك وإيه أولى بالمراجعة (/mistakeage)\n"
+        "/mockgap بتتمرن أحسن من امتحانك ولا العكس (/mockgap)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

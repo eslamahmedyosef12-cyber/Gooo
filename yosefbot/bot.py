@@ -816,6 +816,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4BE نسخة احتياطية من تقدمك — احتفظ بالملف ده"},
                {"document": ("yosef-backup.json", payload)}, mime="application/json")
         return
+    if doc == "subjectlog":
+        try:
+            payload = plus.subject_log_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير سجل المواد فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 سجل كل مادة في ملف"},
+               {"document": ("yosef-subject-log.csv", payload)})
+        return
     if doc == "grades":
         try:
             payload = plus.grades_csv()
