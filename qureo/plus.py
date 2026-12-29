@@ -15102,6 +15102,8 @@ def command_handlers():
         CommandHandler("mockplan", cmd_mockplan),
         CommandHandler("examfeel", cmd_examfeel),
         CommandHandler("examweek", cmd_examweek),
+        CommandHandler("examassign", cmd_examassign),
+        CommandHandler("whatsnew", cmd_whatsnew),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17643,6 +17645,110 @@ async def cmd_examweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=_home_kb())
 
 
+def exam_assign(uid):
+    """الواجبات الناقصة لكل مستوى امتحانه جاي."""
+    uid = int(uid)
+    try:
+        active = list_assignments(active_only=True)
+    except Exception:  # noqa: BLE001
+        active = []
+    out = []
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d < 0:
+            continue
+        lvn = int(e["lv"])
+        mine = []
+        for a in active:
+            if int(a["level"]) != lvn:
+                continue
+            try:
+                done, total = assignment_progress(uid, a)
+            except Exception:  # noqa: BLE001
+                continue
+            if done < total:
+                mine.append({"id": int(a["id"]), "from": int(a["from_lesson"]),
+                             "to": int(a["to_lesson"]),
+                             "due": str(a["due"] or "")[:10],
+                             "left": int(total - done), "total": int(total)})
+        out.append({"lv": lvn, "days": d, "assign": mine})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def exam_assign_text(uid):
+    rows = exam_assign(uid)
+    lines = ["\U0001F4DA <b>واجبات قبل امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("حدد موعد: <code>/examdate 3 2027-02-01</code>")
+        return "\n".join(lines)
+    any_missing = False
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "بعد %d يوم" % r["days"])
+        if not r["assign"]:
+            lines.append("<b>م%d</b> · %s · مفيش واجبات ناقصة \u2705" % (r["lv"], when))
+            continue
+        any_missing = True
+        lines.append("<b>م%d</b> · %s" % (r["lv"], when))
+        for a in r["assign"]:
+            due = ""
+            if a["due"]:
+                due = " · تسليم %s" % a["due"][5:]
+            lines.append("  • دروس %d-%d: فاضل <b>%d</b> من %d%s"
+                         % (a["from"], a["to"], a["left"], a["total"], due))
+        lines.append("  كمّل: <code>/lessons %d</code>" % r["lv"])
+    lines.append("")
+    if any_missing:
+        lines.append("الواجبات كلها: <code>/assign</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examassign(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_assign_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+WHATS_NEW = [
+    ("/examwarm", "تسخين قبل الامتحان: أهم أخطاء المستوى"),
+    ("/examcheck", "تشيك ليست قبل الامتحان"),
+    ("/examdone", "خلّصت امتحان: شيل الموعد وصفّر الشنطة"),
+    ("/examretake", "خطة إعادة مستوى جبت فيه أقل من ٦٠٪"),
+    ("/examrank", "ترتيبك في امتحان المستوى"),
+    ("/accdrop", "دقة تمرينك آخر أسبوع مقابل الأقدم"),
+    ("/notesstale", "ملاحظات دروس محتاجة مراجعة"),
+    ("/mockplan", "جدول محاكاة قبل الامتحان"),
+    ("/examfeel", "إحساسك بعد الامتحان مقابل نتيجتك"),
+    ("/examweek", "امتحانات الأسبوع يوم بيوم"),
+    ("/examassign", "الواجبات الناقصة قبل الامتحان"),
+    ("/parentfile", "تقرير الأسبوع للأهل كملف"),
+]
+
+
+def whats_new_text(limit=12):
+    lines = ["\U0001F195 <b>آخر الميزات</b>", ""]
+    for cmd, desc in WHATS_NEW[:int(limit)]:
+        lines.append("<code>%s</code> · %s" % (cmd, desc))
+    lines.append("")
+    lines.append("كل الأوامر: <code>/help</code>")
+    return "\n".join(lines)
+
+
+async def cmd_whatsnew(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    try:
+        limit = int(args[0]) if args else 12
+    except (TypeError, ValueError):
+        limit = 12
+    await update.message.reply_text(whats_new_text(limit), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17728,6 +17834,8 @@ def help_lines() -> str:
         "/mockplan جدول محاكاة قبل الامتحان (/mockplan 3)\n"
         "/examfeel إحساسك بعد الامتحان مقابل نتيجتك (/examfeel 3 صعب)\n"
         "/examweek امتحانات الأسبوع يوم بيوم (/examweek)\n"
+        "/examassign الواجبات الناقصة قبل الامتحان (/examassign)\n"
+        "/whatsnew آخر الميزات اللي اتضافت (/whatsnew)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

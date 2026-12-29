@@ -6202,6 +6202,8 @@ HELP_GROUPS = [
         ("/weekclose", "اقفل أسبوعك وظبط هدف الأسبوع الجاي"),
         ("/targetreview", "أهدافك مظبوطة على متوسطك ولا محتاجة تعديل"),
         ("/examagenda", "٣ خطوات مرتبة لمادة قبل امتحانها"),
+        ("/srsleech", "البطاقات اللي بتنساها كل مرة"),
+        ("/whatsnew", "آخر الميزات اللي اتضافت"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14237,6 +14239,80 @@ def exam_agenda_text(sid, st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ الميزات الجديدة
+WHATS_NEW = [
+    ("/teacherfollow", "كلام المدرس وأسئلتك قبل الحصة الجاية"),
+    ("/sleepgrades", "نومك قبل يوم الدرجات بيأثر ولا لأ"),
+    ("/targetpace", "هدفك محتاج كام نقطة في الأسبوع"),
+    ("/srsplan", "بطاقاتك المستحقة قبل كل امتحان"),
+    ("/planburndown", "خطتك كفاية قبل الامتحان ولا محتاجة تسريع"),
+    ("/slipday", "أكتر يوم أسبوع بتأجل فيه"),
+    ("/examafter", "رحّل اللي فاضل بعد ما الامتحان يعدي"),
+    ("/weekclose", "اقفل أسبوعك وظبط هدف الأسبوع الجاي"),
+    ("/targetreview", "أهدافك مظبوطة على متوسطك ولا محتاجة تعديل"),
+    ("/examagenda", "٣ خطوات مرتبة لمادة قبل امتحانها"),
+    ("/srsleech", "البطاقات اللي بتنساها كل مرة"),
+]
+
+
+def whats_new_text(limit=12):
+    lines = ["\U0001F195 <b>آخر الميزات</b>", ""]
+    for cmd, desc in WHATS_NEW[:int(limit)]:
+        lines.append("<code>%s</code> · %s" % (cmd, desc))
+    lines.append("")
+    lines.append("كل الأوامر: <code>/help</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بطاقات بتتنسي
+def srs_leech(st=None, min_reps=3):
+    """البطاقات اللي عدّت مراجعات كتير ولسه بترجع."""
+    st = load() if st is None else st
+    try:
+        need = max(1, int(min_reps))
+    except (TypeError, ValueError):
+        need = 3
+    srs = st.get("notes_srs") or {}
+    td = now_local().date().isoformat()
+    out = []
+    for k, v in srs.items():
+        if not isinstance(v, dict):
+            continue
+        try:
+            reps = int(v.get("reps") or 0)
+        except (TypeError, ValueError):
+            reps = 0
+        if reps < need:
+            continue
+        due = str(v.get("due") or "")[:10]
+        sid, _sep, title = k.partition("::")
+        out.append({"k": k, "sid": sid, "title": title or k, "reps": reps,
+                    "due": due, "overdue": bool(due and due <= td),
+                    "name": (section(sid) or {}).get("n") or sid})
+    out.sort(key=lambda r: (-r["reps"], r["due"] or "9999"))
+    return out
+
+
+def srs_leech_text(st=None, min_reps=3):
+    st = load() if st is None else st
+    rows = srs_leech(st, min_reps)
+    lines = ["\U0001F501 <b>بطاقات بتنساها</b>", ""]
+    if not rows:
+        lines.append("مفيش بطاقة عدّت %d مراجعات لسه \u2705" % int(min_reps))
+        lines.append("")
+        lines.append("بطاقاتك: <code>/flash</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> بطاقة رجعتلك %d مرة أو أكتر." % (len(rows), int(min_reps)))
+    lines.append("")
+    for r in rows[:8]:
+        tag = " · مستحقة" if r["overdue"] else ""
+        lines.append("• <b>%s</b> · %s · %d مراجعة%s"
+                     % (_esc(str(r["title"])[:40]), _esc(r["name"]), r["reps"], tag))
+    lines.append("")
+    lines.append("راجعهم: <code>/flash</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14294,6 +14370,16 @@ def handle_command(text, sections=None):
             return ("اكتب المادة: <code>/examagenda fiqh</code>", None, None)
         return (exam_agenda_text(args[0], st), {"inline_keyboard": [[
             {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/whatsnew", "/الجديد"):
+        try:
+            lim = int(args[0]) if args else 12
+        except (TypeError, ValueError):
+            lim = 12
+        return (whats_new_text(lim), {"inline_keyboard": [[
+            {"text": "\U0001F4D6 المساعدة", "callback_data": "home"}]]}, None)
+    if cmd in ("/srsleech", "/بطاقات_بتتنسي"):
+        return (srs_leech_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 بطاقات", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
