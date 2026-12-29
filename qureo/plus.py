@@ -15114,6 +15114,8 @@ def command_handlers():
         CommandHandler("qfollow", cmd_qfollow),
         CommandHandler("examreport", cmd_examreport),
         CommandHandler("examweekfile", cmd_examweekfile),
+        CommandHandler("examsheet", cmd_examsheet),
+        CommandHandler("examnote", cmd_examnote),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18393,6 +18395,177 @@ async def cmd_examweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+NOTE_KEY = "examnote"
+
+
+def exam_note_get(uid, lv=None):
+    """ملاحظة حرة على امتحان مستوى."""
+    uid = int(uid)
+    raw = meta_get("%s:%d" % (NOTE_KEY, uid), "")
+    try:
+        data = json.loads(raw) if raw else {}
+    except (TypeError, ValueError):
+        data = {}
+    if not isinstance(data, dict):
+        data = {}
+    if lv is None:
+        return data
+    try:
+        return str(data.get(str(int(lv))) or "")
+    except (TypeError, ValueError):
+        return ""
+
+
+def exam_note_set(uid, lv, text):
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examnote 3 نص الملاحظة</code>"
+    body = " ".join(str(text or "").split())[:400]
+    data = exam_note_get(uid)
+    if not body:
+        if str(lvn) in data:
+            data.pop(str(lvn), None)
+            meta_set("%s:%d" % (NOTE_KEY, uid), json.dumps(data, ensure_ascii=False))
+            return True, "🗑 شلت ملاحظة المستوى %d." % lvn
+        return False, "اكتب الملاحظة: <code>/examnote %d نص</code>" % lvn
+    data[str(lvn)] = body
+    meta_set("%s:%d" % (NOTE_KEY, uid), json.dumps(data, ensure_ascii=False))
+    return True, "📝 سجلت ملاحظتك على المستوى %d." % lvn
+
+
+def exam_note_text(uid, lv=None):
+    if lv is not None:
+        try:
+            lvn = int(str(lv).strip())
+        except (TypeError, ValueError):
+            return "اكتب رقم المستوى: <code>/examnote 3</code>"
+        note = exam_note_get(uid, lvn)
+        lines = ["📝 <b>ملاحظة المستوى %d</b>" % lvn, ""]
+        if note:
+            lines.append(esc(note))
+        else:
+            lines.append("مفيش ملاحظة، اكتبها: <code>/examnote %d نص</code>" % lvn)
+        return "\n".join(lines)
+    data = exam_note_get(uid)
+    lines = ["📝 <b>ملاحظاتك على الامتحانات</b>", ""]
+    if not data:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("")
+        lines.append("اكتب: <code>/examnote 3 نص الملاحظة</code>")
+        return "\n".join(lines)
+    for k in sorted(data, key=lambda x: (len(str(x)), str(x))):
+        lines.append("• <b>م%s</b>: %s" % (k, esc(str(data[k])[:160])))
+    return "\n".join(lines)
+
+
+async def cmd_examnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    if not args:
+        await update.message.reply_text(exam_note_text(uid), reply_markup=_home_kb())
+        return
+    if len(args) >= 2:
+        ok, msg = exam_note_set(uid, args[0], " ".join(args[1:]))
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(exam_note_text(uid, args[0]), reply_markup=_home_kb())
+
+
+def exam_sheet(uid, lv):
+    """ورقة مراجعة أخيرة لمستوى: ملاحظات الدروس وأهم الأخطاء بالإجابات."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return None, "اكتب رقم المستوى: <code>/examsheet 3</code>"
+    if lvn < 1 or lvn > C.levels_count():
+        return None, "المستوى لازم يكون من ١ لـ %d." % C.levels_count()
+    meta = exam_meta(uid, lvn) or {}
+    exam = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            exam = e
+            break
+    lines = ["ورقة مراجعة المستوى %d" % lvn, "=" * 26, "اتولدت: %s" % str(today()), ""]
+    if exam:
+        lines.append("الامتحان: %s (فاضل %d يوم)" % (str(exam["date"])[:10], int(exam["days"])))
+    else:
+        lines.append("الامتحان: مش محدد")
+    if str(meta.get("time") or "").strip():
+        lines.append("الوقت: %s" % str(meta["time"]).strip())
+    if str(meta.get("place") or "").strip():
+        lines.append("المكان: %s" % str(meta["place"]).strip())
+    note = exam_note_get(uid, lvn)
+    if note:
+        lines.append("")
+        lines.append("ملاحظتك: %s" % note)
+    notes = lesson_note_rows(uid, lv=lvn, limit=40)
+    if notes:
+        lines.append("")
+        lines.append("ملاحظات الدروس:")
+        for r in notes:
+            lines.append("  - %s: %s" % (str(r.get("title") or "")[:40], str(r.get("note") or "")[:120]))
+    miss = mistakes_sheet(uid, lvn, limit=12) or []
+    if miss:
+        lines.append("")
+        lines.append("أهم الأخطاء والإجابات الصح:")
+        for i, r in enumerate(miss, 1):
+            q = str(r.get("q") or "")[:90]
+            opts = r.get("opts") or []
+            try:
+                ans = int(r.get("ans") or 0)
+            except (TypeError, ValueError):
+                ans = 0
+            correct = str(opts[ans])[:60] if 0 <= ans < len(opts) else ""
+            lines.append("  %d) %s" % (i, q))
+            if correct:
+                lines.append("     الصح: %s" % correct)
+            if str(r.get("why") or "").strip():
+                lines.append("     ليه: %s" % str(r.get("why"))[:90])
+            if str(r.get("note") or "").strip():
+                lines.append("     ملاحظتك: %s" % str(r.get("note"))[:90])
+    kit = kit_items(uid)
+    left = [it.get("t") for it in kit if not it.get("done")]
+    lines.append("")
+    lines.append("الشنطة: %d من %d جاهز" % (len(kit) - len(left), len(kit)))
+    if left:
+        lines.append("ناقص: %s" % "، ".join([str(x) for x in left[:6]]))
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("examsheet_%d_%d" % (uid, lvn))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الورقة، جرّب تاني."
+    return str(path), "exam_sheet_%d.txt" % lvn
+
+
+async def cmd_examsheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examsheet 3</code>", reply_markup=_home_kb())
+        return
+    path, info = exam_sheet(update.effective_user.id, args[0])
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📄 ورقة المراجعة الأخيرة جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18490,6 +18663,8 @@ def help_lines() -> str:
         "/qfollow أسئلتك اللي المشرف ما ردش عليها (/qfollow)\n"
         "/examreport تقرير تحضيرك للامتحان (/examreport)\n"
         "/examweekfile امتحانات الأسبوع كملف (/examweekfile)\n"
+        "/examsheet ورقة مراجعة أخيرة لمستوى (/examsheet 3)\n"
+        "/examnote ملاحظة على امتحان مستوى (/examnote 3 نص)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

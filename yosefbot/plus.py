@@ -6215,6 +6215,8 @@ HELP_GROUPS = [
         ("/notesexam", "ملاحظات مواد امتحاناتها قريبة"),
         ("/exammorning", "صباح الامتحان: الميعاد والشنطة والمراجعة"),
         ("/examfeel", "إحساسك بعد الامتحان مقابل نتيجتك"),
+        ("/doubtclean", "نضّف الأسئلة القديمة اللي ما اتسألتش"),
+        ("/targetkeep", "كام أسبوع ورا بعض فوق هدفك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14985,6 +14987,139 @@ def exam_feel_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ تنضيف الأسئلة القديمة
+def doubt_clean(sid="", days=14, st=None):
+    """يقفل الأسئلة القديمة اللي عدّى عليها N يوم."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if sid and not section(sid):
+        return None, "المادة «%s» مش موجودة." % sid
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 14
+    td = now_local().date()
+    closed = 0
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict) or r.get("done"):
+            continue
+        if sid and str(r.get("sid") or "") != sid:
+            continue
+        d = str(r.get("d") or "")[:10]
+        try:
+            age = (td - dt.date.fromisoformat(d)).days
+        except (TypeError, ValueError):
+            continue
+        if age < span:
+            continue
+        r["done"] = today()
+        closed += 1
+    if closed:
+        save(st)
+    left = len([r for r in (st.get("doubts") or [])
+                if isinstance(r, dict) and not r.get("done")
+                and (not sid or str(r.get("sid") or "") == sid)])
+    return {"closed": closed, "left": left, "sid": sid, "days": span}, ""
+
+
+def doubt_clean_text(sid="", days=14, st=None):
+    st = load() if st is None else st
+    d, err = doubt_clean(sid, days, st)
+    if d is None:
+        return err
+    lines = ["\U0001F9F9 <b>تنضيف الأسئلة القديمة</b>", ""]
+    if not d["closed"]:
+        lines.append("مفيش أسئلة عدّى عليها %d يوم." % d["days"])
+    else:
+        lines.append("قفلت <b>%d</b> سؤال قديم." % d["closed"])
+    lines.append("فاضل مفتوح: <b>%d</b>" % d["left"])
+    lines.append("")
+    lines.append("شوف الباقي: <code>/doubts</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ثباتك فوق الهدف
+def target_keep(st=None, weeks=8):
+    """كام أسبوع ورا بعض ومتوسطك فوق هدفك."""
+    st = load() if st is None else st
+    try:
+        span = max(1, int(weeks))
+    except (TypeError, ValueError):
+        span = 8
+    td = now_local().date()
+    targets = st.get("targets") or {}
+    out = []
+    for sid, pct in targets.items():
+        sec = section(sid)
+        if not sec:
+            continue
+        try:
+            target = float(pct)
+        except (TypeError, ValueError):
+            continue
+        buckets = {}
+        for r in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+                dd = dt.date.fromisoformat(d)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            if (td - dd).days > span * 7:
+                continue
+            wk = dd.isocalendar()[:2]
+            buckets.setdefault(wk, []).append(100.0 * sc / m)
+        if not buckets:
+            out.append({"sid": sid, "name": sec.get("n") or sid, "target": target,
+                        "weeks": 0, "above": 0, "avg": None})
+            continue
+        keys = sorted(buckets.keys())
+        above = 0
+        for k in reversed(keys):
+            vals = buckets[k]
+            avg = sum(vals) / float(len(vals))
+            if avg >= target:
+                above += 1
+            else:
+                break
+        all_avg = sum(sum(v) for v in buckets.values()) / float(
+            sum(len(v) for v in buckets.values()))
+        out.append({"sid": sid, "name": sec.get("n") or sid, "target": target,
+                    "weeks": len(keys), "above": above, "avg": all_avg})
+    out.sort(key=lambda r: -r["above"])
+    return out
+
+
+def target_keep_text(st=None, weeks=8):
+    st = load() if st is None else st
+    rows = target_keep(st, weeks)
+    lines = ["\U0001F4C8 <b>ثباتك فوق هدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف متسجلة.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["weeks"]:
+            lines.append("• <b>%s</b> · هدف %d · مفيش درجات الفترة دي"
+                         % (_esc(r["name"]), int(r["target"])))
+            continue
+        if r["above"]:
+            lines.append("• <b>%s</b> · <b>%d</b> أسبوع ورا بعض فوق هدفك (%d) \u2705"
+                         % (_esc(r["name"]), r["above"], int(r["target"])))
+        else:
+            lines.append("• <b>%s</b> · متوسطك %d وهدفك %d · محتاج شد"
+                         % (_esc(r["name"]), int(round(r["avg"])), int(r["target"])))
+    lines.append("")
+    lines.append("الوتيرة المطلوبة: <code>/targetpace</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15086,6 +15221,13 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
         return (exam_feel_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtclean", "/نضف_الأسئلة"):
+        return (doubt_clean_text(args[0] if args else "",
+                                 args[1] if len(args) > 1 else 14, st), {
+            "inline_keyboard": [[{"text": "\U0001F4DD أسئلتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetkeep", "/ثبات_الهدف"):
+        return (target_keep_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
