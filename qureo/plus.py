@@ -3390,6 +3390,11 @@ def exam_alerts_pending():
             tail = "خطتك موجودة في /exam — التزم بالدروس المتبقية."
         rem = remaining_lessons(uid)
         text = "%s\n\n%s\nفاضل %d درس من المنهج." % (head, tail, len(rem))
+        if left <= 1:
+            _kit = kit_items(uid)
+            _kdone = len([it for it in _kit if it["done"]])
+            text += "\n\n\U0001F392 شنطة الامتحان: <b>%d</b> من <b>%d</b> جاهز — <code>/examkit</code>" % (
+                _kdone, len(_kit))
         out.append((uid, left, text))
     return out
 
@@ -15083,6 +15088,7 @@ def command_handlers():
         CommandHandler("ownererrors", cmd_ownererrors),
         CommandHandler("ops", cmd_ops),
         CommandHandler("examkit", cmd_examkit),
+        CommandHandler("classkit", cmd_classkit),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16672,6 +16678,65 @@ async def cmd_examkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(kit_text(uid), reply_markup=_home_kb())
 
 
+def class_kit_text():
+    """للمشرف: مين شنطة امتحانه جاهزة قبل أقرب امتحان."""
+    rows = []
+    try:
+        students = _all("SELECT user_id FROM students")
+    except Exception:  # noqa: BLE001
+        students = []
+    for row in students:
+        try:
+            uid = int(row["user_id"])
+        except (TypeError, ValueError):
+            continue
+        d = exam_date(uid)
+        if not d:
+            continue
+        left = (d - today()).days
+        if left < 0 or left > 14:
+            continue
+        items = kit_items(uid)
+        done = len([it for it in items if it["done"]])
+        name = str(uid)
+        try:
+            row_n = _one("SELECT full_name FROM students WHERE user_id=?", (uid,))
+            if row_n and row_n["full_name"]:
+                name = str(row_n["full_name"])
+        except Exception:  # noqa: BLE001
+            pass
+        rows.append({"uid": uid, "name": name, "left": left, "done": done,
+                     "total": len(items)})
+    lines = ["\U0001F392 <b>شنطة الامتحان — الفصل</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات خلال أسبوعين.")
+        return "\n".join(lines)
+    rows.sort(key=lambda r: (r["left"], r["done"] - r["total"]))
+    ready = [r for r in rows if r["done"] == r["total"]]
+    lines.append("طلاب عندهم امتحان خلال أسبوعين: <b>%d</b> · شنطتهم كاملة: <b>%d</b>"
+                 % (len(rows), len(ready)))
+    lines.append("")
+    for r in rows[:10]:
+        when = ("النهارده" if r["left"] == 0
+                else ("بكرة" if r["left"] == 1 else "بعد %d يوم" % r["left"]))
+        mark = "\u2705" if r["done"] == r["total"] else "\u26a0\ufe0f"
+        lines.append("%s <b>%s</b> — %s · %d/%d" % (
+            mark, esc(r["name"]), when, r["done"], r["total"]))
+    if len(rows) > 10:
+        lines.append("… وفيه <b>%d</b> كمان." % (len(rows) - 10))
+    lines.append("")
+    lines.append("تذكير الطلاب: <code>/examkit</code> عندهم.")
+    return "\n".join(lines)
+
+
+async def cmd_classkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_kit_text(), reply_markup=owner_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16743,6 +16808,7 @@ def help_lines() -> str:
         "/ownererrors (للمشرف) آخر أخطاء السيرفر\n"
         "/ops (للمشرف) حالة التشغيل والبصمة واللوج\n"
         "/examkit شنطة الامتحان (add / done / reset)\n"
+        "/classkit (للمشرف) شنطة الامتحان لكل طالب\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

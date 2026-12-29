@@ -991,6 +991,11 @@ def reminder_due(now=None):
             near = exams[0]
             lines.append("")
             lines.append("⏳ %s: %s" % (near["n"], _days_text(near["days"])))
+            if 0 <= int(near["days"] or 0) <= 2:
+                _kit = kit_items(st)
+                _done = len([it for it in _kit if it["done"]])
+                lines.append("\U0001F392 شنطة الامتحان: <b>%d</b> من <b>%d</b> — <code>/examkit</code>"
+                             % (_done, len(_kit)))
         return "\n".join(lines)
     if _slot_due(now, rem.get("time") or "20:00", None, "last_remind", st):
         st["last_remind"] = today()
@@ -16398,6 +16403,12 @@ def brief_text(st=None):
     else:
         lines.append("مفيش ملفات في الخطة — <code>/plan</code>")
     lines.append("")
+    _nex = [r for r in exam_rows(st) if 0 <= int(r.get("days") or 0) <= 2]
+    if _nex:
+        _kit = kit_items(st)
+        _kdone = len([it for it in _kit if it["done"]])
+        lines.append("\U0001F392 الشنطة: <b>%d</b> من <b>%d</b> — <code>/examkit</code>"
+                     % (_kdone, len(_kit)))
     _crows = [r for r in conf_rows_sub(st) if r["score"] <= 2]
     if _crows:
         lines.append("🎚 أضعف ثقة: <b>%s</b> (%d/5) — <code>/confplan</code>"
