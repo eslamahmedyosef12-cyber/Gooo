@@ -13,6 +13,8 @@ import datetime as dt
 import logging
 import os
 import sys
+import threading
+import time
 from pathlib import Path
 
 from functools import lru_cache
@@ -2232,13 +2234,7 @@ async def post_init(app):
 
     async def heartbeat_job(ctx):
         """بصمة حياة: السيرفر بيزامن الملف ده، فبنعرف منه إن البوت فعلًا شغال."""
-        try:
-            Path(os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive")).write_text(
-                dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
-                encoding="utf-8",
-            )
-        except Exception:  # noqa: BLE001
-            pass
+        write_heartbeat()
 
     await heartbeat_job(None)
     app.job_queue.run_repeating(heartbeat_job, interval=60, first=60)
@@ -2356,6 +2352,43 @@ def other_instance_running() -> bool:
         return False
 
 
+HEARTBEAT_SECONDS = 60
+
+
+def heartbeat_path():
+    return Path(os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive"))
+
+
+def write_heartbeat():
+    """يكتب البصمة. يرجّع True لو نجح."""
+    try:
+        heartbeat_path().write_text(
+            dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+            encoding="utf-8",
+        )
+        return True
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def heartbeat_loop(interval=None):
+    """خيط مستقل للبصمة.
+
+    ليه؟ البصمة لو اتكتبت من جوب جوه الـ event loop، أي عملية بطيئة أو معلّقة
+    (إرسال، توليد صورة، استعلام) بتوقفها والبوت بيبان ميت وهو شغال.
+    """
+    gap = int(interval or HEARTBEAT_SECONDS)
+    fails = 0
+    while True:
+        if write_heartbeat():
+            fails = 0
+        else:
+            fails += 1
+            if fails == 1 or fails % 30 == 0:
+                log.warning("heartbeat write failed (%d)", fails)
+        time.sleep(gap)
+
+
 def build_app():
     if not TOKEN:
         log.error("ضع BOT_TOKEN في .env (انسخ .env.example)")
@@ -2435,6 +2468,7 @@ def main():
         )
         sys.exit(EXIT_CONFIG)
     app = build_app()
+    threading.Thread(target=heartbeat_loop, daemon=True).start()
     log.info("QUREO bot starting (content: %s levels)", C.levels_count())
     try:
         asyncio.set_event_loop(asyncio.new_event_loop())

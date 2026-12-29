@@ -6247,6 +6247,7 @@ HELP_GROUPS = [
         ("/confclear", "امسح تقييمات ثقتك (/confclear yes)"),
         ("/confquick", "تقييم ثقتك بأزرار سريعة"),
         ("/confmiss", "مواد ثقتك ضعيفة وفيها غلطات"),
+        ("/confweek", "حصيلة ثقتك آخر ٧ أيام"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13064,6 +13065,53 @@ def conf_miss_text(st=None, days=30):
     return "\n".join(lines)
 
 
+def conf_week_text(st=None):
+    """حصيلة ثقتك آخر ٧ أيام: كام تقييم، المتوسط، اللي اتحسن واللي نزل."""
+    st = st or load()
+    t0 = dt.date.fromisoformat(today())
+    hist = []
+    for r in (st.get("conf_hist") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+        except (TypeError, ValueError):
+            continue
+        age = (t0 - d).days
+        if 0 <= age < 7:
+            hist.append({"d": d, "s": sc, "k": str(r.get("k") or "")})
+    lines = ["\U0001F4C5 <b>حصيلة ثقتك آخر ٧ أيام</b>", ""]
+    if not hist:
+        lines.append("مفيش تقييمات الأسبوع ده.")
+        lines.append("قيّم مادة: <code>/confidence fiqh 4</code>")
+        return "\n".join(lines)
+    avg = sum(r["s"] for r in hist) / float(len(hist))
+    subs = {r["k"] for r in hist if r["k"]}
+    lines.append("قيّمت <b>%d</b> مرة على <b>%d</b> مادة · متوسط <b>%.1f</b>/5"
+                 % (len(hist), len(subs), avg))
+    now = {r["sid"]: r["score"] for r in conf_rows_sub(st)}
+    first = {}
+    for r in sorted(hist, key=lambda x: x["d"]):
+        if r["k"]:
+            first.setdefault(r["k"], r["s"])
+    improved = [k for k, s0 in first.items() if s0 <= 2 and now.get(k, 0) >= 3]
+    declined = [k for k, s0 in first.items() if s0 >= 4 and now.get(k, 0) <= 2]
+    lines.append("")
+    if improved:
+        lines.append("\u2b06\ufe0f اتحسن: <b>%d</b> مادة" % len(improved))
+    if declined:
+        lines.append("\u2b07\ufe0f نزل: <b>%d</b> مادة — راجعهم الأول" % len(declined))
+    if not improved and not declined:
+        lines.append("مفيش تغيير كبير — قيّم بعد كل جلسة.")
+    low = [r for r in conf_rows_sub(st) if r["score"] <= 2]
+    if low:
+        lines.append("")
+        lines.append("لسه ضعيف: " + " · ".join(_esc(r["n"]) for r in low[:4]))
+        lines.append("خطة: <code>/confplan</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13125,6 +13173,10 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confweek", "/أسبوع_الثقة"):
+        return (conf_week_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F4C8 الاتجاه", "callback_data": "p:conftrend"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confmiss", "/ثقة_وغلطات"):
         return (conf_miss_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},

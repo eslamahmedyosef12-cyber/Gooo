@@ -15079,6 +15079,7 @@ def command_handlers():
         CommandHandler("confclear", cmd_confclear),
         CommandHandler("confprompt", cmd_confprompt),
         CommandHandler("confweek", cmd_confweek),
+        CommandHandler("confbest", cmd_confbest),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16373,6 +16374,69 @@ async def cmd_confweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
         conf_week_text(update.effective_user.id), reply_markup=conf_kb(update.effective_user.id))
 
 
+def conf_best_rows(uid, days=30):
+    """دروس كانت ثقتك فيها ضعيفة وبقت كويسة — نجاحات حقيقية."""
+    uid = int(uid)
+    t0 = today()
+    first = {}
+    for r in conf_hist(uid):
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+            lvn = int(r.get("lv"))
+            lsn = int(r.get("ls"))
+        except (TypeError, ValueError):
+            continue
+        if (t0 - d).days > days or (t0 - d).days < 0:
+            continue
+        k = "%d:%d" % (lvn, lsn)
+        if k not in first or d < first[k][0]:
+            first[k] = (d, sc)
+    now = {"%d:%d" % (r["lv"], r["ls"]): int(r["score"]) for r in conf_rows(uid)}
+    out = []
+    for k, (d, sc0) in first.items():
+        now_sc = now.get(k)
+        if sc0 <= 2 and now_sc is not None and now_sc >= 3:
+            try:
+                lvn, lsn = [int(x) for x in k.split(":")[:2]]
+                title, _pts = lesson_points(lvn, lsn)
+            except (OSError, ValueError, KeyError, TypeError):
+                continue
+            out.append({"lv": lvn, "ls": lsn, "t": title or "", "was": sc0,
+                        "now": now_sc, "d": d.isoformat()})
+    out.sort(key=lambda r: (r["now"] - r["was"], r["d"]), reverse=True)
+    return out
+
+
+def conf_best_text(uid):
+    uid = int(uid)
+    rows = conf_best_rows(uid)
+    lines = ["\U0001F31F <b>دروس ثقتك اتحسنت</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش درس اتحسن مسجل.")
+        lines.append("قيّم درس ضعيف، راجعه، وبعدين قيّمه تاني — الفرق هيظهر هنا.")
+        lines.append("")
+        lines.append("<code>/confplan</code> · <code>/rate 3 2 4</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> درس اتحسن في آخر 30 يوم \U0001F44F" % len(rows))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• م%d درس %d — %s · من <b>%d</b>/5 لـ <b>%d</b>/5"
+                     % (r["lv"], r["ls"], esc(r["t"]), r["was"], r["now"]))
+    if len(rows) > 8:
+        lines.append("… وفيه <b>%d</b> كمان." % (len(rows) - 8))
+    lines.append("")
+    lines.append("كمّل: <code>/confplan</code> · <code>/conftrend</code>")
+    return "\n".join(lines)
+
+
+async def cmd_confbest(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    await update.message.reply_text(conf_best_text(uid), reply_markup=conf_kb(uid))
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16440,6 +16504,7 @@ def help_lines() -> str:
         "/confclear امسح كل تقييمات ثقتك (/confclear yes)\n"
         "/confprompt سؤال التقييم بعد الدرس (on/off)\n"
         "/confweek حصيلة ثقتك آخر ٧ أيام\n"
+        "/confbest دروس ثقتك اتحسنت\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
