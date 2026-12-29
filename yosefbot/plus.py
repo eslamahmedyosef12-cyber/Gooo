@@ -6198,6 +6198,8 @@ HELP_GROUPS = [
         ("/srsplan", "بطاقاتك المستحقة قبل كل امتحان"),
         ("/planburndown", "خطتك كفاية قبل الامتحان ولا محتاجة تسريع"),
         ("/slipday", "أكتر يوم أسبوع بتأجل فيه"),
+        ("/examafter", "رحّل اللي فاضل بعد ما الامتحان يعدي"),
+        ("/weekclose", "اقفل أسبوعك وظبط هدف الأسبوع الجاي"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -13935,6 +13937,150 @@ def slip_day_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ بعد الامتحان
+def exam_after(sid, st=None):
+    """بعد ما الامتحان يعدي: نشيله ونرحّل اللي فاضل من ملفاته لخطة الامتحان الجاي."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    day = (st.get("exams") or {}).get(sid)
+    if not day:
+        return "مفيش امتحان مسجل لـ %s." % (sec.get("n") or sid)
+    td = now_local().date()
+    try:
+        dd = dt.date.fromisoformat(str(day)[:10])
+    except (TypeError, ValueError):
+        return ("تاريخ الامتحان مش واضح، سجّله تاني: "
+                "<code>/exam %s 2027-01-05</code>" % sid)
+    if dd > td:
+        return ("امتحان %s لسه بعد %d يوم. الأمر ده بعد ما يعدي."
+                % (sec.get("n") or sid, (dd - td).days))
+    nxt = None
+    for r in exam_rows(st):
+        k = str(r.get("k") or r.get("sid") or "")
+        if k == sid:
+            continue
+        try:
+            if int(r.get("days")) >= 0:
+                nxt = r
+                break
+        except (TypeError, ValueError):
+            continue
+    items = st.get("items") or {}
+    open_keys = []
+    for it in (section_full(sid) or {}).get("items") or []:
+        k = key(sid, it.get("t"))
+        rec = items.get(k) or {}
+        if not rec.get("done"):
+            open_keys.append(k)
+    st.setdefault("exams", {}).pop(sid, None)
+    moved = 0
+    if nxt is not None and open_keys:
+        target_day = str(nxt.get("date") or "")[:10]
+        if target_day:
+            assigned = st.setdefault("plan_assigned", {})
+            for k in open_keys:
+                assigned[k] = target_day
+                moved += 1
+    save(st)
+    return {"sid": sid, "name": sec.get("n") or sid, "open": len(open_keys),
+            "moved": moved,
+            "next": (str(nxt.get("k") or "") if nxt else None),
+            "next_name": ((section(str(nxt.get("k") or "")) or {}).get("n")
+                          if nxt else None),
+            "next_day": (str(nxt.get("date") or "")[:10] if nxt else None)}
+
+
+def exam_after_text(sid, st=None):
+    res = exam_after(sid, st)
+    if not isinstance(res, dict):
+        return res
+    lines = ["\U0001F4E4 <b>%s خلص</b>" % _esc(res["name"]), ""]
+    lines.append("شلت الامتحان من القائمة.")
+    if not res["open"]:
+        lines.append("وكل ملفات المادة خلصت \u2705")
+        return "\n".join(lines)
+    if res["moved"]:
+        lines.append("رحّلت <b>%d</b> ملف فاضل لخطة <b>%s</b> (%s)."
+                     % (res["moved"], _esc(res["next_name"] or ""), res["next_day"]))
+    else:
+        lines.append("فاضل <b>%d</b> ملف من غير امتحان جاي أرحّلهم عليه." % res["open"])
+        lines.append("حدد امتحان جديد: <code>/exam %s 2027-02-01</code>" % res["sid"])
+    lines.append("")
+    lines.append("خطة النهارده: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ قفل الأسبوع
+def week_close(st=None, days=7):
+    """ملخص آخر أسبوع + هدف ملفات الأسبوع الجاي على وتيرتك."""
+    st = load() if st is None else st
+    td = now_local().date()
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 7
+    start = (td - dt.timedelta(days=span)).isoformat()
+    items = st.get("items") or {}
+    done = 0
+    for _k, rec in items.items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if d and d >= start:
+            done += 1
+    mins = 0
+    for d, v in (st.get("minutes_by_day") or {}).items():
+        if str(d)[:10] >= start:
+            try:
+                mins += int(v or 0)
+            except (TypeError, ValueError):
+                continue
+    grades = []
+    for _sid, rows in (st.get("grades") or {}).items():
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if d and d >= start:
+                try:
+                    m = float(r.get("m") or 0)
+                    sc = float(r.get("s") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if m > 0:
+                    grades.append(100.0 * sc / m)
+    overdue = [r for r in plan_left(st, limit=99) if int(r.get("age") or 0) > 0]
+    old_goal = int(st.get("files_week_goal") or 0)
+    new_goal = max(1, int(round(done * 1.1))) if done else max(1, old_goal)
+    st["files_week_goal"] = new_goal
+    save(st)
+    return {"done": done, "mins": mins, "grades": len(grades),
+            "avg": (sum(grades) / len(grades)) if grades else None,
+            "overdue": len(overdue), "old_goal": old_goal, "new_goal": new_goal}
+
+
+def week_close_text(st=None):
+    st = load() if st is None else st
+    d = week_close(st)
+    lines = ["\U0001F512 <b>قفل الأسبوع</b>", ""]
+    lines.append("ملفات خلصتها: <b>%d</b>" % d["done"])
+    lines.append("دقايق تركيز: <b>%d</b>" % d["mins"])
+    if d["avg"] is not None:
+        lines.append("متوسط درجاتك: <b>%d%%</b> (%d درجة)" % (int(round(d["avg"])), d["grades"]))
+    if d["overdue"]:
+        lines.append("ملفات متأخرة من الخطة: <b>%d</b>" % d["overdue"])
+    lines.append("")
+    lines.append("هدف ملفات الأسبوع الجاي: <b>%d</b> (كان %d)"
+                 % (d["new_goal"], d["old_goal"]))
+    lines.append("")
+    if d["done"]:
+        lines.append("كمّل بنفس الوتيرة، وشوف <code>/planburndown</code> لو فيه امتحان قريب.")
+    else:
+        lines.append("أسبوع من غير ملفات مخلصة، ابدأ النهارده: <code>/plan</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13976,6 +14122,14 @@ def handle_command(text, sections=None):
     if cmd in ("/slipday", "/أيام_التأخير"):
         return (slip_day_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/examafter", "/بعد_الامتحان"):
+        if not args:
+            return ("اكتب المادة: <code>/examafter fiqh</code>", None, None)
+        return (exam_after_text(args[0], st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/weekclose", "/قفل_الأسبوع"):
+        return (week_close_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 خطتي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

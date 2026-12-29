@@ -15098,6 +15098,8 @@ def command_handlers():
         CommandHandler("examretake", cmd_examretake),
         CommandHandler("examrank", cmd_examrank),
         CommandHandler("accdrop", cmd_accdrop),
+        CommandHandler("notesstale", cmd_notesstale),
+        CommandHandler("mockplan", cmd_mockplan),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17346,6 +17348,122 @@ async def cmd_accdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=_home_kb())
 
 
+def stale_notes(uid, days=21):
+    """ملاحظات دروس قديمة (معدّلة من أكتر من N يوم) مع موعد امتحان المستوى."""
+    uid = int(uid)
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 21
+    cutoff = (today() - dt.timedelta(days=span)).isoformat()
+    exams = {int(e["lv"]): e for e in level_exams(uid)}
+    out = []
+    for r in lesson_note_rows(uid, limit=200):
+        up = str(r.get("updated") or "")[:10]
+        if up and up > cutoff:
+            continue
+        e = exams.get(int(r["lv"]))
+        out.append({"lv": int(r["lv"]), "lesson": int(r["lesson"]),
+                    "title": r.get("title") or "", "note": r.get("note") or "",
+                    "updated": up, "days_left": int(e["days"]) if e else None})
+    out.sort(key=lambda r: (r["days_left"] if r["days_left"] is not None else 999,
+                            r["updated"] or ""))
+    return out
+
+
+def stale_notes_text(uid, days=21):
+    rows = stale_notes(uid, days)
+    lines = ["\U0001F5C2 <b>ملاحظات محتاجة مراجعة</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات قديمة، كله متحدث \u2705")
+        lines.append("")
+        lines.append("اكتب ملاحظة وانت في الدرس: <code>/lessonnote 1 2 راجع المثال</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> ملاحظة معدّلة من أكتر من %d يوم." % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:8]:
+        when = ""
+        if r["days_left"] is not None:
+            when = (" · الامتحان بعد %d يوم" % r["days_left"]) if r["days_left"] >= 0 else " · الامتحان فات"
+        lines.append("• م%d · <b>%s</b>%s" % (r["lv"], esc(str(r["title"])[:40]), when))
+        if r["note"]:
+            lines.append("  «%s»" % esc(str(r["note"])[:90]))
+    lines.append("")
+    lines.append("افتح الدرس: <code>/lessons %d</code>" % rows[0]["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_notesstale(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        stale_notes_text(update.effective_user.id, args[0] if args else 21),
+        reply_markup=_home_kb())
+
+
+def mock_plan(uid, lv):
+    """جدول امتحانات محاكاة قبل امتحان المستوى."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/mockplan 3</code> · رقم المستوى."
+    days = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            days = int(e["days"])
+            break
+    if days is None:
+        return False, "مفيش موعد امتحان للمستوى %d. حدده: <code>/examdate %d 2027-02-01</code>" % (lvn, lvn)
+    if days < 0:
+        return False, ("موعد المستوى %d فات من %d يوم. حدد موعد جديد: "
+                       "<code>/examdate %d 2027-02-01</code>" % (lvn, abs(days), lvn))
+    if days <= 3:
+        need = 2
+    elif days <= 7:
+        need = 3
+    elif days <= 14:
+        need = 4
+    else:
+        need = 5
+    since = (today() - dt.timedelta(days=14)).isoformat()
+    row = _one("SELECT COUNT(*) n FROM px_mock WHERE user_id=? AND state='done' "
+               "AND substr(started,1,10)>=?", (uid, since)) or {}
+    done = int(row.get("n") or 0)
+    left = max(0, need - done)
+    gap = max(1, days)
+    lines = ["\U0001F3AF <b>محاكاة قبل امتحان مستوى %d</b>" % lvn, ""]
+    lines.append("فاضل <b>%d</b> يوم · عملت <b>%d</b> محاكاة في آخر أسبوعين." % (days, done))
+    if not left:
+        lines.append("")
+        lines.append("عدد المحاكاة كفاية \u2705 · اعمل واحدة أخيرة قبل الامتحان بيوم: "
+                     "<code>/mocklevel %d</code>" % lvn)
+        return True, "\n".join(lines)
+    lines.append("محتاج <b>%d</b> محاكاة كمان." % left)
+    lines.append("")
+    lines.append("<b>الجدول المقترح:</b>")
+    step = max(1, gap // (left + 1))
+    for i in range(1, left + 1):
+        d = today() + dt.timedelta(days=min(gap - 1, i * step))
+        lines.append("• %s · <code>/mocklevel %d</code>" % (d.strftime("%m-%d"), lvn))
+    lines.append("")
+    lines.append("محاكاة عشوائية على كل المستويات: <code>/mock</code>")
+    return True, "\n".join(lines)
+
+
+async def cmd_mockplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/mockplan 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = mock_plan(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17427,6 +17545,8 @@ def help_lines() -> str:
         "/examretake خطة إعادة امتحان مستوى (/examretake 3)\n"
         "/examrank ترتيبك في امتحان مستوى (/examrank 3)\n"
         "/accdrop دقة تمرينك آخر أسبوع مقابل الأقدم (/accdrop)\n"
+        "/notesstale ملاحظات دروس محتاجة مراجعة (/notesstale)\n"
+        "/mockplan جدول محاكاة قبل الامتحان (/mockplan 3)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
