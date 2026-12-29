@@ -6248,6 +6248,8 @@ HELP_GROUPS = [
         ("/subjectlog", "سجل كل مادة: نتايجك وإحساسك"),
         ("/confgap", "ثقتك مقابل درجاتك — فين الفرق"),
         ("/subjectlogcsv", "سجل المواد كملف CSV"),
+        ("/gradeflow", "إيقاع درجاتك أسبوع بأسبوع"),
+        ("/targetmove", "هل بتقرب من هدفك ولا بتبعد"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15597,6 +15599,154 @@ def subject_log_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ إيقاع الدرجات
+def grade_flow(st=None, weeks=4):
+    """كام درجة دخلت كل أسبوع (الأحدث الأول) + متوسط الأسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = 0
+        pcts = []
+        for rows in (st.get("grades") or {}).values():
+            for r in (rows or []):
+                if not isinstance(r, dict):
+                    continue
+                d = str(r.get("d") or "")[:10]
+                if not d or d < start.isoformat() or d > end.isoformat():
+                    continue
+                try:
+                    m = float(r.get("m") or 0)
+                    sc = float(r.get("s") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if m <= 0:
+                    continue
+                n += 1
+                pcts.append(100.0 * sc / m)
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n,
+                    "avg": (sum(pcts) / len(pcts)) if pcts else None})
+    return out
+
+
+def grade_flow_text(st=None, weeks=4):
+    """إيقاعك في تسجيل الدرجات — آخر ٤ أسابيع."""
+    st = load() if st is None else st
+    rows = grade_flow(st, weeks)
+    lines = ["\U0001F4CA <b>إيقاع درجاتك</b>", ""]
+    total = sum(r["n"] for r in rows)
+    if not total:
+        lines.append("مفيش درجات اتسجلت في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        head = "• %s → %s" % (r["start"][5:], r["end"][5:])
+        if r["n"]:
+            lines.append("%s — <b>%d</b> درجة%s"
+                         % (head, r["n"],
+                            (" · متوسط %d%%" % int(round(r["avg"])))
+                            if r["avg"] is not None else ""))
+        else:
+            lines.append("%s — مفيش درجات" % head)
+    lines.append("")
+    this_n = rows[0]["n"] if rows else 0
+    if this_n == 0:
+        lines.append("⚠️ الأسبوع ده لسه من غير أي درجة مسجلة — "
+                     "سجّل اللي عندك: <code>/grade fiqh 18/20</code>")
+    elif rows[0]["avg"] is not None and rows[1]["avg"] is not None:
+        diff = rows[0]["avg"] - rows[1]["avg"]
+        if diff >= 5:
+            lines.append("🔼 متوسطك أحسن من الأسبوع اللي فات بـ %d نقطة." % int(round(diff)))
+        elif diff <= -5:
+            lines.append("🔽 متوسطك نزل %d نقطة عن الأسبوع اللي فات — "
+                         "شوف <code>/gradetrend</code>." % int(round(-diff)))
+        else:
+            lines.append("➡️ متوسطك ثابت عن الأسبوع اللي فات.")
+    lines.append("")
+    lines.append("اتجاه كل مادة: <code>/gradetrend</code> · كل الدرجات: "
+                 "<code>/grades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ الحركة ناحية الهدف
+def target_move_rows(st=None):
+    """لكل مادة بهدف: آخر ٣ درجات مقابل الهدف، وهل بتقرب ولا بتبعد."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for sid, target in targets.items():
+        try:
+            target = float(target)
+        except (TypeError, ValueError):
+            continue
+        if not target:
+            continue
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(r, dict)]
+        pcts = []
+        for r in rows:
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if not pcts:
+            continue
+        last3 = pcts[-3:]
+        cur = sum(last3) / len(last3)
+        prev3 = pcts[-6:-3]
+        move = (cur - (sum(prev3) / len(prev3))) if prev3 else None
+        sec = section(sid) or {}
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "target": target, "cur": cur, "gap": cur - target,
+                    "move": move, "n": len(pcts)})
+    out.sort(key=lambda r: r["gap"])
+    return out
+
+
+def target_move_text(st=None):
+    """هل بتقرب من هدفك ولا بتبعد؟ بالأرقام."""
+    st = load() if st is None else st
+    rows = target_move_rows(st)
+    lines = ["\U0001F9ED <b>حركتك ناحية أهدافك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف ولا درجات كفاية.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        arrow = "➡️"
+        if r["move"] is not None:
+            if r["move"] >= 5:
+                arrow = "🔼"
+            elif r["move"] <= -5:
+                arrow = "🔽"
+        gap = r["gap"]
+        if gap >= 0:
+            state = "فوق هدفك بـ %d" % int(round(gap))
+        else:
+            state = "ناقص %d عن هدفك" % int(round(-gap))
+        extra = ""
+        if r["move"] is not None:
+            extra = " · بيتحرك %+d" % int(round(r["move"]))
+        lines.append("%s <b>%s</b> — %d%% (%s)%s"
+                     % (arrow, _esc(r["name"]), int(round(r["cur"])), state, extra))
+    lines.append("")
+    low = [r for r in rows if r["gap"] < 0]
+    if low:
+        lines.append("أقرب مادة للهدف: <b>%s</b> — ناقصها %d نقطة."
+                     % (_esc(low[0]["name"]), int(round(-low[0]["gap"]))))
+        lines.append("احسب كمان محتاج إيه: <code>/target %s</code>" % low[0]["sid"])
+    else:
+        lines.append("كله فوق هدفه — حافظ على المستوى: <code>/targetalert</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15729,6 +15879,14 @@ def handle_command(text, sections=None):
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/subjectlogcsv", "/سجل_المواد_ملف"):
         return ("\U0001F4C4 سجل موادك جاهز", None, "subjectlog")
+    if cmd in ("/gradeflow", "/إيقاع_الدرجات"):
+        return (grade_flow_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetmove", "/ناحية_هدفي"):
+        return (target_move_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

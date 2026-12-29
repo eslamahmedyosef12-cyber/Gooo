@@ -15125,6 +15125,8 @@ def command_handlers():
         CommandHandler("quizhour", cmd_quizhour),
         CommandHandler("mistakeage", cmd_mistakeage),
         CommandHandler("mockgap", cmd_mockgap),
+        CommandHandler("quizday", cmd_quizday),
+        CommandHandler("mocktrend", cmd_mocktrend),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19117,6 +19119,126 @@ async def cmd_mockgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ يوم التمرين
+DAY_AR = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def quiz_day(uid, days=60):
+    """دقة التمرين حسب يوم الأسبوع: {weekday: {"n","c"}} من quiz_answers."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    tz = now().tzinfo or dt.timezone.utc
+    out = {}
+    for r in _all("SELECT correct, answered_at FROM quiz_answers WHERE user_id=?", (uid,)):
+        ts = str(r.get("answered_at") or "").replace("Z", "")
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        when = when.astimezone(tz)
+        if when.date().isoformat() < since:
+            continue
+        b = out.setdefault(int(when.weekday()), {"n": 0, "c": 0})
+        b["n"] += 1
+        b["c"] += 1 if int(r.get("correct") or 0) else 0
+    return out
+
+
+def quiz_day_text(uid, days=60):
+    """أحسن وأوحش يوم في الأسبوع بتحل فيه — من دقة إجاباتك."""
+    uid = int(uid)
+    hist = quiz_day(uid, days)
+    lines = ["📆 <b>أحسن يوم تمرين ليك</b>", ""]
+    rows = [(d, b) for d, b in hist.items() if b["n"] >= 4]
+    if not rows:
+        lines.append("محتاج ٤ إجابات على الأقل في نفس اليوم عشان أحسبها.")
+        lines.append("حلّ تمرين النهاردة: <code>/daily</code>")
+        return "\n".join(lines)
+    rows.sort(key=lambda x: (-(100.0 * x[1]["c"] / x[1]["n"]), -x[1]["n"]))
+    bd, best = rows[0]
+    bp = int(round(100.0 * best["c"] / best["n"]))
+    lines.append("أعلى دقة: <b>%s</b> · %d%% (%d من %d)"
+                 % (DAY_AR[bd], bp, best["c"], best["n"]))
+    if len(rows) > 1:
+        wd, worst = rows[-1]
+        wp = int(round(100.0 * worst["c"] / worst["n"]))
+        if bp - wp >= 10:
+            lines.append("أقل دقة: <b>%s</b> · %d%% (%d من %d)"
+                         % (DAY_AR[wd], wp, worst["c"], worst["n"]))
+            lines.append("")
+            lines.append("يعني بتحل أحسن يوم <b>%s</b> بأحسن %d نقطة — "
+                         "خطّط التمرين الصعب فيه." % (DAY_AR[bd], bp - wp))
+    lines.append("")
+    lines.append("بالساعة كمان: <code>/quizhour</code> · سرعتك: <code>/quizpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تطور المحاكاة
+def mock_trend(uid, limit=6):
+    """آخر امتحانات المحاكاة: نسبة كل واحد + الفرق عن اللي قبله."""
+    uid = int(uid)
+    rows = _all("SELECT score, total, started FROM px_mock WHERE user_id=? "
+                "AND state='done' AND total>0 ORDER BY started DESC LIMIT ?",
+                (uid, int(limit)))
+    out = []
+    for r in rows:
+        out.append({"pct": 100.0 * float(r["score"]) / float(r["total"]),
+                    "started": str(r.get("started") or "")[:10],
+                    "score": int(r["score"]), "total": int(r["total"])})
+    return out
+
+
+def mock_trend_text(uid, limit=6):
+    """هل مستواك في الامتحان التجريبي بيتحسن ولا واقف؟"""
+    uid = int(uid)
+    rows = mock_trend(uid, limit)
+    lines = ["📈 <b>تطور امتحاناتك التجريبية</b>", ""]
+    if not rows:
+        lines.append("لسه معملتش امتحان تجريبي.")
+        lines.append("")
+        lines.append("ابدأ واحد دلوقتي: <code>/mock</code>")
+        return "\n".join(lines)
+    for r in reversed(rows):
+        pct = int(round(r["pct"]))
+        filled = int(round(10.0 * pct / 100))
+        lines.append("%s %s%% (%d/%d) %s"
+                     % (r["started"] or "—", pct, r["score"], r["total"],
+                        "█" * filled + "░" * (10 - filled)))
+    if len(rows) >= 2:
+        newest, oldest = rows[0]["pct"], rows[-1]["pct"]
+        diff = newest - oldest
+        lines.append("")
+        if diff >= 8:
+            lines.append("🔼 اتحسنت <b>%d نقطة</b> من أول امتحان في القايمة — كمّل كده."
+                         % int(round(diff)))
+        elif diff <= -8:
+            lines.append("🔽 نزلت <b>%d نقطة</b> — راجع أخطاءك: <code>/mistakes</code>"
+                         % int(round(-diff)))
+        else:
+            lines.append("➡️ مستواك ثابت (%+d نقطة) — جرّب تصعّب على نفسك: "
+                         "<code>/mistakemock</code>" % int(round(diff)))
+    lines.append("")
+    lines.append("كل الامتحانات: <code>/mockhistory</code> · فجوتك عن التمرين: "
+                 "<code>/mockgap</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_day_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mocktrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mock_trend_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19225,6 +19347,8 @@ def help_lines() -> str:
         "/quizhour أحسن ساعة بتحل فيها بدقة (/quizhour)\n"
         "/mistakeage عمر أخطائك وإيه أولى بالمراجعة (/mistakeage)\n"
         "/mockgap بتتمرن أحسن من امتحانك ولا العكس (/mockgap)\n"
+        "/quizday أحسن يوم في الأسبوع بتحل فيه (/quizday)\n"
+        "/mocktrend تطور امتحاناتك التجريبية (/mocktrend)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
