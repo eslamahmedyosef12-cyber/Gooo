@@ -86,6 +86,7 @@ DEFAULT = {
     "timetable": [],            # [{"d": 0-6, "p": الحصة, "sid": المادة}] جدول الحصص
     "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
     "teacher_notes": [],        # [{"d","sid","t"}] كلام المدرس المهم
+    "exam_feel": {},            # sid -> {"f": easy|ok|hard, "d": تاريخ}
 }
 
 
@@ -6212,6 +6213,8 @@ HELP_GROUPS = [
         ("/examkitday", "تذكير ليلة الامتحان تجهّز الشنطة"),
         ("/mbage", "غلطات مفتوحة من زمان"),
         ("/notesexam", "ملاحظات مواد امتحاناتها قريبة"),
+        ("/exammorning", "صباح الامتحان: الميعاد والشنطة والمراجعة"),
+        ("/examfeel", "إحساسك بعد الامتحان مقابل نتيجتك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14829,6 +14832,159 @@ def notes_exam_text(st=None, days=14):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ صباح الامتحان
+def exam_morning(sid=None, st=None):
+    """صباح الامتحان: الميعاد والمكان، الشنطة، وآخر حاجتين تراجعهم."""
+    st = load() if st is None else st
+    target = str(sid or "").strip()
+    row = None
+    for r in exam_rows(st):
+        k = str(r.get("k") or r.get("sid") or "")
+        if target:
+            if k == target:
+                row = r
+                break
+            continue
+        try:
+            d = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if 0 <= d <= 1 and (row is None or d < int(row.get("days") or 9)):
+            row = r
+    if row is None:
+        return None
+    k = str(row.get("k") or row.get("sid") or "")
+    info = exam_info(st, k)
+    kit = [it for it in (st.get("exam_kit") or []) if isinstance(it, dict)]
+    kit_left = [it.get("t") for it in kit if not it.get("done")]
+    t = now_local().date().isoformat()
+    srs = st.get("notes_srs") or {}
+    cards = [c for c in (st.get("notes") or {})
+             if c.startswith(k + "::")
+             and str((srs.get(c) or {}).get("due") or "")[:10] <= t]
+    bank = [r for r in (st.get("mistake_bank") or [])
+            if isinstance(r, dict) and not str(r.get("fixed") or "").strip()
+            and str(r.get("sid") or "") == k]
+    return {"sid": k, "name": (section(k) or {}).get("n") or k,
+            "days": int(row.get("days") or 0),
+            "time": str(info.get("time") or ""), "place": str(info.get("place") or ""),
+            "kit_left": kit_left, "cards": len(cards), "mistakes": bank[:2]}
+
+
+def exam_morning_text(sid=None, st=None):
+    st = load() if st is None else st
+    d = exam_morning(sid, st)
+    lines = ["\u2600\uFE0F <b>صباح الامتحان</b>", ""]
+    if d is None:
+        lines.append("مفيش امتحان النهارده ولا بكرة.")
+        lines.append("")
+        lines.append("شوف اللي جاي: <code>/exams</code>")
+        return "\n".join(lines)
+    if d["days"] == 0:
+        when = "النهارده"
+    elif d["days"] == 1:
+        when = "بكرة"
+    else:
+        when = "بعد %d يوم" % d["days"]
+    lines.append("<b>%s</b> · %s" % (_esc(d["name"]), when))
+    bits = []
+    if d["time"]:
+        bits.append("⏰ %s" % d["time"])
+    if d["place"]:
+        bits.append("📍 %s" % d["place"])
+    if bits:
+        lines.append(" · ".join(bits))
+    lines.append("")
+    if d["kit_left"]:
+        lines.append("🎒 الشنطة ناقصة: %s" % "، ".join([str(x) for x in d["kit_left"][:4]]))
+    else:
+        lines.append("🎒 الشنطة كاملة ✅")
+    if d["mistakes"]:
+        lines.append("")
+        lines.append("<b>آخر حاجتين تراجعهم:</b>")
+        for r in d["mistakes"]:
+            lines.append("• %s" % _esc(str(r.get("what") or "")[:70]))
+    if d["cards"]:
+        lines.append("")
+        lines.append("🗂 عندك <b>%d</b> بطاقة مستحقة: <code>/flash</code>" % d["cards"])
+    lines.append("")
+    lines.append("بالتوفيق \U0001F4AA")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ إحساسك بالامتحان
+def exam_feel_set(sid, feel, st=None):
+    """يسجل إحساسك بعد امتحان مادة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    alias = {"سهل": "easy", "easy": "easy", "متوسط": "ok", "ok": "ok",
+             "عادي": "ok", "صعب": "hard", "hard": "hard", "وحش": "hard"}
+    f = alias.get(str(feel or "").strip().lower())
+    if not f:
+        return False, "اكتب إحساسك: سهل أو متوسط أو صعب."
+    st.setdefault("exam_feel", {})[sid] = {"f": f, "d": today()}
+    save(st)
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    return True, "📝 سجلت إن امتحان %s كان <b>%s</b>." % (
+        (section(sid) or {}).get("n") or sid, ar.get(f, f))
+
+
+def exam_feel_rows(st=None):
+    st = load() if st is None else st
+    feels = st.get("exam_feel") or {}
+    out = []
+    for sid, rec in feels.items():
+        if not isinstance(rec, dict):
+            continue
+        if not section(sid):
+            continue
+        pcts = []
+        for x in ((st.get("exam_results") or {}).get(sid) or []):
+            if not isinstance(x, dict):
+                continue
+            try:
+                m = float(x.get("m") or 0)
+                sc = float(x.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "f": str(rec.get("f") or ""), "d": str(rec.get("d") or "")[:10],
+                    "pct": (sum(pcts) / len(pcts)) if pcts else None})
+    out.sort(key=lambda r: r["d"])
+    return out
+
+
+def exam_feel_text(st=None):
+    st = load() if st is None else st
+    rows = exam_feel_rows(st)
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    lines = ["\U0001F9E0 <b>إحساسك بالامتحانات</b>", ""]
+    if not rows:
+        lines.append("مسجلتش إحساسك بأي امتحان لسه.")
+        lines.append("")
+        lines.append("بعد الامتحان: <code>/examfeel fiqh صعب</code>")
+        return "\n".join(lines)
+    for r in rows:
+        feel = ar.get(r["f"], r["f"])
+        if r["pct"] is None:
+            lines.append("• <b>%s</b> · %s · النتيجة لسه" % (_esc(r["name"]), feel))
+            continue
+        pct = int(round(r["pct"]))
+        if r["f"] == "hard" and pct >= 70:
+            tag = "أحسن من إحساسك"
+        elif r["f"] == "easy" and pct < 60:
+            tag = "الإحساس خدعك"
+        else:
+            tag = "متوافق"
+        lines.append("• <b>%s</b> · %s · نتيجتك %d%% · %s"
+                     % (_esc(r["name"]), feel, pct, tag))
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14920,6 +15076,16 @@ def handle_command(text, sections=None):
     if cmd in ("/notesexam", "/ملاحظات_قبل_الامتحان"):
         return (notes_exam_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4DD ملاحظاتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/exammorning", "/صباح_الامتحان"):
+        return (exam_morning_text(args[0] if args else None, st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/examfeel", "/إحساس_الامتحان"):
+        if len(args) >= 2:
+            ok, msg = exam_feel_set(args[0], args[1], st=st)
+            return (msg, {"inline_keyboard": [[
+                {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
+        return (exam_feel_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

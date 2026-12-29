@@ -15112,6 +15112,8 @@ def command_handlers():
         CommandHandler("duelsuggest", cmd_duelsuggest),
         CommandHandler("examquick", cmd_examquick),
         CommandHandler("qfollow", cmd_qfollow),
+        CommandHandler("examreport", cmd_examreport),
+        CommandHandler("examweekfile", cmd_examweekfile),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18250,6 +18252,147 @@ async def cmd_qfollow(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=_home_kb())
 
 
+def exam_report(uid):
+    """تقرير تحضير الامتحان: دروس، محاكاة، أخطاء، وسلسلة المذاكرة."""
+    uid = int(uid)
+    nxt = None
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d >= 0 and (nxt is None or d < nxt["days"]):
+            nxt = {"lv": int(e["lv"]), "days": d, "date": str(e["date"])[:10]}
+    if nxt is None:
+        return None
+    lvn = nxt["lv"]
+    plan = level_plan(uid, lvn) or {}
+    total = int(plan.get("total") or 0)
+    done = int(plan.get("done") or 0)
+    lessons_pct = (100.0 * done / total) if total else None
+    since = (today() - dt.timedelta(days=14)).isoformat()
+    row = _one("SELECT COUNT(*) n FROM px_mock WHERE user_id=? AND state='done' "
+               "AND substr(started,1,10)>=?", (uid, since)) or {}
+    mocks = int(row.get("n") or 0)
+    miss = mistakes_sheet(uid, lvn, limit=200) or []
+    acc = practice_accuracy(uid, lvn)
+    raw = meta_get("%s:%d" % (CHECKIN_KEY, uid), "")
+    days = []
+    try:
+        data = json.loads(raw) if raw else {}
+        if isinstance(data, dict):
+            days = [str(x)[:10] for x in (data.get("days") or [])]
+    except (TypeError, ValueError):
+        days = []
+    have = set(days)
+    streak = 0
+    d = today()
+    while d.isoformat() in have:
+        streak += 1
+        d = d - dt.timedelta(days=1)
+    parts = {}
+    score = 0.0
+    if lessons_pct is not None:
+        parts["دروس"] = lessons_pct
+        score += 0.4 * lessons_pct
+    need_mocks = 4
+    mock_pct = min(100.0, 100.0 * mocks / float(need_mocks))
+    parts["محاكاة"] = mock_pct
+    score += 0.3 * mock_pct
+    miss_pct = max(0.0, 100.0 - min(100.0, 10.0 * len(miss)))
+    parts["أخطاء"] = miss_pct
+    score += 0.3 * miss_pct
+    return {"lv": lvn, "days": nxt["days"], "date": nxt["date"],
+            "total": total, "done": done, "mocks": mocks, "miss": len(miss),
+            "acc": acc, "streak": streak, "score": score, "parts": parts}
+
+
+def exam_report_text(uid):
+    d = exam_report(uid)
+    lines = ["\U0001F4CA <b>تقرير تحضيرك</b>", ""]
+    if d is None:
+        lines.append("مفيش امتحان مسجل، حدد موعد: <code>/examdate 3 2027-02-01</code>")
+        return "\n".join(lines)
+    when = "النهارده" if d["days"] == 0 else ("بكرة" if d["days"] == 1
+                                              else "بعد %d يوم" % d["days"])
+    lines.append("مستوى <b>%d</b> · %s" % (d["lv"], when))
+    lines.append("")
+    if d["total"]:
+        lines.append("• دروس: <b>%d</b> من %d" % (d["done"], d["total"]))
+    lines.append("• محاكاة آخر أسبوعين: <b>%d</b>" % d["mocks"])
+    lines.append("• أخطاء مفتوحة: <b>%d</b>" % d["miss"])
+    if d["acc"] is not None:
+        lines.append("• دقة تمرينك: <b>%d%%</b>" % int(round(d["acc"])))
+    lines.append("• سلسلة المذاكرة: <b>%d</b> يوم" % d["streak"])
+    lines.append("")
+    score = int(round(d["score"]))
+    filled = int(round(score / 10.0))
+    lines.append("جاهزيتك: <b>%d%%</b>" % score)
+    lines.append("█" * filled + "░" * (10 - filled))
+    lines.append("")
+    weak = sorted(d["parts"].items(), key=lambda kv: kv[1])[:1]
+    if weak and weak[0][1] < 70:
+        k = weak[0][0]
+        if k == "دروس":
+            lines.append("أضعف حاجة: الدروس · <code>/examplan %d</code>" % d["lv"])
+        elif k == "محاكاة":
+            lines.append("أضعف حاجة: المحاكاة · <code>/mockplan %d</code>" % d["lv"])
+        else:
+            lines.append("أضعف حاجة: الأخطاء · <code>/examwarm %d</code>" % d["lv"])
+    else:
+        lines.append("كله في المسار الصح \u2705")
+    return "\n".join(lines)
+
+
+async def cmd_examreport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_report_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_week_file(uid):
+    """امتحانات الأسبوع كملف للطباعة."""
+    uid = int(uid)
+    rows = exam_week(uid, 7)
+    if not rows:
+        return None, "مفيش امتحانات في الأسبوع الجاي."
+    lines = ["امتحانات الأسبوع", "=" * 22, "اتولد: %s" % str(today()), ""]
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"]))
+        lines.append("مستوى %d · %s (%s)" % (r["lv"], r["date"], when))
+        if r["time"]:
+            lines.append("  الوقت: %s" % r["time"])
+        if r["place"]:
+            lines.append("  المكان: %s" % r["place"])
+        lines.append("  أخطاء مفتوحة: %d" % r["miss"])
+        lines.append("  ناقص في الشنطة: %d" % r["kit_left"])
+        lines.append("")
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("examweek_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "exam_week.txt"
+
+
+async def cmd_examweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = exam_week_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗓 امتحانات أسبوعك جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18345,6 +18488,8 @@ def help_lines() -> str:
         "/duelsuggest زملاء قريبين من دقتك للتحدي (/duelsuggest)\n"
         "/examquick ٢٠ دقيقة دلوقتي قبل الامتحان (/examquick)\n"
         "/qfollow أسئلتك اللي المشرف ما ردش عليها (/qfollow)\n"
+        "/examreport تقرير تحضيرك للامتحان (/examreport)\n"
+        "/examweekfile امتحانات الأسبوع كملف (/examweekfile)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
