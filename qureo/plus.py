@@ -15120,6 +15120,8 @@ def command_handlers():
         CommandHandler("parentask", cmd_parentask),
         CommandHandler("examwins", cmd_examwins),
         CommandHandler("examkitbuy", cmd_examkitbuy),
+        CommandHandler("examclock", cmd_examclock),
+        CommandHandler("quizpace", cmd_quizpace),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18772,6 +18774,142 @@ async def cmd_examkitbuy(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def _shift_hm(hm, minutes):
+    """يطرح دقايق من وقت HH:MM ويرجّع HH:MM (ممكن يرجع لليوم اللي قبله)."""
+    try:
+        h, m = [int(x) for x in str(hm).strip().split(":")[:2]]
+    except (TypeError, ValueError):
+        return None, 0
+    total = h * 60 + m - int(minutes)
+    back = 0
+    while total < 0:
+        total += 24 * 60
+        back += 1
+    return "%02d:%02d" % (total // 60, total % 60), back
+
+
+def exam_clock(uid, lv):
+    """خطة ساعة الامتحان: نوم، صحيان، خروج، ووصول."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examclock 3</code> · رقم المستوى."
+    meta = exam_meta(uid, lvn) or {}
+    hm = str(meta.get("time") or "").strip()
+    if not hm:
+        return False, "مفيش وقت مسجل. حدده: <code>/examtime %d 09:00</code>" % lvn
+    exam = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            exam = e
+            break
+    wake, _b1 = _shift_hm(hm, 120)
+    leave, _b2 = _shift_hm(hm, 45)
+    arrive, _b3 = _shift_hm(hm, 30)
+    if not (wake and leave and arrive):
+        return False, "الوقت «%s» مش واضح. اكتبه كده: <code>/examtime %d 09:00</code>" % (hm, lvn)
+    return {"lv": lvn, "time": hm, "wake": wake, "leave": leave, "arrive": arrive,
+            "days": int(exam["days"]) if exam else None,
+            "date": str(exam["date"])[:10] if exam else "",
+            "place": str(meta.get("place") or "").strip()}
+
+
+def exam_clock_text(uid, lv):
+    d = exam_clock(uid, lv)
+    if isinstance(d, tuple):
+        return d[1]
+    lines = ["\u23F0 <b>خطة يوم الامتحان</b>", ""]
+    if d["date"]:
+        when = ("النهارده" if d["days"] == 0 else
+                ("بكرة" if d["days"] == 1 else "بعد %d يوم" % d["days"]))
+        lines.append("مستوى <b>%d</b> · %s (%s)" % (d["lv"], when, d["date"]))
+    if d["place"]:
+        lines.append("المكان: %s" % d["place"])
+    lines.append("")
+    lines.append("😴 نام قبلها بـ٨ ساعات على الأقل.")
+    lines.append("☀️ اصحى <b>%s</b> (ساعتين قبل الامتحان)." % d["wake"])
+    lines.append("🚗 اخرج <b>%s</b> (قبل الامتحان بـ٤٥ دقيقة)." % d["leave"])
+    lines.append("🏫 اوصل <b>%s</b> (قبل الامتحان بنص ساعة)." % d["arrive"])
+    lines.append("📝 الامتحان <b>%s</b>." % d["time"])
+    lines.append("")
+    lines.append("الشنطة: <code>/examkit</code> · التشيك ليست: <code>/examcheck %d</code>" % d["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_examclock(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examclock 3</code>", reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        exam_clock_text(update.effective_user.id, args[0]), reply_markup=_home_kb())
+
+
+def quiz_pace(uid):
+    """سرعة تمرينك: أسئلة اليوم آخر أسبوع مقابل الأسبوع اللي قبله."""
+    uid = int(uid)
+    t = today()
+    this_start = (t - dt.timedelta(days=6)).isoformat()
+    last_start = (t - dt.timedelta(days=13)).isoformat()
+    rows = _all("SELECT correct, answered_at FROM quiz_answers WHERE user_id=?", (uid,))
+    this = {"n": 0, "c": 0}
+    last = {"n": 0, "c": 0}
+    for r in rows:
+        at = str(r.get("answered_at") or "")[:10]
+        if not at:
+            continue
+        c = 1 if int(r["correct"] or 0) else 0
+        if at >= this_start:
+            this["n"] += 1
+            this["c"] += c
+        elif at >= last_start:
+            last["n"] += 1
+            last["c"] += c
+    return {"this": this, "last": last}
+
+
+def quiz_pace_text(uid):
+    d = quiz_pace(uid)
+    this, last = d["this"], d["last"]
+    lines = ["\U0001F3C3 <b>سرعة تمرينك</b>", ""]
+    if not this["n"] and not last["n"]:
+        lines.append("لسه ما جاوبتش أسئلة الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/quizleft</code>")
+        return "\n".join(lines)
+    def pct(b):
+        return (100.0 * b["c"] / b["n"]) if b["n"] else None
+    lines.append("آخر ٧ أيام: <b>%d</b> سؤال (%s)" % (
+        this["n"], ("%d%% صح" % int(round(pct(this)))) if this["n"] else "مفيش"))
+    lines.append("الـ٧ اللي قبلهم: <b>%d</b> سؤال (%s)" % (
+        last["n"], ("%d%% صح" % int(round(pct(last)))) if last["n"] else "مفيش"))
+    lines.append("")
+    if last["n"] and this["n"] > last["n"]:
+        lines.append("⏫ بتتمرن أكتر من الأسبوع اللي فات، تمام.")
+    elif last["n"] and this["n"] < last["n"]:
+        lines.append("⏬ تمرينك قل، جرّب ١٠ أسئلة النهارده.")
+    elif this["n"]:
+        lines.append("ثابت على نفس الوتيرة.")
+    if this["n"] and last["n"] and pct(this) is not None and pct(last) is not None:
+        diff = pct(this) - pct(last)
+        if diff >= 5:
+            lines.append("ودقتك اتحسنت بـ%d نقطة 👍" % int(round(diff)))
+        elif diff <= -5:
+            lines.append("بس دقتك نزلت %d نقطة، راجع الأخطاء." % int(round(abs(diff))))
+    return "\n".join(lines)
+
+
+async def cmd_quizpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_pace_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18875,6 +19013,8 @@ def help_lines() -> str:
         "/parentask ٣ أسئلة لأهلك بإجاباتها (/parentask)\n"
         "/examwins حصيلة أسبوعك قبل الامتحان (/examwins)\n"
         "/examkitbuy قايمة الشنطة الناقصة كملف (/examkitbuy)\n"
+        "/examclock خطة يوم الامتحان بالساعة (/examclock 3)\n"
+        "/quizpace سرعة تمرينك آخر أسبوعين (/quizpace)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

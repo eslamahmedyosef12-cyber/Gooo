@@ -6221,6 +6221,8 @@ HELP_GROUPS = [
         ("/doubtweek", "أسئلتك أسبوع بأسبوع"),
         ("/planstreak", "أيام ورا بعض خلّصت فيها ملف"),
         ("/weekwins", "حصيلة أسبوعك: ملفات ودقايق ودرجات"),
+        ("/examclock", "خطة يوم الامتحان بالساعة"),
+        ("/subjectlog", "سجل كل مادة: نتايجك وإحساسك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15335,6 +15337,152 @@ def week_wins_text(st=None, days=7):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ ساعة الامتحان
+def _shift_hm(hm, minutes):
+    """يطرح دقايق من وقت HH:MM ويرجّع HH:MM."""
+    try:
+        h, m = [int(x) for x in str(hm).strip().split(":")[:2]]
+    except (TypeError, ValueError):
+        return None
+    total = h * 60 + m - int(minutes)
+    while total < 0:
+        total += 24 * 60
+    return "%02d:%02d" % (total // 60, total % 60)
+
+
+def exam_clock(sid=None, st=None):
+    """خطة ساعة الامتحان من وقت الامتحان المسجل."""
+    st = load() if st is None else st
+    target = str(sid or "").strip()
+    row = None
+    for r in exam_rows(st):
+        k = str(r.get("k") or r.get("sid") or "")
+        if target:
+            if k == target:
+                row = r
+                break
+            continue
+        try:
+            d = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if d >= 0 and (row is None or d < int(row.get("days") or 999)):
+            row = r
+    if row is None:
+        return None
+    k = str(row.get("k") or row.get("sid") or "")
+    info = exam_info(st, k)
+    hm = str(info.get("time") or "").strip()
+    if not hm:
+        return {"sid": k, "name": (section(k) or {}).get("n") or k,
+                "need_time": True, "days": int(row.get("days") or 0)}
+    wake = _shift_hm(hm, 120)
+    leave = _shift_hm(hm, 45)
+    arrive = _shift_hm(hm, 30)
+    if not (wake and leave and arrive):
+        return {"sid": k, "name": (section(k) or {}).get("n") or k,
+                "need_time": True, "days": int(row.get("days") or 0)}
+    return {"sid": k, "name": (section(k) or {}).get("n") or k,
+            "need_time": False, "time": hm, "wake": wake, "leave": leave,
+            "arrive": arrive, "days": int(row.get("days") or 0),
+            "place": str(info.get("place") or "").strip()}
+
+
+def exam_clock_text(sid=None, st=None):
+    st = load() if st is None else st
+    d = exam_clock(sid, st)
+    lines = ["\u23F0 <b>خطة يوم الامتحان</b>", ""]
+    if d is None:
+        lines.append("مفيش امتحان مسجل. سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    when = ("النهارده" if d["days"] == 0 else
+            ("بكرة" if d["days"] == 1 else "بعد %d يوم" % d["days"]))
+    lines.append("<b>%s</b> · %s" % (_esc(d["name"]), when))
+    if d["need_time"]:
+        lines.append("")
+        lines.append("مسجلش وقت الامتحان. حدده: <code>/examtime %s 09:00</code>" % d["sid"])
+        return "\n".join(lines)
+    if d["place"]:
+        lines.append("المكان: %s" % d["place"])
+    lines.append("")
+    lines.append("😴 نام قبلها بـ٨ ساعات على الأقل.")
+    lines.append("☀️ اصحى <b>%s</b>." % d["wake"])
+    lines.append("🚗 اخرج <b>%s</b>." % d["leave"])
+    lines.append("🏫 اوصل <b>%s</b>." % d["arrive"])
+    lines.append("📝 الامتحان <b>%s</b>." % d["time"])
+    lines.append("")
+    lines.append("الشنطة: <code>/kitcheck</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سجل كل مادة
+def subject_log(st=None):
+    """لكل مادة: نتيجتك الحقيقية، آخر درجة، وإحساسك، وامتحانها الجاي."""
+    st = load() if st is None else st
+    exams = {}
+    for r in exam_rows(st):
+        k = str(r.get("k") or r.get("sid") or "")
+        if k:
+            exams[k] = r
+    feels = st.get("exam_feel") or {}
+    out = []
+    for sec in (SECTIONS or []):
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        res = [x for x in ((st.get("exam_results") or {}).get(sid) or [])
+               if isinstance(x, dict)]
+        pcts = []
+        for x in res:
+            try:
+                m = float(x.get("m") or 0)
+                sc = float(x.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        g = grade_stats(sid, st)
+        e = exams.get(sid)
+        feel = feels.get(sid) if isinstance(feels.get(sid), dict) else {}
+        if not (pcts or g.get("pct") is not None or feel):
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid,
+                    "n": len(pcts),
+                    "avg": (sum(pcts) / len(pcts)) if pcts else None,
+                    "daily": g.get("pct"),
+                    "feel": str(feel.get("f") or ""),
+                    "days": (int(e.get("days")) if e and e.get("days") is not None else None)})
+    out.sort(key=lambda r: (r["days"] if r["days"] is not None else 999,
+                            -(r["avg"] or 0)))
+    return out
+
+
+def subject_log_text(st=None):
+    st = load() if st is None else st
+    rows = subject_log(st)
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    lines = ["\U0001F4D2 <b>سجل كل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش نتايج ولا درجات مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/examresult fiqh 17/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bits = []
+        if r["avg"] is not None:
+            bits.append("امتحاناتك %d%%" % int(round(r["avg"])))
+        if r["daily"] is not None:
+            bits.append("درجاتك اليومية %d%%" % int(round(r["daily"])))
+        if r["feel"]:
+            bits.append("حسّيته %s" % ar.get(r["feel"], r["feel"]))
+        if r["days"] is not None and r["days"] >= 0:
+            bits.append("امتحانه بعد %d يوم" % r["days"])
+        lines.append("• <b>%s</b>: %s" % (_esc(r["name"]), " · ".join(bits) or "بيانات قليلة"))
+    lines.append("")
+    lines.append("توقع الامتحان الجاي: <code>/exampredict</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15455,6 +15603,12 @@ def handle_command(text, sections=None):
     if cmd in ("/weekwins", "/حصيلة_الأسبوع"):
         return (week_wins_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 خطتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/examclock", "/ساعة_الامتحان"):
+        return (exam_clock_text(args[0] if args else None, st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/subjectlog", "/سجل_المواد"):
+        return (subject_log_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD نتايحي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
