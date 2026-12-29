@@ -15089,6 +15089,7 @@ def command_handlers():
         CommandHandler("ops", cmd_ops),
         CommandHandler("examkit", cmd_examkit),
         CommandHandler("classkit", cmd_classkit),
+        CommandHandler("kitcheck", cmd_kitcheck),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15421,6 +15422,9 @@ def schedule(app) -> None:
                 await ctx.bot.send_message(uid, text)
             except TelegramError:
                 continue
+            await _sleep(0.05)
+        for uid, text in kit_reminder_targets():
+            await _send(ctx.bot, uid, text)
             await _sleep(0.05)
         for uid, _left, text in exam_alerts_pending():
             if in_quiet(uid) or blocked_reason(uid):
@@ -16737,6 +16741,77 @@ async def cmd_classkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(class_kit_text(), reply_markup=owner_kb())
 
 
+def kit_missing(uid):
+    """العناصر اللي لسه ما اتعلّمتش في شنطة الامتحان."""
+    return [it["t"] for it in kit_items(uid) if not it["done"]]
+
+
+def kit_check_text(uid):
+    """فحص سريع: الشنطة جاهزة ولا ناقصة إيه."""
+    uid = int(uid)
+    items = kit_items(uid)
+    missing = kit_missing(uid)
+    done = len(items) - len(missing)
+    lines = ["\U0001F50D <b>فحص شنطة الامتحان</b>", ""]
+    lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
+    if not missing:
+        lines.append("")
+        lines.append("كل حاجة موجودة \u2705 — <code>/examkit</code> لو عايز تزوّد.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("ناقص:")
+    for t in missing[:8]:
+        lines.append("\u2b1c %s" % esc(t))
+    if len(missing) > 8:
+        lines.append("… و%d كمان." % (len(missing) - 8))
+    lines.append("")
+    lines.append("علّم اللي جهزته: <code>/examkit done 1</code>")
+    return "\n".join(lines)
+
+
+def kit_reminder_targets(now=None):
+    """تذكير مسائي بالشنطة قبل الامتحان بيوم — مرة واحدة في اليوم."""
+    now = now or now_local()
+    if now.hour < 18:
+        return []
+    day = today().isoformat()
+    out = []
+    try:
+        rows = _all("SELECT user_id FROM registrations")
+    except Exception:  # noqa: BLE001
+        rows = []
+    for row in rows:
+        try:
+            uid = int(row["user_id"])
+        except (TypeError, ValueError):
+            continue
+        d = exam_date(uid)
+        if not d:
+            continue
+        if (d - today()).days != 1:
+            continue
+        missing = kit_missing(uid)
+        if not missing:
+            continue
+        if str(meta_get("kitremind:%d" % uid, "")) == day:
+            continue
+        if in_quiet(uid) or blocked_reason(uid):
+            continue
+        meta_set("kitremind:%d" % uid, day)
+        text = ("\U0001F392 <b>امتحانك بكرة</b> — شنطتك ناقصة <b>%d</b> حاجة:\n%s\n\n"
+                "<code>/examkit</code> جهّزها الليلة، ومتنمش متأخر."
+                % (len(missing), "\n".join("\u2b1c " + esc(t) for t in missing[:6])))
+        out.append((uid, text))
+    return out
+
+
+async def cmd_kitcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        kit_check_text(update.effective_user.id), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16809,6 +16884,7 @@ def help_lines() -> str:
         "/ops (للمشرف) حالة التشغيل والبصمة واللوج\n"
         "/examkit شنطة الامتحان (add / done / reset)\n"
         "/classkit (للمشرف) شنطة الامتحان لكل طالب\n"
+        "/kitcheck فحص سريع: ناقص إيه في شنطتك\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

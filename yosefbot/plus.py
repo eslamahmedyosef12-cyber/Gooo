@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "kit_remind_day": "",  # آخر يوم اتبعت فيه تذكير الشنطة
     "exam_kit": [],       # [{"t": نص, "done": bool}] شنطة الامتحان
     "conf_notes": {},     # sid -> {"t": سبب ضعف الثقة, "d": تاريخ}
     "conf_goal": 2,      # هدف أسبوعي: كام مادة تحسّن ثقتها
@@ -6257,6 +6258,7 @@ HELP_GROUPS = [
         ("/errors", "آخر أخطاء البوت من اللوج"),
         ("/ops", "حالة التشغيل والبصمة واللوج"),
         ("/examkit", "شنطة الامتحان (add / done / reset)"),
+        ("/kitcheck", "فحص سريع: ناقص إيه في شنطتك"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -12246,6 +12248,9 @@ def handle_callback(data, sections=None):
         return (readiness_text(st), {"inline_keyboard": [[
             {"text": "📝 امتحاناتي", "callback_data": "p:exams"},
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if head == "kit":
+        return (kit_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if head == "conf":
         sid = parts[2] if len(parts) > 2 else ""
         val = parts[3] if len(parts) > 3 else ""
@@ -13302,6 +13307,57 @@ def kit_reset(st=None):
     return "\u267b\ufe0f رجّعت شنطة الامتحان للعناصر الافتراضية."
 
 
+def kit_missing(st=None):
+    """عناصر الشنطة اللي لسه ما اتعلّمتش."""
+    return [it["t"] for it in kit_items(st) if not it["done"]]
+
+
+def kit_check_text(st=None):
+    """فحص سريع: الشنطة ناقصة إيه."""
+    st = st or load()
+    items = kit_items(st)
+    missing = kit_missing(st)
+    done = len(items) - len(missing)
+    lines = ["\U0001F50D <b>فحص شنطة الامتحان</b>", ""]
+    lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
+    if not missing:
+        lines.append("")
+        lines.append("كل حاجة موجودة \u2705 — <code>/examkit</code> لو عايز تزوّد.")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("ناقص:")
+    for t in missing[:8]:
+        lines.append("\u2b1c %s" % _esc(t))
+    if len(missing) > 8:
+        lines.append("… و%d كمان." % (len(missing) - 8))
+    lines.append("")
+    lines.append("علّم اللي جهزته: <code>/examkit done 1</code>")
+    return "\n".join(lines)
+
+
+def kit_reminder_text(st=None, now=None):
+    """تذكير مسائي بالشنطة قبل امتحان بكرة — أو None."""
+    st = st or load()
+    now = now or now_local()
+    if now.hour < 18:
+        return None
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) == 1]
+    if not exams:
+        return None
+    missing = kit_missing(st)
+    if not missing:
+        return None
+    if str(st.get("kit_remind_day") or "") == today():
+        return None
+    st["kit_remind_day"] = today()
+    save(st)
+    e = exams[0]
+    return ("\U0001F392 <b>امتحان %s بكرة</b> — شنطتك ناقصة <b>%d</b> حاجة:\n%s\n\n"
+            "<code>/examkit</code> جهّزها الليلة، ومتنمش متأخر."
+            % (_esc(str(e.get("n") or "")), len(missing),
+               "\n".join("\u2b1c " + _esc(t) for t in missing[:6])))
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13363,6 +13419,10 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitcheck", "/فحص_الشنطة"):
+        return (kit_check_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F392 الشنطة", "callback_data": "p:kit"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examkit", "/شنطة_الامتحان"):
         kb = {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
         sub = (args[0].strip().lower() if args else "")

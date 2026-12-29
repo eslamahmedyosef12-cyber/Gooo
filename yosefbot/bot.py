@@ -1041,6 +1041,10 @@ def plus_loop():
                 send(OWNER_ID, alert, {"inline_keyboard": [[
                     {"text": "🔥 مراجعة قبل الامتحان", "callback_data": "p:sprint"},
                     {"text": "📌 النهارده", "callback_data": "p:today"}]]})
+            _kitnote = plus.kit_reminder_text()
+            if _kitnote:
+                send(OWNER_ID, _kitnote, {"inline_keyboard": [[
+                    {"text": "\U0001F392 الشنطة", "callback_data": "p:kit"}]]})
             weekly = plus.weekly_due()
             if weekly:
                 send(OWNER_ID, weekly[0], weekly[1])
