@@ -6219,6 +6219,8 @@ HELP_GROUPS = [
         ("/targetkeep", "كام أسبوع ورا بعض فوق هدفك"),
         ("/examhelp", "مسار الامتحان خطوة بخطوة"),
         ("/doubtweek", "أسئلتك أسبوع بأسبوع"),
+        ("/planstreak", "أيام ورا بعض خلّصت فيها ملف"),
+        ("/weekwins", "حصيلة أسبوعك: ملفات ودقايق ودرجات"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15201,6 +15203,138 @@ def doubt_week_text(st=None, weeks=6):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ سلسلة الخطة
+def plan_streak(st=None, days=30):
+    """أيام ورا بعض خلّصت فيها ملف من خطتك."""
+    st = load() if st is None else st
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 30
+    td = now_local().date()
+    start = td - dt.timedelta(days=span)
+    done_days = set()
+    for _k, rec in (st.get("items") or {}).items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except (TypeError, ValueError):
+            continue
+        if dd < start:
+            continue
+        done_days.add(dd)
+    streak = 0
+    d = td
+    while d in done_days:
+        streak += 1
+        d = d - dt.timedelta(days=1)
+    best = 0
+    run = 0
+    prev = None
+    for day in sorted(done_days):
+        if prev is not None and (day - prev).days == 1:
+            run += 1
+        else:
+            run = 1
+        best = max(best, run)
+        prev = day
+    return {"streak": streak, "best": best, "days": len(done_days), "span": span}
+
+
+def plan_streak_text(st=None, days=30):
+    st = load() if st is None else st
+    d = plan_streak(st, days)
+    lines = ["\U0001F525 <b>سلسلة خطتك</b>", ""]
+    if not d["days"]:
+        lines.append("لسه ما خلصتش ملفات في آخر %d يوم." % d["span"])
+        lines.append("")
+        lines.append("ابدأ بملف واحد: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك الحالية: <b>%d</b> يوم" % d["streak"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم" % d["best"])
+    lines.append("أيام فيها إنجاز: <b>%d</b> من %d" % (d["days"], d["span"]))
+    lines.append("")
+    if d["streak"] >= 3:
+        lines.append("متكسرش السلسلة \U0001F4AA")
+    elif d["streak"] == 1:
+        lines.append("يوم واحد، خلّي بكرة كمان ملف.")
+    else:
+        lines.append("ابدأ سلسلة جديدة النهارده: <code>/plan</code>")
+    lines.append("")
+    lines.append("حرق الخطة: <code>/planburndown</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ حصيلة الأسبوع
+def week_wins(st=None, days=7):
+    """حصيلة الأسبوع: ملفات، دقايق، درجات، وأسئلة اتقفلت."""
+    st = load() if st is None else st
+    td = now_local().date()
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 7
+    since = (td - dt.timedelta(days=span)).isoformat()
+    files = 0
+    for _k, rec in (st.get("items") or {}).items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if d and d >= since:
+            files += 1
+    mins = 0
+    for d, v in (st.get("minutes_by_day") or {}).items():
+        if str(d)[:10] >= since:
+            try:
+                mins += int(v or 0)
+            except (TypeError, ValueError):
+                continue
+    grades = 0
+    pcts = []
+    for _sid, rows in (st.get("grades") or {}).items():
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if not d or d < since:
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                grades += 1
+                pcts.append(100.0 * sc / m)
+    doubts = len([r for r in (st.get("doubts") or [])
+                  if isinstance(r, dict) and str(r.get("done") or "")[:10] >= since])
+    return {"files": files, "mins": mins, "grades": grades,
+            "avg": (sum(pcts) / len(pcts)) if pcts else None,
+            "doubts": doubts, "span": span}
+
+
+def week_wins_text(st=None, days=7):
+    st = load() if st is None else st
+    d = week_wins(st, days)
+    lines = ["\U0001F3C6 <b>حصيلة الأسبوع</b>", ""]
+    lines.append("• ملفات خلصتها: <b>%d</b>" % d["files"])
+    lines.append("• دقايق تركيز: <b>%d</b>" % d["mins"])
+    lines.append("• درجات سجلتها: <b>%d</b>" % d["grades"])
+    if d["avg"] is not None:
+        lines.append("• متوسطها: <b>%d%%</b>" % int(round(d["avg"])))
+    lines.append("• أسئلة قفلتها: <b>%d</b>" % d["doubts"])
+    lines.append("")
+    if d["files"] >= 5:
+        lines.append("أسبوع شغل حقيقي \U0001F4AA")
+    elif d["files"]:
+        lines.append("خطوة كويسة، زوّد ملف كمان الأسبوع الجاي.")
+    else:
+        lines.append("أسبوع فاضي من الملفات، ابدأ: <code>/plan</code>")
+    lines.append("")
+    lines.append("قفل الأسبوع وهدف جديد: <code>/weekclose</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15315,6 +15449,12 @@ def handle_command(text, sections=None):
     if cmd in ("/doubtweek", "/أسئلتي_أسبوع"):
         return (doubt_week_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4DD أسئلتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/planstreak", "/سلسلة_الخطة"):
+        return (plan_streak_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/weekwins", "/حصيلة_الأسبوع"):
+        return (week_wins_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 خطتي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

@@ -15118,6 +15118,8 @@ def command_handlers():
         CommandHandler("examnote", cmd_examnote),
         CommandHandler("examhelp", cmd_examhelp),
         CommandHandler("parentask", cmd_parentask),
+        CommandHandler("examwins", cmd_examwins),
+        CommandHandler("examkitbuy", cmd_examkitbuy),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18665,6 +18667,111 @@ async def cmd_parentask(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def exam_wins(uid, days=7):
+    """حصيلة الأسبوع: محاكاة، إجابات صح، وأيام مذاكرة."""
+    uid = int(uid)
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 7
+    since = (today() - dt.timedelta(days=span)).isoformat()
+    row = _one("SELECT COUNT(*) n FROM px_mock WHERE user_id=? AND state='done' "
+               "AND substr(started,1,10)>=?", (uid, since)) or {}
+    mocks = int(row.get("n") or 0)
+    q = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+             "WHERE user_id=? AND substr(answered_at,1,10)>=?", (uid, since)) or {}
+    answered = int(q.get("n") or 0)
+    correct = int(q.get("c") or 0)
+    raw = meta_get("%s:%d" % (CHECKIN_KEY, uid), "")
+    days = []
+    try:
+        data = json.loads(raw) if raw else {}
+        if isinstance(data, dict):
+            days = [str(x)[:10] for x in (data.get("days") or [])]
+    except (TypeError, ValueError):
+        days = []
+    study_days = len([d for d in days if d >= since])
+    miss = mistakes_count(uid)
+    return {"mocks": mocks, "answered": answered, "correct": correct,
+            "study_days": study_days, "span": span, "open_mistakes": miss}
+
+
+def exam_wins_text(uid, days=7):
+    d = exam_wins(uid, days)
+    lines = ["\U0001F3C6 <b>حصيلة الأسبوع</b>", ""]
+    lines.append("• أيام مذاكرة سجلتها: <b>%d</b>" % d["study_days"])
+    lines.append("• محاكاة خلصتها: <b>%d</b>" % d["mocks"])
+    lines.append("• أسئلة جاوبتها: <b>%d</b>" % d["answered"])
+    if d["answered"]:
+        lines.append("• منها صح: <b>%d</b> (%d%%)"
+                     % (d["correct"], int(round(100.0 * d["correct"] / d["answered"]))))
+    lines.append("• أخطاء لسه مفتوحة: <b>%d</b>" % d["open_mistakes"])
+    lines.append("")
+    if d["study_days"] >= 5:
+        lines.append("أسبوع قوي \U0001F4AA كمّل بنفس الوتيرة.")
+    elif d["study_days"]:
+        lines.append("بداية كويسة، خليك على ٥ أيام الأسبوع الجاي.")
+    else:
+        lines.append("لسه ما سجلتش مذاكرة، ابدأ: <code>/examcheckin</code>")
+    lines.append("")
+    lines.append("تقرير التحضير: <code>/examreport</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examwins(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        exam_wins_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
+def exam_kit_buy(uid):
+    """قايمة مشتريات لشنطة الامتحان: اللي لسه ما اتجهزش."""
+    uid = int(uid)
+    items = kit_items(uid)
+    left = [it.get("t") for it in items if not it.get("done")]
+    if not left:
+        return None, "شنطتك كاملة، مفيش حاجة ناقصة \u2705"
+    exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    lines = ["قايمة الشنطة الناقصة", "=" * 24, "اتولدت: %s" % str(today()), ""]
+    if exams:
+        e = exams[0]
+        lines.append("أقرب امتحان: مستوى %d بعد %d يوم (%s)"
+                     % (int(e["lv"]), int(e["days"]), str(e["date"])[:10]))
+        lines.append("")
+    for i, t in enumerate(left, 1):
+        lines.append("  [ ] %d. %s" % (i, t))
+    lines.append("")
+    lines.append("بعد ما تجهزها: /examkit done رقم")
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("kitbuy_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "kit_buy.txt"
+
+
+async def cmd_examkitbuy(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = exam_kit_buy(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🛒 قايمة الشنطة الناقصة جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18766,6 +18873,8 @@ def help_lines() -> str:
         "/examnote ملاحظة على امتحان مستوى (/examnote 3 نص)\n"
         "/examhelp مسار الامتحان خطوة بخطوة (/examhelp)\n"
         "/parentask ٣ أسئلة لأهلك بإجاباتها (/parentask)\n"
+        "/examwins حصيلة أسبوعك قبل الامتحان (/examwins)\n"
+        "/examkitbuy قايمة الشنطة الناقصة كملف (/examkitbuy)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
