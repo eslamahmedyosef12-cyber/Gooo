@@ -15078,6 +15078,7 @@ def command_handlers():
         CommandHandler("confalert", cmd_confalert),
         CommandHandler("confclear", cmd_confclear),
         CommandHandler("confprompt", cmd_confprompt),
+        CommandHandler("confweek", cmd_confweek),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -15373,6 +15374,12 @@ def schedule(app) -> None:
                 msg = f"📈 تقرير الأسبوع اتبعت لـ {sent} طالب."
                 if summary:
                     msg += "\n" + summary
+                try:
+                    _alert = conf_alert_text()
+                    if "مفيش حد نزلت ثقته" not in _alert:
+                        msg += "\n\n" + _alert
+                except Exception:  # noqa: BLE001
+                    pass
                 await ctx.bot.send_message(owner, msg)
             except TelegramError:
                 continue
@@ -16311,6 +16318,61 @@ async def cmd_confprompt(update: Update, context: ContextTypes.DEFAULT_TYPE):
         reply_markup=_home_kb())
 
 
+def conf_week_text(uid):
+    """حصيلة ثقتك آخر ٧ أيام: كام تقييم، المتوسط، اللي اتحسن واللي نزل."""
+    uid = int(uid)
+    t0 = today()
+    hist = []
+    for r in conf_hist(uid):
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            sc = int(r.get("s"))
+            lvn = int(r.get("lv"))
+            lsn = int(r.get("ls"))
+        except (TypeError, ValueError):
+            continue
+        age = (t0 - d).days
+        if 0 <= age < 7:
+            hist.append({"d": d, "s": sc, "lv": lvn, "ls": lsn})
+    lines = ["\U0001F4C5 <b>حصيلة ثقتك آخر ٧ أيام</b>", ""]
+    if not hist:
+        lines.append("مفيش تقييمات الأسبوع ده.")
+        lines.append("قيّم درس خلصته: <code>/rate 3 2 4</code>")
+        return "\n".join(lines)
+    avg = sum(r["s"] for r in hist) / float(len(hist))
+    lessons = {"%d:%d" % (r["lv"], r["ls"]) for r in hist}
+    lines.append("قيّمت <b>%d</b> مرة على <b>%d</b> درس · متوسط <b>%.1f</b>/5"
+                 % (len(hist), len(lessons), avg))
+    now = {"%d:%d" % (r["lv"], r["ls"]): int(r["score"]) for r in conf_rows(uid)}
+    first = {}
+    for r in sorted(hist, key=lambda x: x["d"]):
+        k = "%d:%d" % (r["lv"], r["ls"])
+        first.setdefault(k, r["s"])
+    improved = [k for k, s0 in first.items() if s0 <= 2 and now.get(k, 0) >= 3]
+    declined = [k for k, s0 in first.items() if s0 >= 4 and now.get(k, 0) <= 2]
+    lines.append("")
+    if improved:
+        lines.append("\u2b06\ufe0f اتحسن: <b>%d</b> درس" % len(improved))
+    if declined:
+        lines.append("\u2b07\ufe0f نزل: <b>%d</b> درس — راجعهم الأول" % len(declined))
+    if not improved and not declined:
+        lines.append("مفيش تغيير كبير — كمّل تقييم بعد كل درس.")
+    low = [r for r in conf_rows(uid) if int(r["score"]) <= 2]
+    if low:
+        lines.append("")
+        lines.append("لسه ضعيف: " + " · ".join(
+            "م%d درس %d" % (r["lv"], r["ls"]) for r in low[:4]))
+        lines.append("خطة: <code>/confplan</code>")
+    return "\n".join(lines)
+
+
+async def cmd_confweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(
+        conf_week_text(update.effective_user.id), reply_markup=conf_kb(update.effective_user.id))
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16377,6 +16439,7 @@ def help_lines() -> str:
         "/confalert (للمشرف) طلاب ثقتهم نزلت الأسبوع ده\n"
         "/confclear امسح كل تقييمات ثقتك (/confclear yes)\n"
         "/confprompt سؤال التقييم بعد الدرس (on/off)\n"
+        "/confweek حصيلة ثقتك آخر ٧ أيام\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

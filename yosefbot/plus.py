@@ -6246,6 +6246,7 @@ HELP_GROUPS = [
         ("/confplan", "خطة مذاكرة على ثقتك وامتحاناتك"),
         ("/confclear", "امسح تقييمات ثقتك (/confclear yes)"),
         ("/confquick", "تقييم ثقتك بأزرار سريعة"),
+        ("/confmiss", "مواد ثقتك ضعيفة وفيها غلطات"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13024,6 +13025,45 @@ def conf_quick_text(st=None):
     return "\n".join(lines)
 
 
+def conf_miss_rows(st=None, days=30):
+    """مواد ثقتك ضعيفة فيها وفيها غلطات مسجلة — أولوية المراجعة."""
+    st = st or load()
+    out = []
+    for r in conf_rows_sub(st):
+        if r["score"] > 2:
+            continue
+        rows = miss_rows(r["sid"], days, st)
+        bank = [x for x in (st.get("mistake_bank") or [])
+                if isinstance(x, dict) and str(x.get("sid") or "") == r["sid"]
+                and not x.get("fixed")]
+        out.append({"sid": r["sid"], "n": r["n"], "score": r["score"],
+                    "misses": len(rows), "bank": len(bank)})
+    out.sort(key=lambda r: (-(r["misses"] + r["bank"]), r["score"]))
+    return out
+
+
+def conf_miss_text(st=None, days=30):
+    st = st or load()
+    rows = conf_miss_rows(st, days)
+    lines = ["\U0001F3AF <b>ثقة ضعيفة + غلطات مسجلة</b>", ""]
+    if not rows:
+        lines.append("مفيش مادة ثقتك فيها ضعيفة وعندك فيها غلطات.")
+        lines.append("قيّم موادك: <code>/confidence fiqh 3</code>")
+        return "\n".join(lines)
+    for r in rows[:5]:
+        bits = []
+        if r["misses"]:
+            bits.append("<b>%d</b> غلطة آخر %d يوم" % (r["misses"], days))
+        if r["bank"]:
+            bits.append("<b>%d</b> في بنك الغلطات" % r["bank"])
+        lines.append("• <b>%s</b> — ثقة %d/5 · %s" % (
+            _esc(r["n"]), r["score"], " · ".join(bits) or "مفيش غلطات مسجلة"))
+        lines.append("  <code>/missplan %s</code> · <code>/sprint %s</code>" % (r["sid"], r["sid"]))
+    lines.append("")
+    lines.append("ابدأ بالأول — الثقة الضعيفة + الغلطات مع بعض.")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13085,6 +13125,10 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confmiss", "/ثقة_وغلطات"):
+        return (conf_miss_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F4DA المواد", "callback_data": "p:board"},
+                                      {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confquick", "/تقييم_سريع"):
         return (conf_quick_text(st), conf_quick_kb(st), None)
     if cmd in ("/confclear", "/امسح_الثقة"):

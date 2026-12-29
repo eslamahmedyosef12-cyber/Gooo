@@ -979,20 +979,41 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
         send(chat_id, text, keyboard, reply_to)
 
 
+HEARTBEAT_SECONDS = 60
+
+
 def heartbeat():
     """بصمة حياة: بتتزامن مع ريبو البيانات عشان نعرف البوت شغال."""
     try:
         path = os.path.join(DATA_DIR, "yosef_alive.txt")
         with open(path, "w", encoding="utf-8") as fh:
             fh.write(time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()) + "\n")
+        return True
     except Exception:  # noqa: BLE001
-        pass
+        return False
+
+
+def heartbeat_loop():
+    """خيط مستقل للبصمة — عشان ما يتعلّقش لو أي إرسال أو معالج اتهنج.
+
+    من غير الخيط ده، أي تعليق في plus_loop (إرسال مستني قفل شات مثلًا) بيوقف
+    البصمة والبوت بيبان ميت وهو شغال.
+    """
+    fails = 0
+    while True:
+        ok = heartbeat()
+        if not ok:
+            fails += 1
+            if fails == 1 or fails % 30 == 0:
+                log("heartbeat write failed (%d)" % fails)
+        else:
+            fails = 0
+        time.sleep(HEARTBEAT_SECONDS)
 
 
 def plus_loop():
-    """تذكير المذاكرة اليومي + إشعار نهاية جلسة التركيز + بصمة حياة."""
+    """تذكير المذاكرة اليومي + إشعار نهاية جلسة التركيز."""
     while True:
-        heartbeat()
         try:
             note = plus.reminder_due()
             if note:
@@ -1060,6 +1081,7 @@ def main():
     offset = load_offset()
     log("polling started")
     threading.Thread(target=refresh_loop, daemon=True).start()
+    threading.Thread(target=heartbeat_loop, daemon=True).start()
     threading.Thread(target=plus_loop, daemon=True).start()
     while True:
         try:
