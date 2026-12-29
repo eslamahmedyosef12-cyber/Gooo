@@ -6196,6 +6196,8 @@ HELP_GROUPS = [
         ("/sleepgrades", "نومك قبل يوم الدرجات بيأثر ولا لأ"),
         ("/targetpace", "هدفك محتاج كام نقطة في الأسبوع"),
         ("/srsplan", "بطاقاتك المستحقة قبل كل امتحان"),
+        ("/planburndown", "خطتك كفاية قبل الامتحان ولا محتاجة تسريع"),
+        ("/slipday", "أكتر يوم أسبوع بتأجل فيه"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -13801,6 +13803,138 @@ def srs_plan_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ حرق الخطة قبل الامتحان
+def plan_burndown(st=None, days=14):
+    """لكل امتحان جاي: فاضل كام ملف، محتاج كام في اليوم، وبتخلص كام فعلاً."""
+    st = load() if st is None else st
+    td = now_local().date()
+    items = st.get("items") or {}
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 14
+    cutoff = td - dt.timedelta(days=span)
+    done_n = 0
+    for _k, rec in items.items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except (TypeError, ValueError):
+            continue
+        if dd >= cutoff:
+            done_n += 1
+    rate = done_n / float(span)
+    out = []
+    for r in exam_rows(st):
+        sid = str(r.get("k") or r.get("sid") or "")
+        if not sid or not section(sid):
+            continue
+        try:
+            days_left = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if days_left < 0:
+            continue
+        left = 0
+        for it in (section_full(sid) or {}).get("items") or []:
+            rec = items.get(key(sid, it.get("t"))) or {}
+            if not rec.get("done"):
+                left += 1
+        need = left / float(max(days_left, 1))
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "days": days_left, "left": left, "need": need, "rate": rate,
+                    "fit": rate >= need})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def plan_burndown_text(st=None):
+    st = load() if st is None else st
+    rows = plan_burndown(st)
+    lines = ["\U0001F525 <b>حرق الخطة قبل الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "بعد %d يوم" % r["days"])
+        lines.append("<b>%s</b> · %s · فاضل <b>%d</b> ملف" % (_esc(r["name"]), when, r["left"]))
+        if not r["left"]:
+            lines.append("  ✅ خلّصت ملفات المادة، راجع بس")
+            continue
+        lines.append("  محتاج <b>%0.1f</b> ملف في اليوم" % r["need"])
+        lines.append("  وتيرتك: <b>%0.1f</b> ملف في اليوم" % r["rate"])
+        if r["fit"]:
+            lines.append("  🟢 الوتيرة كفاية")
+        else:
+            lines.append("  🔴 محتاج تسرّع · <code>/planspread %s %d</code>"
+                         % (r["sid"], max(1, r["days"])))
+    lines.append("")
+    lines.append("خطتك كاملة: <code>/planload</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أيام التأخير
+def slip_day(st=None):
+    """في أي يوم أسبوع بتأجل ملفات الخطة أكتر."""
+    st = load() if st is None else st
+    per = {}
+    for k, day in (st.get("plan_assigned") or {}).items():
+        rec = st["items"].get(k) or {}
+        done = str(rec.get("done") or "")[:10]
+        day = str(day or "")[:10]
+        if not done or not day:
+            continue
+        try:
+            dd = dt.date.fromisoformat(day)
+            dn = dt.date.fromisoformat(done)
+        except (TypeError, ValueError):
+            continue
+        b = per.setdefault(dd.weekday(), {"wd": dd.weekday(), "on_time": 0, "late": 0})
+        if dn <= dd:
+            b["on_time"] += 1
+        else:
+            b["late"] += 1
+    return sorted(per.values(), key=lambda r: r["wd"])
+
+
+def slip_day_text(st=None):
+    st = load() if st is None else st
+    rows = slip_day(st)
+    lines = ["\U0001F4C5 <b>أيام التأخير في خطتك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات مخططة وخلصت لسه، عشان أعرف أيامك.")
+        lines.append("")
+        lines.append("خطط ملفاتك: <code>/planspread fiqh 7</code>")
+        return "\n".join(lines)
+    worst = None
+    best = None
+    best_pct = -1
+    for r in rows:
+        total = r["on_time"] + r["late"]
+        pct = int(round(100.0 * r["on_time"] / total)) if total else 0
+        lines.append("• <b>%s</b>: %d في وقته · %d متأخر (%d%%)"
+                     % (DAY_AR.get(r["wd"], ""), r["on_time"], r["late"], pct))
+        if worst is None or r["late"] > worst["late"]:
+            worst = r
+        if pct > best_pct:
+            best_pct = pct
+            best = r
+    lines.append("")
+    if worst and worst["late"]:
+        lines.append("أكتر يوم بتتأخر فيه: <b>%s</b> (%d متأخر)"
+                     % (DAY_AR.get(worst["wd"], ""), worst["late"]))
+        lines.append("حاول تحط في اليوم ده ملف واحد بس.")
+    if best is not None and (worst is None or best["wd"] != worst["wd"]):
+        lines.append("أحسن يوم عندك: <b>%s</b>، انقل عليه شغل أكتر."
+                     % DAY_AR.get(best["wd"], ""))
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13836,6 +13970,12 @@ def handle_command(text, sections=None):
     if cmd in ("/srsplan", "/بطاقات_الامتحان"):
         return (srs_plan_text(st), {"inline_keyboard": [[
             {"text": "\U0001F5C2 بطاقات", "callback_data": "home"}]]}, None)
+    if cmd in ("/planburndown", "/حرق_الخطة"):
+        return (plan_burndown_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/slipday", "/أيام_التأخير"):
+        return (slip_day_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

@@ -15096,6 +15096,8 @@ def command_handlers():
         CommandHandler("examwarm", cmd_examwarm),
         CommandHandler("examcheck", cmd_examcheck),
         CommandHandler("examretake", cmd_examretake),
+        CommandHandler("examrank", cmd_examrank),
+        CommandHandler("accdrop", cmd_accdrop),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17208,6 +17210,142 @@ async def cmd_parentfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def exam_rank(uid, lv):
+    """ترتيبك في نتيجة امتحان مستوى بين كل اللي امتحنوه."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examrank 3</code> · رقم المستوى."
+    rows = _all("SELECT user_id, score, total FROM px_realexam WHERE level=?", (lvn,))
+    if not rows:
+        return False, "مفيش نتايج مسجلة للمستوى %d لسه." % lvn
+    pcts = []
+    mine = None
+    for r in rows:
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        pct = 100.0 * score / total
+        pcts.append((int(r["user_id"]), pct))
+        if int(r["user_id"]) == uid:
+            mine = pct
+    if mine is None:
+        return False, ("مسجلتش نتيجتك في المستوى %d.\n"
+                       "سجّلها: <code>/realexam %d 17/20</code>" % (lvn, lvn))
+    pcts.sort(key=lambda x: -x[1])
+    rank = 0
+    for i, (u, _p) in enumerate(pcts, 1):
+        if u == uid:
+            rank = i
+            break
+    avg = sum(p for _u, p in pcts) / float(len(pcts))
+    best = pcts[0][1]
+    lines = ["\U0001F3C1 <b>ترتيبك في امتحان مستوى %d</b>" % lvn, ""]
+    lines.append("نتيجتك: <b>%d%%</b>" % int(round(mine)))
+    lines.append("ترتيبك: <b>%d</b> من %d" % (rank, len(pcts)))
+    lines.append("متوسط اللي امتحنوا: %d%%" % int(round(avg)))
+    if rank > 1:
+        above = pcts[rank - 2][1]
+        lines.append("اللي فوقك فرق <b>%d</b> نقطة." % int(round(above - mine)) if above > mine
+                     else "اللي فوقك بنفس نتيجتك.")
+    else:
+        lines.append("أنت الأول \U0001F947")
+    lines.append("أعلى نتيجة: %d%%" % int(round(best)))
+    if mine >= avg:
+        lines.append("")
+        lines.append("فوق المتوسط بـ %d نقطة \u2705" % int(round(mine - avg)))
+    else:
+        lines.append("")
+        lines.append("تحت المتوسط بـ %d نقطة، راجع <code>/examwarm %d</code>"
+                     % (int(round(avg - mine)), lvn))
+    return True, "\n".join(lines)
+
+
+async def cmd_examrank(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examrank 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = exam_rank(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def acc_drop(uid, days=7):
+    """دقة أسئلة لمستها آخر أسبوع مقابل الأقدم، لكل مستوى."""
+    uid = int(uid)
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 7
+    since = (today() - dt.timedelta(days=span)).isoformat()
+    rows = _all("SELECT level, correct, answered_at FROM quiz_answers WHERE user_id=?", (uid,))
+    recent, old = {}, {}
+    for r in rows:
+        try:
+            lv = int(r["level"])
+        except (TypeError, ValueError):
+            continue
+        c = 1 if int(r["correct"] or 0) else 0
+        at = str(r["answered_at"] or "")[:10]
+        bucket = recent if at >= since else old
+        cell = bucket.setdefault(lv, [0, 0])
+        cell[0] += 1
+        cell[1] += c
+    out = []
+    for lv in sorted(set(list(recent) + list(old))):
+        rn, rc = recent.get(lv, [0, 0])
+        on, oc = old.get(lv, [0, 0])
+        rp = (100.0 * rc / rn) if rn else None
+        op = (100.0 * oc / on) if on else None
+        delta = (rp - op) if (rp is not None and op is not None) else None
+        out.append({"lv": lv, "rn": rn, "rp": rp, "on": on, "op": op, "delta": delta})
+    out.sort(key=lambda r: (r["delta"] if r["delta"] is not None else 999))
+    return out
+
+
+def acc_drop_text(uid, days=7):
+    rows = acc_drop(uid, days)
+    lines = ["\U0001F4C9 <b>دقة تمرينك: آخر %d يوم مقابل الأقدم</b>" % int(days), ""]
+    live = [r for r in rows if r["delta"] is not None]
+    if not live:
+        lines.append("محتاج تمرين في آخر %d يوم وتمرين أقدم عشان أقارن." % int(days))
+        lines.append("")
+        lines.append("ابدأ: <code>/quizleft</code>")
+        return "\n".join(lines)
+    for r in live:
+        arrow = "⬇️" if r["delta"] <= -5 else ("⬆️" if r["delta"] >= 5 else "➖")
+        lines.append("%s <b>مستوى %d</b>: %d%% دلوقتي (من %d سؤال) · كان %d%% · %s%d"
+                     % (arrow, r["lv"], int(round(r["rp"])), r["rn"],
+                        int(round(r["op"])), "" if r["delta"] >= 0 else "-",
+                        int(round(abs(r["delta"])))))
+    worst = live[0]
+    if worst["delta"] <= -10:
+        lines.append("")
+        lines.append("أكبر نزول في مستوى %d · راجع أخطاءه: <code>/mistakesheet %d</code>"
+                     % (worst["lv"], worst["lv"]))
+    else:
+        lines.append("")
+        lines.append("مفيش نزول كبير، كمّل بنفس الوتيرة \u2705")
+    return "\n".join(lines)
+
+
+async def cmd_accdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        acc_drop_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17287,6 +17425,8 @@ def help_lines() -> str:
         "/examwarm تسخين قبل الامتحان (/examwarm 3)\n"
         "/examcheck تشيك ليست قبل الامتحان (/examcheck 3)\n"
         "/examretake خطة إعادة امتحان مستوى (/examretake 3)\n"
+        "/examrank ترتيبك في امتحان مستوى (/examrank 3)\n"
+        "/accdrop دقة تمرينك آخر أسبوع مقابل الأقدم (/accdrop)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
