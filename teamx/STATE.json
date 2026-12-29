@@ -1,8 +1,8 @@
 {
  "team": "X Engineering OS",
- "cycle": 5,
+ "cycle": 6,
  "cycle_hours": 8,
- "updated_at": "2026-12-29T09:06:00+02:00",
+ "updated_at": "2026-12-29T13:33:00+02:00",
  "current_app": "ta3alam",
  "apps": {
   "ta3alam": {
@@ -48,23 +48,29 @@
   "library": {
    "display": "مكتبة Goo",
    "source": "مستخرج من APK 1.1.24 (assets/www) + apktool — الأصل في /workspace/work/library",
-   "current_version": "1.1.25",
-   "previous_version": "1.1.24",
+   "current_version": "1.1.26",
+   "previous_version": "1.1.25",
    "signing": {
     "key": "GOO apps signing keystore 2027 (goo-2027.jks, alias goo)",
     "cert_sha256": "3e647cc9868982671f691ccc6ba643cc28c4575e7006a20a256a0c1e7d023deb",
     "verified_on": "1.1.25 — مطابق لـ1.1.24"
    },
    "release_artifact": {
-    "size": 612422,
-    "sha256": "40f9049e41e44dd0facc843706977905582a9d885a070e99287dc19768081cbe",
-    "url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/goo-library-v1.1.25/GOO-Library-1.1.25.apk",
-    "verified_via": "تنزيل حقيقي + apksigner verify --print-certs + فحص الكود جوه الـAPK"
+    "size": 616518,
+    "sha256": "438190a57b306df4f75975682b6eafa89a68121bf25b5fb3d63f926d2ef09a16",
+    "url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/goo-library-v1.1.26/GOO-Library-1.1.26.apk",
+    "verified_via": "تنزيل حقيقي + apksigner + فحص وجود كلاس الحماية في dex"
    },
    "update_feed": "https://raw.githubusercontent.com/eslamahmedyosef12-cyber/Gooo/main/feeds/library/version.json",
    "notes": "الإصدار ده مش marked latest عشان ما يكسرش فيد تعلّم (releases/latest)",
-   "status": "منشور ومتحقق",
-   "updated_at": "2026-12-29T09:06:00+02:00"
+   "status": "منشور ومتحقق — 1.1.26",
+   "updated_at": "2026-12-29T13:33:00+02:00",
+   "update_guard": {
+    "what": "UpdateGuard.checkLocal: مقارنة شهادة توقيع ملف التحديث بشهادة التطبيق المثبّت + رفض versionCode <= المثبّت",
+    "where": "com.goo.library.UpdateGuard (Java -> d8 -> baksmali) + نداء في Bridge$15.run قبل فتح المثبّت",
+    "limits": "مش بيتحقق من sha256 اللي في الفيد؛ الاعتماد على تثبيت الشهادة. fail-open لو الفحص نفسه رمى استثناء غير متوقع",
+    "tested": "6 حالات على JVM (بصمة صح/كبيرة/غايبة، رجوع، نفس النسخة، بصمة غلط+مسح الملف) — مش متجرب على جهاز"
+   }
   }
  },
  "apps_without_source": [
@@ -110,6 +116,15 @@
    "tests": "فحص بناء/توقيع/كود الـAPK — محتاج تجربة على الجهاز",
    "release": "goo-library-v1.1.25",
    "report": "teamx/cycles/cycle-005.md"
+  },
+  {
+   "cycle": 6,
+   "app": "library",
+   "at": "2026-12-29T13:33:00+02:00",
+   "feature": "حماية التحديث (شهادة التوقيع + منع الرجوع) فوق 1.1.25",
+   "tests": "JVM 6 حالات + بناء/توقيع/فحص dex",
+   "release": "goo-library-v1.1.26",
+   "report": "teamx/cycles/cycle-006.md"
   }
  ]
 }
