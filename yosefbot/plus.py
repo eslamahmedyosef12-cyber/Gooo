@@ -6194,6 +6194,8 @@ HELP_GROUPS = [
         ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
         ("/teacherfollow", "أسئلتك وكلام المدرس قبل الحصة الجاية"),
         ("/sleepgrades", "نومك قبل يوم الدرجات بيأثر ولا لأ"),
+        ("/targetpace", "هدفك محتاج كام نقطة في الأسبوع"),
+        ("/srsplan", "بطاقاتك المستحقة قبل كل امتحان"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -13640,6 +13642,165 @@ def sleep_grades_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ وتيرة الهدف
+def target_pace(st=None):
+    """لكل مادة ليها هدف وامتحان: كام نقطة محتاج تزوّد في الأسبوع."""
+    st = load() if st is None else st
+    exams = {}
+    for r in exam_rows(st):
+        sid = str(r.get("k") or r.get("sid") or "")
+        if sid:
+            exams[sid] = r
+    out = []
+    for sid, pct in (st.get("targets") or {}).items():
+        sec = section(sid)
+        if not sec:
+            continue
+        try:
+            target = float(pct)
+        except (TypeError, ValueError):
+            continue
+        g = grade_stats(sid, st)
+        have = g.get("pct")
+        if have is None:
+            res = target_needed(sid, st) or {}
+            have = res.get("have")
+        e = exams.get(sid)
+        days = None
+        if e is not None:
+            try:
+                days = int(e.get("days"))
+            except (TypeError, ValueError):
+                days = None
+        gap = (target - float(have)) if have is not None else None
+        per_week = None
+        if gap is not None and days is not None and days > 0:
+            per_week = gap * 7.0 / days
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "target": target, "have": have, "gap": gap, "days": days,
+                    "per_week": per_week, "n": int(g.get("n") or 0)})
+    out.sort(key=lambda r: -(r["per_week"] if r["per_week"] is not None else -999))
+    return out
+
+
+def target_pace_text(st=None):
+    st = load() if st is None else st
+    rows = target_pace(st)
+    lines = ["\U0001F4C8 <b>وتيرة هدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف درجات متظبطة.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["have"] is None or (r["n"] == 0 and not r["have"]):
+            lines.append("• <b>%s</b> · هدفك %d%% · محتاج درجات الأول"
+                         % (_esc(r["name"]), int(r["target"])))
+            continue
+        have = int(round(r["have"]))
+        if r["gap"] is not None and r["gap"] <= 0:
+            lines.append("✅ <b>%s</b> · متوسطك %d فوق هدفك %d"
+                         % (_esc(r["name"]), have, int(r["target"])))
+            continue
+        if r["days"] is None:
+            lines.append("• <b>%s</b> · متوسطك %d وهدفك %d · مفيش موعد امتحان"
+                         % (_esc(r["name"]), have, int(r["target"])))
+            continue
+        if r["days"] <= 0:
+            lines.append("🔥 <b>%s</b> · الامتحان النهارده · متوسطك %d وهدفك %d"
+                         % (_esc(r["name"]), have, int(r["target"])))
+            continue
+        per = r["per_week"]
+        lines.append("• <b>%s</b> · متوسطك %d وهدفك %d · فاضل %d يوم"
+                     % (_esc(r["name"]), have, int(r["target"]), r["days"]))
+        if per is not None:
+            if per >= 12:
+                tag = "🔴 وتيرة عالية"
+            elif per >= 5:
+                tag = "🟡 محتاجة شد"
+            else:
+                tag = "🟢 في المتناول"
+            lines.append("  محتاج <b>+%0.1f</b> نقطة كل أسبوع · %s" % (per, tag))
+    lines.append("")
+    lines.append("الدرجة المطلوبة في الامتحان الجاي: <code>/needscore</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بطاقات قبل الامتحان
+def srs_plan(st=None):
+    """لكل امتحان جاي: كام بطاقة مستحقة قبل الامتحان وكام في اليوم."""
+    st = load() if st is None else st
+    td = now_local().date()
+    srs = st.get("notes_srs") or {}
+    cards = [k for k, v in (st.get("notes") or {}).items()
+             if isinstance(v, str) and v.strip()]
+    out = []
+    for r in exam_rows(st):
+        sid = str(r.get("k") or r.get("sid") or "")
+        if not sid or not section(sid):
+            continue
+        try:
+            days = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if days < 0:
+            continue
+        try:
+            dd = dt.date.fromisoformat(str(r.get("date") or "")[:10])
+        except (TypeError, ValueError):
+            continue
+        mine = [k for k in cards if k.startswith(sid + "::")]
+        due_before = 0
+        overdue = 0
+        for k in mine:
+            due = str((srs.get(k) or {}).get("due") or "")[:10]
+            if not due:
+                continue
+            try:
+                ddue = dt.date.fromisoformat(due)
+            except (TypeError, ValueError):
+                continue
+            if ddue <= dd:
+                due_before += 1
+            if ddue <= td:
+                overdue += 1
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "days": days, "date": dd.isoformat(), "cards": len(mine),
+                    "due_before": due_before, "overdue": overdue,
+                    "per_day": due_before / float(max(days, 1))})
+    out.sort(key=lambda r: r["days"])
+    return out[:4]
+
+
+def srs_plan_text(st=None):
+    st = load() if st is None else st
+    rows = srs_plan(st)
+    lines = ["\U0001F5C2 <b>بطاقاتك قبل الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "بعد %d يوم" % r["days"])
+        lines.append("<b>%s</b> · %s" % (_esc(r["name"]), when))
+        if not r["cards"]:
+            lines.append("  مفيش بطاقات للمادة دي · اكتب: <code>/note fiqh ملاحظة</code>")
+            continue
+        lines.append("  بطاقاتك: %d · مستحقة قبل الامتحان: <b>%d</b>"
+                     % (r["cards"], r["due_before"]))
+        if r["overdue"]:
+            lines.append("  ⏰ متأخرة عن موعدها: <b>%d</b>، افتح <code>/flash</code>" % r["overdue"])
+        if r["due_before"]:
+            lines.append("  محتاج <b>%0.1f</b> بطاقة كل يوم" % r["per_day"])
+        else:
+            lines.append("  ✅ مفيش مستحق، كله متظبط")
+    lines.append("")
+    lines.append("كل البطاقات المستحقة: <code>/reviewweek</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13669,6 +13830,12 @@ def handle_command(text, sections=None):
     if cmd in ("/sleepgrades", "/نوم_ودرجات"):
         return (sleep_grades_text(st), {"inline_keyboard": [[
             {"text": "\U0001F9EE درجاتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetpace", "/وتيرة_هدفي"):
+        return (target_pace_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
+    if cmd in ("/srsplan", "/بطاقات_الامتحان"):
+        return (srs_plan_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 بطاقات", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

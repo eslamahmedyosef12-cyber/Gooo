@@ -15095,6 +15095,8 @@ def command_handlers():
         CommandHandler("examdone", cmd_examdone),
         CommandHandler("examwarm", cmd_examwarm),
         CommandHandler("examcheck", cmd_examcheck),
+        CommandHandler("examretake", cmd_examretake),
+        CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -17106,6 +17108,106 @@ async def cmd_examcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
+def exam_retake(uid, lv=None):
+    """خطة إعادة امتحان مستوى جبت فيه أقل من ٦٠٪."""
+    uid = int(uid)
+    rows = real_exams(uid)
+    if not rows:
+        return False, ("مسجلتش درجة امتحان حقيقي لسه.\n"
+                       "سجّلها: <code>/realexam 2 17/20</code>")
+    picks = []
+    for r in rows:
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        pct = 100.0 * score / total
+        if pct < 60.0:
+            picks.append({"lv": int(r["level"]), "pct": pct,
+                          "score": score, "total": total})
+    if lv is not None:
+        try:
+            want = int(str(lv).strip())
+        except (TypeError, ValueError):
+            return False, "اكتب: <code>/examretake 3</code>"
+        picks = [p for p in picks if p["lv"] == want]
+        if not picks:
+            return False, "مفيش نتيجة أقل من ٦٠٪ مسجلة للمستوى %d." % want
+    if not picks:
+        return True, ("✅ مفيش مستوى محتاج إعادة، كل نتايجك ٦٠٪ أو أكتر.\n"
+                      "لو عايز تتمرن: <code>/mocklevel 1</code>")
+    picks.sort(key=lambda r: r["pct"])
+    dates = {int(e["lv"]): e for e in level_exams(uid)}
+    lines = ["\U0001F501 <b>خطة إعادة الامتحان</b>", ""]
+    for p in picks[:3]:
+        lvn = p["lv"]
+        miss = mistakes_sheet(uid, lvn, limit=50) or []
+        acc = practice_accuracy(uid, lvn)
+        lines.append("<b>مستوى %d</b>: جبت %d%%" % (lvn, int(round(p["pct"]))))
+        if acc is not None:
+            lines.append("  🎯 دقة تمرينك: %d%%" % int(round(acc)))
+        lines.append("  ✏️ أخطاء مفتوحة: <b>%d</b>" % len(miss))
+        e = dates.get(lvn)
+        if e and int(e["days"]) >= 0:
+            lines.append("  📅 موعد الإعادة: %s (فاضل %d يوم)" % (str(e["date"])[:10], int(e["days"])))
+        else:
+            lines.append("  📅 مفيش موعد إعادة، حدده: <code>/examdate %d 2027-02-01</code>" % lvn)
+        lines.append("  ابدأ: <code>/examwarm %d</code> · <code>/examcheck %d</code>" % (lvn, lvn))
+        lines.append("")
+    lines.append("سجّل درجة الإعادة بـ <code>/realexam</code>.")
+    return True, "\n".join(lines)
+
+
+async def cmd_examretake(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = exam_retake(update.effective_user.id, args[0] if args else None)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def parent_report_file(uid):
+    """تقرير الأسبوع للأهل كملف نصي جاهز للإرسال."""
+    uid = int(uid)
+    try:
+        body = parent_report_text(uid)
+    except Exception:  # noqa: BLE001
+        body = ""
+    body = str(body or "").strip()
+    if not body:
+        return None, "معرفتش أجهّز التقرير، جرّب تاني."
+    head = "تقرير الأسبوع، %s" % str(today())
+    text = head + "\n" + "=" * 26 + "\n\n" + body + "\n"
+    name = "parent_week.txt"
+    path = CERT_DIR / ("parent_week_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), name
+
+
+async def cmd_parentfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = parent_report_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="👨‍👩‍👦 تقرير الأسبوع جاهز، ابعته لأهلك.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17184,6 +17286,8 @@ def help_lines() -> str:
         "/examdone خلّصت امتحان مستوى (/examdone 3)\n"
         "/examwarm تسخين قبل الامتحان (/examwarm 3)\n"
         "/examcheck تشيك ليست قبل الامتحان (/examcheck 3)\n"
+        "/examretake خطة إعادة امتحان مستوى (/examretake 3)\n"
+        "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
