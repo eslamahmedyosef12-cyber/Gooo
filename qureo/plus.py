@@ -15082,6 +15082,7 @@ def command_handlers():
         CommandHandler("confbest", cmd_confbest),
         CommandHandler("ownererrors", cmd_ownererrors),
         CommandHandler("ops", cmd_ops),
+        CommandHandler("examkit", cmd_examkit),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16562,6 +16563,115 @@ async def cmd_ops(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(ops_text(), reply_markup=owner_kb())
 
 
+KIT_PREFIX = "examkit:%d"
+KIT_DEFAULT = ["كارنيه/بطاقة الامتحان", "أقلام + أستيك", "آلة حاسبة (لو مسموحة)",
+               "مياه", "ساعة", "مراجعة سريعة قبل الدخول"]
+
+
+def kit_items(uid):
+    """عناصر شنطة الامتحان: [{"t": نص, "done": bool}]."""
+    uid = int(uid)
+    try:
+        raw = meta_get(KIT_PREFIX % uid, "")
+        data = json.loads(raw) if raw else []
+    except (TypeError, ValueError):
+        data = []
+    if not isinstance(data, list) or not data:
+        return [{"t": t, "done": False} for t in KIT_DEFAULT]
+    out = []
+    for it in data:
+        if isinstance(it, dict) and str(it.get("t") or "").strip():
+            out.append({"t": str(it["t"])[:80], "done": bool(it.get("done"))})
+    return out
+
+
+def kit_save(uid, items):
+    meta_set(KIT_PREFIX % int(uid), json.dumps(items[-30:], ensure_ascii=False))
+
+
+def kit_text(uid):
+    uid = int(uid)
+    items = kit_items(uid)
+    done = len([it for it in items if it["done"]])
+    lines = ["\U0001F392 <b>شنطة الامتحان</b>", ""]
+    exams = [e for e in level_exams(uid) if int(e.get("days") or 0) >= 0]
+    if exams:
+        e = exams[0]
+        when = ("النهارده" if e["days"] == 0
+                else ("بكرة" if e["days"] == 1 else "بعد %d يوم" % e["days"]))
+        lines.append("امتحان مستوى %d — %s (%s)" % (e["lv"], when, e["date"]))
+    else:
+        lines.append("مفيش امتحان متسجل — <code>/examdate 3 2027-01-10</code>")
+    lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
+    bar_filled = int(round(10.0 * done / len(items))) if items else 0
+    lines.append("\u2588" * bar_filled + "\u2591" * (10 - bar_filled))
+    lines.append("")
+    for i, it in enumerate(items, 1):
+        mark = "\u2705" if it["done"] else "\u2b1c"
+        lines.append("%s %d. %s" % (mark, i, esc(it["t"])))
+    lines.append("")
+    if done == len(items):
+        lines.append("كله جاهز \U0001F44F — نام بدري واصحى بدري.")
+    else:
+        lines.append("علّم اللي جهزته: <code>/examkit done 1</code>")
+    lines.append("زود حاجة: <code>/examkit add كوباية شاي</code> · صفّر: <code>/examkit reset</code>")
+    return "\n".join(lines)
+
+
+def kit_add(uid, text):
+    body = " ".join(str(text or "").split())[:80]
+    if len(body) < 2:
+        return False, "اكتب الحاجة: <code>/examkit add كوباية شاي</code>"
+    items = kit_items(uid)
+    if any(it["t"] == body for it in items):
+        return False, "الحاجة دي موجودة في الشنطة خلاص."
+    items.append({"t": body, "done": False})
+    kit_save(uid, items)
+    return True, "\u2705 اتضافت: %s" % esc(body)
+
+
+def kit_done(uid, number):
+    items = kit_items(uid)
+    try:
+        idx = int(str(number).strip()) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم العنصر: <code>/examkit done 2</code>"
+    if idx < 0 or idx >= len(items):
+        return False, "مفيش عنصر بالرقم ده (عندك %d)." % len(items)
+    items[idx]["done"] = not items[idx]["done"]
+    kit_save(uid, items)
+    state = "اتعلّم ✅" if items[idx]["done"] else "اتشال ⬜"
+    return True, "%s — %s" % (state, esc(items[idx]["t"]))
+
+
+def kit_reset(uid):
+    kit_save(uid, [{"t": t, "done": False} for t in KIT_DEFAULT])
+    return "\u267b\ufe0f رجّعت شنطة الامتحان للعناصر الافتراضية."
+
+
+async def cmd_examkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = list(getattr(context, "args", None) or [])
+    sub = (args[0].strip().lower() if args else "")
+    if sub in ("add", "ضيف"):
+        ok, msg = kit_add(uid, " ".join(args[1:]))
+        await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    if sub in ("done", "تم"):
+        ok, msg = kit_done(uid, args[1] if len(args) > 1 else "")
+        await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    if sub in ("reset", "صفّر"):
+        await update.message.reply_text(kit_reset(uid) + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(kit_text(uid), reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16632,6 +16742,7 @@ def help_lines() -> str:
         "/confbest دروس ثقتك اتحسنت\n"
         "/ownererrors (للمشرف) آخر أخطاء السيرفر\n"
         "/ops (للمشرف) حالة التشغيل والبصمة واللوج\n"
+        "/examkit شنطة الامتحان (add / done / reset)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

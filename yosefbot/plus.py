@@ -22,6 +22,7 @@ STATE_PATH = os.path.join(DATA_DIR, "yosef_plus.json")
 SECTIONS = []
 
 DEFAULT = {
+    "exam_kit": [],       # [{"t": نص, "done": bool}] شنطة الامتحان
     "conf_notes": {},     # sid -> {"t": سبب ضعف الثقة, "d": تاريخ}
     "conf_goal": 2,      # هدف أسبوعي: كام مادة تحسّن ثقتها
     "conf_hist": [],     # تاريخ تقييمات الثقة [{"d","k","s"}]
@@ -6250,6 +6251,7 @@ HELP_GROUPS = [
         ("/confweek", "حصيلة ثقتك آخر ٧ أيام"),
         ("/errors", "آخر أخطاء البوت من اللوج"),
         ("/ops", "حالة التشغيل والبصمة واللوج"),
+        ("/examkit", "شنطة الامتحان (add / done / reset)"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13210,6 +13212,91 @@ def ops_text(st=None):
     return "\n".join(lines)
 
 
+KIT_DEFAULT = ["كارنيه/بطاقة الامتحان", "أقلام + أستيك", "آلة حاسبة (لو مسموحة)",
+               "مياه", "ساعة", "مراجعة سريعة قبل الدخول"]
+
+
+def kit_items(st=None):
+    """عناصر شنطة الامتحان (بترجع الافتراضي لو لسه مفيش)."""
+    st = st or load()
+    data = st.get("exam_kit") or []
+    out = []
+    for it in data:
+        if isinstance(it, dict) and str(it.get("t") or "").strip():
+            out.append({"t": str(it["t"])[:80], "done": bool(it.get("done"))})
+    if not out:
+        return [{"t": t, "done": False} for t in KIT_DEFAULT]
+    return out
+
+
+def kit_save(items, st=None):
+    st = st or load()
+    st["exam_kit"] = items[-30:]
+    save(st)
+
+
+def kit_text(st=None):
+    st = st or load()
+    items = kit_items(st)
+    done = len([it for it in items if it["done"]])
+    lines = ["\U0001F392 <b>شنطة الامتحان</b>", ""]
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    if exams:
+        e = exams[0]
+        lines.append("أقرب امتحان: <b>%s</b> — %s" % (_esc(str(e.get("n") or "")),
+                                                     _days_text(int(e.get("days") or 0))))
+    else:
+        lines.append("مفيش امتحان متسجل — <code>/exam fiqh 2027-01-10</code>")
+    lines.append("جاهز: <b>%d</b> من <b>%d</b>" % (done, len(items)))
+    filled = int(round(10.0 * done / len(items))) if items else 0
+    lines.append("\u2588" * filled + "\u2591" * (10 - filled))
+    lines.append("")
+    for i, it in enumerate(items, 1):
+        mark = "\u2705" if it["done"] else "\u2b1c"
+        lines.append("%s %d. %s" % (mark, i, _esc(it["t"])))
+    lines.append("")
+    if done == len(items):
+        lines.append("كله جاهز \U0001F44F — نام بدري واصحى بدري.")
+    else:
+        lines.append("علّم اللي جهزته: <code>/examkit done 1</code>")
+    lines.append("زود حاجة: <code>/examkit add كوباية شاي</code> · صفّر: <code>/examkit reset</code>")
+    return "\n".join(lines)
+
+
+def kit_add(text, st=None):
+    st = st or load()
+    body = " ".join(str(text or "").split())[:80]
+    if len(body) < 2:
+        return False, "اكتب الحاجة: <code>/examkit add كوباية شاي</code>"
+    items = kit_items(st)
+    if any(it["t"] == body for it in items):
+        return False, "الحاجة دي موجودة في الشنطة خلاص."
+    items.append({"t": body, "done": False})
+    kit_save(items, st)
+    return True, "\u2705 اتضافت: %s" % _esc(body)
+
+
+def kit_done(number, st=None):
+    st = st or load()
+    items = kit_items(st)
+    try:
+        idx = int(str(number).strip()) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم العنصر: <code>/examkit done 2</code>"
+    if idx < 0 or idx >= len(items):
+        return False, "مفيش عنصر بالرقم ده (عندك %d)." % len(items)
+    items[idx]["done"] = not items[idx]["done"]
+    kit_save(items, st)
+    state = "اتعلّم ✅" if items[idx]["done"] else "اتشال ⬜"
+    return True, "%s — %s" % (state, _esc(items[idx]["t"]))
+
+
+def kit_reset(st=None):
+    st = st or load()
+    kit_save([{"t": t, "done": False} for t in KIT_DEFAULT], st)
+    return "\u267b\ufe0f رجّعت شنطة الامتحان للعناصر الافتراضية."
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13271,6 +13358,18 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examkit", "/شنطة_الامتحان"):
+        kb = {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}
+        sub = (args[0].strip().lower() if args else "")
+        if sub in ("add", "ضيف"):
+            ok, msg = kit_add(" ".join(args[1:]), st)
+            return (msg if not ok else msg + "\n\n" + kit_text(load()), kb, None)
+        if sub in ("done", "تم"):
+            ok, msg = kit_done(args[1] if len(args) > 1 else "", st)
+            return (msg if not ok else msg + "\n\n" + kit_text(load()), kb, None)
+        if sub in ("reset", "صفّر"):
+            return (kit_reset(st) + "\n\n" + kit_text(load()), kb, None)
+        return (kit_text(st), kb, None)
     if cmd in ("/ops", "/حالة_التشغيل"):
         return (ops_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
