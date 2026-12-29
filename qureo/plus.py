@@ -15116,6 +15116,8 @@ def command_handlers():
         CommandHandler("examweekfile", cmd_examweekfile),
         CommandHandler("examsheet", cmd_examsheet),
         CommandHandler("examnote", cmd_examnote),
+        CommandHandler("examhelp", cmd_examhelp),
+        CommandHandler("parentask", cmd_parentask),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18566,6 +18568,103 @@ async def cmd_examsheet(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def exam_help_text():
+    lines = ["\U0001F9ED <b>مسار الامتحان خطوة بخطوة</b>", ""]
+    lines.append("<b>قبل بأسبوع:</b>")
+    lines.append("• <code>/examdate 3 2027-02-01</code> حدد الموعد")
+    lines.append("• <code>/examwarm 3</code> أهم أخطاء المستوى")
+    lines.append("• <code>/mockplan 3</code> جدول محاكاة")
+    lines.append("• <code>/examplan</code> خطة المذاكرة")
+    lines.append("")
+    lines.append("<b>قبل بيوم:</b>")
+    lines.append("• <code>/examcheck 3</code> تشيك ليست")
+    lines.append("• <code>/examsheet 3</code> ورقة المراجعة الأخيرة")
+    lines.append("• <code>/examkit</code> الشنطة")
+    lines.append("")
+    lines.append("<b>يوم الامتحان:</b>")
+    lines.append("• <code>/examday 3</code> ورقة اليوم")
+    lines.append("• <code>/examquick</code> ٢٠ دقيقة مفيدة")
+    lines.append("• <code>/examcheckin</code> سجل مذاكرتك")
+    lines.append("")
+    lines.append("<b>بعد الامتحان:</b>")
+    lines.append("• <code>/examdone 3</code> شيل الموعد")
+    lines.append("• <code>/realexam 3 17/20</code> سجل النتيجة")
+    lines.append("• <code>/examfeel 3 صعب</code> إحساسك")
+    lines.append("• <code>/examretake</code> لو محتاج إعادة")
+    lines.append("")
+    lines.append("<b>للمتابعة:</b> <code>/examreport</code> · <code>/examweek</code> · <code>/examlog</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examhelp(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_help_text(), reply_markup=_home_kb())
+
+
+def parent_ask(uid):
+    """٣ أسئلة يقدر الأهل يسألوها، بإجاباتها من بيانات الطالب."""
+    uid = int(uid)
+    out = []
+    nxt = None
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d >= 0 and (nxt is None or d < nxt["days"]):
+            nxt = {"lv": int(e["lv"]), "days": d, "date": str(e["date"])[:10]}
+    if nxt:
+        out.append({"q": "امتى امتحانك الجاي؟",
+                    "a": "مستوى %d بعد %d يوم (%s)" % (nxt["lv"], nxt["days"], nxt["date"])})
+    else:
+        out.append({"q": "امتى امتحانك الجاي؟",
+                    "a": "مفيش موعد متسجل لسه"})
+    if nxt:
+        miss = mistakes_sheet(uid, nxt["lv"], limit=200) or []
+        out.append({"q": "فاضل كام غلطة تراجعها؟",
+                    "a": "%d غلطة في مستوى %d" % (len(miss), nxt["lv"])})
+    else:
+        acc = practice_accuracy(uid)
+        if acc is None:
+            out.append({"q": "بتتمرن على إيه دلوقتي؟", "a": "لسه ما بدأش تمرين"})
+        else:
+            out.append({"q": "بتتمرن على إيه دلوقتي؟",
+                        "a": "دقة تمرينه %d%%" % int(round(acc))})
+    raw = meta_get("%s:%d" % (CHECKIN_KEY, uid), "")
+    days = []
+    try:
+        data = json.loads(raw) if raw else {}
+        if isinstance(data, dict):
+            days = [str(x)[:10] for x in (data.get("days") or [])]
+    except (TypeError, ValueError):
+        days = []
+    have = set(days)
+    streak = 0
+    d = today()
+    while d.isoformat() in have:
+        streak += 1
+        d = d - dt.timedelta(days=1)
+    out.append({"q": "ذاكرت كام يوم ورا بعض؟",
+                "a": ("%d يوم" % streak) if streak else "لسه ما سجّلش مذاكرة"})
+    return out
+
+
+def parent_ask_text(uid):
+    rows = parent_ask(uid)
+    lines = ["\U0001F468‍\U0001F469‍\U0001F466 <b>٣ أسئلة تسألها لابنك</b>", ""]
+    for r in rows:
+        lines.append("❓ <b>%s</b>" % esc(r["q"]))
+        lines.append("   الإجابة من بياناته: %s" % esc(r["a"]))
+        lines.append("")
+    lines.append("ده مش امتحان، ده بس تطمن.")
+    return "\n".join(lines).strip()
+
+
+async def cmd_parentask(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_ask_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18665,6 +18764,8 @@ def help_lines() -> str:
         "/examweekfile امتحانات الأسبوع كملف (/examweekfile)\n"
         "/examsheet ورقة مراجعة أخيرة لمستوى (/examsheet 3)\n"
         "/examnote ملاحظة على امتحان مستوى (/examnote 3 نص)\n"
+        "/examhelp مسار الامتحان خطوة بخطوة (/examhelp)\n"
+        "/parentask ٣ أسئلة لأهلك بإجاباتها (/parentask)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

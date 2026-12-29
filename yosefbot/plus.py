@@ -6217,6 +6217,8 @@ HELP_GROUPS = [
         ("/examfeel", "إحساسك بعد الامتحان مقابل نتيجتك"),
         ("/doubtclean", "نضّف الأسئلة القديمة اللي ما اتسألتش"),
         ("/targetkeep", "كام أسبوع ورا بعض فوق هدفك"),
+        ("/examhelp", "مسار الامتحان خطوة بخطوة"),
+        ("/doubtweek", "أسئلتك أسبوع بأسبوع"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15120,6 +15122,85 @@ def target_keep_text(st=None, weeks=8):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ مسار الامتحان
+def exam_help_text():
+    lines = ["\U0001F9ED <b>مسار الامتحان خطوة بخطوة</b>", ""]
+    lines.append("<b>قبل بأسبوع:</b>")
+    lines.append("• <code>/exam fiqh 2027-02-01</code> حدد الموعد")
+    lines.append("• <code>/examready</code> جاهزيتك لكل مادة")
+    lines.append("• <code>/planburndown</code> خطتك كفاية؟")
+    lines.append("• <code>/srsplan</code> بطاقاتك قبل الامتحان")
+    lines.append("• <code>/examagenda fiqh</code> ٣ خطوات للمادة")
+    lines.append("")
+    lines.append("<b>قبل بيوم:</b>")
+    lines.append("• <code>/kitcheck</code> الشنطة")
+    lines.append("• <code>/exampack fiqh</code> ملف تحضير المادة")
+    lines.append("• <code>/examkitday</code> تذكير ليلة الشنطة")
+    lines.append("")
+    lines.append("<b>يوم الامتحان:</b>")
+    lines.append("• <code>/exammorning</code> الميعاد والشنطة وآخر مراجعة")
+    lines.append("")
+    lines.append("<b>بعد الامتحان:</b>")
+    lines.append("• <code>/examresult fiqh 17/20</code> سجل النتيجة")
+    lines.append("• <code>/examfeel fiqh صعب</code> إحساسك")
+    lines.append("• <code>/examafter fiqh</code> رحّل اللي فاضل")
+    lines.append("")
+    lines.append("<b>للمتابعة:</b> <code>/examstress</code> · <code>/exampredict</code> · <code>/exams</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسئلتك أسبوع بأسبوع
+def doubt_week(st=None, weeks=6):
+    """عدد الأسئلة اللي سألتها كل أسبوع."""
+    st = load() if st is None else st
+    try:
+        span = max(1, int(weeks))
+    except (TypeError, ValueError):
+        span = 6
+    td = now_local().date()
+    buckets = {}
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        try:
+            dd = dt.date.fromisoformat(d)
+        except (TypeError, ValueError):
+            continue
+        if (td - dd).days > span * 7:
+            continue
+        wk = dd.isocalendar()[:2]
+        buckets[wk] = buckets.get(wk, 0) + 1
+    out = []
+    for wk in sorted(buckets.keys(), reverse=True):
+        out.append({"week": "%d-W%02d" % (wk[0], wk[1]), "n": buckets[wk]})
+    return out
+
+
+def doubt_week_text(st=None, weeks=6):
+    st = load() if st is None else st
+    rows = doubt_week(st, weeks)
+    open_n = len([r for r in (st.get("doubts") or [])
+                  if isinstance(r, dict) and not r.get("done")])
+    lines = ["\U0001F4C8 <b>أسئلتك أسبوع بأسبوع</b>", ""]
+    if not rows:
+        lines.append("مسجلتش أسئلة الفترة دي.")
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh السؤال</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bar = "█" * min(10, int(r["n"]))
+        lines.append("• %s: <b>%d</b> %s" % (r["week"], r["n"], bar))
+    lines.append("")
+    lines.append("مفتوح دلوقتي: <b>%d</b> · <code>/doubts</code>" % open_n)
+    if len(rows) >= 2:
+        if rows[0]["n"] > rows[1]["n"]:
+            lines.append("أسئلتك زادت الأسبوع ده، ده مؤشر إنك بتذاكر أعمق \U0001F44D")
+        elif rows[0]["n"] < rows[1]["n"]:
+            lines.append("أسئلتك قلت الأسبوع ده، خد بالك متسيبش حاجة مش فاهمها.")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15228,6 +15309,12 @@ def handle_command(text, sections=None):
     if cmd in ("/targetkeep", "/ثبات_الهدف"):
         return (target_keep_text(st), {"inline_keyboard": [[
             {"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
+    if cmd in ("/examhelp", "/مسار_الامتحان"):
+        return (exam_help_text(), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/doubtweek", "/أسئلتي_أسبوع"):
+        return (doubt_week_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD أسئلتي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
