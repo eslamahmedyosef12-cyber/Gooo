@@ -15104,6 +15104,8 @@ def command_handlers():
         CommandHandler("examweek", cmd_examweek),
         CommandHandler("examassign", cmd_examassign),
         CommandHandler("whatsnew", cmd_whatsnew),
+        CommandHandler("examparent", cmd_examparent),
+        CommandHandler("examkitfile", cmd_examkitfile),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -17749,6 +17751,119 @@ async def cmd_whatsnew(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(whats_new_text(limit), reply_markup=_home_kb())
 
 
+def exam_parent(uid, lv):
+    """رسالة قصيرة للأهل عن امتحان المستوى الجاي."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examparent 3</code> · رقم المستوى."
+    days = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            days = int(e["days"])
+            break
+    if days is None:
+        return False, ("مفيش موعد امتحان للمستوى %d. حدده: "
+                       "<code>/examdate %d 2027-02-01</code>" % (lvn, lvn))
+    if days < 0:
+        return False, ("موعد المستوى %d فات. حدد موعد جديد: "
+                       "<code>/examdate %d 2027-02-01</code>" % (lvn, lvn))
+    meta = exam_meta(uid, lvn) or {}
+    kit = kit_items(uid)
+    kit_left = [it.get("t") for it in kit if not it.get("done")]
+    miss = mistakes_sheet(uid, lvn, limit=50) or []
+    when = "النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days)
+    lines = ["👨‍👩‍👦 <b>رسالة للأهل</b>", ""]
+    lines.append("ابني/ابنتي عنده امتحان مستوى %d <b>%s</b>." % (lvn, when))
+    bits = []
+    if str(meta.get("time") or "").strip():
+        bits.append("الساعة %s" % str(meta["time"]).strip())
+    if str(meta.get("place") or "").strip():
+        bits.append("في %s" % str(meta["place"]).strip())
+    if bits:
+        lines.append("الميعاد: " + " · ".join(bits))
+    lines.append("")
+    lines.append("<b>اللي محتاجينه منكم:</b>")
+    lines.append("• هدوء في البيت يوم الامتحان.")
+    lines.append("• نوم بدري الليلة اللي قبله.")
+    if kit_left:
+        lines.append("• متأكدين إن الشنطة كاملة (ناقص: %s)."
+                     % "، ".join([str(x) for x in kit_left[:4]]))
+    else:
+        lines.append("• الشنطة كاملة ✅")
+    lines.append("")
+    if miss:
+        lines.append("فاضل عليه <b>%d</b> غلطة يراجعها، وده اللي بيشتغل عليه دلوقتي." % len(miss))
+    else:
+        lines.append("خلّص مراجعة أخطاء المستوى ✅")
+    lines.append("")
+    lines.append("لو حابين تطمنوا في أي وقت: <code>/parent</code>")
+    return True, "\n".join(lines)
+
+
+async def cmd_examparent(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examparent 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = exam_parent(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def exam_kit_file(uid):
+    """ملف نصي فيه موعد الامتحان وحالة الشنطة."""
+    uid = int(uid)
+    exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    if not exams:
+        return None, "مفيش امتحانات جاية مسجلة."
+    lines = ["شنطة الامتحان", "=" * 20, "اتولد: %s" % str(today()), ""]
+    for e in exams:
+        lvn = int(e["lv"])
+        meta = exam_meta(uid, lvn) or {}
+        when = ("النهارده" if int(e["days"]) == 0 else
+                ("بكرة" if int(e["days"]) == 1 else "بعد %d يوم" % int(e["days"])))
+        lines.append("مستوى %d: %s (%s)" % (lvn, str(e["date"])[:10], when))
+        if str(meta.get("time") or "").strip():
+            lines.append("  الوقت: %s" % str(meta["time"]).strip())
+        if str(meta.get("place") or "").strip():
+            lines.append("  المكان: %s" % str(meta["place"]).strip())
+        lines.append("")
+    kit = kit_items(uid)
+    done = len([it for it in kit if it.get("done")])
+    lines.append("الشنطة: %d من %d جاهز" % (done, len(kit)))
+    for it in kit:
+        lines.append("  [%s] %s" % ("x" if it.get("done") else " ", it.get("t")))
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("examkit_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "exam_kit.txt"
+
+
+async def cmd_examkitfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = exam_kit_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🎒 شنطة الامتحان جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("مش قادر أبعت الملف دلوقتي، جرّب تاني.",
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17836,6 +17951,8 @@ def help_lines() -> str:
         "/examweek امتحانات الأسبوع يوم بيوم (/examweek)\n"
         "/examassign الواجبات الناقصة قبل الامتحان (/examassign)\n"
         "/whatsnew آخر الميزات اللي اتضافت (/whatsnew)\n"
+        "/examparent رسالة للأهل قبل الامتحان (/examparent 3)\n"
+        "/examkitfile شنطة الامتحان كملف للطباعة (/examkitfile)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

@@ -6204,6 +6204,8 @@ HELP_GROUPS = [
         ("/examagenda", "٣ خطوات مرتبة لمادة قبل امتحانها"),
         ("/srsleech", "البطاقات اللي بتنساها كل مرة"),
         ("/whatsnew", "آخر الميزات اللي اتضافت"),
+        ("/examstress", "أسابيع الامتحانات مقابل العادي"),
+        ("/exampredict", "المتوقع في امتحانك من تاريخك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14313,6 +14315,188 @@ def srs_leech_text(st=None, min_reps=3):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ أسبوع الامتحان
+def exam_stress(st=None, days=60):
+    """مقارنة أسبوع الامتحان بغيره: نوم، طاقة، تشتت، وملفات."""
+    st = load() if st is None else st
+    td = now_local().date()
+    try:
+        span = max(7, int(days))
+    except (TypeError, ValueError):
+        span = 60
+    start = td - dt.timedelta(days=span)
+    exam_days = set()
+    for _sid, day in (st.get("exams") or {}).items():
+        try:
+            dd = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        for i in range(0, 7):
+            exam_days.add((dd - dt.timedelta(days=i)).isoformat())
+    sleep = st.get("sleep") or {}
+    mood = st.get("mood") or {}
+    mins = {}
+    for r in (st.get("distractions") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if not d:
+            continue
+        try:
+            mins[d] = mins.get(d, 0) + int(r.get("m") or 0)
+        except (TypeError, ValueError):
+            continue
+    done = {}
+    for _k, rec in (st.get("items") or {}).items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if d:
+            done[d] = done.get(d, 0) + 1
+
+    def avg(vals):
+        vals = [v for v in vals if v is not None]
+        return (sum(vals) / float(len(vals))) if vals else None
+
+    ex = {"sleep": [], "mood": [], "dist": [], "done": []}
+    ot = {"sleep": [], "mood": [], "dist": [], "done": []}
+    d = start
+    while d <= td:
+        iso = d.isoformat()
+        bucket = ex if iso in exam_days else ot
+        try:
+            sv = sleep.get(iso)
+            bucket["sleep"].append(float(sv) if sv is not None else None)
+        except (TypeError, ValueError):
+            pass
+        try:
+            mv = mood.get(iso)
+            bucket["mood"].append(int(mv) if mv is not None else None)
+        except (TypeError, ValueError):
+            pass
+        bucket["dist"].append(mins.get(iso, 0) if iso in mins else None)
+        bucket["done"].append(done.get(iso, 0) if iso in done else None)
+        d += dt.timedelta(days=1)
+    out = {"exam_days": len([x for x in exam_days if start.isoformat() <= x <= td.isoformat()])}
+    for k in ("sleep", "mood", "dist", "done"):
+        out["ex_" + k] = avg(ex[k])
+        out["ot_" + k] = avg(ot[k])
+    return out
+
+
+def exam_stress_text(st=None):
+    st = load() if st is None else st
+    d = exam_stress(st)
+    lines = ["\U0001F9E0 <b>أسابيع الامتحانات مقابل العادي</b>", ""]
+    if not d["exam_days"]:
+        lines.append("مفيش أيام امتحانات في آخر شهرين، فمش قادر أقارن.")
+        lines.append("")
+        lines.append("سجّل مواعيدك: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    lines.append("أيام الامتحانات: <b>%d</b>" % d["exam_days"])
+    lines.append("")
+    rows = [
+        ("النوم (ساعة)", d["ex_sleep"], d["ot_sleep"], "%0.1f"),
+        ("الطاقة (من ٥)", d["ex_mood"], d["ot_mood"], "%0.1f"),
+        ("تشتت (دقيقة/يوم)", d["ex_dist"], d["ot_dist"], "%d"),
+        ("ملفات (في اليوم)", d["ex_done"], d["ot_done"], "%0.1f"),
+    ]
+    for label, a, b, fmt in rows:
+        if a is None or b is None:
+            continue
+        lines.append("• %s: في الامتحانات <b>%s</b> · غير كده %s"
+                     % (label, fmt % a, fmt % b))
+    lines.append("")
+    notes = []
+    if d["ex_sleep"] is not None and d["ot_sleep"] is not None and d["ex_sleep"] < d["ot_sleep"] - 0.5:
+        notes.append("بتنام أقل في أسابيع الامتحانات.")
+    if d["ex_dist"] is not None and d["ot_dist"] is not None and d["ex_dist"] > d["ot_dist"] + 5:
+        notes.append("بتتشتت أكتر في أسابيع الامتحانات.")
+    if d["ex_done"] is not None and d["ot_done"] is not None and d["ex_done"] < d["ot_done"]:
+        notes.append("بتخلص ملفات أقل في أسابيع الامتحانات.")
+    if not notes:
+        notes.append("مفيش فرق كبير، روتينك ثابت في الامتحانات \u2705")
+    for n in notes:
+        lines.append("• " + n)
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ توقع الدرجة
+def exam_predict(st=None):
+    """توقع مدى درجتك في كل امتحان جاي من تاريخك."""
+    st = load() if st is None else st
+    out = []
+    for r in exam_rows(st):
+        sid = str(r.get("k") or r.get("sid") or "")
+        if not sid or not section(sid):
+            continue
+        try:
+            days = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if days < 0:
+            continue
+        g = grade_stats(sid, st)
+        daily = g.get("pct")
+        res = [x for x in ((st.get("exam_results") or {}).get(sid) or [])
+               if isinstance(x, dict)]
+        pcts = []
+        for x in res:
+            try:
+                m = float(x.get("m") or 0)
+                sc = float(x.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        exam_avg = (sum(pcts) / len(pcts)) if pcts else None
+        base = None
+        if daily is not None and exam_avg is not None:
+            base = 0.6 * daily + 0.4 * exam_avg
+        elif daily is not None:
+            base = daily
+        elif exam_avg is not None:
+            base = exam_avg
+        low = high = None
+        if base is not None:
+            low = max(0, int(round(base - 8)))
+            high = min(100, int(round(base + 8)))
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "days": days, "daily": daily, "exam_avg": exam_avg,
+                    "base": base, "low": low, "high": high,
+                    "n_daily": int(g.get("n") or 0), "n_exam": len(pcts)})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def exam_predict_text(st=None):
+    st = load() if st is None else st
+    rows = exam_predict(st)
+    lines = ["\U0001F52E <b>المتوقع من تاريخك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-05</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "بعد %d يوم" % r["days"])
+        if r["base"] is None:
+            lines.append("• <b>%s</b> · %s · محتاج درجات عشان أتوقع"
+                         % (_esc(r["name"]), when))
+            continue
+        lines.append("• <b>%s</b> · %s · المتوقع <b>%d%% لـ %d%%</b>"
+                     % (_esc(r["name"]), when, r["low"], r["high"]))
+        bits = []
+        if r["daily"] is not None:
+            bits.append("درجاتك اليومية %d%% (%d درجة)" % (int(round(r["daily"])), r["n_daily"]))
+        if r["exam_avg"] is not None:
+            bits.append("امتحاناتك السابقة %d%%" % int(round(r["exam_avg"])))
+        if bits:
+            lines.append("  " + " · ".join(bits))
+    lines.append("")
+    lines.append("تقدير من تاريخك مش وعد، والمراجعة بتغيّره.")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14380,6 +14564,12 @@ def handle_command(text, sections=None):
     if cmd in ("/srsleech", "/بطاقات_بتتنسي"):
         return (srs_leech_text(st), {"inline_keyboard": [[
             {"text": "\U0001F5C2 بطاقات", "callback_data": "home"}]]}, None)
+    if cmd in ("/examstress", "/ضغط_الامتحان"):
+        return (exam_stress_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 خطتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/exampredict", "/توقع_الدرجة"):
+        return (exam_predict_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)
