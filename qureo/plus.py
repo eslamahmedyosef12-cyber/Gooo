@@ -15080,6 +15080,7 @@ def command_handlers():
         CommandHandler("confprompt", cmd_confprompt),
         CommandHandler("confweek", cmd_confweek),
         CommandHandler("confbest", cmd_confbest),
+        CommandHandler("ownererrors", cmd_ownererrors),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16437,6 +16438,55 @@ async def cmd_confbest(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(conf_best_text(uid), reply_markup=conf_kb(uid))
 
 
+def log_path():
+    return os.environ.get("LOG_PATH", "/tmp/qureo_bot.log")
+
+
+def log_tail_text(limit=8):
+    """آخر التحذيرات والأخطاء من ملف اللوج — للمشرف."""
+    path = log_path()
+    lines = ["\U0001F6E0 <b>آخر أخطاء السيرفر</b>", ""]
+    if not os.path.exists(path):
+        lines.append("مفيش ملف لوج على السيرفر (<code>%s</code>)." % esc(path))
+        return "\n".join(lines)
+    try:
+        size = os.path.getsize(path)
+        mtime = dt.datetime.fromtimestamp(os.path.getmtime(path)).strftime("%Y-%m-%d %H:%M")
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            tail = fh.readlines()[-500:]
+    except OSError as exc:
+        lines.append("مش قادر أقرا اللوج: <code>%s</code>" % esc(type(exc).__name__))
+        return "\n".join(lines)
+    errs = [ln.rstrip() for ln in tail if " ERROR " in ln or " CRITICAL " in ln]
+    warns = [ln.rstrip() for ln in tail if " WARNING " in ln]
+    tb = [ln.rstrip() for ln in tail if ln.lstrip().startswith("Traceback")]
+    lines.append("الملف: <b>%d</b> كيلوبايت · آخر تعديل: %s" % (int(size / 1024) + 1, mtime))
+    lines.append("أخطاء: <b>%d</b> · تحذيرات: <b>%d</b> · Traceback: <b>%d</b>"
+                 % (len(errs), len(warns), len(tb)))
+    if not errs and not warns:
+        lines.append("")
+        lines.append("مفيش أخطاء ولا تحذيرات في آخر 500 سطر \U0001F44F")
+        return "\n".join(lines)
+    lines.append("")
+    if errs:
+        lines.append("<b>آخر الأخطاء:</b>")
+        for ln in errs[-limit:]:
+            lines.append("• <code>%s</code>" % esc(clip(ln, 150)))
+    elif warns:
+        lines.append("<b>آخر التحذيرات:</b>")
+        for ln in warns[-limit:]:
+            lines.append("• <code>%s</code>" % esc(clip(ln, 150)))
+    return "\n".join(lines)
+
+
+async def cmd_ownererrors(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(log_tail_text(), reply_markup=owner_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16505,6 +16555,7 @@ def help_lines() -> str:
         "/confprompt سؤال التقييم بعد الدرس (on/off)\n"
         "/confweek حصيلة ثقتك آخر ٧ أيام\n"
         "/confbest دروس ثقتك اتحسنت\n"
+        "/ownererrors (للمشرف) آخر أخطاء السيرفر\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

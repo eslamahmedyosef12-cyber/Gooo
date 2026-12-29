@@ -77,8 +77,24 @@ EXTRA_SECTIONS = [
 STATE = {"sections": [], "fetched_at": 0, "source": "none", "updated": "", "counts": {}}
 
 
+LOG_PATH = os.getenv("LOG_PATH", "/tmp/yosef_bot.log")
+LOG_MAX_BYTES = 2_000_000
+
+
 def log(*parts):
+    """يطبع السطر ويكتبه في ملف اللوج (عشان نقدر نشوف أي عطل بعد ما يحصل)."""
+    line = " ".join(str(x) for x in parts)
     print(*parts, flush=True)
+    try:
+        if os.path.exists(LOG_PATH) and os.path.getsize(LOG_PATH) > LOG_MAX_BYTES:
+            with open(LOG_PATH, encoding="utf-8", errors="replace") as fh:
+                tail = fh.readlines()[-2000:]
+            with open(LOG_PATH, "w", encoding="utf-8") as fh:
+                fh.writelines(tail)
+        with open(LOG_PATH, "a", encoding="utf-8") as fh:
+            fh.write("%s %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), line))
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def api(method, params=None, timeout=65, tries=NET_TRIES):

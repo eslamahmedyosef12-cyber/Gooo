@@ -11,6 +11,7 @@ import io
 import asyncio
 import datetime as dt
 import logging
+import logging.handlers
 import os
 import sys
 import threading
@@ -60,6 +61,17 @@ EXIT_CONFIG = 78
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"
 )
+
+# لوج على ملف كمان: التحذيرات والأخطاء بس، عشان نقدر نشوف أي عطل بعد ما يحصل
+LOG_PATH = os.getenv("LOG_PATH", "/tmp/qureo_bot.log")
+try:
+    _fh = logging.handlers.RotatingFileHandler(
+        LOG_PATH, maxBytes=2_000_000, backupCount=2, encoding="utf-8")
+    _fh.setLevel(logging.WARNING)
+    _fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    logging.getLogger().addHandler(_fh)
+except Exception:  # noqa: BLE001
+    pass
 
 
 # httpx بيسجّل رابط كل طلب، والتوكن جوّه الرابط — نقفل اللوج ده عشان التوكن ما يتكتبش في أي ملف

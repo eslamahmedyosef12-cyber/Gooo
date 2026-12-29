@@ -6248,6 +6248,7 @@ HELP_GROUPS = [
         ("/confquick", "تقييم ثقتك بأزرار سريعة"),
         ("/confmiss", "مواد ثقتك ضعيفة وفيها غلطات"),
         ("/confweek", "حصيلة ثقتك آخر ٧ أيام"),
+        ("/errors", "آخر أخطاء البوت من اللوج"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13112,6 +13113,39 @@ def conf_week_text(st=None):
     return "\n".join(lines)
 
 
+def log_path():
+    return os.environ.get("LOG_PATH", "/tmp/yosef_bot.log")
+
+
+def log_tail_text(limit=8):
+    """آخر الأخطاء من ملف لوج البوت."""
+    path = log_path()
+    lines = ["\U0001F6E0 <b>آخر أخطاء البوت</b>", ""]
+    if not os.path.exists(path):
+        lines.append("مفيش ملف لوج (<code>%s</code>)." % _esc(path))
+        return "\n".join(lines)
+    try:
+        size = os.path.getsize(path)
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            tail = fh.readlines()[-500:]
+    except OSError as exc:
+        lines.append("مش قادر أقرا اللوج: <code>%s</code>" % _esc(type(exc).__name__))
+        return "\n".join(lines)
+    keys = ("error", "failed", "Traceback", "exception", "تعذّر", "خطأ")
+    errs = [ln.rstrip() for ln in tail
+            if any(k.lower() in ln.lower() for k in keys)]
+    lines.append("الملف: <b>%d</b> كيلوبايت · آخر 500 سطر" % (int(size / 1024) + 1))
+    lines.append("أسطر فيها أخطاء: <b>%d</b>" % len(errs))
+    if not errs:
+        lines.append("")
+        lines.append("مفيش أخطاء في آخر 500 سطر \U0001F44F")
+        return "\n".join(lines)
+    lines.append("")
+    for ln in errs[-limit:]:
+        lines.append("• <code>%s</code>" % _esc(_clip(ln, 150)))
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13172,6 +13206,9 @@ def handle_command(text, sections=None):
             return (msg + "\n\n" + conf_goal_text(load()),
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/errors", "/أخطاء"):
+        return (log_tail_text(),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/confweek", "/أسبوع_الثقة"):
         return (conf_week_text(st),
