@@ -1,18 +1,18 @@
 {
  "team": "X Engineering OS",
- "cycle": 1,
+ "cycle": 3,
  "cycle_hours": 8,
- "updated_at": "2026-12-29T00:35:00+02:00",
+ "updated_at": "2026-12-29T06:52:00+02:00",
  "current_app": "ta3alam",
  "apps": {
   "ta3alam": {
    "display": "تعلّم TA3ALAM",
    "source": "ta3alam/mobile (Flutter) + .github/workflows/ta3alam.yml",
-   "release_owner": "ta3alam-v1.2.5",
-   "current_version": "1.2.5",
-   "previous_version": "1.2.4",
-   "rollback_tag": "ta3alam-rollback-1.2.4",
-   "rollback_commit": "a711929",
+   "release_owner": "ta3alam-v1.2.6",
+   "current_version": "1.2.6",
+   "previous_version": "1.2.5",
+   "rollback_tag": "ta3alam-rollback-1.2.5",
+   "rollback_commit": "725a6e0",
    "signing": {
     "key": "GitHub Actions secret TA_KEYSTORE_B64 (alias من ta.jks)",
     "reference_cert_sha256": "04f55cd78dbd1f94a30c192f6a0093ec7650a15687d7f983bafe5c651eb9aa2e",
@@ -24,15 +24,15 @@
     "size": 57865558,
     "sha256": "cb3c4d8b00cc59d8fd1cd70ad5a154e10c6ce479d6bf4c3fd2944f10b739e936"
    },
-   "tests": "flutter analyze (0 errors) + flutter test 37/37",
-   "status": "منشور ومتحقق (APK 57,898,406 بايت، توقيع مطابق لـ1.2.4، releases/latest بيرجّع 1.2.5)",
+   "tests": "flutter analyze (بوابة CI) + flutter test (منهم data_saver_test)",
+   "status": "قيد البناء في CI — 1.2.6",
    "release_artifact": {
     "size": 57898406,
     "sha256": "a98ac152e8e8667c3d0f1214fa2e378e70bc018540a2e9ecbf55824cc2acec2e",
     "verified_via": "تنزيل حقيقي + فحص الشهادة من APK signing block",
     "caveat": "رابط الأصل العادي بيرجّع نسخة قديمة من كاش الـCDN بعد استبدال الإصدار؛ الفحص الصحيح بـcache-buster. الإصدار المنشور نفسه (asset id) هو الصح."
    },
-   "updated_at": "2026-12-29T00:40:00+02:00"
+   "updated_at": "2026-12-29T06:52:00+02:00"
   },
   "goo-hub-store": {
    "display": "متجر GOO Hub (goo-hub.surge.sh)",
@@ -71,6 +71,15 @@
    "at": "2026-12-29T00:35:00+02:00",
    "feature": "مراجعة متجر كاملة بالأدلة (مش تطوير)",
    "report": "teamx/cycles/cycle-002.md"
+  },
+  {
+   "cycle": 3,
+   "app": "ta3alam",
+   "at": "2026-12-29T06:52:00+02:00",
+   "feature": "إشعار المراجعة + وضع توفير البيانات",
+   "tests": "analyze + flutter test",
+   "release": "ta3alam-v1.2.6",
+   "report": "teamx/cycles/cycle-003.md"
   }
  ]
 }

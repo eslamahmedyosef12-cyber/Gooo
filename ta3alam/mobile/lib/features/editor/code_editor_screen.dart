@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:webview_flutter/webview_flutter.dart';
 
+import '../../core/settings.dart';
+
 class CodeEditorScreen extends StatefulWidget {
   const CodeEditorScreen({super.key, this.initialCode = '', this.initialLanguage = 'javascript', this.task = '', this.expectedResult = ''});
   final String initialCode;
@@ -71,6 +73,15 @@ class _CodeEditorScreenState extends State<CodeEditorScreen> {
       return;
     }
     if (language == 'html' || language == 'css' || language == 'javascript') return;
+
+    if (AppSettings.instance.dataSaver) {
+      await showResult(
+        'وضع توفير البيانات',
+        'التشغيل أونلاين مقفول عشان توفير البيانات. الكود بتاعك محفوظ زي ما هو، '
+        'والمحرر شغال — لو محتاج تجرّب الكود على السيرفر اقفل الوضع من الإعدادات.',
+      );
+      return;
+    }
 
     setState(() => busy = true);
     String result;

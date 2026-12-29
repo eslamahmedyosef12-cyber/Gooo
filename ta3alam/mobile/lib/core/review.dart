@@ -54,6 +54,16 @@ String slugOfLesson(String lessonId) {
   return j > 0 ? lessonId.substring(0, j) : lessonId;
 }
 
+/// نص إشعار التذكير اليومي. بيتغير لما يكون فيه دروس مستحقة للمراجعة،
+/// والرقم جاي من بيانات المتعلم نفسها (مش رقم ثابت).
+String reviewReminderBody(int due) {
+  if (due <= 0) return 'ربع ساعة النهارده تحافظ على سلسلتك. افتح درس واحد.';
+  if (due == 1) return 'درس واحد مستحق للمراجعة النهارده. افتح «مراجعة النهارده» وخلصه.';
+  if (due == 2) return 'درسين مستحقين للمراجعة النهارده. افتح «مراجعة النهارده» وخلصهم.';
+  if (due <= 10) return '$due دروس مستحقة للمراجعة النهارده. افتح «مراجعة النهارده» وابدأ بأول واحد.';
+  return '$due درس مستحق للمراجعة النهارده. ابدأ بأول واحد والباقي على مدار الأسبوع.';
+}
+
 /// عدد الأيام الكاملة بين تاريخين، من غير تأثير الساعة.
 int daysBetween(DateTime from, DateTime to) {
   final a = DateTime(from.year, from.month, from.day);
