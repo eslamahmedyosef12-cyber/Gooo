@@ -77,6 +77,7 @@ EXTRA_SECTIONS = [
 STATE = {"sections": [], "fetched_at": 0, "source": "none", "updated": "", "counts": {}}
 
 
+START_TS = time.time()
 LOG_PATH = os.getenv("LOG_PATH", "/tmp/yosef_bot.log")
 LOG_MAX_BYTES = 2_000_000
 

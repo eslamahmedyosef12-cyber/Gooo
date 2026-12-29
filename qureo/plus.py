@@ -15081,6 +15081,7 @@ def command_handlers():
         CommandHandler("confweek", cmd_confweek),
         CommandHandler("confbest", cmd_confbest),
         CommandHandler("ownererrors", cmd_ownererrors),
+        CommandHandler("ops", cmd_ops),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16487,6 +16488,80 @@ async def cmd_ownererrors(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(log_tail_text(), reply_markup=owner_kb())
 
 
+def _file_age_min(path):
+    try:
+        return int((time.time() - os.path.getmtime(path)) // 60)
+    except OSError:
+        return None
+
+
+def _uptime_text(seconds):
+    seconds = max(0, int(seconds))
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
+    mins = rest // 60
+    if days:
+        return "%d يوم و%d ساعة" % (days, hours)
+    if hours:
+        return "%d ساعة و%d دقيقة" % (hours, mins)
+    return "%d دقيقة" % max(1, mins)
+
+
+def ops_text():
+    """لوحة تشغيل للمشرف: البوت شغال من إمتى، البصمة، اللوج، الداتابيز."""
+    lines = ["\U0001F6E0 <b>حالة التشغيل</b>", ""]
+    try:
+        import bot as _bot
+        start = float(getattr(_bot, "START_TS", 0) or 0)
+    except Exception:  # noqa: BLE001
+        start = 0.0
+    if start:
+        lines.append("شغال من: <b>%s</b>" % _uptime_text(time.time() - start))
+    hb_age = _file_age_min(os.environ.get("HEARTBEAT_PATH", "/tmp/bot_alive"))
+    if hb_age is None:
+        lines.append("البصمة: <b>مش موجودة</b> \u26a0\ufe0f")
+    elif hb_age <= 5:
+        lines.append("البصمة: <b>حديثة</b> (من %d دقيقة) \u2705" % hb_age)
+    else:
+        lines.append("البصمة: <b>قديمة</b> (من %d دقيقة) \u26a0\ufe0f" % hb_age)
+    try:
+        db_size = os.path.getsize(str(db.DB_PATH)) if hasattr(db, "DB_PATH") else 0
+    except OSError:
+        db_size = 0
+    lines.append("الداتابيز: <b>%.1f</b> ميجا" % (db_size / 1048576.0))
+    logf = log_path()
+    if os.path.exists(logf):
+        try:
+            size = os.path.getsize(logf)
+            with open(logf, encoding="utf-8", errors="replace") as fh:
+                tail = fh.readlines()[-500:]
+            errs = len([ln for ln in tail if " ERROR " in ln or " CRITICAL " in ln])
+            lines.append("اللوج: <b>%d</b> كيلو · <b>%d</b> خطأ في آخر 500 سطر"
+                         % (int(size / 1024) + 1, errs))
+        except OSError:
+            lines.append("اللوج: مش قادر أقراه")
+    else:
+        lines.append("اللوج: مفيش ملف لسه")
+    try:
+        n_students = int(_scalar("SELECT COUNT(*) FROM students") or 0)
+        n_today = int(_scalar("SELECT COUNT(*) FROM students WHERE last_active=?",
+                              (today().isoformat(),)) or 0)
+        lines.append("الطلاب: <b>%d</b> · نشطين النهارده: <b>%d</b>" % (n_students, n_today))
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
+    lines.append("تفاصيل الأخطاء: <code>/ownererrors</code>")
+    return "\n".join(lines)
+
+
+async def cmd_ops(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(ops_text(), reply_markup=owner_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -16556,6 +16631,7 @@ def help_lines() -> str:
         "/confweek حصيلة ثقتك آخر ٧ أيام\n"
         "/confbest دروس ثقتك اتحسنت\n"
         "/ownererrors (للمشرف) آخر أخطاء السيرفر\n"
+        "/ops (للمشرف) حالة التشغيل والبصمة واللوج\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"

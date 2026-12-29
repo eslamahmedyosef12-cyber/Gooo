@@ -57,6 +57,7 @@ CONCURRENT_UPDATES = int(os.getenv("CONCURRENT_UPDATES", "48"))
 POOL_SIZE = int(os.getenv("POOL_SIZE", "256"))
 NET_TIMEOUT = float(os.getenv("NET_TIMEOUT", "20"))
 EXIT_CONFIG = 78
+START_TS = time.time()
 
 logging.basicConfig(
     level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s"

@@ -6249,6 +6249,7 @@ HELP_GROUPS = [
         ("/confmiss", "مواد ثقتك ضعيفة وفيها غلطات"),
         ("/confweek", "حصيلة ثقتك آخر ٧ أيام"),
         ("/errors", "آخر أخطاء البوت من اللوج"),
+        ("/ops", "حالة التشغيل والبصمة واللوج"),
         ("/findall", "بحث في كل حاجة (ملفات وملاحظات وأخطاء)"),
         ("/confnote", "سبب ضعف ثقتك في مادة"),
     ]),
@@ -13146,6 +13147,69 @@ def log_tail_text(limit=8):
     return "\n".join(lines)
 
 
+def _file_age_min(path):
+    try:
+        return int((time.time() - os.path.getmtime(path)) // 60)
+    except OSError:
+        return None
+
+
+def _uptime_text(seconds):
+    seconds = max(0, int(seconds))
+    days, rest = divmod(seconds, 86400)
+    hours, rest = divmod(rest, 3600)
+    mins = rest // 60
+    if days:
+        return "%d يوم و%d ساعة" % (days, hours)
+    if hours:
+        return "%d ساعة و%d دقيقة" % (hours, mins)
+    return "%d دقيقة" % max(1, mins)
+
+
+def ops_text(st=None):
+    """حالة التشغيل: مدة التشغيل، البصمة، اللوج، حجم البيانات."""
+    st = st or load()
+    lines = ["\U0001F6E0 <b>حالة التشغيل</b>", ""]
+    try:
+        import bot as _bot
+        start = float(getattr(_bot, "START_TS", 0) or 0)
+    except Exception:  # noqa: BLE001
+        start = 0.0
+    if start:
+        lines.append("شغال من: <b>%s</b>" % _uptime_text(time.time() - start))
+    hb = os.path.join(os.environ.get("DATA_DIR", ""), "yosef_alive.txt")
+    hb_age = _file_age_min(hb)
+    if hb_age is None:
+        lines.append("البصمة: <b>مش موجودة</b> \u26a0\ufe0f")
+    elif hb_age <= 5:
+        lines.append("البصمة: <b>حديثة</b> (من %d دقيقة) \u2705" % hb_age)
+    else:
+        lines.append("البصمة: <b>قديمة</b> (من %d دقيقة) \u26a0\ufe0f" % hb_age)
+    logf = log_path()
+    if os.path.exists(logf):
+        try:
+            size = os.path.getsize(logf)
+            with open(logf, encoding="utf-8", errors="replace") as fh:
+                tail = fh.readlines()[-500:]
+            keys = ("error", "failed", "Traceback")
+            errs = len([ln for ln in tail
+                        if any(k.lower() in ln.lower() for k in keys)])
+            lines.append("اللوج: <b>%d</b> كيلو · <b>%d</b> خطأ في آخر 500 سطر"
+                         % (int(size / 1024) + 1, errs))
+        except OSError:
+            lines.append("اللوج: مش قادر أقراه")
+    else:
+        lines.append("اللوج: مفيش ملف لسه")
+    items = st.get("items") or {}
+    done = len([k for k, v in items.items() if isinstance(v, dict) and v.get("done")])
+    lines.append("الملفات: <b>%d</b> خلصت من <b>%d</b>" % (done, len(items)))
+    lines.append("السلسلة: <b>%d</b> يوم · النقاط: <b>%d</b>"
+                 % (int(st.get("streak") or 0), int(st.get("xp") or 0)))
+    lines.append("")
+    lines.append("تفاصيل الأخطاء: <code>/errors</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13206,6 +13270,9 @@ def handle_command(text, sections=None):
             return (msg + "\n\n" + conf_goal_text(load()),
                     {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (conf_goal_text(st),
+                {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/ops", "/حالة_التشغيل"):
+        return (ops_text(st),
                 {"inline_keyboard": [[{"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/errors", "/أخطاء"):
         return (log_tail_text(),
