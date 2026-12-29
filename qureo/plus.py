@@ -15127,6 +15127,8 @@ def command_handlers():
         CommandHandler("mockgap", cmd_mockgap),
         CommandHandler("quizday", cmd_quizday),
         CommandHandler("mocktrend", cmd_mocktrend),
+        CommandHandler("examgoal", cmd_examgoal),
+        CommandHandler("focusquiz", cmd_focusquiz),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19239,6 +19241,224 @@ async def cmd_mocktrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ هدف الامتحان
+def exam_goal(uid, level):
+    """الدرجة المستهدفة في امتحان مستوى (٪) — أو 0 لو مفيش."""
+    try:
+        v = float(pref(uid, "examgoal", str(int(level)), 0) or 0)
+    except (TypeError, ValueError):
+        v = 0.0
+    return v
+
+
+def set_exam_goal(uid, level, pct):
+    try:
+        pct = float(pct)
+    except (TypeError, ValueError):
+        return False, "اكتب الهدف كنسبة: <code>/examgoal 3 85</code>"
+    if not 5 <= pct <= 100:
+        return False, "الهدف لازم يكون بين ٥ و١٠٠."
+    set_pref(uid, "examgoal", str(int(level)), int(round(pct)))
+    return True, "🎯 هدفك في امتحان مستوى %d: <b>%d%%</b>" % (int(level), int(round(pct)))
+
+
+def exam_goal_rows(uid):
+    """لكل مستوى له هدف: أحسن نتيجة، آخر نتيجة، والفرق عن الهدف."""
+    uid = int(uid)
+    exams = {}
+    for r in real_exams(uid):
+        try:
+            total = float(r.get("total") or 0)
+            score = float(r.get("score") or 0)
+        except (TypeError, ValueError):
+            continue
+        if total <= 0:
+            continue
+        lv = int(r.get("level") or 0)
+        exams.setdefault(lv, []).append(100.0 * score / total)
+    out = []
+    levels = set()
+    for key in _all("SELECT key FROM px_prefs WHERE user_id=? AND scope='examgoal'", (uid,)):
+        try:
+            levels.add(int(str(key.get("key") or "0")))
+        except (TypeError, ValueError):
+            continue
+    levels |= set(exams.keys())
+    for lv in sorted(levels):
+        goal = exam_goal(uid, lv)
+        if not goal:
+            continue
+        pcts = exams.get(lv) or []
+        out.append({"level": lv, "goal": goal,
+                    "best": max(pcts) if pcts else None,
+                    "last": pcts[0] if pcts else None,
+                    "n": len(pcts)})
+    return out
+
+
+def exam_goal_text(uid, level=None, pct=None):
+    """هدف درجة لكل امتحان مستوى وتقدمك ناحيته."""
+    uid = int(uid)
+    lines = ["🎯 <b>أهداف امتحاناتك</b>", ""]
+    if level is not None:
+        if pct is None:
+            cur = exam_goal(uid, level)
+            if cur:
+                return ("🎯 هدفك في امتحان مستوى %d: <b>%d%%</b>\n\n"
+                        "غيّره: <code>/examgoal %d 90</code>"
+                        % (int(level), int(round(cur)), int(level)))
+            return ("مفيش هدف لمستوى %d.\nحدده: <code>/examgoal %d 85</code>"
+                    % (int(level), int(level)))
+        ok, msg = set_exam_goal(uid, level, pct)
+        if not ok:
+            return msg
+        rows = [r for r in exam_goal_rows(uid) if r["level"] == int(level)]
+        if rows:
+            r = rows[0]
+            if r["best"] is not None:
+                msg += "\nأحسن نتيجة عندك: %d%% — %s" % (
+                    int(round(r["best"])),
+                    "وصلت الهدف ✅" if r["best"] >= r["goal"] else
+                    "ناقصك %d نقطة." % int(round(r["goal"] - r["best"])))
+        return msg
+    rows = exam_goal_rows(uid)
+    if not rows:
+        lines.append("مفيش أهداف امتحانات لسه.")
+        lines.append("")
+        lines.append("حدد هدف: <code>/examgoal 3 85</code> — يعني ٨٥٪ في امتحان مستوى ٣.")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        head = "• <b>مستوى %d</b> — هدف %d%%" % (r["level"], int(round(r["goal"])))
+        if r["best"] is None:
+            lines.append(head + " · لسه مفيش نتيجة")
+            continue
+        icon = "✅" if r["best"] >= r["goal"] else (
+            "⚠️" if r["best"] >= r["goal"] - 10 else "🔴")
+        lines.append("%s %s · أحسن نتيجة %d%% · آخر نتيجة %d%% (%d امتحان)"
+                     % (icon, head.replace("• ", ""), int(round(r["best"])),
+                        int(round(r["last"])), r["n"]))
+    short = [r for r in rows if r["best"] is not None and r["best"] < r["goal"]]
+    lines.append("")
+    if short:
+        r = short[0]
+        lines.append("أقرب هدف: مستوى <b>%d</b> — ناقص %d نقطة. "
+                     "راجع أخطاءه: <code>/mistakesheet %d</code>"
+                     % (r["level"], int(round(r["goal"] - r["best"])), r["level"]))
+    else:
+        lines.append("كله على الهدف أو أحسن — حافظ عليه: <code>/examwarm</code>")
+    lines.append("")
+    lines.append("امتحاناتك: <code>/realexam</code> · مواعيدك: <code>/examdates</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تركيز مقابل دقة
+def focus_quiz_rows(uid, days=14):
+    """دقّة التمرين في الأيام اللي ركّزت فيها مقابل الأيام اللي لسه."""
+    uid = int(uid)
+    t = today()
+    since = t - dt.timedelta(days=int(days) - 1)
+    mins = {}
+    for r in _all("SELECT minutes, started FROM px_focus WHERE user_id=? AND state='done'",
+                  (uid,)):
+        d = str(r.get("started") or "")[:10]
+        try:
+            day = dt.date.fromisoformat(d)
+        except (ValueError, TypeError):
+            continue
+        if day < since:
+            continue
+        try:
+            mins[day.isoformat()] = mins.get(day.isoformat(), 0) + int(r.get("minutes") or 0)
+        except (TypeError, ValueError):
+            continue
+    tz = now().tzinfo or dt.timezone.utc
+    acc = {}
+    for r in _all("SELECT correct, answered_at FROM quiz_answers WHERE user_id=?", (uid,)):
+        ts = str(r.get("answered_at") or "").replace("Z", "")
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (ValueError, TypeError):
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=dt.timezone.utc)
+        day = when.astimezone(tz).date()
+        if day < since:
+            continue
+        b = acc.setdefault(day.isoformat(), {"n": 0, "c": 0})
+        b["n"] += 1
+        b["c"] += 1 if int(r.get("correct") or 0) else 0
+    deep = {"n": 0, "c": 0}
+    light = {"n": 0, "c": 0}
+    for d, b in acc.items():
+        target = deep if mins.get(d, 0) >= 20 else light
+        target["n"] += b["n"]
+        target["c"] += b["c"]
+    return {"deep": deep, "light": light, "days": int(days),
+            "focus_days": len([d for d, m in mins.items() if m >= 20])}
+
+
+def focus_quiz_text(uid, days=14):
+    """هل الأيام اللي بتركّز فيها بتحل أحسن؟"""
+    uid = int(uid)
+    d = focus_quiz_rows(uid, days)
+    lines = ["🎯 <b>تركيزك مقابل دقتك</b>", ""]
+    if not d["deep"]["n"] and not d["light"]["n"]:
+        lines.append("محتاج تمرين مسجل في آخر %d يوم." % int(days))
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    def pct(b):
+        return int(round(100.0 * b["c"] / b["n"])) if b["n"] else None
+    dp, lp = pct(d["deep"]), pct(d["light"])
+    if dp is not None:
+        lines.append("أيام ركّزت فيها ٢٠ دقيقة أو أكتر: <b>%d%%</b> دقة (%d سؤال في %d يوم)"
+                     % (dp, d["deep"]["n"], d["focus_days"]))
+    if lp is not None:
+        lines.append("أيام من غير تركيز كفاية: <b>%d%%</b> دقة (%d سؤال)"
+                     % (lp, d["light"]["n"]))
+    lines.append("")
+    if dp is not None and lp is not None:
+        diff = dp - lp
+        if diff >= 8:
+            lines.append("📈 التركيز بيفرق معاك: <b>+%d نقطة</b> في أيام الجلسات. "
+                         "ابدأ جلسة قبل ما تحل: <code>/focus 25</code>" % diff)
+        elif diff <= -8:
+            lines.append("التركيز مش بيفرق معاك في الدقة (%+d) — "
+                         "يمكن بتذاكر أكتر لما تحس إنك متأخر." % diff)
+        else:
+            lines.append("دقتك شبه ثابتة (%+d) — جرّب جلسات أطول: <code>/focus 40</code>"
+                         % diff)
+    else:
+        lines.append("محتاج يومين على الأقل من النوعين عشان أقارن. "
+                     "ابدأ جلسة: <code>/focus 25</code>")
+    lines.append("")
+    lines.append("تركيزك أسبوع بأسبوع: <code>/focusdays</code> · أحسن ساعة: "
+                 "<code>/quizhour</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    if not args:
+        await update.message.reply_text(exam_goal_text(uid), reply_markup=_home_kb())
+        return
+    if len(args) == 1:
+        await update.message.reply_text(exam_goal_text(uid, args[0]),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(exam_goal_text(uid, args[0], args[1]),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_focusquiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(focus_quiz_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19349,6 +19569,8 @@ def help_lines() -> str:
         "/mockgap بتتمرن أحسن من امتحانك ولا العكس (/mockgap)\n"
         "/quizday أحسن يوم في الأسبوع بتحل فيه (/quizday)\n"
         "/mocktrend تطور امتحاناتك التجريبية (/mocktrend)\n"
+        "/examgoal حدد هدف درجة لامتحان مستوى (/examgoal 3 85)\n"
+        "/focusquiz تركيزك بيفرق في دقتك؟ (/focusquiz)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

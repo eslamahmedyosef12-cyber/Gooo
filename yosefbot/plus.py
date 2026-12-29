@@ -6250,6 +6250,8 @@ HELP_GROUPS = [
         ("/subjectlogcsv", "سجل المواد كملف CSV"),
         ("/gradeflow", "إيقاع درجاتك أسبوع بأسبوع"),
         ("/targetmove", "هل بتقرب من هدفك ولا بتبعد"),
+        ("/focusgrade", "تركيزك مقابل درجاتك أسبوع بأسبوع"),
+        ("/gradesplit", "توزيع درجاتك على المواد"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15747,6 +15749,153 @@ def target_move_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ التركيز مقابل الدرجات
+def focus_grade_rows(st=None, weeks=4):
+    """لكل أسبوع: دقايق التركيز ومتوسط الدرجات اللي دخلت فيه."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        mins = 0
+        for r in (st.get("sessions_log") or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("ts") or "")[:10]
+            if not d or d < start.isoformat() or d > end.isoformat():
+                continue
+            try:
+                mins += int(r.get("min") or 0)
+            except (TypeError, ValueError):
+                continue
+        pcts = []
+        for rows in (st.get("grades") or {}).values():
+            for g in (rows or []):
+                if not isinstance(g, dict):
+                    continue
+                d = str(g.get("d") or "")[:10]
+                if not d or d < start.isoformat() or d > end.isoformat():
+                    continue
+                try:
+                    m = float(g.get("m") or 0)
+                    sc = float(g.get("s") or 0)
+                except (TypeError, ValueError):
+                    continue
+                if m > 0:
+                    pcts.append(100.0 * sc / m)
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "min": mins,
+                    "avg": (sum(pcts) / len(pcts)) if pcts else None, "n": len(pcts)})
+    return out
+
+
+def focus_grade_text(st=None, weeks=4):
+    """هل أسابيع التركيز العالي بتيجي بدرجات أعلى؟"""
+    st = load() if st is None else st
+    rows = focus_grade_rows(st, weeks)
+    lines = ["\u23F1 <b>تركيزك مقابل درجاتك</b>", ""]
+    pairs = [r for r in rows if r["avg"] is not None and r["min"] > 0]
+    if not pairs:
+        lines.append("محتاج أسبوع فيه جلسات تركيز ودرجات مسجلة عشان أقارن.")
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus 25</code> · وسجّل درجة: "
+                     "<code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bits = "%d دقيقة" % r["min"]
+        if r["avg"] is not None:
+            bits += " · متوسط %d%% (%d درجة)" % (int(round(r["avg"])), r["n"])
+        else:
+            bits += " · مفيش درجات"
+        lines.append("• %s → %s — %s" % (r["start"][5:], r["end"][5:], bits))
+    lines.append("")
+    pairs.sort(key=lambda r: r["min"], reverse=True)
+    hi = pairs[:max(1, len(pairs) // 2)]
+    lo = pairs[max(1, len(pairs) // 2):]
+    hi_avg = sum(r["avg"] for r in hi) / len(hi)
+    if lo:
+        lo_avg = sum(r["avg"] for r in lo) / len(lo)
+        diff = hi_avg - lo_avg
+        if diff >= 5:
+            lines.append("📈 أسابيع التركيز العالي درجاتها أعلى بـ <b>%d نقطة</b> "
+                         "— التركيز بيستاهل." % int(round(diff)))
+        elif diff <= -5:
+            lines.append("أسابيع التركيز العالي درجاتها أقل بـ <b>%d نقطة</b> — "
+                         "يمكن بتذاكر أكتر لما تحس إنك متأخر."
+                         % int(round(-diff)))
+        else:
+            lines.append("الفرق بسيط (%+d نقطة) — جرب جلسات أطول: "
+                         "<code>/focus 40</code>" % int(round(diff)))
+    lines.append("")
+    lines.append("تركيزك أسبوع بأسبوع: <code>/focustrend</code> · الدرجات: "
+                 "<code>/gradeflow</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ توزيع الدرجات
+def grade_split_rows(st=None, days=30):
+    """عدد الدرجات لكل مادة في آخر كام يوم — مين بتسجل فيه ومين مهمل."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        n = 0
+        pcts = []
+        for g in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(g, dict):
+                continue
+            d = str(g.get("d") or "")[:10]
+            if not d or d < since:
+                continue
+            try:
+                m = float(g.get("m") or 0)
+                sc = float(g.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            n += 1
+            pcts.append(100.0 * sc / m)
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid, "n": n,
+                    "avg": (sum(pcts) / len(pcts)) if pcts else None})
+    out.sort(key=lambda r: (-r["n"], r["name"]))
+    return out
+
+
+def grade_split_text(st=None, days=30):
+    """فين بتسجل درجات وفين لأ — آخر ٣٠ يوم."""
+    st = load() if st is None else st
+    rows = grade_split_rows(st, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["\U0001F4CA <b>توزيع درجاتك</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش درجات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    have = [r for r in rows if r["n"]]
+    for r in have[:8]:
+        share = int(round(100.0 * r["n"] / total))
+        lines.append("• <b>%s</b> — %d درجة (%d%% من اللي سجلته)%s"
+                     % (_esc(r["name"]), r["n"], share,
+                        (" · متوسط %d%%" % int(round(r["avg"])))
+                        if r["avg"] is not None else ""))
+    empty = [r for r in rows if not r["n"]]
+    if empty:
+        lines.append("")
+        lines.append("مفيش ولا درجة في: %s"
+                     % "، ".join(_esc(r["name"]) for r in empty[:6]))
+        lines.append("لو عندك درجات فيها سجّلها — الصورة ناقصة من غيرها.")
+    lines.append("")
+    lines.append("الإيقاع الأسبوعي: <code>/gradeflow</code> · الاتجاه: "
+                 "<code>/gradetrend</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -15881,6 +16030,14 @@ def handle_command(text, sections=None):
         return ("\U0001F4C4 سجل موادك جاهز", None, "subjectlog")
     if cmd in ("/gradeflow", "/إيقاع_الدرجات"):
         return (grade_flow_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusgrade", "/تركيز_ودرجاتي"):
+        return (focus_grade_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 جلسة تركيز", "callback_data": "p:focus"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradesplit", "/توزيع_درجاتي"):
+        return (grade_split_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/targetmove", "/ناحية_هدفي"):
