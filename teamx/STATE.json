@@ -1,8 +1,8 @@
 {
  "team": "X Engineering OS",
- "cycle": 3,
+ "cycle": 5,
  "cycle_hours": 8,
- "updated_at": "2026-12-29T06:56:00+02:00",
+ "updated_at": "2026-12-29T09:06:00+02:00",
  "current_app": "ta3alam",
  "apps": {
   "ta3alam": {
@@ -44,6 +44,27 @@
     "library.updated = 2026-12-09 (متأخر عن باقي الكتالوج)"
    ],
    "owner_note": "الإصلاحات دي ملك وكيل الهاپ (agent-01M9TWK5SA9FH3P61DB4HWTXGV) — فريق X بيراجع وبيبعت التقرير لـmain"
+  },
+  "library": {
+   "display": "مكتبة Goo",
+   "source": "مستخرج من APK 1.1.24 (assets/www) + apktool — الأصل في /workspace/work/library",
+   "current_version": "1.1.25",
+   "previous_version": "1.1.24",
+   "signing": {
+    "key": "GOO apps signing keystore 2027 (goo-2027.jks, alias goo)",
+    "cert_sha256": "3e647cc9868982671f691ccc6ba643cc28c4575e7006a20a256a0c1e7d023deb",
+    "verified_on": "1.1.25 — مطابق لـ1.1.24"
+   },
+   "release_artifact": {
+    "size": 612422,
+    "sha256": "40f9049e41e44dd0facc843706977905582a9d885a070e99287dc19768081cbe",
+    "url": "https://github.com/eslamahmedyosef12-cyber/Gooo/releases/download/goo-library-v1.1.25/GOO-Library-1.1.25.apk",
+    "verified_via": "تنزيل حقيقي + apksigner verify --print-certs + فحص الكود جوه الـAPK"
+   },
+   "update_feed": "https://raw.githubusercontent.com/eslamahmedyosef12-cyber/Gooo/main/feeds/library/version.json",
+   "notes": "الإصدار ده مش marked latest عشان ما يكسرش فيد تعلّم (releases/latest)",
+   "status": "منشور ومتحقق",
+   "updated_at": "2026-12-29T09:06:00+02:00"
   }
  },
  "apps_without_source": [
@@ -80,6 +101,15 @@
    "tests": "analyze + flutter test",
    "release": "ta3alam-v1.2.6",
    "report": "teamx/cycles/cycle-003.md"
+  },
+  {
+   "cycle": 5,
+   "app": "library",
+   "at": "2026-12-29T09:06:00+02:00",
+   "feature": "نزّل كل مذكرات المادة (طابور + تقدم + إلغاء) + نقل فيد التحديث لـGitHub",
+   "tests": "فحص بناء/توقيع/كود الـAPK — محتاج تجربة على الجهاز",
+   "release": "goo-library-v1.1.25",
+   "report": "teamx/cycles/cycle-005.md"
   }
  ]
 }
