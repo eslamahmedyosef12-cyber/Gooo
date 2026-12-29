@@ -6210,6 +6210,8 @@ HELP_GROUPS = [
         ("/sleepdebtplan", "نومك لحد الامتحان: كام ساعة كل ليلة"),
         ("/mbcards", "حوّل غلطاتك لبطاقات مراجعة"),
         ("/examkitday", "تذكير ليلة الامتحان تجهّز الشنطة"),
+        ("/mbage", "غلطات مفتوحة من زمان"),
+        ("/notesexam", "ملاحظات مواد امتحاناتها قريبة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -14719,6 +14721,114 @@ def exam_kit_day_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ غلطات قديمة
+def mb_age(st=None, days=30):
+    """غلطات لسه مفتوحة من أكتر من N يوم."""
+    st = load() if st is None else st
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 30
+    td = now_local().date()
+    out = []
+    for i, r in enumerate(st.get("mistake_bank") or [], 1):
+        if not isinstance(r, dict):
+            continue
+        if str(r.get("fixed") or "").strip():
+            continue
+        d = str(r.get("d") or "")[:10]
+        try:
+            age = (td - dt.date.fromisoformat(d)).days
+        except (TypeError, ValueError):
+            age = 0
+        if age < span:
+            continue
+        out.append({"n": i, "sid": str(r.get("sid") or ""),
+                    "name": (section(str(r.get("sid") or "")) or {}).get("n")
+                    or str(r.get("sid") or ""),
+                    "what": str(r.get("what") or ""), "why": str(r.get("why") or ""),
+                    "d": d, "age": int(age)})
+    out.sort(key=lambda r: -r["age"])
+    return out
+
+
+def mb_age_text(st=None, days=30):
+    st = load() if st is None else st
+    rows = mb_age(st, days)
+    lines = ["\U0001F5D3 <b>غلطات قديمة</b>", ""]
+    if not rows:
+        lines.append("مفيش غلطة مفتوحة من أكتر من %d يوم \u2705" % int(days))
+        lines.append("")
+        lines.append("بنك الغلطات: <code>/mb</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> غلطة مفتوحة من أكتر من %d يوم." % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• <b>%s</b> · %s · من %d يوم"
+                     % (_esc(r["name"]), _esc(r["what"][:60]), r["age"]))
+    lines.append("")
+    lines.append("اقفلها: <code>/mbfix</code> · أو اعملها بطاقات: <code>/mbcards</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملاحظات قبل الامتحان
+def notes_exam(st=None, days=14):
+    """ملاحظات مواد امتحاناتها قريبة ولسه ما اتراجعتش."""
+    st = load() if st is None else st
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 14
+    exams = {}
+    for r in exam_rows(st):
+        sid = str(r.get("k") or r.get("sid") or "")
+        try:
+            d = int(r.get("days"))
+        except (TypeError, ValueError):
+            continue
+        if sid and 0 <= d <= span:
+            exams[sid] = d
+    if not exams:
+        return []
+    reviewed = st.get("notes_reviewed") or {}
+    out = []
+    for k, v in (st.get("notes") or {}).items():
+        if not isinstance(v, str) or not v.strip():
+            continue
+        sid, _sep, title = k.partition("::")
+        if sid not in exams:
+            continue
+        last = str(reviewed.get(k) or "")[:10]
+        out.append({"k": k, "sid": sid, "title": title or k,
+                    "name": (section(sid) or {}).get("n") or sid,
+                    "days": exams[sid], "last": last,
+                    "never": not last})
+    out.sort(key=lambda r: (r["days"], r["last"] or ""))
+    return out
+
+
+def notes_exam_text(st=None, days=14):
+    st = load() if st is None else st
+    rows = notes_exam(st, days)
+    lines = ["\U0001F4DD <b>ملاحظات قبل الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات لمواد امتحاناتها في الأيام الـ%d الجايين." % int(days))
+        lines.append("")
+        lines.append("اكتب ملاحظة: <code>/noteadd fiqh ملاحظة</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> ملاحظة في مواد امتحاناتها قريبة." % len(rows))
+    lines.append("")
+    for r in rows[:8]:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                  else "بعد %d يوم" % r["days"])
+        tag = "ما اتراجعتش" if r["never"] else ("آخر مراجعة %s" % r["last"][5:])
+        lines.append("• <b>%s</b> · %s · %s (%s)"
+                     % (_esc(str(r["title"])[:40]), _esc(r["name"]), when, tag))
+    lines.append("")
+    lines.append("راجعهم: <code>/notesreview</code> · أو <code>/flash</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -14804,6 +14914,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examkitday", "/ليلة_الشنطة"):
         return (exam_kit_day_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
+    if cmd in ("/mbage", "/غلطات_قديمة"):
+        return (mb_age_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F9FE بنك الغلطات", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesexam", "/ملاحظات_قبل_الامتحان"):
+        return (notes_exam_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD ملاحظاتي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

@@ -15110,6 +15110,8 @@ def command_handlers():
         CommandHandler("examplanfile", cmd_examplanfile),
         CommandHandler("examcheckin", cmd_examcheckin),
         CommandHandler("duelsuggest", cmd_duelsuggest),
+        CommandHandler("examquick", cmd_examquick),
+        CommandHandler("qfollow", cmd_qfollow),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -18133,6 +18135,121 @@ async def cmd_duelsuggest(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+def exam_quick(uid):
+    """أقرب خطوة عملية لمستوى امتحانه قريب: غلطة أو درس أو بطاقة."""
+    uid = int(uid)
+    nxt = None
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d >= 0 and (nxt is None or d < nxt["days"]):
+            nxt = {"lv": int(e["lv"]), "days": d, "date": str(e["date"])[:10]}
+    if nxt is None:
+        return None
+    lvn = nxt["lv"]
+    miss = mistakes_sheet(uid, lvn, limit=1) or []
+    lessons = [r for r in (lesson_map(uid, lvn) or []) if not r.get("done")]
+    try:
+        cards = int(srs_count(uid) or 0)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    return {"lv": lvn, "days": nxt["days"], "date": nxt["date"],
+            "mistake": (miss[0] if miss else None),
+            "lesson": (lessons[0] if lessons else None),
+            "cards": cards}
+
+
+def exam_quick_text(uid):
+    d = exam_quick(uid)
+    lines = ["\u26A1 <b>٢٠ دقيقة دلوقتي</b>", ""]
+    if d is None:
+        lines.append("مفيش امتحان مسجل، حدد موعد: <code>/examdate 3 2027-02-01</code>")
+        return "\n".join(lines)
+    when = "النهارده" if d["days"] == 0 else ("بكرة" if d["days"] == 1
+                                              else "بعد %d يوم" % d["days"])
+    lines.append("أقرب امتحان: مستوى <b>%d</b> · %s" % (d["lv"], when))
+    lines.append("")
+    steps = []
+    if d["mistake"]:
+        q = str(d["mistake"].get("q") or "").strip()
+        if len(q) > 80:
+            q = q[:77] + "…"
+        steps.append("١) راجع الغلطة دي: %s" % (esc(q) or "سؤال %s" % d["mistake"].get("qidx")))
+    if d["lesson"]:
+        steps.append("%s) افتح درس <b>%s</b>: <code>/lessons %d</code>"
+                     % ("٢" if steps else "١", esc(str(d["lesson"].get("title") or "")[:40]), d["lv"]))
+    if d["cards"]:
+        steps.append("%s) افتح <b>%d</b> بطاقة مستحقة: <code>/flash</code>"
+                     % ("٣" if len(steps) >= 2 else ("٢" if steps else "١"), d["cards"]))
+    if not steps:
+        lines.append("مفيش حاجة ناقصة في المستوى ده \u2705")
+        lines.append("اعمل محاكاة سريعة: <code>/mocklevel %d</code>" % d["lv"])
+        return "\n".join(lines)
+    for st in steps:
+        lines.append(st)
+    lines.append("")
+    lines.append("وبعدين: <code>/examwarm %d</code>" % d["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_examquick(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_quick_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def q_follow(uid, days=2):
+    """أسئلتك اللي المشرف ما ردش عليها من أكتر من N يوم."""
+    uid = int(uid)
+    _ensure_questions()
+    try:
+        span = max(1, int(days))
+    except (TypeError, ValueError):
+        span = 2
+    cutoff = (today() - dt.timedelta(days=span)).isoformat()
+    rows = _all("SELECT id, text, at FROM px_questions WHERE user_id=? "
+                "AND (answer IS NULL OR TRIM(answer)='') ORDER BY id", (uid,))
+    out = []
+    for r in rows:
+        at = str(r.get("at") or "")[:10]
+        if not at or at > cutoff:
+            continue
+        try:
+            age = (today() - dt.date.fromisoformat(at)).days
+        except (TypeError, ValueError):
+            age = span
+        out.append({"id": int(r["id"]), "text": str(r.get("text") or ""),
+                    "at": at, "age": int(age)})
+    out.sort(key=lambda r: -r["age"])
+    return out
+
+
+def q_follow_text(uid, days=2):
+    rows = q_follow(uid, days)
+    lines = ["\u23F3 <b>أسئلة مستنية رد</b>", ""]
+    if not rows:
+        lines.append("مفيش سؤال مستني رد من أكتر من %d يوم \u2705" % int(days))
+        lines.append("")
+        lines.append("أسئلتك: <code>/myanswers</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> سؤال مستني رد." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• «%s» · من %d يوم" % (esc(r["text"][:80]), r["age"]))
+    lines.append("")
+    lines.append("اسأله تاني في الحصة، وشوف الردود: <code>/myanswers</code>")
+    return "\n".join(lines)
+
+
+async def cmd_qfollow(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        q_follow_text(update.effective_user.id, args[0] if args else 2),
+        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -18226,6 +18343,8 @@ def help_lines() -> str:
         "/examplanfile خطة مستوى كملف للطباعة (/examplanfile 3)\n"
         "/examcheckin سجل مذاكرة النهارده وسلسلتك (/examcheckin)\n"
         "/duelsuggest زملاء قريبين من دقتك للتحدي (/duelsuggest)\n"
+        "/examquick ٢٠ دقيقة دلوقتي قبل الامتحان (/examquick)\n"
+        "/qfollow أسئلتك اللي المشرف ما ردش عليها (/qfollow)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
