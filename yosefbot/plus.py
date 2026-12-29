@@ -19471,10 +19471,15 @@ def exam_done(sid, score_arg, st=None):
         return False, msg
     st = load()
     had = (st.get("exams") or {}).pop(str(sid), None)
+    _info = dict(st.get("exam_info") or {})
+    _had_info = bool(_info.pop(str(sid), None))
+    st["exam_info"] = _info
+    st["exam_kit"] = [{"t": t, "done": False} for t in KIT_DEFAULT]
     save(st)
     lines = [msg]
     if had:
         lines.append("🗑 اتشال تاريخ الامتحان (%s) — متسجلش تاني." % str(had)[:10])
+    lines.append("🔄 صفّرت شنطة الامتحان" + (" وشلت وقت/مكان الامتحان" if _had_info else "") + ".")
     nxt = exam_rows(st)[:1]
     if nxt:
         lines.append("الجاي: <b>%s</b> — %s · <code>/examplan %s</code>" % (

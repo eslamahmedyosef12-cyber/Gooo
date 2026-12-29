@@ -15092,6 +15092,7 @@ def command_handlers():
         CommandHandler("kitcheck", cmd_kitcheck),
         CommandHandler("examtime", cmd_examtime),
         CommandHandler("examplace", cmd_examplace),
+        CommandHandler("examdone", cmd_examdone),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16957,6 +16958,40 @@ async def cmd_examplace(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
+def exam_done(uid, lv):
+    """الطالب خلّص امتحان مستوى: نشيل الموعد، نصفّر الشنطة، ونطلب النتيجة."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examdone 3</code> — رقم المستوى اللي امتحنته."
+    exams = {int(e["lv"]): e for e in level_exams(uid)}
+    if lvn not in exams:
+        return False, "مفيش موعد امتحان مسجل لمستوى %d — <code>/examdate %d 2027-01-10</code>" % (
+            lvn, lvn)
+    set_level_exam(uid, lvn, "clear")
+    kit_reset(uid)
+    data = exam_meta(uid)
+    data.pop(str(lvn), None)
+    _exam_meta_save(uid, data)
+    return True, (
+        "\U0001F389 خلّصت امتحان مستوى %d — شلت الموعد وصفّرت الشنطة.\n\n"
+        "سجّل نتيجتك عشان نعرف مستواك: <code>/realexam %d الدرجة المجموع</code>\n"
+        "أو شوف جاهزيتك للمستوى اللي بعده: <code>/levelready %d</code>" % (lvn, lvn, lvn + 1))
+
+
+async def cmd_examdone(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examdone 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = exam_done(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17032,6 +17067,7 @@ def help_lines() -> str:
         "/kitcheck فحص سريع: ناقص إيه في شنطتك\n"
         "/examtime وقت امتحان مستوى (/examtime 3 09:00)\n"
         "/examplace مكان امتحان مستوى (/examplace 3 قاعة 3)\n"
+        "/examdone خلّصت امتحان مستوى (/examdone 3)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
