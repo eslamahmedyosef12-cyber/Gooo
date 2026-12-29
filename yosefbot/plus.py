@@ -6192,6 +6192,8 @@ HELP_GROUPS = [
         ("/topicsmix", "خريطة مواضيعك لكل مادة"),
         ("/brief", "بريف سريع للنهارده"),
         ("/needscore", "الدرجة اللي محتاجها عشان توصل هدفك"),
+        ("/teacherfollow", "أسئلتك وكلام المدرس قبل الحصة الجاية"),
+        ("/sleepgrades", "نومك قبل يوم الدرجات بيأثر ولا لأ"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -13467,6 +13469,177 @@ def exam_info_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ متابعة المدرس
+def teacher_follow(st=None, days=14):
+    """كلام المدرس + أسئلتك المفتوحة + أقرب حصة تسأله فيها، لكل مادة."""
+    st = load() if st is None else st
+    td = now_local().date()
+    wd = td.weekday()
+    tt = [r for r in (st.get("timetable") or []) if isinstance(r, dict)]
+    doubts = [r for r in (st.get("doubts") or [])
+              if isinstance(r, dict) and not r.get("done")]
+    notes = [r for r in (st.get("teacher_notes") or []) if isinstance(r, dict)]
+    fresh = []
+    for r in notes:
+        d = str(r.get("d") or "")[:10]
+        try:
+            age = (td - dt.date.fromisoformat(d)).days
+        except (TypeError, ValueError):
+            age = 999
+        if 0 <= age <= int(days):
+            rec = dict(r)
+            rec["age"] = age
+            fresh.append(rec)
+    sids = []
+    for r in doubts + fresh:
+        sid = str(r.get("sid") or "").strip()
+        if sid and section(sid) and sid not in sids:
+            sids.append(sid)
+    out = []
+    for sid in sids:
+        dc = len([r for r in doubts if str(r.get("sid") or "") == sid])
+        nrows = [r for r in fresh if str(r.get("sid") or "") == sid]
+        nrows.sort(key=lambda r: r.get("age", 999))
+        best = 99
+        slot = None
+        for r in tt:
+            if str(r.get("sid") or "") != sid:
+                continue
+            try:
+                d = int(r.get("d") or 0) % 7
+            except (TypeError, ValueError):
+                continue
+            ahead = (d - wd) % 7
+            if ahead < best:
+                best = ahead
+                slot = {"d": d, "p": r.get("p")}
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "doubts": dc, "notes": nrows[:2], "slot": slot,
+                    "ahead": best if slot else None})
+    out.sort(key=lambda r: (-(r["doubts"]),
+                            r["ahead"] if r["ahead"] is not None else 99))
+    return out
+
+
+def teacher_follow_text(st=None):
+    st = load() if st is None else st
+    rows = teacher_follow(st)
+    lines = ["\U0001F4CC <b>متابعة المدرس</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة مفتوحة ولا كلام مدرس جديد.")
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh السؤال</code>")
+        lines.append("أو كلام المدرس: <code>/tnote fiqh قال كذا</code>")
+        return "\n".join(lines)
+    for r in rows:
+        head = "<b>%s</b>" % _esc(r["name"])
+        bits = []
+        if r["doubts"]:
+            bits.append("%d سؤال مفتوح" % r["doubts"])
+        if r["notes"]:
+            bits.append("آخر كلام مدرس %s" % ("النهارده" if r["notes"][0].get("age") == 0
+                                              else "من %d يوم" % int(r["notes"][0].get("age") or 0)))
+        lines.append(head + " · " + " · ".join(bits))
+        if r["notes"]:
+            t = str(r["notes"][0].get("t") or "").strip()
+            if len(t) > 80:
+                t = t[:77] + "…"
+            if t:
+                lines.append("  💬 %s" % _esc(t))
+        if r["slot"]:
+            when = "النهارده" if r["ahead"] == 0 else ("بكرة" if r["ahead"] == 1
+                                                       else "بعد %d يوم" % r["ahead"])
+            lines.append("  🏫 أقرب حصة: %s · الحصة %s (%s)"
+                         % (DAY_AR.get(int(r["slot"]["d"]), ""), r["slot"].get("p"), when))
+        else:
+            lines.append("  🏫 مفيش حصة للمادة دي في الجدول")
+        lines.append("")
+    lines.append("شوف الأسئلة كلها: <code>/doubts</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ النوم والدرجات
+SLEEP_BUCKETS = (
+    ("نوم قليل (أقل من 6 س)", lambda h: h < 6.0),
+    ("متوسط (6 لـ 7.5 س)", lambda h: 6.0 <= h < 7.5),
+    ("كويس (7.5 س أو أكتر)", lambda h: h >= 7.5),
+)
+
+
+def sleep_grades(st=None, days=30):
+    """درجاتك اللي ليها نوم مسجل في الليلة اللي قبلها."""
+    st = load() if st is None else st
+    sleep = st.get("sleep") or {}
+    td = now_local().date()
+    rows = []
+    for sid, items in (st.get("grades") or {}).items():
+        for r in (items or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            d = str(r.get("d") or "")[:10]
+            try:
+                dd = dt.date.fromisoformat(d)
+            except (TypeError, ValueError):
+                continue
+            if (td - dd).days > int(days):
+                continue
+            hrs = sleep.get(d)
+            if hrs is None:
+                hrs = sleep.get((dd - dt.timedelta(days=1)).isoformat())
+            try:
+                hrs = float(hrs)
+            except (TypeError, ValueError):
+                continue
+            rows.append({"sid": sid, "d": d, "pct": 100.0 * sc / m, "h": hrs,
+                         "name": (section(sid) or {}).get("n") or sid})
+    return rows
+
+
+def sleep_grades_text(st=None):
+    st = load() if st is None else st
+    rows = sleep_grades(st)
+    lines = ["\U0001F634 <b>نومك قبل يوم الدرجات</b>", ""]
+    if len(rows) < 2:
+        lines.append("محتاج درجتين على الأقل مع نوم مسجل عشان أقارن.")
+        lines.append("")
+        lines.append("سجّل نومك: <code>/sleep 7</code> والدرجة: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for label, fn in SLEEP_BUCKETS:
+        vals = [r["pct"] for r in rows if fn(r["h"])]
+        if vals:
+            lines.append("• <b>%s</b>: متوسط %d%% (%d درجة)"
+                         % (label, int(round(sum(vals) / len(vals))), len(vals)))
+    lines.append("")
+    low = [r["pct"] for r in rows if r["h"] < 6.0]
+    good = [r["pct"] for r in rows if r["h"] >= 7.5]
+    if low and good:
+        diff = (sum(good) / len(good)) - (sum(low) / len(low))
+        if diff >= 5:
+            lines.append("📈 لما تنام 7.5+ درجاتك أعلى بـ <b>%d</b> نقطة في المتوسط."
+                         % int(round(diff)))
+        elif diff <= -5:
+            lines.append("🤔 النوم مش هو الفرق عندك (%d نقطة)." % int(round(abs(diff))))
+        else:
+            lines.append("➖ الفرق بسيط (%d نقطة) بين قليل النوم وكويسه." % int(round(abs(diff))))
+    else:
+        lines.append("محتاج درجات في الحالتين (نوم قليل وكويس) عشان أقارن.")
+    best = max(rows, key=lambda r: r["pct"])
+    worst = min(rows, key=lambda r: r["pct"])
+    lines.append("")
+    lines.append("أعلى: <b>%s</b> %d%% بنوم %g س."
+                 % (_esc(best["name"]), int(round(best["pct"])), best["h"]))
+    lines.append("أقل: <b>%s</b> %d%% بنوم %g س."
+                 % (_esc(worst["name"]), int(round(worst["pct"])), worst["h"]))
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -13490,6 +13663,12 @@ def handle_command(text, sections=None):
                 {"inline_keyboard": [[{"text": "\u23f1 ابدأ جلسة", "callback_data": "p:focus"},
                                       {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
 
+    if cmd in ("/teacherfollow", "/متابعة_المدرس"):
+        return (teacher_follow_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD أسئلتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepgrades", "/نوم_ودرجات"):
+        return (sleep_grades_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F9EE درجاتي", "callback_data": "home"}]]}, None)
     if cmd in ("/confidence", "/ثقة"):
         if args:
             ok, msg = set_subject_conf(args[0], args[1] if len(args) > 1 else "", st)

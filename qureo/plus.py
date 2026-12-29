@@ -15093,6 +15093,8 @@ def command_handlers():
         CommandHandler("examtime", cmd_examtime),
         CommandHandler("examplace", cmd_examplace),
         CommandHandler("examdone", cmd_examdone),
+        CommandHandler("examwarm", cmd_examwarm),
+        CommandHandler("examcheck", cmd_examcheck),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
         CommandHandler("homeworkpace", cmd_homeworkpace),
@@ -16992,6 +16994,118 @@ async def cmd_examdone(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
+def exam_warm(uid, lv):
+    """تسخين قبل الامتحان: أهم الأخطاء المفتوحة في المستوى + الأيام الفاضلة."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examwarm 3</code> · رقم المستوى."
+    days = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            days = int(e["days"])
+            break
+    sheet = mistakes_sheet(uid, lvn, limit=5) or []
+    lines = ["\U0001F525 <b>تسخين امتحان مستوى %d</b>" % lvn, ""]
+    if days is None:
+        lines.append("مفيش موعد مسجل · <code>/examdate %d 2027-01-10</code>" % lvn)
+    elif days < 0:
+        lines.append("الموعد فات من %d يوم · حدد موعد جديد: <code>/examdate %d 2027-01-10</code>"
+                     % (abs(days), lvn))
+    elif days == 0:
+        lines.append("الامتحان النهارده · راجع الأخطاء دي بس وخلاص.")
+    elif days == 1:
+        lines.append("الامتحان بكرة · جولة سريعة على الأخطاء دي.")
+    else:
+        lines.append("فاضل <b>%d</b> يوم على الامتحان." % days)
+    lines.append("")
+    if not sheet:
+        lines.append("مفيش أخطاء مفتوحة في المستوى ده · جاهز \u2705")
+        lines.append("جرّب امتحان محاكاة: <code>/mocklevel %d</code>" % lvn)
+        return True, "\n".join(lines)
+    lines.append("<b>أهم %d أخطاء تراجعها:</b>" % len(sheet))
+    for i, r in enumerate(sheet, 1):
+        q = str(r.get("q") or "").strip()
+        if len(q) > 70:
+            q = q[:67] + "\u2026"
+        lines.append("%d) %s <i>(%d مرة)</i>" % (i, q or ("سؤال %s" % r.get("qidx")),
+                                                 int(r.get("hits") or 1)))
+    lines.append("")
+    lines.append("التفاصيل: <code>/mistakesheet %d</code>" % lvn)
+    lines.append("وبعدها محاكاة: <code>/mocklevel %d</code>" % lvn)
+    return True, "\n".join(lines)
+
+
+async def cmd_examwarm(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examwarm 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = exam_warm(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def exam_check(uid, lv):
+    """تشيك ليست قبل الامتحان: الموعد والوقت والمكان والشنطة والأخطاء والمحاكاة."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب: <code>/examcheck 3</code> · رقم المستوى."
+    days = None
+    for e in level_exams(uid):
+        if int(e["lv"]) == lvn:
+            days = int(e["days"])
+            break
+    meta = exam_meta(uid, lvn) or {}
+    kit = kit_items(uid)
+    kit_missing = [it.get("t") for it in kit if not it.get("done")]
+    miss = mistakes_sheet(uid, lvn, limit=50) or []
+    mocks = mock_history(uid, limit=20) or []
+    rows = [
+        ("الموعد محدد", days is not None and days >= 0, "/examdate %d 2027-01-10" % lvn),
+        ("الوقت", bool(str(meta.get("time") or "").strip()), "/examtime %d 09:00" % lvn),
+        ("المكان", bool(str(meta.get("place") or "").strip()), "/examplace %d قاعة 3" % lvn),
+        ("الشنطة كاملة", not kit_missing, "/kitcheck"),
+        ("الأخطاء اتقفلت", not miss, "/mistakesheet %d" % lvn),
+        ("امتحان محاكاة", bool(mocks), "/mocklevel %d" % lvn),
+    ]
+    ready = len([r for r in rows if r[1]])
+    pct = int(round(100.0 * ready / len(rows)))
+    lines = ["\u2705 <b>تشيك ليست امتحان مستوى %d</b> · %d%%" % (lvn, pct), ""]
+    if days is not None and days >= 0:
+        lines.append("فاضل <b>%d</b> يوم." % days)
+        lines.append("")
+    for name, ok, fix in rows:
+        if ok:
+            lines.append("\u2705 %s" % name)
+        else:
+            lines.append("\u26A0\uFE0F %s · <code>%s</code>" % (name, fix))
+    if kit_missing:
+        lines.append("")
+        lines.append("ناقص في الشنطة: %s" % "، ".join([str(x) for x in kit_missing[:5]]))
+    if pct == 100:
+        lines.append("")
+        lines.append("كله تمام · توكل على الله \U0001F4AA")
+    return True, "\n".join(lines)
+
+
+async def cmd_examcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/examcheck 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = exam_check(update.effective_user.id, args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -17068,6 +17182,8 @@ def help_lines() -> str:
         "/examtime وقت امتحان مستوى (/examtime 3 09:00)\n"
         "/examplace مكان امتحان مستوى (/examplace 3 قاعة 3)\n"
         "/examdone خلّصت امتحان مستوى (/examdone 3)\n"
+        "/examwarm تسخين قبل الامتحان (/examwarm 3)\n"
+        "/examcheck تشيك ليست قبل الامتحان (/examcheck 3)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
         "/reasonlevel أسباب أخطائك لكل مستوى\n"
