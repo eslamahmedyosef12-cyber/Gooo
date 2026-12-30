@@ -15079,6 +15079,8 @@ def command_handlers():
         CommandHandler("deleteaccount", cmd_deleteaccount),
         CommandHandler("sharecard", cmd_sharecard),
         CommandHandler("classsrs", cmd_classsrs),
+        CommandHandler("errsource", cmd_errsource),
+        CommandHandler("settings", cmd_settings),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21676,6 +21678,186 @@ def class_srs_text():
     return "\n".join(lines)
 
 
+# ------------------------------------------------- من فين أخطاؤك + لوحة إعداداتك (دورة ٢٢٥)
+ERR_SOURCES = (("daily_answer", "تحدي اليوم"), ("srs_answer", "بطاقات المراجعة"),
+               ("qotd", "سؤال اليوم"), ("drill_answer", "تمارين وتدريب"))
+
+
+def err_sources(uid, days=60):
+    """أخطاؤك مقسّمة على مصدرها: تحدي، بطاقات، سؤال اليوم، تمارين، محاكاة."""
+    uid = int(uid)
+    days = max(7, min(180, int(days or 60)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    kinds = tuple(k for k, _l in ERR_SOURCES)
+    rows = _all("SELECT kind, data FROM px_events WHERE user_id=? AND ts>=? "
+                "AND kind IN (%s)" % ",".join("?" * len(kinds)),
+                tuple([uid, since] + list(kinds)))
+    stat = {k: {"label": label, "total": 0, "wrong": 0} for k, label in ERR_SOURCES}
+    for r in rows:
+        k = str(r["kind"])
+        e = stat.get(k)
+        if not e:
+            continue
+        e["total"] += 1
+        if not _answer_ok(k, r.get("data")):
+            e["wrong"] += 1
+    mk = _one("SELECT COUNT(*) n, COALESCE(SUM(score),0) s, COALESCE(SUM(total),0) t "
+              "FROM px_mock WHERE user_id=? AND state='done' AND substr(started,1,10)>=?",
+              (uid, since)) or {}
+    mock_wrong = max(0, int(mk.get("t") or 0) - int(mk.get("s") or 0))
+    stat["mock"] = {"label": "المحاكاة", "total": int(mk.get("t") or 0),
+                    "wrong": mock_wrong}
+    rows_out = [{"kind": k, "label": v["label"], "total": v["total"], "wrong": v["wrong"],
+                 "rate": (int(round(100.0 * v["wrong"] / v["total"])) if v["total"] else None)}
+                for k, v in stat.items() if v["total"]]
+    rows_out.sort(key=lambda r: -r["wrong"])
+    return {"rows": rows_out, "days": days,
+            "total": sum(r["total"] for r in rows_out),
+            "wrong": sum(r["wrong"] for r in rows_out)}
+
+
+def err_sources_text(uid, days=60):
+    d = err_sources(uid, days)
+    lines = ["\U0001F50E <b>أخطاؤك جاية من فين</b>", ""]
+    if not d["rows"]:
+        lines.append("مفيش إجابات مسجلة في آخر %d يوم." % d["days"])
+        lines.append("ابدأ بـ <code>/daily</code> أو <code>/cards</code>.")
+        return "\n".join(lines)
+    lines.append("آخر <b>%d</b> يوم: <b>%d</b> خطأ من <b>%d</b> إجابة."
+                 % (d["days"], d["wrong"], d["total"]))
+    lines.append("")
+    for r in d["rows"]:
+        if r["rate"] is None:
+            lines.append("• %s: <b>%d</b> خطأ (نسبة مش معروفة)" % (r["label"], r["wrong"]))
+        else:
+            lines.append("• %s: <b>%d</b> خطأ (%d%% غلط)" % (r["label"], r["wrong"], r["rate"]))
+    worst = d["rows"][0]
+    lines.append("")
+    if worst["rate"] is not None and worst["rate"] >= 40:
+        lines.append("\u26A0\uFE0F أعلى نسبة غلط عندك في <b>%s</b> (%d%%) — "
+                     "ده أول حاجة تظبطها." % (worst["label"], worst["rate"]))
+    else:
+        lines.append("أكتر أخطاء عندك في <b>%s</b> — راجعها الأول." % worst["label"])
+    return "\n".join(lines)
+
+
+SETTING_KEYS = ("remind", "family", "quiet", "daily", "week")
+
+
+def settings_view(uid):
+    """كل تفضيلاتك في مكان واحد."""
+    uid = int(uid)
+    return {"remind": pref(uid, "global", "remind_at", "") or "",
+            "family": family_weekly_on(uid),
+            "quiet": pref(uid, "global", "quiet", "") or "",
+            "daily": pref(uid, "global", "daily_goal", 0) or 0,
+            "week": pref(uid, "global", "week_goal", 0) or 0,
+            "hidden": len(hidden_levels(uid)), "pinned": len(pinned_levels(uid))}
+
+
+def settings_set(uid, key, value):
+    """يغيّر تفضيل واحد. يرجّع (تم؟, رسالة)."""
+    uid = int(uid)
+    key = str(key or "").strip().lower()
+    value = str(value or "").strip()
+    if key == "remind":
+        if value.lower() in ("off", "ايقاف", "إيقاف"):
+            set_pref(uid, "global", "remind_at", "off")
+            return True, "\U0001F515 تذكير المذاكرة اليومي اتقفل."
+        m = re.match(r"^(\d{1,2}):(\d{2})$", value)
+        if not m or not (0 <= int(m.group(1)) <= 23 and 0 <= int(m.group(2)) <= 59):
+            return False, "اكتب الوقت بالشكل ده: <code>/settings remind 20:00</code> أو off"
+        set_pref(uid, "global", "remind_at", "%02d:%s" % (int(m.group(1)), m.group(2)))
+        return True, "\u23F0 التذكير اليومي بقى <b>%s</b>." % value
+    if key == "family":
+        on = value.lower() in ("on", "1", "تشغيل", "true")
+        if value.lower() not in ("on", "1", "off", "0", "تشغيل", "ايقاف", "إيقاف", "true", "false"):
+            return False, "اكتب: <code>/settings family on</code> أو off"
+        set_family_weekly(uid, on)
+        return True, ("\U0001F468\u200D\U0001F469\u200D\U0001F467 التقرير الأسبوعي للأهل: %s"
+                      % ("\u2705 شغال" if on else "\u274C مقفول"))
+    if key == "quiet":
+        if value.lower() in ("off", "ايقاف", "إيقاف", ""):
+            set_pref(uid, "global", "quiet", "off")
+            return True, "\U0001F514 الوضع الهادي اتقفل."
+        m = re.match(r"^(\d{1,2}:\d{2})\s*-\s*(\d{1,2}:\d{2})$", value)
+        if not m:
+            return False, "اكتب الفترة كده: <code>/settings quiet 23:00-08:00</code>"
+        set_pref(uid, "global", "quiet", "%s-%s" % (m.group(1), m.group(2)))
+        return True, "\U0001F515 الوضع الهادي من <b>%s</b> لـ <b>%s</b>." % (m.group(1), m.group(2))
+    if key == "daily":
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            return False, "اكتب عدد دقايق: <code>/settings daily 30</code>"
+        if n < 5 or n > 300:
+            return False, "الهدف اليومي من ٥ لـ ٣٠٠ دقيقة."
+        set_pref(uid, "global", "daily_goal", n)
+        return True, "\U0001F3AF هدفك اليومي: <b>%d</b> دقيقة." % n
+    if key == "week":
+        try:
+            n = int(value)
+        except (TypeError, ValueError):
+            return False, "اكتب عدد: <code>/settings week 5</code>"
+        if n < 1 or n > 40:
+            return False, "هدف الأسبوع من ١ لـ ٤٠."
+        set_pref(uid, "global", "week_goal", n)
+        return True, "\U0001F3AF هدفك الأسبوعي: <b>%d</b>." % n
+    return False, ("الإعدادات: <code>remind</code> · <code>family</code> · <code>quiet</code> · "
+                   "<code>daily</code> · <code>week</code>")
+
+
+def settings_text(uid):
+    v = settings_view(uid)
+    lines = ["\u2699\uFE0F <b>إعداداتك</b>", ""]
+    if v["remind"] and v["remind"] != "off":
+        lines.append("\u23F0 تذكير المذاكرة: <b>%s</b>" % v["remind"])
+    else:
+        lines.append("\u23F0 تذكير المذاكرة: مقفول")
+    lines.append("\U0001F468\u200D\U0001F469\u200D\U0001F467 تقرير الأهل الأسبوعي: %s"
+                 % ("شغال" if v["family"] else "مقفول"))
+    if v["quiet"] and v["quiet"] != "off":
+        lines.append("\U0001F515 الوضع الهادي: <b>%s</b>" % v["quiet"])
+    if v["daily"]:
+        lines.append("\U0001F3AF هدف اليوم: <b>%s</b> دقيقة" % v["daily"])
+    if v["week"]:
+        lines.append("\U0001F3AF هدف الأسبوع: <b>%s</b>" % v["week"])
+    if v["hidden"]:
+        lines.append("\U0001F648 مستويات مخفية من الترتيب: <b>%d</b>" % v["hidden"])
+    if v["pinned"]:
+        lines.append("\U0001F4CC مستويات مثبتة: <b>%d</b>" % v["pinned"])
+    lines.append("")
+    lines.append("غيّر حاجة:")
+    lines.append("<code>/settings remind 20:00</code> · <code>/settings family on</code>")
+    lines.append("<code>/settings quiet 23:00-08:00</code> · <code>/settings daily 30</code>")
+    return "\n".join(lines)
+
+
+async def cmd_errsource(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    days = 60
+    if context.args:
+        try:
+            days = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            days = 60
+    await update.message.reply_text(err_sources_text(update.effective_user.id, days),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_settings(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = [str(a).strip() for a in (context.args or [])]
+    if len(args) >= 2:
+        ok, msg = settings_set(uid, args[0], " ".join(args[1:]))
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(settings_text(uid), reply_markup=_home_kb())
+
+
 async def cmd_sharecard(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21984,6 +22166,8 @@ def help_lines() -> str:
         "/deleteaccount مسح بياناتك نهائيًا (بتأكيد)\n"
         "/sharecard كارت إنجازك + لينك الدعوة\n"
         "/classsrs (للمشرف) بطاقات المراجعة المستحقة في الفصل\n"
+        "/errsource أخطاؤك جاية من فين (مثال: /errsource 60)\n"
+        "/settings إعداداتك: تذكير، تقرير الأهل، وضع هادي، أهداف\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

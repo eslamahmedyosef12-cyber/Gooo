@@ -91,6 +91,7 @@ DEFAULT = {
     "subj_day": {},            # "sid::YYYY-MM-DD" -> دقايق المادة في اليوم
     "subj_goal": {},           # sid -> هدف الدقايق الأسبوعي للمادة
     "plan_pin": {},            # "sid::title" -> 1 ملف مثبّت في الخطة
+    "mute_until": "",          # إيقاف التنبيهات لحد الوقت ده (ISO)
 }
 
 
@@ -6307,6 +6308,8 @@ HELP_GROUPS = [
         ("/missbysubj", "أخطاؤك لكل مادة"),
         ("/planpin", "ثبّت ملف في الخطة (مثال: /planpin fiqh الوضوء)"),
         ("/remindlist", "كل تذكيراتك في مكان واحد"),
+        ("/mute", "كتم التنبيهات لمدة (مثال: /mute 2h)"),
+        ("/subjnext", "تذاكر إيه دلوقتي؟"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17189,6 +17192,155 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- ترتيب مراجعة المواضيع + تغيّر وقت المواد (دورة ٢٢٢)
 # ------------------------------------------------- فحص حالة البوت + أخطاؤك لكل مادة (دورة ٢٢٣)
 # ------------------------------------------------- تثبيت ملف في الخطة + كل تذكيراتك (دورة ٢٢٤)
+# ------------------------------------------------- كتم التنبيهات + تذاكر إيه دلوقتي (دورة ٢٢٥)
+def mute_set(spec, st=None):
+    """يوقف التنبيهات لمدة: 2h / 3d / off."""
+    st = load() if st is None else st
+    raw = str(spec or "").strip().lower()
+    if not raw:
+        return False, "اكتب المدة: <code>/mute 2h</code> أو <code>/mute 3d</code> أو off"
+    if raw in ("off", "ايقاف", "إيقاف", "0"):
+        st["mute_until"] = ""
+        save(st)
+        return True, "\U0001F514 التنبيهات رجعت شغالة."
+    m = re.match(r"^(\d{1,3})\s*([hd])$", raw)
+    if not m:
+        return False, "اكتب المدة كده: <code>/mute 2h</code> (ساعات) أو <code>/mute 3d</code> (أيام)"
+    n = int(m.group(1))
+    if n < 1 or n > 240:
+        return False, "المدة من ١ لـ ٢٤٠."
+    delta = dt.timedelta(hours=n) if m.group(2) == "h" else dt.timedelta(days=n)
+    until = now_local() + delta
+    st["mute_until"] = until.strftime("%Y-%m-%dT%H:%M:%S")
+    save(st)
+    return True, ("\U0001F515 التنبيهات متوقفة لحد <b>%s</b>."
+                  % until.strftime("%Y-%m-%d %H:%M"))
+
+
+def mute_state(st=None):
+    st = load() if st is None else st
+    raw = str(st.get("mute_until") or "").strip()
+    if not raw:
+        return None
+    try:
+        until = dt.datetime.fromisoformat(raw)
+    except ValueError:
+        return None
+    now = now_local()
+    if until.tzinfo is None:
+        until = until.replace(tzinfo=now.tzinfo)
+    if until <= now:
+        return None
+    return until
+
+
+def mute_text(st=None):
+    st = load() if st is None else st
+    until = mute_state(st)
+    lines = ["\U0001F515 <b>كتم التنبيهات</b>", ""]
+    if not until:
+        lines.append("التنبيهات شغالة عادي.")
+        lines.append("")
+        lines.append("تكتمها: <code>/mute 2h</code> — أو <code>/mute 3d</code> قبل الامتحانات.")
+        return "\n".join(lines)
+    left = until - now_local()
+    mins = max(1, int(left.total_seconds() // 60))
+    lines.append("التنبيهات متوقفة لحد <b>%s</b>." % until.strftime("%Y-%m-%d %H:%M"))
+    if mins >= 60:
+        lines.append("فاضل <b>%d</b> ساعة و <b>%d</b> دقيقة." % (mins // 60, mins % 60))
+    else:
+        lines.append("فاضل <b>%d</b> دقيقة." % mins)
+    lines.append("")
+    lines.append("ترجّعها دلوقتي: <code>/mute off</code>")
+    return "\n".join(lines)
+
+
+def subj_next(st=None):
+    """إيه المادة اللي تذاكرها دلوقتي؟ بالأولوية: امتحان قريب + وقت قليل + ملفات فاضلة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    exams = {}
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            exams[sid] = (dt.date.fromisoformat(str(day)[:10]) - t).days
+        except (TypeError, ValueError):
+            continue
+    pending = {}
+    for sid, _idx, item in all_items():
+        title = str(item.get("t") or "")
+        if not title:
+            continue
+        rec = (st.get("items") or {}).get(key(sid, title)) or {}
+        if not rec.get("done"):
+            pending[sid] = int(pending.get(sid) or 0) + 1
+    this_mon = t - dt.timedelta(days=t.weekday())
+    week = {this_mon + dt.timedelta(days=i) for i in range(7)}
+    mins = {}
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, ds = str(k).partition("::")
+        try:
+            when = dt.date.fromisoformat(str(ds)[:10])
+        except ValueError:
+            continue
+        if when in week:
+            mins[sid] = int(mins.get(sid) or 0) + int(v or 0)
+    goals = st.get("subj_goal") or {}
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        left = exams.get(sid)
+        p = int(pending.get(sid) or 0)
+        m = int(mins.get(sid) or 0)
+        if not p and left is None:
+            continue
+        score = 0.0
+        why = []
+        if left is not None and 0 <= left <= 7:
+            score += (8 - left) * 3.0
+            why.append("امتحانها بعد %d يوم" % left if left else "امتحانها النهارده")
+        if p:
+            score += min(10.0, p * 1.5)
+            why.append("%d ملف فاضل" % p)
+        g = int(goals.get(sid) or 0)
+        if g and m < g:
+            score += min(6.0, (g - m) / 30.0)
+            why.append("وقتها %d من هدف %d" % (m, g))
+        elif not g and m == 0:
+            score += 1.5
+            why.append("لسه ما خدتش وقت الأسبوع ده")
+        if score <= 0:
+            continue
+        rows.append({"sid": sid, "name": sec.get("n") or sid, "score": round(score, 1),
+                     "pending": p, "left": left, "min": m, "why": why})
+    rows.sort(key=lambda r: -r["score"])
+    return rows
+
+
+def subj_next_text(st=None):
+    st = load() if st is None else st
+    rows = subj_next(st)
+    lines = ["\U0001F9ED <b>تذاكر إيه دلوقتي؟</b>", ""]
+    if not rows:
+        lines.append("كل حاجة متظبطة — مفيش مادة مستعجلة \u2705")
+        lines.append("لو عايز خطة جديدة: <code>/planauto</code>")
+        return "\n".join(lines)
+    top = rows[0]
+    lines.append("ابدأ بـ <b>%s</b>" % _clip(top["name"], 30))
+    for w in top["why"][:3]:
+        lines.append("• " + w)
+    lines.append("")
+    lines.append("افتح ملفاتها: <code>/plan</code> · وقتها: <code>/subjtime %s 25</code>"
+                 % top["sid"])
+    if len(rows) > 1:
+        lines.append("")
+        lines.append("<b>بعدها:</b>")
+        for r in rows[1:4]:
+            lines.append("• %s — %s" % (_clip(r["name"], 25), " · ".join(r["why"][:2])))
+    return "\n".join(lines)
+
+
 def plan_pin_add(sid, title, st=None):
     """يثبّت ملف في الخطة — /planauto ميشيلهوش."""
     st = load() if st is None else st
@@ -18156,6 +18308,18 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mute", "/كتم_التنبيهات"):
+        if args:
+            ok, msg = mute_set(args[0], st)
+            return (msg, {"inline_keyboard": [[
+                {"text": "\u23F0 التذكيرات", "callback_data": "home"}]]}, None)
+        return (mute_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F515 كتم ساعتين", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjnext", "/أذاكر_إيه"):
+        return (subj_next_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planpin", "/ثبّت_ملف"):
         if args and str(args[0]).strip().lower() in ("off", "الغاء", "إلغاء"):
