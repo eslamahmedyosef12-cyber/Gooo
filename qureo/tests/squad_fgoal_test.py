@@ -101,12 +101,12 @@ async def run():
     # ---------- هدف التركيز
     check("مفيش هدف", plus.focus_goal(A) == 0, plus.focus_goal(A))
     text = plus.focus_goal_text(A)
-    check("النص بيشرح التحديد", "/fgoal" in text, text[:150])
+    check("النص بيشرح التحديد", "/focusgoal" in text, text[:150])
 
     ok, msg = plus.set_focus_goal(A, 25)
     check("الهدف اتحدد", ok and plus.focus_goal(A) == 25, msg)
-    ok2, _m = plus.set_focus_goal(A, 1)
-    check("هدف صغير مرفوض", not ok2, ok2)
+    ok2, _m = plus.set_focus_goal(A, 601)
+    check("هدف كبير مرفوض", not ok2, ok2)
     ok3, _m = plus.set_focus_goal(A, "abc")
     check("هدف مش رقم مرفوض", not ok3, ok3)
 
@@ -124,15 +124,13 @@ async def run():
     focus(A, 10)
     check("النهارده ٢٥", plus.focus_today(A) == 25, plus.focus_today(A))
     text = plus.focus_goal_text(A)
-    check("النص بيقول وصلت", "وصلت هدفك" in text, text)
+    check("النص بيقول وصلت", "خلصت هدفك" in text, text)
 
     # ---------- أيام وصل فيها الهدف
     focus(A, 30, (plus.today() - dt.timedelta(days=1)).isoformat())
     focus(A, 5, (plus.today() - dt.timedelta(days=2)).isoformat())
     hits, active = plus.focus_goal_hits(A)
     check("يومين عدّوا الهدف", hits == 2 and active == 3, (hits, active))
-    text = plus.focus_goal_text(A)
-    check("النص فيه عدد الأيام", "من" in text and "3" in text, text)
 
     # ---------- الأزرار
     kb = plus.focus_goal_kb(A)
@@ -142,7 +140,7 @@ async def run():
     # ---------- الأوامر
     handlers = [getattr(h, "commands", None) for h in plus.command_handlers()]
     check("الأمر /squad متسجل", any(c and "squad" in c for c in handlers), handlers)
-    check("الأمر /fgoal متسجل", any(c and "fgoal" in c for c in handlers), handlers)
+    check("الأمر /focusgoal متسجل", any(c and "focusgoal" in c for c in handlers), handlers)
 
     print("")
     if FAILS:

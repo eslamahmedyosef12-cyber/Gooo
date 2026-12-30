@@ -6252,6 +6252,9 @@ HELP_GROUPS = [
         ("/targetmove", "هل بتقرب من هدفك ولا بتبعد"),
         ("/focusgrade", "تركيزك مقابل درجاتك أسبوع بأسبوع"),
         ("/gradesplit", "توزيع درجاتك على المواد"),
+        ("/kitadd", "ضيف حاجة في شنطة الامتحان"),
+        ("/kitdel", "امسح حاجة من الشنطة برقمها"),
+        ("/notesgap", "مواد فيها أخطاء ومفيش عليها ملاحظات"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15896,6 +15899,105 @@ def grade_split_text(st=None, days=30):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ تعديل الشنطة
+def kit_add(text, st=None):
+    """ضيف حاجة في شنطة الامتحان."""
+    st = load() if st is None else st
+    t = (text or "").strip()
+    if len(t) < 2:
+        return False, "اكتب الحاجة اللي عايز تضيفها: <code>/kitadd آلة حاسبة</code>"
+    items = kit_items(st)
+    if any(str(it.get("t") or "").strip() == t[:80] for it in items):
+        return False, "«%s» موجودة في الشنطة خلاص." % _esc(t[:40])
+    if len(items) >= 30:
+        return False, "الشنطة وصلت ٣٠ حاجة — امسح واحدة الأول: <code>/kitdel 3</code>"
+    items.append({"t": t[:80], "done": False})
+    kit_save(items, st)
+    return True, ("✅ اتضافت: <b>%s</b>\nالشنطة بقت <b>%d</b> حاجة — "
+                  "شوفها: <code>/kitcheck</code>" % (_esc(t[:80]), len(items)))
+
+
+def kit_del(index, st=None):
+    """امسح حاجة من الشنطة برقمها (زي ما ظاهرة في /kitcheck)."""
+    st = load() if st is None else st
+    items = kit_items(st)
+    try:
+        i = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الحاجة زي ما هو في <code>/kitcheck</code>: <code>/kitdel 3</code>"
+    if not 1 <= i <= len(items):
+        return False, "مفيش حاجة برقم %d — الشنطة فيها %d حاجة." % (i, len(items))
+    gone = items.pop(i - 1)
+    kit_save(items, st)
+    return True, "🗑 اتمسحت: <b>%s</b>\nفاضل <b>%d</b> حاجة." % (
+        _esc(str(gone.get("t") or "")), len(items))
+
+
+# ------------------------------------------------------------------ أخطاء بدون ملاحظات
+def notes_gap_rows(st=None):
+    """لكل مادة: أخطاء مفتوحة في بنك الغلطات مقابل عدد الملاحظات."""
+    st = load() if st is None else st
+    bank = {}
+    for r in (st.get("mistake_bank") or []):
+        if not isinstance(r, dict) or str(r.get("fixed") or "").strip():
+            continue
+        sid = str(r.get("sid") or "")
+        if sid:
+            bank[sid] = bank.get(sid, 0) + 1
+    notes = {}
+    for key in (st.get("notes") or {}):
+        sid = str(key).split("::")[0]
+        if sid:
+            notes[sid] = notes.get(sid, 0) + 1
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        m, n = bank.get(sid, 0), notes.get(sid, 0)
+        if not m and not n:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "mis": m, "notes": n})
+    out.sort(key=lambda r: (r["notes"] - r["mis"], -r["mis"]))
+    return out
+
+
+def notes_gap_text(st=None):
+    """المواد اللي بتغلط فيها ومكتوبش عليها ملاحظات."""
+    st = load() if st is None else st
+    rows = notes_gap_rows(st)
+    lines = ["\U0001F4DD <b>أخطاء من غير ملاحظات</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء ولا ملاحظات مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/mb</code>")
+        return "\n".join(lines)
+    gaps = [r for r in rows if r["mis"] and not r["notes"]]
+    thin = [r for r in rows if r["mis"] >= 3 and r["notes"] and r["mis"] > r["notes"]]
+    if not gaps and not thin:
+        lines.append("كل مادة فيها أخطاء عندك عليها ملاحظة — شغل نضيف.")
+        lines.append("")
+        lines.append("ملاحظاتك: <code>/notes</code>")
+        return "\n".join(lines)
+    if gaps:
+        lines.append("<b>مواد فيها أخطاء ومفيش عليها ملاحظة:</b>")
+        for r in gaps[:6]:
+            lines.append("• <b>%s</b> — <b>%d</b> غلطة · "
+                         "اكتب: <code>/note %s نص الملاحظة</code>"
+                         % (_esc(r["name"]), r["mis"], r["sid"]))
+    if thin:
+        if gaps:
+            lines.append("")
+        lines.append("<b>مواد ملاحظاتها أقل من أخطائها:</b>")
+        for r in thin[:5]:
+            lines.append("• <b>%s</b> — %d غلطة · %d ملاحظة"
+                         % (_esc(r["name"]), r["mis"], r["notes"]))
+    lines.append("")
+    lines.append("بنك الغلطات: <code>/mb</code> · ملاحظاتك: <code>/notes</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16031,6 +16133,18 @@ def handle_command(text, sections=None):
     if cmd in ("/gradeflow", "/إيقاع_الدرجات"):
         return (grade_flow_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitadd", "/ضيف_للشنطة"):
+        ok, msg = kit_add(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitdel", "/امسح_من_الشنطة"):
+        ok, msg = kit_del(args[0] if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesgap", "/ملاحظات_ناقصة"):
+        return (notes_gap_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD ملاحظاتي", "callback_data": "p:notes"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/focusgrade", "/تركيز_ودرجاتي"):
         return (focus_grade_text(st), {"inline_keyboard": [[

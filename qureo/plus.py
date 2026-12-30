@@ -15129,6 +15129,8 @@ def command_handlers():
         CommandHandler("mocktrend", cmd_mocktrend),
         CommandHandler("examgoal", cmd_examgoal),
         CommandHandler("focusquiz", cmd_focusquiz),
+        CommandHandler("notegap", cmd_notegap),
+        CommandHandler("srsahead", cmd_srsahead),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19459,6 +19461,120 @@ async def cmd_focusquiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ كروت جاية
+def srs_ahead(uid, days=7):
+    """كروت المراجعة المستحقة كل يوم في الأيام الجاية + المتأخرة."""
+    uid = int(uid)
+    t = today()
+    out = []
+    for i in range(int(days)):
+        day = (t + dt.timedelta(days=i)).isoformat()
+        n = _scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND due IS NOT NULL "
+                    "AND substr(due,1,10)=?", (uid, day))
+        out.append({"day": day, "n": int(n or 0)})
+    late = _scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND due IS NOT NULL "
+                   "AND substr(due,1,10)<?", (uid, t.isoformat()))
+    return out, int(late or 0)
+
+
+def srs_ahead_text(uid, days=7):
+    """إيه المستحق عليك في المراجعة الأيام الجاية — عشان متتكدسش."""
+    uid = int(uid)
+    rows, late = srs_ahead(uid, days)
+    total = sum(r["n"] for r in rows) + late
+    lines = ["🗂 <b>مراجعتك الأيام الجاية</b>", ""]
+    if not total:
+        lines.append("مفيش كروت مستحقة في الأسبوع الجاي — تمام.")
+        lines.append("")
+        lines.append("ابدأ كروت جديدة: <code>/cards</code>")
+        return "\n".join(lines)
+    if late:
+        lines.append("⚠️ متأخر عليك <b>%d</b> كارت — راجعهم الأول: <code>/cards</code>"
+                     % late)
+        lines.append("")
+    peak = max([r["n"] for r in rows] + [1])
+    for r in rows:
+        filled = int(round(6.0 * r["n"] / peak)) if r["n"] else 0
+        label = "النهاردة" if r["day"] == today().isoformat() else r["day"][5:]
+        lines.append("%s — %s <b>%d</b>" % (label, "█" * filled + "░" * (6 - filled),
+                                            r["n"]))
+    lines.append("")
+    heavy = [r for r in rows if r["n"] >= max(8, peak // 2)]
+    if heavy:
+        lines.append("أتقل يوم: <b>%s</b> بـ %d كارت — ابدأ فيه بدري."
+                     % (heavy[0]["day"][5:], heavy[0]["n"]))
+    lines.append("سجل مراجعتك: <code>/srsstats</code> · كروتك: <code>/cards</code>")
+    return "\n".join(lines)
+
+
+async def cmd_srsahead(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(srs_forecast_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ أخطاء بدون ملاحظات
+def note_gap_rows(uid):
+    """لكل مستوى: أخطاء مفتوحة وملاحظات — المستويات اللي فيها أخطاء بلا ملاحظات."""
+    uid = int(uid)
+    mis = {}
+    for r in _all("SELECT level, COUNT(*) n FROM mistakes WHERE user_id=? "
+                  "AND mastered=0 GROUP BY level", (uid,)):
+        mis[int(r["level"])] = int(r["n"])
+    notes = {}
+    for r in _all("SELECT level, COUNT(*) n FROM px_notes WHERE user_id=? "
+                  "GROUP BY level", (uid,)):
+        notes[int(r["level"])] = int(r["n"])
+    out = []
+    for lv in sorted(set(mis) | set(notes)):
+        out.append({"level": lv, "mis": mis.get(lv, 0), "notes": notes.get(lv, 0)})
+    out.sort(key=lambda r: (r["notes"] - r["mis"], -r["mis"]))
+    return out
+
+
+def note_gap_text(uid):
+    """المستويات اللي بتغلط فيها ومكتوبش عليها ولا ملاحظة."""
+    uid = int(uid)
+    rows = note_gap_rows(uid)
+    lines = ["\U0001F4DD <b>أخطاء من غير ملاحظات</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء ولا ملاحظات مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/mistakes</code>")
+        return "\n".join(lines)
+    gaps = [r for r in rows if r["mis"] and not r["notes"]]
+    thin = [r for r in rows if r["mis"] >= 3 and r["notes"] and r["mis"] > r["notes"]]
+    if not gaps and not thin:
+        lines.append("كل مستوى فيه أخطاء عندك عليه ملاحظة — شغل نضيف.")
+        lines.append("")
+        lines.append("راجع ملاحظاتك: <code>/notes</code>")
+        return "\n".join(lines)
+    if gaps:
+        lines.append("<b>مستويات فيها أخطاء ومفيش عليها ملاحظة:</b>")
+        for r in gaps[:6]:
+            lines.append("• مستوى %d — <b>%d</b> غلطة · "
+                         "اكتب: <code>/note %d نص الملاحظة</code>"
+                         % (r["level"], r["mis"], r["level"]))
+    if thin:
+        if gaps:
+            lines.append("")
+        lines.append("<b>مستويات ملاحظاتها أقل من أخطائها:</b>")
+        for r in thin[:5]:
+            lines.append("• مستوى %d — %d غلطة · %d ملاحظة"
+                         % (r["level"], r["mis"], r["notes"]))
+    lines.append("")
+    lines.append("أخطاءك: <code>/mistakes</code> · ملاحظاتك: <code>/notes</code>")
+    return "\n".join(lines)
+
+
+async def cmd_notegap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(note_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19571,6 +19687,8 @@ def help_lines() -> str:
         "/mocktrend تطور امتحاناتك التجريبية (/mocktrend)\n"
         "/examgoal حدد هدف درجة لامتحان مستوى (/examgoal 3 85)\n"
         "/focusquiz تركيزك بيفرق في دقتك؟ (/focusquiz)\n"
+        "/notegap مستويات فيها أخطاء ومفيش عليها ملاحظات (/notegap)\n"
+        "/srsahead إيه المستحق في مراجعتك الأيام الجاية (/srsahead)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
