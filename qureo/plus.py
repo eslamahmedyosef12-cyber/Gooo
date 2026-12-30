@@ -15093,6 +15093,8 @@ def command_handlers():
         CommandHandler("quizdrop", cmd_quizdrop),
         CommandHandler("mistakefresh", cmd_mistakefresh),
         CommandHandler("mistakeplan", cmd_mistakeplan),
+        CommandHandler("quizstreak", cmd_quizstreak),
+        CommandHandler("notesweek", cmd_notesweek),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20007,6 +20009,132 @@ async def cmd_mistakeplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ سلسلة التمرين
+def quiz_streak(uid, days=60):
+    """أطول سلسلة أيام ورا بعض حلّيت فيها، وسلسلتك الحالية."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT DISTINCT substr(answered_at,1,10) d FROM quiz_answers "
+                "WHERE user_id=? AND substr(answered_at,1,10)>=? ORDER BY d",
+                (uid, since))
+    dates = []
+    for r in rows:
+        try:
+            dates.append(dt.date.fromisoformat(str(r["d"])))
+        except (TypeError, ValueError):
+            continue
+    if not dates:
+        return {"cur": 0, "best": 0, "days": 0, "last": None}
+    best = cur = 1
+    for a, b in zip(dates, dates[1:]):
+        if (b - a).days == 1:
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 1
+    last = dates[-1]
+    t = today()
+    tail = 0
+    check = t
+    have = set(dates)
+    while check in have:
+        tail += 1
+        check = check - dt.timedelta(days=1)
+    return {"cur": tail, "best": best, "days": len(dates), "last": last}
+
+
+def quiz_streak_text(uid, days=60):
+    """سلسلة أيام التمرين — مش سلسلة الدخول، دي أيام حلّيت فيها فعلاً."""
+    uid = int(uid)
+    d = quiz_streak(uid, days)
+    lines = ["🔥 <b>سلسلة أيام التمرين</b>", ""]
+    if not d["days"]:
+        lines.append("مفيش أيام تمرين مسجلة في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("ابدأ النهاردة: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك الحالية: <b>%d</b> يوم" % d["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم" % d["best"])
+    lines.append("حلّيت في <b>%d</b> يوم من %d." % (d["days"], int(days)))
+    lines.append("")
+    if d["cur"] >= 7:
+        lines.append("👏 أسبوع ورا بعض — ده اللي بيبني المستوى.")
+    elif d["cur"]:
+        lines.append("كمّل: %d يوم كمان وتقفل أسبوع كامل." % (7 - d["cur"]))
+    else:
+        lines.append("⚠️ السلسلة اتكسرت — سؤال واحد النهاردة يرجّعها: "
+                     "<code>/daily</code>")
+    if d["best"] > d["cur"]:
+        lines.append("أحسن سلسلة عندك كانت <b>%d</b> يوم — تقدر تعديها."
+                     % d["best"])
+    lines.append("")
+    lines.append("هدفك اليومي: <code>/quizgoal</code> · إيقاعك: <code>/quizpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملاحظات الأسبوع
+def notes_week_rows(uid, weeks=6):
+    """عدد الملاحظات اللي كتبتها كل أسبوع."""
+    uid = int(uid)
+    t = today()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = int(_scalar("SELECT COUNT(*) FROM px_notes WHERE user_id=? "
+                        "AND substr(ts,1,10)>=? AND substr(ts,1,10)<=?",
+                        (uid, start.isoformat(), end.isoformat())) or 0)
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n})
+    return out
+
+
+def notes_week_text(uid, weeks=6):
+    """إيقاع كتابة الملاحظات — بتكتب ولا بتقرا بس؟"""
+    uid = int(uid)
+    rows = notes_week_rows(uid, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["📝 <b>ملاحظاتك أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("مفيش ملاحظات في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("اكتب ملاحظة: <code>/note 2 نص الملاحظة</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        filled = int(round(6.0 * r["n"] / peak)) if r["n"] else 0
+        lines.append("%s → %s — %s <b>%d</b>"
+                     % (r["start"][5:], r["end"][5:],
+                        "█" * filled + "░" * (6 - filled), r["n"]))
+    lines.append("")
+    this_w = rows[0]["n"]
+    if this_w == 0:
+        lines.append("⚠️ الأسبوع ده لسه مفيش ملاحظة — الملاحظة اللي بتكتبها "
+                     "بعد الغلطة بتوفر عليك ساعات: <code>/note</code>")
+    elif len(rows) > 1 and this_w > rows[1]["n"]:
+        lines.append("🔼 كتبت أكتر من الأسبوع اللي فات (%d مقابل %d)."
+                     % (this_w, rows[1]["n"]))
+    else:
+        lines.append("إجمالي آخر %d أسبوع: <b>%d</b> ملاحظة." % (int(weeks), total))
+    lines.append("")
+    lines.append("ملاحظاتك: <code>/notes</code> · أخطاء بلا ملاحظات: "
+                 "<code>/notegap</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_notesweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(notes_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20127,6 +20255,8 @@ def help_lines() -> str:
         "/quizdrop كتر الأسئلة بيأثر على دقتك؟ (/quizdrop)\n"
         "/mistakefresh أخطاؤك الجديدة مقابل الأسبوع اللي فات (/mistakefresh)\n"
         "/mistakeplan خطة أيام تسدّ فيها أخطاءك (/mistakeplan 7)\n"
+        "/quizstreak سلسلة أيام التمرين (/quizstreak)\n"
+        "/notesweek ملاحظاتك أسبوع بأسبوع (/notesweek)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

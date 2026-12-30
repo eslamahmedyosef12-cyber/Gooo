@@ -6263,6 +6263,8 @@ HELP_GROUPS = [
         ("/mbrate", "نسبة إصلاح غلطاتك"),
         ("/gradeday", "إمتى درجاتك بتوصل فعلاً"),
         ("/doubtspeed", "أسئلتك بتتقفل في كام يوم"),
+        ("/doubtby", "أسئلتك موزعة على المواد"),
+        ("/sessionstart", "بتذاكر أول حاجة إمتى"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16492,6 +16494,118 @@ def doubt_speed_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ أسئلتك مادة بمادة
+def doubt_by_rows(st=None):
+    """لكل مادة: عدد الأسئلة المفتوحة والمقفولة."""
+    st = load() if st is None else st
+    out = {}
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict):
+            continue
+        sid = str(r.get("sid") or "")
+        if not sid:
+            continue
+        b = out.setdefault(sid, {"open": 0, "done": 0})
+        if str(r.get("done") or "").strip():
+            b["done"] += 1
+        else:
+            b["open"] += 1
+    rows = []
+    for sid, b in out.items():
+        rows.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                     "open": b["open"], "done": b["done"],
+                     "total": b["open"] + b["done"]})
+    rows.sort(key=lambda r: (-r["open"], -r["total"]))
+    return rows
+
+
+def doubt_by_text(st=None):
+    """أسئلتك للمدرس موزعة على المواد — فين بتسأل أكتر وفين سايب."""
+    st = load() if st is None else st
+    rows = doubt_by_rows(st)
+    lines = ["❓ <b>أسئلتك مادة بمادة</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة مسجلة.")
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        bits = []
+        if r["open"]:
+            bits.append("<b>%d</b> مفتوح" % r["open"])
+        if r["done"]:
+            bits.append("%d اتقفل" % r["done"])
+        lines.append("• <b>%s</b> — %s" % (_esc(r["name"]), " · ".join(bits)))
+    total_open = sum(r["open"] for r in rows)
+    lines.append("")
+    if total_open:
+        top = rows[0]
+        lines.append("أكتر مادة عندك فيها أسئلة: <b>%s</b> (%d مفتوح)."
+                     % (_esc(top["name"]), top["open"]))
+        lines.append("اسألهم بكرة: <code>/doubt %s نص السؤال</code>" % top["sid"])
+    else:
+        lines.append("كله مقفول ✅ — لو عندك سؤال جديد سجّله قبل ما تنساه.")
+    lines.append("")
+    lines.append("كل الأسئلة: <code>/doubts</code> · سرعتك: <code>/doubtspeed</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بداية مذاكرتك
+def session_start_rows(st=None, days=14):
+    """أول جلسة في كل يوم — بالساعة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    first = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        day = ts[:10]
+        if not day or day < since:
+            continue
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except (TypeError, ValueError):
+            continue
+        if day not in first or when < first[day]:
+            first[day] = when
+    out = [{"day": d, "hour": first[d].hour, "minute": first[d].minute}
+           for d in sorted(first, reverse=True)]
+    return out
+
+
+def session_start_text(st=None, days=14):
+    """بتذاكر أول حاجة إمتى؟ وبتتأخر عن نفسك؟"""
+    st = load() if st is None else st
+    rows = session_start_rows(st, days)
+    lines = ["\U0001F305 <b>بداية مذاكرتك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    for r in rows[:7]:
+        lines.append("• %s — أول جلسة %02d:%02d" % (r["day"][5:], r["hour"], r["minute"]))
+    avg_min = sum(r["hour"] * 60 + r["minute"] for r in rows) / len(rows)
+    avg_h, avg_m = int(avg_min // 60), int(round(avg_min % 60))
+    if avg_m == 60:
+        avg_h, avg_m = avg_h + 1, 0
+    lines.append("")
+    lines.append("متوسط بدايتك: <b>%02d:%02d</b>." % (avg_h, avg_m))
+    late = [r for r in rows if r["hour"] >= 21]
+    if late:
+        lines.append("⚠️ %d يوم بدأت بعد ٩ بالليل — البدري أحسن: "
+                     "جرّب جلسة قبل المغرب." % len(late))
+    elif avg_h < 16:
+        lines.append("👏 بدايتك بدري — ده بيخلي الباقي سهل.")
+    else:
+        lines.append("لو قدّمت أول جلسة ساعة، اليوم كله بيتظبط.")
+    lines.append("")
+    lines.append("جلساتك: <code>/sessions</code> · إيقاعك: <code>/sessiongap</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16636,6 +16750,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtby", "/أسئلتي_بالمواد"):
+        return (doubt_by_text(st), {"inline_keyboard": [[
+            {"text": "\u2753 أسئلتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionstart", "/بداية_مذاكرتي"):
+        return (session_start_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 جلسة تركيز", "callback_data": "p:focus"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradeday", "/أيام_درجاتي"):
         return (grade_day_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
