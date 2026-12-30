@@ -15100,6 +15100,8 @@ def command_handlers():
         CommandHandler("parentcard", cmd_parentcard),
         CommandHandler("classlesson", cmd_classlesson),
         CommandHandler("moodresult", cmd_moodresult),
+        CommandHandler("attendtop", cmd_attendtop),
+        CommandHandler("pollhistory", cmd_pollhistory),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22429,6 +22431,127 @@ def mood_result_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- ترتيب الفصل في الحضور + أرشيف التصويتات (دورة ٢٣١)
+def attend_top(limit=10):
+    """ترتيب الفصل بسلسلة الحضور الحالية وأطول سلسلة."""
+    _ensure_attend()
+    sessions = [str(r["session"]) for r in
+                _all("SELECT DISTINCT session FROM px_attend ORDER BY session")]
+    if not sessions:
+        return []
+    rows = _all("SELECT session, user_id FROM px_attend")
+    mine = {}
+    for r in rows:
+        mine.setdefault(int(r["user_id"]), set()).add(str(r["session"]))
+    names = {int(r["user_id"]): r.get("name") or "طالب"
+             for r in _all("SELECT user_id, name FROM registrations")}
+    out = []
+    for uid, have in mine.items():
+        flags = [x in have for x in sessions]
+        best = cur = 0
+        for f in flags:
+            cur = cur + 1 if f else 0
+            best = max(best, cur)
+        tail = 0
+        for f in reversed(flags):
+            if f:
+                tail += 1
+            else:
+                break
+        out.append({"uid": uid, "name": names.get(uid, "طالب"), "cur": tail,
+                    "best": best, "n": sum(1 for f in flags if f)})
+    out.sort(key=lambda r: (-r["cur"], -r["best"], -r["n"]))
+    return out[:max(1, int(limit))]
+
+
+def attend_top_text(limit=10):
+    rows = attend_top(limit)
+    lines = ["\U0001F4C5 <b>ترتيب الفصل في الحضور</b>", ""]
+    if not rows:
+        lines.append("مفيش حصص مسجلة لسه — <code>/attend</code> تفتح حصة.")
+        return "\n".join(lines)
+    lines.append("بالسلسلة الحالية:")
+    lines.append("")
+    medals = ["\U0001F947", "\U0001F948", "\U0001F949"]
+    for i, r in enumerate(rows, 1):
+        mark = medals[i - 1] if i <= 3 else "%d." % i
+        lines.append("%s <b>%s</b> — %d حصة ورا بعض (أطول: %d)"
+                     % (mark, str(r["name"])[:25], r["cur"], r["best"]))
+    lines.append("")
+    lines.append("الحضور الكلي: <code>/attendsummary</code> · المتأخرين: <code>/attendlate</code>")
+    return "\n".join(lines)
+
+
+def poll_history(limit=5):
+    """آخر تصويتات الفصل ونتايجها."""
+    rows = _all("SELECT id, question, options, closed, created FROM px_poll "
+                "ORDER BY id DESC LIMIT ?", (max(1, int(limit)),))
+    out = []
+    for r in rows:
+        try:
+            opts = json.loads(r["options"] or "[]")
+        except (ValueError, TypeError):
+            opts = []
+        counts = [0] * len(opts)
+        for v in _all("SELECT opt, COUNT(*) n FROM px_vote WHERE poll_id=? GROUP BY opt",
+                      (int(r["id"]),)):
+            try:
+                i = int(v["opt"])
+            except (TypeError, ValueError):
+                continue
+            if 0 <= i < len(counts):
+                counts[i] = int(v["n"] or 0)
+        total = sum(counts)
+        winner = None
+        if total and counts:
+            best = max(range(len(counts)), key=lambda i: counts[i])
+            winner = str(opts[best]) if best < len(opts) else None
+        out.append({"id": int(r["id"]), "question": str(r["question"]),
+                    "closed": bool(r["closed"]), "created": str(r["created"] or "")[:10],
+                    "total": total, "winner": winner})
+    return out
+
+
+def poll_history_text(limit=5):
+    rows = poll_history(limit)
+    lines = ["\U0001F5F3 <b>أرشيف تصويتات الفصل</b>", ""]
+    if not rows:
+        lines.append("مفيش تصويتات لسه — ابدأ واحد: <code>/classvote نراجع إيه؟ | أ | ب</code>")
+        return "\n".join(lines)
+    for r in rows:
+        state = "مقفول" if r["closed"] else "شغال"
+        lines.append("<b>%s</b> <i>(%s · %s)</i>" % (esc(r["question"][:60]), r["created"], state))
+        if r["total"]:
+            lines.append("   %d صوت · الأعلى: <b>%s</b>" % (r["total"], esc(str(r["winner"]))))
+        else:
+            lines.append("   مفيش أصوات")
+    lines.append("")
+    lines.append("تصويت جديد: <code>/classvote</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendtop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    limit = 10
+    if context.args:
+        try:
+            limit = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            limit = 10
+    await update.message.reply_text(attend_top_text(limit), reply_markup=owner_kb())
+
+
+async def cmd_pollhistory(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(poll_history_text(), reply_markup=owner_kb())
+
+
 async def cmd_classlesson(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -22900,6 +23023,8 @@ def help_lines() -> str:
         "/parentcard كارت تقدمك جاهز تبعته لأهلك\n"
         "/classlesson (للمشرف) حصة المراجعة الجاية\n"
         "/moodresult طاقتك ونتايج محاكياتك\n"
+        "/attendtop (للمشرف) ترتيب الفصل في الحضور\n"
+        "/pollhistory (للمشرف) أرشيف تصويتات الفصل\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

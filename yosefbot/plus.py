@@ -6320,6 +6320,8 @@ HELP_GROUPS = [
         ("/distractcost", "تكلفة مشتتاتك لكل سبب"),
         ("/sleepplan", "خطة نومك قبل الامتحانات"),
         ("/feelvsresult", "إحساسك بالامتحان مقابل نتيجتك"),
+        ("/moodsubj", "طاقتك في مذاكرة كل مادة"),
+        ("/targetfit", "هل هدفك واقعي؟ (هدفك مقابل مستواك)"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17208,6 +17210,122 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- التزامك بهدف النوم + خطة الأسبوع لكل مادة (دورة ٢٢٨)
 # ------------------------------------------------- المتأخر عن الخطة + تكلفة المشتتات (دورة ٢٢٩)
 # ------------------------------------------------- خطة نومك قبل الامتحانات + إحساسك مقابل نتيجتك (دورة ٢٣٠)
+# ------------------------------------------------- طاقتك في مذاكرة كل مادة + هل هدفك واقعي (دورة ٢٣١)
+def mood_subj_rows(st=None, days=60):
+    """متوسط طاقتك في الأيام اللي بتذاكر فيها كل مادة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    mood = {str(k)[:10]: int(v) for k, v in (st.get("mood") or {}).items()
+            if str(k)[:10] >= since and str(v).isdigit()}
+    by_sid = {}
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, ds = str(k).partition("::")
+        d = str(ds)[:10]
+        if d < since or d not in mood:
+            continue
+        try:
+            mins = int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if mins <= 0:
+            continue
+        by_sid.setdefault(sid, []).append((mood[d], mins))
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        vals = by_sid.get(sid)
+        if not vals:
+            continue
+        avg_mood = round(sum(m for m, _x in vals) / float(len(vals)), 1)
+        out.append({"sid": sid, "name": sec.get("n") or sid, "n": len(vals),
+                    "mood": avg_mood, "min": sum(x for _m, x in vals)})
+    out.sort(key=lambda r: r["mood"])
+    return out
+
+
+def mood_subj_text(st=None):
+    st = load() if st is None else st
+    rows = mood_subj_rows(st)
+    lines = ["\U0001F4DA <b>طاقتك في كل مادة</b>", ""]
+    if not rows:
+        lines.append("محتاج تسجل طاقتك ووقت موادك في نفس اليوم.")
+        lines.append("سجّل: <code>/mood 4</code> و <code>/subjtime fiqh 30</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• %s — متوسط طاقة <b>%s</b> من ٥ (%d يوم · %d دقيقة)"
+                     % (_clip(r["name"], 22), _num(r["mood"]), r["n"], r["min"]))
+    low = [r for r in rows if r["mood"] <= 2.5]
+    lines.append("")
+    if low:
+        lines.append("\u26A0\uFE0F بتذاكر <b>%s</b> وأنت تعبان — جرّب تنقلها للصبح."
+                     % _clip(low[0]["name"], 25))
+    else:
+        lines.append("\u2705 مفيش مادة بتذاكرها وأنت تعبان بشكل ملحوظ.")
+    return "\n".join(lines)
+
+
+def target_fit_rows(st=None):
+    """هدفك في كل مادة مقابل متوسطك وأفضل درجة جبتها."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        tgt = targets.get(sid)
+        if not tgt:
+            continue
+        pcts = []
+        for r in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                sc, mx = float(r.get("s")), float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if mx > 0:
+                pcts.append(100.0 * sc / mx)
+        out.append({"sid": sid, "name": sec.get("n") or sid, "target": float(tgt),
+                    "n": len(pcts),
+                    "avg": (round(sum(pcts) / len(pcts), 1) if pcts else None),
+                    "best": (round(max(pcts), 1) if pcts else None)})
+    out.sort(key=lambda r: -(r["target"] - (r["avg"] or 0)))
+    return out
+
+
+def target_fit_text(st=None):
+    st = load() if st is None else st
+    rows = target_fit_rows(st)
+    lines = ["\U0001F3AF <b>هل هدفك واقعي؟</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف مسجلة.")
+        lines.append("حدد هدف: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["avg"] is None:
+            lines.append("• %s — هدفك <b>%s%%</b> (مفيش درجات لسه)"
+                         % (_clip(r["name"], 22), _num(r["target"])))
+            continue
+        gap = round(r["target"] - r["avg"], 1)
+        mark = "\u2705" if gap <= 0 else ("\U0001F7E1" if gap <= 10 else "\u26A0\uFE0F")
+        lines.append("%s %s — هدفك <b>%s%%</b> · متوسطك <b>%s%%</b> · أفضل <b>%s%%</b>"
+                     % (mark, _clip(r["name"], 22), _num(r["target"]),
+                        _num(r["avg"]), _num(r["best"])))
+    hard = [r for r in rows if r["avg"] is not None and r["target"] - r["avg"] > 10]
+    lines.append("")
+    if hard:
+        top = hard[0]
+        lines.append("\u26A0\uFE0F هدفك في <b>%s</b> أعلى من متوسطك بـ <b>%s</b> نقطة — "
+                     "قربه شوية الأول أو ذاكرها أكتر." % (_clip(top["name"], 25),
+                                                          _num(round(top["target"] - top["avg"], 1))))
+        lines.append("شوف المطلوب: <code>/target fiqh</code>")
+    elif any(r["avg"] is not None for r in rows):
+        lines.append("\u2705 أهدافك قريبة من مستواك — كمّل بنفس الوتيرة.")
+    return "\n".join(lines)
+
+
 def sleep_plan_rows(st=None, days=21):
     """لكل امتحان قريب: نومك المطلوب ووقت ما تنام."""
     st = load() if st is None else st
@@ -18905,6 +19023,14 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodsubj", "/طاقتي_في_موادي"):
+        return (mood_subj_text(st), {"inline_keyboard": [[
+            {"text": "\u26A1 طاقتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetfit", "/هدفي_واقعي"):
+        return (target_fit_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sleepplan", "/خطة_نومي"):
         return (sleep_plan_text(st), {"inline_keyboard": [[
