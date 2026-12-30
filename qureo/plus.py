@@ -15104,6 +15104,8 @@ def command_handlers():
         CommandHandler("noteclear", cmd_noteclear),
         CommandHandler("quizweek", cmd_quizweek),
         CommandHandler("levelcsv", cmd_levelcsv),
+        CommandHandler("kitcsv", cmd_kitcsv),
+        CommandHandler("lessoncsv", cmd_lessoncsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20575,6 +20577,69 @@ async def cmd_levelcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ ملف الشنطة والدروس
+def kit_csv(uid) -> bytes:
+    """شنطة الامتحان (العنصر، جاهز/لأ) في ملف CSV."""
+    import csv
+    import io as _io7
+
+    buf = _io7.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["item", "done"])
+    for it in kit_items(uid):
+        w.writerow([str(it["t"]), 1 if it["done"] else 0])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def lessons_csv(uid) -> bytes:
+    """الدروس اللي فتحتها (مستوى، درس، تاريخ) في ملف CSV."""
+    import csv
+    import io as _io8
+
+    buf = _io8.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "lesson", "seen_at"])
+    for r in _all("SELECT level, lesson, seen_at FROM lesson_progress WHERE user_id=? "
+                  "ORDER BY level, lesson", (int(uid),)):
+        w.writerow([int(r["level"]), str(r["lesson"] or ""), str(r["seen_at"] or "")[:10]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_kitcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(kit_csv(uid)),
+            filename="qureo-examkit.csv",
+            caption="📄 شنطة الامتحان (%d عنصر)" % len(kit_items(uid)))
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
+async def cmd_lessoncsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "لسه مفتحتش دروس. ابدأ: <code>/lessons</code>", reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(lessons_csv(uid)),
+            filename="qureo-lessons.csv",
+            caption="📄 دروسك (%d درس)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20706,6 +20771,8 @@ def help_lines() -> str:
         "/noteclear امسح ملاحظات مستوى كله (/noteclear 2 confirm)\n"
         "/quizweek تمرينك أسبوع بأسبوع (/quizweek)\n"
         "/levelcsv تقدمك في المستويات في ملف (/levelcsv)\n"
+        "/kitcsv شنطة الامتحان في ملف (/kitcsv)\n"
+        "/lessoncsv الدروس اللي فتحتها في ملف (/lessoncsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

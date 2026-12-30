@@ -42,8 +42,8 @@ def main():
     items = plus.kit_items(plus.load())
     check("الشيء اتضاف", any(it["t"] == "شيء غريب" for it in items), items[-1:])
 
-    ok, msg = plus.kit_reset()
-    check("اتعمل الريسِت", ok and "افتراضية" in msg, msg)
+    msg = plus.kit_reset()
+    check("اتعمل الريسِت", isinstance(msg, str) and "افتراضية" in msg, msg)
     items = plus.kit_items(plus.load())
     check("الشيء اتشال", not any(it["t"] == "شيء غريب" for it in items), items)
     check("عدد العناصر الافتراضي", len(items) == len(plus.KIT_DEFAULT), len(items))

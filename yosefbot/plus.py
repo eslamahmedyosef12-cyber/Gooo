@@ -6275,6 +6275,8 @@ HELP_GROUPS = [
         ("/planfinish", "خلّص كل ملفات خطة النهاردة"),
         ("/topicpace", "سرعة تغطيتك للمنهج"),
         ("/todaydone", "حصيلة النهاردة بالأرقام"),
+        ("/sleepsplit", "نوم المدرسة مقابل الويكند"),
+        ("/mbfresh", "أخطاء بنك الغلطات الجديدة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15920,23 +15922,6 @@ def grade_split_text(st=None, days=30):
 
 
 # ------------------------------------------------------------------ تعديل الشنطة
-def kit_add(text, st=None):
-    """ضيف حاجة في شنطة الامتحان."""
-    st = load() if st is None else st
-    t = (text or "").strip()
-    if len(t) < 2:
-        return False, "اكتب الحاجة اللي عايز تضيفها: <code>/kitadd آلة حاسبة</code>"
-    items = kit_items(st)
-    if any(str(it.get("t") or "").strip() == t[:80] for it in items):
-        return False, "«%s» موجودة في الشنطة خلاص." % _esc(t[:40])
-    if len(items) >= 30:
-        return False, "الشنطة وصلت ٣٠ حاجة — امسح واحدة الأول: <code>/kitdel 3</code>"
-    items.append({"t": t[:80], "done": False})
-    kit_save(items, st)
-    return True, ("✅ اتضافت: <b>%s</b>\nالشنطة بقت <b>%d</b> حاجة — "
-                  "شوفها: <code>/kitcheck</code>" % (_esc(t[:80]), len(items)))
-
-
 def kit_del(index, st=None):
     """امسح حاجة من الشنطة برقمها (زي ما ظاهرة في /kitcheck)."""
     st = load() if st is None else st
@@ -16723,15 +16708,6 @@ def focus_by_day_text(st=None, days=28):
 
 
 # ------------------------------------------------------------------ رجّع الشنطة للافتراضي
-def kit_reset(st=None):
-    """يرجّع شنطة الامتحان للعناصر الافتراضية."""
-    st = load() if st is None else st
-    st["exam_kit"] = [{"t": t, "done": False} for t in KIT_DEFAULT]
-    save(st)
-    return True, ("♻️ رجّعت الشنطة للعناصر الافتراضية (%d عنصر)."
-                  % len(KIT_DEFAULT))
-
-
 # ------------------------------------------------------------------ أسئلتك كملف
 def doubts_csv(st=None) -> bytes:
     """كل أسئلتك للمدرس (المادة، السؤال، تاريخ السؤال، تاريخ الإغلاق)."""
@@ -16932,6 +16908,127 @@ def today_done_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ نوم الأسبوع مقابل الويكند
+def sleep_split_rows(st=None, days=28):
+    """متوسط ساعات النوم في أيام المدرسة مقابل الويكند."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    school, weekend = [], []
+    for day, hours in (st.get("sleep") or {}).items():
+        d = str(day or "")[:10]
+        if not d or d < since:
+            continue
+        try:
+            when = dt.date.fromisoformat(d)
+            h = float(hours)
+        except (TypeError, ValueError):
+            continue
+        # الويكند هنا: الجمعة والسبت (weekday 4 و 5)
+        (weekend if when.weekday() in (4, 5) else school).append(h)
+    return {"school": school, "weekend": weekend}
+
+
+def sleep_split_text(st=None, days=28):
+    """نومك في أيام المدرسة مقابل الويكند — بتعوّض ولا بتسهر؟"""
+    st = load() if st is None else st
+    d = sleep_split_rows(st, days)
+    lines = ["\U0001F634 <b>نومك: المدرسة مقابل الويكند</b>", ""]
+    if not d["school"] and not d["weekend"]:
+        lines.append("مفيش ساعات نوم مسجلة في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    if d["school"]:
+        lines.append("أيام المدرسة: متوسط <b>%0.1f</b> ساعة (%d ليلة)."
+                     % (sum(d["school"]) / len(d["school"]), len(d["school"])))
+    if d["weekend"]:
+        lines.append("الويكند: متوسط <b>%0.1f</b> ساعة (%d ليلة)."
+                     % (sum(d["weekend"]) / len(d["weekend"]), len(d["weekend"])))
+    lines.append("")
+    if d["school"] and d["weekend"]:
+        s_avg = sum(d["school"]) / len(d["school"])
+        w_avg = sum(d["weekend"]) / len(d["weekend"])
+        diff = w_avg - s_avg
+        if diff >= 1.5:
+            lines.append("⚠️ بتعوّض في الويكند (%+0.1f ساعة) — ده بيلخبط ساعتك "
+                         "ويخلي بداية الأسبوع صعبة. جرّب فرق أقل من ساعة." % diff)
+        elif diff <= -1.0:
+            lines.append("الويكند نومك فيه أقل (%0.1f ساعة) — خد راحتك فيه، "
+                         "ده وقت التعويض الطبيعي." % diff)
+        else:
+            lines.append("نومك متوازن بين المدرسة والويكند (%+0.1f ساعة) — ممتاز."
+                         % diff)
+    elif d["school"]:
+        lines.append("مفيش ليالي ويكند مسجلة — سجّلهم عشان المقارنة تبان.")
+    lines.append("")
+    if d["school"]:
+        short = [h for h in d["school"] if h < 6]
+        if short:
+            lines.append("ليالي مدرسة أقل من ٦ ساعات: <b>%d</b> — دي اللي بتنزل دقتك."
+                         % len(short))
+    lines.append("هدف نومك: <code>/sleepgoal</code> · اتجاهك: <code>/sleeptrend</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أخطاء بنك الغلطات الجديدة
+def mb_fresh(st=None, days=7):
+    """أخطاء بنك الغلطات الجديدة مقابل الفترة اللي قبلها."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    prev = (t - dt.timedelta(days=2 * int(days) - 1)).isoformat()
+    new_n = old_n = 0
+    by_sid = {}
+    for r in (st.get("mistake_bank") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if not d:
+            continue
+        if d >= since:
+            new_n += 1
+            sid = str(r.get("sid") or "")
+            if sid:
+                by_sid[sid] = by_sid.get(sid, 0) + 1
+        elif d >= prev:
+            old_n += 1
+    return {"new": new_n, "old": old_n, "by_sid": by_sid}
+
+
+def mb_fresh_text(st=None, days=7):
+    """أخطاؤك الجديدة قلت ولا زادت؟"""
+    st = load() if st is None else st
+    d = mb_fresh(st, days)
+    lines = ["🆕 <b>أخطاء بنك الغلطات الجديدة</b> — آخر %d يوم" % int(days), ""]
+    if not d["new"] and not d["old"]:
+        lines.append("مفيش أخطاء مسجلة في آخر %d يوم." % (2 * int(days)))
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/mb</code>")
+        return "\n".join(lines)
+    lines.append("الفترة الأخيرة: <b>%d</b> غلطة" % d["new"])
+    lines.append("اللي قبلها: <b>%d</b> غلطة" % d["old"])
+    lines.append("")
+    if d["old"] and d["new"] < d["old"]:
+        lines.append("👏 قلت <b>%d%%</b> — ده تحسن حقيقي."
+                     % int(round(100.0 * (d["old"] - d["new"]) / d["old"])))
+    elif d["old"] and d["new"] > d["old"]:
+        lines.append("⚠️ زادت <b>%d%%</b> — راجع <code>/mbwhy</code> "
+                     "عشان تعرف السبب المتكرر."
+                     % int(round(100.0 * (d["new"] - d["old"]) / d["old"])))
+    elif d["new"]:
+        lines.append("نفس العدد تقريباً — ثابت.")
+    rows = sorted(d["by_sid"].items(), key=lambda kv: -kv[1])
+    if rows:
+        lines.append("")
+        for sid, n in rows[:3]:
+            name = (section(sid) or {}).get("n") or sid
+            lines.append("• <b>%s</b> — %d غلطة جديدة" % (_esc(name), n))
+    lines.append("")
+    lines.append("بنك الغلطات: <code>/mb</code> · نسبة إصلاحك: <code>/mbrate</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -17076,6 +17173,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepsplit", "/نومي_مقارنة"):
+        return (sleep_split_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbfresh", "/أخطائي_الجديدة"):
+        return (mb_fresh_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F527 بنك الغلطات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicpace", "/سرعة_المنهج"):
         return (topic_pace_text(st), {"inline_keyboard": [[
             {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"},
@@ -17098,7 +17203,7 @@ def handle_command(text, sections=None):
     if cmd in ("/targetscsv", "/ملف_أهدافي"):
         return ("\U0001F4C4 ملف أهدافك جاهز", None, "targetscsv")
     if cmd in ("/kitreset", "/رجّع_الشنطة"):
-        ok, msg = kit_reset(st)
+        msg = kit_reset(st)
         return (msg + "\n\n" + kit_text(load()), {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
     if cmd in ("/doubtscsv", "/أسئلتي_ملف"):
