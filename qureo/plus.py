@@ -8869,8 +8869,9 @@ def mistakes_total(uid) -> int:
 def master_mistake(uid, lv, qidx) -> bool:
     """يقفل السؤال بعد ما الطالب يفهمه."""
     try:
-        _exec("UPDATE mistakes SET mastered=1 WHERE user_id=? AND level=? AND qidx=?",
-              (int(uid), int(lv), int(qidx)))
+        _ensure_mistake_closed_col()
+        _exec("UPDATE mistakes SET mastered=1, closed_at=? WHERE user_id=? AND level=? AND qidx=?",
+              (today().isoformat(), int(uid), int(lv), int(qidx)))
         note_event(uid, "mistake_fixed", "%s:%s" % (lv, qidx))
         return True
     except Exception:  # noqa: BLE001
@@ -15087,6 +15088,8 @@ def command_handlers():
         CommandHandler("notegap", cmd_notegap),
         CommandHandler("srsahead", cmd_srsahead),
         CommandHandler("examcount", cmd_examcount),
+        CommandHandler("quizgoal", cmd_quizgoal),
+        CommandHandler("mistakelag", cmd_mistakelag),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19604,6 +19607,174 @@ async def cmd_examcount(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ وقت سد الغلطة
+def _ensure_mistake_closed_col():
+    """عمود closed_at في جدول mistakes (بيتضاف مرة واحدة)."""
+    cols = [str(r.get("name") or "") for r in
+            _all("PRAGMA table_info(mistakes)")]
+    if "closed_at" not in cols:
+        try:
+            _exec("ALTER TABLE mistakes ADD COLUMN closed_at TEXT")
+        except Exception:  # noqa: BLE001
+            pass
+
+
+# ------------------------------------------------------------------ هدف الأسئلة اليومي
+def quiz_goal(uid) -> int:
+    """هدف عدد الأسئلة في اليوم (٠ = مفيش)."""
+    try:
+        return max(0, int(str(meta_get("quizgoal:%d" % int(uid), "0")).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_quiz_goal(uid, n):
+    try:
+        n = int(str(n).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأسئلة: <code>/quizgoal 20</code>"
+    if n < 0 or n > 300:
+        return False, "الهدف من ٠ لـ ٣٠٠ سؤال في اليوم."
+    meta_set("quizgoal:%d" % int(uid), str(n))
+    if not n:
+        return True, "اتلغى هدف الأسئلة اليومي."
+    return True, "🎯 هدفك بقى <b>%d</b> سؤال في اليوم." % n
+
+
+def quiz_today(uid) -> int:
+    """عدد أسئلة النهاردة."""
+    uid = int(uid)
+    row = _one("SELECT COUNT(*) n FROM quiz_answers WHERE user_id=? "
+               "AND substr(answered_at,1,10)=?", (uid, today().isoformat())) or {}
+    return int(row.get("n") or 0)
+
+
+def quiz_goal_days(uid, days=14):
+    """أيام حققت فيها هدف الأسئلة في آخر كام يوم."""
+    uid = int(uid)
+    goal = quiz_goal(uid)
+    if not goal:
+        return 0, 0
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT substr(answered_at,1,10) d, COUNT(*) n FROM quiz_answers "
+                "WHERE user_id=? AND substr(answered_at,1,10)>=? GROUP BY d",
+                (uid, since))
+    hits = sum(1 for r in rows if int(r["n"] or 0) >= goal)
+    return hits, len(rows)
+
+
+def quiz_goal_text(uid):
+    """هدف الأسئلة اليومي — وتقدمك فيه النهاردة."""
+    uid = int(uid)
+    goal = quiz_goal(uid)
+    done = quiz_today(uid)
+    lines = ["🎯 <b>هدف الأسئلة اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف لسه.")
+        lines.append("")
+        lines.append("حدده: <code>/quizgoal 20</code> — ٢٠ سؤال في اليوم.")
+        lines.append("النهاردة حلّيت <b>%d</b> سؤال." % done)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * done / goal)))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("🎯 الهدف: <b>%d</b> سؤال · النهاردة: <b>%d</b>" % (goal, done))
+    lines.append("█" * filled + "░" * (10 - filled) + " <b>%d%%</b>" % pct)
+    lines.append("")
+    left = goal - done
+    if left > 0:
+        lines.append("فاضل <b>%d</b> سؤال — <code>/daily</code> فيه ٥ على طول." % left)
+    else:
+        lines.append("خلصت هدفك النهارده ✅ — أي زيادة بتحسب لك.")
+    hits, active = quiz_goal_days(uid)
+    if active:
+        lines.append("")
+        lines.append("حققت الهدف <b>%d</b> يوم من آخر %d يوم نشاط." % (hits, active))
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/quizgoal 30</code> · دقتك: <code>/quizpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ وقت سد الغلطة
+def mistake_lag(uid, limit=30):
+    """متوسط الأيام من تسجيل الغلطة لحد ما اتقفلت."""
+    uid = int(uid)
+    _ensure_mistake_closed_col()
+    rows = _all("SELECT seen_at, closed_at FROM mistakes WHERE user_id=? "
+                "AND mastered=1 AND closed_at IS NOT NULL AND closed_at!='' "
+                "ORDER BY closed_at DESC LIMIT ?", (uid, int(limit)))
+    lags = []
+    for r in rows:
+        try:
+            a = dt.date.fromisoformat(str(r.get("seen_at") or "")[:10])
+            b = dt.date.fromisoformat(str(r.get("closed_at") or "")[:10])
+        except (ValueError, TypeError):
+            continue
+        d = (b - a).days
+        if d >= 0:
+            lags.append(d)
+    return lags
+
+
+def mistake_lag_text(uid):
+    """بتقفل غلطاتك بسرعة ولا بتقعد معاك؟"""
+    uid = int(uid)
+    lags = mistake_lag(uid)
+    open_n = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                         (uid,)) or 0)
+    lines = ["⏱ <b>بتقفل غلطاتك في كام يوم؟</b>", ""]
+    if not lags:
+        lines.append("لسه مقفلتش غلطات مسجلة — مفيش قياس.")
+        lines.append("")
+        lines.append("افتح أخطاءك: <code>/mistakes</code> · واقفل اللي اتحل: "
+                     "<code>/mistakewin</code>")
+        if open_n:
+            lines.append("عندك <b>%d</b> غلطة مفتوحة دلوقتي." % open_n)
+        return "\n".join(lines)
+    avg = sum(lags) / len(lags)
+    lines.append("متوسط الوقت: <b>%d</b> يوم (من %d غلطة اتقفلت)."
+                 % (int(round(avg)), len(lags)))
+    fastest, slowest = min(lags), max(lags)
+    lines.append("أسرع واحدة: %d يوم · أبطأ واحدة: %d يوم." % (fastest, slowest))
+    lines.append("")
+    if avg <= 3:
+        lines.append("👏 بتقفل غلطاتك بسرعة — ده أحسن حاجة بتفرق في الدرجة.")
+    elif avg <= 10:
+        lines.append("مقبول، بس لو نزّلتها لأقل من ٣ أيام هتفرق: "
+                     "<code>/mistakesheet</code> ورقة مراجعة.")
+    else:
+        lines.append("⚠️ الغلطة بتقعد معاك %d يوم في المتوسط — "
+                     "الأخطاء القديمة دي بتتسأل في الامتحان." % int(round(avg)))
+        lines.append("ابدأ بـ٣ غلطات النهاردة: <code>/mistakes</code>")
+    if open_n:
+        lines.append("")
+        lines.append("مفتوح دلوقتي: <b>%d</b> غلطة · عمرها: <code>/mistakeage</code>"
+                     % open_n)
+    return "\n".join(lines)
+
+
+async def cmd_quizgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    if args:
+        ok, msg = set_quiz_goal(uid, args[0])
+        if not ok:
+            await update.message.reply_text(msg, reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg + "\n\n" + quiz_goal_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(quiz_goal_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_mistakelag(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_lag_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19719,6 +19890,8 @@ def help_lines() -> str:
         "/notegap مستويات فيها أخطاء ومفيش عليها ملاحظات (/notegap)\n"
         "/srsahead إيه المستحق في مراجعتك الأيام الجاية (/srsahead)\n"
         "/examcount عداد كل امتحاناتك بالأيام (/examcount)\n"
+        "/quizgoal هدف عدد أسئلة في اليوم (/quizgoal 20)\n"
+        "/mistakelag بتقفل غلطاتك في كام يوم (/mistakelag)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

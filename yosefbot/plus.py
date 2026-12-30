@@ -6257,6 +6257,8 @@ HELP_GROUPS = [
         ("/notesgap", "مواد فيها أخطاء ومفيش عليها ملاحظات"),
         ("/planorphan", "ملفات في خطتك مش في المنهج"),
         ("/examkitgap", "ناقص إيه في الشنطة قبل كل امتحان"),
+        ("/gradestreak", "سلسلة أسابيع بتسجل فيها درجات"),
+        ("/feelavg", "إحساسك بالامتحان مقابل نتيجتك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16110,6 +16112,143 @@ def exam_kit_gap_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ سلسلة تسجيل الدرجات
+def grade_streak_rows(st=None, weeks=12):
+    """أسابيع ورا بعض فيها درجة مسجلة (الأحدث الأول)."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = 0
+        for rows in (st.get("grades") or {}).values():
+            for r in (rows or []):
+                if not isinstance(r, dict):
+                    continue
+                d = str(r.get("d") or "")[:10]
+                if d and start.isoformat() <= d <= end.isoformat():
+                    n += 1
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n})
+    return out
+
+
+def grade_streak_text(st=None, weeks=12):
+    """سلسلة الأسابيع اللي بتسجل فيها درجات — وإمتى وقفت."""
+    st = load() if st is None else st
+    rows = grade_streak_rows(st, weeks)
+    lines = ["\U0001F525 <b>سلسلة تسجيل درجاتك</b>", ""]
+    if not any(r["n"] for r in rows):
+        lines.append("مفيش درجات مسجلة في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    cur = 0
+    for r in rows:
+        if r["n"]:
+            cur += 1
+        else:
+            break
+    best = 0
+    run = 0
+    for r in rows:
+        if r["n"]:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    lines.append("سلسلتك الحالية: <b>%d</b> أسبوع · أطول سلسلة: <b>%d</b> أسبوع."
+                 % (cur, best))
+    total = sum(r["n"] for r in rows)
+    active = len([r for r in rows if r["n"]])
+    lines.append("سجلت <b>%d</b> درجة في %d أسبوع من %d." % (total, active, int(weeks)))
+    lines.append("")
+    if cur >= 4:
+        lines.append("👏 ٤ أسابيع أو أكتر ورا بعض — ده اللي بيبني صورة حقيقية عن مستواك.")
+    elif cur:
+        lines.append("كمّل: أسبوع كمان وتقفل شهر كامل من المتابعة.")
+    else:
+        lines.append("⚠️ الأسبوع ده لسه من غير درجة — سجّل اللي عندك قبل ما يضيع.")
+    gaps = [r for r in rows if not r["n"]]
+    if gaps:
+        lines.append("")
+        lines.append("أطول فترة وقفت فيها: من %s لـ %s."
+                     % (gaps[-1]["start"][5:], gaps[0]["end"][5:]))
+    lines.append("")
+    lines.append("الإيقاع: <code>/gradeflow</code> · الاتجاه: <code>/gradetrend</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ إحساسك مقابل الواقع
+def feel_avg_rows(st=None):
+    """متوسط نتيجتك حسب إحساسك قبل/بعد الامتحان."""
+    st = load() if st is None else st
+    feels = st.get("exam_feel") or {}
+    results = st.get("exam_results") or {}
+    buckets = {}
+    for sid, f in feels.items():
+        kind = str((f or {}).get("f") or "").strip()
+        if kind not in ("easy", "ok", "hard"):
+            continue
+        res = [x for x in (results.get(sid) or []) if isinstance(x, dict)]
+        pcts = []
+        for x in res:
+            try:
+                m = float(x.get("m") or 0)
+                sc = float(x.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        if not pcts:
+            continue
+        b = buckets.setdefault(kind, {"n": 0, "sum": 0.0})
+        b["n"] += 1
+        b["sum"] += sum(pcts) / len(pcts)
+    out = []
+    for kind in ("easy", "ok", "hard"):
+        b = buckets.get(kind)
+        if b and b["n"]:
+            out.append({"kind": kind, "n": b["n"], "avg": b["sum"] / b["n"]})
+    return out
+
+
+def feel_avg_text(st=None):
+    """لما بتحس إن الامتحان سهل، بتجيب كام فعلاً؟"""
+    st = load() if st is None else st
+    rows = feel_avg_rows(st)
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    lines = ["\U0001F9E0 <b>إحساسك مقابل أرقامك</b>", ""]
+    if not rows:
+        lines.append("محتاج تسجل إحساسك بنتيجة: <code>/examfeel fiqh صعب</code>")
+        lines.append("وبعدها نتيجتك: <code>/examresult fiqh 17/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• حسّيته <b>%s</b>: متوسطك <b>%d%%</b> (%d مادة)"
+                     % (ar.get(r["kind"], r["kind"]), int(round(r["avg"])), r["n"]))
+    lines.append("")
+    by = {r["kind"]: r["avg"] for r in rows}
+    if "easy" in by and "hard" in by:
+        diff = by["easy"] - by["hard"]
+        if diff >= 8:
+            lines.append("إحساسك مظبوط: الامتحانات اللي حسّيتها سهلة "
+                         "نتايجها أعلى بـ <b>%d نقطة</b>." % int(round(diff)))
+        elif diff <= -8:
+            lines.append("خد بالك: الامتحانات اللي حسّيتها سهلة نتايجها "
+                         "<b>أقل</b> بـ %d نقطة — يمكن بتستعجل فيها."
+                         % int(round(-diff)))
+        else:
+            lines.append("إحساسك مش بيفرق في النتيجة (%+d نقطة) — "
+                         "يعني المشكلة في التحضير مش في يوم الامتحان."
+                         % int(round(diff)))
+    elif "hard" in by and by["hard"] >= 70:
+        lines.append("الامتحانات اللي حسّيتها صعبة جبت فيها %d%% — "
+                     "إحساسك أصعب من الحقيقة." % int(round(by["hard"])))
+    lines.append("")
+    lines.append("كل الإحساسات: <code>/examfeel</code> · ثقتك: <code>/confgap</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16254,6 +16393,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradestreak", "/سلسلة_درجاتي"):
+        return (grade_streak_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/feelavg", "/إحساسي_وأرقامي"):
+        return (feel_avg_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F9E0 إحساسي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planorphan", "/ملفات_غريبة"):
         return (plan_orphan_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C5 خطتي", "callback_data": "p:plan"},
