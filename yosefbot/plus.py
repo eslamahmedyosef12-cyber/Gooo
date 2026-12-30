@@ -6281,6 +6281,8 @@ HELP_GROUPS = [
         ("/focuscsv", "جلسات تركيزك في ملف"),
         ("/cmdfind", "دوّر على أمر بالكلمة"),
         ("/kitcsv", "شنطة الامتحان في ملف"),
+        ("/journalcsv", "تأملاتك الأسبوعية في ملف"),
+        ("/feelscsv", "إحساسك ونتايجك في ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17114,6 +17116,48 @@ def kit_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ ملفات التأمل والإحساس
+def journal_csv(st=None) -> bytes:
+    """تأملاتك الأسبوعية (أسبوع، نص) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["week", "reflection"])
+    for wk in sorted((st.get("journal") or {})):
+        w.writerow([wk, str((st.get("journal") or {})[wk] or "")])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def feels_csv(st=None) -> bytes:
+    """إحساسك بكل مادة ونتيجتها (مادة، إحساس، تاريخ، متوسط النتايج) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "code", "feel", "felt_on", "exam_avg", "results"])
+    ar = {"easy": "سهل", "ok": "متوسط", "hard": "صعب"}
+    feels = st.get("exam_feel") or {}
+    results = st.get("exam_results") or {}
+    for sid, f in feels.items():
+        if not isinstance(f, dict):
+            continue
+        pcts = []
+        for x in (results.get(sid) or []):
+            if not isinstance(x, dict):
+                continue
+            try:
+                m = float(x.get("m") or 0)
+                sc = float(x.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * sc / m)
+        avg = int(round(sum(pcts) / len(pcts))) if pcts else ""
+        w.writerow([(section(sid) or {}).get("n") or sid, sid,
+                    ar.get(str(f.get("f") or ""), str(f.get("f") or "")),
+                    str(f.get("d") or ""), avg, len(pcts)])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -17258,6 +17302,10 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/journalcsv", "/ملف_تأملاتي"):
+        return ("\U0001F4C4 ملف تأملاتك جاهز", None, "journalcsv")
+    if cmd in ("/feelscsv", "/ملف_إحساسي"):
+        return ("\U0001F4C4 ملف إحساسك جاهز", None, "feelscsv")
     if cmd in ("/cmdfind", "/دوّر_على_أمر"):
         return (cmd_search_text(" ".join(args)), {"inline_keyboard": [[
             {"text": "\U0001F4D6 الدليل", "callback_data": "home"}]]}, None)

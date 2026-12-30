@@ -15058,6 +15058,8 @@ def command_handlers():
         CommandHandler("focuscsv", cmd_focuscsv),
         CommandHandler("cmdfind", cmd_cmdfind),
         CommandHandler("mistakecsv", cmd_mistakecsv),
+        CommandHandler("reflectweek", cmd_reflectweek),
+        CommandHandler("savedcsv", cmd_savedcsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20742,6 +20744,100 @@ async def cmd_mistakecsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ تأملاتك أسبوع بأسبوع
+def reflect_week_rows(uid, weeks=6):
+    """أسابيع كتبت فيها تأمل، وطول التأمل."""
+    uid = int(uid)
+    t = today()
+    rows = {str(r["week"]): len(str(r["body"] or "")) for r in
+            _all("SELECT week, body FROM px_reflect WHERE user_id=?", (uid,))}
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        wk = week_key(end)
+        out.append({"start": start.isoformat(), "end": end.isoformat(),
+                    "week": wk, "chars": rows.get(wk, 0)})
+    return out
+
+
+def reflect_week_text(uid, weeks=6):
+    """بتكتب تأمل أسبوعي ولا بيفوتك؟"""
+    uid = int(uid)
+    rows = reflect_week_rows(uid, weeks)
+    wrote = [r for r in rows if r["chars"]]
+    lines = ["🪞 <b>تأملاتك أسبوع بأسبوع</b>", ""]
+    if not wrote:
+        lines.append("مفيش تأملات في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("اكتب سطرين عن أسبوعك: <code>/reflect إيه اللي كان صعب؟</code>")
+        return "\n".join(lines)
+    for r in rows:
+        mark = "✅" if r["chars"] else "—"
+        lines.append("%s %s → %s%s" % (mark, r["start"][5:], r["end"][5:],
+                                       (" · %d حرف" % r["chars"]) if r["chars"] else ""))
+    lines.append("")
+    lines.append("كتبت في <b>%d</b> أسبوع من %d." % (len(wrote), len(rows)))
+    streak = 0
+    for r in rows:
+        if r["chars"]:
+            streak += 1
+        else:
+            break
+    if streak >= 2:
+        lines.append("سلسلتك: <b>%d</b> أسبوع ورا بعض — كمّل." % streak)
+    elif streak == 1:
+        lines.append("الأسبوع ده اتكتب — حاول تسجل كل أسبوع.")
+    else:
+        lines.append("⚠️ الأسبوع ده لسه — سطرين بس ويسجل.")
+    lines.append("")
+    lines.append("تأملاتك: <code>/reflections</code> · إيقاعها: <code>/reflectstreak</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملف المحفوظات
+def saved_csv(uid) -> bytes:
+    """الأسئلة اللي حفظتها (مستوى، سؤال، تاريخ) في ملف CSV."""
+    import csv
+    import io as _io10
+
+    buf = _io10.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "question_index", "saved_on"])
+    for r in _all("SELECT level, qidx, ts FROM px_saved WHERE user_id=? "
+                  "ORDER BY level, qidx", (int(uid),)):
+        w.writerow([int(r["level"]), int(r["qidx"]), str(r["ts"] or "")[:10]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_reflectweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(reflect_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_savedcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_saved WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش أسئلة محفوظة. احفظ سؤال من التمرين أو <code>/questions</code>.",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(saved_csv(uid)),
+            filename="qureo-saved.csv",
+            caption="📄 أسئلتك المحفوظة (%d سؤال)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20879,6 +20975,8 @@ def help_lines() -> str:
         "/focuscsv جلسات تركيزك في ملف (/focuscsv)\n"
         "/cmdfind دوّر على أمر بالكلمة (/cmdfind امتحان)\n"
         "/mistakecsv كراسة أخطائك في ملف (/mistakecsv)\n"
+        "/reflectweek تأملاتك أسبوع بأسبوع (/reflectweek)\n"
+        "/savedcsv أسئلتك المحفوظة في ملف (/savedcsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
