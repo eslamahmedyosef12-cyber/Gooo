@@ -6269,6 +6269,8 @@ HELP_GROUPS = [
         ("/focusbyday", "تركيزك حسب أيام الأسبوع"),
         ("/kitreset", "رجّع الشنطة للعناصر الافتراضية"),
         ("/doubtscsv", "أسئلتك كلها في ملف"),
+        ("/sleepcsv", "سجل نومك في ملف"),
+        ("/targetscsv", "أهدافك وتقدمك في ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16744,6 +16746,36 @@ def doubts_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ ملفات النوم والأهداف
+def sleep_csv(st=None) -> bytes:
+    """سجل نومك (تاريخ، ساعات) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "hours", "goal"])
+    goal = st.get("sleep_goal") or 0
+    for day in sorted((st.get("sleep") or {})):
+        try:
+            hours = float((st.get("sleep") or {})[day])
+        except (TypeError, ValueError):
+            continue
+        w.writerow([day, hours, goal])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def targets_csv(st=None) -> bytes:
+    """أهدافك مع الوضع الحالي لكل مادة في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "code", "target", "current", "gap", "grades", "state"])
+    for r in target_move_rows(st):
+        state = "above" if r["gap"] >= 0 else "below"
+        w.writerow([r["name"], r["sid"], int(round(r["target"])),
+                    int(round(r["cur"])), int(round(r["gap"])), r["n"], state])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16888,6 +16920,10 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepcsv", "/ملف_نومي"):
+        return ("\U0001F4C4 ملف نومك جاهز", None, "sleepcsv")
+    if cmd in ("/targetscsv", "/ملف_أهدافي"):
+        return ("\U0001F4C4 ملف أهدافك جاهز", None, "targetscsv")
     if cmd in ("/kitreset", "/رجّع_الشنطة"):
         ok, msg = kit_reset(st)
         return (msg + "\n\n" + kit_text(load()), {"inline_keyboard": [[

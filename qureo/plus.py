@@ -15099,6 +15099,8 @@ def command_handlers():
         CommandHandler("hardday", cmd_hardday),
         CommandHandler("notescsv", cmd_notescsv),
         CommandHandler("quizcsv", cmd_quizcsv),
+        CommandHandler("examcsv", cmd_examcsv),
+        CommandHandler("mockcsv", cmd_mockcsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20314,6 +20316,90 @@ async def cmd_quizcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ ملفات الامتحانات
+def exams_csv(uid) -> bytes:
+    """امتحاناتك الحقيقية (مستوى، درجة، مجموع، نسبة، تاريخ) في ملف CSV."""
+    import csv
+    import io as _io4
+
+    buf = _io4.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "score", "total", "percent", "date"])
+    for r in _all("SELECT level, score, total, ts FROM px_realexam WHERE user_id=? "
+                  "ORDER BY ts", (int(uid),)):
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        pct = int(round(100.0 * score / total)) if total else 0
+        w.writerow([int(r["level"]), score, total, pct, str(r["ts"] or "")[:10]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def mocks_csv(uid) -> bytes:
+    """امتحانات المحاكاة (تاريخ، درجة، مجموع، نسبة) في ملف CSV."""
+    import csv
+    import io as _io5
+
+    buf = _io5.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["started", "score", "total", "percent"])
+    for r in _all("SELECT score, total, started FROM px_mock WHERE user_id=? "
+                  "AND state='done' ORDER BY started", (int(uid),)):
+        try:
+            total = float(r["total"] or 0)
+            score = float(r["score"] or 0)
+        except (TypeError, ValueError):
+            continue
+        pct = int(round(100.0 * score / total)) if total else 0
+        w.writerow([str(r["started"] or "")[:10], int(score), int(total), pct])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_examcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_realexam WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش امتحانات مسجلة.\n\nسجّل نتيجتك: <code>/realexam 3 17/20</code>",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(exams_csv(uid)),
+            filename="qureo-exams.csv",
+            caption="📄 امتحاناتك (%d امتحان)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
+async def cmd_mockcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_mock WHERE user_id=? AND state='done'",
+                    (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش امتحانات تجريبية خلصتها.\n\nابدأ: <code>/mock</code>",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(mocks_csv(uid)),
+            filename="qureo-mocks.csv",
+            caption="📄 امتحاناتك التجريبية (%d امتحان)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20440,6 +20526,8 @@ def help_lines() -> str:
         "/hardday أوحش أيامك في الأخطاء (/hardday)\n"
         "/notescsv كل ملاحظاتك في ملف (/notescsv)\n"
         "/quizcsv كل إجاباتك في ملف (/quizcsv)\n"
+        "/examcsv امتحاناتك الحقيقية في ملف (/examcsv)\n"
+        "/mockcsv امتحاناتك التجريبية في ملف (/mockcsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

@@ -816,6 +816,26 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4BE نسخة احتياطية من تقدمك — احتفظ بالملف ده"},
                {"document": ("yosef-backup.json", payload)}, mime="application/json")
         return
+    if doc == "sleepcsv":
+        try:
+            payload = plus.sleep_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير النوم فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F634 سجل نومك في ملف"},
+               {"document": ("yosef-sleep.csv", payload)})
+        return
+    if doc == "targetscsv":
+        try:
+            payload = plus.targets_csv()
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "تصدير الأهداف فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F3AF أهدافك وتقدمك في ملف"},
+               {"document": ("yosef-targets.csv", payload)})
+        return
     if doc == "doubts":
         try:
             payload = plus.doubts_csv()
