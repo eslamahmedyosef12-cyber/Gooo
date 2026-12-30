@@ -6312,6 +6312,8 @@ HELP_GROUPS = [
         ("/subjnext", "تذاكر إيه دلوقتي؟"),
         ("/subjtimecsv", "وقت موادك يوم بيوم في ملف CSV"),
         ("/gradevsminutes", "وقتك مقابل درجاتك لكل مادة"),
+        ("/moodexam", "طاقتك ونتايج امتحاناتك"),
+        ("/sleepfocus", "نومك وتركيزك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17196,6 +17198,124 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- تثبيت ملف في الخطة + كل تذكيراتك (دورة ٢٢٤)
 # ------------------------------------------------- كتم التنبيهات + تذاكر إيه دلوقتي (دورة ٢٢٥)
 # ------------------------------------------------- ملف وقت المواد + وقتك مقابل درجاتك (دورة ٢٢٦)
+# ------------------------------------------------- طاقتك ونتايج امتحاناتك + نومك وتركيزك (دورة ٢٢٧)
+def mood_exam_rows(st=None, days=90):
+    """متوسط نتيجة امتحانك حسب طاقتك في نفس اليوم."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    mood = {str(k)[:10]: int(v) for k, v in (st.get("mood") or {}).items()
+            if str(k)[:10] >= since and str(v).isdigit()}
+    buckets = {"high": [], "mid": [], "low": []}
+    for sid, rows in (st.get("exam_results") or {}).items():
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if d < since or d not in mood:
+                continue
+            try:
+                sc, mx = float(r.get("s")), float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if mx <= 0:
+                continue
+            pct = 100.0 * sc / mx
+            m = mood[d]
+            key = "high" if m >= 4 else ("low" if m <= 2 else "mid")
+            buckets[key].append(pct)
+    out = {}
+    for k, vals in buckets.items():
+        out[k] = {"n": len(vals), "avg": (round(sum(vals) / len(vals), 1) if vals else None)}
+    return out
+
+
+def mood_exam_text(st=None):
+    st = load() if st is None else st
+    d = mood_exam_rows(st)
+    lines = ["\U0001F4DD <b>طاقتك ونتايج امتحاناتك</b>", ""]
+    if not (d["high"]["n"] or d["mid"]["n"] or d["low"]["n"]):
+        lines.append("محتاج تسجل طاقتك في نفس يوم الامتحان عشان أقارن.")
+        lines.append("سجّل طاقتك: <code>/mood 4</code> · ونتيجة الامتحان: <code>/examresult</code>")
+        return "\n".join(lines)
+    for key, label in (("high", "\U0001F525 طاقة عالية (٤\u2013٥)"),
+                       ("mid", "\u26AA طاقة متوسطة (٣)"),
+                       ("low", "\U0001F32B طاقة واطية (١\u2013٢)")):
+        b = d[key]
+        if b["n"]:
+            lines.append("%s: <b>%s%%</b> متوسط (%d امتحان)" % (label, _num(b["avg"]), b["n"]))
+        else:
+            lines.append("%s: مفيش امتحانات مسجلة" % label)
+    hi, lo = d["high"]["avg"], d["low"]["avg"]
+    if hi is not None and lo is not None:
+        dif = hi - lo
+        lines.append("")
+        if dif >= 5:
+            lines.append("\U0001F4C8 في أيام طاقتك العالية نتايجك أعلى بـ <b>%s</b> نقطة."
+                         % _num(dif))
+            lines.append("نام كويس وكل قبل الامتحان — ده بيفرق معاك.")
+        elif dif <= -5:
+            lines.append("\U0001F4C9 نتايجك أعلى في الأيام الواطية بـ <b>%s</b> نقطة."
+                         % _num(abs(dif)))
+        else:
+            lines.append("= طاقتك مش بتفرق كتير في نتايج الامتحانات (%s نقطة)." % _num(dif))
+    return "\n".join(lines)
+
+
+def sleep_focus_rows(st=None, days=60):
+    """دقايق تركيزك في الأيام اللي نمت فيها كفاية مقابل اللي نمت قليل."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    sleep = {}
+    for k, v in (st.get("sleep") or {}).items():
+        try:
+            hrs = float(v)
+        except (TypeError, ValueError):
+            continue
+        if str(k)[:10] >= since:
+            sleep[str(k)[:10]] = hrs
+    mins = {str(k)[:10]: int(v or 0) for k, v in (st.get("minutes_by_day") or {}).items()
+            if str(k)[:10] >= since}
+    good, bad = [], []
+    for d, hrs in sleep.items():
+        m = int(mins.get(d) or 0)
+        (good if hrs >= 7 else bad).append(m)
+    def _avg(vals):
+        return round(sum(vals) / float(len(vals)), 1) if vals else None
+    return {"good_n": len(good), "bad_n": len(bad), "good": _avg(good), "bad": _avg(bad)}
+
+
+def sleep_focus_text(st=None):
+    st = load() if st is None else st
+    d = sleep_focus_rows(st)
+    lines = ["\U0001F634 <b>نومك وتركيزك</b>", ""]
+    if not (d["good_n"] or d["bad_n"]):
+        lines.append("محتاج تسجل نومك ودقايق تركيزك في نفس اليوم.")
+        lines.append("سجّل نومك: <code>/sleep 7.5</code> · وتركيزك: <code>/focus 25</code>")
+        return "\n".join(lines)
+    if d["good_n"]:
+        lines.append("أيام نمت <b>٧ ساعات أو أكتر</b> (%d يوم): متوسط تركيز <b>%s</b> دقيقة."
+                     % (d["good_n"], _num(d["good"])))
+    if d["bad_n"]:
+        lines.append("أيام نمت <b>أقل من ٧ ساعات</b> (%d يوم): متوسط تركيز <b>%s</b> دقيقة."
+                     % (d["bad_n"], _num(d["bad"])))
+    if d["good"] is not None and d["bad"] is not None:
+        dif = d["good"] - d["bad"]
+        lines.append("")
+        if dif >= 5:
+            lines.append("\U0001F4C8 النوم بيفرق معاك: <b>%s</b> دقيقة تركيز زيادة." % _num(dif))
+        elif dif <= -5:
+            lines.append("\U0001F4C9 تركيزك أعلى في الأيام اللي نمت فيها أقل بـ <b>%s</b> دقيقة."
+                         % _num(abs(dif)))
+        else:
+            lines.append("= النوم مش بيفرق كتير في تركيزك (%s دقيقة)." % _num(dif))
+    elif d["good_n"] and not d["bad_n"]:
+        lines.append("")
+        lines.append("\u2705 بتنظم نومك — كمّل كده.")
+    return "\n".join(lines)
+
+
 def subj_time_csv(st=None):
     """CSV: يوم، مادة، دقايق — من سجل وقت المواد."""
     st = load() if st is None else st
@@ -18413,6 +18533,14 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodexam", "/طاقتي_ونتايجي"):
+        return (mood_exam_text(st), {"inline_keyboard": [[
+            {"text": "\u26A1 طاقتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepfocus", "/نومي_وتركيزي"):
+        return (sleep_focus_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/subjtimecsv", "/ملف_وقت_موادي"):
         return ("\U0001F4C4 ملف وقت موادك جاهز", None, "subjtimecsv")

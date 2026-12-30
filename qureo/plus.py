@@ -244,6 +244,13 @@ CREATE TABLE IF NOT EXISTS px_mood(
     user_id INTEGER NOT NULL, day TEXT NOT NULL, mood INTEGER NOT NULL,
     note TEXT DEFAULT '', ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, day));
+CREATE TABLE IF NOT EXISTS px_poll(
+    id INTEGER PRIMARY KEY AUTOINCREMENT, question TEXT NOT NULL,
+    options TEXT NOT NULL, closed INTEGER DEFAULT 0,
+    created TEXT DEFAULT CURRENT_TIMESTAMP);
+CREATE TABLE IF NOT EXISTS px_vote(
+    poll_id INTEGER NOT NULL, user_id INTEGER NOT NULL, opt INTEGER NOT NULL,
+    ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(poll_id, user_id));
 CREATE TABLE IF NOT EXISTS px_saved(
     user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
     ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, level, qidx));
@@ -15083,6 +15090,10 @@ def command_handlers():
         CommandHandler("settings", cmd_settings),
         CommandHandler("classfunnel", cmd_classfunnel),
         CommandHandler("classatrisk", cmd_classatrisk),
+        CommandHandler("goalauto", cmd_goalauto),
+        CommandHandler("classvote", cmd_classvote),
+        CommandHandler("vote", cmd_vote),
+        CommandHandler("voteresults", cmd_voteresults),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21929,6 +21940,209 @@ def class_at_risk_text(days=10):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- هدف أسبوعي مقترح + تصويت الفصل (دورة ٢٢٧)
+def goal_auto(uid, weeks=3):
+    """هدف أسبوعي واقعي مبني على أدائك: أسئلة ودقة ومحاكاة."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=7 * int(weeks))).isoformat()
+    q = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+             "WHERE user_id=? AND date(created)>=?", (uid, since)) or {}
+    n = int(q.get("n") or 0)
+    acc = (int(round(100.0 * int(q.get("ok") or 0) / n)) if n else None)
+    mocks = int(_scalar("SELECT COUNT(*) FROM px_mock WHERE user_id=? AND state='done' "
+                        "AND substr(started,1,10)>=?", (uid, since)) or 0)
+    days = int(_scalar("SELECT COUNT(DISTINCT date(created)) FROM attempts WHERE user_id=? "
+                       "AND date(created)>=?", (uid, since)) or 0)
+    per_week = int(round(n / float(max(1, weeks))))
+    mock_week = (max(1, int(round(mocks / float(max(1, weeks))))) if mocks else 0)
+    step = 0.10 if (acc is None or acc >= 70) else 0.05
+    return {"weeks": int(weeks), "q": n, "acc": acc, "days": days,
+            "per_week": per_week, "mock_week": mock_week,
+            "q_goal": (max(10, int(round(per_week * (1 + step)))) if per_week else 20),
+            "mock_goal": max(1, mock_week + 1), "step": int(step * 100)}
+
+
+def goal_auto_text(uid):
+    g = goal_auto(uid)
+    lines = ["\U0001F3AF <b>هدف أسبوعي مقترح ليك</b>", ""]
+    if not g["q"]:
+        lines.append("مفيش بيانات كفاية — ذاكر أسبوع وأنا أقترح هدف على مقاسك.")
+        lines.append("ابدأ بـ <code>/daily</code>.")
+        return "\n".join(lines)
+    lines.append("في آخر %d أسابيع: <b>%d</b> سؤال%s · <b>%d</b> محاكاة."
+                 % (g["weeks"], g["q"], (" بدقة %d%%" % g["acc"]) if g["acc"] is not None else "",
+                    g["mock_week"] * g["weeks"]))
+    lines.append("يعني في الأسبوع: حوالي <b>%d</b> سؤال." % g["per_week"])
+    lines.append("")
+    lines.append("المقترح: <b>%d</b> سؤال في الأسبوع (+%d%% على اللي بتعمله)"
+                 % (g["q_goal"], g["step"]))
+    lines.append("و <b>%d</b> محاكاة على الأقل." % g["mock_goal"])
+    if g["acc"] is not None and g["acc"] < 60:
+        lines.append("")
+        lines.append("\u26A0\uFE0F دقتك %d%% — خلّي هدفك في الدقة الأول: "
+                     "راجع أخطاءك قبل ما تزوّد الكمية." % g["acc"])
+    lines.append("")
+    lines.append("ثبّت الهدف: <code>/goal %d</code> · أو <code>/weekgoal %d</code>"
+                 % (g["q_goal"], g["q_goal"]))
+    return "\n".join(lines)
+
+
+def poll_start(question, options):
+    """يفتح تصويت في الفصل. options قائمة نصوص."""
+    q = str(question or "").strip()
+    opts = [str(o).strip() for o in (options or []) if str(o).strip()]
+    if not q:
+        return False, "اكتب السؤال: <code>/classvote نراجع إيه؟ | الوضوء | الصلاة</code>"
+    if len(opts) < 2:
+        return False, "لازم خيارين على الأقل، بينهم <code>|</code>."
+    if len(opts) > 6:
+        opts = opts[:6]
+    _exec("UPDATE px_poll SET closed=1 WHERE closed=0")
+    _exec("INSERT INTO px_poll(question,options) VALUES(?,?)",
+          (q[:200], json.dumps(opts, ensure_ascii=False)))
+    pid = int(_scalar("SELECT MAX(id) FROM px_poll") or 0)
+    lines = ["\U0001F5F3 <b>تصويت الفصل</b>", "", "<b>%s</b>" % esc(q[:200]), ""]
+    for i, o in enumerate(opts, 1):
+        lines.append("%d. %s" % (i, esc(o)))
+    lines.append("")
+    lines.append("الطلاب يصوّتوا: <code>/vote 1</code>")
+    lines.append("النتايج: <code>/voteresults</code>")
+    return True, {"id": pid, "text": "\n".join(lines), "options": opts}
+
+
+def poll_active():
+    row = _one("SELECT id, question, options, created FROM px_poll WHERE closed=0 "
+               "ORDER BY id DESC LIMIT 1")
+    if not row:
+        return None
+    try:
+        opts = json.loads(row["options"] or "[]")
+    except (ValueError, TypeError):
+        opts = []
+    return {"id": int(row["id"]), "question": str(row["question"]),
+            "options": opts, "created": str(row["created"] or "")[:10]}
+
+
+def poll_vote(uid, pick):
+    p = poll_active()
+    if not p:
+        return False, "مفيش تصويت شغال دلوقتي."
+    try:
+        idx = int(str(pick).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الخيار: <code>/vote 1</code>"
+    if idx < 1 or idx > len(p["options"]):
+        return False, "الخيارات من ١ لـ %d." % len(p["options"])
+    _exec("INSERT INTO px_vote(poll_id,user_id,opt) VALUES(?,?,?) "
+          "ON CONFLICT(poll_id,user_id) DO UPDATE SET opt=excluded.opt",
+          (p["id"], int(uid), idx - 1))
+    return True, ("\u2705 صوتك اتسجل: <b>%s</b>" % esc(str(p["options"][idx - 1])))
+
+
+def poll_results(close=False):
+    p = poll_active()
+    if p is None:
+        row = _one("SELECT id, question, options, closed FROM px_poll ORDER BY id DESC LIMIT 1")
+        if not row:
+            return {"none": True}
+        try:
+            opts = json.loads(row["options"] or "[]")
+        except (ValueError, TypeError):
+            opts = []
+        p = {"id": int(row["id"]), "question": str(row["question"]), "options": opts,
+             "created": "", "closed": bool(row["closed"])}
+    counts = [0] * len(p["options"])
+    for r in _all("SELECT opt, COUNT(*) n FROM px_vote WHERE poll_id=? GROUP BY opt",
+                  (p["id"],)):
+        try:
+            i = int(r["opt"])
+        except (TypeError, ValueError):
+            continue
+        if 0 <= i < len(counts):
+            counts[i] = int(r["n"] or 0)
+    if close:
+        _exec("UPDATE px_poll SET closed=1 WHERE id=?", (p["id"],))
+    return {"id": p["id"], "question": p["question"], "options": p["options"],
+            "counts": counts, "total": sum(counts), "closed": p.get("closed", False)}
+
+
+def poll_results_text(close=False):
+    r = poll_results(close)
+    lines = ["\U0001F4CA <b>نتايج التصويت</b>", ""]
+    if r.get("none"):
+        return "\n".join(lines + ["مفيش تصويت لسه — المشرف يبدأ بـ <code>/classvote</code>."])
+    lines.append("<b>%s</b>" % esc(r["question"][:150]))
+    lines.append("")
+    if not r["total"]:
+        lines.append("مفيش أصوات لسه.")
+    else:
+        for i, (o, c) in enumerate(zip(r["options"], r["counts"]), 1):
+            pct = int(round(100.0 * c / r["total"])) if r["total"] else 0
+            lines.append("%d. %s — <b>%d</b> صوت (%d%%)" % (i, esc(str(o)), c, pct))
+        best = max(range(len(r["counts"])), key=lambda i: r["counts"][i])
+        lines.append("")
+        lines.append("\U0001F3C6 الأعلى: <b>%s</b>" % esc(str(r["options"][best])))
+        lines.append("مجموع الأصوات: <b>%d</b>" % r["total"])
+    if close:
+        lines.append("")
+        lines.append("\u2705 التصويت اتقفل.")
+    return "\n".join(lines)
+
+
+async def cmd_goalauto(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(goal_auto_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_classvote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    raw = " ".join(str(a) for a in (context.args or [])).strip()
+    if not raw:
+        await update.message.reply_text(
+            "اكتب: <code>/classvote نراجع إيه؟ | الوضوء | الصلاة | الزكاة</code>",
+            reply_markup=owner_kb())
+        return
+    parts = [x.strip() for x in raw.split("|") if x.strip()]
+    ok, res = poll_start(parts[0] if parts else "", parts[1:])
+    if not ok:
+        await update.message.reply_text(res, reply_markup=owner_kb())
+        return
+    await update.message.reply_text(res["text"], reply_markup=owner_kb())
+
+
+async def cmd_vote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    if not context.args:
+        p = poll_active()
+        if not p:
+            await update.message.reply_text("مفيش تصويت شغال دلوقتي.", reply_markup=_home_kb())
+            return
+        lines = ["\U0001F5F3 <b>%s</b>" % esc(p["question"][:150]), ""]
+        for i, o in enumerate(p["options"], 1):
+            lines.append("%d. %s" % (i, esc(str(o))))
+        lines.append("")
+        lines.append("صوّت: <code>/vote 1</code>")
+        await update.message.reply_text("\n".join(lines), reply_markup=_home_kb())
+        return
+    ok, msg = poll_vote(update.effective_user.id, context.args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_voteresults(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    close = bool(context.args) and str(context.args[0]).strip().lower() in ("close", "قفل")
+    await update.message.reply_text(poll_results_text(close), reply_markup=owner_kb())
+
+
 async def cmd_classfunnel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -22288,6 +22502,8 @@ def help_lines() -> str:
         "/settings إعداداتك: تذكير، تقرير الأهل، وضع هادي، أهداف\n"
         "/classfunnel (للمشرف) رحلة الفصل مستوى بمستوى\n"
         "/classatrisk (للمشرف) طلاب محتاجين متابعة\n"
+        "/goalauto هدف أسبوعي مقترح من أدائك\n"
+        "/classvote (للمشرف) تصويت الفصل · /vote للطالب\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
