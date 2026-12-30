@@ -15096,6 +15096,8 @@ def command_handlers():
         CommandHandler("voteresults", cmd_voteresults),
         CommandHandler("moodtip", cmd_moodtip),
         CommandHandler("attendlate", cmd_attendlate),
+        CommandHandler("tomorrow", cmd_tomorrow),
+        CommandHandler("parentcard", cmd_parentcard),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22203,6 +22205,137 @@ def attend_late_text(minutes=10, days=30):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- خطة بكرة + كارت للأهل (دورة ٢٢٩)
+def tomorrow_plan(uid):
+    """بكرة: إيه اللي عليك — دروس، بطاقات مستحقة، وامتحان لو موجود."""
+    uid = int(uid)
+    t = today()
+    tmr = t + dt.timedelta(days=1)
+    ds = tmr.isoformat()
+    due = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND due IS NOT NULL "
+                      "AND substr(due,1,10)<=?", (uid, ds)) or 0)
+    mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                      (uid,)) or 0)
+    rem = remaining_lessons(uid)
+    nxt = rem[0] if rem else None
+    exam = exam_date(uid)
+    left = (exam - t).days if exam else None
+    plan = exam_plan(uid) if exam else None
+    tomorrow_tasks = []
+    if plan:
+        for d in (plan.get("days") or []):
+            if str(d.get("d") or "")[:10] == ds:
+                for it in (d.get("items") or []):
+                    tomorrow_tasks.append(str(it.get("t") if isinstance(it, dict) else it))
+    mood = _one("SELECT mood FROM px_mood WHERE user_id=? AND day=?", (uid, t.isoformat()))
+    return {"due": due, "mis": mis, "next": nxt, "exam_left": left,
+            "tasks": tomorrow_tasks[:6], "mood": (int(mood["mood"]) if mood else 0)}
+
+
+def tomorrow_plan_text(uid):
+    d = tomorrow_plan(uid)
+    lines = ["\U0001F4C5 <b>خطة بكرة</b>", ""]
+    if d["exam_left"] is not None:
+        if d["exam_left"] == 0:
+            lines.append("\U0001F3AF امتحانك <b>النهارده</b> — راجع اللي تحت بسرعة.")
+        elif d["exam_left"] == 1:
+            lines.append("\U0001F3AF امتحانك <b>بكرة</b> — النهارده للمراجعة بس.")
+        else:
+            lines.append("\U0001F3AF فاضل <b>%d</b> يوم للامتحان." % d["exam_left"])
+        lines.append("")
+    if d["tasks"]:
+        lines.append("<b>مهام بكرة من خطتك:</b>")
+        for x in d["tasks"]:
+            lines.append("• " + esc(str(x)[:60]))
+        lines.append("")
+    bits = []
+    if d["due"]:
+        bits.append("\U0001F0CF <b>%d</b> بطاقة مستحقة" % d["due"])
+    if d["mis"]:
+        bits.append("\U0001F527 <b>%d</b> خطأ مفتوح" % d["mis"])
+    if d["next"]:
+        bits.append("\U0001F4D8 درس جديد جاهز (م%d د%d)"
+                    % (int(d["next"][0]), int(d["next"][1])))
+    if bits:
+        lines.append("<b>كمان عليك:</b>")
+        for b in bits:
+            lines.append("• " + b)
+    if not (d["tasks"] or bits):
+        lines.append("مفيش حاجة مستحقة بكرة \u2705 — لو عايز تسبق: <code>/lessons</code>")
+    lines.append("")
+    if d["exam_left"] == 1:
+        lines.append("اقفل النهارده بدري — <code>/examcheck</code> يتأكد إنك جاهز.")
+    else:
+        lines.append("ابدأ بدري: <code>/cards</code> · <code>/moodtip</code>")
+    return "\n".join(lines)
+
+
+def parent_card(uid):
+    """كارت جاهز تبعته لأهلك: أرقام الأسبوع الحالي."""
+    uid = int(uid)
+    week = _scalar("SELECT points FROM px_league WHERE user_id=? AND week=?", (uid, week_key()))
+    since = (today() - dt.timedelta(days=6)).isoformat()
+    q = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+             "WHERE user_id=? AND date(created)>=?", (uid, since)) or {}
+    n = int(q.get("n") or 0)
+    acc = (int(round(100.0 * int(q.get("ok") or 0) / n)) if n else None)
+    mocks = int(_scalar("SELECT COUNT(*) FROM px_mock WHERE user_id=? AND state='done' "
+                        "AND substr(started,1,10)>=?", (uid, since)) or 0)
+    focus = int(_scalar("SELECT COALESCE(SUM(minutes),0) FROM px_focus WHERE user_id=? "
+                        "AND substr(started,1,10)>=?", (uid, since)) or 0)
+    lessons = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=? "
+                          "AND substr(seen_at,1,10)>=?", (uid, since)) or 0)
+    days = int(_scalar("SELECT COUNT(DISTINCT date(created)) FROM attempts WHERE user_id=? "
+                       "AND date(created)>=?", (uid, since)) or 0)
+    row = _one("SELECT xp, streak FROM students WHERE user_id=?", (uid,)) or {}
+    reg = _one("SELECT name, grade FROM registrations WHERE user_id=?", (uid,)) or {}
+    return {"name": str(reg.get("name") or "الطالب"), "grade": str(reg.get("grade") or ""),
+            "q": n, "acc": acc, "mocks": mocks, "focus": focus, "lessons": lessons,
+            "days": days, "xp": int(row.get("xp") or 0),
+            "streak": int(row.get("streak") or 0), "points": int(week or 0)}
+
+
+def parent_card_text(uid):
+    c = parent_card(uid)
+    if not (c["q"] or c["lessons"] or c["focus"]):
+        return ("\U0001F4E4 <b>كارت الأهل</b>\n\n"
+                "مفيش نشاط الأسبوع ده لسه — أول ما تذاكر، الكارت هيمتلي وتقدر تبعته.")
+    lines = ["\U0001F4E4 <b>كارت تقدمي — آخر ٧ أيام</b>", ""]
+    head = c["name"]
+    if c["grade"]:
+        head += " · " + c["grade"]
+    lines.append("<b>%s</b>" % esc(head))
+    lines.append("")
+    lines.append("• مذاكرة في <b>%d</b> يوم من ٧" % c["days"])
+    if c["q"]:
+        lines.append("• <b>%d</b> سؤال%s" % (c["q"], (" · دقة %d%%" % c["acc"]) if c["acc"] is not None else ""))
+    if c["lessons"]:
+        lines.append("• <b>%d</b> درس جديد" % c["lessons"])
+    if c["mocks"]:
+        lines.append("• <b>%d</b> محاكاة امتحان" % c["mocks"])
+    if c["focus"]:
+        lines.append("• <b>%d</b> دقيقة تركيز" % c["focus"])
+    if c["streak"]:
+        lines.append("• سلسلة التحدي اليومي: <b>%d</b> يوم" % c["streak"])
+    lines.append("")
+    lines.append("الكارت ده جاهز — انسخه وابعته لأهلك.")
+    return "\n".join(lines)
+
+
+async def cmd_tomorrow(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(tomorrow_plan_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_parentcard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_card_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_moodtip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -22641,6 +22774,8 @@ def help_lines() -> str:
         "/classvote (للمشرف) تصويت الفصل · /vote للطالب\n"
         "/moodtip خطوة على قد طاقتك النهارده\n"
         "/attendlate (للمشرف) متأخري الحضور\n"
+        "/tomorrow خطة بكرة: مهامك والمستحق\n"
+        "/parentcard كارت تقدمك جاهز تبعته لأهلك\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

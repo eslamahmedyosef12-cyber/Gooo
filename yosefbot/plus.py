@@ -6316,6 +6316,8 @@ HELP_GROUPS = [
         ("/sleepfocus", "نومك وتركيزك"),
         ("/sleephit", "التزامك بهدف النوم"),
         ("/subjplan", "خطة الأسبوع لكل مادة"),
+        ("/planover", "الملفات اللي فات يومها في خطتك"),
+        ("/distractcost", "تكلفة مشتتاتك لكل سبب"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17202,6 +17204,123 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- ملف وقت المواد + وقتك مقابل درجاتك (دورة ٢٢٦)
 # ------------------------------------------------- طاقتك ونتايج امتحاناتك + نومك وتركيزك (دورة ٢٢٧)
 # ------------------------------------------------- التزامك بهدف النوم + خطة الأسبوع لكل مادة (دورة ٢٢٨)
+# ------------------------------------------------- المتأخر عن الخطة + تكلفة المشتتات (دورة ٢٢٩)
+def plan_overdue(st=None):
+    """ملفات في الخطة فات يومها ولسه ما خلصتش."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        rec = (st.get("items") or {}).get(k) or {}
+        if rec.get("done"):
+            continue
+        try:
+            when = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        late = (t - when).days
+        if late <= 0:
+            continue
+        sid, _sep, title = str(k).partition("::")
+        out.append({"k": k, "sid": sid, "title": title, "day": when.isoformat(),
+                    "late": late,
+                    "name": (section(sid) or {}).get("n") or sid})
+    out.sort(key=lambda r: -r["late"])
+    return out
+
+
+def plan_overdue_text(st=None):
+    st = load() if st is None else st
+    rows = plan_overdue(st)
+    lines = ["\u23F3 <b>المتأخر عن خطتك</b>", ""]
+    if not rows:
+        lines.append("\u2705 مفيش حاجة فاتت — خطتك ماشية في وقتها.")
+        return "\n".join(lines)
+    lines.append("عليك <b>%d</b> ملف فات يومه:" % len(rows))
+    lines.append("")
+    for r in rows[:10]:
+        lines.append("• %s — %s (متأخر %d يوم)"
+                     % (_clip(r["title"], 25), r["name"], r["late"]))
+    if len(rows) > 10:
+        lines.append("و %d ملف كمان." % (len(rows) - 10))
+    lines.append("")
+    lines.append("نقلهم لأيام جاية: <code>/planspread</code> · أو شيل واحد: "
+                 "<code>/planmove %s::%s clear</code>"
+                 % (rows[0]["sid"], rows[0]["title"]))
+    return "\n".join(lines)
+
+
+def plan_reschedule(days=3, st=None):
+    """يوزّع المتأخر على الأيام الجاية — ملف واحد كل يوم."""
+    st = load() if st is None else st
+    try:
+        gap = max(1, min(14, int(days)))
+    except (TypeError, ValueError):
+        gap = 3
+    rows = plan_overdue(st)
+    if not rows:
+        return 0
+    assigned = st.setdefault("plan_assigned", {})
+    t = now_local().date()
+    for i, r in enumerate(rows):
+        assigned[r["k"]] = (t + dt.timedelta(days=1 + (i % gap))).isoformat()
+    st.setdefault("plan_log", []).append(
+        {"ts": now_local().strftime("%Y-%m-%dT%H:%M:%S"), "from": len(rows), "to": len(rows)})
+    save(st)
+    return len(rows)
+
+
+def distract_cost(st=None, days=14):
+    """دقايق المشتتات لكل سبب في آخر فترة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    agg = {}
+    for r in (st.get("distractions") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if d and d < since:
+            continue
+        why = str(r.get("w") or "").strip() or "من غير سبب"
+        try:
+            m = int(r.get("m") or 0)
+        except (TypeError, ValueError):
+            m = 0
+        e = agg.setdefault(why, {"n": 0, "min": 0})
+        e["n"] += 1
+        e["min"] += m
+    rows = [{"why": k, "n": v["n"], "min": v["min"]} for k, v in agg.items()]
+    rows.sort(key=lambda r: -r["min"])
+    return {"rows": rows, "total": sum(r["min"] for r in rows),
+            "sessions": sum(r["n"] for r in rows), "days": int(days)}
+
+
+def distract_cost_text(st=None):
+    st = load() if st is None else st
+    d = distract_cost(st)
+    lines = ["\U0001F4B8 <b>تكلفة المشتتات</b>", ""]
+    if not d["rows"]:
+        lines.append("مفيش مشتتات مسجلة — <code>/distract</code> يسجل لما تسيب مذاكرتك.")
+        return "\n".join(lines)
+    hrs = d["total"] / 60.0
+    lines.append("آخر <b>%d</b> يوم: <b>%d</b> مرة مشتت · <b>%d</b> دقيقة ضاعت."
+                 % (d["days"], d["sessions"], d["total"]))
+    if hrs >= 1:
+        lines.append("يعني حوالي <b>%s</b> ساعة." % _num(round(hrs, 1)))
+    lines.append("")
+    for r in d["rows"][:6]:
+        lines.append("• %s — <b>%d</b> دقيقة (%d مرة)"
+                     % (_clip(r["why"], 22), r["min"], r["n"]))
+    top = d["rows"][0]
+    if d["total"]:
+        share = int(round(100.0 * top["min"] / d["total"]))
+        lines.append("")
+        lines.append("أكبر سبب: <b>%s</b> (%d%% من وقتك الضايع)." % (_clip(top["why"], 25), share))
+        lines.append("جرّب تقفله بكرة: <code>/distractwin</code>")
+    return "\n".join(lines)
+
+
 def sleep_hit(st=None, days=30):
     """نسبة الليالي اللي وصلت فيها هدف نومك."""
     st = load() if st is None else st
@@ -18668,6 +18787,20 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planover", "/متأخر_عن_خطتي"):
+        if args and str(args[0]).strip().lower() in ("fix", "جدد", "جدول"):
+            n = plan_reschedule(args[1] if len(args) > 1 else 3, st)
+            msg = ("\u2705 جدولت <b>%d</b> ملف متأخر على الأيام الجاية." % n) if n \
+                else "مفيش حاجة متأخرة تتجدول."
+            return (msg, {"inline_keyboard": [[
+                {"text": "\U0001F5C2 خطتي", "callback_data": "home"}]]}, None)
+        return (plan_overdue_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/distractcost", "/تكلفة_المشتتات"):
+        return (distract_cost_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4CA إحصائيات المشتتات", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sleephit", "/نومي_وهدفي"):
         return (sleep_hit_text(st), {"inline_keyboard": [[
