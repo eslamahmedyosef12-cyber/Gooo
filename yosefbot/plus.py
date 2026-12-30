@@ -6259,6 +6259,8 @@ HELP_GROUPS = [
         ("/examkitgap", "ناقص إيه في الشنطة قبل كل امتحان"),
         ("/gradestreak", "سلسلة أسابيع بتسجل فيها درجات"),
         ("/feelavg", "إحساسك بالامتحان مقابل نتيجتك"),
+        ("/sessiongap", "إيقاع جلساتك خلال اليوم"),
+        ("/mbrate", "نسبة إصلاح غلطاتك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16249,6 +16251,137 @@ def feel_avg_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ إيقاع الجلسات
+def session_gap_rows(st=None, days=14):
+    """لكل يوم: عدد الجلسات وأطول فجوة بينهم بالساعات."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    by_day = {}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        ts = str(r.get("ts") or "")
+        day = ts[:10]
+        if not day or day < since:
+            continue
+        by_day.setdefault(day, []).append(ts)
+    out = []
+    for day in sorted(by_day, reverse=True):
+        stamps = []
+        for ts in by_day[day]:
+            try:
+                stamps.append(dt.datetime.fromisoformat(ts))
+            except (TypeError, ValueError):
+                continue
+        stamps.sort()
+        gaps = []
+        for a, b in zip(stamps, stamps[1:]):
+            gaps.append((b - a).total_seconds() / 3600.0)
+        out.append({"day": day, "n": len(stamps),
+                    "max_gap": (max(gaps) if gaps else None)})
+    return out
+
+
+def session_gap_text(st=None, days=14):
+    """جلساتك متجمعة ورا بعض ولا موزعة على اليوم؟"""
+    st = load() if st is None else st
+    rows = session_gap_rows(st, days)
+    lines = ["\u23F1 <b>إيقاع جلساتك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    multi = [r for r in rows if r["n"] >= 2 and r["max_gap"] is not None]
+    for r in rows[:7]:
+        if r["max_gap"] is None:
+            lines.append("• %s — جلسة واحدة" % r["day"][5:])
+        else:
+            lines.append("• %s — %d جلسات · أطول فجوة %d ساعة"
+                         % (r["day"][5:], r["n"], int(round(r["max_gap"]))))
+    lines.append("")
+    if multi:
+        avg_gap = sum(r["max_gap"] for r in multi) / len(multi)
+        if avg_gap >= 6:
+            lines.append("⚠️ أطول فجوة بين جلساتك %d ساعة في المتوسط — "
+                         "يعني بتذاكر في وقت واحد طويل. جرّب جلسة تانية بالليل: "
+                         "<code>/focus 20</code>" % int(round(avg_gap)))
+        elif avg_gap <= 2:
+            lines.append("👏 جلساتك قريبة من بعض (%d ساعة بينهم) — "
+                         "ده بيحافظ على التركيز." % int(round(avg_gap)))
+        else:
+            lines.append("إيقاعك معقول: %d ساعة بين الجلسات في المتوسط."
+                         % int(round(avg_gap)))
+    else:
+        lines.append("معظم أيامك جلسة واحدة — جرب تقسمها لجلسة الصبح وجلسة بالليل.")
+    lines.append("")
+    lines.append("تركيزك أسبوع بأسبوع: <code>/focustrend</code> · جلساتك: "
+                 "<code>/sessions</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نسبة إصلاح الغلطات
+def mb_rate(st=None):
+    """نسبة الغلطات اللي أصلحتها من إجمالي اللي سجلتها."""
+    st = load() if st is None else st
+    bank = [r for r in (st.get("mistake_bank") or []) if isinstance(r, dict)]
+    total = len(bank)
+    fixed = len([r for r in bank if str(r.get("fixed") or "").strip()])
+    by_sid = {}
+    for r in bank:
+        sid = str(r.get("sid") or "")
+        if not sid:
+            continue
+        b = by_sid.setdefault(sid, {"n": 0, "f": 0})
+        b["n"] += 1
+        if str(r.get("fixed") or "").strip():
+            b["f"] += 1
+    return {"total": total, "fixed": fixed, "open": total - fixed, "by_sid": by_sid}
+
+
+def mb_rate_text(st=None):
+    """نسبة إصلاح غلطاتك — وإيه المواد اللي بتسيب فيها غلطات."""
+    st = load() if st is None else st
+    d = mb_rate(st)
+    lines = ["\U0001F527 <b>نسبة إصلاح غلطاتك</b>", ""]
+    if not d["total"]:
+        lines.append("مفيش غلطات في بنك الغلطات لسه.")
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/mb</code>")
+        return "\n".join(lines)
+    pct = int(round(100.0 * d["fixed"] / d["total"]))
+    filled = int(round(10.0 * pct / 100))
+    lines.append("صلحت <b>%d</b> من <b>%d</b> غلطة" % (d["fixed"], d["total"]))
+    lines.append("█" * filled + "░" * (10 - filled) + " <b>%d%%</b>" % pct)
+    lines.append("")
+    if d["open"]:
+        lines.append("فاضل <b>%d</b> غلطة مفتوحة." % d["open"])
+    rows = []
+    for sid, b in d["by_sid"].items():
+        if b["n"] >= 2:
+            rows.append({"sid": sid, "n": b["n"], "f": b["f"],
+                         "open": b["n"] - b["f"],
+                         "pct": 100.0 * b["f"] / b["n"]})
+    rows.sort(key=lambda r: (r["pct"], -r["open"]))
+    if rows:
+        lines.append("")
+        lines.append("<b>أقل مواد بتصلح فيها:</b>")
+        for r in rows[:3]:
+            name = (section(r["sid"]) or {}).get("n") or r["sid"]
+            lines.append("• <b>%s</b> — %d%% (%d مفتوحة من %d)"
+                         % (_esc(name), int(round(r["pct"])), r["open"], r["n"]))
+    lines.append("")
+    if pct >= 70:
+        lines.append("👏 نسبة إصلاح عالية — كمّل على نفس النمط.")
+    elif pct >= 40:
+        lines.append("نص الطريق: ابدأ بأقدم ٣ غلطات: <code>/mbage</code>")
+    else:
+        lines.append("⚠️ نص غلطاتك لسه مفتوحة — دي اللي بتنزل في الامتحان: "
+                     "<code>/mb</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16393,6 +16526,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessiongap", "/إيقاع_جلساتي"):
+        return (session_gap_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 جلسة تركيز", "callback_data": "p:focus"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbrate", "/نسبة_الإصلاح"):
+        return (mb_rate_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F527 بنك الغلطات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradestreak", "/سلسلة_درجاتي"):
         return (grade_streak_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},

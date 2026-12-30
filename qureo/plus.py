@@ -15090,6 +15090,8 @@ def command_handlers():
         CommandHandler("examcount", cmd_examcount),
         CommandHandler("quizgoal", cmd_quizgoal),
         CommandHandler("mistakelag", cmd_mistakelag),
+        CommandHandler("quizdrop", cmd_quizdrop),
+        CommandHandler("mistakefresh", cmd_mistakefresh),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19775,6 +19777,135 @@ async def cmd_mistakelag(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ كتر الأسئلة ودقتك
+def quiz_drop_rows(uid, days=30):
+    """دقة كل يوم مقابل عدد الأسئلة اللي حليتها فيه."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT substr(answered_at,1,10) d, COUNT(*) n, "
+                "COALESCE(SUM(correct),0) c FROM quiz_answers WHERE user_id=? "
+                "AND substr(answered_at,1,10)>=? GROUP BY d", (uid, since))
+    out = []
+    for r in rows:
+        n = int(r["n"] or 0)
+        if not n:
+            continue
+        out.append({"day": str(r["d"]), "n": n,
+                    "acc": 100.0 * int(r["c"] or 0) / n})
+    out.sort(key=lambda r: r["n"])
+    return out
+
+
+def quiz_drop_text(uid, days=30):
+    """لما بتحل كتير في يوم، دقتك بتنزل ولا بتفضل زي ما هي؟"""
+    uid = int(uid)
+    rows = quiz_drop_rows(uid, days)
+    lines = ["📉 <b>كتر الأسئلة بيأثر على دقتك؟</b>", ""]
+    if len(rows) < 2:
+        lines.append("محتاج يومين على الأقل فيهم تمرين عشان أقارن.")
+        lines.append("حلّ: <code>/daily</code>")
+        return "\n".join(lines)
+    total_n = sum(r["n"] for r in rows)
+    avg_n = total_n / len(rows)
+    heavy = [r for r in rows if r["n"] >= avg_n]
+    light = [r for r in rows if r["n"] < avg_n]
+    lines.append("أيامك فيها %d يوم تمرين · متوسط <b>%d</b> سؤال في اليوم."
+                 % (len(rows), int(round(avg_n))))
+    if heavy:
+        h = sum(r["acc"] for r in heavy) / len(heavy)
+        lines.append("أيام كتير (أكتر من المتوسط): دقة <b>%d%%</b> في %d يوم"
+                     % (int(round(h)), len(heavy)))
+    else:
+        h = None
+    if light:
+        l = sum(r["acc"] for r in light) / len(light)
+        lines.append("أيام قليلة: دقة <b>%d%%</b> في %d يوم"
+                     % (int(round(l)), len(light)))
+    else:
+        l = None
+    lines.append("")
+    if h is not None and l is not None:
+        diff = h - l
+        if diff <= -8:
+            lines.append("⚠️ لما بتحل كتير دقتك بتنزل <b>%d نقطة</b> — "
+                         "يعني بتحل بسرعة في الآخر. الأفضل جلسات قصيرة "
+                         "مع مراجعة: <code>/quizgoal 15</code>"
+                         % int(round(-diff)))
+        elif diff >= 8:
+            lines.append("👏 الأيام اللي بتحل فيها كتير دقتك أعلى بـ <b>%d نقطة</b> "
+                         "— إنت بتسخّن. كمّل: <code>/quizgoal 25</code>"
+                         % int(round(diff)))
+        else:
+            lines.append("دقتك ثابتة تقريباً (%+d نقطة) مهما زاد عدد الأسئلة — "
+                         "يعني الكم مش بيضر." % int(round(diff)))
+    lines.append("")
+    lines.append("أفضل ساعة: <code>/quizhour</code> · هدفك اليومي: <code>/quizgoal</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أخطاء جديدة وقديمة
+def mistake_fresh(uid, days=7):
+    """أخطاء اتسجلت في آخر كام يوم مقابل اللي قبلها."""
+    uid = int(uid)
+    t = today()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    prev = (t - dt.timedelta(days=2 * int(days) - 1)).isoformat()
+    new_n = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? "
+                        "AND substr(seen_at,1,10)>=?", (uid, since)) or 0)
+    old_n = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? "
+                        "AND substr(seen_at,1,10)>=? AND substr(seen_at,1,10)<?",
+                        (uid, prev, since)) or 0)
+    levels = _all("SELECT level, COUNT(*) n FROM mistakes WHERE user_id=? "
+                  "AND substr(seen_at,1,10)>=? GROUP BY level ORDER BY n DESC LIMIT 3",
+                  (uid, since))
+    return {"new": new_n, "old": old_n, "levels": levels}
+
+
+def mistake_fresh_text(uid, days=7):
+    """بتغلط أكتر من الأسبوع اللي فات ولا أقل؟"""
+    uid = int(uid)
+    d = mistake_fresh(uid, days)
+    lines = ["🆕 <b>أخطاؤك الجديدة</b> — آخر %d يوم" % int(days), ""]
+    if not d["new"] and not d["old"]:
+        lines.append("مفيش أخطاء مسجلة في آخر %d يوم." % (2 * int(days)))
+        lines.append("")
+        lines.append("حلّ شوية تمرين: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("الأسبوع ده: <b>%d</b> غلطة" % d["new"])
+    lines.append("اللي قبله: <b>%d</b> غلطة" % d["old"])
+    lines.append("")
+    if d["old"] and d["new"] < d["old"]:
+        pct = int(round(100.0 * (d["old"] - d["new"]) / d["old"]))
+        lines.append("👏 غلطاتك قلت <b>%d%%</b> — ده تحسن حقيقي." % pct)
+    elif d["old"] and d["new"] > d["old"]:
+        pct = int(round(100.0 * (d["new"] - d["old"]) / d["old"]))
+        lines.append("⚠️ غلطاتك زادت <b>%d%%</b> — راجع المستويات اللي تحت."
+                     % pct)
+    elif d["new"]:
+        lines.append("نفس العدد تقريباً — ثابت.")
+    for r in d["levels"]:
+        lines.append("• مستوى %d — %d غلطة · <code>/mistakesheet %d</code>"
+                     % (int(r["level"]), int(r["n"]), int(r["level"])))
+    lines.append("")
+    lines.append("عمر أخطائك: <code>/mistakeage</code> · سرعة قفلها: "
+                 "<code>/mistakelag</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_drop_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mistakefresh(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_fresh_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19892,6 +20023,8 @@ def help_lines() -> str:
         "/examcount عداد كل امتحاناتك بالأيام (/examcount)\n"
         "/quizgoal هدف عدد أسئلة في اليوم (/quizgoal 20)\n"
         "/mistakelag بتقفل غلطاتك في كام يوم (/mistakelag)\n"
+        "/quizdrop كتر الأسئلة بيأثر على دقتك؟ (/quizdrop)\n"
+        "/mistakefresh أخطاؤك الجديدة مقابل الأسبوع اللي فات (/mistakefresh)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
