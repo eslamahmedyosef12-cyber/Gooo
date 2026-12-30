@@ -6261,6 +6261,8 @@ HELP_GROUPS = [
         ("/feelavg", "إحساسك بالامتحان مقابل نتيجتك"),
         ("/sessiongap", "إيقاع جلساتك خلال اليوم"),
         ("/mbrate", "نسبة إصلاح غلطاتك"),
+        ("/gradeday", "إمتى درجاتك بتوصل فعلاً"),
+        ("/doubtspeed", "أسئلتك بتتقفل في كام يوم"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16382,6 +16384,114 @@ def mb_rate_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ أيام تسجيل الدرجات
+DAY_NAMES = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def grade_day_rows(st=None):
+    """عدد الدرجات اللي بتسجلها في كل يوم من أيام الأسبوع."""
+    st = load() if st is None else st
+    counts = {i: 0 for i in range(7)}
+    for rows in (st.get("grades") or {}).values():
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            try:
+                day = dt.date.fromisoformat(d)
+            except (TypeError, ValueError):
+                continue
+            counts[day.weekday()] += 1
+    out = [{"day": i, "name": DAY_NAMES[i], "n": counts[i]} for i in range(7)]
+    out.sort(key=lambda r: -r["n"])
+    return out
+
+
+def grade_day_text(st=None):
+    """إمتى بتوصلك الدرجات فعلاً — عشان تعرف تسأل امتى."""
+    st = load() if st is None else st
+    rows = grade_day_rows(st)
+    total = sum(r["n"] for r in rows)
+    lines = ["📅 <b>درجاتك بتوصل إمتى؟</b>", ""]
+    if not total:
+        lines.append("مفيش درجات مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            continue
+        share = int(round(100.0 * r["n"] / total))
+        filled = int(round(8.0 * r["n"] / rows[0]["n"])) if rows[0]["n"] else 0
+        lines.append("%s — %s <b>%d</b> (%d%%)"
+                     % (r["name"], "█" * filled + "░" * (8 - filled), r["n"], share))
+    empty = [r["name"] for r in rows if not r["n"]]
+    lines.append("")
+    top = rows[0]
+    lines.append("أكتر يوم بتسجل فيه: <b>%s</b> (%d درجة)." % (top["name"], top["n"]))
+    if empty:
+        lines.append("أيام مفيش فيها درجات: %s." % "، ".join(empty))
+    lines.append("")
+    lines.append("كل الدرجات: <code>/grades</code> · إيقاعك: <code>/gradeflow</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سرعة إغلاق الأسئلة
+def doubt_speed_rows(st=None):
+    """الأيام من سؤال للمدرس لحد ما اتقفل."""
+    st = load() if st is None else st
+    out = []
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict):
+            continue
+        done = str(r.get("done") or "").strip()
+        if not done:
+            continue
+        try:
+            a = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            b = dt.date.fromisoformat(done[:10])
+        except (TypeError, ValueError):
+            continue
+        gap = (b - a).days
+        if gap >= 0:
+            out.append({"sid": str(r.get("sid") or ""), "gap": gap})
+    return out
+
+
+def doubt_speed_text(st=None):
+    """أسئلتك للمدرس بتقعد كام يوم لحد ما تتقفل؟"""
+    st = load() if st is None else st
+    rows = doubt_speed_rows(st)
+    open_n = len([r for r in (st.get("doubts") or [])
+                  if isinstance(r, dict) and not str(r.get("done") or "").strip()])
+    lines = ["❓ <b>أسئلتك بتتقفل في كام يوم؟</b>", ""]
+    if not rows:
+        lines.append("مفيش أسئلة مقفولة لسه — مفيش قياس.")
+        if open_n:
+            lines.append("عندك <b>%d</b> سؤال مفتوح." % open_n)
+        lines.append("")
+        lines.append("سجّل سؤال: <code>/doubt fiqh إزاي أحسب نصيب الأم؟</code>")
+        return "\n".join(lines)
+    avg = sum(r["gap"] for r in rows) / len(rows)
+    lines.append("متوسط: <b>%d</b> يوم (من %d سؤال اتقفل)."
+                 % (int(round(avg)), len(rows)))
+    lines.append("أسرع: %d يوم · أبطأ: %d يوم."
+                 % (min(r["gap"] for r in rows), max(r["gap"] for r in rows)))
+    lines.append("")
+    if avg <= 2:
+        lines.append("👏 بتسأل وبتقفل بسرعة — ده بيوفر عليك وقت كبير.")
+    elif avg <= 7:
+        lines.append("معقول — بس السؤال اللي بيقعد أسبوع غالباً بيتنسى: "
+                     "<code>/doubts</code>")
+    else:
+        lines.append("⚠️ السؤال بيقعد معاك %d يوم — اسأل المدرس بكرة: "
+                     "<code>/doubts</code>" % int(round(avg)))
+    if open_n:
+        lines.append("")
+        lines.append("مفتوح دلوقتي: <b>%d</b> سؤال · شوفهم: <code>/doubts</code>" % open_n)
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16526,6 +16636,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeday", "/أيام_درجاتي"):
+        return (grade_day_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtspeed", "/سرعة_أسئلتي"):
+        return (doubt_speed_text(st), {"inline_keyboard": [[
+            {"text": "\u2753 أسئلتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessiongap", "/إيقاع_جلساتي"):
         return (session_gap_text(st), {"inline_keyboard": [[
             {"text": "\u23F1 جلسة تركيز", "callback_data": "p:focus"},

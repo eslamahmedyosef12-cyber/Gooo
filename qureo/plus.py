@@ -15092,6 +15092,7 @@ def command_handlers():
         CommandHandler("mistakelag", cmd_mistakelag),
         CommandHandler("quizdrop", cmd_quizdrop),
         CommandHandler("mistakefresh", cmd_mistakefresh),
+        CommandHandler("mistakeplan", cmd_mistakeplan),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -16660,6 +16661,23 @@ def kit_done(uid, number):
     return True, "%s — %s" % (state, esc(items[idx]["t"]))
 
 
+def kit_del(uid, number):
+    """امسح عنصر من شنطة الامتحان برقمه."""
+    items = kit_items(uid)
+    try:
+        idx = int(str(number).strip()) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم العنصر: <code>/examkit del 3</code>"
+    if idx < 0 or idx >= len(items):
+        return False, "مفيش عنصر بالرقم ده (عندك %d)." % len(items)
+    if len(items) <= 1:
+        return False, "الشنطة لازم يفضل فيها عنصر واحد على الأقل."
+    gone = items.pop(idx)
+    kit_save(uid, items)
+    return True, "🗑 اتشال: <b>%s</b>\nفاضل %d عنصر." % (esc(str(gone.get("t") or "")),
+                                                     len(items))
+
+
 def kit_reset(uid):
     kit_save(uid, [{"t": t, "done": False} for t in KIT_DEFAULT])
     return "\u267b\ufe0f رجّعت شنطة الامتحان للعناصر الافتراضية."
@@ -16678,6 +16696,11 @@ async def cmd_examkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if sub in ("done", "تم"):
         ok, msg = kit_done(uid, args[1] if len(args) > 1 else "")
+        await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    if sub in ("del", "delete", "امسح"):
+        ok, msg = kit_del(uid, args[1] if len(args) > 1 else "")
         await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
                                         reply_markup=_home_kb())
         return
@@ -19906,6 +19929,84 @@ async def cmd_mistakefresh(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ خطة سد الأخطاء
+def mistake_plan(uid, days=7):
+    """توزيع الأخطاء المفتوحة على أيام — الأقدم والأكتر غلط الأول."""
+    uid = int(uid)
+    rows = _all("SELECT level, qidx, hits, seen_at FROM mistakes WHERE user_id=? "
+                "AND mastered=0", (uid,))
+    t = today()
+    items = []
+    for r in rows:
+        seen = str(r.get("seen_at") or "")[:10]
+        try:
+            age = (t - dt.date.fromisoformat(seen)).days
+        except (ValueError, TypeError):
+            age = 0
+        items.append({"level": int(r["level"]), "qidx": int(r["qidx"]),
+                      "hits": int(r.get("hits") or 0), "age": max(0, age)})
+    items.sort(key=lambda x: (-x["hits"], -x["age"]))
+    days = max(1, int(days))
+    plan = [[] for _ in range(days)]
+    for i, it in enumerate(items):
+        plan[i % days].append(it)
+    return plan
+
+
+def mistake_plan_text(uid, days=7):
+    """خطة أيام تقفل فيها أخطاءك المفتوحة — بالأرقام."""
+    uid = int(uid)
+    plan = mistake_plan(uid, days)
+    total = sum(len(d) for d in plan)
+    lines = ["🗓 <b>خطة سدّ أخطائك</b> — %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش أخطاء مفتوحة — مفيش حاجة تخططلها.")
+        lines.append("")
+        lines.append("أخطاءك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    t = today()
+    per_day = int(round(total / float(days)))
+    lines.append("عندك <b>%d</b> غلطة مفتوحة → حوالي <b>%d</b> في اليوم."
+                 % (total, per_day))
+    lines.append("")
+    for i, day_items in enumerate(plan):
+        d = (t + dt.timedelta(days=i)).isoformat()
+        label = "النهاردة" if i == 0 else ("بكرة" if i == 1 else d[5:])
+        if not day_items:
+            lines.append("<b>%s</b> — راحة ✅" % label)
+            continue
+        levels = sorted(set(it["level"] for it in day_items))
+        lines.append("<b>%s</b> — %d سؤال (مستوى %s)"
+                     % (label, len(day_items), "، ".join(str(l) for l in levels)))
+        for it in day_items[:3]:
+            lines.append("  • م%d سؤال %d · %d مرة غلط · <code>/mistake %d %d</code>"
+                         % (it["level"], it["qidx"], it["hits"],
+                            it["level"], it["qidx"]))
+        if len(day_items) > 3:
+            lines.append("  … و%d كمان" % (len(day_items) - 3))
+    lines.append("")
+    oldest = max(it["age"] for d in plan for it in d) if total else 0
+    if oldest >= 30:
+        lines.append("⚠️ أقدم غلطة عندك عمرها <b>%d</b> يوم — ابدأ بيها." % oldest)
+    lines.append("عمر أخطائك: <code>/mistakeage</code> · ورقة المستوى: "
+                 "<code>/mistakesheet</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakeplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    days = 7
+    if args:
+        try:
+            days = max(1, min(30, int(str(args[0]).strip())))
+        except (TypeError, ValueError):
+            days = 7
+    await update.message.reply_text(mistake_plan_text(update.effective_user.id, days),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20025,6 +20126,7 @@ def help_lines() -> str:
         "/mistakelag بتقفل غلطاتك في كام يوم (/mistakelag)\n"
         "/quizdrop كتر الأسئلة بيأثر على دقتك؟ (/quizdrop)\n"
         "/mistakefresh أخطاؤك الجديدة مقابل الأسبوع اللي فات (/mistakefresh)\n"
+        "/mistakeplan خطة أيام تسدّ فيها أخطاءك (/mistakeplan 7)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
