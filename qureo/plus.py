@@ -15062,6 +15062,8 @@ def command_handlers():
         CommandHandler("savedcsv", cmd_savedcsv),
         CommandHandler("dailystreak", cmd_dailystreak),
         CommandHandler("mockweek", cmd_mockweek),
+        CommandHandler("receipt", cmd_receipt),
+        CommandHandler("attendeffect", cmd_attendeffect),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20951,6 +20953,148 @@ def mock_week_text(uid, weeks=6):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- إيصال مذاكرة اليوم + أثر الحضور (دورة ٢١٩)
+def study_receipt(uid, day=None):
+    """حصيلة يوم واحد: إجابات ودقتها، محاكاة، دقايق تركيز، أخطاء جديدة، تحدي اليوم."""
+    uid = int(uid)
+    d = day or today()
+    ds = d.isoformat()
+    row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+               "WHERE user_id=? AND date(created)=?", (uid, ds)) or {}
+    n = int(row.get("n") or 0)
+    ok = int(row.get("ok") or 0)
+    mk = _one("SELECT COUNT(*) n, COALESCE(SUM(score),0) sc, COALESCE(SUM(total),0) tt "
+              "FROM px_mock WHERE user_id=? AND substr(started,1,10)=?", (uid, ds)) or {}
+    focus = int(_scalar("SELECT COALESCE(SUM(minutes),0) FROM px_focus "
+                        "WHERE user_id=? AND substr(started,1,10)=?", (uid, ds)) or 0)
+    mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? "
+                      "AND substr(seen_at,1,10)=?", (uid, ds)) or 0)
+    daily = _scalar("SELECT done FROM px_daily WHERE user_id=? AND day=?", (uid, ds))
+    return {"d": ds, "n": n, "ok": ok, "acc": (int(round(100.0 * ok / n)) if n else None),
+            "mocks": int(mk.get("n") or 0), "mscore": int(mk.get("sc") or 0),
+            "mtotal": int(mk.get("tt") or 0), "focus": focus, "mis": mis,
+            "daily": bool(daily)}
+
+
+def study_receipt_text(uid):
+    uid = int(uid)
+    t = today()
+    r = study_receipt(uid, t)
+    y = study_receipt(uid, t - dt.timedelta(days=1))
+    lines = ["🧾 <b>إيصال مذاكرة النهارده</b>", ""]
+    if not (r["n"] or r["mocks"] or r["focus"] or r["mis"] or r["daily"]):
+        lines.append("لسه مفيش حاجة مسجلة النهارده.")
+        lines.append("ابدأ بـ <code>/daily</code> أو <code>/quiz</code> — وأول ما تذاكر هتلاقي الإيصال هنا.")
+        if y["n"] or y["mocks"]:
+            lines.append("")
+            lines.append("امبارح كنت عملت: %d سؤال · %d محاكاة · %d دقيقة تركيز."
+                         % (y["n"], y["mocks"], y["focus"]))
+        return "\n".join(lines)
+    lines.append("• إجابات: <b>%d</b>%s" % (r["n"], (" · دقة <b>%d%%</b>" % r["acc"]) if r["acc"] is not None else ""))
+    if r["mocks"]:
+        lines.append("• محاكاة: <b>%d</b> — مجموع <b>%d</b> من <b>%d</b>" % (r["mocks"], r["mscore"], r["mtotal"]))
+    lines.append("• تركيز: <b>%d</b> دقيقة" % r["focus"])
+    lines.append("• أخطاء جديدة: <b>%d</b>" % r["mis"])
+    lines.append("• تحدي اليوم: %s" % ("✅ خلصته" if r["daily"] else "⏳ لسه"))
+    if y["n"] or y["focus"]:
+        dif = r["n"] - y["n"]
+        if dif > 0:
+            lines.append("")
+            lines.append("📈 أحسن من امبارح بـ <b>%d</b> سؤال." % dif)
+        elif dif < 0:
+            lines.append("")
+            lines.append("📉 أقل من امبارح بـ <b>%d</b> سؤال — الحق نفسك." % abs(dif))
+        else:
+            lines.append("")
+            lines.append("= نفس عدد أسئلة امبارح (%d)." % r["n"])
+    if r["acc"] is not None and r["acc"] < 60 and r["n"] >= 5:
+        lines.append("")
+        lines.append("دقتك واطية — راجع أخطاءك: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+def attend_effect(uid, days=30):
+    """هل حضورك بيأثر على دقتك؟ مقارنة الأيام اللي حضرت فيها باللي غبت فيها."""
+    uid = int(uid)
+    days = max(7, min(90, int(days or 30)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    att = {str(r["d"])[:10] for r in _all(
+        "SELECT DISTINCT substr(session,1,10) d FROM px_attend "
+        "WHERE user_id=? AND substr(session,1,10)>=?", (uid, since))}
+    rows = _all("SELECT date(created) d, COUNT(*) n, COALESCE(SUM(correct),0) ok "
+                "FROM attempts WHERE user_id=? AND date(created)>=? GROUP BY 1", (uid, since))
+    a_n = a_ok = g_n = g_ok = 0
+    days_att = days_not = 0
+    for r in rows:
+        ds = str(r["d"] or "")[:10]
+        n = int(r["n"] or 0)
+        ok = int(r["ok"] or 0)
+        if ds in att:
+            a_n += n
+            a_ok += ok
+            days_att += 1
+        else:
+            g_n += n
+            g_ok += ok
+            days_not += 1
+    return {"days": days, "att_days": days_att, "not_days": days_not,
+            "att_n": a_n, "att_acc": (int(round(100.0 * a_ok / a_n)) if a_n else None),
+            "not_n": g_n, "not_acc": (int(round(100.0 * g_ok / g_n)) if g_n else None),
+            "sessions": int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend "
+                                    "WHERE substr(session,1,10)>=?", (since,)) or 0),
+            "mine": len(att)}
+
+
+def attend_effect_text(uid, days=30):
+    d = attend_effect(uid, days)
+    lines = ["🙋 <b>حضورك وأثره على دقتك</b>", ""]
+    lines.append("آخر <b>%d</b> يوم: حضرت <b>%d</b> حصة، وذاكرت في <b>%d</b> يوم."
+                 % (d["days"], d["mine"], d["att_days"] + d["not_days"]))
+    if d["mine"] and d["sessions"]:
+        lines.append("نسبة حضورك من حصص الفصل: <b>%d%%</b> (%d من %d)."
+                     % (int(round(100.0 * d["mine"] / d["sessions"])), d["mine"], d["sessions"]))
+    lines.append("")
+    if d["att_acc"] is None and d["not_acc"] is None:
+        return "\n".join(lines + ["مفيش إجابات كفاية في الفترة دي عشان نقارن."])
+    if d["att_acc"] is not None:
+        lines.append("• أيام الحضور: دقة <b>%d%%</b> (%d سؤال في %d يوم)"
+                     % (d["att_acc"], d["att_n"], d["att_days"]))
+    if d["not_acc"] is not None:
+        lines.append("• أيام الغياب: دقة <b>%d%%</b> (%d سؤال في %d يوم)"
+                     % (d["not_acc"], d["not_n"], d["not_days"]))
+    if d["att_acc"] is not None and d["not_acc"] is not None:
+        dif = d["att_acc"] - d["not_acc"]
+        lines.append("")
+        if dif >= 5:
+            lines.append("📈 الحضور بيفرق معاك: <b>+%d</b> نقطة دقة." % dif)
+        elif dif <= -5:
+            lines.append("📉 دقتك أعلى في أيام الغياب بـ <b>%d</b> نقطة — يمكن بتذاكر أهدى."
+                         % abs(dif))
+        else:
+            lines.append("= الحضور مش بيفرق في دقتك أوي (%+d نقطة)." % dif)
+    return "\n".join(lines)
+
+
+async def cmd_receipt(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(study_receipt_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_attendeffect(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    days = 30
+    if context.args:
+        try:
+            days = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            days = 30
+    await update.message.reply_text(attend_effect_text(update.effective_user.id, days),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_dailystreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21106,6 +21250,8 @@ def help_lines() -> str:
         "/savedcsv أسئلتك المحفوظة في ملف (/savedcsv)\n"
         "/dailystreak سلسلة تحدي اليوم (/dailystreak)\n"
         "/mockweek محاكياتك أسبوع بأسبوع (/mockweek)\n"
+        "/receipt إيصال مذاكرة النهارده ومقارنة بامبارح\n"
+        "/attendeffect حضورك وأثره على دقتك (مثال: /attendeffect 30)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

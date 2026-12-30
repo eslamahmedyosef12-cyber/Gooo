@@ -6285,6 +6285,8 @@ HELP_GROUPS = [
         ("/feelscsv", "إحساسك ونتايجك في ملف"),
         ("/gradepace", "إيقاع درجاتك قبل الامتحانات"),
         ("/mbweek", "أخطاؤك الجديدة أسبوع بأسبوع"),
+        ("/planchurn", "كام مرة غيّرت خطتك وقد إيه"),
+        ("/moodgrade", "طاقتك مقابل درجاتك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17161,6 +17163,128 @@ def feels_csv(st=None) -> bytes:
 
 
 # ------------------------------------------------------------------ إيقاع الدرجات قبل الامتحان
+# ------------------------------------------------- تغييرات الخطة + طاقتك ودرجاتك (دورة ٢١٩)
+def plan_churn(st=None, days=14):
+    """كام مرة غيّرت خطتك في آخر فترة، وقد إيه التغيير، وآخر مرة إمتى."""
+    st = load() if st is None else st
+    t = now_local()
+    since = t - dt.timedelta(days=int(days))
+    rows = [r for r in (st.get("plan_log") or []) if isinstance(r, dict)]
+    in_win = []
+    for r in rows:
+        ts = str(r.get("ts") or "").strip()
+        try:
+            when = dt.datetime.fromisoformat(ts)
+        except ValueError:
+            continue
+        if when.tzinfo is None:
+            when = when.replace(tzinfo=t.tzinfo)
+        if when >= since:
+            in_win.append((when, r))
+    sizes = [abs(int(r.get("to") or 0) - int(r.get("from") or 0)) for _w, r in in_win]
+    last = max((w for w, _r in in_win), default=None)
+    return {"days": int(days), "changes": len(in_win),
+            "avg_shift": (round(sum(sizes) / float(len(sizes)), 1) if sizes else 0),
+            "last_days": ((t - last).days if last else None),
+            "now": len(st.get("plan_assigned") or {}),
+            "total": len(rows)}
+
+
+def plan_churn_text(st=None):
+    st = load() if st is None else st
+    c = plan_churn(st)
+    lines = ["\U0001F504 <b>تغييرات خطتك</b>", ""]
+    lines.append("آخر <b>%d</b> يوم: غيّرت الخطة <b>%d</b> مرة." % (c["days"], c["changes"]))
+    if c["now"]:
+        lines.append("دلوقتي في خطتك <b>%d</b> ملف." % c["now"])
+    if c["changes"]:
+        lines.append("متوسط حجم التغيير: <b>%s</b> ملف." % _num(c["avg_shift"]))
+        if c["last_days"] == 0:
+            lines.append("آخر تغيير: <b>النهارده</b>.")
+        elif c["last_days"] == 1:
+            lines.append("آخر تغيير: <b>امبارح</b>.")
+        elif c["last_days"] is not None:
+            lines.append("آخر تغيير: من <b>%d</b> يوم." % c["last_days"])
+        lines.append("")
+        if c["changes"] >= 8:
+            lines.append("\u26A0\uFE0F بتغيّر الخطة كتير — ثبّت خطة أسبوع كامل وجرّبها: <code>/planauto</code>")
+        elif c["changes"] >= 4:
+            lines.append("التغيير متوسط — لو حسّيت إنك بتلف في مكانك، اقفل الخطة أسبوع.")
+        else:
+            lines.append("\u2705 خطتك ثابتة — ده أحسن حاجة للتركيز.")
+    else:
+        lines.append("مفيش تغييرات في الفترة دي \u2014 <code>/planauto</code> يوزّع، وهنا هتشوف كل تغيير.")
+    lines.append("")
+    lines.append("السجل الكامل: <code>/planhistory</code>")
+    return "\n".join(lines)
+
+
+def mood_grade_rows(st=None, days=60):
+    """متوسط درجاتك في الأيام اللي طاقتك عالية مقابل الواطية."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    mood = {str(k)[:10]: int(v) for k, v in (st.get("mood") or {}).items()
+            if str(k)[:10] >= since and str(v).isdigit()}
+    buckets = {"high": [], "mid": [], "low": []}
+    for sid, items in (st.get("grades") or {}).items():
+        for r in (items or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if d < since or d not in mood:
+                continue
+            try:
+                sc = float(r.get("s"))
+                mx = float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if mx <= 0:
+                continue
+            pct = 100.0 * sc / mx
+            m = mood[d]
+            key = "high" if m >= 4 else ("low" if m <= 2 else "mid")
+            buckets[key].append(pct)
+    out = {}
+    for k, vals in buckets.items():
+        out[k] = {"n": len(vals), "avg": (round(sum(vals) / len(vals), 1) if vals else None)}
+    out["mood_days"] = len(mood)
+    return out
+
+
+def mood_grade_text(st=None):
+    st = load() if st is None else st
+    d = mood_grade_rows(st)
+    lines = ["\u26A1 <b>طاقتك ودرجاتك</b>", ""]
+    if not (d["high"]["n"] or d["mid"]["n"] or d["low"]["n"]):
+        lines.append("محتاج تسجل طاقتك مع درجاتك في نفس اليوم عشان أقارن.")
+        lines.append("سجّل طاقتك: <code>/mood 4</code> — وسجّل درجاتك: <code>/grade</code>.")
+        return "\n".join(lines)
+    for key, label in (("high", "\U0001F525 طاقة عالية (٤\u2013٥)"),
+                       ("mid", "\u26AA طاقة متوسطة (٣)"),
+                       ("low", "\U0001F32B طاقة واطية (١\u2013٢)")):
+        b = d[key]
+        if b["n"]:
+            lines.append("%s: <b>%s%%</b> متوسط (%d درجة)" % (label, _num(b["avg"]), b["n"]))
+        else:
+            lines.append("%s: مفيش درجات مسجلة" % label)
+    hi, lo = d["high"]["avg"], d["low"]["avg"]
+    if hi is not None and lo is not None:
+        dif = hi - lo
+        lines.append("")
+        if dif >= 5:
+            lines.append("\U0001F4C8 لما طاقتك عالية بتجيب أعلى بـ <b>%s</b> نقطة — "
+                         "ذاكر الحاجات الصعبة في وقت طاقتك." % _num(dif))
+        elif dif <= -5:
+            lines.append("\U0001F4C9 لما طاقتك واطية درجاتك أعلى بـ <b>%s</b> نقطة — "
+                         "يمكن بتذاكر أهدى بالليل." % _num(abs(dif)))
+        else:
+            lines.append("= طاقتك مش بتفرق كتير في درجاتك (%s نقطة)." % _num(dif))
+    lines.append("")
+    lines.append("سجل طاقتك: <code>/mood 1-5</code> · طاقتك آخر أسبوع: <code>/moodtrend</code>")
+    return "\n".join(lines)
+
+
 def grade_pace_rows(st=None, days=21):
     """لكل مادة: كام درجة سجلتها آخر ٣ أسابيع وكام فاضل قبل امتحانها."""
     st = load() if st is None else st
@@ -17423,6 +17547,14 @@ def handle_command(text, sections=None):
     if cmd in ("/gradepace", "/إيقاع_درجاتي"):
         return (grade_pace_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planchurn", "/تغييرات_الخطة"):
+        return (plan_churn_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 سجل الخطة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodgrade", "/طاقتي_ودرجاتي"):
+        return (mood_grade_text(st), {"inline_keyboard": [[
+            {"text": "\u26A1 طاقتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mbweek", "/أخطائي_أسبوع"):
         return (mb_week_text(st), {"inline_keyboard": [[
