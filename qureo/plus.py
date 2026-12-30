@@ -5209,24 +5209,6 @@ def squad_kb(uid):
 FOCUS_GOALS = [15, 25, 45, 60]
 
 
-def focus_goal(uid) -> int:
-    try:
-        return int(pref(uid, "global", "focus_goal", "0") or 0)
-    except (TypeError, ValueError):
-        return 0
-
-
-def set_focus_goal(uid, minutes):
-    try:
-        minutes = int(minutes)
-    except (TypeError, ValueError):
-        return False, "اكتب رقم: /fgoal 25"
-    if minutes < 5 or minutes > 480:
-        return False, "الهدف لازم يكون بين ٥ و٤٨٠ دقيقة."
-    set_pref(uid, "global", "focus_goal", str(minutes))
-    return True, "🎯 هدف التركيز اليومي بقى <b>%d</b> دقيقة." % minutes
-
-
 def focus_today(uid) -> int:
     row = _one("SELECT COALESCE(SUM(minutes),0) m FROM px_focus WHERE user_id=? "
                "AND state='done' AND substr(started,1,10)=?", (int(uid), today().isoformat())) or {}
@@ -5244,33 +5226,6 @@ def focus_goal_hits(uid, days=7):
                 "GROUP BY d", (int(uid), since))
     hits = sum(1 for r in rows if int(r["m"] or 0) >= goal)
     return hits, len(rows)
-
-
-def focus_goal_text(uid):
-    goal = focus_goal(uid)
-    done = focus_today(uid)
-    lines = ["🎯 <b>هدف التركيز اليومي</b>", ""]
-    if not goal:
-        lines.append("لسه محددتش هدف.")
-        lines.append("")
-        lines.append("اختار: <code>/fgoal 25</code> — أو من الأزرار تحت.")
-        return "\n".join(lines)
-    pct = min(100, int(round(100.0 * done / goal)))
-    filled = int(round(10.0 * pct / 100))
-    lines.append("%s <b>%d%%</b>" % ("█" * filled + "░" * (10 - filled), pct))
-    lines.append("النهارده: <b>%d</b> من <b>%d</b> دقيقة." % (done, goal))
-    if done >= goal:
-        lines.append("")
-        lines.append("🎉 وصلت هدفك النهارده — أي تركيز زيادة بونص.")
-    else:
-        lines.append("فاضل <b>%d</b> دقيقة." % (goal - done))
-        if goal - done <= 15:
-            lines.append("💡 جلسة قصيرة وتخلصه.")
-    hits, active = focus_goal_hits(uid)
-    if active:
-        lines.append("")
-        lines.append("📅 وصلت هدفك <b>%d</b> من <b>%d</b> يوم في آخر أسبوع." % (hits, active))
-    return "\n".join(lines)
 
 
 def focus_goal_kb(uid):
@@ -15131,6 +15086,7 @@ def command_handlers():
         CommandHandler("focusquiz", cmd_focusquiz),
         CommandHandler("notegap", cmd_notegap),
         CommandHandler("srsahead", cmd_srsahead),
+        CommandHandler("examcount", cmd_examcount),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -19575,6 +19531,79 @@ async def cmd_notegap(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ عداد الامتحانات
+def exam_count_rows(uid):
+    """كل امتحان مستوى مسجّل: الأيام الباقية، الوقت/المكان، وأخطاؤك المفتوحة فيه."""
+    uid = int(uid)
+    out = []
+    for r in level_exams(uid):
+        lv = int(r["lv"])
+        info = exam_meta(uid, lv) or {}
+        mis = _scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? "
+                      "AND mastered=0", (uid, lv))
+        acc = practice_accuracy(uid, lv)
+        out.append({"level": lv, "date": r["date"], "days": int(r["days"]),
+                    "time": str(info.get("time") or ""),
+                    "place": str(info.get("place") or ""),
+                    "mis": int(mis or 0), "acc": acc,
+                    "goal": exam_goal(uid, lv)})
+    return out
+
+
+def exam_count_text(uid):
+    """عداد واحد لكل امتحاناتك — وإيه اللي محتاج شغل قبل كل واحد."""
+    uid = int(uid)
+    rows = exam_count_rows(uid)
+    lines = ["⏳ <b>عداد امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش مواعيد امتحانات مسجلة.")
+        lines.append("")
+        lines.append("حدد: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    soon = [r for r in rows if r["days"] >= 0]
+    if not soon:
+        lines.append("كل الامتحانات المسجلة عدّت — سجّل الجديد: "
+                     "<code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in soon[:8]:
+        when = ("النهاردة" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"]))
+        bits = ["مستوى %d" % r["level"], when, r["date"]]
+        if r["time"]:
+            bits.append(r["time"])
+        if r["place"]:
+            bits.append(r["place"])
+        lines.append("<b>%s</b>" % " · ".join(bits))
+        work = []
+        if r["mis"]:
+            work.append("<b>%d</b> غلطة مفتوحة" % r["mis"])
+        if r["acc"] is not None:
+            work.append("دقتك %d%%" % int(round(r["acc"])))
+        if r["goal"]:
+            work.append("هدفك %d%%" % int(round(r["goal"])))
+        if work:
+            lines.append("  " + " · ".join(work))
+        if r["mis"] and r["days"] <= 7:
+            lines.append("  ابدأ: <code>/mistakesheet %d</code>" % r["level"])
+        lines.append("")
+    first = soon[0]
+    if first["days"] <= 3:
+        lines.append("⚠️ أقرب امتحان %s — خطة الساعة: <code>/examclock %d</code>"
+                     % ("النهاردة" if first["days"] == 0 else "بعد %d يوم" % first["days"],
+                        first["level"]))
+    else:
+        lines.append("خطط الأيام: <code>/examplan %d</code> · مواعيدك: <code>/examdates</code>"
+                     % first["level"])
+    return "\n".join(lines)
+
+
+async def cmd_examcount(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_count_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -19689,6 +19718,7 @@ def help_lines() -> str:
         "/focusquiz تركيزك بيفرق في دقتك؟ (/focusquiz)\n"
         "/notegap مستويات فيها أخطاء ومفيش عليها ملاحظات (/notegap)\n"
         "/srsahead إيه المستحق في مراجعتك الأيام الجاية (/srsahead)\n"
+        "/examcount عداد كل امتحاناتك بالأيام (/examcount)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

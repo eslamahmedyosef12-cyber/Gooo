@@ -6255,6 +6255,8 @@ HELP_GROUPS = [
         ("/kitadd", "ضيف حاجة في شنطة الامتحان"),
         ("/kitdel", "امسح حاجة من الشنطة برقمها"),
         ("/notesgap", "مواد فيها أخطاء ومفيش عليها ملاحظات"),
+        ("/planorphan", "ملفات في خطتك مش في المنهج"),
+        ("/examkitgap", "ناقص إيه في الشنطة قبل كل امتحان"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -15998,6 +16000,116 @@ def notes_gap_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ ملفات مش في المنهج
+def plan_orphan_rows(st=None):
+    """لكل مادة: ملفات في خطتك مش موجودة في المنهج، وملفات في المنهج مش في خطتك."""
+    st = load() if st is None else st
+    assigned = {}
+    for key in (st.get("plan_assigned") or {}):
+        sid, _, title = str(key).partition("::")
+        if sid and title:
+            assigned.setdefault(sid, set()).add(title)
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        titles = set()
+        for it in (section_full(sid) or {}).get("items") or []:
+            t = str(it.get("t") or "").strip()
+            if t:
+                titles.add(t)
+        mine = assigned.get(sid) or set()
+        if not mine and not titles:
+            continue
+        ghosts = sorted(mine - titles)
+        missing = sorted(titles - mine)
+        if not ghosts and not missing:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "ghosts": ghosts, "missing": missing, "total": len(titles)})
+    return out
+
+
+def plan_orphan_text(st=None):
+    """خطتك فيها ملفات مش في المنهج؟ وملفات في المنهج مش في خطتك؟"""
+    st = load() if st is None else st
+    rows = plan_orphan_rows(st)
+    lines = ["\U0001F5C2 <b>خطتك مقابل منهجك</b>", ""]
+    if not rows:
+        lines.append("خطتك ماشية مع منهجك — مفيش ملفات غريبة ولا ناقصة.")
+        lines.append("")
+        lines.append("خطتك: <code>/plan</code>")
+        return "\n".join(lines)
+    ghosts = [r for r in rows if r["ghosts"]]
+    missing = [r for r in rows if r["missing"]]
+    if ghosts:
+        lines.append("<b>ملفات في خطتك مش في المنهج:</b>")
+        for r in ghosts[:5]:
+            for t in r["ghosts"][:3]:
+                lines.append("• <b>%s</b> — %s" % (_esc(r["name"]), _esc(t[:40])))
+        lines.append("<i>غالباً الاسم اتغيّر في المنهج — شيلها من الخطة: "
+                     "<code>/planclear</code></i>")
+    if missing:
+        if ghosts:
+            lines.append("")
+        lines.append("<b>ملفات في المنهج مش داخلة خطتك:</b>")
+        for r in missing[:5]:
+            lines.append("• <b>%s</b> — %d ملف (من %d)"
+                         % (_esc(r["name"]), len(r["missing"]), r["total"]))
+        lines.append("<i>وزّعها: <code>/planauto</code> أو <code>/planfill</code></i>")
+    lines.append("")
+    lines.append("خطتك: <code>/plan</code> · المنهج: <code>/topics</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ الشنطة قبل كل امتحان
+def exam_kit_gap_rows(st=None):
+    """لكل امتحان جاي: إيه الناقص في الشنطة وكام يوم باقي."""
+    st = load() if st is None else st
+    items = kit_items(st)
+    left = [it for it in items if not it["done"]]
+    out = []
+    for r in exam_rows(st):
+        days = int(r.get("days") or 0)
+        if days < 0 or days > 30:
+            continue
+        out.append({"sid": r["k"], "name": r["n"], "days": days,
+                    "date": r["date"], "left": [it["t"] for it in left],
+                    "done": len(items) - len(left), "total": len(items)})
+    return out
+
+
+def exam_kit_gap_text(st=None):
+    """الشنطة قبل أقرب امتحاناتك — إيه اللي لسه مش متجهز."""
+    st = load() if st is None else st
+    rows = exam_kit_gap_rows(st)
+    lines = ["\U0001F392 <b>شنطتك قبل الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات في الشهر الجاي.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows[:4]:
+        when = ("النهاردة" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"]))
+        lines.append("<b>%s</b> — %s" % (_esc(r["name"]), when))
+        if not r["left"]:
+            lines.append("  ✅ الشنطة كاملة (%d/%d)" % (r["done"], r["total"]))
+            continue
+        lines.append("  ناقص <b>%d</b> من %d:" % (len(r["left"]), r["total"]))
+        for t in r["left"][:5]:
+            lines.append("   ⬜ " + _esc(t))
+        if len(r["left"]) > 5:
+            lines.append("   … و%d كمان" % (len(r["left"]) - 5))
+        if r["days"] <= 1:
+            lines.append("  ⚠️ جهّزها دلوقتي — <code>/kitcheck</code>")
+    lines.append("")
+    lines.append("الشنطة كلها: <code>/kitcheck</code> · ضيف حاجة: "
+                 "<code>/kitadd قلم</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16142,6 +16254,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/planorphan", "/ملفات_غريبة"):
+        return (plan_orphan_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطتي", "callback_data": "p:plan"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examkitgap", "/شنطة_الامتحانات"):
+        return (exam_kit_gap_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F392 الشنطة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notesgap", "/ملاحظات_ناقصة"):
         return (notes_gap_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4DD ملاحظاتي", "callback_data": "p:notes"},
