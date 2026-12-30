@@ -6273,6 +6273,8 @@ HELP_GROUPS = [
         ("/targetscsv", "أهدافك وتقدمك في ملف"),
         ("/kitall", "علّم الشنطة كلها جاهزة"),
         ("/planfinish", "خلّص كل ملفات خطة النهاردة"),
+        ("/topicpace", "سرعة تغطيتك للمنهج"),
+        ("/todaydone", "حصيلة النهاردة بالأرقام"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16813,6 +16815,123 @@ def plan_finish_day(st=None):
                   "فاضل في الخطة: <b>%d</b> · XP زاد 15 لكل ملف." % (done, left))
 
 
+# ------------------------------------------------------------------ سرعة تغطية المنهج
+def topic_pace_rows(st=None, weeks=4):
+    """عدد المواضيع اللي قيّمتها كل أسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = 0
+        for tops in (st.get("topics") or {}).values():
+            if not isinstance(tops, dict):
+                continue
+            for v in tops.values():
+                if not isinstance(v, dict):
+                    continue
+                d = str(v.get("d") or "")[:10]
+                if d and start.isoformat() <= d <= end.isoformat():
+                    n += 1
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n})
+    return out
+
+
+def topic_pace_text(st=None, weeks=4):
+    """سرعة تغطيتك للمنهج — وهل هتخلص قبل الامتحان؟"""
+    st = load() if st is None else st
+    rows = topic_pace_rows(st, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["🗂 <b>سرعة تغطية المنهج</b>", ""]
+    if not total:
+        lines.append("مفيش مواضيع مقيّمة في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("قيّم موضوع: <code>/topic fiqh 3</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• %s → %s — <b>%d</b> موضوع" % (r["start"][5:], r["end"][5:], r["n"]))
+    pace = total / float(weeks)
+    lines.append("")
+    lines.append("إيقاعك: <b>%0.1f</b> موضوع في الأسبوع." % pace)
+    exams = [r for r in exam_rows(st) if 0 <= int(r.get("days") or 0) <= 60]
+    if exams and pace > 0:
+        e = exams[0]
+        left = int(e.get("days") or 0)
+        weeks_left = max(0.1, left / 7.0)
+        cover = int(round(pace * weeks_left))
+        lines.append("أقرب امتحان: <b>%s</b> بعد %d يوم — بسرعتك دي هتغطي "
+                     "حوالي <b>%d</b> موضوع كمان." % (_esc(str(e.get("n") or "")), left, cover))
+    elif pace > 0:
+        lines.append("سجّل امتحانك عشان أحسب هل هتخلص في الوقت: "
+                     "<code>/exam fiqh 2027-01-10</code>")
+    lines.append("")
+    lines.append("خريطة المواضيع: <code>/topics</code> · خطة المواضيع: <code>/topicplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ حصيلة النهاردة
+def today_done(st=None):
+    """إيه اللي خلصته النهاردة: ملفات، درجات، جلسات، مراجعات."""
+    st = load() if st is None else st
+    t = now_local().date().isoformat()
+    files = 0
+    for rec in (st.get("items") or {}).values():
+        if isinstance(rec, dict) and str(rec.get("done") or "")[:10] == t:
+            files += 1
+    grades = 0
+    for rows in (st.get("grades") or {}).values():
+        for r in (rows or []):
+            if isinstance(r, dict) and str(r.get("d") or "")[:10] == t:
+                grades += 1
+    mins = 0
+    sessions = 0
+    for r in (st.get("sessions_log") or []):
+        if isinstance(r, dict) and str(r.get("ts") or "")[:10] == t:
+            sessions += 1
+            try:
+                mins += int(r.get("min") or 0)
+            except (TypeError, ValueError):
+                pass
+    reviews = 0
+    for rec in (st.get("notes_reviewed") or {}).values():
+        if isinstance(rec, dict):
+            days = [str(x)[:10] for x in (rec.get("days") or [])]
+            if t in days:
+                reviews += 1
+    return {"files": files, "grades": grades, "sessions": sessions,
+            "minutes": mins, "reviews": reviews}
+
+
+def today_done_text(st=None):
+    """حصيلة النهاردة بالأرقام — ولو لسه فاضي، أصغر خطوة."""
+    st = load() if st is None else st
+    d = today_done(st)
+    total = d["files"] + d["grades"] + d["sessions"] + d["reviews"]
+    lines = ["\U0001F4CB <b>حصيلة النهاردة</b>", ""]
+    if not total:
+        lines.append("لسه مفيش حاجة متسجلة النهاردة.")
+        lines.append("")
+        lines.append("أصغر خطوة: <code>/plan</code> تشوف ملف واحد، "
+                     "أو <code>/focus 15</code> جلسة قصيرة.")
+        return "\n".join(lines)
+    lines.append("✅ ملفات خلصتها: <b>%d</b>" % d["files"])
+    lines.append("📝 درجات سجلتها: <b>%d</b>" % d["grades"])
+    lines.append("⏱ جلسات: <b>%d</b> (%d دقيقة)" % (d["sessions"], d["minutes"]))
+    if d["reviews"]:
+        lines.append("🔁 ملاحظات راجعتها: <b>%d</b>" % d["reviews"])
+    lines.append("")
+    if d["minutes"] >= 60:
+        lines.append("👏 ساعة تركيز أو أكتر النهاردة — ده يوم كويس.")
+    elif d["minutes"]:
+        lines.append("كمّل لجلسة كمان وتقفل الساعة: <code>/focus 25</code>")
+    else:
+        lines.append("ابدأ جلسة صغيرة عشان النهاردة تتحسب: <code>/focus 15</code>")
+    lines.append("")
+    lines.append("خطتك: <code>/plan</code> · تركيزك: <code>/sessions</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16957,6 +17076,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicpace", "/سرعة_المنهج"):
+        return (topic_pace_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/todaydone", "/حصيلة_النهاردة"):
+        return (today_done_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/kitall", "/الشنطة_جاهزة"):
         ok, msg = kit_done_all(st)
         return (msg if not ok else msg + "\n\n" + kit_text(load()),

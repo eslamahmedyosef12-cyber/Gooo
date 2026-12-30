@@ -15101,7 +15101,9 @@ def command_handlers():
         CommandHandler("quizcsv", cmd_quizcsv),
         CommandHandler("examcsv", cmd_examcsv),
         CommandHandler("mockcsv", cmd_mockcsv),
-        CommandHandler("notedel", cmd_notedel),
+        CommandHandler("noteclear", cmd_noteclear),
+        CommandHandler("quizweek", cmd_quizweek),
+        CommandHandler("levelcsv", cmd_levelcsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20458,17 +20460,119 @@ def clear_level_notes(uid, level, confirm=""):
     return True, "🗑 اتمسحت <b>%d</b> ملاحظة من مستوى %d." % (n, lv)
 
 
-async def cmd_notedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+async def cmd_noteclear(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     args = list(getattr(context, "args", None) or [])
     uid = update.effective_user.id
     if not args:
         await update.message.reply_text(
-            "اكتب رقم المستوى: <code>/notedel 2 confirm</code>", reply_markup=_home_kb())
+            "اكتب رقم المستوى: <code>/noteclear 2 confirm</code>", reply_markup=_home_kb())
         return
     ok, msg = clear_level_notes(uid, args[0], args[1] if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ حجم تمرينك أسبوع بأسبوع
+def quiz_week_rows(uid, weeks=6):
+    """عدد الأسئلة اللي حللتها كل أسبوع + دقتها."""
+    uid = int(uid)
+    t = today()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=? AND substr(answered_at,1,10)>=? "
+                   "AND substr(answered_at,1,10)<=?",
+                   (uid, start.isoformat(), end.isoformat())) or {}
+        n = int(row.get("n") or 0)
+        c = int(row.get("c") or 0)
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n,
+                    "acc": (100.0 * c / n) if n else None})
+    return out
+
+
+def quiz_week_text(uid, weeks=6):
+    """حجم التمرين والدقة أسبوع بأسبوع — بتزيد ولا بتقل؟"""
+    uid = int(uid)
+    rows = quiz_week_rows(uid, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["📊 <b>تمرينك أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("مفيش تمرين في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        filled = int(round(6.0 * r["n"] / peak)) if r["n"] else 0
+        acc = ("دقة %d%%" % int(round(r["acc"]))) if r["acc"] is not None else "—"
+        lines.append("%s → %s — %s <b>%d</b> سؤال · %s"
+                     % (r["start"][5:], r["end"][5:],
+                        "█" * filled + "░" * (6 - filled), r["n"], acc))
+    lines.append("")
+    this_w = rows[0]["n"]
+    if len(rows) > 1 and rows[1]["n"]:
+        if this_w > rows[1]["n"]:
+            lines.append("🔼 الأسبوع ده أكتر من اللي فات بـ %d سؤال."
+                         % (this_w - rows[1]["n"]))
+        elif this_w < rows[1]["n"]:
+            lines.append("🔽 الأسبوع ده أقل من اللي فات بـ %d سؤال."
+                         % (rows[1]["n"] - this_w))
+        else:
+            lines.append("➡️ نفس حجم الأسبوع اللي فات.")
+    if this_w == 0:
+        lines.append("⚠️ الأسبوع ده لسه مفيش تمرين — <code>/daily</code>")
+    lines.append("")
+    lines.append("هدفك اليومي: <code>/quizgoal</code> · دقتك: <code>/quizpace</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملف تقدم المستويات
+def levels_csv(uid) -> bytes:
+    """تقدمك في كل مستوى (دروس، دقة، أخطاء) في ملف CSV."""
+    import csv
+    import io as _io6
+
+    buf = _io6.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "lessons_done", "lessons_total", "answers", "accuracy",
+                "open_mistakes"])
+    for r in level_breakdown(uid):
+        w.writerow([int(r["level"]), int(r.get("lessons") or 0),
+                    int(r.get("total") or 0), int(r.get("answers") or 0),
+                    "" if r.get("acc") is None else int(r["acc"]),
+                    int(r.get("mistakes") or 0)])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_quizweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_levelcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش بيانات كفاية. حلّ شوية تمرين الأول: <code>/daily</code>",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(levels_csv(uid)),
+            filename="qureo-levels.csv",
+            caption="📄 تقدمك في المستويات")
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
 
 
 def help_lines() -> str:
@@ -20599,7 +20703,9 @@ def help_lines() -> str:
         "/quizcsv كل إجاباتك في ملف (/quizcsv)\n"
         "/examcsv امتحاناتك الحقيقية في ملف (/examcsv)\n"
         "/mockcsv امتحاناتك التجريبية في ملف (/mockcsv)\n"
-        "/notedel امسح ملاحظات مستوى (/notedel 2 confirm)\n"
+        "/noteclear امسح ملاحظات مستوى كله (/noteclear 2 confirm)\n"
+        "/quizweek تمرينك أسبوع بأسبوع (/quizweek)\n"
+        "/levelcsv تقدمك في المستويات في ملف (/levelcsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
