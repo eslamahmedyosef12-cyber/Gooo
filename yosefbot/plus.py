@@ -90,6 +90,7 @@ DEFAULT = {
     "minutes_sid": {},         # sid -> مجموع دقايق المذاكرة في المادة
     "subj_day": {},            # "sid::YYYY-MM-DD" -> دقايق المادة في اليوم
     "subj_goal": {},           # sid -> هدف الدقايق الأسبوعي للمادة
+    "plan_pin": {},            # "sid::title" -> 1 ملف مثبّت في الخطة
 }
 
 
@@ -4328,6 +4329,12 @@ def plan_auto(days=14, st=None):
         return False, "كل الأيام الجاية فيها امتحانات — غيّر المواعيد الأول."
     order = sorted(todo, key=lambda s: (exams.get(s, 999), -len(todo[s]), s))
     assigned = st.setdefault("plan_assigned", {})
+    pinned = {k for k in (st.get("plan_pin") or {}) if k in assigned}
+    for sid_k in list(todo):
+        todo[sid_k] = [f for f in todo[sid_k] if key(sid_k, f) not in pinned]
+        if not todo[sid_k]:
+            del todo[sid_k]
+    order = [s for s in order if s in todo]
     total = 0
     for i, sid in enumerate(order):
         left = exams.get(sid)
@@ -6298,6 +6305,8 @@ HELP_GROUPS = [
         ("/subjdrop", "وقت كل مادة الأسبوع ده مقابل اللي فات"),
         ("/statecheck", "فحص وتنضيف حالة البوت (و fix)"),
         ("/missbysubj", "أخطاؤك لكل مادة"),
+        ("/planpin", "ثبّت ملف في الخطة (مثال: /planpin fiqh الوضوء)"),
+        ("/remindlist", "كل تذكيراتك في مكان واحد"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17179,6 +17188,96 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- خطة النهارده واقعية؟ + هدف وقت لكل مادة (دورة ٢٢١)
 # ------------------------------------------------- ترتيب مراجعة المواضيع + تغيّر وقت المواد (دورة ٢٢٢)
 # ------------------------------------------------- فحص حالة البوت + أخطاؤك لكل مادة (دورة ٢٢٣)
+# ------------------------------------------------- تثبيت ملف في الخطة + كل تذكيراتك (دورة ٢٢٤)
+def plan_pin_add(sid, title, st=None):
+    """يثبّت ملف في الخطة — /planauto ميشيلهوش."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    title = str(title or "").strip()
+    if not sid or not title:
+        return False, "اكتب المادة والملف: <code>/planpin fiqh الوضوء</code>"
+    k = key(sid, title)
+    if k not in (st.get("items") or {}) and not any(
+            str(item.get("t") or "") == title for _s, _i, item in all_items()
+            if str(_s) == sid):
+        return False, "الملف <b>%s</b> مش موجود في مادة %s." % (_clip(title, 30), sid)
+    st.setdefault("plan_pin", {})[k] = 1
+    day = (st.get("plan_assigned") or {}).get(k) or ""
+    save(st)
+    if day:
+        return True, ("\U0001F4CC ثبّت <b>%s</b> في خطة %s — مش هيتحرك." % (_clip(title, 30), day))
+    return True, ("\U0001F4CC ثبّت <b>%s</b> — أول ما يدخل الخطة مش هيتحرك." % _clip(title, 30))
+
+
+def plan_pin_clear(st=None):
+    st = load() if st is None else st
+    n = len(st.get("plan_pin") or {})
+    st["plan_pin"] = {}
+    save(st)
+    return n
+
+
+def plan_pin_text(st=None):
+    st = load() if st is None else st
+    pins = st.get("plan_pin") or {}
+    lines = ["\U0001F4CC <b>ملفاتك المثبتة في الخطة</b>", ""]
+    if not pins:
+        lines.append("مفيش ملفات مثبتة.")
+        lines.append("ثبّت: <code>/planpin fiqh الوضوء</code> — وبعدها <code>/planauto</code> "
+                     "مش هيحرّكه.")
+        return "\n".join(lines)
+    assigned = st.get("plan_assigned") or {}
+    for k in sorted(pins):
+        sid, _sep, title = str(k).partition("::")
+        sec = section(sid) or {}
+        day = assigned.get(k) or "مش في الخطة"
+        lines.append("• %s — %s (%s)" % (_clip(title, 25), sec.get("n") or sid, day))
+    lines.append("")
+    lines.append("تلغي التثبيت كله: <code>/planpin off</code>")
+    return "\n".join(lines)
+
+
+def remind_list(st=None):
+    """كل التذكيرات: اليومية، مرة واحدة، والإعدادات."""
+    st = load() if st is None else st
+    r = st.get("remind") or {}
+    daily = [x for x in (st.get("reminders") or []) if isinstance(x, dict)]
+    once = [x for x in (st.get("once_reminders") or []) if isinstance(x, dict)]
+    return {"on": bool(r.get("on")), "time": str(r.get("time") or ""),
+            "morning_on": bool(r.get("morning_on")), "morning": str(r.get("morning") or ""),
+            "daily": daily, "once": once}
+
+
+def remind_list_text(st=None):
+    st = load() if st is None else st
+    d = remind_list(st)
+    lines = ["\u23F0 <b>كل تذكيراتك</b>", ""]
+    lines.append("تذكير المذاكرة اليومي: %s" % ("\u2705 شغال" if d["on"] else "\u274C مقفول")
+                 + (" — %s" % d["time"] if d["time"] else ""))
+    if d["morning_on"]:
+        lines.append("تذكير الصبح: \u2705 شغال" + (" — %s" % d["morning"] if d["morning"] else ""))
+    lines.append("")
+    if d["daily"]:
+        lines.append("<b>تذكيرات يومية (%d):</b>" % len(d["daily"]))
+        for x in d["daily"][:10]:
+            state = "\u2705" if x.get("on", True) else "\u23F8"
+            lines.append("%s %s — %s" % (state, str(x.get("at") or ""),
+                                         _clip(str(x.get("t") or ""), 30)))
+    if d["once"]:
+        lines.append("")
+        lines.append("<b>مرة واحدة (%d):</b>" % len(d["once"]))
+        for x in d["once"][:10]:
+            sent = " (اتبعت)" if x.get("sent") else ""
+            lines.append("• %s %s — %s%s" % (str(x.get("date") or ""), str(x.get("at") or ""),
+                                             _clip(str(x.get("t") or ""), 30), sent))
+    if not d["daily"] and not d["once"]:
+        lines.append("مفيش تذكيرات مضافة.")
+        lines.append("ضيف واحد: <code>/remindme 18:30 فقه</code>")
+    lines.append("")
+    lines.append("تقفل اليومي: <code>/remind off</code> · تشغله: <code>/remind on</code>")
+    return "\n".join(lines)
+
+
 def state_issues(st=None):
     """ملفات في خطتك مش موجودة في المنهج، أو خلصت وباقية، أو تواريخ غلط."""
     st = load() if st is None else st
@@ -18057,6 +18156,23 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planpin", "/ثبّت_ملف"):
+        if args and str(args[0]).strip().lower() in ("off", "الغاء", "إلغاء"):
+            n = plan_pin_clear(st)
+            return ("\u2705 اتشال تثبيت <b>%d</b> ملف." % n, {"inline_keyboard": [[
+                {"text": "\U0001F5C2 خطتي", "callback_data": "home"}]]}, None)
+        if len(args) >= 2:
+            ok, msg = plan_pin_add(args[0], " ".join(args[1:]), st)
+            return (msg, {"inline_keyboard": [[
+                {"text": "\U0001F4CC المثبتة", "callback_data": "home"},
+                {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (plan_pin_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindlist", "/تذكيراتي"):
+        return (remind_list_text(st), {"inline_keyboard": [[
+            {"text": "\u23F0 التذكيرات", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):

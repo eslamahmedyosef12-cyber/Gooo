@@ -15077,6 +15077,8 @@ def command_handlers():
         CommandHandler("classmood", cmd_classmood),
         CommandHandler("activity", cmd_activity),
         CommandHandler("deleteaccount", cmd_deleteaccount),
+        CommandHandler("sharecard", cmd_sharecard),
+        CommandHandler("classsrs", cmd_classsrs),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21600,6 +21602,95 @@ def account_delete_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- كارت إنجازك + بطاقات الفصل (دورة ٢٢٤)
+def badge_card(uid):
+    """أرقامك اللي تفتخر بيها في كارت واحد + لينك الدعوة."""
+    uid = int(uid)
+    row = _one("SELECT xp, streak, best_streak, last_level, answered, score "
+               "FROM students WHERE user_id=?", (uid,)) or {}
+    badges = int(_scalar("SELECT COUNT(*) FROM px_badges WHERE user_id=?", (uid,)) or 0)
+    certs = int(_scalar("SELECT COUNT(*) FROM px_certs WHERE user_id=?", (uid,)) or 0)
+    week = _scalar("SELECT points FROM px_league WHERE user_id=? AND week=?",
+                   (uid, week_key()))
+    return {"xp": int(row.get("xp") or 0), "streak": int(row.get("streak") or 0),
+            "best": int(row.get("best_streak") or 0), "level": int(row.get("last_level") or 0),
+            "answered": int(row.get("answered") or 0), "badges": badges, "certs": certs,
+            "points": int(week or 0), "link": invite_link(uid)}
+
+
+def badge_card_text(uid):
+    c = badge_card(uid)
+    if not (c["xp"] or c["answered"] or c["streak"]):
+        return ("\U0001F4E4 <b>كارت إنجازك</b>\n\n"
+                "لسه مفيش أرقام — ابدأ بـ <code>/daily</code> وبعدها الكارت هيمتلي.")
+    lines = ["\U0001F4E4 <b>كارت إنجازي في كوريو</b>", ""]
+    if c["level"]:
+        lines.append("\U0001F4DA المستوى: <b>%d</b>" % c["level"])
+    lines.append("\u26A1 نقاط الخبرة: <b>%d</b> XP" % c["xp"])
+    if c["streak"]:
+        lines.append("\U0001F525 سلسلة التحدي: <b>%d</b> يوم (أطول: %d)" % (c["streak"], c["best"]))
+    if c["answered"]:
+        lines.append("\u270F\uFE0F إجابات: <b>%d</b> سؤال" % c["answered"])
+    if c["badges"]:
+        lines.append("\U0001F3C5 شارات: <b>%d</b>" % c["badges"])
+    if c["certs"]:
+        lines.append("\U0001F396 شهادات: <b>%d</b>" % c["certs"])
+    lines.append("")
+    lines.append("لو صاحبك بيذاكر معاك:")
+    lines.append("<code>%s</code>" % esc(c["link"]))
+    lines.append("")
+    lines.append("امسح الكارت ده وابعته لصاحبك — أو نافس نفسك بكرة.")
+    return "\n".join(lines)
+
+
+def class_srs(days=1):
+    """مين في الفصل عنده بطاقات مراجعة مستحقة النهارده."""
+    ds = today().isoformat()
+    rows = _all("SELECT s.user_id uid, COUNT(*) n FROM px_srs s "
+                "WHERE s.due IS NOT NULL AND substr(s.due,1,10)<=? "
+                "GROUP BY s.user_id ORDER BY n DESC", (ds,))
+    names = {}
+    for r in _all("SELECT user_id, name FROM registrations"):
+        names[int(r["user_id"])] = r.get("name") or "طالب"
+    out = [{"uid": int(r["uid"]), "name": names.get(int(r["uid"]), "طالب"),
+            "n": int(r["n"] or 0)} for r in rows if int(r["n"] or 0) > 0]
+    total = sum(r["n"] for r in out)
+    return {"rows": out, "total": total, "students": len(out)}
+
+
+def class_srs_text():
+    d = class_srs()
+    lines = ["\U0001F0CF <b>بطاقات المراجعة المستحقة في الفصل</b>", ""]
+    if not d["rows"]:
+        lines.append("مفيش بطاقات مستحقة على حد — الفصل متظبط \u2705")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> طالب عندهم <b>%d</b> بطاقة مستحقة النهارده."
+                 % (d["students"], d["total"]))
+    lines.append("")
+    for r in d["rows"][:10]:
+        lines.append("• %s — <b>%d</b> بطاقة" % (str(r["name"])[:25], r["n"]))
+    if len(d["rows"]) > 10:
+        lines.append("و %d طالب كمان." % (len(d["rows"]) - 10))
+    lines.append("")
+    lines.append("ذكّرهم: <code>/cards</code>")
+    return "\n".join(lines)
+
+
+async def cmd_sharecard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(share_card_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_classsrs(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_srs_text(), reply_markup=owner_kb())
+
+
 async def cmd_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21891,6 +21982,8 @@ def help_lines() -> str:
         "/classmood (للمشرف) طاقة الفصل ومين محتاج دعم\n"
         "/activity تقويم نشاطك آخر ٤ أسابيع\n"
         "/deleteaccount مسح بياناتك نهائيًا (بتأكيد)\n"
+        "/sharecard كارت إنجازك + لينك الدعوة\n"
+        "/classsrs (للمشرف) بطاقات المراجعة المستحقة في الفصل\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
