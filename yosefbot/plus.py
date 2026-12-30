@@ -6314,6 +6314,8 @@ HELP_GROUPS = [
         ("/gradevsminutes", "وقتك مقابل درجاتك لكل مادة"),
         ("/moodexam", "طاقتك ونتايج امتحاناتك"),
         ("/sleepfocus", "نومك وتركيزك"),
+        ("/sleephit", "التزامك بهدف النوم"),
+        ("/subjplan", "خطة الأسبوع لكل مادة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17199,6 +17201,139 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- كتم التنبيهات + تذاكر إيه دلوقتي (دورة ٢٢٥)
 # ------------------------------------------------- ملف وقت المواد + وقتك مقابل درجاتك (دورة ٢٢٦)
 # ------------------------------------------------- طاقتك ونتايج امتحاناتك + نومك وتركيزك (دورة ٢٢٧)
+# ------------------------------------------------- التزامك بهدف النوم + خطة الأسبوع لكل مادة (دورة ٢٢٨)
+def sleep_hit(st=None, days=30):
+    """نسبة الليالي اللي وصلت فيها هدف نومك."""
+    st = load() if st is None else st
+    goal = float(st.get("sleep_goal") or 0)
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = []
+    for k, v in (st.get("sleep") or {}).items():
+        d = str(k)[:10]
+        if d < since:
+            continue
+        try:
+            rows.append((d, float(v)))
+        except (TypeError, ValueError):
+            continue
+    rows.sort()
+    if not goal:
+        return {"goal": 0, "n": len(rows), "hit": 0, "rows": rows, "avg": None}
+    hit = [d for d, h in rows if h >= goal]
+    avg = round(sum(h for _d, h in rows) / float(len(rows)), 1) if rows else None
+    return {"goal": goal, "n": len(rows), "hit": len(hit), "rows": rows, "avg": avg}
+
+
+def sleep_hit_text(st=None):
+    st = load() if st is None else st
+    d = sleep_hit(st)
+    lines = ["\U0001F634 <b>التزامك بهدف النوم</b>", ""]
+    if not d["goal"]:
+        lines.append("لسه محددتش هدف نوم.")
+        lines.append("حدده: <code>/sleepgoal 7.5</code> — وبعدها أقولك بتوصله كام مرة.")
+        return "\n".join(lines)
+    if not d["n"]:
+        lines.append("هدفك <b>%s</b> ساعة، بس مفيش ليالي مسجلة." % _num(d["goal"]))
+        lines.append("سجّل نومك: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    pct = int(round(100.0 * d["hit"] / d["n"]))
+    lines.append("هدفك: <b>%s</b> ساعة." % _num(d["goal"]))
+    lines.append("وصلته <b>%d</b> من <b>%d</b> ليلة (%d%%)." % (d["hit"], d["n"], pct))
+    if d["avg"] is not None:
+        lines.append("متوسط نومك: <b>%s</b> ساعة." % _num(d["avg"]))
+        gap = round(d["goal"] - d["avg"], 1)
+        lines.append("")
+        if gap > 0.5:
+            lines.append("\u26A0\uFE0F ناقصك <b>%s</b> ساعة في المتوسط — "
+                         "نام بدري %d دقيقة." % (_num(gap), int(round(gap * 60))))
+        elif gap < -0.5:
+            lines.append("\U0001F634 بتنام أكتر من هدفك بـ <b>%s</b> ساعة — "
+                         "لو صاحي متأخر، حرّك الهدف." % _num(abs(gap)))
+        else:
+            lines.append("\u2705 متوسط نومك مطابق لهدفك.")
+    if pct >= 80:
+        lines.append("")
+        lines.append("\U0001F3C6 انتظامك في النوم ممتاز — ده بيسند مذاكرتك.")
+    return "\n".join(lines)
+
+
+def subj_plan_rows(st=None):
+    """خطة الأسبوع لكل مادة: مخطّط، خلص، فاضل، ووقتك مقابل هدفك."""
+    st = load() if st is None else st
+    t = now_local().date()
+    monday = t - dt.timedelta(days=t.weekday())
+    sunday = monday + dt.timedelta(days=6)
+    week = {monday + dt.timedelta(days=i) for i in range(7)}
+    planned = {}
+    for k, day in (st.get("plan_assigned") or {}).items():
+        try:
+            when = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        if when not in week:
+            continue
+        sid = str(k).partition("::")[0]
+        e = planned.setdefault(sid, {"planned": 0, "done": 0})
+        e["planned"] += 1
+        if ((st.get("items") or {}).get(k) or {}).get("done"):
+            e["done"] += 1
+    mins = {}
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, ds = str(k).partition("::")
+        try:
+            when = dt.date.fromisoformat(str(ds)[:10])
+        except ValueError:
+            continue
+        if when in week:
+            mins[sid] = int(mins.get(sid) or 0) + int(v or 0)
+    goals = st.get("subj_goal") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        e = planned.get(sid) or {"planned": 0, "done": 0}
+        m = int(mins.get(sid) or 0)
+        g = int(goals.get(sid) or 0)
+        if not e["planned"] and not m:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid, "planned": e["planned"],
+                    "done": e["done"], "left": max(0, e["planned"] - e["done"]),
+                    "min": m, "goal": g})
+    out.sort(key=lambda r: (-r["left"], -r["planned"]))
+    return {"rows": out, "start": monday.isoformat(), "end": sunday.isoformat()}
+
+
+def subj_plan_text(st=None):
+    st = load() if st is None else st
+    d = subj_plan_rows(st)
+    lines = ["\U0001F5C2 <b>خطة الأسبوع لكل مادة</b>", ""]
+    if not d["rows"]:
+        lines.append("مفيش خطة ولا وقت مسجل الأسبوع ده.")
+        lines.append("وزّع: <code>/planauto</code> · أو سجّل وقتك: <code>/subjtime fiqh 30</code>")
+        return "\n".join(lines)
+    lines.append("<i>%s → %s</i>" % (d["start"], d["end"]))
+    lines.append("")
+    for r in d["rows"]:
+        bits = []
+        if r["planned"]:
+            bits.append("%d ملف (%d خلص)" % (r["planned"], r["done"]))
+        if r["goal"]:
+            bits.append("وقت %d من %d" % (r["min"], r["goal"]))
+        elif r["min"]:
+            bits.append("%d دقيقة" % r["min"])
+        lines.append("• %s — %s" % (_clip(r["name"], 22), " · ".join(bits)))
+    left = [r for r in d["rows"] if r["left"]]
+    lines.append("")
+    if left:
+        lines.append("أكتر مادة عليها شغل: <b>%s</b> (%d ملف فاضل)."
+                     % (_clip(left[0]["name"], 25), left[0]["left"]))
+    else:
+        lines.append("\u2705 كل الملفات المخططة الأسبوع ده خلصت.")
+    return "\n".join(lines)
+
+
 def mood_exam_rows(st=None, days=90):
     """متوسط نتيجة امتحانك حسب طاقتك في نفس اليوم."""
     st = load() if st is None else st
@@ -18533,6 +18668,14 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleephit", "/نومي_وهدفي"):
+        return (sleep_hit_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjplan", "/خطة_موادي"):
+        return (subj_plan_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/moodexam", "/طاقتي_ونتايجي"):
         return (mood_exam_text(st), {"inline_keyboard": [[

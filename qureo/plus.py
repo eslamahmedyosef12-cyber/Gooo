@@ -15094,6 +15094,8 @@ def command_handlers():
         CommandHandler("classvote", cmd_classvote),
         CommandHandler("vote", cmd_vote),
         CommandHandler("voteresults", cmd_voteresults),
+        CommandHandler("moodtip", cmd_moodtip),
+        CommandHandler("attendlate", cmd_attendlate),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22089,6 +22091,139 @@ def poll_results_text(close=False):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- خطوة على قد طاقتك + متأخري الحضور (دورة ٢٢٨)
+def mood_step(uid):
+    """أصغر خطوة تناسب طاقتك النهارده، وأكبر خطوة لو طاقتك عالية."""
+    uid = int(uid)
+    ds = today().isoformat()
+    row = _one("SELECT mood FROM px_mood WHERE user_id=? AND day=?", (uid, ds))
+    if row is None:
+        row = _one("SELECT mood FROM px_mood WHERE user_id=? ORDER BY day DESC LIMIT 1", (uid,))
+    mood = int(row["mood"] or 0) if row else 0
+    due = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND due IS NOT NULL "
+                      "AND substr(due,1,10)<=?", (uid, ds)) or 0)
+    mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                      (uid,)) or 0)
+    rem = len(remaining_lessons(uid))
+    if mood and mood <= 2:
+        if due:
+            step = "بطاقة واحدة بس: <code>/cards 1</code>"
+        elif mis:
+            step = "سؤال واحد من أخطائك: <code>/drill 1</code>"
+        elif rem:
+            step = "افتح درس واحد واقرأه: <code>/lessons</code>"
+        else:
+            step = "حاجة خفيفة: <code>/qotd</code>"
+        why = "طاقتك %d من ٥ — خطوة صغيرة أحسن من يوم فاضي." % mood
+    elif mood >= 4:
+        step = "محاكاة كاملة: <code>/mock</code>"
+        why = "طاقتك %d من ٥ — ده وقت الشغل التقيل." % mood
+    else:
+        step = "بطاقاتك المستحقة: <code>/cards</code>" if due else "درس جديد: <code>/lessons</code>"
+        why = ("طاقتك %d من ٥ — امشي عادي." % mood) if mood else "سجّل طاقتك عشان أظبط الخطوة."
+    return {"mood": mood, "due": due, "mis": mis, "rem": rem, "step": step, "why": why,
+            "logged": bool(row)}
+
+
+def mood_step_text(uid):
+    d = mood_step(uid)
+    lines = ["\U0001F9ED <b>خطوتك النهارده</b>", ""]
+    if d["logged"]:
+        faces = {1: "😞", 2: "😕", 3: "😐", 4: "🙂", 5: "😄"}
+        lines.append("طاقتك النهارده: %s <b>%d</b> من ٥" % (faces.get(d["mood"], "🙂"), d["mood"]))
+    else:
+        lines.append("لسه ما سجلتش طاقتك — <code>/mood 4</code>")
+    lines.append("")
+    lines.append("\u2705 " + d["step"])
+    lines.append("<i>%s</i>" % d["why"])
+    lines.append("")
+    bits = []
+    if d["due"]:
+        bits.append("%d بطاقة مستحقة" % d["due"])
+    if d["mis"]:
+        bits.append("%d خطأ مفتوح" % d["mis"])
+    if d["rem"]:
+        bits.append("%d درس فاضل" % d["rem"])
+    if bits:
+        lines.append("عليك: " + " · ".join(bits))
+    return "\n".join(lines)
+
+
+def attend_late(minutes=10, days=30, limit=12):
+    """مين بيحضر متأخر: الفرق بين بداية الحصة ووقت تسجيله."""
+    _ensure_attend()
+    try:
+        late_after = max(1, int(minutes))
+    except (TypeError, ValueError):
+        late_after = 10
+    since = (today() - dt.timedelta(days=max(1, int(days)))).isoformat()
+    rows = _all("SELECT session, user_id, at FROM px_attend WHERE substr(session,1,10)>=?",
+                (since,))
+    names = {int(r["user_id"]): r.get("name") or "طالب"
+             for r in _all("SELECT user_id, name FROM registrations")}
+    agg = {}
+    for r in rows:
+        sess = str(r["session"] or "")
+        at = str(r["at"] or "")
+        try:
+            start = dt.datetime.strptime(sess[:19], "%Y-%m-%d %H:%M:%S")
+            came = dt.datetime.strptime(at[:19], "%Y-%m-%d %H:%M:%S")
+        except ValueError:
+            continue
+        diff = int((came - start).total_seconds() // 60)
+        e = agg.setdefault(int(r["user_id"]), {"n": 0, "late": 0, "mins": 0})
+        e["n"] += 1
+        if diff >= late_after:
+            e["late"] += 1
+            e["mins"] += diff
+    out = []
+    for uid, e in agg.items():
+        if not e["late"]:
+            continue
+        out.append({"uid": uid, "name": names.get(uid, "طالب"), "sessions": e["n"],
+                    "late": e["late"],
+                    "avg": int(round(e["mins"] / float(e["late"])))})
+    out.sort(key=lambda r: (-r["late"], -r["avg"]))
+    return out[:max(1, int(limit))]
+
+
+def attend_late_text(minutes=10, days=30):
+    rows = attend_late(minutes, days)
+    lines = ["\u23F0 <b>متأخري الحضور</b>", ""]
+    if not rows:
+        lines.append("\u2705 محدش بيتأخر عن %d دقيقة في الفترة دي." % int(minutes))
+        return "\n".join(lines)
+    lines.append("بيتأخروا أكتر من <b>%d</b> دقيقة:" % int(minutes))
+    lines.append("")
+    for r in rows:
+        lines.append("• <b>%s</b> — %d مرة متأخر من %d حصة (متوسط %d دقيقة)"
+                     % (str(r["name"])[:25], r["late"], r["sessions"], r["avg"]))
+    lines.append("")
+    lines.append("الحضور كله: <code>/attendsummary</code> · الغايبين: <code>/classidle</code>")
+    return "\n".join(lines)
+
+
+async def cmd_moodtip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mood_step_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_attendlate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    minutes = 10
+    if context.args:
+        try:
+            minutes = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            minutes = 10
+    await update.message.reply_text(attend_late_text(minutes), reply_markup=owner_kb())
+
+
 async def cmd_goalauto(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -22504,6 +22639,8 @@ def help_lines() -> str:
         "/classatrisk (للمشرف) طلاب محتاجين متابعة\n"
         "/goalauto هدف أسبوعي مقترح من أدائك\n"
         "/classvote (للمشرف) تصويت الفصل · /vote للطالب\n"
+        "/moodtip خطوة على قد طاقتك النهارده\n"
+        "/attendlate (للمشرف) متأخري الحضور\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
