@@ -15075,6 +15075,8 @@ def command_handlers():
         CommandHandler("attendstreak", cmd_attendstreak),
         CommandHandler("lessoncheck", cmd_lessoncheck),
         CommandHandler("classmood", cmd_classmood),
+        CommandHandler("activity", cmd_activity),
+        CommandHandler("deleteaccount", cmd_deleteaccount),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21465,6 +21467,169 @@ def class_mood_text(days=14):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- تقويم نشاطك + حذف بياناتك (دورة ٢٢٣)
+def activity_days(uid, weeks=4):
+    """أيام النشاط: إجابات، محاكاة، تركيز، وحضور — آخر كام أسبوع."""
+    uid = int(uid)
+    weeks = max(1, min(12, int(weeks or 4)))
+    start = today() - dt.timedelta(days=weeks * 7 - 1)
+    since = start.isoformat()
+    q = {}
+    for r in _all("SELECT date(created) d, COUNT(*) n FROM attempts WHERE user_id=? "
+                  "AND date(created)>=? GROUP BY 1", (uid, since)):
+        q[str(r["d"])[:10]] = int(r["n"] or 0)
+    mk = {}
+    for r in _all("SELECT substr(started,1,10) d, COUNT(*) n FROM px_mock WHERE user_id=? "
+                  "AND substr(started,1,10)>=? GROUP BY 1", (uid, since)):
+        mk[str(r["d"])[:10]] = int(r["n"] or 0)
+    fo = {}
+    for r in _all("SELECT substr(started,1,10) d, COALESCE(SUM(minutes),0) n FROM px_focus "
+                  "WHERE user_id=? AND substr(started,1,10)>=? GROUP BY 1", (uid, since)):
+        fo[str(r["d"])[:10]] = int(r["n"] or 0)
+    days = {}
+    for src in (q, mk, fo):
+        for d in src:
+            days.setdefault(d, {"q": 0, "m": 0, "f": 0})
+    for d, n in q.items():
+        days[d]["q"] = n
+    for d, n in mk.items():
+        days[d]["m"] = n
+    for d, n in fo.items():
+        days[d]["f"] = n
+    # سلسلة الأيام المتصلة اللي فيها نشاط
+    best = cur = 0
+    for i in range(weeks * 7):
+        d = (start + dt.timedelta(days=i)).isoformat()
+        if d in days:
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 0
+    tail = 0
+    chk = today()
+    while chk.isoformat() in days:
+        tail += 1
+        chk = chk - dt.timedelta(days=1)
+    return {"days": days, "weeks": weeks, "start": start,
+            "active": len(days), "best": best, "cur": tail}
+
+
+def activity_text(uid, weeks=4):
+    a = activity_days(uid, weeks)
+    lines = ["\U0001F4C5 <b>تقويم نشاطك</b> — آخر %d أسبوع" % a["weeks"], ""]
+    if not a["active"]:
+        lines.append("مفيش نشاط مسجل في الفترة دي.")
+        lines.append("ابدأ بـ <code>/daily</code> — وأول ما تذاكر هتلاقي أيامك هنا.")
+        return "\n".join(lines)
+    lines.append("نشطت في <b>%d</b> يوم من <b>%d</b>." % (a["active"], a["weeks"] * 7))
+    lines.append("أطول سلسلة نشاط: <b>%d</b> يوم · الحالية: <b>%d</b>." % (a["best"], a["cur"]))
+    lines.append("")
+    names = ["س", "ح", "ن", "ث", "ر", "خ", "ج"]
+    for w in range(a["weeks"]):
+        cells = []
+        for i in range(7):
+            d = a["start"] + dt.timedelta(days=w * 7 + i)
+            info = a["days"].get(d.isoformat())
+            if not info:
+                cells.append("·")
+            elif info["f"] >= 20 or info["q"] >= 10:
+                cells.append("\U0001F7E9")
+            elif info["q"] or info["f"] or info["m"]:
+                cells.append("\U0001F7E8")
+            else:
+                cells.append("·")
+        lines.append("%s %s" % (names[w % 7], " ".join(cells)))
+    lines.append("")
+    lines.append("\U0001F7E9 يوم قوي · \U0001F7E8 يوم خفيف · · مفيش نشاط")
+    return "\n".join(lines)
+
+
+ACCOUNT_TABLES = ("lesson_progress", "exercise_marks", "quiz_answers", "attempts",
+                  "projects", "registrations", "exam_results", "quiz_sessions", "mistakes",
+                  "px_daily", "px_srs", "px_league", "px_freeze", "px_events", "px_mock",
+                  "px_flags", "px_certs", "px_ref", "px_prefs", "px_focus", "px_place",
+                  "px_feedback", "px_sprint", "px_notes", "px_qotd", "px_remind",
+                  "px_realexam", "px_saved", "px_squad", "px_badges", "px_reflect",
+                  "px_sleep", "px_attend", "px_mood")
+
+
+def account_rows(uid):
+    """كام صف ليك في كل جدول — اللي بيتحذف لو مسحت حسابك."""
+    uid = int(uid)
+    out = {}
+    for t in ACCOUNT_TABLES:
+        try:
+            n = int(_scalar("SELECT COUNT(*) FROM %s WHERE user_id=?" % t, (uid,)) or 0)
+        except Exception:  # noqa: BLE001
+            n = 0
+        if n:
+            out[t] = n
+    return out
+
+
+def account_delete(uid):
+    """يمسح كل بيانات الطالب نهائيًا. بيرجّع عدد الصفوف اللي اتمسحت."""
+    uid = int(uid)
+    removed = account_rows(uid)
+    for t in ACCOUNT_TABLES:
+        try:
+            _exec("DELETE FROM %s WHERE user_id=?" % t, (uid,))
+        except Exception:  # noqa: BLE001
+            continue
+    try:
+        meta_set("exam:%d" % uid, "")
+        meta_set("parentweekly:%d" % uid, "0")
+    except Exception:  # noqa: BLE001
+        pass
+    _exec("DELETE FROM students WHERE user_id=?", (uid,))
+    return removed
+
+
+def account_delete_text(uid):
+    rows = account_rows(uid)
+    lines = ["\U0001F5D1 <b>مسح بياناتك</b>", ""]
+    if not rows:
+        return "\n".join(lines + ["مفيش بيانات مسجلة ليك — كده حسابك نضيف."])
+    total = sum(rows.values())
+    lines.append("ده اللي هيتحذف نهائيًا (<b>%d</b> سطر):" % total)
+    for t in sorted(rows, key=lambda k: -rows[k])[:8]:
+        lines.append("• %s: <b>%d</b>" % (t, rows[t]))
+    lines.append("")
+    lines.append("لو متأكد اكتب: <code>/deleteaccount confirm</code>")
+    lines.append("مش هينفع نرجّعها تاني.")
+    return "\n".join(lines)
+
+
+async def cmd_activity(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    weeks = 4
+    if context.args:
+        try:
+            weeks = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            weeks = 4
+    await update.message.reply_text(activity_text(update.effective_user.id, weeks),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_deleteaccount(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = [str(a).strip().lower() for a in (context.args or [])]
+    if not args or args[0] not in ("confirm", "تأكيد"):
+        await update.message.reply_text(account_delete_text(uid), reply_markup=_home_kb())
+        return
+    removed = account_delete(uid)
+    total = sum(removed.values())
+    await update.message.reply_text(
+        "\u2705 <b>بياناتك اتمسحت</b>\n\n"
+        "اتحذف <b>%d</b> سطر من حسابك.\n"
+        "لو عايز تبدأ من جديد: <code>/start</code>" % total,
+        reply_markup=_home_kb())
+
+
 async def cmd_lessoncheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21724,6 +21889,8 @@ def help_lines() -> str:
         "/attendstreak سلسلة حضورك في حصص الفصل\n"
         "/lessoncheck جاهز للدرس؟ (مثال: /lessoncheck 3 2)\n"
         "/classmood (للمشرف) طاقة الفصل ومين محتاج دعم\n"
+        "/activity تقويم نشاطك آخر ٤ أسابيع\n"
+        "/deleteaccount مسح بياناتك نهائيًا (بتأكيد)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

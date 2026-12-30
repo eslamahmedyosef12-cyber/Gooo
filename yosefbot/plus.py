@@ -6296,6 +6296,8 @@ HELP_GROUPS = [
         ("/subjgoal", "هدف وقت أسبوعي لكل مادة (مثال: /subjgoal fiqh 120)"),
         ("/topicorder", "ترتيب مراجعة مواضيعك من الأضعف"),
         ("/subjdrop", "وقت كل مادة الأسبوع ده مقابل اللي فات"),
+        ("/statecheck", "فحص وتنضيف حالة البوت (و fix)"),
+        ("/missbysubj", "أخطاؤك لكل مادة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17176,6 +17178,127 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- وقت كل مادة + موازنة الوقت (دورة ٢٢٠)
 # ------------------------------------------------- خطة النهارده واقعية؟ + هدف وقت لكل مادة (دورة ٢٢١)
 # ------------------------------------------------- ترتيب مراجعة المواضيع + تغيّر وقت المواد (دورة ٢٢٢)
+# ------------------------------------------------- فحص حالة البوت + أخطاؤك لكل مادة (دورة ٢٢٣)
+def state_issues(st=None):
+    """ملفات في خطتك مش موجودة في المنهج، أو خلصت وباقية، أو تواريخ غلط."""
+    st = load() if st is None else st
+    t = now_local().date()
+    known = set()
+    for sid, _idx, item in all_items():
+        title = str(item.get("t") or "")
+        if title:
+            known.add(key(sid, title))
+    orphans = [k for k in (st.get("plan_assigned") or {}) if k not in known]
+    done_left = [k for k in (st.get("plan_assigned") or {})
+                 if ((st.get("items") or {}).get(k) or {}).get("done")]
+    bad_dates = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        try:
+            dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            bad_dates.append(k)
+    old_exams = []
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            when = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            bad_dates.append("exam:" + str(sid))
+            continue
+        if (t - when).days > 30:
+            old_exams.append(sid)
+    return {"orphans": orphans, "done_left": done_left, "bad_dates": bad_dates,
+            "old_exams": old_exams,
+            "total": len(orphans) + len(done_left) + len(bad_dates)}
+
+
+def state_clean(st=None):
+    """ينضّف المشاكل اللي state_issues لقاها."""
+    st = load() if st is None else st
+    d = state_issues(st)
+    assigned = st.setdefault("plan_assigned", {})
+    for k in d["orphans"] + d["done_left"] + d["bad_dates"]:
+        assigned.pop(k, None)
+    for k in d["bad_dates"]:
+        if str(k).startswith("exam:"):
+            st.get("exams", {}).pop(str(k).split(":", 1)[1], None)
+    save(st)
+    return len(d["orphans"]) + len(d["done_left"]) + len(d["bad_dates"])
+
+
+def state_check_text(st=None):
+    st = load() if st is None else st
+    d = state_issues(st)
+    lines = ["\U0001F9F9 <b>فحص حالة البوت</b>", ""]
+    if not d["total"]:
+        lines.append("\u2705 كل حاجة نضيفة — خطة ملفاتك وتواريخك مظبوطة.")
+        return "\n".join(lines)
+    if d["orphans"]:
+        lines.append("\u26A0\uFE0F <b>%d</b> ملف في خطتك مش موجود في المنهج." % len(d["orphans"]))
+    if d["done_left"]:
+        lines.append("\u26A0\uFE0F <b>%d</b> ملف خلصته ولسه في الخطة." % len(d["done_left"]))
+    if d["bad_dates"]:
+        lines.append("\u26A0\uFE0F <b>%d</b> تاريخ مكتوب غلط." % len(d["bad_dates"]))
+    lines.append("")
+    lines.append("نضّفها: <code>/statecheck fix</code>")
+    return "\n".join(lines)
+
+
+def miss_by_subj(st=None, days=45):
+    """أخطاؤك لكل مادة: من سجل الغلطات وبنك الأخطاء."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    out = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        d = str(r.get("d") or "")[:10]
+        if d and d < since:
+            continue
+        sid = str(r.get("sid") or "")
+        if sid:
+            out.setdefault(sid, {"miss": 0, "bank": 0, "bank_open": 0})["miss"] += 1
+    for r in (st.get("mistake_bank") or []):
+        if not isinstance(r, dict):
+            continue
+        sid = str(r.get("sid") or "")
+        if not sid:
+            continue
+        e = out.setdefault(sid, {"miss": 0, "bank": 0, "bank_open": 0})
+        e["bank"] += 1
+        if not r.get("fixed"):
+            e["bank_open"] += 1
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        e = out.get(sid)
+        if not e:
+            continue
+        rows.append({"sid": sid, "name": sec.get("n") or sid, "miss": e["miss"],
+                     "bank": e["bank"], "open": e["bank_open"],
+                     "total": e["miss"] + e["bank"]})
+    rows.sort(key=lambda r: -r["total"])
+    return rows
+
+
+def miss_by_subj_text(st=None):
+    st = load() if st is None else st
+    rows = miss_by_subj(st)
+    lines = ["\U0001F50D <b>أخطاؤك لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مسجلة — سجّل غلطة: <code>/miss fiqh</code> "
+                     "أو من بنك الغلطات: <code>/mb</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• %s: <b>%d</b> غلطة (%d في بنك الأخطاء، %d لسه مفتوح)"
+                     % (_clip(r["name"], 22), r["total"], r["bank"], r["open"]))
+    top = rows[0]
+    lines.append("")
+    lines.append("أكتر مادة بتغلط فيها: <b>%s</b> — راجعها: <code>/mb</code>"
+                 % _clip(top["name"], 25))
+    return "\n".join(lines)
+
+
 def topic_order_rows(sid, st=None):
     """مواضيع المادة مرتّبة من الأقل ثقة — دي أول حاجة تراجعها."""
     st = load() if st is None else st
@@ -17934,6 +18057,19 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/statecheck", "/فحص_حالتي"):
+        if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
+            n = state_clean(st)
+            return ("\u2705 نضّفت <b>%d</b> مشكلة من حالتك." % n, {"inline_keyboard": [[
+                {"text": "\U0001F9F9 فحص تاني", "callback_data": "home"},
+                {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (state_check_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F9F9 نضّف", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missbysubj", "/أخطائي_لكل_مادة"):
+        return (miss_by_subj_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F527 بنك الغلطات", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicorder", "/ترتيب_مواضيعي"):
         return (topic_order_text(st, args[0] if args else ""), {"inline_keyboard": [[
