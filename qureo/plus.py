@@ -240,6 +240,10 @@ CREATE TABLE IF NOT EXISTS px_realexam(
     user_id INTEGER NOT NULL, level INTEGER NOT NULL, score REAL NOT NULL,
     total REAL NOT NULL, ts TEXT DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY(user_id, level, ts));
+CREATE TABLE IF NOT EXISTS px_mood(
+    user_id INTEGER NOT NULL, day TEXT NOT NULL, mood INTEGER NOT NULL,
+    note TEXT DEFAULT '', ts TEXT DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY(user_id, day));
 CREATE TABLE IF NOT EXISTS px_saved(
     user_id INTEGER NOT NULL, level INTEGER NOT NULL, qidx INTEGER NOT NULL,
     ts TEXT DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY(user_id, level, qidx));
@@ -15066,6 +15070,9 @@ def command_handlers():
         CommandHandler("attendeffect", cmd_attendeffect),
         CommandHandler("timebudget", cmd_timebudget),
         CommandHandler("focuslen", cmd_focuslen),
+        CommandHandler("mood", cmd_mood),
+        CommandHandler("moodweek", cmd_moodweek),
+        CommandHandler("attendstreak", cmd_attendstreak),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21200,6 +21207,172 @@ def focus_len_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- طاقتك اليومية + سلسلة الحضور (دورة ٢٢١)
+def mood_log(uid, value, note=""):
+    """يسجل طاقتك النهارده من ١ لـ ٥."""
+    uid = int(uid)
+    try:
+        v = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم من ١ لـ ٥: <code>/mood 4</code>"
+    if v < 1 or v > 5:
+        return False, "الطاقة من ١ (تعبان) لـ ٥ (مبسوط)."
+    _exec("INSERT INTO px_mood(user_id,day,mood,note,ts) VALUES(?,?,?,?,?) "
+          "ON CONFLICT(user_id,day) DO UPDATE SET mood=excluded.mood, note=excluded.note",
+          (uid, today().isoformat(), v, str(note or "")[:200],
+           dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")))
+    faces = {1: "😞", 2: "😕", 3: "😐", 4: "🙂", 5: "😄"}
+    return True, ("%s سجلت طاقتك النهارده: <b>%d</b> من ٥." % (faces.get(v, "🙂"), v))
+
+
+def mood_days(uid, days=14):
+    """طاقتك يوم بيوم مع دقتك في نفس اليوم."""
+    uid = int(uid)
+    days = max(3, min(60, int(days or 14)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    rows = _all("SELECT day, mood FROM px_mood WHERE user_id=? AND day>=? ORDER BY day",
+                (uid, since))
+    acc = {str(r["d"])[:10]: r for r in _all(
+        "SELECT date(created) d, COUNT(*) n, COALESCE(SUM(correct),0) ok FROM attempts "
+        "WHERE user_id=? AND date(created)>=? GROUP BY 1", (uid, since))}
+    out = []
+    for r in rows:
+        ds = str(r["day"])[:10]
+        a = acc.get(ds) or {}
+        n = int(a.get("n") or 0)
+        out.append({"d": ds, "mood": int(r["mood"] or 0),
+                    "n": n, "acc": (int(round(100.0 * int(a.get("ok") or 0) / n)) if n else None)})
+    return out
+
+
+def mood_week(uid, days=14):
+    rows = mood_days(uid, days)
+    hi = [r["acc"] for r in rows if r["mood"] >= 4 and r["acc"] is not None]
+    lo = [r["acc"] for r in rows if r["mood"] <= 2 and r["acc"] is not None]
+    streak = 0
+    have = {r["d"] for r in rows}
+    check = today()
+    while check.isoformat() in have:
+        streak += 1
+        check = check - dt.timedelta(days=1)
+    return {"rows": rows, "days": len(rows),
+            "avg": (round(sum(r["mood"] for r in rows) / float(len(rows)), 1) if rows else None),
+            "hi": (int(round(sum(hi) / float(len(hi)))) if hi else None),
+            "lo": (int(round(sum(lo) / float(len(lo)))) if lo else None),
+            "hi_n": len(hi), "lo_n": len(lo), "streak": streak}
+
+
+def mood_week_text(uid, days=14):
+    m = mood_week(uid, days)
+    lines = ["\U0001F642 <b>طاقتك اليومية</b>", ""]
+    if not m["rows"]:
+        lines.append("لسه ما سجلتش طاقتك.")
+        lines.append("سجّلها بكرة كمان: <code>/mood 4</code> — وبعد كام يوم هتشوف اتجاهك.")
+        return "\n".join(lines)
+    faces = {1: "😞", 2: "😕", 3: "😐", 4: "🙂", 5: "😄"}
+    lines.append("سجلت <b>%d</b> يوم في آخر %d · متوسط طاقتك <b>%s</b>."
+                 % (m["days"], int(days), m["avg"]))
+    if m["streak"]:
+        lines.append("مسجل ورا بعض: <b>%d</b> يوم." % m["streak"])
+    lines.append("")
+    for r in m["rows"][-7:]:
+        tail = (" · دقة %d%%" % r["acc"]) if r["acc"] is not None else ""
+        lines.append("• %s %s%s" % (r["d"], faces.get(r["mood"], "🙂"), tail))
+    if m["hi"] is not None and m["lo"] is not None:
+        dif = m["hi"] - m["lo"]
+        lines.append("")
+        if dif >= 5:
+            lines.append("\U0001F4C8 في أيام طاقتك العالية دقتك أعلى بـ <b>%d</b> نقطة — "
+                         "خد أصعب حاجة في اليوم الحلو." % dif)
+        elif dif <= -5:
+            lines.append("\U0001F4C9 دقتك أعلى في الأيام الواطية بـ <b>%d</b> نقطة." % abs(dif))
+        else:
+            lines.append("= طاقتك مش بتفرق كتير في دقتك (%+d نقطة)." % dif)
+    return "\n".join(lines)
+
+
+def attend_streak(uid):
+    """أطول سلسلة حصص حضرتها ورا بعض، وسلسلتك الحالية."""
+    uid = int(uid)
+    _ensure_attend()
+    sessions = [str(r["session"]) for r in
+                _all("SELECT DISTINCT session FROM px_attend ORDER BY session")]
+    if not sessions:
+        return {"total": 0, "cur": 0, "best": 0, "mine": 0, "last_missed": None}
+    mine = {str(r["session"]) for r in
+            _all("SELECT session FROM px_attend WHERE user_id=?", (uid,))}
+    flags = [s in mine for s in sessions]
+    best = cur = 0
+    for f in flags:
+        cur = cur + 1 if f else 0
+        best = max(best, cur)
+    tail = 0
+    for f in reversed(flags):
+        if f:
+            tail += 1
+        else:
+            break
+    missed = None
+    for s, f in zip(reversed(sessions), reversed(flags)):
+        if not f:
+            missed = s[:10]
+            break
+    return {"total": len(sessions), "cur": tail, "best": best,
+            "mine": sum(1 for f in flags if f), "last_missed": missed}
+
+
+def attend_streak_text(uid):
+    a = attend_streak(uid)
+    lines = ["\U0001F4C5 <b>سلسلة حضورك</b>", ""]
+    if not a["total"]:
+        lines.append("مفيش حصص مسجلة لسه — أول حصة تفتح، اكتب كودها بـ <code>/here</code>.")
+        return "\n".join(lines)
+    pct = int(round(100.0 * a["mine"] / a["total"]))
+    lines.append("حضرت <b>%d</b> من <b>%d</b> حصة (%d%%)." % (a["mine"], a["total"], pct))
+    lines.append("")
+    if a["cur"]:
+        lines.append("\U0001F525 سلسلتك الحالية: <b>%d</b> حصة ورا بعض." % a["cur"])
+    else:
+        lines.append("سلسلتك اتقطعت — حضر الحصة الجاية ترجعها.")
+    if a["best"]:
+        lines.append("أطول سلسلة: <b>%d</b> حصة." % a["best"])
+    if a["last_missed"]:
+        lines.append("آخر حصة غبت عنها: <b>%s</b>." % a["last_missed"])
+    if a["cur"] and a["best"] and a["cur"] >= a["best"]:
+        lines.append("")
+        lines.append("\U0001F3C6 ده أحسن أداء حضور ليك — كمّل.")
+    return "\n".join(lines)
+
+
+async def cmd_mood(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    if context.args:
+        ok, msg = mood_log(uid, context.args[0])
+        if ok:
+            await update.message.reply_text(msg + "\n\n" + mood_week_text(uid),
+                                            reply_markup=_home_kb())
+            return
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(mood_week_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_moodweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mood_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_attendstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_timebudget(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21399,6 +21572,8 @@ def help_lines() -> str:
         "/attendeffect حضورك وأثره على دقتك (مثال: /attendeffect 30)\n"
         "/timebudget ميزانية وقتك النهارده (مثال: /timebudget 60)\n"
         "/focuslen طول جلسة التركيز اللي بتخلّصها فعلًا\n"
+        "/mood سجل طاقتك (مثال: /mood 4) — و /moodweek اتجاهك\n"
+        "/attendstreak سلسلة حضورك في حصص الفصل\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
