@@ -6310,6 +6310,8 @@ HELP_GROUPS = [
         ("/remindlist", "كل تذكيراتك في مكان واحد"),
         ("/mute", "كتم التنبيهات لمدة (مثال: /mute 2h)"),
         ("/subjnext", "تذاكر إيه دلوقتي؟"),
+        ("/subjtimecsv", "وقت موادك يوم بيوم في ملف CSV"),
+        ("/gradevsminutes", "وقتك مقابل درجاتك لكل مادة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17193,6 +17195,109 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- فحص حالة البوت + أخطاؤك لكل مادة (دورة ٢٢٣)
 # ------------------------------------------------- تثبيت ملف في الخطة + كل تذكيراتك (دورة ٢٢٤)
 # ------------------------------------------------- كتم التنبيهات + تذاكر إيه دلوقتي (دورة ٢٢٥)
+# ------------------------------------------------- ملف وقت المواد + وقتك مقابل درجاتك (دورة ٢٢٦)
+def subj_time_csv(st=None):
+    """CSV: يوم، مادة، دقايق — من سجل وقت المواد."""
+    st = load() if st is None else st
+    rows = []
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, d = str(k).partition("::")
+        try:
+            mins = int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if mins <= 0:
+            continue
+        sec = section(sid) or {}
+        rows.append((str(d)[:10], sec.get("n") or sid, mins))
+    rows.sort()
+    out = ["\uFEFFاليوم,المادة,الدقايق"]
+    for d, name, mins in rows:
+        out.append("%s,%s,%d" % (d, str(name).replace(",", " "), mins))
+    return "\n".join(out) + "\n"
+
+
+def subj_time_csv_name():
+    return "yosef-subjtime-%s.csv" % now_local().strftime("%Y%m%d")
+
+
+def subj_time_grade_rows(st=None, days=60):
+    """وقت كل مادة (آخر كام يوم) مقابل متوسط درجاتها."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    mins = {}
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, d = str(k).partition("::")
+        if str(d)[:10] < since:
+            continue
+        try:
+            mins[sid] = int(mins.get(sid) or 0) + int(v or 0)
+        except (TypeError, ValueError):
+            continue
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        pcts = []
+        for r in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(r, dict):
+                continue
+            if str(r.get("d") or "")[:10] < since:
+                continue
+            try:
+                sc, mx = float(r.get("s")), float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if mx > 0:
+                pcts.append(100.0 * sc / mx)
+        m = int(mins.get(sid) or 0)
+        if not m and not pcts:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid, "min": m,
+                    "grades": len(pcts),
+                    "avg": (round(sum(pcts) / len(pcts), 1) if pcts else None)})
+    out.sort(key=lambda r: -r["min"])
+    return out
+
+
+def subj_time_grade_text(st=None):
+    st = load() if st is None else st
+    rows = subj_time_grade_rows(st)
+    lines = ["\u23F1 <b>وقتك مقابل درجاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش بيانات — سجّل وقتك (<code>/subjtime</code>) ودرجاتك (<code>/grade</code>).")
+        return "\n".join(lines)
+    lines.append("آخر ٦٠ يوم:")
+    lines.append("")
+    both = [r for r in rows if r["min"] and r["avg"] is not None]
+    for r in rows:
+        if r["avg"] is None:
+            lines.append("• %s — <b>%d</b> دقيقة (مفيش درجات)" % (_clip(r["name"], 22), r["min"]))
+        elif not r["min"]:
+            lines.append("• %s — مفيش وقت مسجل (متوسط <b>%s%%</b>)" % (_clip(r["name"], 22),
+                                                                     _num(r["avg"])))
+        else:
+            lines.append("• %s — <b>%d</b> دقيقة · متوسط <b>%s%%</b>"
+                         % (_clip(r["name"], 22), r["min"], _num(r["avg"])))
+    if len(both) >= 2:
+        top_time = max(both, key=lambda r: r["min"])
+        top_grade = max(both, key=lambda r: r["avg"])
+        lines.append("")
+        if top_time["sid"] == top_grade["sid"]:
+            lines.append("\u2705 أكتر مادة واخدة وقتك (<b>%s</b>) هي أعلى درجة عندك — "
+                         "الوقت بيرجع." % _clip(top_time["name"], 25))
+        else:
+            lines.append("\u26A0\uFE0F وقتك رايح أكتر على <b>%s</b>، وأعلى درجة عندك في "
+                         "<b>%s</b>." % (_clip(top_time["name"], 22), _clip(top_grade["name"], 22)))
+        worst = min(both, key=lambda r: r["avg"])
+        if worst["min"] >= 60 and worst["avg"] < 70:
+            lines.append("راجع <b>%s</b>: وقت كتير ودرجة واطية — يمكن طريقة المذاكرة محتاجة تغيير."
+                         % _clip(worst["name"], 25))
+    return "\n".join(lines)
+
+
 def mute_set(spec, st=None):
     """يوقف التنبيهات لمدة: 2h / 3d / off."""
     st = load() if st is None else st
@@ -18308,6 +18413,12 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjtimecsv", "/ملف_وقت_موادي"):
+        return ("\U0001F4C4 ملف وقت موادك جاهز", None, "subjtimecsv")
+    if cmd in ("/gradevsminutes", "/وقتي_ودرجاتي"):
+        return (subj_time_grade_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 وقت كل مادة", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mute", "/كتم_التنبيهات"):
         if args:

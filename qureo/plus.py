@@ -15081,6 +15081,8 @@ def command_handlers():
         CommandHandler("classsrs", cmd_classsrs),
         CommandHandler("errsource", cmd_errsource),
         CommandHandler("settings", cmd_settings),
+        CommandHandler("classfunnel", cmd_classfunnel),
+        CommandHandler("classatrisk", cmd_classatrisk),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21833,6 +21835,122 @@ def settings_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- رحلة الفصل مستوى بمستوى + طلاب محتاجين دعم (دورة ٢٢٦)
+def class_funnel():
+    """لكل مستوى: كام طالب بدأه، كام خلّص دروسه، وكام وقف في نصه."""
+    out = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        total = len(lv["lessons"]) or 1
+        per = _all("SELECT user_id, COUNT(*) done FROM lesson_progress WHERE level=? "
+                   "GROUP BY user_id", (n,))
+        began = len(per)
+        if not began:
+            out.append({"level": n, "title": str(lv.get("title") or ""), "began": 0,
+                        "done": 0, "stuck": 0, "pct": 0, "total": total})
+            continue
+        done = sum(1 for r in per if int(r["done"] or 0) >= total)
+        stuck = began - done
+        out.append({"level": n, "title": str(lv.get("title") or ""), "began": began,
+                    "done": done, "stuck": stuck,
+                    "pct": int(round(100.0 * done / began)), "total": total})
+    return out
+
+
+def class_funnel_text():
+    rows = class_funnel()
+    lines = ["\U0001F4CA <b>رحلة الفصل مستوى بمستوى</b>", ""]
+    began = [r for r in rows if r["began"]]
+    if not began:
+        lines.append("مفيش طلاب فتحوا دروس لسه.")
+        return "\n".join(lines)
+    for r in began:
+        lines.append("<b>المستوى %d</b> — بدأه <b>%d</b> · خلّصه <b>%d</b> · واقف في نصه <b>%d</b> "
+                     "(%d%%)" % (r["level"], r["began"], r["done"], r["stuck"], r["pct"]))
+    worst = max(began, key=lambda r: r["stuck"])
+    lines.append("")
+    lines.append("\u26A0\uFE0F أكبر وقفة في <b>المستوى %d</b> (%d طالب واقف)."
+                 % (worst["level"], worst["stuck"]))
+    lines.append("شوف أضعف مستوياتهم: <code>/classweak</code> · أو ابدأ حصة مراجعة "
+                 "<code>/classquest</code>")
+    return "\n".join(lines)
+
+
+def class_at_risk(days=10, limit=12):
+    """طلاب محتاجين متابعة: غايبين، دقتهم واطية، أو أخطاؤهم كتيرة."""
+    try:
+        n_days = max(3, int(days))
+    except (TypeError, ValueError):
+        n_days = 10
+    cutoff = (today() - dt.timedelta(days=n_days)).isoformat()
+    studs = _all("SELECT s.user_id uid, s.last_active, "
+                 "COALESCE(NULLIF(r.name,''), NULLIF(s.full_name,''), 'طالب') AS name "
+                 "FROM students s LEFT JOIN registrations r ON r.user_id=s.user_id")
+    acc = {}
+    for r in _all("SELECT user_id, COUNT(*) a, COALESCE(SUM(correct),0) c FROM attempts "
+                  "WHERE date(created)>=? GROUP BY user_id", (cutoff,)):
+        a = int(r["a"] or 0)
+        acc[int(r["user_id"])] = (a, int(round(100.0 * int(r["c"] or 0) / a)) if a else None)
+    mis = {}
+    for r in _all("SELECT user_id, COUNT(*) n FROM mistakes WHERE mastered=0 GROUP BY user_id"):
+        mis[int(r["user_id"])] = int(r["n"] or 0)
+    out = []
+    for s in studs:
+        uid = int(s["uid"])
+        reasons = []
+        last = str(s.get("last_active") or "")[:10]
+        if last and last < cutoff:
+            reasons.append("مش دخل من %s" % last)
+        a, ac = acc.get(uid, (0, None))
+        if ac is not None and a >= 5 and ac < 55:
+            reasons.append("دقته %d%%" % ac)
+        if int(mis.get(uid) or 0) >= 8:
+            reasons.append("%d خطأ مفتوح" % mis[uid])
+        if reasons:
+            out.append({"uid": uid, "name": str(s.get("name") or "طالب"),
+                        "reasons": reasons, "n": len(reasons),
+                        "last": last})
+    out.sort(key=lambda r: (-r["n"], r["last"]))
+    return out[:max(1, int(limit))]
+
+
+def class_at_risk_text(days=10):
+    rows = class_at_risk(days)
+    lines = ["\U0001F6A8 <b>طلاب محتاجين متابعة</b>", ""]
+    if not rows:
+        lines.append("\u2705 مفيش حد محتاج تدخل دلوقتي — الفصل ماشي.")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> طالب محتاجين وقفة:" % len(rows))
+    lines.append("")
+    for r in rows:
+        lines.append("• <b>%s</b> — %s" % (str(r["name"])[:25], " · ".join(r["reasons"][:3])))
+    lines.append("")
+    lines.append("كارت طالب: <code>/studentcard</code> · غايبين: <code>/classidle</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classfunnel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_funnel_text(), reply_markup=owner_kb())
+
+
+async def cmd_classatrisk(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    days = 10
+    if context.args:
+        try:
+            days = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            days = 10
+    await update.message.reply_text(class_at_risk_text(days), reply_markup=owner_kb())
+
+
 async def cmd_errsource(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -22168,6 +22286,8 @@ def help_lines() -> str:
         "/classsrs (للمشرف) بطاقات المراجعة المستحقة في الفصل\n"
         "/errsource أخطاؤك جاية من فين (مثال: /errsource 60)\n"
         "/settings إعداداتك: تذكير، تقرير الأهل، وضع هادي، أهداف\n"
+        "/classfunnel (للمشرف) رحلة الفصل مستوى بمستوى\n"
+        "/classatrisk (للمشرف) طلاب محتاجين متابعة\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
