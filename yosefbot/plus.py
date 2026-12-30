@@ -6265,6 +6265,8 @@ HELP_GROUPS = [
         ("/doubtspeed", "أسئلتك بتتقفل في كام يوم"),
         ("/doubtby", "أسئلتك موزعة على المواد"),
         ("/sessionstart", "بتذاكر أول حاجة إمتى"),
+        ("/sleepgap", "أيام من غير ساعات نوم مسجلة"),
+        ("/focusbyday", "تركيزك حسب أيام الأسبوع"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16606,6 +16608,112 @@ def session_start_text(st=None, days=14):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ أيام من غير نوم مسجل
+def sleep_gap_rows(st=None, days=14):
+    """أيام مفيش فيها ساعات نوم مسجلة، ومعاها متوسط اللي مسجل."""
+    st = load() if st is None else st
+    t = now_local().date()
+    sleep = st.get("sleep") or {}
+    rows = []
+    for i in range(int(days)):
+        day = (t - dt.timedelta(days=i)).isoformat()
+        try:
+            hours = float(sleep.get(day))
+        except (TypeError, ValueError):
+            hours = None
+        rows.append({"day": day, "hours": hours})
+    return rows
+
+
+def sleep_gap_text(st=None, days=14):
+    """نومك مسجل بانتظام ولا فيه أيام ضايعة؟"""
+    st = load() if st is None else st
+    rows = sleep_gap_rows(st, days)
+    have = [r for r in rows if r["hours"] is not None]
+    lines = ["\U0001F634 <b>سجل نومك</b> — آخر %d يوم" % int(days), ""]
+    if not have:
+        lines.append("مفيش أي يوم فيه ساعات نوم مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7.5</code>")
+        return "\n".join(lines)
+    avg = sum(r["hours"] for r in have) / len(have)
+    lines.append("مسجل <b>%d</b> يوم من %d · متوسط <b>%0.1f</b> ساعة."
+                 % (len(have), len(rows), avg))
+    missing = [r for r in rows if r["hours"] is None]
+    if missing:
+        lines.append("أيام من غير تسجيل: <b>%d</b> (آخرهم %s)."
+                     % (len(missing), missing[0]["day"][5:]))
+    lines.append("")
+    goal = float(st.get("sleep_goal") or 0)
+    if goal and avg < goal - 0.5:
+        lines.append("⚠️ متوسطك أقل من هدفك (%0.1f) بـ %0.1f ساعة — "
+                     "النوم الناقص بينزل دقتك." % (goal, goal - avg))
+    elif goal:
+        lines.append("👏 متوسطك عند هدفك أو فوقه (%0.1f من %0.1f)." % (avg, goal))
+    else:
+        lines.append("حدد هدف نومك: <code>/sleepgoal 7.5</code>")
+    short = [r for r in have if r["hours"] < 6]
+    if short:
+        lines.append("ليالي نوم أقل من ٦ ساعات: <b>%d</b>." % len(short))
+    lines.append("")
+    lines.append("اتجاه نومك: <code>/sleeptrend</code> · تأثيره على درجاتك: "
+                 "<code>/sleepgrades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تركيزك أي يوم
+def focus_by_day_rows(st=None, days=28):
+    """دقايق التركيز على أيام الأسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    mins = {i: 0 for i in range(7)}
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        day = str(r.get("ts") or "")[:10]
+        if not day or day < since:
+            continue
+        try:
+            wd = dt.date.fromisoformat(day).weekday()
+            mins[wd] += int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            continue
+    out = [{"day": i, "name": DAY_NAMES[i], "min": mins[i]} for i in range(7)]
+    out.sort(key=lambda r: -r["min"])
+    return out
+
+
+def focus_by_day_text(st=None, days=28):
+    """أي يوم في الأسبوع بتحط فيه تركيز أكتر؟"""
+    st = load() if st is None else st
+    rows = focus_by_day_rows(st, days)
+    total = sum(r["min"] for r in rows)
+    lines = ["\U0001F4C6 <b>تركيزك حسب اليوم</b> — آخر %d يوم" % int(days), ""]
+    if not total:
+        lines.append("مفيش جلسات في الفترة دي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/focus 25</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["min"]:
+            continue
+        filled = int(round(8.0 * r["min"] / rows[0]["min"])) if rows[0]["min"] else 0
+        lines.append("%s — %s <b>%d</b> دقيقة" % (r["name"],
+                                                 "█" * filled + "░" * (8 - filled),
+                                                 r["min"]))
+    lines.append("")
+    best = rows[0]
+    weak = [r for r in rows if not r["min"]]
+    lines.append("أقوى يوم: <b>%s</b> بـ %d دقيقة." % (best["name"], best["min"]))
+    if weak:
+        lines.append("أيام من غير تركيز: %s — جرّب جلسة ١٥ دقيقة فيهم."
+                     % "، ".join(r["name"] for r in weak))
+    lines.append("")
+    lines.append("جلساتك: <code>/sessions</code> · إيقاعك: <code>/sessiongap</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16750,6 +16858,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepgap", "/سجل_نومي"):
+        return (sleep_gap_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusbyday", "/تركيزي_بالأيام"):
+        return (focus_by_day_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 جلسة تركيز", "callback_data": "p:focus"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/doubtby", "/أسئلتي_بالمواد"):
         return (doubt_by_text(st), {"inline_keyboard": [[
             {"text": "\u2753 أسئلتي", "callback_data": "home"},

@@ -15095,6 +15095,8 @@ def command_handlers():
         CommandHandler("mistakeplan", cmd_mistakeplan),
         CommandHandler("quizstreak", cmd_quizstreak),
         CommandHandler("notesweek", cmd_notesweek),
+        CommandHandler("srsweek", cmd_srsweek),
+        CommandHandler("hardday", cmd_hardday),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20135,6 +20137,109 @@ async def cmd_notesweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ مراجعة البطاقات أسبوع بأسبوع
+def srs_week_rows(uid, weeks=6):
+    """عدد كروت المراجعة اللي حللتها كل أسبوع."""
+    uid = int(uid)
+    t = today()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        d0, _d1 = day_bounds(start)
+        n = int(_scalar("SELECT COUNT(*) FROM px_events WHERE user_id=? AND ts>=? "
+                        "AND ts<? AND kind IN ('srs_answer','srs_grade')",
+                        (uid, d0, day_bounds(end)[1])) or 0)
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n})
+    return out
+
+
+def srs_week_text(uid, weeks=6):
+    """إيقاع مراجعتك للبطاقات — بتذاكر ولا بتسيبها تتكدس؟"""
+    uid = int(uid)
+    rows = srs_week_rows(uid, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["🗂 <b>مراجعة البطاقات أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("مفيش مراجعة بطاقات في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("ابدأ: <code>/cards</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        filled = int(round(6.0 * r["n"] / peak)) if r["n"] else 0
+        lines.append("%s → %s — %s <b>%d</b>"
+                     % (r["start"][5:], r["end"][5:],
+                        "█" * filled + "░" * (6 - filled), r["n"]))
+    lines.append("")
+    this_w = rows[0]["n"]
+    if this_w == 0:
+        lines.append("⚠️ الأسبوع ده لسه مفيش مراجعة — البطاقات المستحقة "
+                     "بتتكاثر: <code>/srsahead</code>")
+    elif len(rows) > 1 and rows[1]["n"] and this_w >= rows[1]["n"]:
+        lines.append("👏 مراجعتك أعلى من الأسبوع اللي فات (%d مقابل %d)."
+                     % (this_w, rows[1]["n"]))
+    else:
+        lines.append("إجمالي آخر %d أسبوع: <b>%d</b> مراجعة." % (int(weeks), total))
+    lines.append("")
+    lines.append("المستحق جاي: <code>/srsahead</code> · إحصائياتك: <code>/srsstats</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أوحش أيامك
+def hard_day_rows(uid, days=30, limit=5):
+    """أكتر الأيام اللي سجلت فيها أخطاء جديدة."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT substr(seen_at,1,10) d, COUNT(*) n FROM mistakes "
+                "WHERE user_id=? AND substr(seen_at,1,10)>=? GROUP BY d "
+                "ORDER BY n DESC, d DESC LIMIT ?", (uid, since, int(limit)))
+    return [{"day": str(r["d"]), "n": int(r["n"])} for r in rows]
+
+
+def hard_day_text(uid, days=30):
+    """أوحش أيامك — وإيه اللي كان بيحصل فيها."""
+    uid = int(uid)
+    rows = hard_day_rows(uid, days)
+    lines = ["📉 <b>أوحش أيامك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش أخطاء مسجلة في الفترة دي — تمام.")
+        lines.append("")
+        lines.append("أخطاءك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        try:
+            wd = dt.date.fromisoformat(r["day"]).weekday()
+        except (TypeError, ValueError):
+            wd = None
+        name = DAY_AR[wd] if wd is not None else ""
+        lines.append("%d. <b>%s</b> (%s) — %d غلطة"
+                     % (i, r["day"], name, r["n"]))
+    total = sum(r["n"] for r in rows)
+    lines.append("")
+    lines.append("إجمالي الأخطاء في الفترة: <b>%d</b>." % total)
+    if len(rows) >= 2 and rows[0]["n"] >= 2 * max(1, rows[1]["n"]):
+        lines.append("⚠️ يوم واحد فيه ضعف أخطاء اليوم اللي بعده — "
+                     "غالباً كان مراجعة متأخرة. راجع: <code>/mistakefresh</code>")
+    lines.append("")
+    lines.append("عمر أخطائك: <code>/mistakeage</code> · خطتك: <code>/mistakeplan</code>")
+    return "\n".join(lines)
+
+
+async def cmd_srsweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(srs_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_hardday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(hard_day_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20257,6 +20362,8 @@ def help_lines() -> str:
         "/mistakeplan خطة أيام تسدّ فيها أخطاءك (/mistakeplan 7)\n"
         "/quizstreak سلسلة أيام التمرين (/quizstreak)\n"
         "/notesweek ملاحظاتك أسبوع بأسبوع (/notesweek)\n"
+        "/srsweek مراجعة بطاقاتك أسبوع بأسبوع (/srsweek)\n"
+        "/hardday أوحش أيامك في الأخطاء (/hardday)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
