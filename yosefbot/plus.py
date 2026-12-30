@@ -87,6 +87,7 @@ DEFAULT = {
     "doubts": [],               # [{"d","sid","q","done"}] أسئلة للمدرس
     "teacher_notes": [],        # [{"d","sid","t"}] كلام المدرس المهم
     "exam_feel": {},            # sid -> {"f": easy|ok|hard, "d": تاريخ}
+    "minutes_sid": {},         # sid -> مجموع دقايق المذاكرة في المادة
 }
 
 
@@ -6287,6 +6288,8 @@ HELP_GROUPS = [
         ("/mbweek", "أخطاؤك الجديدة أسبوع بأسبوع"),
         ("/planchurn", "كام مرة غيّرت خطتك وقد إيه"),
         ("/moodgrade", "طاقتك مقابل درجاتك"),
+        ("/subjtime", "وقت كل مادة (و /subjtime fiqh 30 تسجل)"),
+        ("/subjbalance", "موازنة وقتك مع اللي فاضل في كل مادة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17164,6 +17167,127 @@ def feels_csv(st=None) -> bytes:
 
 # ------------------------------------------------------------------ إيقاع الدرجات قبل الامتحان
 # ------------------------------------------------- تغييرات الخطة + طاقتك ودرجاتك (دورة ٢١٩)
+# ------------------------------------------------- وقت كل مادة + موازنة الوقت (دورة ٢٢٠)
+def subj_time_add(sid, minutes, st=None):
+    """يسجل دقايق مذاكرة لمادة معينة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not sid or not section(sid):
+        return False, "اكتب مادة موجودة: <code>/subjtime fiqh 30</code>"
+    try:
+        mins = int(float(str(minutes).strip()))
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: <code>/subjtime %s 30</code>" % sid
+    if mins <= 0 or mins > 600:
+        return False, "الدقايق لازم تكون بين ١ و ٦٠٠."
+    m = st.setdefault("minutes_sid", {})
+    m[sid] = int(m.get(sid) or 0) + mins
+    st["minutes"] = int(st.get("minutes") or 0) + mins
+    d = now_local().date().isoformat()
+    st["minutes_by_day"] = st.get("minutes_by_day") or {}
+    st["minutes_by_day"][d] = int(st["minutes_by_day"].get(d) or 0) + mins
+    save(st)
+    sec = section(sid) or {}
+    return True, ("\u2705 سجلت <b>%d</b> دقيقة في %s — مجموعك فيها <b>%d</b> دقيقة."
+                  % (mins, sec.get("n") or sid, m[sid]))
+
+
+def subj_time_rows(st=None):
+    """دقايق كل مادة، مرتّبة من الأكتر، مع نسبتها من وقتك كله."""
+    st = load() if st is None else st
+    mins = st.get("minutes_sid") or {}
+    total = sum(int(v or 0) for v in mins.values())
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        m = int(mins.get(sid) or 0)
+        if not m:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid, "min": m,
+                    "pct": (int(round(100.0 * m / total)) if total else 0)})
+    out.sort(key=lambda r: -r["min"])
+    return {"rows": out, "total": total}
+
+
+def subj_time_text(st=None):
+    st = load() if st is None else st
+    d = subj_time_rows(st)
+    lines = ["\u23F1 <b>وقت كل مادة</b>", ""]
+    if not d["rows"]:
+        lines.append("لسه ما سجلتش وقت لمادة معينة.")
+        lines.append("سجّل: <code>/subjtime fiqh 30</code>")
+        return "\n".join(lines)
+    lines.append("مجموع الوقت المسجل: <b>%d</b> دقيقة." % d["total"])
+    lines.append("")
+    for r in d["rows"]:
+        lines.append("• %s: <b>%d</b> دقيقة (%d%%)" % (_clip(r["name"], 25), r["min"], r["pct"]))
+    top = d["rows"][0]
+    lines.append("")
+    lines.append("أكتر مادة واخدة وقتك: <b>%s</b>." % _clip(top["name"], 30))
+    return "\n".join(lines)
+
+
+def subj_balance(st=None):
+    """هل وقت كل مادة متناسب مع اللي فاضل فيها؟"""
+    st = load() if st is None else st
+    d = subj_time_rows(st)
+    mins = st.get("minutes_sid") or {}
+    pending = {}
+    for sid, _idx, item in all_items():
+        title = str(item.get("t") or "")
+        if not title:
+            continue
+        rec = (st.get("items") or {}).get(key(sid, title)) or {}
+        if rec.get("done"):
+            continue
+        pending[sid] = int(pending.get(sid) or 0) + 1
+    total_pending = sum(pending.values())
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        p = int(pending.get(sid) or 0)
+        m = int(mins.get(sid) or 0)
+        if not p and not m:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid, "pending": p, "min": m,
+                    "share_time": (int(round(100.0 * m / d["total"])) if d["total"] else 0),
+                    "share_work": (int(round(100.0 * p / total_pending)) if total_pending else 0)})
+    out.sort(key=lambda r: -(r["share_work"] - r["share_time"]))
+    return {"rows": out, "total_min": d["total"], "total_pending": total_pending}
+
+
+def subj_balance_text(st=None):
+    st = load() if st is None else st
+    b = subj_balance(st)
+    lines = ["\u2696\uFE0F <b>موازنة وقتك بين المواد</b>", ""]
+    if not b["rows"]:
+        lines.append("مفيش بيانات كفاية — سجّل وقتك (<code>/subjtime</code>) وضيف ملفاتك.")
+        return "\n".join(lines)
+    if not b["total_min"]:
+        lines.append("سجّل وقتك الأول: <code>/subjtime fiqh 30</code>")
+        return "\n".join(lines)
+    for r in b["rows"]:
+        gap = r["share_work"] - r["share_time"]
+        mark = "\u26A0\uFE0F" if gap >= 15 else ("\u2B07\uFE0F" if gap <= -15 else "\u2705")
+        lines.append("%s %s — وقتك <b>%d%%</b> · شغلك الفاضل <b>%d%%</b>"
+                     % (mark, _clip(r["name"], 22), r["share_time"], r["share_work"]))
+    lines.append("")
+    behind = [r for r in b["rows"] if r["share_work"] - r["share_time"] >= 15]
+    ahead = [r for r in b["rows"] if r["share_time"] - r["share_work"] >= 15]
+    if behind:
+        lines.append("وقتك مش واخد باله من: <b>%s</b> — ادّيها وقت أكتر."
+                     % _clip(behind[0]["name"], 25))
+    if ahead:
+        lines.append("ماخدة وقت أكتر من حجمها: <b>%s</b>." % _clip(ahead[0]["name"], 25))
+    if not behind and not ahead:
+        lines.append("\u2705 وقتك متوازن مع اللي فاضل في كل مادة.")
+    return "\n".join(lines)
+
+
 def plan_churn(st=None, days=14):
     """كام مرة غيّرت خطتك في آخر فترة، وقد إيه التغيير، وآخر مرة إمتى."""
     st = load() if st is None else st
@@ -17547,6 +17671,19 @@ def handle_command(text, sections=None):
     if cmd in ("/gradepace", "/إيقاع_درجاتي"):
         return (grade_pace_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjtime", "/وقت_موادي"):
+        if args:
+            ok, msg = subj_time_add(args[0], args[1] if len(args) > 1 else "", st)
+            return (msg, {"inline_keyboard": [[
+                {"text": "\u23F1 وقت كل مادة", "callback_data": "home"},
+                {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+        return (subj_time_text(st), {"inline_keyboard": [[
+            {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjbalance", "/موازنة_الوقت"):
+        return (subj_balance_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 وقت كل مادة", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planchurn", "/تغييرات_الخطة"):
         return (plan_churn_text(st), {"inline_keyboard": [[

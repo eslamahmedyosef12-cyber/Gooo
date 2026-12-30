@@ -15064,6 +15064,8 @@ def command_handlers():
         CommandHandler("mockweek", cmd_mockweek),
         CommandHandler("receipt", cmd_receipt),
         CommandHandler("attendeffect", cmd_attendeffect),
+        CommandHandler("timebudget", cmd_timebudget),
+        CommandHandler("focuslen", cmd_focuslen),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21075,6 +21077,149 @@ def attend_effect_text(uid, days=30):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- ميزانية الوقت + أفضل طول جلسة (دورة ٢٢٠)
+BUDGET_MINUTES = (("srs", 1.0), ("mistakes", 1.5), ("lessons", 12.0), ("mock", 10.0))
+
+
+def time_budget(uid, minutes=60):
+    """يوزّع دقايق النهارده على الشغل المستحق فعلًا: بطاقات، أخطاء، دروس، محاكاة."""
+    uid = int(uid)
+    try:
+        minutes = int(str(minutes).strip())
+    except (TypeError, ValueError):
+        minutes = 60
+    minutes = max(10, min(300, minutes))
+    ds = today().isoformat()
+    due = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? "
+                      "AND due IS NOT NULL AND substr(due,1,10)<=?", (uid, ds)) or 0)
+    open_mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                           (uid,)) or 0)
+    rem = len(remaining_lessons(uid))
+    mock_done = int(_scalar("SELECT COUNT(*) FROM px_mock WHERE user_id=? "
+                            "AND substr(started,1,10)=?", (uid, ds)) or 0)
+    need = {"srs": due * 1.0, "mistakes": open_mis * 1.5, "lessons": min(rem, 3) * 12.0,
+            "mock": 0.0 if mock_done else 10.0}
+    total = sum(need.values())
+    out = {"minutes": minutes, "due": due, "open_mis": open_mis, "rem": rem,
+           "mock_done": mock_done, "share": {}}
+    if total <= 0:
+        return out
+    for k, _w in BUDGET_MINUTES:
+        out["share"][k] = int(round(minutes * need[k] / total))
+    # قرّب الفرق على أكبر بند
+    diff = minutes - sum(out["share"].values())
+    if diff and out["share"]:
+        big = max(out["share"], key=lambda k: out["share"][k])
+        out["share"][big] += diff
+    return out
+
+
+def time_budget_text(uid, minutes=60):
+    b = time_budget(uid, minutes)
+    lines = ["\u23F1 <b>ميزانية وقتك النهارده</b>", ""]
+    if not b["share"]:
+        lines.append("مفيش حاجة مستحقة عليك النهارده — كل حاجة متظبطة \u2705")
+        lines.append("")
+        lines.append("لو عايز تبدأ حاجة جديدة: <code>/workload</code> يشوف الأيام الجاية.")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> دقيقة. التوزيع على المستحق فعلًا:" % b["minutes"])
+    lines.append("")
+    sh = b["share"]
+    if b["due"]:
+        lines.append("\U0001F0CF <b>%d</b> دقيقة — %d بطاقة مستحقة مراجعة (<code>/cards</code>)"
+                     % (sh.get("srs", 0), b["due"]))
+    if b["open_mis"]:
+        lines.append("\U0001F527 <b>%d</b> دقيقة — %d خطأ لسه مفتوح (<code>/weak</code>)"
+                     % (sh.get("mistakes", 0), b["open_mis"]))
+    if b["rem"]:
+        lines.append("\U0001F4D8 <b>%d</b> دقيقة — %d درس لسه ما فتحتوش (<code>/pace</code>)"
+                     % (sh.get("lessons", 0), b["rem"]))
+    if not b["mock_done"]:
+        lines.append("\U0001F4DD <b>%d</b> دقيقة — محاكاة واحدة النهارده (<code>/mock</code>)"
+                     % sh.get("mock", 0))
+    lines.append("")
+    lines.append("المجموع: <b>%d</b> دقيقة من <b>%d</b>." % (sum(sh.values()), b["minutes"]))
+    if b["due"] > b["minutes"] / 2:
+        lines.append("البطاقات لوحدها كتير — خد أسرع جولة: <code>/cards 10</code>")
+    return "\n".join(lines)
+
+
+def focus_len(uid):
+    """أطول جلسة تركيز بتخلّصها فعلًا مقابل اللي بتلغيها."""
+    uid = int(uid)
+    rows = _all("SELECT minutes, state FROM px_focus WHERE user_id=? AND minutes>0", (uid,))
+    done = [int(r["minutes"]) for r in rows if str(r["state"]) == "done"]
+    canc = [int(r["minutes"]) for r in rows if str(r["state"]) == "cancelled"]
+    buckets = {}
+    for m in done:
+        key = (15 if m <= 15 else 25 if m <= 25 else 40 if m <= 40 else 60)
+        buckets.setdefault(key, {"done": 0, "canc": 0})["done"] += 1
+    for m in canc:
+        key = (15 if m <= 15 else 25 if m <= 25 else 40 if m <= 40 else 60)
+        buckets.setdefault(key, {"done": 0, "canc": 0})["canc"] += 1
+    best = None
+    for key in sorted(buckets):
+        b = buckets[key]
+        n = b["done"] + b["canc"]
+        rate = int(round(100.0 * b["done"] / n)) if n else 0
+        if n >= 2 and (best is None or rate > best["rate"]):
+            best = {"len": key, "rate": rate, "n": n}
+    med = 0
+    if done:
+        srt = sorted(done)
+        mid = len(srt) // 2
+        med = srt[mid] if len(srt) % 2 else int(round((srt[mid - 1] + srt[mid]) / 2.0))
+    return {"done": len(done), "canc": len(canc), "median": med,
+            "cancel_rate": (int(round(100.0 * len(canc) / (len(done) + len(canc))))
+                            if (done or canc) else 0),
+            "best": best, "total_min": sum(done)}
+
+
+def focus_len_text(uid):
+    f = focus_len(uid)
+    lines = ["\U0001F9E0 <b>طول جلسة التركيز اللي يناسبك</b>", ""]
+    if not (f["done"] or f["canc"]):
+        lines.append("لسه ما سجلتش جلسات تركيز.")
+        lines.append("ابدأ واحدة: <code>/focus 25</code> — وبعد كام جلسة هقولك الطول اللي بتخلّصه.")
+        return "\n".join(lines)
+    lines.append("خلّصت <b>%d</b> جلسة · ألغيت <b>%d</b> (%d%% إلغاء)."
+                 % (f["done"], f["canc"], f["cancel_rate"]))
+    if f["done"]:
+        lines.append("متوسط طول الجلسة اللي بتخلّصها: <b>%d</b> دقيقة." % f["median"])
+        lines.append("مجموع تركيزك: <b>%d</b> دقيقة." % f["total_min"])
+    lines.append("")
+    if f["best"]:
+        lines.append("\u2705 أطول مدة بتكمّلها فعلًا: <b>%d</b> دقيقة "
+                     "(خلصت %d%% من جلساتها)." % (f["best"]["len"], f["best"]["rate"]))
+        lines.append("جرّب: <code>/focus %d</code>" % f["best"]["len"])
+    elif f["canc"] >= 2 and not f["done"]:
+        lines.append("\u26A0\uFE0F كل جلساتك اتلغت — ابدأ قصير: <code>/focus 10</code>")
+    if f["cancel_rate"] >= 40 and f["done"]:
+        lines.append("")
+        lines.append("نسبة الإلغاء عالية — قلّل المدة بدل ما تلغي: <code>/focus 15</code>")
+    return "\n".join(lines)
+
+
+async def cmd_timebudget(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    minutes = 60
+    if context.args:
+        try:
+            minutes = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            minutes = 60
+    await update.message.reply_text(time_budget_text(update.effective_user.id, minutes),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_focuslen(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(focus_len_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_receipt(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21252,6 +21397,8 @@ def help_lines() -> str:
         "/mockweek محاكياتك أسبوع بأسبوع (/mockweek)\n"
         "/receipt إيصال مذاكرة النهارده ومقارنة بامبارح\n"
         "/attendeffect حضورك وأثره على دقتك (مثال: /attendeffect 30)\n"
+        "/timebudget ميزانية وقتك النهارده (مثال: /timebudget 60)\n"
+        "/focuslen طول جلسة التركيز اللي بتخلّصها فعلًا\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
