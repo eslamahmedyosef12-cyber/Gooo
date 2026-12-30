@@ -6279,6 +6279,8 @@ HELP_GROUPS = [
         ("/mbfresh", "أخطاء بنك الغلطات الجديدة"),
         ("/topicscsv", "خريطة مواضيعك في ملف"),
         ("/focuscsv", "جلسات تركيزك في ملف"),
+        ("/cmdfind", "دوّر على أمر بالكلمة"),
+        ("/kitcsv", "شنطة الامتحان في ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17056,6 +17058,62 @@ def focus_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ بحث في الأوامر
+def cmd_search(query, limit=12):
+    """يبحث في أوامر البوت (الاسم أو الوصف) ويرجّع [(الأمر، الوصف)]."""
+    q = " ".join(str(query or "").lower().split())
+    if not q:
+        return []
+    out = []
+    for group in HELP_GROUPS:
+        for item in group[1] if isinstance(group, (list, tuple)) and len(group) > 1 else []:
+            try:
+                cmd, desc = item[0], item[1]
+            except (IndexError, TypeError):
+                continue
+            cmd = str(cmd or "")
+            desc = str(desc or "")
+            if not cmd.startswith("/"):
+                continue
+            if q in cmd.lower() or q in desc.lower():
+                out.append((cmd, desc))
+            if len(out) >= int(limit):
+                return out
+    return out
+
+
+def cmd_search_text(query, limit=12):
+    """تلاقي الأمر اللي محتاجه بالكلمة."""
+    q = " ".join(str(query or "").split())
+    if not q:
+        return ("🔎 <b>دوّر على أمر</b>\n\n"
+                "اكتب كلمة: <code>/cmdfind امتحان</code>")
+    rows = cmd_search(q, limit)
+    lines = ["🔎 <b>نتايج البحث عن: %s</b>" % _esc(q), ""]
+    if not rows:
+        lines.append("مفيش أمر فيه الكلمة دي.")
+        lines.append("")
+        lines.append("جرّب كلمة تانية أو شوف الدليل: <code>/commands</code>")
+        return "\n".join(lines)
+    for cmd, desc in rows:
+        lines.append("<code>%s</code> — %s" % (_esc(cmd), desc or "—"))
+    lines.append("")
+    lines.append("الدليل الكامل: <code>/commands</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملف الشنطة
+def kit_csv(st=None) -> bytes:
+    """شنطة الامتحان (العنصر، جاهز/لأ) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["item", "done"])
+    for it in kit_items(st):
+        w.writerow([str(it["t"]), 1 if it["done"] else 0])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -17200,6 +17258,11 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/cmdfind", "/دوّر_على_أمر"):
+        return (cmd_search_text(" ".join(args)), {"inline_keyboard": [[
+            {"text": "\U0001F4D6 الدليل", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitcsv", "/ملف_الشنطة"):
+        return ("\U0001F4C4 ملف الشنطة جاهز", None, "kitcsv")
     if cmd in ("/topicscsv", "/ملف_مواضيعي"):
         return ("\U0001F4C4 ملف مواضيعك جاهز", None, "topicscsv")
     if cmd in ("/focuscsv", "/ملف_جلساتي"):

@@ -15056,6 +15056,8 @@ def command_handlers():
         CommandHandler("lessoncsv", cmd_lessoncsv),
         CommandHandler("notetop", cmd_notetop),
         CommandHandler("focuscsv", cmd_focuscsv),
+        CommandHandler("cmdfind", cmd_cmdfind),
+        CommandHandler("mistakecsv", cmd_mistakecsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20672,6 +20674,74 @@ async def cmd_focuscsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ بحث في الأوامر
+def cmd_lookup(query, limit=12):
+    """يبحث في دليل الأوامر ويرجّع [(الأمر، الوصف)]."""
+    q = " ".join(str(query or "").lower().split())
+    if not q:
+        return []
+    out = []
+    for line in help_lines().split("\n"):
+        line = line.strip()
+        if not line.startswith("/"):
+            continue
+        cmd, _, desc = line.partition(" ")
+        desc = desc.strip()
+        if q in cmd.lower() or q in desc.lower():
+            out.append((cmd, desc))
+        if len(out) >= int(limit):
+            break
+    return out
+
+
+def cmd_search_text(query, limit=12):
+    """تلاقي الأمر اللي محتاجه بالكلمة — من غير ما تلف في الدليل."""
+    q = " ".join(str(query or "").split())
+    if not q:
+        return ("🔎 <b>دوّر على أمر</b>\n\n"
+                "اكتب كلمة: <code>/cmdfind امتحان</code>")
+    rows = cmd_lookup(q, limit)
+    lines = ["🔎 <b>نتايج البحث عن: %s</b>" % esc(q), ""]
+    if not rows:
+        lines.append("مفيش أمر فيه الكلمة دي.")
+        lines.append("")
+        lines.append("جرّب كلمة تانية أو شوف الدليل: <code>/help</code>")
+        return "\n".join(lines)
+    for cmd, desc in rows:
+        lines.append("<code>%s</code> — %s" % (esc(cmd), desc or "—"))
+    lines.append("")
+    lines.append("الدليل الكامل: <code>/help</code>")
+    return "\n".join(lines)
+
+
+async def cmd_cmdfind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(cmd_search_text(" ".join(args)),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mistakecsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = mistakes_total(uid)
+    if not n:
+        await update.message.reply_text(
+            "مفيش أخطاء مسجلة. حلّ تمرين: <code>/daily</code>", reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(mistakes_csv(uid)),
+            filename="qureo-mistakes.csv",
+            caption="📄 كراسة أخطائك (%d سؤال)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20807,6 +20877,8 @@ def help_lines() -> str:
         "/lessoncsv الدروس اللي فتحتها في ملف (/lessoncsv)\n"
         "/notetop ملاحظاتك مستوى بمستوى (/notetop)\n"
         "/focuscsv جلسات تركيزك في ملف (/focuscsv)\n"
+        "/cmdfind دوّر على أمر بالكلمة (/cmdfind امتحان)\n"
+        "/mistakecsv كراسة أخطائك في ملف (/mistakecsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
