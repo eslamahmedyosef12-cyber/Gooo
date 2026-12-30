@@ -15098,6 +15098,8 @@ def command_handlers():
         CommandHandler("attendlate", cmd_attendlate),
         CommandHandler("tomorrow", cmd_tomorrow),
         CommandHandler("parentcard", cmd_parentcard),
+        CommandHandler("classlesson", cmd_classlesson),
+        CommandHandler("moodresult", cmd_moodresult),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22322,6 +22324,126 @@ def parent_card_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- حصة المراجعة الجاية + طاقتك ونتايج محاكياتك (دورة ٢٣٠)
+def class_lesson_pick():
+    """أي مستوى يستاهل يكون حصة المراجعة الجاية: واقفين + أخطاء + دقة واطية."""
+    out = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        total = len(lv["lessons"]) or 1
+        per = _all("SELECT user_id, COUNT(*) done FROM lesson_progress WHERE level=? "
+                   "GROUP BY user_id", (n,))
+        began = len(per)
+        if not began:
+            continue
+        stuck = sum(1 for r in per if int(r["done"] or 0) < total)
+        ans = _one("SELECT COUNT(*) a, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE level=?", (n,)) or {}
+        a = int(ans.get("a") or 0)
+        acc = (int(round(100.0 * int(ans.get("c") or 0) / a)) if a else None)
+        mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE level=? AND mastered=0",
+                          (n,)) or 0)
+        score = stuck * 2.0 + min(20, mis) * 0.5 + (max(0, 70 - acc) if acc is not None else 5)
+        out.append({"level": n, "title": str(lv.get("title") or ""), "began": began,
+                    "stuck": stuck, "acc": acc, "mis": mis, "score": round(score, 1)})
+    out.sort(key=lambda r: -r["score"])
+    return out
+
+
+def class_lesson_text():
+    rows = class_lesson_pick()
+    lines = ["\U0001F3EB <b>حصة المراجعة الجاية</b>", ""]
+    if not rows:
+        lines.append("مفيش بيانات كفاية — الطلاب يبدأوا دروس الأول.")
+        return "\n".join(lines)
+    top = rows[0]
+    lines.append("الأولوية: <b>المستوى %d</b>%s" % (top["level"],
+                                                    (" — " + top["title"]) if top["title"] else ""))
+    lines.append("• <b>%d</b> طالب واقف في نصه (من %d بدأوه)" % (top["stuck"], top["began"]))
+    if top["acc"] is not None:
+        lines.append("• دقة الفصل فيه: <b>%d%%</b>" % top["acc"])
+    if top["mis"]:
+        lines.append("• <b>%d</b> خطأ مفتوح على المستوى" % top["mis"])
+    lines.append("")
+    lines.append("خطة الحصة:")
+    lines.append("1. راجع أصعب درس: <code>/lessonmap %d</code>" % top["level"])
+    lines.append("2. ورقة أخطاء: <code>/mistakesheet %d</code>" % top["level"])
+    lines.append("3. تحدي سريع في الآخر: <code>/livequiz %d</code>" % top["level"])
+    if len(rows) > 1:
+        lines.append("")
+        lines.append("<b>بعدها:</b> " + " · ".join("م%d" % r["level"] for r in rows[1:4]))
+    return "\n".join(lines)
+
+
+def mood_result_rows(uid, days=90):
+    """متوسط نتيجة محاكياتك حسب طاقتك في نفس اليوم."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    mood = {str(r["day"])[:10]: int(r["mood"] or 0) for r in
+            _all("SELECT day, mood FROM px_mood WHERE user_id=? AND day>=?", (uid, since))}
+    buckets = {"high": [], "mid": [], "low": []}
+    rows = _all("SELECT substr(started,1,10) d, score, total FROM px_mock "
+                "WHERE user_id=? AND state='done' AND total>0 AND substr(started,1,10)>=?",
+                (uid, since))
+    for r in rows:
+        d = str(r["d"])[:10]
+        m = mood.get(d)
+        if not m:
+            continue
+        pct = 100.0 * float(r["score"] or 0) / float(r["total"] or 1)
+        key = "high" if m >= 4 else ("low" if m <= 2 else "mid")
+        buckets[key].append(pct)
+    out = {k: {"n": len(v), "avg": (round(sum(v) / len(v), 1) if v else None)}
+           for k, v in buckets.items()}
+    out["mocks"] = len(rows)
+    return out
+
+
+def mood_result_text(uid):
+    d = mood_result_rows(uid)
+    lines = ["\U0001F4CA <b>طاقتك ونتايج محاكياتك</b>", ""]
+    if not (d["high"]["n"] or d["mid"]["n"] or d["low"]["n"]):
+        lines.append("محتاج تسجل طاقتك في نفس يوم المحاكاة.")
+        lines.append("سجّلها: <code>/mood 4</code> — وبعدها اعمل <code>/mock</code>.")
+        return "\n".join(lines)
+    for key, label in (("high", "\U0001F525 طاقة عالية (٤\u2013٥)"),
+                       ("mid", "\u26AA طاقة متوسطة (٣)"),
+                       ("low", "\U0001F32B طاقة واطية (١\u2013٢)")):
+        b = d[key]
+        if b["n"]:
+            lines.append("%s: <b>%s%%</b> متوسط (%d محاكاة)" % (label, _num(b["avg"]), b["n"]))
+        else:
+            lines.append("%s: مفيش محاكاة" % label)
+    hi, lo = d["high"]["avg"], d["low"]["avg"]
+    if hi is not None and lo is not None:
+        dif = hi - lo
+        lines.append("")
+        if dif >= 5:
+            lines.append("\U0001F4C8 اعمل محاكياتك في وقت طاقتك العالية — فرق <b>%s</b> نقطة."
+                         % _num(dif))
+        elif dif <= -5:
+            lines.append("\U0001F4C9 نتايجك أعلى في الأيام الواطية بـ <b>%s</b> نقطة."
+                         % _num(abs(dif)))
+        else:
+            lines.append("= طاقتك مش بتفرق كتير في المحاكاة (%s نقطة)." % _num(dif))
+    return "\n".join(lines)
+
+
+async def cmd_classlesson(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_lesson_text(), reply_markup=owner_kb())
+
+
+async def cmd_moodresult(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mood_result_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_tomorrow(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -22776,6 +22898,8 @@ def help_lines() -> str:
         "/attendlate (للمشرف) متأخري الحضور\n"
         "/tomorrow خطة بكرة: مهامك والمستحق\n"
         "/parentcard كارت تقدمك جاهز تبعته لأهلك\n"
+        "/classlesson (للمشرف) حصة المراجعة الجاية\n"
+        "/moodresult طاقتك ونتايج محاكياتك\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

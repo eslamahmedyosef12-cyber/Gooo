@@ -6318,6 +6318,8 @@ HELP_GROUPS = [
         ("/subjplan", "خطة الأسبوع لكل مادة"),
         ("/planover", "الملفات اللي فات يومها في خطتك"),
         ("/distractcost", "تكلفة مشتتاتك لكل سبب"),
+        ("/sleepplan", "خطة نومك قبل الامتحانات"),
+        ("/feelvsresult", "إحساسك بالامتحان مقابل نتيجتك"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17205,6 +17207,122 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- طاقتك ونتايج امتحاناتك + نومك وتركيزك (دورة ٢٢٧)
 # ------------------------------------------------- التزامك بهدف النوم + خطة الأسبوع لكل مادة (دورة ٢٢٨)
 # ------------------------------------------------- المتأخر عن الخطة + تكلفة المشتتات (دورة ٢٢٩)
+# ------------------------------------------------- خطة نومك قبل الامتحانات + إحساسك مقابل نتيجتك (دورة ٢٣٠)
+def sleep_plan_rows(st=None, days=21):
+    """لكل امتحان قريب: نومك المطلوب ووقت ما تنام."""
+    st = load() if st is None else st
+    t = now_local().date()
+    goal = float(st.get("sleep_goal") or 7.5)
+    out = []
+    for sid, day in (st.get("exams") or {}).items():
+        try:
+            when = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            continue
+        left = (when - t).days
+        if left < 0 or left > int(days):
+            continue
+        info = (st.get("exam_info") or {}).get(sid) or {}
+        start = str(info.get("time") or "").strip()
+        try:
+            hh, mm = [int(x) for x in start.split(":")[:2]]
+            start_min = hh * 60 + mm
+        except (ValueError, TypeError):
+            hh, mm = 9, 0
+            start_min = 9 * 60
+        wake = max(0, start_min - 120)
+        bed = wake - int(round(goal * 60))
+        if bed < 0:
+            bed += 24 * 60
+        out.append({"sid": sid, "name": (section(sid) or {}).get("n") or sid,
+                    "date": when.isoformat(), "left": left,
+                    "start": "%02d:%02d" % (hh, mm),
+                    "wake": "%02d:%02d" % (wake // 60, wake % 60),
+                    "bed": "%02d:%02d" % (bed // 60, bed % 60), "goal": goal})
+    out.sort(key=lambda r: r["left"])
+    return out
+
+
+def sleep_plan_text(st=None):
+    st = load() if st is None else st
+    rows = sleep_plan_rows(st)
+    lines = ["\U0001F634 <b>خطة نومك قبل الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات قريبة في آخر ٣ أسابيع.")
+        lines.append("سجّل امتحان: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if r["left"] == 0 else ("بكرة" if r["left"] == 1 else "بعد %d يوم" % r["left"])
+        lines.append("<b>%s</b> — %s" % (_clip(r["name"], 25), when))
+        lines.append("   الامتحان %s · تصحى %s · تنام <b>%s</b>"
+                     % (r["start"], r["wake"], r["bed"]))
+        lines.append("   هدف النوم: %s ساعة" % _num(r["goal"]))
+    lines.append("")
+    lines.append("سجّل نومك كل يوم: <code>/sleep 7.5</code>")
+    return "\n".join(lines)
+
+
+def feel_vs_result_rows(st=None):
+    """إحساسك بالامتحان مقابل نتيجتك لكل مادة."""
+    st = load() if st is None else st
+    feels = st.get("exam_feel") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        rec = feels.get(sid)
+        if not isinstance(rec, dict):
+            continue
+        f = str(rec.get("f") or "").strip().lower()
+        if f not in ("easy", "ok", "hard"):
+            continue
+        rows = [r for r in ((st.get("exam_results") or {}).get(sid) or [])
+                if isinstance(r, dict)]
+        pcts = []
+        for r in rows:
+            try:
+                sc, mx = float(r.get("s")), float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            if mx > 0:
+                pcts.append(100.0 * sc / mx)
+        out.append({"sid": sid, "name": sec.get("n") or sid, "feel": f,
+                    "d": str(rec.get("d") or "")[:10], "n": len(pcts),
+                    "avg": (round(sum(pcts) / len(pcts), 1) if pcts else None)})
+    return out
+
+
+def feel_vs_result_text(st=None):
+    st = load() if st is None else st
+    rows = feel_vs_result_rows(st)
+    lines = ["\U0001F9E0 <b>إحساسك مقابل نتيجتك</b>", ""]
+    if not rows:
+        lines.append("سجّل إحساسك بعد الامتحان: <code>/examfeel fiqh hard</code>")
+        return "\n".join(lines)
+    names = {"easy": "\U0001F7E2 سهل", "ok": "\U0001F7E1 عادي", "hard": "\U0001F534 صعب"}
+    for r in rows:
+        if r["avg"] is None:
+            lines.append("• %s — حسّيته %s (مفيش نتيجة مسجلة)"
+                         % (_clip(r["name"], 22), names.get(r["feel"], r["feel"])))
+        else:
+            lines.append("• %s — حسّيته %s · نتيجتك <b>%s%%</b>"
+                         % (_clip(r["name"], 22), names.get(r["feel"], r["feel"]), _num(r["avg"])))
+    hard = [r for r in rows if r["feel"] == "hard" and r["avg"] is not None]
+    easy = [r for r in rows if r["feel"] == "easy" and r["avg"] is not None]
+    if hard and easy:
+        ah = sum(r["avg"] for r in hard) / len(hard)
+        ae = sum(r["avg"] for r in easy) / len(easy)
+        lines.append("")
+        if ah >= ae - 5:
+            lines.append("\U0001F4C8 الامتحانات اللي حسّيتها صعبة نتايجك فيها <b>%s%%</b> — "
+                         "إحساسك مش دقيق، متخافش منها." % _num(round(ah, 1)))
+        else:
+            lines.append("\u26A0\uFE0F اللي حسّيتها صعبة فعلاً نتايجك فيها أقل "
+                         "(%s%% مقابل %s%%) — راجعها بدري." % (_num(round(ah, 1)), _num(round(ae, 1))))
+    return "\n".join(lines)
+
+
 def plan_overdue(st=None):
     """ملفات في الخطة فات يومها ولسه ما خلصتش."""
     st = load() if st is None else st
@@ -18787,6 +18905,14 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepplan", "/خطة_نومي"):
+        return (sleep_plan_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/feelvsresult", "/إحساسي_ونتيجتي"):
+        return (feel_vs_result_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4DD نتايجي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planover", "/متأخر_عن_خطتي"):
         if args and str(args[0]).strip().lower() in ("fix", "جدد", "جدول"):
