@@ -15097,6 +15097,8 @@ def command_handlers():
         CommandHandler("notesweek", cmd_notesweek),
         CommandHandler("srsweek", cmd_srsweek),
         CommandHandler("hardday", cmd_hardday),
+        CommandHandler("notescsv", cmd_notescsv),
+        CommandHandler("quizcsv", cmd_quizcsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20240,6 +20242,78 @@ async def cmd_hardday(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                     reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ ملفات CSV
+def notes_csv(uid) -> bytes:
+    """كل ملاحظاتك (مستوى، نص، تاريخ) في ملف CSV."""
+    import csv
+    import io as _io2
+
+    buf = _io2.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "note", "date"])
+    for r in _all("SELECT level, body, ts FROM px_notes WHERE user_id=? "
+                  "ORDER BY level, ts", (int(uid),)):
+        w.writerow([int(r["level"]), str(r["body"] or ""), str(r["ts"] or "")[:10]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def quiz_csv(uid) -> bytes:
+    """كل إجاباتك (مستوى، سؤال، صح/غلط، تاريخ) في ملف CSV."""
+    import csv
+    import io as _io3
+
+    buf = _io3.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["level", "question_index", "correct", "answered_at"])
+    for r in _all("SELECT level, qidx, correct, answered_at FROM quiz_answers "
+                  "WHERE user_id=? ORDER BY level, qidx", (int(uid),)):
+        w.writerow([int(r["level"]), int(r["qidx"]),
+                    1 if int(r["correct"] or 0) else 0,
+                    str(r["answered_at"] or "")[:19]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_notescsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_notes WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش ملاحظات عندك لسه.\n\nاكتب ملاحظة: <code>/note 2 نص الملاحظة</code>",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(notes_csv(uid)),
+            filename="qureo-notes.csv",
+            caption="📄 ملاحظاتك (%d ملاحظة)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
+async def cmd_quizcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش إجابات مسجلة لسه.\n\nابدأ: <code>/daily</code>", reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(quiz_csv(uid)),
+            filename="qureo-answers.csv",
+            caption="📄 إجاباتك (%d سؤال)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20364,6 +20438,8 @@ def help_lines() -> str:
         "/notesweek ملاحظاتك أسبوع بأسبوع (/notesweek)\n"
         "/srsweek مراجعة بطاقاتك أسبوع بأسبوع (/srsweek)\n"
         "/hardday أوحش أيامك في الأخطاء (/hardday)\n"
+        "/notescsv كل ملاحظاتك في ملف (/notescsv)\n"
+        "/quizcsv كل إجاباتك في ملف (/quizcsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

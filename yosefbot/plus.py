@@ -6267,6 +6267,8 @@ HELP_GROUPS = [
         ("/sessionstart", "بتذاكر أول حاجة إمتى"),
         ("/sleepgap", "أيام من غير ساعات نوم مسجلة"),
         ("/focusbyday", "تركيزك حسب أيام الأسبوع"),
+        ("/kitreset", "رجّع الشنطة للعناصر الافتراضية"),
+        ("/doubtscsv", "أسئلتك كلها في ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16714,6 +16716,34 @@ def focus_by_day_text(st=None, days=28):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ رجّع الشنطة للافتراضي
+def kit_reset(st=None):
+    """يرجّع شنطة الامتحان للعناصر الافتراضية."""
+    st = load() if st is None else st
+    st["exam_kit"] = [{"t": t, "done": False} for t in KIT_DEFAULT]
+    save(st)
+    return True, ("♻️ رجّعت الشنطة للعناصر الافتراضية (%d عنصر)."
+                  % len(KIT_DEFAULT))
+
+
+# ------------------------------------------------------------------ أسئلتك كملف
+def doubts_csv(st=None) -> bytes:
+    """كل أسئلتك للمدرس (المادة، السؤال، تاريخ السؤال، تاريخ الإغلاق)."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "code", "question", "asked", "closed", "status"])
+    for r in (st.get("doubts") or []):
+        if not isinstance(r, dict):
+            continue
+        sid = str(r.get("sid") or "")
+        done = str(r.get("done") or "").strip()
+        w.writerow([(section(sid) or {}).get("n") or sid, sid,
+                    str(r.get("q") or ""), str(r.get("d") or ""),
+                    done, "closed" if done else "open"])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16858,6 +16888,12 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitreset", "/رجّع_الشنطة"):
+        ok, msg = kit_reset(st)
+        return (msg + "\n\n" + kit_text(load()), {"inline_keyboard": [[
+            {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtscsv", "/أسئلتي_ملف"):
+        return ("\U0001F4C4 ملف أسئلتك جاهز", None, "doubts")
     if cmd in ("/sleepgap", "/سجل_نومي"):
         return (sleep_gap_text(st), {"inline_keyboard": [[
             {"text": "\U0001F634 نومي", "callback_data": "home"},
