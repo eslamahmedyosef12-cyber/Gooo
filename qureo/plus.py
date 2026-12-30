@@ -15060,6 +15060,8 @@ def command_handlers():
         CommandHandler("mistakecsv", cmd_mistakecsv),
         CommandHandler("reflectweek", cmd_reflectweek),
         CommandHandler("savedcsv", cmd_savedcsv),
+        CommandHandler("dailystreak", cmd_dailystreak),
+        CommandHandler("mockweek", cmd_mockweek),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20838,6 +20840,131 @@ async def cmd_savedcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ سلسلة التحدي اليومي
+def daily_streak(uid, days=60):
+    """أطول سلسلة أيام خلّصت فيها تحدي اليوم، وسلسلتك الحالية."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    rows = _all("SELECT day FROM px_daily WHERE user_id=? AND done IS NOT NULL "
+                "AND day>=? ORDER BY day", (uid, since))
+    dates = []
+    for r in rows:
+        try:
+            dates.append(dt.date.fromisoformat(str(r["day"])[:10]))
+        except (ValueError, TypeError):
+            continue
+    if not dates:
+        return {"cur": 0, "best": 0, "days": 0, "last": None}
+    best = cur = 1
+    for a, b in zip(dates, dates[1:]):
+        if (b - a).days == 1:
+            cur += 1
+            best = max(best, cur)
+        else:
+            cur = 1
+    have = set(dates)
+    tail = 0
+    check = today()
+    while check in have:
+        tail += 1
+        check = check - dt.timedelta(days=1)
+    return {"cur": tail, "best": best, "days": len(dates), "last": dates[-1]}
+
+
+def daily_streak_text(uid, days=60):
+    """سلسلة تحدي اليوم — هل بتفتحه كل يوم؟"""
+    uid = int(uid)
+    d = daily_streak(uid, days)
+    lines = ["📅 <b>سلسلة تحدي اليوم</b>", ""]
+    if not d["days"]:
+        lines.append("لسه مخلصتش تحدي يوم في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code> — ٥ أسئلة بس.")
+        return "\n".join(lines)
+    lines.append("سلسلتك الحالية: <b>%d</b> يوم" % d["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم" % d["best"])
+    lines.append("خلّصت التحدي في <b>%d</b> يوم من %d." % (d["days"], int(days)))
+    lines.append("")
+    if d["cur"] >= 7:
+        lines.append("👏 أسبوع كامل من التحدي اليومي — ده اللي بيفرق.")
+    elif d["cur"]:
+        lines.append("كمّل: %d يوم وتقفل أسبوع." % (7 - d["cur"]))
+    else:
+        lines.append("⚠️ سلسلة التحدي واقفة — تحدٍّ النهاردة يرجّعها: <code>/daily</code>")
+    if d["best"] > d["cur"]:
+        lines.append("أطول سلسلة كانت <b>%d</b> يوم — تقدر تعديها." % d["best"])
+    lines.append("")
+    lines.append("سلسلة التمرين: <code>/quizstreak</code> · أسبوعك: <code>/dailyweek</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ المحاكاة أسبوع بأسبوع
+def mock_week_rows(uid, weeks=6):
+    """عدد الامتحانات التجريبية ومتوسط نسبتها كل أسبوع."""
+    uid = int(uid)
+    t = today()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        rows = _all("SELECT score, total FROM px_mock WHERE user_id=? AND state='done' "
+                    "AND total>0 AND substr(started,1,10)>=? AND substr(started,1,10)<=?",
+                    (uid, start.isoformat(), end.isoformat()))
+        pcts = [100.0 * float(r["score"] or 0) / float(r["total"]) for r in rows]
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": len(pcts),
+                    "avg": (sum(pcts) / len(pcts)) if pcts else None})
+    return out
+
+
+def mock_week_text(uid, weeks=6):
+    """إيقاع امتحاناتك التجريبية أسبوع بأسبوع."""
+    uid = int(uid)
+    rows = mock_week_rows(uid, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["📝 <b>امتحاناتك التجريبية أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("مفيش امتحانات تجريبية في آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("اعمل واحد: <code>/mock</code> — ١٠ أسئلة في ١٠ دقايق.")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["n"]:
+            lines.append("%s → %s — —" % (r["start"][5:], r["end"][5:]))
+            continue
+        lines.append("%s → %s — <b>%d</b> امتحان · متوسط %d%%"
+                     % (r["start"][5:], r["end"][5:], r["n"], int(round(r["avg"]))))
+    lines.append("")
+    this_w = rows[0]["n"]
+    if this_w == 0:
+        lines.append("⚠️ الأسبوع ده مفيش محاكاة — جرّب واحدة: <code>/mock</code>")
+    elif len(rows) > 1 and rows[1]["avg"] is not None and rows[0]["avg"] is not None:
+        diff = rows[0]["avg"] - rows[1]["avg"]
+        if diff >= 5:
+            lines.append("🔼 متوسطك أحسن من الأسبوع اللي فات بـ %d نقطة." % int(round(diff)))
+        elif diff <= -5:
+            lines.append("🔽 متوسطك نزل %d نقطة — راجع أخطاءك: <code>/mistakes</code>"
+                         % int(round(-diff)))
+        else:
+            lines.append("➡️ مستواك ثابت عن الأسبوع اللي فات.")
+    lines.append("")
+    lines.append("تطورك التفصيلي: <code>/mocktrend</code> · فجوتك: <code>/mockgap</code>")
+    return "\n".join(lines)
+
+
+async def cmd_dailystreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(daily_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_mockweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mock_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20977,6 +21104,8 @@ def help_lines() -> str:
         "/mistakecsv كراسة أخطائك في ملف (/mistakecsv)\n"
         "/reflectweek تأملاتك أسبوع بأسبوع (/reflectweek)\n"
         "/savedcsv أسئلتك المحفوظة في ملف (/savedcsv)\n"
+        "/dailystreak سلسلة تحدي اليوم (/dailystreak)\n"
+        "/mockweek محاكياتك أسبوع بأسبوع (/mockweek)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

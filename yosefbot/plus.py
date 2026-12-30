@@ -6283,6 +6283,8 @@ HELP_GROUPS = [
         ("/kitcsv", "شنطة الامتحان في ملف"),
         ("/journalcsv", "تأملاتك الأسبوعية في ملف"),
         ("/feelscsv", "إحساسك ونتايجك في ملف"),
+        ("/gradepace", "إيقاع درجاتك قبل الامتحانات"),
+        ("/mbweek", "أخطاؤك الجديدة أسبوع بأسبوع"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17158,6 +17160,122 @@ def feels_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ إيقاع الدرجات قبل الامتحان
+def grade_pace_rows(st=None, days=21):
+    """لكل مادة: كام درجة سجلتها آخر ٣ أسابيع وكام فاضل قبل امتحانها."""
+    st = load() if st is None else st
+    t = now_local().date()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    exams = {r["k"]: r for r in exam_rows(st)}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        n = 0
+        for r in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if d and d >= since:
+                n += 1
+        e = exams.get(sid)
+        if not n and not e:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sec.get("t") or sid,
+                    "n": n, "days": (int(e.get("days")) if e else None)})
+    out.sort(key=lambda r: (r["days"] if r["days"] is not None else 999, r["n"]))
+    return out
+
+
+def grade_pace_text(st=None, days=21):
+    """المواد اللي امتحانها قريب ودرجاتها مش مسجلة — دي اللي محتاجة متابعة."""
+    st = load() if st is None else st
+    rows = grade_pace_rows(st, days)
+    lines = ["📈 <b>إيقاع درجاتك قبل الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات ولا امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code> أو <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows[:8]:
+        if r["days"] is None:
+            when = "مفيش امتحان مسجل"
+        elif r["days"] < 0:
+            when = "الامتحان عدّى"
+        elif r["days"] == 0:
+            when = "الامتحان النهاردة"
+        else:
+            when = "امتحان بعد %d يوم" % r["days"]
+        mark = "⚠️" if (r["days"] is not None and 0 <= r["days"] <= 10 and not r["n"]) else "•"
+        lines.append("%s <b>%s</b> — %s · %d درجة آخر %d يوم"
+                     % (mark, _esc(r["name"]), when, r["n"], int(days)))
+    risk = [r for r in rows if r["days"] is not None and 0 <= r["days"] <= 10 and not r["n"]]
+    lines.append("")
+    if risk:
+        lines.append("⚠️ <b>%d</b> مادة امتحانها قريب ومفيش فيها ولا درجة مسجلة — "
+                     "سجّل اللي عندك عشان الصورة تبان: <code>/grade %s 18/20</code>"
+                     % (len(risk), risk[0]["sid"]))
+    else:
+        lines.append("كل المواد القريبة فيها درجات مسجلة — متابعتك ماشية.")
+    lines.append("")
+    lines.append("إيقاعك الأسبوعي: <code>/gradeflow</code> · اتجاهك: <code>/gradetrend</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بنك الغلطات أسبوع بأسبوع
+def mb_week_rows(st=None, weeks=6):
+    """عدد أخطاء بنك الغلطات الجديدة كل أسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for w in range(int(weeks)):
+        end = t - dt.timedelta(days=7 * w)
+        start = end - dt.timedelta(days=6)
+        n = 0
+        for r in (st.get("mistake_bank") or []):
+            if not isinstance(r, dict):
+                continue
+            d = str(r.get("d") or "")[:10]
+            if d and start.isoformat() <= d <= end.isoformat():
+                n += 1
+        out.append({"start": start.isoformat(), "end": end.isoformat(), "n": n})
+    return out
+
+
+def mb_week_text(st=None, weeks=6):
+    """أخطاؤك الجديدة أسبوع بأسبوع — بتقل ولا بتزيد؟"""
+    st = load() if st is None else st
+    rows = mb_week_rows(st, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["📉 <b>أخطاؤك الجديدة أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("مفيش أخطاء في بنك الغلطات آخر %d أسبوع." % int(weeks))
+        lines.append("")
+        lines.append("سجّل غلطة: <code>/mb</code>")
+        return "\n".join(lines)
+    peak = max(r["n"] for r in rows) or 1
+    for r in rows:
+        filled = int(round(6.0 * r["n"] / peak)) if r["n"] else 0
+        lines.append("%s → %s — %s <b>%d</b>"
+                     % (r["start"][5:], r["end"][5:],
+                        "█" * filled + "░" * (6 - filled), r["n"]))
+    lines.append("")
+    this_w = rows[0]["n"]
+    if len(rows) > 1 and rows[1]["n"]:
+        if this_w < rows[1]["n"]:
+            lines.append("👏 أقل من الأسبوع اللي فات (%d مقابل %d)."
+                         % (this_w, rows[1]["n"]))
+        elif this_w > rows[1]["n"]:
+            lines.append("⚠️ أكتر من الأسبوع اللي فات (%d مقابل %d) — راجع "
+                         "<code>/mbwhy</code>." % (this_w, rows[1]["n"]))
+        else:
+            lines.append("نفس العدد — ثابت.")
+    lines.append("")
+    lines.append("بنك الغلطات: <code>/mb</code> · نسبة إصلاحك: <code>/mbrate</code>")
+    return "\n".join(lines)
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -17302,6 +17420,14 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradepace", "/إيقاع_درجاتي"):
+        return (grade_pace_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الدرجات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbweek", "/أخطائي_أسبوع"):
+        return (mb_week_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F527 بنك الغلطات", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/journalcsv", "/ملف_تأملاتي"):
         return ("\U0001F4C4 ملف تأملاتك جاهز", None, "journalcsv")
     if cmd in ("/feelscsv", "/ملف_إحساسي"):
