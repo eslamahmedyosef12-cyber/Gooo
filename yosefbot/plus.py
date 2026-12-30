@@ -6277,6 +6277,8 @@ HELP_GROUPS = [
         ("/todaydone", "حصيلة النهاردة بالأرقام"),
         ("/sleepsplit", "نوم المدرسة مقابل الويكند"),
         ("/mbfresh", "أخطاء بنك الغلطات الجديدة"),
+        ("/topicscsv", "خريطة مواضيعك في ملف"),
+        ("/focuscsv", "جلسات تركيزك في ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17029,6 +17031,31 @@ def mb_fresh_text(st=None, days=7):
     return "\n".join(lines)
 
 
+# ------------------------------------------------------------------ ملفات المواضيع والجلسات
+def topics_csv(st=None) -> bytes:
+    """خريطة ثقتك في المواضيع (مادة، موضوع، ثقة ١-٥، تاريخ) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["subject", "code", "topic", "confidence", "rated_on"])
+    for r in topics_rows(st):
+        w.writerow([r["name"], r["sid"], r["title"], r["c"], r["d"]])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+def focus_csv(st=None) -> bytes:
+    """جلسات التركيز (تاريخ، دقايق) في ملف CSV."""
+    st = load() if st is None else st
+    buf = io.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["date", "minutes"])
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        w.writerow([str(r.get("ts") or "")[:19], int(r.get("min") or 0)])
+    return buf.getvalue().encode("utf-8-sig")
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -17173,6 +17200,10 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicscsv", "/ملف_مواضيعي"):
+        return ("\U0001F4C4 ملف مواضيعك جاهز", None, "topicscsv")
+    if cmd in ("/focuscsv", "/ملف_جلساتي"):
+        return ("\U0001F4C4 ملف جلساتك جاهز", None, "focuscsv")
     if cmd in ("/sleepsplit", "/نومي_مقارنة"):
         return (sleep_split_text(st), {"inline_keyboard": [[
             {"text": "\U0001F634 نومي", "callback_data": "home"},

@@ -3584,20 +3584,6 @@ def weak_kb(uid):
     return InlineKeyboardMarkup(kb)
 
 
-def drill_start(uid):
-    """تدريب مركّز: ٥ أسئلة من أضعف مستوى."""
-    uid = int(uid)
-    rows = weak_levels(uid, 1)
-    if not rows:
-        return ("مفيش أخطاء مسجلة — جرّب تحدي أو امتحان الأول.", _home_kb())
-    lv = rows[0][0]
-    pool = [(l, i) for l, i in mcq_pool(lv) if l == lv]
-    if not pool:
-        return ("المستوى ده مفيهوش أسئلة اختيار من متعدد.", _home_kb())
-    rnd = random.Random("drill:%d:%d" % (uid, time.time()))
-    picked = [list(x) for x in rnd.sample(pool, min(5, len(pool)))]
-    meta_set("drill:%d" % uid, json.dumps({"picked": picked, "answers": [], "lv": lv}))
-    return drill_view(uid)
 
 
 def _drill_row(uid):
@@ -3658,25 +3644,6 @@ def drill_view(uid):
     return "\n".join(lines), InlineKeyboardMarkup(kb)
 
 
-def drill_answer(uid, opt):
-    uid = int(uid)
-    row = _drill_row(uid)
-    if not row:
-        return drill_view(uid)
-    picked = row["picked"]
-    answers = row["answers"]
-    i = len(answers)
-    if i >= len(picked):
-        return drill_view(uid)
-    lv, qidx = picked[i]
-    q = q_of(lv, qidx)
-    correct = bool(q) and int(q.get("answer", -1)) == int(opt)
-    answers.append(1 if correct else 0)
-    meta_set("drill:%d" % uid, json.dumps(row))
-    text, kb = drill_view(uid)
-    head = "✅ صح\n\n" if correct else "❌ غلط — " + ("الصح: %s\n\n" % esc(clip(
-        q["options"][int(q.get("answer", 0))], 40)) if q else "")
-    return head + text, kb
 
 
 # ------------------------------------------------------------------ ساعات الهدوء
@@ -4186,17 +4153,8 @@ def settle_pending_ref(uid) -> bool:
 
 
 # ------------------------------------------------------------------ الهدف الأسبوعي
-def week_goal(uid) -> int:
-    try:
-        return int(pref(uid, "global", "week_goal", 3) or 3)
-    except (TypeError, ValueError):
-        return 3
 
 
-def set_week_goal(uid, n):
-    n = max(1, min(30, int(n)))
-    set_pref(uid, "global", "week_goal", n)
-    return n
 
 
 def week_lessons(uid) -> int:
@@ -11238,16 +11196,6 @@ async def cmd_attendrisk(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(attend_risk_text(th), reply_markup=owner_kb())
 
 
-async def cmd_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    if not await _cmd_guard(update, context):
-        return
-    args = list(getattr(context, "args", None) or [])
-    if not args:
-        await update.message.reply_text(my_answers_text(update.effective_user.id),
-                                        reply_markup=_home_kb())
-        return
-    ok, msg = ask_teacher(update.effective_user.id, " ".join(args))
-    await update.message.reply_text(msg, reply_markup=_home_kb())
 
 
 async def cmd_questions(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -15106,6 +15054,8 @@ def command_handlers():
         CommandHandler("levelcsv", cmd_levelcsv),
         CommandHandler("kitcsv", cmd_kitcsv),
         CommandHandler("lessoncsv", cmd_lessoncsv),
+        CommandHandler("notetop", cmd_notetop),
+        CommandHandler("focuscsv", cmd_focuscsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -20640,6 +20590,88 @@ async def cmd_lessoncsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ ملاحظاتك مستوى بمستوى
+def note_top_rows(uid):
+    """عدد الملاحظات لكل مستوى — الأكتر الأول."""
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n FROM px_notes WHERE user_id=? "
+                "GROUP BY level ORDER BY n DESC, level", (uid,))
+    return [{"level": int(r["level"]), "n": int(r["n"])} for r in rows]
+
+
+def note_top_text(uid):
+    """فين بتكتب ملاحظات وفين لأ — وإيه المستويات اللي محتاجة."""
+    uid = int(uid)
+    rows = note_top_rows(uid)
+    lines = ["📝 <b>ملاحظاتك مستوى بمستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("")
+        lines.append("اكتب: <code>/note 2 نص الملاحظة</code>")
+        return "\n".join(lines)
+    total = sum(r["n"] for r in rows)
+    lines.append("إجمالي: <b>%d</b> ملاحظة في %d مستوى." % (total, len(rows)))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• مستوى %d — <b>%d</b> ملاحظة" % (r["level"], r["n"]))
+    hardest = _all("SELECT level, COUNT(*) n FROM mistakes WHERE user_id=? AND mastered=0 "
+                   "GROUP BY level ORDER BY n DESC LIMIT 1", (uid,))
+    if hardest:
+        lv = int(hardest[0]["level"])
+        mis = int(hardest[0]["n"])
+        mine = [r["n"] for r in rows if r["level"] == lv]
+        if not mine:
+            lines.append("")
+            lines.append("⚠️ مستوى %d عنده <b>%d</b> غلطة ومفيش عليه ولا ملاحظة — "
+                         "ده أولى بالكتابة: <code>/note %d نص</code>" % (lv, mis, lv))
+    lines.append("")
+    lines.append("أخطاء بلا ملاحظات: <code>/notegap</code> · ملاحظاتك: <code>/notes</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملف جلسات التركيز
+def focus_csv(uid) -> bytes:
+    """جلسات التركيز (دقايق، بداية، حالة) في ملف CSV."""
+    import csv
+    import io as _io9
+
+    buf = _io9.StringIO()
+    w = csv.writer(buf)
+    w.writerow(["started", "minutes", "state"])
+    for r in _all("SELECT minutes, started, state FROM px_focus WHERE user_id=? "
+                  "ORDER BY started", (int(uid),)):
+        w.writerow([str(r["started"] or "")[:19], int(r["minutes"] or 0),
+                    str(r["state"] or "")])
+    return buf.getvalue().encode("utf-8-sig")
+
+
+async def cmd_notetop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(note_top_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_focuscsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_focus WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش جلسات تركيز مسجلة. ابدأ: <code>/focus 25</code>", reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io_mod.BytesIO(focus_csv(uid)),
+            filename="qureo-focus.csv",
+            caption="📄 جلسات تركيزك (%d جلسة)" % n)
+        await update.message.reply_text("📄 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20773,6 +20805,8 @@ def help_lines() -> str:
         "/levelcsv تقدمك في المستويات في ملف (/levelcsv)\n"
         "/kitcsv شنطة الامتحان في ملف (/kitcsv)\n"
         "/lessoncsv الدروس اللي فتحتها في ملف (/lessoncsv)\n"
+        "/notetop ملاحظاتك مستوى بمستوى (/notetop)\n"
+        "/focuscsv جلسات تركيزك في ملف (/focuscsv)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
