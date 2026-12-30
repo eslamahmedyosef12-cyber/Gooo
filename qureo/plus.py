@@ -15101,6 +15101,7 @@ def command_handlers():
         CommandHandler("quizcsv", cmd_quizcsv),
         CommandHandler("examcsv", cmd_examcsv),
         CommandHandler("mockcsv", cmd_mockcsv),
+        CommandHandler("notedel", cmd_notedel),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -16669,6 +16670,29 @@ def kit_done(uid, number):
     return True, "%s — %s" % (state, esc(items[idx]["t"]))
 
 
+def kit_done_all(uid):
+    """يعلّم كل عناصر شنطة الامتحان إنها جاهزة."""
+    items = kit_items(uid)
+    left = [it for it in items if not it["done"]]
+    if not left:
+        return False, "الشنطة كلها متعلّمة جاهزة خلاص ✅"
+    for it in items:
+        it["done"] = True
+    kit_save(uid, items)
+    return True, "✅ اتعلّم <b>%d</b> عنصر جاهز — الشنطة كاملة." % len(items)
+
+
+def kit_unmark_all(uid):
+    """يشيل علامة الجاهز من كل عناصر الشنطة."""
+    items = kit_items(uid)
+    if not any(it["done"] for it in items):
+        return False, "مفيش عنصر متعلّم أصلاً."
+    for it in items:
+        it["done"] = False
+    kit_save(uid, items)
+    return True, "⬜ اتشالت العلامات من كل العناصر (%d)." % len(items)
+
+
 def kit_del(uid, number):
     """امسح عنصر من شنطة الامتحان برقمه."""
     items = kit_items(uid)
@@ -16704,6 +16728,16 @@ async def cmd_examkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     if sub in ("done", "تم"):
         ok, msg = kit_done(uid, args[1] if len(args) > 1 else "")
+        await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    if sub in ("all", "كل", "كله"):
+        ok, msg = kit_done_all(uid)
+        await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
+                                        reply_markup=_home_kb())
+        return
+    if sub in ("unmark", "شيل"):
+        ok, msg = kit_unmark_all(uid)
         await update.message.reply_text(msg if not ok else msg + "\n\n" + kit_text(uid),
                                         reply_markup=_home_kb())
         return
@@ -20400,6 +20434,43 @@ async def cmd_mockcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
                                         reply_markup=_home_kb())
 
 
+# ------------------------------------------------------------------ مسح ملاحظات مستوى
+def notes_level_count(uid, level):
+    return int(_scalar("SELECT COUNT(*) FROM px_notes WHERE user_id=? AND level=?",
+                       (int(uid), int(level))) or 0)
+
+
+def clear_level_notes(uid, level, confirm=""):
+    """يمسح ملاحظات مستوى — لازم تأكيد صريح."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: <code>/notedel 2 confirm</code>"
+    n = notes_level_count(uid, lv)
+    if not n:
+        return False, "مفيش ملاحظات على مستوى %d أصلاً." % lv
+    if str(confirm or "").strip().lower() not in ("confirm", "تأكيد", "اكد", "أكد"):
+        return False, ("هتمسح <b>%d</b> ملاحظة من مستوى %d.\n"
+                       "لو متأكد: <code>/notedel %d confirm</code>" % (n, lv, lv))
+    _exec("DELETE FROM px_notes WHERE user_id=? AND level=?", (uid, lv))
+    note_event(uid, "notes_clear", str(lv))
+    return True, "🗑 اتمسحت <b>%d</b> ملاحظة من مستوى %d." % (n, lv)
+
+
+async def cmd_notedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    if not args:
+        await update.message.reply_text(
+            "اكتب رقم المستوى: <code>/notedel 2 confirm</code>", reply_markup=_home_kb())
+        return
+    ok, msg = clear_level_notes(uid, args[0], args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 def help_lines() -> str:
     return (
         "\n<b>الجديد:</b>\n"
@@ -20528,6 +20599,7 @@ def help_lines() -> str:
         "/quizcsv كل إجاباتك في ملف (/quizcsv)\n"
         "/examcsv امتحاناتك الحقيقية في ملف (/examcsv)\n"
         "/mockcsv امتحاناتك التجريبية في ملف (/mockcsv)\n"
+        "/notedel امسح ملاحظات مستوى (/notedel 2 confirm)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

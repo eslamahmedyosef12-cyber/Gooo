@@ -6271,6 +6271,8 @@ HELP_GROUPS = [
         ("/doubtscsv", "أسئلتك كلها في ملف"),
         ("/sleepcsv", "سجل نومك في ملف"),
         ("/targetscsv", "أهدافك وتقدمك في ملف"),
+        ("/kitall", "علّم الشنطة كلها جاهزة"),
+        ("/planfinish", "خلّص كل ملفات خطة النهاردة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -16776,6 +16778,41 @@ def targets_csv(st=None) -> bytes:
     return buf.getvalue().encode("utf-8-sig")
 
 
+# ------------------------------------------------------------------ الشنطة كلها جاهزة
+def kit_done_all(st=None):
+    """يعلّم كل عناصر الشنطة جاهزة بأمر واحد."""
+    st = load() if st is None else st
+    items = kit_items(st)
+    left = [it for it in items if not it["done"]]
+    if not left:
+        return False, "الشنطة كلها متعلّمة جاهزة خلاص ✅"
+    for it in items:
+        it["done"] = True
+    kit_save(items, st)
+    return True, "✅ اتعلّم <b>%d</b> عنصر جاهز — الشنطة كاملة." % len(items)
+
+
+# ------------------------------------------------------------------ خلّص خطة النهاردة
+def plan_finish_day(st=None):
+    """يعلّم كل ملفات خطة النهاردة خلصت."""
+    st = load() if st is None else st
+    day = plan_on("today", st) or {}
+    rows = [r for r in (day.get("rows") or []) if not r["done"]]
+    if not rows:
+        return False, "مفيش ملفات فاضلة في خطة النهارده — كله خلص ✅"
+    done = 0
+    for r in rows:
+        try:
+            mark(r["sid"], r["title"])
+            done += 1
+        except Exception:  # noqa: BLE001
+            continue
+    st = load()
+    left = len([r for r in (plan_on("today", st) or {}).get("rows") or [] if not r["done"]])
+    return True, ("✅ خلّصت <b>%d</b> ملف من خطة النهارده.\n"
+                  "فاضل في الخطة: <b>%d</b> · XP زاد 15 لكل ملف." % (done, left))
+
+
 def handle_command(text, sections=None):
     """أوامر النص. يرجّع (نص، كيبورد، ملف) أو None لو مش أمر بتاعنا."""
     if sections is not None:
@@ -16920,6 +16957,15 @@ def handle_command(text, sections=None):
         ok, msg = kit_del(args[0] if args else "", st)
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitall", "/الشنطة_جاهزة"):
+        ok, msg = kit_done_all(st)
+        return (msg if not ok else msg + "\n\n" + kit_text(load()),
+                {"inline_keyboard": [[
+                    {"text": "\U0001F392 الشنطة", "callback_data": "home"}]]}, None)
+    if cmd in ("/planfinish", "/خلصت_خطة_النهاردة"):
+        ok, msg = plan_finish_day(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4C5 خطة النهارده", "callback_data": "p:plan"}]]}, None)
     if cmd in ("/sleepcsv", "/ملف_نومي"):
         return ("\U0001F4C4 ملف نومك جاهز", None, "sleepcsv")
     if cmd in ("/targetscsv", "/ملف_أهدافي"):
