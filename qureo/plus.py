@@ -15073,6 +15073,8 @@ def command_handlers():
         CommandHandler("mood", cmd_mood),
         CommandHandler("moodweek", cmd_moodweek),
         CommandHandler("attendstreak", cmd_attendstreak),
+        CommandHandler("lessoncheck", cmd_lessoncheck),
+        CommandHandler("classmood", cmd_classmood),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -21344,6 +21346,152 @@ def attend_streak_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- جاهز للدرس؟ + طاقة الفصل (دورة ٢٢٢)
+def lesson_check(uid, level, lesson):
+    """هل تفتح الدرس ده ولا تراجع اللي قبله الأول؟"""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+        ls = int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return {"ok": False, "why": "اكتب المستوى ورقم الدرس: <code>/lessoncheck 3 2</code>"}
+    try:
+        data = C.level(lv)
+    except Exception:  # noqa: BLE001
+        return {"ok": False, "why": "المستوى %s مش موجود." % lv}
+    lessons = data.get("lessons") or []
+    if ls < 1 or ls > len(lessons):
+        return {"ok": False, "why": "المستوى %d فيه %d درس بس." % (lv, len(lessons))}
+    seen = db.lessons_seen(uid, lv) or set()
+    before = [i for i in range(1, ls) if i not in seen]
+    ans = _one("SELECT COUNT(*) a, COALESCE(SUM(correct),0) c FROM quiz_answers "
+               "WHERE user_id=? AND level=?", (uid, lv)) or {}
+    a = int(ans.get("a") or 0)
+    acc = (int(round(100.0 * int(ans.get("c") or 0) / a)) if a else None)
+    mis = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND level=? "
+                      "AND mastered=0", (uid, lv)) or 0)
+    due = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND level=? "
+                      "AND due IS NOT NULL AND substr(due,1,10)<=?", (uid, lv,
+                                                                     today().isoformat())) or 0)
+    title = ""
+    if ls - 1 < len(lessons):
+        title = str((lessons[ls - 1] or {}).get("title") or "")
+    blockers = []
+    if before:
+        blockers.append("لسه ما فتحتش %d درس قبله (أقربهم: %d)" % (len(before), before[0]))
+    if mis >= 5:
+        blockers.append("%d خطأ مفتوح في المستوى" % mis)
+    if acc is not None and acc < 50:
+        blockers.append("دقتك في المستوى %d%%" % acc)
+    return {"ok": not blockers, "level": lv, "lesson": ls, "title": title,
+            "before": before, "acc": acc, "mis": mis, "due": due,
+            "blockers": blockers, "total": len(lessons)}
+
+
+def lesson_check_text(uid, level, lesson):
+    r = lesson_check(uid, level, lesson)
+    if r.get("why"):
+        return r["why"]
+    head = "📖 <b>الدرس %d</b> — المستوى %d" % (r["lesson"], r["level"])
+    if r["title"]:
+        head += "\n%s" % str(r["title"])[:60]
+    lines = [head, ""]
+    if r["ok"]:
+        lines.append("\u2705 <b>جاهز تبدأ</b> — الأساسيات اللي قبله متظبطة.")
+        if r["due"]:
+            lines.append("بس عندك <b>%d</b> بطاقة مستحقة في المستوى: <code>/cards</code>"
+                         % r["due"])
+        lines.append("")
+        lines.append("افتح الدروس: <code>/lessons</code> — الدرس %d جوه المستوى %d."
+                     % (r["lesson"], r["level"]))
+        return "\n".join(lines)
+    lines.append("\u26A0\uFE0F <b>راجع الأول</b>:")
+    for b in r["blockers"]:
+        lines.append("• " + b)
+    if r["before"]:
+        lines.append("")
+        lines.append("أقرب درس ناقص: الدرس %d في المستوى %d — <code>/lessons</code>"
+                     % (r["before"][0], r["level"]))
+    if r["mis"]:
+        lines.append("أخطاءك: <code>/weak</code>")
+    lines.append("")
+    lines.append("لو مصمم تبدأ برضه: <code>/lessons</code>")
+    return "\n".join(lines)
+
+
+def class_mood(days=14):
+    """متوسط طاقة الفصل، ومين طاقته واطية الأيام دي."""
+    days = max(3, min(60, int(days or 14)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    rows = _all("SELECT m.user_id uid, m.day d, m.mood mood, r.name name "
+                "FROM px_mood m LEFT JOIN registrations r ON r.user_id=m.user_id "
+                "WHERE m.day>=? ORDER BY m.day", (since,))
+    by_user = {}
+    for r in rows:
+        u = int(r["uid"])
+        e = by_user.setdefault(u, {"name": r.get("name") or "طالب", "vals": [], "days": 0})
+        e["vals"].append(int(r["mood"] or 0))
+        e["days"] += 1
+    if not by_user:
+        return {"students": 0, "avg": None, "low": [], "rows": []}
+    allv = [v for e in by_user.values() for v in e["vals"]]
+    avg = round(sum(allv) / float(len(allv)), 1)
+    low = sorted([{"name": e["name"], "avg": round(sum(e["vals"]) / float(len(e["vals"])), 1)}
+                  for e in by_user.values() if sum(e["vals"]) / float(len(e["vals"])) <= 2.5],
+                 key=lambda x: x["avg"])
+    return {"students": len(by_user), "avg": avg, "low": low, "days": days,
+            "logged": len(allv)}
+
+
+def class_mood_text(days=14):
+    d = class_mood(days)
+    lines = ["\U0001F642 <b>طاقة الفصل</b>", ""]
+    if not d["students"]:
+        lines.append("مفيش طلاب سجلوا طاقتهم في الفترة دي.")
+        lines.append("الطلاب يسجلوها بـ <code>/mood 4</code>.")
+        return "\n".join(lines)
+    lines.append("آخر <b>%d</b> يوم: <b>%d</b> طالب سجلوا طاقتهم (<b>%d</b> تسجيل)."
+                 % (d["days"], d["students"], d["logged"]))
+    lines.append("متوسط طاقة الفصل: <b>%s</b> من ٥." % _num(d["avg"]))
+    lines.append("")
+    if d["low"]:
+        lines.append("\u26A0\uFE0F طاقة واطية (٢.٥ أو أقل):")
+        for r in d["low"][:8]:
+            lines.append("• %s — %s" % (str(r["name"])[:25], _num(r["avg"])))
+        lines.append("")
+        lines.append("اسألهم لو في حاجة مأثرة قبل الحصة الجاية.")
+    else:
+        lines.append("\u2705 مفيش حد طاقته واطية بشكل ملحوظ.")
+    return "\n".join(lines)
+
+
+async def cmd_lessoncheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = context.args or []
+    if len(args) < 2:
+        await update.message.reply_text("اكتب المستوى ورقم الدرس: <code>/lessoncheck 3 2</code>",
+                                        reply_markup=_home_kb())
+        return
+    await update.message.reply_text(
+        lesson_check_text(update.effective_user.id, args[0], args[1]),
+        reply_markup=_home_kb())
+
+
+async def cmd_classmood(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    days = 14
+    if context.args:
+        try:
+            days = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            days = 14
+    await update.message.reply_text(class_mood_text(days), reply_markup=owner_kb())
+
+
 async def cmd_mood(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -21574,6 +21722,8 @@ def help_lines() -> str:
         "/focuslen طول جلسة التركيز اللي بتخلّصها فعلًا\n"
         "/mood سجل طاقتك (مثال: /mood 4) — و /moodweek اتجاهك\n"
         "/attendstreak سلسلة حضورك في حصص الفصل\n"
+        "/lessoncheck جاهز للدرس؟ (مثال: /lessoncheck 3 2)\n"
+        "/classmood (للمشرف) طاقة الفصل ومين محتاج دعم\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

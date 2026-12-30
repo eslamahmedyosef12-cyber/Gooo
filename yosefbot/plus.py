@@ -6294,6 +6294,8 @@ HELP_GROUPS = [
         ("/subjbalance", "موازنة وقتك مع اللي فاضل في كل مادة"),
         ("/planfit", "خطة النهارده مناسبة لوقتك؟"),
         ("/subjgoal", "هدف وقت أسبوعي لكل مادة (مثال: /subjgoal fiqh 120)"),
+        ("/topicorder", "ترتيب مراجعة مواضيعك من الأضعف"),
+        ("/subjdrop", "وقت كل مادة الأسبوع ده مقابل اللي فات"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17173,6 +17175,113 @@ def feels_csv(st=None) -> bytes:
 # ------------------------------------------------- تغييرات الخطة + طاقتك ودرجاتك (دورة ٢١٩)
 # ------------------------------------------------- وقت كل مادة + موازنة الوقت (دورة ٢٢٠)
 # ------------------------------------------------- خطة النهارده واقعية؟ + هدف وقت لكل مادة (دورة ٢٢١)
+# ------------------------------------------------- ترتيب مراجعة المواضيع + تغيّر وقت المواد (دورة ٢٢٢)
+def topic_order_rows(sid, st=None):
+    """مواضيع المادة مرتّبة من الأقل ثقة — دي أول حاجة تراجعها."""
+    st = load() if st is None else st
+    sec = section(sid) or {}
+    topics = (st.get("topics") or {}).get(sid) or {}
+    rows = []
+    for name, rec in topics.items():
+        rec = rec if isinstance(rec, dict) else {}
+        try:
+            c = int(rec.get("c") or 0)
+        except (TypeError, ValueError):
+            c = 0
+        rows.append({"topic": str(name), "c": c, "d": str(rec.get("d") or "")[:10]})
+    rows.sort(key=lambda r: (r["c"] or 0, r["d"]))
+    return {"sid": sid, "name": sec.get("n") or sid, "rows": rows}
+
+
+def topic_order_text(st=None, sid=""):
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not sid:
+        have = [k for k, v in (st.get("topics") or {}).items() if v]
+        if not have:
+            return ("\U0001F5C2 <b>ترتيب مراجعة مواضيعك</b>\n\n"
+                    "لسه مفيش مواضيع مسجلة.\n"
+                    "سجّل ثقتك في موضوع: <code>/topic fiqh الوضوء 2</code>")
+        sid = have[0]
+    d = topic_order_rows(sid, st)
+    lines = ["\U0001F5C2 <b>ترتيب مراجعة: %s</b>" % _clip(d["name"], 30), ""]
+    if not d["rows"]:
+        lines.append("مفيش مواضيع مسجلة في المادة دي.")
+        lines.append("ضيف: <code>/topic %s الوضوء 2</code>" % d["sid"])
+        return "\n".join(lines)
+    stars = {1: "\u2B50", 2: "\u2B50\u2B50", 3: "\u2B50\u2B50\u2B50",
+             4: "\u2B50\u2B50\u2B50\u2B50", 5: "\u2B50\u2B50\u2B50\u2B50\u2B50"}
+    for i, r in enumerate(d["rows"], 1):
+        mark = "\u26A0\uFE0F" if r["c"] and r["c"] <= 2 else "\u2705"
+        lines.append("%d. %s %s — %s" % (i, mark, _clip(r["topic"], 30),
+                                         stars.get(r["c"], "بدون تقييم")))
+    weak = [r for r in d["rows"] if r["c"] and r["c"] <= 2]
+    lines.append("")
+    if weak:
+        lines.append("ابدأ بـ <b>%s</b> — أضعف موضوع عندك." % _clip(weak[0]["topic"], 30))
+        lines.append("حدّث ثقتك بعده: <code>/topic %s %s 4</code>" % (d["sid"], weak[0]["topic"]))
+    else:
+        lines.append("\u2705 مفيش موضوع ضعيف مسجل في المادة دي.")
+    return "\n".join(lines)
+
+
+def subj_drop_rows(st=None):
+    """وقت كل مادة الأسبوع ده مقابل الأسبوع اللي فات."""
+    st = load() if st is None else st
+    t = now_local().date()
+    this_mon = t - dt.timedelta(days=t.weekday())
+    prev_mon = this_mon - dt.timedelta(days=7)
+    this_week = {this_mon + dt.timedelta(days=i) for i in range(7)}
+    prev_week = {prev_mon + dt.timedelta(days=i) for i in range(7)}
+    now_m, prev_m = {}, {}
+    for k, v in (st.get("subj_day") or {}).items():
+        sid, _sep, ds = str(k).partition("::")
+        try:
+            when = dt.date.fromisoformat(str(ds)[:10])
+        except ValueError:
+            continue
+        mins = int(v or 0)
+        if when in this_week:
+            now_m[sid] = int(now_m.get(sid) or 0) + mins
+        elif when in prev_week:
+            prev_m[sid] = int(prev_m.get(sid) or 0) + mins
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        a = int(now_m.get(sid) or 0)
+        b = int(prev_m.get(sid) or 0)
+        if not a and not b:
+            continue
+        out.append({"sid": sid, "name": sec.get("n") or sid, "now": a, "prev": b,
+                    "diff": a - b})
+    out.sort(key=lambda r: r["diff"])
+    return out
+
+
+def subj_drop_text(st=None):
+    st = load() if st is None else st
+    rows = subj_drop_rows(st)
+    lines = ["\U0001F4C9 <b>وقت المواد: الأسبوع ده مقابل اللي فات</b>", ""]
+    if not rows:
+        lines.append("لسه مفيش دقايق مسجلة في الأسبوعين.")
+        lines.append("سجّل وقتك: <code>/subjtime fiqh 30</code>")
+        return "\n".join(lines)
+    for r in rows:
+        arrow = "\u2B07\uFE0F" if r["diff"] < 0 else ("\u2B06\uFE0F" if r["diff"] > 0 else "=")
+        lines.append("%s %s: <b>%d</b> دقيقة (كانت %d) %+d"
+                     % (arrow, _clip(r["name"], 22), r["now"], r["prev"], r["diff"]))
+    drops = [r for r in rows if r["diff"] <= -15]
+    lines.append("")
+    if drops:
+        lines.append("\u26A0\uFE0F وقتك قل في <b>%s</b> بـ %d دقيقة — راجعها."
+                     % (_clip(drops[0]["name"], 25), abs(drops[0]["diff"])))
+    else:
+        lines.append("\u2705 مفيش مادة وقتها قل بشكل ملحوظ.")
+    return "\n".join(lines)
+
+
 def plan_fit(st=None):
     """خطة النهارده مقابل الوقت اللي بتاخده فعلًا في الملف."""
     st = load() if st is None else st
@@ -17825,6 +17934,14 @@ def handle_command(text, sections=None):
                 {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicorder", "/ترتيب_مواضيعي"):
+        return (topic_order_text(st, args[0] if args else ""), {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjdrop", "/وقتي_قل"):
+        return (subj_drop_text(st), {"inline_keyboard": [[
+            {"text": "\u23F1 وقت كل مادة", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/planfit", "/خطتي_واقعية"):
         return (plan_fit_text(st), {"inline_keyboard": [[
