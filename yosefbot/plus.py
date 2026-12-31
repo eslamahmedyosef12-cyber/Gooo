@@ -6334,6 +6334,8 @@ HELP_GROUPS = [
         ("/hardclear", "شيل علامة «صعب» عن ملف"),
         ("/topicmerge", "ادمج موضوعين في واحد"),
         ("/sleepdel", "امسح تسجيل نوم غلط"),
+        ("/subjgoalrm", "امسح هدف وقت مادة"),
+        ("/planpinall", "ثبّت كل ملفات النهارده في الخطة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17459,6 +17461,68 @@ def feel_vs_result_text(st=None):
 # ------------------------------------------------- امسح موضوع/طاقة مسجلة غلط (دورة ٢٣٥)
 # ------------------------------------------------- غيّر اسم موضوع + شيل تعليم الصعب (دورة ٢٣٦)
 # ------------------------------------------------- دمج مواضيع + امسح تسجيل نوم (دورة ٢٣٧)
+# ------------------------------------------------- امسح هدف وقت مادة + ثبّت خطة النهارده (دورة ٢٣٨)
+def subj_goal_clear(sid, st=None):
+    """يمسح هدف الوقت الأسبوعي لمادة."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    goals = st.get("subj_goal") or {}
+    if sid not in goals:
+        near = [x for x in goals if x.startswith(sid) or sid in x]
+        if len(near) == 1:
+            sid = near[0]
+        else:
+            return False, "مفيش هدف وقت مسجل لـ %s." % ((section(sid) or {}).get("n") or sid)
+    goals.pop(sid, None)
+    save(st)
+    return True, "\U0001F5D1 مسحت هدف الوقت بتاع <b>%s</b>." % (
+        (section(sid) or {}).get("n") or sid)
+
+
+def plan_pin_today(st=None):
+    """يثبّت كل ملفات النهارده في الخطة."""
+    st = load() if st is None else st
+    ds = now_local().date().isoformat()
+    today_keys = [k for k, day in (st.get("plan_assigned") or {}).items()
+                  if str(day or "")[:10] == ds]
+    if not today_keys:
+        return 0
+    pins = st.setdefault("plan_pin", {})
+    added = 0
+    for k in today_keys:
+        if k not in pins:
+            pins[k] = 1
+            added += 1
+    if added:
+        save(st)
+    return added
+
+
+def plan_pin_today_text(st=None):
+    st = load() if st is None else st
+    ds = now_local().date().isoformat()
+    today_keys = [k for k, day in (st.get("plan_assigned") or {}).items()
+                  if str(day or "")[:10] == ds]
+    lines = ["\U0001F4CC <b>تثبيت خطة النهارده</b>", ""]
+    if not today_keys:
+        lines.append("مفيش ملفات مخططة النهارده — <code>/planauto</code> يوزّع.")
+        return "\n".join(lines)
+    pinned = st.get("plan_pin") or {}
+    lines.append("النهارده عليك <b>%d</b> ملف:" % len(today_keys))
+    for k in today_keys[:8]:
+        mark = "\U0001F4CC" if k in pinned else "\u25AB"
+        lines.append("%s %s" % (mark, _clip(k.split("::")[-1], 30)))
+    free = [k for k in today_keys if k not in pinned]
+    lines.append("")
+    if free:
+        lines.append("ثبّتهم كلهم: <code>/planpinall</code> — <code>/planauto</code> مش هيحرّكهم.")
+    else:
+        lines.append("\u2705 كلهم مثبتين.")
+    return "\n".join(lines)
+
+
 def topic_merge(sid, first, second, st=None):
     """يدمج موضوعين في واحد بثقة الأعلى."""
     st = load() if st is None else st
@@ -19394,6 +19458,20 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjgoalrm", "/امسح_هدف_مادة"):
+        if not args:
+            return ("اكتب: <code>/subjgoalrm fiqh</code>", None, None)
+        ok, msg = subj_goal_clear(args[0], st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهداف وقتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/planpinall", "/ثبّت_النهارده"):
+        n = plan_pin_today(st)
+        if n:
+            msg = "\U0001F4CC ثبّت <b>%d</b> ملف من خطة النهارده." % n
+        else:
+            msg = plan_pin_today_text(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"}]]}, None)
     if cmd in ("/topicmerge", "/ادمج_مواضيع"):
         if len(args) < 3:
             return ("اكتب: <code>/topicmerge fiqh الوضوء الطهارة</code>", None, None)

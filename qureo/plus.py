@@ -15114,6 +15114,8 @@ def command_handlers():
         CommandHandler("votedel", cmd_votedel),
         CommandHandler("levelset", cmd_levelset),
         CommandHandler("lessonmark", cmd_lessonmark),
+        CommandHandler("levelreset", cmd_levelreset),
+        CommandHandler("lessonunmark", cmd_lessonunmark),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22983,6 +22985,71 @@ def lesson_mark(uid, level, lesson):
                   % (ls, lv, len(seen) + 1, total))
 
 
+# ------------------------------------------------- إرجاع إعدادات المستوى + شيل تعليم درس (دورة ٢٣٨)
+def level_reset(uid, level):
+    """يرجّع إعدادات المستوى للافتراضي."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: <code>/levelreset 3</code>"
+    try:
+        C.level(lv)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % lv
+    n = int(_scalar("SELECT COUNT(*) FROM px_prefs WHERE user_id=? AND scope=?",
+                    (uid, "lv:%d" % lv)) or 0)
+    if not n:
+        return False, "إعدادات المستوى %d هي الافتراضية أصلاً." % lv
+    _exec("DELETE FROM px_prefs WHERE user_id=? AND scope=?", (uid, "lv:%d" % lv))
+    _HOME_CACHE.pop(uid, None)
+    return True, "\u21A9\uFE0F رجّعت إعدادات المستوى %d للافتراضي (مسحت %d إعداد)." % (lv, n)
+
+
+def lesson_unmark(uid, level, lesson):
+    """يشيل تعليم درس كمقروء (لو اتعلم بالغلط)."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+        ls = int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى ورقم الدرس: <code>/lessonunmark 3 2</code>"
+    try:
+        C.level(lv)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % lv
+    seen = db.lessons_seen(uid, lv) or set()
+    if ls not in seen:
+        return False, "الدرس ده مش متعلّم عليه أصلاً."
+    _exec("DELETE FROM lesson_progress WHERE user_id=? AND level=? AND lesson=?",
+          (uid, lv, ls))
+    total = len(C.level(lv).get("lessons") or [])
+    return True, ("\U0001F5D1 شلت تعليم الدرس %d في المستوى %d — تقدمك بقى %d من %d."
+                  % (ls, lv, max(0, len(seen) - 1), total))
+
+
+async def cmd_levelreset(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    if not context.args:
+        await update.message.reply_text("اكتب: <code>/levelreset 3</code>", reply_markup=_home_kb())
+        return
+    ok, msg = level_reset(update.effective_user.id, context.args[0])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_lessonunmark(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = [str(a).strip() for a in (context.args or [])]
+    if len(args) < 2:
+        await update.message.reply_text("اكتب: <code>/lessonunmark 3 2</code>",
+                                        reply_markup=_home_kb())
+        return
+    ok, msg = lesson_unmark(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_levelset(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -23652,6 +23719,8 @@ def help_lines() -> str:
         "/votedel (للمشرف) امسح تصويت من الأرشيف\n"
         "/levelset تخصيص مستوى بالأوامر (مثال: /levelset 3 goal 2)\n"
         "/lessonmark علّم درس كمقروء (مثال: /lessonmark 3 2)\n"
+        "/levelreset رجّع إعدادات مستوى للافتراضي\n"
+        "/lessonunmark شيل تعليم درس (مثال: /lessonunmark 3 2)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
