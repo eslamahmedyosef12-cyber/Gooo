@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("classplan", cmd_classplan),
+        CommandHandler("studentgoal", cmd_studentgoal),
         CommandHandler("attendfix", cmd_attendfix),
         CommandHandler("attendadd", cmd_attendadd),
         CommandHandler("cardsnooze", cmd_cardsnooze),
@@ -23574,6 +23576,8 @@ def help_lines() -> str:
         "/cardsnooze أجّل بطاقة مراجعة كام يوم\n"
         "/attendfix (للمشرف) شيل حضور اتسجل غلط\n"
         "/attendadd (للمشرف) سجّل حضور طالب يدويًا\n"
+        "/classplan (للمشرف) خطة الحصص الجاية\n"
+        "/studentgoal هدفك في المستويات وتاريخه\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -31955,3 +31959,199 @@ async def cmd_attendadd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     ok, msg = attend_add(args[0] if args else "", args[1] if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+# ------------------------------- خطة حصص الفصل وهدف الطالب (دورة ٢٤٦)
+CLASSPLAN_KEY = "classplan"
+
+
+def classplan_rows():
+    """خطة الحصص المسجلة (مرتبة بالتاريخ)."""
+    raw = meta_get(CLASSPLAN_KEY, "")
+    try:
+        rows = json.loads(raw) if raw else []
+    except (TypeError, ValueError):
+        rows = []
+    out = [r for r in rows if isinstance(r, dict) and str(r.get("t") or "").strip()]
+    out.sort(key=lambda r: str(r.get("d") or ""))
+    return out
+
+
+def classplan_save(rows):
+    meta_set(CLASSPLAN_KEY, json.dumps([r for r in rows if isinstance(r, dict)][-60:],
+                                       ensure_ascii=False))
+
+
+def classplan_day(raw):
+    """يحوّل نص اليوم لتاريخ (يقبل today / بكرة / تاريخ)."""
+    w = str(raw or "").strip().lower()
+    base = today()
+    if w in ("today", "النهارده", "نهارده"):
+        return base
+    if w in ("tomorrow", "بكرة", "بكره"):
+        return base + dt.timedelta(days=1)
+    try:
+        return dt.date.fromisoformat(w[:10])
+    except (TypeError, ValueError):
+        return None
+
+
+def classplan_add(day, text):
+    """يضيف حصة/هدف للحصة الجاية: /classplan 2027-01-05 مراجعة الوحدة ٢."""
+    d = classplan_day(day)
+    if d is None:
+        return False, "اكتب التاريخ: <code>/classplan 2027-01-05 مراجعة الوحدة 2</code>"
+    body = " ".join(str(text or "").split())[:160]
+    if len(body) < 3:
+        return False, "اكتب اللي هتعمله في الحصة: <code>/classplan 2027-01-05 مراجعة الوحدة 2</code>"
+    rows = classplan_rows()
+    rows.append({"d": d.isoformat(), "t": body})
+    classplan_save(rows)
+    days = (d - today()).days
+    when = ("النهارده" if days == 0 else ("بكرة" if days == 1 else "فاضل %d يوم" % days))
+    return True, "🗒 اتسجلت حصة <b>%s</b> (%s): %s" % (d.isoformat(), when, esc(body))
+
+
+def classplan_del(idx):
+    """يمسح حصة من الخطة برقمها."""
+    rows = classplan_rows()
+    try:
+        n = int(str(idx or "").strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الحصة من <code>/classplan</code>: <code>/classplan del 1</code>"
+    upcoming = [r for r in rows if str(r.get("d") or "") >= today().isoformat()]
+    if not (1 <= n <= len(upcoming)):
+        return False, "مفيش حصة رقم %d في الخطة الجاية." % n
+    target = upcoming[n - 1]
+    rest = [r for r in rows if r is not target]
+    classplan_save(rest)
+    return True, "🗑 اتشالت حصة %s من الخطة." % str(target.get("d") or "")
+
+
+def classplan_text():
+    rows = classplan_rows()
+    t = today()
+    upcoming = [r for r in rows if str(r.get("d") or "") >= t.isoformat()]
+    past = len(rows) - len(upcoming)
+    lines = ["🗒 <b>خطة حصص الفصل</b>", ""]
+    if not upcoming:
+        lines.append("مفيش حصص متخططة جاية.")
+        lines.append("")
+        lines.append("ضيف: <code>/classplan 2027-01-05 مراجعة الوحدة 2</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(upcoming, 1):
+        d = str(r.get("d") or "")
+        days = 0
+        try:
+            days = (dt.date.fromisoformat(d[:10]) - t).days
+        except (TypeError, ValueError):
+            days = 0
+        when = ("النهارده" if days == 0 else
+                ("بكرة" if days == 1 else "فاضل %d يوم" % days))
+        lines.append("<b>%d.</b> %s (%s) — %s" % (i, d, when, esc(str(r.get("t") or ""))))
+    lines.append("")
+    lines.append("امسح واحدة: <code>/classplan del 1</code>")
+    if past:
+        lines.append("حصص فاتت: %d" % past)
+    return "\n".join(lines)
+
+
+async def cmd_classplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if args and str(args[0]).strip().lower() in ("del", "امسح"):
+        ok, msg = classplan_del(args[1] if len(args) > 1 else "")
+    elif args:
+        ok, msg = classplan_add(args[0], " ".join(args[1:]))
+    else:
+        msg = classplan_text()
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+def student_goal_get(uid):
+    """هدف الطالب: (المستوى الهدف، التاريخ) أو (None, None)."""
+    uid = int(uid)
+    raw_lv = str(meta_get("goallevel:%d" % uid, "") or "").strip()
+    raw_d = str(meta_get("goaldeadline:%d" % uid, "") or "").strip()[:10]
+    try:
+        lv = int(raw_lv)
+    except (TypeError, ValueError):
+        lv = None
+    try:
+        d = dt.date.fromisoformat(raw_d) if raw_d else None
+    except (TypeError, ValueError):
+        d = None
+    return lv, d
+
+
+def student_goal_set(uid, level, deadline):
+    """يحدد هدف الطالب في مستوى وتاريخ."""
+    uid = int(uid)
+    try:
+        lv = int(str(level or "").strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى والتاريخ: <code>/studentgoal 6 2027-03-01</code>"
+    if lv < 1 or lv > int(C.levels_count()):
+        return False, "المستوى من ١ لـ %d." % int(C.levels_count())
+    d = classplan_day(deadline)
+    if d is None:
+        return False, "اكتب تاريخ الهدف: <code>/studentgoal %d 2027-03-01</code>" % lv
+    if d < today():
+        return False, "التاريخ ده فات — حدد تاريخ جاي."
+    cur = reached_level(uid)
+    if lv <= cur:
+        return False, ("انت أصلًا في مستوى %d — خلي هدفك أعلى من كده." % cur)
+    meta_set("goallevel:%d" % uid, str(lv))
+    meta_set("goaldeadline:%d" % uid, d.isoformat())
+    days = (d - today()).days
+    return True, ("🎯 هدفك: توصل <b>مستوى %d</b> قبل <b>%s</b> (%d يوم · %d مستوى)."
+                  % (lv, d.isoformat(), days, lv - cur))
+
+
+def student_goal_text(uid):
+    uid = int(uid)
+    cur = reached_level(uid)
+    lv, d = student_goal_get(uid)
+    lines = ["🎯 <b>هدفك في المستويات</b>", ""]
+    lines.append("انت دلوقتي في <b>مستوى %d</b>." % cur)
+    if not lv or not d:
+        lines.append("")
+        lines.append("حدد هدفك: <code>/studentgoal 6 2027-03-01</code>")
+        return "\n".join(lines)
+    left = lv - cur
+    days = (d - today()).days
+    lines.append("هدفك: <b>مستوى %d</b> قبل <b>%s</b>." % (lv, d.isoformat()))
+    lines.append("")
+    if left <= 0:
+        lines.append("🎉 وصلت هدفك — حدد هدف جديد: <code>/studentgoal %d 2027-06-01</code>"
+                     % (cur + 3))
+        return "\n".join(lines)
+    if days < 0:
+        lines.append("⌛ الموعد فات من %d يوم وفاضل <b>%d</b> مستوى." % (abs(days), left))
+        lines.append("حدد موعد جديد: <code>/studentgoal %d 2027-06-01</code>" % lv)
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> مستوى في <b>%d</b> يوم." % (left, days))
+    weeks = max(1.0, days / 7.0)
+    per_week = left / weeks
+    lines.append("يعني لازم تخلّص <b>%s</b> مستوى في الأسبوع." % (
+        ("%.1f" % per_week).rstrip("0").rstrip(".") if per_week < 10 else str(int(round(per_week)))))
+    if per_week > 2:
+        lines.append("⚠️ ده سريع — جرّب تبعد الموعد شوية أو تركّز على الإجابات الصح كل يوم.")
+    lines.append("")
+    lines.append("خطوتك الجاية: <code>/next</code> · سرعتك: <code>/pace</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studentgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = student_goal_set(update.effective_user.id, args[0],
+                                   args[1] if len(args) > 1 else "")
+    else:
+        msg = student_goal_text(update.effective_user.id)
+    await update.message.reply_text(msg, reply_markup=_home_kb())

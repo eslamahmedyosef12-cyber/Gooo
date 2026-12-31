@@ -6378,6 +6378,8 @@ HELP_GROUPS = [
         ("/missdel", "امسح غلطة من سجلك"),
         ("/confhistory", "تاريخ ثقتك في مادة"),
         ("/examrevsheet", "ورقة مراجعة مادة قبل امتحانها"),
+        ("/weekroll", "رحّل اللي فاضل للأسبوع الجاي"),
+        ("/targetsheet", "ورقة أهدافك وفرقها عن متوسطك"),
         ("/tnoteimport", "سجّل كلام المدرس دفعة واحدة"),
         ("/hardimport", "علّم كذا ملف صعب مرة واحدة"),
         ("/tnoteedit", "عدّل نص ملاحظة مدرس"),
@@ -19715,6 +19717,15 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F5E3 كلام المدرس", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekroll", "/ترحيل_الأسبوع"):
+        ok, msg = week_roll(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetsheet", "/ورقة_أهدافي"):
+        return (target_sheet_txt(st), {"inline_keyboard": [[
+            {"text": "\U0001F3AF أهدافي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27574,3 +27585,72 @@ def tnote_import(sid, text, st=None):
                  if isinstance(r, dict) and str(r.get("sid") or "") == sid])
     return True, "🗣 اتسجل <b>%d</b> ملاحظة في %s (بقى عندك %d)." % (
         added, _esc(sec.get("n") or sid), total)
+
+
+# ---------------------- ترحيل الأسبوع وورقة الأهداف (دورة ٢٤٦)
+def week_roll(st=None):
+    """ينقل اللي فاضل في الأسبوع ده لنفس اليوم من الأسبوع الجاي."""
+    st = load() if st is None else st
+    t = now_local().date()
+    start = t - dt.timedelta(days=(t.weekday() - 5) % 7)
+    assigned = st.get("plan_assigned") or {}
+    items = st.get("items") or {}
+    moved = 0
+    skipped = 0
+    for k, day_s in list(assigned.items()):
+        try:
+            d = dt.date.fromisoformat(str(day_s or "")[:10])
+        except (TypeError, ValueError):
+            continue
+        if d < start or d > t:
+            continue
+        if isinstance(items.get(k), dict) and items[k].get("done"):
+            skipped += 1
+            continue
+        assigned[k] = (d + dt.timedelta(days=7)).isoformat()
+        moved += 1
+    if not moved:
+        return False, "مفيش ملفات فاضلة في الأسبوع ده تترّحل."
+    st["plan_assigned"] = assigned
+    save(st)
+    out = "📦 <b>ترحيل الأسبوع</b>"
+    out += "\n\nاتنقل <b>%d</b> ملف للأسبوع الجاي (نفس أيام الأسبوع)." % moved
+    if skipped:
+        out += "\nاتساب <b>%d</b> ملف خلصان في مكانه." % skipped
+    out += "\n\nشوف الأسبوع الجاي: <code>/weekplan</code>"
+    return True, out
+
+
+def target_sheet_txt(st=None):
+    """ورقة أهدافك للطباعة: كل مادة بهدفها ومتوسط درجاتك والفرق."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    lines = ["ورقة أهدافي", "=" * 22, "التاريخ: %s" % today(), ""]
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        tgt = targets.get(sid)
+        if not sid or not tgt:
+            continue
+        try:
+            tval = float(tgt)
+        except (TypeError, ValueError):
+            continue
+        rows.append((str(sec.get("n") or sid), tval,
+                     _pct_avg((st.get("grades") or {}).get(sid))))
+    if not rows:
+        lines.append("مفيش أهداف مسجلة — حدد هدف مادة: /target fiqh 90")
+        return "\n".join(lines).strip() + "\n"
+    rows.sort(key=lambda r: (-(r[1] - (r[2] if r[2] is not None else 0)), r[0]))
+    for name, tgt, avg in rows:
+        if avg is None:
+            lines.append("%s: الهدف %g%% (مفيش درجات مسجلة)" % (name, tgt))
+            continue
+        gap = tgt - avg
+        mark = "✅" if gap <= 0 else ("⚠️" if gap > 10 else "🟡")
+        lines.append("%s: الهدف %g%% · متوسطك %.1f%% · %s %s"
+                     % (name, tgt, avg,
+                        ("وصلت الهدف" if gap <= 0 else "فاضل %.1f" % gap), mark))
+    lines.append("")
+    lines.append("ابدأ بالمادة اللي فرقها أكبر.")
+    return "\n".join(lines).strip() + "\n"
