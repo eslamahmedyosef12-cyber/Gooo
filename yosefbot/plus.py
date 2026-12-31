@@ -6375,6 +6375,9 @@ HELP_GROUPS = [
         ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
+        ("/missdel", "امسح غلطة من سجلك"),
+        ("/distractdel", "امسح تسجيل مشتت"),
+        ("/doubtedit", "عدّل نص سؤال للمدرس"),
         ("/classimport", "استورد جدول الحصص كله مرة واحدة"),
         ("/doubtsimport", "سجّل كذا سؤال للمدرس مرة واحدة"),
         ("/weekgrid", "جدول الأسبوع كامل بحصصه"),
@@ -19644,6 +19647,22 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\u2753 أسئلتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missdel", "/امسح_غلطة"):
+        ok, msg = miss_del(args[0] if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4DD أخطائي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/distractdel", "/امسح_مشتت"):
+        ok, msg = distraction_del(args[0] if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4F5 مشتتاتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtedit", "/عدّل_سؤال"):
+        ok, msg = doubt_edit(args[0] if args else "",
+                             " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u2753 أسئلتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27055,3 +27074,92 @@ def doubts_import(sid, text, st=None):
                 if isinstance(r, dict) and not r.get("done")])
     return True, "❓ اتسجل <b>%d</b> سؤال في %s (عندك %d سؤال مفتوح)." % (
         added, sec.get("n") or sid, left)
+
+
+# ------------------------- تصحيح السجلات: غلطة / مشتت / سؤال (دورة ٢٤١)
+def miss_del(idx, st=None):
+    """يمسح غلطة من سجل الأخطاء (١ = الأحدث). من غير رقم يعرض القائمة."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("misses") or []) if isinstance(r, dict)]
+    raw = str(idx or "").strip()
+    if not rows:
+        return False, "مفيش غلطات مسجلة تمسحها."
+    if not raw:
+        lines = ["🗑 <b>امسح غلطة من سجلك</b>", "", "الأحدث الأول:"]
+        for i, r in enumerate(list(reversed(rows[-12:])), 1):
+            sec = section(str(r.get("sid") or "")) or {}
+            f = str(r.get("f") or "").strip()
+            lines.append("%d) %s — %s%s <i>(%s)</i>"
+                         % (i, _esc(sec.get("n") or str(r.get("sid") or "")),
+                            _esc(str(r.get("why") or "")),
+                            (" · " + _esc(_clip(f, 24))) if f else "",
+                            str(r.get("d") or "")[5:]))
+        lines.append("")
+        lines.append("امسح: <code>/missdel 1</code>")
+        return True, "\n".join(lines)
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الغلطة: <code>/missdel 1</code>"
+    if not (1 <= n <= len(rows)):
+        return False, "مفيش غلطة رقم %d — شوف <code>/missdel</code>." % n
+    target = rows[-n]
+    st["misses"] = [r for r in (st.get("misses") or []) if r is not target]
+    save(st)
+    sec = section(str(target.get("sid") or "")) or {}
+    return True, "🗑 اتمسحت غلطة «%s» في %s." % (
+        _esc(str(target.get("why") or "")), _esc(sec.get("n") or target.get("sid")))
+
+
+def distraction_del(idx, st=None):
+    """يمسح تسجيل مشتت (١ = الأحدث). من غير رقم يعرض القائمة."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("distractions") or []) if isinstance(r, dict)]
+    raw = str(idx or "").strip()
+    if not rows:
+        return False, "مفيش مشتتات مسجلة تمسحها."
+    if not raw:
+        lines = ["🗑 <b>امسح تسجيل مشتت</b>", "", "الأحدث الأول:"]
+        for i, r in enumerate(list(reversed(rows[-12:])), 1):
+            mins = int(r.get("m") or 0)
+            lines.append("%d) %s%s <i>(%s)</i>"
+                         % (i, _esc(_clip(str(r.get("w") or ""), 30)),
+                            (" · %d دقيقة" % mins) if mins else "",
+                            str(r.get("d") or "")[5:]))
+        lines.append("")
+        lines.append("امسح: <code>/distractdel 1</code>")
+        return True, "\n".join(lines)
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المشتت: <code>/distractdel 1</code>"
+    if not (1 <= n <= len(rows)):
+        return False, "مفيش مشتت رقم %d — شوف <code>/distractdel</code>." % n
+    target = rows[-n]
+    st["distractions"] = [r for r in (st.get("distractions") or []) if r is not target]
+    save(st)
+    return True, "🗑 اتمسح مشتت «%s» (%d دقيقة)." % (
+        _esc(_clip(str(target.get("w") or ""), 30)), int(target.get("m") or 0))
+
+
+def doubt_edit(idx, text, st=None):
+    """يعدّل نص سؤال مفتوح (نفس ترقيم /doubts)."""
+    st = load() if st is None else st
+    open_rows = [r for r in doubt_rows(st) if not r.get("done")]
+    raw = str(idx or "").strip()
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return False, ("اكتب رقم السؤال زي ما هو في <code>/doubts</code>: "
+                       "<code>/doubtedit 1 نص جديد</code>")
+    if not (1 <= n <= len(open_rows)):
+        return False, "مفيش سؤال رقم %d مفتوح — شوف <code>/doubts</code>." % n
+    body = " ".join(str(text or "").split())[:200]
+    if len(body) < 3:
+        return False, "اكتب نص السؤال الجديد: <code>/doubtedit 1 إزاي أحسب نصيب الأم؟</code>"
+    target = open_rows[n - 1]
+    old = str(target.get("q") or "")
+    target["q"] = body
+    save(st)
+    return True, "✏️ اتعدّل السؤال %d:\nمن: %s\nلـ: <b>%s</b>" % (
+        n, _esc(_clip(old, 50)), _esc(_clip(body, 80)))

@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("assigndue", cmd_assigndue),
+        CommandHandler("assigndel", cmd_assigndel),
         CommandHandler("homeworkfile", cmd_homeworkfile),
         CommandHandler("classhomework", cmd_classhomework),
         CommandHandler("quizreview", cmd_quizreview),
@@ -23558,6 +23560,8 @@ def help_lines() -> str:
         "/examplan خطة مراجعة يوم بيوم لحد الامتحان (و done تعلّم النهارده)\n"
         "/homework الواجبات المطلوبة منك وتقدمك فيها\n"
         "/homeworkfile ورقة واجباتك للطباعة\n"
+        "/assigndue (للمشرف) غيّر موعد تسليم واجب\n"
+        "/assigndel (للمشرف) امسح واجب (بتأكيد)\n"
         "/classhomework (للمشرف) مين ورا في كل واجب\n"
         "/quizreview راجع آخر كويز: غلطاتك بالسؤال والشرح\n"
         "/classlevels (للمشرف) توزيع الفصل على المستويات\n"
@@ -31580,3 +31584,80 @@ async def cmd_classhomework(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(class_homework_text(), reply_markup=owner_kb())
+
+
+# ------------------------------- تعديل واجب: الموعد والمسح (دورة ٢٤١)
+def assign_at(idx):
+    """يرجّع الواجب برقمه (١ = الأحدث، زي /classhomework)."""
+    rows = list_assignments(active_only=False)
+    raw = str(idx or "").strip()
+    if not raw:
+        return None, "اكتب رقم الواجب: <code>/assigndue 1 2027-01-05</code>"
+    try:
+        n = int(raw)
+    except (TypeError, ValueError):
+        return None, "رقم الواجب لازم يكون رقم: <code>/assigndue 1 2027-01-05</code>"
+    if not (1 <= n <= len(rows)):
+        return None, "مفيش واجب رقم %d — شوف <code>/assignboard</code>." % n
+    return rows[n - 1], ""
+
+
+def assign_due(idx, due):
+    """يغيّر موعد تسليم واجب (أو يشيل الموعد بـ off)."""
+    a, err = assign_at(idx)
+    if not a:
+        return False, err
+    raw = str(due or "").strip()
+    if not raw:
+        return False, "اكتب الموعد: <code>/assigndue 1 2027-01-05</code> أو <code>off</code>"
+    if raw.lower() in ("off", "-", "بدون", "من غير"):
+        _exec("UPDATE px_assignments SET due='' WHERE id=?", (int(a["id"]),))
+        return True, "🗓 اتشال موعد التسليم من واجب مستوى %d (دروس %d→%d)." % (
+            int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]))
+    try:
+        d = dt.date.fromisoformat(raw[:10])
+    except (TypeError, ValueError):
+        return False, "الموعد لازم يكون بالشكل ده: <code>2027-01-05</code>"
+    _exec("UPDATE px_assignments SET due=? WHERE id=?", (d.isoformat(), int(a["id"])))
+    days = (d - today()).days
+    when = ("النهارده" if days == 0 else
+            ("بكرة" if days == 1 else
+             ("فاضل %d يوم" % days if days > 0 else "فات من %d يوم" % abs(days))))
+    return True, "🗓 موعد تسليم واجب مستوى %d (دروس %d→%d) بقى <b>%s</b> (%s)." % (
+        int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]),
+        d.isoformat(), when)
+
+
+def assign_del(idx, confirm=""):
+    """يمسح واجب — لازم كلمة تأكيد."""
+    a, err = assign_at(idx)
+    if not a:
+        return False, err
+    if str(confirm or "").strip().lower() not in ("تأكيد", "تاكيد", "confirm", "yes"):
+        return False, ("هتمسح واجب مستوى %d (دروس %d→%d) نهائي.\n"
+                       "اكتب: <code>/assigndel %s تأكيد</code>"
+                       % (int(a["level"]), int(a["from_lesson"]),
+                          int(a["to_lesson"]), str(idx).strip()))
+    _exec("DELETE FROM px_assignments WHERE id=?", (int(a["id"]),))
+    return True, "🗑 اتمسح واجب مستوى %d (دروس %d→%d)." % (
+        int(a["level"]), int(a["from_lesson"]), int(a["to_lesson"]))
+
+
+async def cmd_assigndue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = assign_due(args[0] if args else "", args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+async def cmd_assigndel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = assign_del(args[0] if args else "", args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
