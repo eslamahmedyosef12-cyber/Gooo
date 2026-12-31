@@ -6322,6 +6322,8 @@ HELP_GROUPS = [
         ("/feelvsresult", "إحساسك بالامتحان مقابل نتيجتك"),
         ("/moodsubj", "طاقتك في مذاكرة كل مادة"),
         ("/targetfit", "هل هدفك واقعي؟ (هدفك مقابل مستواك)"),
+        ("/planbulk", "ضيف ملفات مادة للخطة مرة واحدة"),
+        ("/notedump", "ضيف كذا ملاحظة مرة واحدة (بينهم |)"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17441,6 +17443,77 @@ def feel_vs_result_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- إضافة ملفات للخطة بالجملة + ملاحظات بالجملة (دورة ٢٣٢)
+def plan_bulk_add(sid, titles, st=None, gap=1):
+    """يضيف ملفات مادة للخطة يوم ورا يوم."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid, []
+    have = file_titles(sid)
+    if not have:
+        return False, "مفيش ملفات في %s لسه." % sid, []
+    wanted = [t.strip() for t in str(titles or "").replace("،", ",").split(",") if t.strip()]
+    if not wanted:
+        return False, "اكتب الملفات بفاصلة: <code>/planbulk fiqh الوضوء, الصلاة</code>", []
+    try:
+        step = max(1, min(7, int(gap)))
+    except (TypeError, ValueError):
+        step = 1
+    t = now_local().date()
+    assigned = st.setdefault("plan_assigned", {})
+    added, missed = [], []
+    for i, want in enumerate(wanted):
+        match = want if want in have else None
+        if not match:
+            near = [x for x in have if want in x or x in want]
+            if len(near) == 1:
+                match = near[0]
+        if not match:
+            missed.append(want)
+            continue
+        k = key(sid, match)
+        if ((st.get("items") or {}).get(k) or {}).get("done"):
+            missed.append(match)
+            continue
+        assigned[k] = (t + dt.timedelta(days=i * step)).isoformat()
+        added.append(match)
+    if added:
+        st.setdefault("plan_log", []).append(
+            {"ts": now_local().strftime("%Y-%m-%dT%H:%M:%S"),
+             "from": len(assigned) - len(added), "to": len(assigned)})
+        save(st)
+    if not added:
+        return False, ("مفيش ملف اتضاف. اللي مش لاقيه: %s"
+                       % _clip(" · ".join(missed[:5]), 60)), []
+    msg = "\U0001F4C5 ضفت <b>%d</b> ملف للخطة يوم ورا يوم: %s" % (
+        len(added), _clip(" · ".join(added[:5]), 80))
+    if missed:
+        msg += "\n\u26A0\uFE0F مش لاقي: %s" % _clip(" · ".join(missed[:4]), 60)
+    return True, msg, added
+
+
+def notes_bulk_add(sid, text, st=None):
+    """يضيف كذا ملاحظة مرة واحدة، بينهم |."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    parts = [x.strip() for x in str(text or "").split("|") if x.strip()]
+    if not parts:
+        return False, "اكتب الملاحظات بينهم |: <code>/notedump fiqh نص١ | نص٢</code>"
+    k = "%s::*" % sid
+    notes = st.setdefault("notes", {})
+    old = notes.get(k) or ""
+    day = now_local().date().isoformat()[5:]
+    lines = ["[%s] %s" % (day, p[:300]) for p in parts]
+    notes[k] = (old + "\n" + "\n".join(lines)).strip()
+    save(st)
+    return True, ("\U0001F4DD اتضافت <b>%d</b> ملاحظة على %s (المجموع %d)."
+                  % (len(lines), (section(sid) or {}).get("n") or sid,
+                     len(subject_notes(sid, st))))
+
+
 def plan_overdue(st=None):
     """ملفات في الخطة فات يومها ولسه ما خلصتش."""
     st = load() if st is None else st
@@ -19024,6 +19097,18 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planbulk", "/خطة_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب: <code>/planbulk fiqh الوضوء, الصلاة</code>", None, None)
+        ok, msg, _added = plan_bulk_add(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/notedump", "/ملاحظاتي_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب: <code>/notedump fiqh نص١ | نص٢</code>", None, None)
+        ok, msg = notes_bulk_add(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4DD ملاحظاتي", "callback_data": "home"}]]}, None)
     if cmd in ("/moodsubj", "/طاقتي_في_موادي"):
         return (mood_subj_text(st), {"inline_keyboard": [[
             {"text": "\u26A1 طاقتي", "callback_data": "home"},

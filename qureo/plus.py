@@ -15102,6 +15102,8 @@ def command_handlers():
         CommandHandler("moodresult", cmd_moodresult),
         CommandHandler("attendtop", cmd_attendtop),
         CommandHandler("pollhistory", cmd_pollhistory),
+        CommandHandler("pick", cmd_pick),
+        CommandHandler("moodtop", cmd_moodtop),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22530,6 +22532,95 @@ def poll_history_text(limit=5):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- اختيار طالب للسؤال + ترتيب الطاقة (دورة ٢٣٢)
+def pick_student(n=1, days=14, exclude=()):
+    """يختار طالب عشوائي من الفصل — للأسئلة في الحصة."""
+    import random as _rnd
+    rows = _all("SELECT s.user_id uid, COALESCE(NULLIF(s.full_name,''), s.username, 'طالب') "
+                "AS name, s.last_active FROM students s")
+    pool = [r for r in rows if int(r["uid"]) not in set(int(x) for x in exclude)]
+    if not pool:
+        return []
+    try:
+        n = max(1, min(10, int(n)))
+    except (TypeError, ValueError):
+        n = 1
+    _rnd.shuffle(pool)
+    return [{"uid": int(r["uid"]), "name": str(r["name"] or "طالب"),
+             "last": str(r.get("last_active") or "")[:10]} for r in pool[:n]]
+
+
+def pick_student_text(n=1):
+    rows = pick_student(n)
+    lines = ["\U0001F3B2 <b>اختيار للسؤال</b>", ""]
+    if not rows:
+        lines.append("مفيش طلاب مسجلين لسه.")
+        return "\n".join(lines)
+    for r in rows:
+        tail = (" · آخر نشاط %s" % r["last"]) if r["last"] else ""
+        lines.append("\u27A1\uFE0F <b>%s</b>%s" % (r["name"][:30], tail))
+    lines.append("")
+    lines.append("تاني: <code>/pick</code> · تلاتة مرة واحدة: <code>/pick 3</code>")
+    return "\n".join(lines)
+
+
+def mood_top(days=14, limit=10):
+    """ترتيب الفصل بمتوسط الطاقة — مين محتاج دعم."""
+    since = (today() - dt.timedelta(days=max(3, int(days)) - 1)).isoformat()
+    rows = _all("SELECT m.user_id uid, m.mood mood, "
+                "COALESCE(NULLIF(r.name,''), 'طالب') name "
+                "FROM px_mood m LEFT JOIN registrations r ON r.user_id=m.user_id "
+                "WHERE m.day>=?", (since,))
+    agg = {}
+    for r in rows:
+        e = agg.setdefault(int(r["uid"]), {"name": r.get("name") or "طالب", "vals": []})
+        e["vals"].append(int(r["mood"] or 0))
+    out = []
+    for uid, e in agg.items():
+        out.append({"uid": uid, "name": e["name"], "n": len(e["vals"]),
+                    "avg": round(sum(e["vals"]) / float(len(e["vals"])), 1)})
+    out.sort(key=lambda r: r["avg"])
+    return out[:max(1, int(limit))]
+
+
+def mood_top_text(days=14):
+    rows = mood_top(days)
+    lines = ["\U0001F642 <b>ترتيب الفصل بالطاقة</b>", ""]
+    if not rows:
+        lines.append("مفيش طاقة مسجلة في الفترة دي — الطلاب يسجلوها بـ <code>/mood 4</code>.")
+        return "\n".join(lines)
+    lines.append("الأقل طاقة الأول (محتاجين وقفة):")
+    lines.append("")
+    for r in rows:
+        lines.append("• %s — <b>%s</b> من ٥ (%d تسجيل)"
+                     % (str(r["name"])[:25], _num(r["avg"]), r["n"]))
+    lines.append("")
+    lines.append("تفاصيل أكتر: <code>/classmood</code>")
+    return "\n".join(lines)
+
+
+async def cmd_pick(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    n = 1
+    if context.args:
+        try:
+            n = int(str(context.args[0]).strip())
+        except (TypeError, ValueError):
+            n = 1
+    await update.message.reply_text(pick_student_text(n), reply_markup=owner_kb())
+
+
+async def cmd_moodtop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(mood_top_text(), reply_markup=owner_kb())
+
+
 async def cmd_attendtop(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -23025,6 +23116,8 @@ def help_lines() -> str:
         "/moodresult طاقتك ونتايج محاكياتك\n"
         "/attendtop (للمشرف) ترتيب الفصل في الحضور\n"
         "/pollhistory (للمشرف) أرشيف تصويتات الفصل\n"
+        "/pick (للمشرف) اختيار طالب عشوائي للسؤال\n"
+        "/moodtop (للمشرف) ترتيب الفصل بالطاقة\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
