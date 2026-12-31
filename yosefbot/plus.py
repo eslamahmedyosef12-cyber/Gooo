@@ -6379,6 +6379,8 @@ HELP_GROUPS = [
         ("/confhistory", "تاريخ ثقتك في مادة"),
         ("/examrevsheet", "ورقة مراجعة مادة قبل امتحانها"),
         ("/weekroll", "رحّل اللي فاضل للأسبوع الجاي"),
+        ("/bookimport", "ضيف كذا كتاب مرة واحدة"),
+        ("/missimport", "سجّل كذا غلطة مرة واحدة"),
         ("/targetsheet", "ورقة أهدافك وفرقها عن متوسطك"),
         ("/tnoteimport", "سجّل كلام المدرس دفعة واحدة"),
         ("/hardimport", "علّم كذا ملف صعب مرة واحدة"),
@@ -19726,6 +19728,18 @@ def handle_command(text, sections=None):
         return (target_sheet_txt(st), {"inline_keyboard": [[
             {"text": "\U0001F3AF أهدافي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookimport", "/كتب_دفعة"):
+        ok, msg = book_import(args[0] if args else "",
+                              " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4DA كتبي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missimport", "/أخطاء_دفعة"):
+        ok, msg = miss_import(args[0] if args else "",
+                              " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4DD أخطائي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27654,3 +27668,76 @@ def target_sheet_txt(st=None):
     lines.append("")
     lines.append("ابدأ بالمادة اللي فرقها أكبر.")
     return "\n".join(lines).strip() + "\n"
+
+
+# --------------------------- كتب وأخطاء دفعة واحدة (دورة ٢٤٧)
+def book_import(sid, text, st=None):
+    """يضيف كذا كتاب مرة واحدة: «الفقه الميسر::120 | الأربعين::80»."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "اكتب المادة الأول: <code>/bookimport fiqh الفقه الميسر::120</code>"
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, ("اكتب الكتب بالشكل ده: "
+                       "<code>/bookimport fiqh الفقه الميسر::120 | الأربعين::80</code>")
+    if len(items) > 10:
+        return False, "١٠ كتب في المرة الواحدة كفاية."
+    added = 0
+    bad = []
+    for it in items:
+        if "::" not in it:
+            bad.append(it[:28])
+            continue
+        name, pages = it.rsplit("::", 1)
+        ok, _msg = book_add(sid, name, pages, st=st)
+        if ok:
+            added += 1
+        else:
+            bad.append(it[:28])
+    if not added:
+        return False, ("ما اتضافش ولا كتاب. الشكل: "
+                       "<code>الاسم::عدد الصفحات</code>")
+    out = "📚 <b>كتب اتضافت</b> في %s" % _esc(sec.get("n") or sid)
+    out += "\n\nاتضاف: <b>%d</b>" % added
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف كتبك: <code>/books</code>"
+    return True, out
+
+
+def miss_import(sid, text, st=None):
+    """يسجّل كذا غلطة بأسبابها مرة واحدة: «غفلة | نسيان»."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "اكتب المادة الأول: <code>/missimport fiqh غفلة | نسيان</code>"
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, ("اكتب أسباب الغلط مفصولة بـ | : "
+                       "<code>/missimport fiqh غفلة | نسيان</code>")
+    if len(items) > 15:
+        return False, "١٥ غلطة في المرة الواحدة كفاية."
+    added = 0
+    bad = []
+    for it in items:
+        ok, _msg = add_miss(sid, it, "", st=st)
+        if ok:
+            added += 1
+        else:
+            bad.append(it[:24])
+    if not added:
+        return False, ("ما اتسجلش ولا غلطة. الأسباب: غفلة · مش فاهم · نسيان · "
+                       "قراءة السؤال · وقت")
+    total = len([r for r in (st.get("misses") or [])
+                 if isinstance(r, dict) and str(r.get("sid") or "") == sid])
+    out = "📝 <b>أخطاء اتسجلت</b> في %s" % _esc(sec.get("n") or sid)
+    out += "\n\nاتسجل: <b>%d</b> (بقى عندك %d في المادة)." % (added, total)
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف أسبابك: <code>/miss %s</code>" % sid
+    return True, out

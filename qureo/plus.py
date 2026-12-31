@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("attendgoal", cmd_attendgoal),
+        CommandHandler("challengeboard", cmd_challengeboard),
         CommandHandler("classplan", cmd_classplan),
         CommandHandler("studentgoal", cmd_studentgoal),
         CommandHandler("attendfix", cmd_attendfix),
@@ -23578,6 +23580,8 @@ def help_lines() -> str:
         "/attendadd (للمشرف) سجّل حضور طالب يدويًا\n"
         "/classplan (للمشرف) خطة الحصص الجاية\n"
         "/studentgoal هدفك في المستويات وتاريخه\n"
+        "/attendgoal هدف حضورك (و /attendgoal 90 يحدده)\n"
+        "/challengeboard ترتيب تحدي الفصل\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32155,3 +32159,142 @@ async def cmd_studentgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         msg = student_goal_text(update.effective_user.id)
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# --------------------------- هدف الحضور وترتيب التحدي (دورة ٢٤٧)
+def attend_goal_get(uid):
+    """هدف الحضور للطالب كنسبة مئوية (٠ يعني مش محدد)."""
+    try:
+        return int(str(meta_get("attendgoal:%d" % int(uid), "") or "0").strip() or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def attend_goal_set(uid, pct):
+    """يحدد هدف الحضور (٥٠ لـ ١٠٠٪)."""
+    uid = int(uid)
+    try:
+        want = int(str(pct or "").strip().rstrip("%"))
+    except (TypeError, ValueError):
+        return False, "اكتب النسبة: <code>/attendgoal 90</code>"
+    if want < 50 or want > 100:
+        return False, "الهدف من ٥٠ لـ ١٠٠٪."
+    meta_set("attendgoal:%d" % uid, str(want))
+    cur = attend_rate(uid)
+    if cur["pct"] is not None and cur["pct"] >= want:
+        return True, ("🎯 هدف حضورك بقى <b>%d%%</b> — وانت أصلًا على %d%% ✅"
+                      % (want, cur["pct"]))
+    return True, "🎯 هدف حضورك بقى <b>%d%%</b>." % want
+
+
+def attend_rate(uid):
+    """نسبة حضور الطالب من الحصص المسجلة."""
+    _ensure_attend()
+    total = int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0)
+    mine = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (int(uid),)) or 0)
+    pct = int(round(100.0 * mine / total)) if total else None
+    return {"total": total, "mine": mine, "pct": pct}
+
+
+def attend_goal_text(uid):
+    uid = int(uid)
+    goal = attend_goal_get(uid)
+    cur = attend_rate(uid)
+    lines = ["🎯 <b>هدف حضورك</b>", ""]
+    if not cur["total"]:
+        lines.append("لسه مفيش حصص مسجلة — أول حصة تبدأها المشرف هتتحسب.")
+        lines.append("")
+        lines.append("حدد هدفك: <code>/attendgoal 90</code>")
+        return "\n".join(lines)
+    lines.append("حضرت <b>%d</b> من <b>%d</b> حصة (%d%%)."
+                 % (cur["mine"], cur["total"], cur["pct"]))
+    if not goal:
+        lines.append("")
+        lines.append("مفيش هدف محدد — <code>/attendgoal 90</code>")
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%d%%</b>." % goal)
+    lines.append("")
+    if cur["pct"] >= goal:
+        lines.append("✅ انت فوق هدفك — حافظ على الحضور.")
+    else:
+        gap = goal - (cur["pct"] or 0)
+        need = 0
+        if goal < 100:
+            need = int(-(-(goal * cur["total"] - 100 * cur["mine"]) // (100 - goal)))
+            need = max(0, need)
+        lines.append("⚠️ ناقص <b>%d%%</b> عن هدفك." % gap)
+        if need:
+            lines.append("محتاج تحضر <b>%d</b> حصة ورا بعض (من غير غياب) عشان توصل." % need)
+    lines.append("")
+    lines.append("سجلك: <code>/attendhistory</code> · ترتيب الفصل: <code>/attendboard</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendgoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = attend_goal_set(update.effective_user.id, args[0])
+    else:
+        msg = attend_goal_text(update.effective_user.id)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def challenge_board(limit=10):
+    """ترتيب المشاركين في تحدي الفصل بالإجابات الصح."""
+    p = class_quest_progress()
+    names = {}
+    try:
+        for s in roster_rows(limit=500):
+            names[int(s["uid"])] = str(s["name"] or "")
+    except Exception:  # noqa: BLE001
+        names = {}
+    rows = []
+    for uid, n in (p["per"] or {}).items():
+        rows.append({"uid": int(uid), "name": names.get(int(uid)) or str(uid),
+                     "n": int(n),
+                     "pct": int(round(100.0 * int(n) / max(1, p["total"])))})
+    rows.sort(key=lambda r: (-r["n"], r["name"]))
+    return {"total": p["total"], "goal": p["goal"], "days": p["days"],
+            "rows": rows[:int(limit)], "all": rows, "players": p["players"]}
+
+
+def challenge_board_text(uid=None):
+    d = challenge_board()
+    lines = ["🏆 <b>ترتيب تحدي الفصل</b>", ""]
+    if not d["all"]:
+        lines.append("مفيش مشاركات في التحدي الأسبوع ده لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code> — كل إجابة صح بتتضاف.")
+        return "\n".join(lines)
+    if d["goal"]:
+        pct = min(100, int(round(100.0 * d["total"] / d["goal"])))
+        lines.append("التحدي: <b>%d</b> إجابة · وصلنا <b>%d</b> (%d%%) · فاضل %d يوم"
+                     % (d["goal"], d["total"], pct, d["days"]))
+    else:
+        lines.append("إجمالي إجابات الفصل: <b>%d</b>" % d["total"])
+    lines.append("")
+    medals = ["🥇", "🥈", "🥉"]
+    for i, r in enumerate(d["rows"], 1):
+        mark = medals[i - 1] if i <= 3 else "%d." % i
+        lines.append("%s %s — <b>%d</b> إجابة (%d%%)"
+                     % (mark, esc(r["name"]), r["n"], r["pct"]))
+    if uid:
+        mine = [r for r in d["all"] if r["uid"] == int(uid)]
+        lines.append("")
+        if mine:
+            rank = d["all"].index(mine[0]) + 1
+            lines.append("انت رقم <b>%d</b> بـ<b>%d</b> إجابة." % (rank, mine[0]["n"]))
+        else:
+            lines.append("لسه ما شاركتش — <code>/daily</code> وتبدأ.")
+    lines.append("")
+    lines.append("التقدم العام: <code>/classquest</code> · سؤال اليوم: <code>/daily</code>")
+    return "\n".join(lines)
+
+
+async def cmd_challengeboard(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(challenge_board_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
