@@ -6375,6 +6375,8 @@ HELP_GROUPS = [
         ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
+        ("/weekgrid", "جدول الأسبوع كامل بحصصه"),
+        ("/remindpush", "أجّل تذكير يوم معيّن كام يوم"),
         ("/planauto", "وزّع كل ملفاتك على الأيام تلقائي"),
         ("/hardauto", "علّم الملفات اللي بتغلط فيها صعب"),
         ("/logminutes", "سجّل دقايق مذاكرة يدوي"),
@@ -19619,6 +19621,16 @@ def handle_command(text, sections=None):
         return (remind_list_text(st), {"inline_keyboard": [[
             {"text": "\u23F0 التذكيرات", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekgrid", "/جدول_الأسبوع"):
+        return (week_grid_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4C5 حصص النهارده", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindpush", "/أجّل_تذكير"):
+        ok, msg = push_once_reminder(args[0] if args else "",
+                                     args[1] if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u23F0 تذكيراتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -26847,3 +26859,116 @@ def exams_week_text(st=None):
                      % (_esc(worst["n"]), worst["k"]))
     lines.append("دقايق كل امتحان: <code>/examminutes</code>")
     return "\n".join(lines)
+
+
+# ------------------------------------------- جدول الأسبوع كامل (دورة ٢٣٩)
+def week_grid(st=None):
+    """الأيام السبعة بترتيب أسبوعنا، وكل يوم وحصصه."""
+    st = st or load()
+    rows = class_rows(st)
+    out = []
+    for d in WEEK_ORDER:
+        mine = [r for r in rows if int(r.get("d") or 0) == d]
+        out.append({"d": d, "rows": mine})
+    return out
+
+
+def week_exams(st=None, days=7):
+    """امتحانات الأيام الجاية (delta = ٠ يعني النهارده)."""
+    st = st or load()
+    td = now_local().date()
+    out = []
+    for sid, raw in (st.get("exams") or {}).items():
+        try:
+            dd = dt.date.fromisoformat(str(raw)[:10])
+        except (TypeError, ValueError):
+            continue
+        delta = (dd - td).days
+        if 0 <= delta < int(days):
+            sec = section(str(sid or "")) or {}
+            out.append({"delta": delta, "d": dd.weekday(), "sid": sid,
+                        "n": sec.get("n") or str(sid or "")})
+    out.sort(key=lambda r: (r["delta"], r["n"]))
+    return out
+
+
+def week_grid_text(st=None):
+    st = st or load()
+    td = now_local().date()
+    wd = td.weekday()
+    grid = week_grid(st)
+    lines = ["🗓 <b>جدول الأسبوع</b>", ""]
+    total = 0
+    for g in grid:
+        d = g["d"]
+        mine = g["rows"]
+        total += len(mine)
+        head = DAY_AR.get(d, "")
+        if d == wd:
+            head += " (النهارده)"
+        if not mine:
+            lines.append("<b>%s</b> — فاضي" % head)
+            continue
+        parts = []
+        for r in mine:
+            sec = section(str(r.get("sid") or "")) or {}
+            parts.append("ح%d %s" % (int(r.get("p") or 0),
+                                     sec.get("n") or str(r.get("sid") or "")))
+        lines.append("<b>%s</b> — %s" % (head, " · ".join(parts)))
+    if not total:
+        lines.append("")
+        lines.append("مفيش حصص مسجلة لسه.")
+        lines.append("ضيف: <code>/class add %s 1 fiqh</code>" % DAY_AR.get(wd, "السبت"))
+        return "\n".join(lines)
+    up = week_exams(st)
+    lines.append("")
+    if up:
+        lines.append("<b>امتحانات الأسبوع:</b>")
+        for r in up:
+            when = ("النهارده" if r["delta"] == 0
+                    else ("بكرة" if r["delta"] == 1 else "فاضل %d يوم" % r["delta"]))
+            lines.append("• %s — <b>%s</b> (%s)"
+                         % (DAY_AR.get(r["d"], ""), _esc(r["n"]), when))
+    else:
+        lines.append("مفيش امتحانات الأسبوع ده.")
+    lines.append("")
+    lines.append("حصص النهارده: <code>/classes</code> · "
+                 "امتحاناتك: <code>/examsweek</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------ تأجيل تذكير ليوم معيّن (دورة ٢٣٩)
+def push_once_reminder(idx, days, st=None):
+    """يأجّل تذكير يوم معيّن بعدد أيام."""
+    st = load() if st is None else st
+    try:
+        n = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, ("اكتب رقم التذكير من <code>/remindon</code>: "
+                       "<code>/remindpush 1 3</code>")
+    try:
+        shift = int(str(days).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الأيام: <code>/remindpush 1 3</code>"
+    if shift < 1 or shift > 60:
+        return False, "التأجيل من يوم لـ ٦٠ يوم."
+    rows = st.get("once_reminders") or []
+    today_s = today()
+    live = [r for r in rows if isinstance(r, dict)
+            and str(r.get("date") or "")[:10] >= today_s]
+    if not (1 <= n <= len(live)):
+        return False, "مفيش تذكير رقم %d — شوف <code>/remindon</code>." % n
+    target = live[n - 1]
+    try:
+        old = dt.date.fromisoformat(str(target.get("date") or "")[:10])
+    except (TypeError, ValueError):
+        return False, "تاريخ التذكير مش مقروء — امسحه وضيفه من جديد."
+    new = old + dt.timedelta(days=shift)
+    target["date"] = new.isoformat()
+    st["once_reminders"] = sorted(
+        [r for r in rows if isinstance(r, dict)],
+        key=lambda r: (str(r.get("date") or ""), str(r.get("at") or "")))
+    save(st)
+    return True, "⏭ اتأجّل تذكير «%s» من <b>%s</b> لـ <b>%s</b> (+%d يوم)." % (
+        _esc(_clip(str(target.get("t") or ""), 40)),
+        old.isoformat(), new.isoformat(), shift)

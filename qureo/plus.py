@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("quizreview", cmd_quizreview),
+        CommandHandler("classlevels", cmd_classlevels),
         CommandHandler("sprintstats", cmd_sprintstats),
         CommandHandler("xpbreakdown", cmd_xpbreakdown),
         CommandHandler("mocklevel", cmd_mocklevel),
@@ -23553,6 +23555,8 @@ def help_lines() -> str:
         "/exam 2026-12-31 وضع الامتحان وخطة الأيام الباقية\n"
         "/examplan خطة مراجعة يوم بيوم لحد الامتحان (و done تعلّم النهارده)\n"
         "/homework الواجبات المطلوبة منك وتقدمك فيها\n"
+        "/quizreview راجع آخر كويز: غلطاتك بالسؤال والشرح\n"
+        "/classlevels (للمشرف) توزيع الفصل على المستويات\n"
         "/invite لينك دعوة صحابك\n"
         "/goal هدف الأسبوع\n"
         "/code تحدي كود\n"
@@ -31283,3 +31287,168 @@ async def cmd_mistakenotes(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
         mistake_notes_text(update.effective_user.id, args[0] if args else None),
         reply_markup=_home_kb())
+
+
+# ------------------------------------------------- مراجعة آخر كويز (دورة ٢٣٩)
+def last_quiz_session(uid, window_min=45):
+    """آخر جلسة كويز للطالب: المستوى والإجابات اللي جواها."""
+    last = _one("SELECT level, answered_at FROM quiz_answers WHERE user_id=? "
+                "ORDER BY datetime(answered_at) DESC, rowid DESC LIMIT 1", (uid,))
+    if not last:
+        return None
+    try:
+        lv = int(last["level"] or 0)
+    except (TypeError, ValueError):
+        return None
+    at = str(last["answered_at"] or "")
+    if not at:
+        return None
+    rows = _all(
+        "SELECT qidx, correct FROM quiz_answers WHERE user_id=? AND level=? "
+        "AND datetime(answered_at) >= datetime(?, ?)",
+        (uid, lv, at, "-%d minutes" % max(1, int(window_min))))
+    return {"level": lv, "rows": rows, "at": at}
+
+
+def quiz_review(uid, window_min=45, show=3):
+    """ملخص آخر كويز + الغلطات اللي فيه بالسؤال والشرح."""
+    sess = last_quiz_session(uid, window_min)
+    out = {"level": 0, "n": 0, "ok": 0, "acc": None, "wrong": [],
+           "hidden": 0, "wrong_total": 0}
+    if not sess or not sess["rows"]:
+        return out
+    rows = sess["rows"]
+    n = len(rows)
+    ok = sum(1 for r in rows if int(r["correct"] or 0))
+    out.update({"level": sess["level"], "n": n, "ok": ok,
+                "acc": (100.0 * ok / n) if n else None})
+    wrong = [r for r in rows if not int(r["correct"] or 0)]
+    items = []
+    for r in wrong:
+        q = q_of(sess["level"], r["qidx"])
+        if not q:
+            out["hidden"] += 1
+            continue
+        items.append({"qidx": int(r["qidx"]), "q": str(q.get("q") or ""),
+                      "options": [str(x) for x in (q.get("options") or [])],
+                      "answer": int(q.get("answer") or 0),
+                      "why": str(q.get("why") or "")})
+    items.sort(key=lambda x: x["qidx"])
+    out["wrong_total"] = len(items)
+    out["wrong"] = items[:max(1, int(show))]
+    return out
+
+
+def quiz_review_text(uid, window_min=45):
+    head = "🧠 <b>مراجعة آخر كويز</b>"
+    d = quiz_review(uid, window_min)
+    if not d["n"]:
+        return head + "\n" + "\n" + "لسه ما جاوبتش كويز الفترة اللي فاتت." + "\n" + "ابدأ من: <code>/next</code>"
+    lv = d["level"]
+    try:
+        title = str(C.level(lv).get("title") or "")
+    except Exception:  # noqa: BLE001
+        title = ""
+    lines = [head, "",
+             "مستوى <b>%d</b>%s — <b>%d/%d</b> صح (%d%%)"
+             % (lv, (" · " + esc(clip(title, 24))) if title else "",
+                d["ok"], d["n"], int(round(d["acc"] or 0)))]
+    if not d["wrong"] and not d.get("hidden"):
+        lines.append("")
+        lines.append("✅ كل إجاباتك صح — كمّل على المستوى ده.")
+        lines.append("دقة كل مستوى: <code>/levelstats</code>")
+        return "\n".join(lines)
+    if d["wrong"]:
+        lines.append("")
+        lines.append("<b>غلطاتك:</b>")
+        for it in d["wrong"]:
+            lines.append("")
+            lines.append("❌ <b>سؤال %d</b> — %s"
+                         % (it["qidx"] + 1, esc(clip(it["q"], 140))))
+            opts = it["options"]
+            ans = it["answer"] if 0 <= it["answer"] < len(opts) else -1
+            for i, opt in enumerate(opts[:4]):
+                mark = "✅" if i == ans else "•"
+                lines.append("   %s %s" % (mark, esc(clip(opt, 46))))
+            if it["why"]:
+                lines.append("   <i>%s</i>" % esc(clip(it["why"], 220)))
+        if d.get("wrong_total", 0) > len(d["wrong"]):
+            lines.append("")
+            lines.append("…وفيه <b>%d</b> غلطة كمان في الكويز."
+                         % (d["wrong_total"] - len(d["wrong"])))
+    if d.get("hidden"):
+        lines.append("")
+        lines.append("فيه <b>%d</b> سؤال كود غلط — شوفه في <code>/levelnotes %d</code>."
+                     % (d["hidden"], lv))
+    lines.append("")
+    lines.append("تدريب على الغلطات: <code>/repeatwrong</code> · "
+                 "ضيفهم للمراجعة: <code>/srsadd</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizreview(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_review_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# --------------------------------------- توزيع الفصل على المستويات (دورة ٢٣٩)
+def class_levels():
+    """كام طالب في كل مستوى ودقة كل مستوى في الفصل."""
+    rows = _all(
+        "SELECT CASE WHEN last_level IS NULL OR last_level < 1 THEN 1 "
+        "ELSE last_level END lv, COUNT(*) n FROM students GROUP BY lv ORDER BY lv")
+    stats = {}
+    for r in level_stats(300):
+        stats[int(r["level"] or 0)] = r
+    out = []
+    for r in rows:
+        lv = int(r["lv"] or 1)
+        n = int(r["n"] or 0)
+        s = stats.get(lv) or {}
+        try:
+            title = str(C.level(lv).get("title") or "")
+        except Exception:  # noqa: BLE001
+            title = ""
+        out.append({"level": lv, "students": n, "title": title,
+                    "acc": s.get("acc"), "answers": int(s.get("answers") or 0)})
+    return out
+
+
+def class_levels_text():
+    rows = class_levels()
+    head = "📊 <b>توزيع الفصل على المستويات</b>"
+    if not rows:
+        return head + "\n" + "\n" + "مفيش طلاب مسجلين لسه."
+    total = sum(r["students"] for r in rows)
+    lines = [head, ""]
+    for r in rows:
+        acc = "—" if r["acc"] is None else "%d%%" % int(round(r["acc"]))
+        lines.append("• مستوى <b>%d</b>%s — %d طالب · دقة %s"
+                     % (r["level"],
+                        (" · " + esc(clip(r["title"], 20))) if r["title"] else "",
+                        r["students"], acc))
+    lines.append("")
+    avg = sum(r["level"] * r["students"] for r in rows) / float(total)
+    top = max(rows, key=lambda r: r["students"])
+    lines.append("متوسط الفصل: <b>%.1f</b> · أكبر تجمع: مستوى <b>%d</b> (%d طالب)"
+                 % (avg, top["level"], top["students"]))
+    if len(rows) == 1:
+        lines.append("⚠️ الفصل كله في مستوى واحد — محتاج امتحانات تحديد مستوى.")
+    accs = [r for r in rows if r["acc"] is not None and r["answers"] >= 5]
+    if accs:
+        worst = min(accs, key=lambda r: r["acc"])
+        lines.append("أضعف مستوى في الدقة: <b>%d</b> (%d%%) — <code>/levelstats</code>"
+                     % (worst["level"], int(round(worst["acc"]))))
+    lines.append("مين متأخر: <code>/classidle</code> · "
+                 "أضعف المستويات: <code>/classweak</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classlevels(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_levels_text(), reply_markup=owner_kb())
