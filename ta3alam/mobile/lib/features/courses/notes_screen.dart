@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/notes.dart';
 import '../courses/course_repository.dart';
@@ -32,20 +31,6 @@ List<MapEntry<String, String>> filterNotes(
     if (cname.toLowerCase().contains(q)) out.add(e);
   }
   return out;
-}
-
-/// بيبني نص الملاحظة للمشاركة/النسخ: اسم المسار والدرس فوق، وبعدهم نص الملاحظة.
-String noteAsText(
-  MapEntry<String, String> note,
-  Map<String, List<String>> meta, {
-  String Function(String slug)? courseName,
-}) {
-  final m = meta[note.key] ?? const <String>[];
-  final slug = m.isNotEmpty ? m[0] : '';
-  final title = m.length > 1 ? m[1] : '';
-  final course = slug.isEmpty ? '' : (courseName == null ? slug : courseName(slug));
-  final head = [if (course.isNotEmpty) course, if (title.isNotEmpty) title].join(' — ');
-  return head.isEmpty ? note.value : '$head\n\n${note.value}';
 }
 
 /// كل ملاحظات المتعلم في مكان واحد — بيفتح الدرس صاحب الملاحظة بضغطة.
@@ -209,26 +194,8 @@ class _NotesScreenState extends State<NotesScreen> {
                                         child: Column(
                                             crossAxisAlignment: CrossAxisAlignment.start,
                                             children: [
-                                              Row(children: [
-                                                Expanded(
-                                                  child: Text(title,
-                                                      style: const TextStyle(fontWeight: FontWeight.bold)),
-                                                ),
-                                                IconButton(
-                                                  icon: const Icon(Icons.copy, size: 18),
-                                                  tooltip: 'انسخ الملاحظة',
-                                                  visualDensity: VisualDensity.compact,
-                                                  onPressed: () async {
-                                                    final txt = noteAsText(filtered[i], _meta,
-                                                        courseName: CourseRepository.name);
-                                                    await Clipboard.setData(ClipboardData(text: txt));
-                                                    if (!context.mounted) return;
-                                                    ScaffoldMessenger.of(context).showSnackBar(
-                                                      const SnackBar(content: Text('الملاحظة اتنسخت — الصقها في أي مكان')),
-                                                    );
-                                                  },
-                                                ),
-                                              ]),
+                                              Text(title,
+                                                  style: const TextStyle(fontWeight: FontWeight.bold)),
                                               if (course.isNotEmpty)
                                                 Padding(
                                                   padding: const EdgeInsets.only(top: 2),

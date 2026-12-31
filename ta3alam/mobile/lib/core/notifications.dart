@@ -3,6 +3,9 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+import 'nav.dart';
+import 'review.dart';
+
 /// Real local notifications: a daily study reminder scheduled on the device.
 /// The next 14 days are scheduled as absolute instants (no timezone database needed)
 /// and re-scheduled every time the app opens.
@@ -17,7 +20,12 @@ class Notifier {
 
   Future<void> _init() async {
     if (_ready) return;
-    await _plugin.initialize(const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')));
+    await _plugin.initialize(
+      const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      onDidReceiveNotificationResponse: (response) {
+        if (response.payload == 'review') AppNav.openReview();
+      },
+    );
     _ready = true;
   }
 
@@ -66,17 +74,23 @@ class Notifier {
     await _plugin.cancelAll();
     final t = await time();
     final now = DateTime.now();
+    // عدد الدروس المستحقة النهارده من بيانات المتعلم نفسها. النص بيستخدمه
+    // في أقرب إشعارين بس (النهارده وبكره)؛ الباقي نص عام عشان مفيش رقم قديم
+    // يفضل معروض بعد أيام. الجدولة بتتعاد كل مرة التطبيق يتفتح.
+    final due = await ReviewStore.dueCount(now: now);
+    final body = reviewReminderBody(due);
     for (var i = 0; i < 14; i++) {
       var when = DateTime(now.year, now.month, now.day + i, t.hour, t.minute);
       if (!when.isAfter(now)) continue;
       await _plugin.zonedSchedule(
         100 + i,
         'وقت تعلّم 🎓',
-        'ربع ساعة النهارده تحافظ على سلسلتك. افتح درس واحد.',
+        i <= 1 ? body : 'ربع ساعة النهارده تحافظ على سلسلتك. افتح درس واحد.',
         tz.TZDateTime.from(when.toUtc(), tz.UTC),
         _details,
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
+        payload: 'review',
       );
     }
   }

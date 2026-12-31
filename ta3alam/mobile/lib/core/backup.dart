@@ -28,6 +28,8 @@ class ProgressBackup {
       'ta3_exams_${ns}_',
       'ta3_mistakes_${ns}_',
       'ta3_note_${ns}_',
+      'ta3_review_at_${ns}_',
+      'ta3_review_n_${ns}_',
     ];
   }
 
