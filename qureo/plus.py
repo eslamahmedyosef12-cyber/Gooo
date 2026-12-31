@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("parentmonthfile", cmd_parentmonthfile),
+        CommandHandler("revweekfile", cmd_revweekfile),
         CommandHandler("studentstreak", cmd_studentstreak),
         CommandHandler("examkitimport", cmd_examkitimport),
         CommandHandler("tell", cmd_tell),
@@ -23606,6 +23608,8 @@ def help_lines() -> str:
         "/classremind (للمشرف) ذكّر اللي لسه ما خلّصوش واجب\n"
         "/studentstreak سلسلة أيام نشاطك\n"
         "/examkitimport ضيف كذا حاجة للشنطة مرة واحدة\n"
+        "/parentmonthfile تقرير الشهر للأهل كملف\n"
+        "/revweekfile خطة مراجعة الأسبوع كملف\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -33113,3 +33117,140 @@ async def cmd_examkitimport(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     ok, msg = kit_import(update.effective_user.id, " ".join(args))
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------- تقرير الشهر للأهل وخطة الأسبوع كملف (دورة ٢٥٤)
+def _sheet_write(name, uid, body):
+    """يكتب ورقة نصية ويجيب مسارها."""
+    path = CERT_DIR / ("%s_%d" % (name, int(uid)))
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None
+    return str(path)
+
+
+def parent_month_file(uid):
+    """تقرير الشهر للأهل كملف نصي للطباعة."""
+    uid = int(uid)
+    t = today()
+    start = t - dt.timedelta(days=29)
+    lines = ["تقرير الشهر للأهل", "=" * 24, "من %s لـ %s" % (start.isoformat(), t.isoformat()), ""]
+    try:
+        seen = db.lessons_seen_all(uid) or {}
+    except Exception:  # noqa: BLE001
+        seen = {}
+    lessons = sum(int(v or 0) for v in seen.values())
+    try:
+        answered = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=?", (uid,)) or 0)
+        correct = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=? AND correct=1",
+                              (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        answered = correct = 0
+    acc = int(round(100.0 * correct / answered)) if answered else 0
+    lines.append("المستويات اللي فتحها: %d مستوى" % len(seen))
+    lines.append("الدروس اللي خلّصها: %d درس" % lessons)
+    lines.append("الأسئلة اللي حلها: %d (%d%% صح)" % (answered, acc))
+    try:
+        mocks = _all("SELECT score, total FROM px_mock WHERE user_id=? AND state='done' "
+                     "ORDER BY id DESC LIMIT 20", (uid,))
+    except Exception:  # noqa: BLE001
+        mocks = []
+    if mocks:
+        best = max(int(m["score"] or 0) for m in mocks)
+        lines.append("المحاكاة: %d محاكاة · أفضل نتيجة %d" % (len(mocks), best))
+    _ensure_attend()
+    try:
+        att = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (uid,)) or 0)
+        total_s = int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0)
+    except Exception:  # noqa: BLE001
+        att = total_s = 0
+    if total_s:
+        lines.append("الحضور: %d من %d حصة (%d%%)"
+                     % (att, total_s, int(round(100.0 * att / total_s))))
+    try:
+        off = int(_scalar("SELECT COALESCE(SUM(minutes),0) FROM px_offline WHERE user_id=? "
+                          "AND day>=?", (uid, start.isoformat())) or 0)
+    except Exception:  # noqa: BLE001
+        off = 0
+    if off:
+        lines.append("مذاكرة برّه البوت: %d دقيقة" % off)
+    lines.append("")
+    lines.append("اللي محتاج دعم فيه:")
+    if acc and acc < 70:
+        lines.append("- دقة الإجابات %d%% — محتاج مراجعة أهدى مش أكتر." % acc)
+    if total_s and att * 100 < total_s * 70:
+        lines.append("- الحضور أقل من ٧٠٪ — الحصة بتفرق في الدرجة.")
+    if not mocks:
+        lines.append("- لسه ما عملش محاكاة — أول محاكاة بتوريه شكله في الامتحان.")
+    if not (acc and acc < 70) and not (total_s and att * 100 < total_s * 70) and mocks:
+        lines.append("- مفيش حاجة متأخرة — كمّل بنفس الإيقاع.")
+    lines.append("")
+    lines.append("مع تحيات المشرف")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("parentmonth", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "parent-month.txt"
+
+
+async def cmd_parentmonthfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = parent_month_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="👨‍👩‍👦 تقرير الشهر للأهل جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+def rev_week_file(uid, days=7):
+    """خطة مراجعة الأسبوع كملف نصي."""
+    uid = int(uid)
+    rows = rev_week_rows(uid, days)
+    if not rows:
+        return None, "مفيش امتحانات في الأسبوع الجاي — حدد مواعيدك: /examdate 3 2027-01-10"
+    lines = ["خطة مراجعة الأسبوع", "=" * 24, "اتولدت: %s" % today().isoformat(), ""]
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"]))
+        lines.append("مستوى %d — %s (%s)" % (r["lv"], r["date"], when))
+        if r["left"]:
+            per_day = int(-(-r["left"] // max(1, r["days"] + 1)))
+            lines.append("  دروس فاضلة: %d (حوالي %d في اليوم)" % (r["left"], per_day))
+        else:
+            lines.append("  الدروس خلصت")
+        if r["wrongs"]:
+            lines.append("  غلطات لسه: %d" % r["wrongs"])
+        if r["cards"]:
+            lines.append("  بطاقات مراجعة: %d" % r["cards"])
+        lines.append("")
+    lines.append("ابدأ كل يوم بـ /revday")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("revweek", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "rev-week.txt"
+
+
+async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = rev_week_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗓 خطة مراجعة الأسبوع جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())

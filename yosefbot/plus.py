@@ -6389,6 +6389,8 @@ HELP_GROUPS = [
         ("/slump", "مستوى نشاطك آخر فترة"),
         ("/confimport", "سجّل ثقتك في كذا مادة مرة واحدة"),
         ("/gradewhy", "سبب درجة مادة (و /gradewhy fiqh نص)"),
+        ("/remindedit", "عدّل وقت أو نص تذكير"),
+        ("/planunpinall", "فك تثبيت كل ملفات الخطة"),
         ("/sleepwhy", "سبب نوم امبارح"),
         ("/examfeelimport", "سجّل إحساسك بعد كذا امتحان"),
         ("/comeback", "خطة رجوع بعد انقطاع"),
@@ -19820,6 +19822,18 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F634 نومي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindedit", "/عدّل_تذكير"):
+        ok, msg = remind_edit(args[0] if args else "",
+                              args[1] if len(args) > 1 else "",
+                              " ".join(args[2:]) if len(args) > 2 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u23F0 تذكيراتي", "callback_data": "p:reminders"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planunpinall", "/فك_كل_التثبيت"):
+        ok, msg = plan_unpin_all(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -28416,3 +28430,51 @@ def sleep_why_text(st=None, days=7):
     lines.append("")
     lines.append("نومك بالأرقام: <code>/sleeptrend</code>")
     return "\n".join(lines)
+
+
+# --------------------- تعديل تذكير وفك تثبيت الخطة (دورة ٢٥٤)
+def remind_edit(index, value, text="", st=None):
+    """يعدّل وقت تذكير موجود أو نصّه: /remindedit 1 18:30 أو /remindedit 1 نص جديد."""
+    st = load() if st is None else st
+    rows = st.get("reminders") or []
+    try:
+        i = int(str(index).strip()) - 1
+    except (TypeError, ValueError):
+        return False, "اكتب رقم التذكير من <code>/remindlist</code>: <code>/remindedit 1 18:30</code>"
+    if i < 0 or i >= len(rows):
+        return False, "مفيش تذكير رقم %d — شوف <code>/remindlist</code>." % (i + 1)
+    row = rows[i]
+    if not isinstance(row, dict):
+        return False, "التذكير ده مش سليم — امسحه وضيفه من جديد."
+    raw = str(value or "").strip()
+    body = " ".join(str(text or "").split())[:60]
+    changed = []
+    if raw and ":" in raw:
+        hhmm = _valid_time(raw)
+        if not hhmm:
+            return False, "الوقت لازم يكون كده: <code>18:30</code>"
+        row["at"] = hhmm
+        changed.append("الوقت %s" % hhmm)
+    elif raw:
+        body = (" ".join([raw, body])).strip()[:60]
+    if body and len(body) >= 2:
+        row["t"] = body
+        changed.append("النص «%s»" % _clip(body, 30))
+    if not changed:
+        return False, ("اكتب الوقت أو النص: <code>/remindedit 1 18:30</code> "
+                       "أو <code>/remindedit 1 راجع الفقه</code>")
+    row["last"] = ""
+    save(st)
+    return True, "✏️ اتعدّل التذكير %d: %s." % (i + 1, " · ".join(changed))
+
+
+def plan_unpin_all(st=None):
+    """يفك تثبيت كل ملفات الخطة مرة واحدة."""
+    st = load() if st is None else st
+    pins = st.get("plan_pin") or {}
+    if not pins:
+        return False, "مفيش ملفات مثبتة في خطتك."
+    n = len(pins)
+    st["plan_pin"] = {}
+    save(st)
+    return True, "📌 اتشالت <b>%d</b> ملف من التثبيت — الخطة رجعت تتوزّع طبيعي." % n
