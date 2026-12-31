@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("revday", cmd_revday),
+        CommandHandler("parentexamweek", cmd_parentexamweek),
         CommandHandler("classaward", cmd_classaward),
         CommandHandler("classreward", cmd_classreward),
         CommandHandler("attendgoal", cmd_attendgoal),
@@ -23586,6 +23588,8 @@ def help_lines() -> str:
         "/challengeboard ترتيب تحدي الفصل\n"
         "/classaward (للمشرف) طالب الأسبوع بالنقاط\n"
         "/classreward (للمشرف) مكافأة تحدي الفصل\n"
+        "/revday خطة مراجعة النهارده قبل أقرب امتحان\n"
+        "/parentexamweek رسالة للأهل عن امتحانات الأسبوع\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32450,3 +32454,136 @@ async def cmd_classreward(update: Update, context: ContextTypes.DEFAULT_TYPE):
     else:
         msg = class_reward_text()
     await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+# ------------------- خطة مراجعة النهارده ورسالة الأهل (دورة ٢٤٩)
+def rev_day_plan(uid):
+    """خطة مراجعة النهارده للمستوى اللي عليه أقرب امتحان."""
+    uid = int(uid)
+    exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    if not exams:
+        return None
+    e = min(exams, key=lambda x: int(x["days"]))
+    lv = int(e["lv"])
+    try:
+        lessons_total = len(C.level(lv).get("lessons") or [])
+    except Exception:  # noqa: BLE001
+        lessons_total = 0
+    try:
+        seen = int(db.lessons_seen(uid, lv) or 0)
+        seen = len(seen) if not isinstance(seen, int) else seen
+    except Exception:  # noqa: BLE001
+        seen = 0
+    seen = max(0, min(seen, lessons_total)) if lessons_total else seen
+    lessons_left = max(0, lessons_total - seen)
+    _ensure_attend()
+    try:
+        cards = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND level=? "
+                            "AND due<=?", (uid, lv, today().isoformat())) or 0)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    wrongs = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=? AND level=? "
+                         "AND correct=0", (uid, lv)) or 0)
+    steps = []
+    if cards:
+        steps.append({"t": "بطاقات المراجعة المستحقة", "n": cards,
+                      "mins": min(20, 2 * cards), "cmd": "/cards"})
+    if wrongs:
+        steps.append({"t": "غلطات الكويز اللي لسه", "n": wrongs,
+                      "mins": min(25, 3 * wrongs), "cmd": "/repeatwrong"})
+    if lessons_left:
+        steps.append({"t": "دروس لسه ما فتحتهاش", "n": lessons_left,
+                      "mins": min(45, 15 * lessons_left), "cmd": "/next"})
+    return {"lv": lv, "days": int(e["days"]), "date": e["date"], "steps": steps,
+            "lessons_left": lessons_left, "cards": cards, "wrongs": wrongs,
+            "total_min": sum(x["mins"] for x in steps)}
+
+
+def rev_day_text(uid):
+    d = rev_day_plan(uid)
+    lines = ["🧭 <b>خطة مراجعة النهارده</b>", ""]
+    if not d:
+        lines.append("مفيش موعد امتحان مسجل — حدد موعدك الأول:")
+        lines.append("<code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    when = ("النهارده" if d["days"] == 0 else
+            ("بكرة" if d["days"] == 1 else "فاضل %d يوم" % d["days"]))
+    lines.append("أقرب امتحان: <b>مستوى %d</b> — %s (%s)" % (d["lv"], when, d["date"]))
+    lines.append("")
+    if not d["steps"]:
+        lines.append("✅ مفيش حاجة متأخرة على المستوى ده — راجع بسرعة وارتاح.")
+        lines.append("ورقة المراجعة: <code>/examsheet %d</code>" % d["lv"])
+        return "\n".join(lines)
+    lines.append("<b>خطتك (%d دقيقة):</b>" % d["total_min"])
+    for i, st in enumerate(d["steps"], 1):
+        lines.append("%d) %s — <b>%d</b> · %d دقيقة · <code>%s</code>"
+                     % (i, st["t"], st["n"], st["mins"], st["cmd"]))
+    lines.append("")
+    lines.append("خطة كل الأيام: <code>/levelplan %d</code> · ورقة المراجعة: "
+                 "<code>/examsheet %d</code>" % (d["lv"], d["lv"]))
+    return "\n".join(lines)
+
+
+async def cmd_revday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(rev_day_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def parent_exam_week_text(uid):
+    """رسالة للأهل عن امتحانات الأسبوع الجاي وجاهزية الطالب."""
+    uid = int(uid)
+    rows = [e for e in level_exams(uid) if 0 <= int(e["days"]) <= 7]
+    lines = ["👨‍👩‍👦 <b>امتحانات الأسبوع الجاي</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة الأسبوع الجاي.")
+        lines.append("")
+        lines.append("لو فيه موعد، سجّله: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    lines.append("ابني/ابنتي عنده <b>%d</b> امتحان الأسبوع الجاي:" % len(rows))
+    lines.append("")
+    for e in rows:
+        lv = int(e["lv"])
+        meta = exam_meta(uid, lv) or {}
+        when = ("النهارده" if int(e["days"]) == 0 else
+                ("بكرة" if int(e["days"]) == 1 else "بعد %d يوم" % int(e["days"])))
+        line = "• <b>مستوى %d</b> — %s (%s)" % (lv, e["date"], when)
+        bits = []
+        if str(meta.get("time") or "").strip():
+            bits.append("الساعة %s" % str(meta["time"]).strip())
+        if str(meta.get("place") or "").strip():
+            bits.append(str(meta["place"]).strip())
+        if bits:
+            line += " · " + " · ".join(bits)
+        lines.append(line)
+        try:
+            lessons_total = len(C.level(lv).get("lessons") or [])
+        except Exception:  # noqa: BLE001
+            lessons_total = 0
+        try:
+            seen = db.lessons_seen(uid, lv) or 0
+            seen = len(seen) if not isinstance(seen, int) else seen
+        except Exception:  # noqa: BLE001
+            seen = 0
+        left = max(0, lessons_total - seen) if lessons_total else 0
+        kit = kit_items(uid)
+        kit_left = [it.get("t") for it in kit if not it.get("done")]
+        if left:
+            lines.append("   لسه <b>%d</b> درس عليه." % left)
+        else:
+            lines.append("   الدروس خلصت ✅")
+        if kit_left:
+            lines.append("   ناقص في الشنطة: %s" % "، ".join(str(x) for x in kit_left[:3]))
+    lines.append("")
+    lines.append("<b>اللي بيساعد:</b> هدوء في البيت يوم الامتحان، ونوم بدري الليلة اللي قبله.")
+    lines.append("")
+    lines.append("تقرير الأسبوع كامل: <code>/parent</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentexamweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_exam_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())

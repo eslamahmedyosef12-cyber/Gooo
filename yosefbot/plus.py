@@ -6382,6 +6382,8 @@ HELP_GROUPS = [
         ("/weekroll", "رحّل اللي فاضل للأسبوع الجاي"),
         ("/bookimport", "ضيف كذا كتاب مرة واحدة"),
         ("/weekprize", "مكافأة الأسبوع وحصيلتك"),
+        ("/gradesheet", "ورقة درجاتك للطباعة"),
+        ("/sleepimport", "سجّل نوم كذا يوم مرة واحدة"),
         ("/badge", "شاراتك اللي كسبتها واللي جاية"),
         ("/missimport", "سجّل كذا غلطة مرة واحدة"),
         ("/targetsheet", "ورقة أهدافك وفرقها عن متوسطك"),
@@ -19755,6 +19757,15 @@ def handle_command(text, sections=None):
         return (badge_text(st), {"inline_keyboard": [[
             {"text": "\U0001F4CA أرقامي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradesheet", "/ورقة_درجاتي"):
+        return (grade_sheet_txt(st), {"inline_keyboard": [[
+            {"text": "\U0001F4CA درجاتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepimport", "/نوم_دفعة"):
+        ok, msg = sleep_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27910,3 +27921,78 @@ def badge_text(st=None):
     lines.append("")
     lines.append("الشارة بتتفتح لوحدها أول ما توصل الرقم — شوف أرقامك: <code>/records</code>")
     return "\n".join(lines)
+
+
+# --------------------------- ورقة الدرجات ونوم دفعة (دورة ٢٤٩)
+def grade_sheet_txt(st=None):
+    """ورقة درجاتك للطباعة: كل مادة ودرجاتها ومتوسطها."""
+    st = load() if st is None else st
+    lines = ["ورقة درجاتي", "=" * 22, "التاريخ: %s" % today(), ""]
+    any_rows = False
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+        if not sid or not rows:
+            continue
+        any_rows = True
+        avg = _pct_avg(rows)
+        lines.append("<b>%s</b> — %d درجة%s" % (
+            str(sec.get("n") or sid), len(rows),
+            (" · المتوسط %.1f%%" % avg) if avg is not None else ""))
+        for r in rows[-6:]:
+            try:
+                sc = float(r.get("s") or 0)
+                mx = float(r.get("m") or 0)
+            except (TypeError, ValueError):
+                continue
+            pct = int(round(100.0 * sc / mx)) if mx > 0 else 0
+            t = str(r.get("t") or "").strip()
+            d = str(r.get("d") or "")[5:10]
+            lines.append("  %s  %g/%g (%d%%)%s" % (d, sc, mx, pct,
+                                                   ("  " + t) if t else ""))
+        lines.append("")
+    if not any_rows:
+        lines.append("مفيش درجات مسجلة — سجّل: /grade fiqh 18/20")
+        return "\n".join(lines).strip() + "\n"
+    lines.append("متوسطك الكلي لكل مادة: /grades · اتجاهك: /gradetrend")
+    return "\n".join(lines).strip() + "\n"
+
+
+def sleep_import(text, st=None):
+    """يسجّل نوم كذا يوم مرة واحدة: «2026-12-28:7 | 2026-12-29:6.5»."""
+    st = load() if st is None else st
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, ("اكتب كده: <code>/sleepimport 2026-12-28:7 | 2026-12-29:6.5</code>")
+    if len(items) > 14:
+        return False, "١٤ يوم في المرة الواحدة كفاية."
+    t = now_local().date()
+    done = 0
+    bad = []
+    for it in items:
+        if ":" not in it:
+            bad.append(it[:20])
+            continue
+        day_s, hours = it.rsplit(":", 1)
+        try:
+            d = dt.date.fromisoformat(day_s.strip()[:10])
+        except (TypeError, ValueError):
+            bad.append(it[:20])
+            continue
+        if d > t:
+            bad.append(it[:20])
+            continue
+        ok, _msg = add_sleep(hours.strip().replace(",", "."), st=st, day=d.isoformat())
+        if ok:
+            done += 1
+        else:
+            bad.append(it[:20])
+    if not done:
+        return False, "ما اتسجلش ولا يوم. الشكل: <code>2026-12-28:7</code>"
+    out = "😴 <b>سجل النوم اتحدّث</b>"
+    out += "\n\nاتسجل: <b>%d</b> يوم" % done
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف نومك: <code>/sleeptrend</code>"
+    return True, out
