@@ -77,6 +77,7 @@ DEFAULT = {
     "hard_goal_week": 0,         # هدف عدد الملفات الصعبة في الأسبوع
     "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
+    "topic_history": [],         # [{"sid","t","c","from","d"}] تاريخ تغيّر ثقتك في الموضوع
     "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
@@ -6392,6 +6393,8 @@ HELP_GROUPS = [
         ("/gradewhy", "سبب درجة مادة (و /gradewhy fiqh نص)"),
         ("/remindedit", "عدّل وقت أو نص تذكير"),
         ("/topicnote", "ملاحظة على موضوع (و /topicnote fiqh الوضوء نص)"),
+        ("/topictrend", "ثقتك في مواضيعك: إيه اللي اتحسن وإيه اللي نزل"),
+        ("/examweak", "امتحاناتك الجاية والمواضيع الضعيفة فيها"),
         ("/hardclearall", "شيل علامة الصعب عن كل الملفات"),
         ("/planunpinall", "فك تثبيت كل ملفات الخطة"),
         ("/sleepwhy", "سبب نوم امبارح"),
@@ -20951,6 +20954,12 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/topictrend", "/اتجاه_مواضيعي"):
+        return (topictrend_text(int(args[0]) if args and str(args[0]).isdigit() else 30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examweak", "/امتحاناتي_وضعفي"):
+        return (exam_weak_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/missdays", "/غلطاتي_يوميًا"):
         return (miss_days_text(14, st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -21982,7 +21991,14 @@ def add_topic(sid, title, conf, st=None):
         return False, "الرقم من ١ لـ٥: <code>/topics %s %s 2</code>" % (sid, title)
     if c < 1 or c > 5:
         return False, "الثقة من ١ (ضعيف جدًا) لـ٥ (متقن)."
-    st.setdefault("topics", {}).setdefault(sid, {})[title] = {"c": c, "d": today()}
+    topics = st.setdefault("topics", {}).setdefault(sid, {})
+    prev = topics.get(title) if isinstance(topics.get(title), dict) else {}
+    old_c = int(prev.get("c") or 0)
+    topics[title] = {"c": c, "d": today()}
+    if old_c and old_c != c:
+        hist = st.setdefault("topic_history", [])
+        hist.append({"sid": sid, "t": title, "c": c, "from": old_c, "d": today()})
+        st["topic_history"] = hist[-400:]
     save(st)
     return True, "📌 سجلت «%s» في %s — ثقة %d/٥ (%s)." % (
         title, (section(sid) or {}).get("n") or sid, c, CONF_LABELS.get(c, ""))
@@ -28530,6 +28546,110 @@ def topic_note_add(ref, text, st=None):
     save(st)
     return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
         _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def topictrend_text(days=30, st=None):
+    """ثقتك في مواضيعك: إيه اللي اتحسن وإيه اللي نزل خلال آخر كام يوم."""
+    st = load() if st is None else st
+    span = max(1, int(days or 30))
+    cut = (now_local().date() - dt.timedelta(days=span - 1)).isoformat()
+    hist = [h for h in (st.get("topic_history") or [])
+            if isinstance(h, dict) and str(h.get("d") or "") >= cut]
+    lines = ["📈 <b>تغيّر ثقتك في المواضيع</b> — آخر %d يوم" % span, ""]
+    if not hist:
+        lines.append("مفيش تغيير مسجل لسه.")
+        lines.append("")
+        lines.append("سجّل ثقتك: <code>/topics fiqh الوضوء 3</code>")
+        lines.append("ولما تغيّرها تاني، التغيير هيظهر هنا.")
+        return "\n".join(lines)
+    first, last = {}, {}
+    for h in sorted(hist, key=lambda x: str(x.get("d") or "")):
+        k = key(str(h.get("sid") or ""), str(h.get("t") or ""))
+        from_c = int(h.get("from") or 0)
+        c = int(h.get("c") or 0)
+        if k not in first:
+            first[k] = from_c or c
+        last[k] = c
+    up, down, same = [], [], []
+    for k in last:
+        s_id, title = k.split("::", 1)
+        d = last[k] - first[k]
+        row = (abs(d), s_id, title, first[k], last[k])
+        if d > 0:
+            up.append(row)
+        elif d < 0:
+            down.append(row)
+        else:
+            same.append(row)
+    up.sort(reverse=True)
+    down.sort(reverse=True)
+    if up:
+        lines.append("⬆️ <b>اتحسنت</b>")
+        for _d, s_id, title, a, b in up[:5]:
+            sec = section(s_id) or {}
+            lines.append("• %s (%s): %d/٥ → %d/٥" % (
+                _esc(_clip(title, 34)), _esc(sec.get("n") or s_id), a, b))
+        lines.append("")
+    if down:
+        lines.append("⬇️ <b>نزلت</b>")
+        for _d, s_id, title, a, b in down[:5]:
+            sec = section(s_id) or {}
+            lines.append("• %s (%s): %d/٥ → %d/٥" % (
+                _esc(_clip(title, 34)), _esc(sec.get("n") or s_id), a, b))
+        lines.append("")
+    if not up and not down:
+        lines.append("ثقتك ثابتة في كل المواضيع اللي سجلتها — جرّب تعيد تقييم نفسك.")
+        lines.append("")
+    weak = [r for r in last.items() if r[1] <= 2]
+    if weak:
+        lines.append("ثقتك لسه ضعيفة في <b>%d</b> موضوع — راجعها: <code>/topics</code>" % len(weak))
+    lines.append("الأضعف الأول: <code>/topicorder</code> · خطة: <code>/topicplan</code>")
+    return "\n".join(lines)
+
+
+def exam_weak_text(st=None):
+    """لكل امتحان جاي: فاضل كام يوم وإيه المواضيع الضعيفة اللي لازم تراجعها."""
+    st = load() if st is None else st
+    exams = st.get("exams") or {}
+    t = now_local().date()
+    rows = []
+    for sid, d in exams.items():
+        try:
+            day = dt.date.fromisoformat(str(d)[:10])
+        except (TypeError, ValueError):
+            continue
+        left = (day - t).days
+        if left < 0:
+            continue
+        rows.append((left, sid, day.isoformat()))
+    rows.sort()
+    lines = ["🎯 <b>امتحاناتك الجاية والمواضيع الضعيفة</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for left, sid, day in rows[:6]:
+        sec = section(sid) or {}
+        topics = (st.get("topics") or {}).get(sid) or {}
+        weak = sorted([(int(v.get("c") or 0), k) for k, v in topics.items()
+                       if isinstance(v, dict)],
+                      key=lambda x: (x[0], x[1]))
+        weak = [w for w in weak if w[0] <= 2]
+        when = ("النهارده" if left == 0 else ("بكرة" if left == 1 else "فاضل %d يوم" % left))
+        lines.append("<b>%s</b> — %s (%s)" % (_esc(sec.get("n") or sid), day, when))
+        if weak:
+            lines.append("   ضعيف: " + " · ".join(
+                "%s %d/٥" % (_esc(_clip(name, 24)), c) for c, name in weak[:5]))
+        elif topics:
+            lines.append("   كل مواضيعك المسجلة ٣/٥ أو أحسن 👍")
+        else:
+            lines.append("   مفيش مواضيع مسجلة — <code>/topics %s الوضوء 3</code>" % sid)
+        lines.append("")
+    nxt = rows[0]
+    lines.append("ابدأ بامتحان <b>%s</b>: <code>/examplan %s</code>"
+                 % (_esc((section(nxt[1]) or {}).get("n") or nxt[1]), nxt[1]))
+    return "\n".join(lines)
 
 
 def topic_notes_text(sid=None, st=None):

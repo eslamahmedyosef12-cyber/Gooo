@@ -14980,6 +14980,8 @@ def command_handlers():
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
         CommandHandler("backup", cmd_backup),
+        CommandHandler("examslip", cmd_examslip),
+        CommandHandler("mistakerate", cmd_mistakerate),
         CommandHandler("classplanfile", cmd_classplanfile),
         CommandHandler("parentmonthfile", cmd_parentmonthfile),
         CommandHandler("revweekfile", cmd_revweekfile),
@@ -23614,6 +23616,8 @@ def help_lines() -> str:
         "/revweekfile خطة مراجعة الأسبوع كملف\n"
         "/backup (للمشرف) نسخة احتياطية من قاعدة البيانات\n"
         "/classplanfile (للمشرف) خطة الحصص كملف\n"
+        "/examslip كشف امتحانات المستويات كملف للطباعة\n"
+        "/mistakerate نسبة إغلاق أخطائك مستوى بمستوى\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -33261,6 +33265,125 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def exam_slip(uid):
+    """كشف امتحانات المستويات كملف للطباعة: التاريخ، فاضل كام يوم، الوقت، المكان، الهدف."""
+    uid = int(uid)
+    exams = level_exams(uid)
+    if not exams:
+        return None, "مفيش امتحانات مسجلة — حدد موعد: /examdate 3 2027-01-10"
+    meta = exam_meta(uid) or {}
+    goals = {int(r["level"]): r for r in exam_goal_rows(uid)}
+    t = today()
+    lines = ["كشف امتحانات المستويات", "=" * 24, "اتولد: %s" % t.isoformat(), ""]
+    for r in exams:
+        lv = int(r["lv"])
+        days = int(r["days"])
+        if days == 0:
+            when = "النهارده"
+        elif days == 1:
+            when = "بكرة"
+        elif days > 0:
+            when = "فاضل %d يوم" % days
+        else:
+            when = "فات من %d يوم" % -days
+        lines.append("مستوى %d — %s (%s)" % (lv, r["date"], when))
+        rec = meta.get(str(lv)) or {}
+        bits = []
+        if rec.get("time"):
+            bits.append("الساعة %s" % rec["time"])
+        if rec.get("place"):
+            bits.append("المكان %s" % rec["place"])
+        g = goals.get(lv)
+        if g and g.get("goal"):
+            bits.append("هدفك %d%%" % int(g["goal"]))
+            if g.get("best") is not None:
+                bits.append("أحسن نتيجة %d%%" % int(round(g["best"])))
+        if bits:
+            lines.append("   " + " · ".join(bits))
+        lines.append("")
+    upcoming = [r for r in exams if int(r["days"]) >= 0]
+    if upcoming:
+        nxt = upcoming[0]
+        lines.append("أقرب امتحان: مستوى %d فاضل %d يوم." % (int(nxt["lv"]), int(nxt["days"])))
+    else:
+        lines.append("كل الامتحانات المسجلة فاتت — حدد اللي جاي: /examdate 3 2027-01-10")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("examslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "exams-slip.txt"
+
+
+async def cmd_examslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = exam_slip(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📅 كشف امتحاناتك جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def mistake_rate_rows(uid):
+    """نسبة إغلاق الأخطاء لكل مستوى: كام غلطة، كام اتقفلت، وكام لسه مفتوحة."""
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n, "
+                "SUM(CASE WHEN mastered=1 THEN 1 ELSE 0 END) m, "
+                "COALESCE(AVG(hits),0) h FROM mistakes WHERE user_id=? "
+                "GROUP BY level ORDER BY level", (uid,))
+    out = []
+    for r in rows:
+        n = int(r.get("n") or 0)
+        m = int(r.get("m") or 0)
+        out.append({"level": int(r.get("level") or 0), "n": n, "closed": m,
+                    "open": n - m, "rate": (100.0 * m / n) if n else 0.0,
+                    "hits": float(r.get("h") or 0)})
+    return out
+
+
+def mistake_rate_text(uid):
+    """نسبة إغلاق أخطائك مستوى بمستوى — بتوريك فين بتقفل غلطاتك وفين بتتراكم."""
+    rows = mistake_rate_rows(uid)
+    lines = ["🧮 <b>نسبة إغلاق أخطائك مستوى بمستوى</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مسجلة لسه — اتمرن وغلطاتك هتتجمع هنا.")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code> · ورقة الأخطاء: <code>/mistakesheet 3</code>")
+        return "\n".join(lines)
+    total = sum(r["n"] for r in rows)
+    closed = sum(r["closed"] for r in rows)
+    for r in rows:
+        lines.append("مستوى %d: <b>%d%%</b> مقفول — %d من %d (فاضل %d)"
+                     % (r["level"], int(round(r["rate"])), r["closed"], r["n"], r["open"]))
+        if r["hits"]:
+            lines.append("   متوسط التكرار: %.1f مرة للسؤال" % r["hits"])
+    lines.append("")
+    lines.append("الإجمالي: <b>%d%%</b> (%d من %d)" % (
+        int(round(100.0 * closed / total)) if total else 0, closed, total))
+    worst = max(rows, key=lambda r: (r["open"], -r["rate"]))
+    if worst["open"]:
+        lines.append("أكتر مستوى محتاج شغل: <b>مستوى %d</b> — %d غلطة مفتوحة."
+                     % (worst["level"], worst["open"]))
+        lines.append("افتح ورقتك: <code>/mistakesheet %d</code>" % worst["level"])
+    else:
+        lines.append("🎉 كل غلطاتك مقفولة — كمّل تمرين.")
+    return "\n".join(lines)
+
+
+async def cmd_mistakerate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_rate_text(update.effective_user.id),
+                                   reply_markup=_home_kb())
+
+
 def backup_file():
     """نسخة احتياطية من قاعدة البيانات — للمشرف."""
     try:
