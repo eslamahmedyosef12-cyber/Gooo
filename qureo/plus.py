@@ -15110,6 +15110,8 @@ def command_handlers():
         CommandHandler("attendcsv", cmd_attendcsv),
         CommandHandler("mooddel", cmd_mooddel),
         CommandHandler("notice", cmd_notice),
+        CommandHandler("difficulty", cmd_difficulty),
+        CommandHandler("votedel", cmd_votedel),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22819,6 +22821,92 @@ def notice_text(for_owner=False):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- صعوبة أسئلتك + مسح تصويت (دورة ٢٣٦)
+DIFF_ALIASES = {"easy": "easy", "سهل": "easy", "normal": "normal", "عادي": "normal",
+                "hard": "hard", "تحدي": "hard", "صعب": "hard"}
+
+
+def difficulty_view(uid):
+    """صعوبة الأسئلة لكل مستوى عندك."""
+    uid = int(uid)
+    out = []
+    for lv in C.index()["levels"]:
+        n = int(lv["n"])
+        out.append({"level": n, "title": str(lv.get("title") or ""),
+                    "diff": level_diff(uid, n)})
+    return out
+
+
+def difficulty_set(uid, level, value):
+    """يغيّر صعوبة الأسئلة لمستوى."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: <code>/difficulty 3 hard</code>"
+    try:
+        C.level(lv)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % lv
+    key = DIFF_ALIASES.get(str(value or "").strip().lower())
+    if not key:
+        return False, "الصعوبة: <code>easy</code> أو <code>normal</code> أو <code>hard</code>"
+    set_pref(uid, "lv:%d" % lv, "diff", key)
+    label = dict(DIFFS).get(key, key)
+    return True, "\u2699\uFE0F صعوبة المستوى %d بقت <b>%s</b>." % (lv, label)
+
+
+def difficulty_text(uid):
+    rows = difficulty_view(uid)
+    lines = ["\u2699\uFE0F <b>صعوبة أسئلتك</b>", ""]
+    if not rows:
+        lines.append("مفيش مستويات متاحة.")
+        return "\n".join(lines)
+    labels = dict(DIFFS)
+    for r in rows[:8]:
+        lines.append("• المستوى %d: <b>%s</b>"
+                     % (r["level"], labels.get(r["diff"], r["diff"])))
+    lines.append("")
+    lines.append("غيّرها: <code>/difficulty 3 hard</code> (easy · normal · hard)")
+    return "\n".join(lines)
+
+
+def poll_delete(poll_id):
+    """يمسح تصويت وأصواته."""
+    try:
+        pid = int(str(poll_id).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم التصويت: <code>/votedel 3</code>"
+    row = _one("SELECT id, question FROM px_poll WHERE id=?", (pid,))
+    if not row:
+        return False, "مفيش تصويت بالرقم ده."
+    _exec("DELETE FROM px_vote WHERE poll_id=?", (pid,))
+    _exec("DELETE FROM px_poll WHERE id=?", (pid,))
+    return True, "\U0001F5D1 مسحت تصويت <b>#%d</b> — <i>%s</i>" % (pid, esc(
+        str(row["question"])[:80]))
+
+
+async def cmd_difficulty(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = [str(a).strip() for a in (context.args or [])]
+    if len(args) >= 2:
+        ok, msg = difficulty_set(uid, args[0], args[1])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(difficulty_text(uid), reply_markup=_home_kb())
+
+
+async def cmd_votedel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    ok, msg = poll_delete(context.args[0] if context.args else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
 async def cmd_mooddel(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -23435,6 +23523,8 @@ def help_lines() -> str:
         "/attendcsv نزّل سجل حضورك كملف\n"
         "/mooddel امسح تسجيل طاقة غلط\n"
         "/notice لوحة إعلانات الفصل (المشرف ينشر)\n"
+        "/difficulty صعوبة أسئلتك لكل مستوى (مثال: /difficulty 3 hard)\n"
+        "/votedel (للمشرف) امسح تصويت من الأرشيف\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

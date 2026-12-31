@@ -6330,6 +6330,8 @@ HELP_GROUPS = [
         ("/planunpin", "فك تثبيت ملف في الخطة"),
         ("/topicdel", "امسح موضوع اتسجل غلط"),
         ("/mooddel", "امسح تسجيل طاقة غلط"),
+        ("/topicrename", "غيّر اسم موضوع مع الاحتفاظ بثقتك"),
+        ("/hardclear", "شيل علامة «صعب» عن ملف"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17453,6 +17455,61 @@ def feel_vs_result_text(st=None):
 # ------------------------------------------------- مواضيع ودرجات بالجملة (دورة ٢٣٣)
 # ------------------------------------------------- تعديل ملاحظة + فك تثبيت ملف (دورة ٢٣٤)
 # ------------------------------------------------- امسح موضوع/طاقة مسجلة غلط (دورة ٢٣٥)
+# ------------------------------------------------- غيّر اسم موضوع + شيل تعليم الصعب (دورة ٢٣٦)
+def topic_rename(sid, old, new, st=None):
+    """يغيّر اسم موضوع مع الاحتفاظ بثقتك فيه."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    old = str(old or "").strip()
+    new = str(new or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    topics = (st.get("topics") or {}).get(sid) or {}
+    if not topics:
+        return False, "مفيش مواضيع مسجلة في %s." % sid
+    if not old or not new:
+        return False, "اكتب الاسم القديم والجديد: <code>/topicrename fiqh الوضوء الطهارة</code>"
+    hit = old if old in topics else None
+    if not hit:
+        near = [x for x in topics if old in x or x in old]
+        if len(near) == 1:
+            hit = near[0]
+    if not hit:
+        return False, "مفيش موضوع اسمه «%s»." % _clip(old, 30)
+    if new == hit:
+        return False, "الاسم القديم والجديد زي بعض."
+    if new in topics:
+        return False, "فيه موضوع بالاسم الجديد ده بالفعل."
+    topics[new] = topics.pop(hit)
+    save(st)
+    return True, "\u270F\uFE0F غيّرت «%s» لـ <b>%s</b> — ثقتك محفوظة." % (_clip(hit, 30),
+                                                                        _clip(new, 30))
+
+
+def hard_unmark(sid, title, st=None):
+    """يشيل علامة «صعب» عن ملف."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    title = str(title or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    if not title:
+        return False, "اكتب اسم الملف: <code>/hardclear fiqh الوضوء</code>"
+    titles = file_titles(sid)
+    hit = title if title in titles else None
+    if not hit:
+        near = [x for x in titles if title in x or x in title]
+        if len(near) == 1:
+            hit = near[0]
+    if not hit:
+        return False, "مفيش ملف اسمه «%s» في %s." % (_clip(title, 30),
+                                                    (section(sid) or {}).get("n") or sid)
+    if not is_hard(sid, hit, st):
+        return False, "الملف ده مش متعلّم صعب أصلاً."
+    toggle_hard(sid, hit, st)
+    return True, "\u2705 شلت علامة «صعب» عن <b>%s</b>." % _clip(hit, 40)
+
+
 def topic_del(sid, title, st=None):
     """يمسح موضوع من خريطة مواضيعك."""
     st = load() if st is None else st
@@ -19274,6 +19331,18 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicrename", "/غيّر_اسم_موضوع"):
+        if len(args) < 3:
+            return ("اكتب: <code>/topicrename fiqh الوضوء الطهارة</code>", None, None)
+        ok, msg = topic_rename(args[0], args[1], " ".join(args[2:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardclear", "/شيل_الصعب"):
+        if len(args) < 2:
+            return ("اكتب: <code>/hardclear fiqh الوضوء</code>", None, None)
+        ok, msg = hard_unmark(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F525 الصعب", "callback_data": "home"}]]}, None)
     if cmd in ("/topicdel", "/امسح_موضوع"):
         if len(args) < 2:
             return ("اكتب: <code>/topicdel fiqh الوضوء</code>", None, None)
