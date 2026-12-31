@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("classaward", cmd_classaward),
+        CommandHandler("classreward", cmd_classreward),
         CommandHandler("attendgoal", cmd_attendgoal),
         CommandHandler("challengeboard", cmd_challengeboard),
         CommandHandler("classplan", cmd_classplan),
@@ -23582,6 +23584,8 @@ def help_lines() -> str:
         "/studentgoal هدفك في المستويات وتاريخه\n"
         "/attendgoal هدف حضورك (و /attendgoal 90 يحدده)\n"
         "/challengeboard ترتيب تحدي الفصل\n"
+        "/classaward (للمشرف) طالب الأسبوع بالنقاط\n"
+        "/classreward (للمشرف) مكافأة تحدي الفصل\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -26061,6 +26065,9 @@ def class_quest_text(uid=None):
     lines.append("الهدف: <b>%d</b> إجابة صح · وصلنا <b>%d</b> (%d%%)"
                  % (p["goal"], p["total"], pct))
     lines.append(bar(pct))
+    _rw = class_reward_get()
+    if _rw:
+        lines.append("🎁 المكافأة: %s" % esc(_rw))
     lines.append("")
     if p["total"] >= p["goal"]:
         lines.append("🎉 الفصل خلّص التحدي — زوّدوا الهدف: <code>/classquest %d</code>"
@@ -32298,3 +32305,148 @@ async def cmd_challengeboard(update: Update, context: ContextTypes.DEFAULT_TYPE)
         return
     await update.message.reply_text(challenge_board_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+
+# ---------------------- طالب الأسبوع ومكافأة التحدي (دورة ٢٤٨)
+def class_award_rows(days=7):
+    """ترتيب مركّب: إجابات صح + حضور + محاكاة في آخر كام يوم."""
+    days = max(1, min(30, int(days)))
+    since = (today() - dt.timedelta(days=days - 1)).isoformat()
+    _ensure_attend()
+    ans = {int(r["user_id"]): int(r["n"] or 0) for r in _all(
+        "SELECT user_id, COUNT(*) n FROM px_events WHERE ts>=? AND "
+        "(kind='qotd' AND data='ok' OR kind='srs_answer' AND data='ok' "
+        "OR kind='daily_answer' AND data LIKE '%:ok' OR kind='drill_answer' AND data='1') "
+        "GROUP BY user_id", (since,))}
+    att = {int(r["user_id"]): int(r["n"] or 0) for r in _all(
+        "SELECT user_id, COUNT(*) n FROM px_attend WHERE at>=? GROUP BY user_id",
+        (since,))}
+    try:
+        mocks = {int(r["user_id"]): int(r["n"] or 0) for r in _all(
+            "SELECT user_id, COUNT(*) n FROM px_mock WHERE started>=? GROUP BY user_id",
+            (since,))}
+    except Exception:  # noqa: BLE001
+        mocks = {}
+    names = {}
+    try:
+        for s in roster_rows(limit=500):
+            names[int(s["uid"])] = str(s["name"] or "")
+    except Exception:  # noqa: BLE001
+        names = {}
+    uids = set(ans) | set(att) | set(mocks)
+    rows = []
+    for uid in uids:
+        a = ans.get(uid, 0)
+        t = att.get(uid, 0)
+        m = mocks.get(uid, 0)
+        score = a + 3 * t + 5 * m
+        if score <= 0:
+            continue
+        rows.append({"uid": int(uid), "name": names.get(int(uid)) or str(uid),
+                     "answers": a, "attend": t, "mocks": m, "score": score})
+    rows.sort(key=lambda r: (-r["score"], -r["answers"], r["name"]))
+    return rows
+
+
+def class_award_text(days=7):
+    rows = class_award_rows(days)
+    lines = ["🥇 <b>طالب الأسبوع</b> — آخر %d يوم" % max(1, min(30, int(days))), ""]
+    if not rows:
+        lines.append("مفيش نشاط مسجل الأسبوع ده لسه.")
+        lines.append("")
+        lines.append("كل إجابة صح أو حضور أو محاكاة بتتضاف تلقائي.")
+        return "\n".join(lines)
+    top = rows[0]
+    lines.append("الفايز: <b>%s</b> (%d نقطة)" % (esc(top["name"]), top["score"]))
+    bits = []
+    if top["answers"]:
+        bits.append("%d إجابة صح" % top["answers"])
+    if top["attend"]:
+        bits.append("%d حصة حضور" % top["attend"])
+    if top["mocks"]:
+        bits.append("%d محاكاة" % top["mocks"])
+    if bits:
+        lines.append("عمل: " + " · ".join(bits))
+    lines.append("")
+    medals = ["🥇", "🥈", "🥉"]
+    for i, r in enumerate(rows[:5], 1):
+        mark = medals[i - 1] if i <= 3 else "%d." % i
+        lines.append("%s %s — <b>%d</b> نقطة (إجابات %d · حضور %d · محاكاة %d)"
+                     % (mark, esc(r["name"]), r["score"], r["answers"],
+                        r["attend"], r["mocks"]))
+    if len(rows) > 5:
+        lines.append("…و%d طالب كمان نشطين." % (len(rows) - 5))
+    lines.append("")
+    lines.append("تحدي الفصل: <code>/classquest</code> · ترتيبه: <code>/challengeboard</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classaward(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(class_award_text(args[0] if args else 7),
+                                    reply_markup=owner_kb())
+
+
+QUEST_REWARD_KEY = "quest_reward"
+
+
+def class_reward_get():
+    """مكافأة تحدي الفصل لو متحددة."""
+    return str(meta_get(QUEST_REWARD_KEY, "") or "").strip()
+
+
+def class_reward_set(text):
+    """المشرف يحدد مكافأة التحدي (أو يشيلها بـ off)."""
+    raw = " ".join(str(text or "").split())[:120]
+    if not raw:
+        return False, "اكتب المكافأة: <code>/classreward رحلة آخر السنة</code>"
+    if raw.lower() in ("off", "بدون", "-", "الغاء", "إلغاء"):
+        meta_set(QUEST_REWARD_KEY, "")
+        return True, "🧹 اتشالت مكافأة التحدي."
+    if len(raw) < 3:
+        return False, "اكتب المكافأة كاملة: <code>/classreward رحلة آخر السنة</code>"
+    meta_set(QUEST_REWARD_KEY, raw)
+    return True, "🎁 مكافأة التحدي بقت: <b>%s</b>" % esc(raw)
+
+
+def class_reward_text():
+    reward = class_reward_get()
+    lines = ["🎁 <b>مكافأة تحدي الفصل</b>", ""]
+    if not reward:
+        lines.append("مفيش مكافأة متحددة.")
+        lines.append("")
+        lines.append("حددها: <code>/classreward رحلة آخر السنة</code>")
+        return "\n".join(lines)
+    p = class_quest_progress()
+    lines.append("المكافأة: <b>%s</b>" % esc(reward))
+    if p["goal"]:
+        pct = min(100, int(round(100.0 * p["total"] / p["goal"])))
+        lines.append("التقدم: %d من %d إجابة (%d%%) · فاضل %d يوم"
+                     % (p["total"], p["goal"], pct, p["days"]))
+        if p["total"] >= p["goal"]:
+            lines.append("🎉 الفصل وصل الهدف — المكافأة مستحقة!")
+        else:
+            left = p["goal"] - p["total"]
+            lines.append("فاضل <b>%d</b> إجابة صح." % left)
+    else:
+        lines.append("مفيش هدف متحدد للتحدي — <code>/classquest 500</code>")
+    lines.append("")
+    lines.append("تحدي الفصل: <code>/classquest</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classreward(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if args:
+        ok, msg = class_reward_set(" ".join(args))
+    else:
+        msg = class_reward_text()
+    await update.message.reply_text(msg, reply_markup=owner_kb())

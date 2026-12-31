@@ -92,6 +92,7 @@ DEFAULT = {
     "subj_goal": {},           # sid -> هدف الدقايق الأسبوعي للمادة
     "plan_pin": {},            # "sid::title" -> 1 ملف مثبّت في الخطة
     "mute_until": "",          # إيقاف التنبيهات لحد الوقت ده (ISO)
+    "week_prize": {},          # مكافأة الأسبوع: {"w": "YYYY-Www", "t": نص}
 }
 
 
@@ -6380,6 +6381,8 @@ HELP_GROUPS = [
         ("/examrevsheet", "ورقة مراجعة مادة قبل امتحانها"),
         ("/weekroll", "رحّل اللي فاضل للأسبوع الجاي"),
         ("/bookimport", "ضيف كذا كتاب مرة واحدة"),
+        ("/weekprize", "مكافأة الأسبوع وحصيلتك"),
+        ("/badge", "شاراتك اللي كسبتها واللي جاية"),
         ("/missimport", "سجّل كذا غلطة مرة واحدة"),
         ("/targetsheet", "ورقة أهدافك وفرقها عن متوسطك"),
         ("/tnoteimport", "سجّل كلام المدرس دفعة واحدة"),
@@ -19740,6 +19743,18 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F4DD أخطائي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekprize", "/مكافأة_الأسبوع"):
+        if args:
+            ok, msg = week_prize_set(" ".join(args), st)
+        else:
+            msg = week_prize_text(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F3C6 حصيلة الأسبوع", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/badge", "/شاراتي"):
+        return (badge_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F4CA أرقامي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27741,3 +27756,157 @@ def miss_import(sid, text, st=None):
         out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
     out += "\n\nشوف أسبابك: <code>/miss %s</code>" % sid
     return True, out
+
+
+# ----------------------------- مكافأة الأسبوع وشاراتك (دورة ٢٤٨)
+def week_key(d=None):
+    """مفتاح الأسبوع زي 2026-W53."""
+    d = d or now_local().date()
+    iso = d.isocalendar()
+    return "%04d-W%02d" % (iso[0], iso[1])
+
+
+def week_prize_get(st=None):
+    """مكافأة الأسبوع الحالي (أو نص فاضي)."""
+    st = st or load()
+    rec = st.get("week_prize") or {}
+    if not isinstance(rec, dict):
+        return ""
+    if str(rec.get("w") or "") != week_key():
+        return ""
+    return str(rec.get("t") or "").strip()
+
+
+def week_prize_set(text, st=None):
+    """يحدد مكافأة الأسبوع (أو يشيلها بـ off)."""
+    st = load() if st is None else st
+    raw = " ".join(str(text or "").split())[:100]
+    if not raw:
+        return False, "اكتب المكافأة: <code>/weekprize فيلم يوم الجمعة</code>"
+    if raw.lower() in ("off", "بدون", "-", "الغاء", "إلغاء"):
+        st["week_prize"] = {}
+        save(st)
+        return True, "🧹 اتشالت مكافأة الأسبوع."
+    if len(raw) < 3:
+        return False, "اكتب المكافأة كاملة: <code>/weekprize فيلم يوم الجمعة</code>"
+    st["week_prize"] = {"w": week_key(), "t": raw}
+    save(st)
+    return True, "🎁 مكافأة الأسبوع بقت: <b>%s</b>" % _esc(raw)
+
+
+def week_progress(st=None):
+    """حصيلة الأسبوع: ملفات ودقايق مقابل أهدافك."""
+    st = st or load()
+    t = now_local().date()
+    start = t - dt.timedelta(days=(t.weekday() - 5) % 7)
+    since = start.isoformat()
+    files = 0
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and str(v.get("done") or "")[:10] >= since:
+            files += 1
+    minutes = 0
+    for d, m in (st.get("minutes_by_day") or {}).items():
+        if str(d) >= since:
+            try:
+                minutes += int(m or 0)
+            except (TypeError, ValueError):
+                pass
+    return {"files": files, "minutes": minutes,
+            "files_goal": int(st.get("files_week_goal") or 0),
+            "minutes_goal": int(st.get("focus_goal_week") or 0)}
+
+
+def week_prize_text(st=None):
+    st = load() if st is None else st
+    prize = week_prize_get(st)
+    p = week_progress(st)
+    lines = ["🎁 <b>مكافأة الأسبوع</b>", ""]
+    if not prize:
+        lines.append("مفيش مكافأة متحددة للأسبوع ده.")
+        lines.append("")
+        lines.append("حددها: <code>/weekprize فيلم يوم الجمعة</code>")
+        return "\n".join(lines)
+    lines.append("مكافأتك: <b>%s</b>" % _esc(prize))
+    lines.append("")
+    lines.append("حصيلة الأسبوع: <b>%d</b> ملف · <b>%d</b> دقيقة" % (p["files"], p["minutes"]))
+    if p["files_goal"] or p["minutes_goal"]:
+        ok = True
+        if p["files_goal"]:
+            mark = "✅" if p["files"] >= p["files_goal"] else "🟡"
+            lines.append("%s هدف الملفات: %d من %d" % (mark, p["files"], p["files_goal"]))
+            ok = ok and p["files"] >= p["files_goal"]
+        if p["minutes_goal"]:
+            mark = "✅" if p["minutes"] >= p["minutes_goal"] else "🟡"
+            lines.append("%s هدف الدقايق: %d من %d" % (mark, p["minutes"], p["minutes_goal"]))
+            ok = ok and p["minutes"] >= p["minutes_goal"]
+        lines.append("")
+        if ok:
+            lines.append("🎉 استحقيت المكافأة — خدها وانت مرتاح.")
+        else:
+            lines.append("كمّل شغل الأسبوع وتاخدها.")
+    else:
+        lines.append("")
+        lines.append("حدد أهداف الأسبوع عشان تعرف تستحقها: "
+                     "<code>/wgoal 10</code> · <code>/fgoal 300</code>")
+    lines.append("حصيلة الأسبوع: <code>/weekwins</code>")
+    return "\n".join(lines)
+
+
+def badge_rows(st=None):
+    """شاراتك: (العنوان، الحالي، الهدف) لكل إنجاز."""
+    st = load() if st is None else st
+    done_files = 0
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and v.get("done"):
+            done_files += 1
+    grades = sum(len(v) for v in (st.get("grades") or {}).values() if isinstance(v, list))
+    fixed = len([r for r in (st.get("mistake_bank") or [])
+                 if isinstance(r, dict) and r.get("fixed")])
+    books_done = len([b for b in (st.get("books") or [])
+                      if isinstance(b, dict) and int(b.get("page") or 0) > 0
+                      and int(b.get("page") or 0) >= int(b.get("pages") or 1)])
+    exams = sum(len(v) for v in (st.get("exam_results") or {}).values() if isinstance(v, list))
+    minutes = int(st.get("minutes") or 0)
+    best = max(int(st.get("streak") or 0), int(st.get("best_streak") or 0))
+    mood_days = len([k for k in (st.get("mood") or {}) if k])
+    sleep_days = len([k for k in (st.get("sleep") or {}) if k])
+    return [
+        {"title": "أول ملف تخلصه", "cur": min(done_files, 1), "target": 1},
+        {"title": "١٠ ملفات", "cur": min(done_files, 10), "target": 10},
+        {"title": "٥٠ ملف", "cur": min(done_files, 50), "target": 50},
+        {"title": "سلسلة ٣ أيام", "cur": min(best, 3), "target": 3},
+        {"title": "سلسلة ٧ أيام", "cur": min(best, 7), "target": 7},
+        {"title": "سلسلة ٣٠ يوم", "cur": min(best, 30), "target": 30},
+        {"title": "٦٠ دقيقة تركيز", "cur": min(minutes, 60), "target": 60},
+        {"title": "١٠ ساعات تركيز", "cur": min(minutes, 600), "target": 600},
+        {"title": "٥٠ ساعة تركيز", "cur": min(minutes, 3000), "target": 3000},
+        {"title": "٥ درجات مسجلة", "cur": min(grades, 5), "target": 5},
+        {"title": "٢٥ درجة مسجلة", "cur": min(grades, 25), "target": 25},
+        {"title": "٥ غلطات اتصلحت", "cur": min(fixed, 5), "target": 5},
+        {"title": "كتاب خلصته", "cur": min(books_done, 1), "target": 1},
+        {"title": "٣ كتب خلصتها", "cur": min(books_done, 3), "target": 3},
+        {"title": "نتيجة امتحان مسجلة", "cur": min(exams, 1), "target": 1},
+        {"title": "٧ أيام نوم مسجل", "cur": min(sleep_days, 7), "target": 7},
+        {"title": "٧ أيام طاقة مسجل", "cur": min(mood_days, 7), "target": 7},
+    ]
+
+
+def badge_text(st=None):
+    st = load() if st is None else st
+    rows = badge_rows(st)
+    got = [b for b in rows if b["cur"] >= b["target"]]
+    left = sorted([b for b in rows if b["cur"] < b["target"]],
+                  key=lambda b: b["target"] - b["cur"])
+    lines = ["🏅 <b>شاراتك</b> — %d من %d" % (len(got), len(rows)), ""]
+    if got:
+        lines.append("<b>اللي كسبته:</b>")
+        for b in got:
+            lines.append("• %s ✅" % b["title"])
+    if left:
+        lines.append("")
+        lines.append("<b>اللي جاي:</b>")
+        for b in left[:5]:
+            lines.append("• %s — %d/%d" % (b["title"], b["cur"], b["target"]))
+    lines.append("")
+    lines.append("الشارة بتتفتح لوحدها أول ما توصل الرقم — شوف أرقامك: <code>/records</code>")
+    return "\n".join(lines)
