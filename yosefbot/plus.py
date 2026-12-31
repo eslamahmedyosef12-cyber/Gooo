@@ -93,6 +93,8 @@ DEFAULT = {
     "plan_pin": {},            # "sid::title" -> 1 ملف مثبّت في الخطة
     "mute_until": "",          # إيقاف التنبيهات لحد الوقت ده (ISO)
     "week_prize": {},          # مكافأة الأسبوع: {"w": "YYYY-Www", "t": نص}
+    "grade_why": {},           # sid -> [{"d","t"}] أسباب الدرجات
+    "sleep_why": {},           # "YYYY-MM-DD" -> سبب النوم
 }
 
 
@@ -6386,6 +6388,8 @@ HELP_GROUPS = [
         ("/focusimport", "سجّل جلسات تركيز بأثر رجعي"),
         ("/slump", "مستوى نشاطك آخر فترة"),
         ("/confimport", "سجّل ثقتك في كذا مادة مرة واحدة"),
+        ("/gradewhy", "سبب درجة مادة (و /gradewhy fiqh نص)"),
+        ("/sleepwhy", "سبب نوم امبارح"),
         ("/examfeelimport", "سجّل إحساسك بعد كذا امتحان"),
         ("/comeback", "خطة رجوع بعد انقطاع"),
         ("/moodimport", "سجّل طاقتك كذا يوم مرة واحدة"),
@@ -19800,6 +19804,22 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F9E0 إحساسي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradewhy", "/سبب_درجتي"):
+        if args:
+            ok, msg = grade_why_add(args[0], " ".join(args[1:]), st)
+        else:
+            msg = grade_why_text(None, st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4CA درجاتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepwhy", "/سبب_نومي"):
+        if args:
+            ok, msg = sleep_why_add(" ".join(args), st)
+        else:
+            msg = sleep_why_text(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -28296,3 +28316,103 @@ def exam_feel_import(text, st=None):
         out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
     out += "\n\nقارنه بنتايجك: <code>/feelvsresult</code>"
     return True, out
+
+
+# ----------------------- أسباب الدرجات والنوم (دورة ٢٥٣)
+def grade_why_add(sid, text, st=None):
+    """يسجّل سبب درجة مادة (ليه الدرجة طلعت كده)."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    body = " ".join(str(text or "").split())[:120]
+    if len(body) < 3:
+        return False, "اكتب السبب: <code>/gradewhy fiqh مش فاهم الوحدة</code>"
+    rows = st.setdefault("grade_why", {}).setdefault(sid, [])
+    rows.append({"d": today(), "t": body})
+    st["grade_why"][sid] = rows[-40:]
+    save(st)
+    return True, "🏷 اتسجل سبب في %s: «%s»" % (_esc(sec.get("n") or sid),
+                                               _esc(_clip(body, 60)))
+
+
+def grade_why_text(sid=None, st=None):
+    st = load() if st is None else st
+    data = st.get("grade_why") or {}
+    head = "🏷 <b>أسباب درجاتك</b>"
+    if sid:
+        sec = section(str(sid)) or {}
+        head += " — %s" % _esc(sec.get("n") or str(sid))
+    lines = [head, ""]
+    sids = [str(sid)] if sid else list(data.keys())
+    shown = 0
+    for k in sids:
+        rows = [r for r in (data.get(k) or []) if isinstance(r, dict)]
+        if not rows:
+            continue
+        sec = section(k) or {}
+        lines.append("<b>%s</b>:" % _esc(sec.get("n") or k))
+        for r in rows[-4:]:
+            lines.append("  • %s — %s" % (str(r.get("d") or "")[5:],
+                                          _esc(_clip(str(r.get("t") or ""), 70))))
+        shown += 1
+    if not shown:
+        lines.append("مفيش أسباب مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/gradewhy fiqh مش فاهم الوحدة</code>")
+    else:
+        lines.append("")
+        lines.append("درجاتك: <code>/grades</code> · الأسباب بتتقرا مع <code>/miss</code>")
+    return "\n".join(lines)
+
+
+def sleep_why_add(text, st=None, day=None):
+    """يسجّل سبب نوم يوم (الافتراضي امبارح)."""
+    st = load() if st is None else st
+    body = " ".join(str(text or "").split())[:120]
+    if len(body) < 3:
+        return False, "اكتب السبب: <code>/sleepwhy سهرت على مادة</code>"
+    if day:
+        try:
+            d = dt.date.fromisoformat(str(day)[:10])
+        except (TypeError, ValueError):
+            return False, "التاريخ لازم يكون بالشكل 2026-12-30."
+    else:
+        d = now_local().date() - dt.timedelta(days=1)
+    if d > now_local().date():
+        return False, "التاريخ ده لسه مجاش."
+    st.setdefault("sleep_why", {})[d.isoformat()] = body
+    save(st)
+    hours = (st.get("sleep") or {}).get(d.isoformat())
+    extra = (" (ساعات النوم: %s)" % hours) if hours else ""
+    return True, "🌙 اتسجل سبب نوم %s%s: «%s»" % (
+        d.isoformat(), extra, _esc(_clip(body, 60)))
+
+
+def sleep_why_text(st=None, days=7):
+    st = load() if st is None else st
+    t = now_local().date()
+    rows = []
+    for k, v in (st.get("sleep_why") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(k)[:10])
+        except (TypeError, ValueError):
+            continue
+        if (t - d).days < 0 or (t - d).days >= int(days):
+            continue
+        hours = (st.get("sleep") or {}).get(d.isoformat())
+        rows.append({"d": d.isoformat(), "t": str(v or ""), "h": hours})
+    rows.sort(key=lambda r: r["d"], reverse=True)
+    lines = ["🌙 <b>أسباب نومك</b> — آخر %d يوم" % int(days), ""]
+    if not rows:
+        lines.append("مفيش أسباب مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleepwhy سهرت على مادة</code>")
+        return "\n".join(lines)
+    for r in rows[:10]:
+        h = (" · %s ساعة" % r["h"]) if r["h"] else ""
+        lines.append("• %s — %s%s" % (r["d"][5:], _esc(_clip(r["t"], 60)), h))
+    lines.append("")
+    lines.append("نومك بالأرقام: <code>/sleeptrend</code>")
+    return "\n".join(lines)

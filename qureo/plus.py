@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("studentstreak", cmd_studentstreak),
+        CommandHandler("examkitimport", cmd_examkitimport),
         CommandHandler("tell", cmd_tell),
         CommandHandler("classremind", cmd_classremind),
         CommandHandler("attendimport", cmd_attendimport),
@@ -23602,6 +23604,8 @@ def help_lines() -> str:
         "/studentimport (للمشرف) سجّل كذا طالب مرة واحدة\n"
         "/tell (للمشرف) ابعت رسالة لطالب واحد\n"
         "/classremind (للمشرف) ذكّر اللي لسه ما خلّصوش واجب\n"
+        "/studentstreak سلسلة أيام نشاطك\n"
+        "/examkitimport ضيف كذا حاجة للشنطة مرة واحدة\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32982,3 +32986,130 @@ async def cmd_classremind(update: Update, context: ContextTypes.DEFAULT_TYPE):
         out += "\nفشل مع <b>%d</b> (ممكن يكونوا قافلين البوت)." % failed
     out += "\n\nشوف الواجبات: <code>/classhomework</code>"
     await update.message.reply_text(out, reply_markup=owner_kb())
+
+
+# ------------------- سلسلة النشاط وشنطة دفعة واحدة (دورة ٢٥٣)
+def streak_activity_days(uid, days=30):
+    """أيام فيها أي نشاط: إجابات أو دروس أو بطاقات أو حضور أو مذاكرة برّه البوت."""
+    uid = int(uid)
+    t = today()
+    since = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    found = set()
+    try:
+        for r in _all("SELECT DISTINCT substr(ts, 1, 10) d FROM px_events WHERE user_id=? "
+                      "AND ts>=?", (uid, since)):
+            if r["d"]:
+                found.add(str(r["d"]))
+    except Exception:  # noqa: BLE001
+        pass
+    _ensure_attend()
+    for r in _all("SELECT DISTINCT substr(at, 1, 10) d FROM px_attend WHERE user_id=? "
+                  "AND at>=?", (uid, since)):
+        if r["d"]:
+            found.add(str(r["d"]))
+    try:
+        for r in _all("SELECT DISTINCT substr(seen_at, 1, 10) d FROM lesson_progress "
+                      "WHERE user_id=? AND seen_at>=?", (uid, since)):
+            if r["d"]:
+                found.add(str(r["d"]))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for r in _all("SELECT DISTINCT day d FROM px_offline WHERE user_id=? AND day>=?",
+                      (uid, since)):
+            if r["d"]:
+                found.add(str(r["d"]))
+    except Exception:  # noqa: BLE001
+        pass
+    return found
+
+
+def activity_streak(uid, days=60):
+    """سلسلة أيام النشاط الحالية وأطول سلسلة في الفترة."""
+    days_set = streak_activity_days(uid, days)
+    t = today()
+    cur = 0
+    for i in range(int(days)):
+        d = (t - dt.timedelta(days=i)).isoformat()
+        if d in days_set:
+            cur += 1
+            continue
+        if i == 0:
+            continue  # النهارده لسه ممكن يشتغل
+        break
+    best = 0
+    run = 0
+    for i in range(int(days) - 1, -1, -1):
+        d = (t - dt.timedelta(days=i)).isoformat()
+        if d in days_set:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    return {"cur": cur, "best": max(best, cur), "days": len(days_set),
+            "today": t.isoformat() in days_set}
+
+
+def activity_streak_text(uid):
+    d = activity_streak(uid)
+    lines = ["🔥 <b>سلسلة نشاطك</b>", ""]
+    if not d["days"]:
+        lines.append("لسه مفيش نشاط مسجل — أي حاجة تعملها النهارده تبدأ السلسلة:")
+        lines.append("• ٥ أسئلة: <code>/daily</code>")
+        lines.append("• درس: <code>/next</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك دلوقتي: <b>%d</b> يوم" % d["cur"])
+    lines.append("أطول سلسلة: <b>%d</b> يوم · أيام فيها نشاط: <b>%d</b>"
+                 % (d["best"], d["days"]))
+    lines.append("")
+    if d["today"]:
+        lines.append("✅ عملت حاجة النهارده — السلسلة في أمان.")
+    else:
+        lines.append("⚠️ النهارده لسه مفيش نشاط — سؤال واحد يكفي:")
+        lines.append("<code>/daily</code> أو <code>/next</code>")
+    lines.append("")
+    lines.append("سلسلة الأسئلة: <code>/quizstreak</code> · الحضور: <code>/attendstreak</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studentstreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(activity_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def kit_import(uid, blob):
+    """يضيف كذا حاجة لشنطة الامتحان مرة واحدة: «قلم | مسطرة»."""
+    uid = int(uid)
+    parts = [x.strip() for x in str(blob or "").replace("\n", "|").split("|")]
+    parts = [x for x in parts if len(x) >= 2]
+    if not parts:
+        return False, "اكتب الحاجات مفصولة بـ | : <code>/examkitimport قلم | مسطرة</code>"
+    if len(parts) > 20:
+        return False, "٢٠ حاجة في المرة الواحدة كفاية."
+    added = 0
+    dup = 0
+    for p in parts:
+        ok, _msg = kit_add(uid, p)
+        if ok:
+            added += 1
+        else:
+            dup += 1
+    if not added:
+        return False, "كل الحاجات دي موجودة في الشنطة خلاص."
+    left = len([it for it in kit_items(uid) if not it.get("done")])
+    out = "🎒 <b>الشنطة اتحدّثت</b>"
+    out += "\n\nاتضاف: <b>%d</b>" % added
+    if dup:
+        out += " · موجود قبل كده: <b>%d</b>" % dup
+    out += "\nناقص في الشنطة: <b>%d</b> · <code>/examkit</code>" % left
+    return True, out
+
+
+async def cmd_examkitimport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = kit_import(update.effective_user.id, " ".join(args))
+    await update.message.reply_text(msg, reply_markup=_home_kb())
