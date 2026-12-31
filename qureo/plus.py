@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("attendimport", cmd_attendimport),
+        CommandHandler("studentimport", cmd_studentimport),
         CommandHandler("revweek", cmd_revweek),
         CommandHandler("examtips", cmd_examtips),
         CommandHandler("revday", cmd_revday),
@@ -23594,6 +23596,8 @@ def help_lines() -> str:
         "/parentexamweek رسالة للأهل عن امتحانات الأسبوع\n"
         "/revweek مراجعة الأسبوع: فاضل إيه لكل امتحان\n"
         "/examtips نصايح عملية قبل أقرب امتحان\n"
+        "/attendimport (للمشرف) حضور كذا طالب بكود الحصة\n"
+        "/studentimport (للمشرف) سجّل كذا طالب مرة واحدة\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32723,3 +32727,138 @@ async def cmd_examtips(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(exam_tips_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+
+# ---------------------- حضور وفصل دفعة واحدة (دورة ٢٥١)
+def _ids_blob(blob):
+    """يقرأ آيديهات من نص مفصول بفواصل أو مسافات."""
+    raw = str(blob or "").replace("،", ",").replace("|", ",")
+    out = []
+    for part in raw.replace(",", " ").split():
+        p = part.strip()
+        if not p:
+            continue
+        try:
+            u = int(p)
+        except (TypeError, ValueError):
+            continue
+        if u > 0 and u not in out:
+            out.append(u)
+    return out
+
+
+def attend_import(code, blob):
+    """المشرف يسجّل حضور كذا طالب بكود الحصة مرة واحدة."""
+    d = attend_state()
+    if not d or not d.get("session"):
+        return False, "مفيش حصة حضور مسجلة — ابدأها: <code>/attend 15</code>"
+    want = str(code or "").strip()
+    if not want:
+        return False, "اكتب كود الحصة: <code>/attendimport 1030 123 456 789</code>"
+    if want != str(d.get("code")):
+        return False, ("الكود ده مش بتاع الحصة الحالية (الكود: <code>%s</code>)."
+                       % str(d.get("code")))
+    ids = _ids_blob(blob)
+    if not ids:
+        return False, "اكتب آيديهات الطلاب مفصولة بمسافة أو فاصلة."
+    if len(ids) > 60:
+        return False, "٦٠ طالب في المرة الواحدة كفاية."
+    _ensure_attend()
+    session = str(d.get("session"))
+    now_s = now().strftime("%Y-%m-%d %H:%M:%S")
+    added = 0
+    already = 0
+    unknown = []
+    for u in ids:
+        if not db.get_student(u):
+            unknown.append(str(u))
+            continue
+        row = _one("SELECT at FROM px_attend WHERE session=? AND user_id=?", (session, u))
+        if row:
+            already += 1
+            continue
+        _exec("INSERT OR IGNORE INTO px_attend(session,user_id,at) VALUES(?,?,?)",
+              (session, u, now_s))
+        note_event(u, "attend", session)
+        added += 1
+    if not added:
+        if unknown and not already:
+            return False, "مفيش آيدي منهم مسجل كطالب — سجّلهم: <code>/studentimport</code>"
+        return False, "كل الطلاب دول متسجلين حضور خلاص."
+    total = len(attend_rows(session))
+    out = "🙋 <b>حضور اتسجل</b>"
+    out += "\n\nاتسجل: <b>%d</b>" % added
+    if already:
+        out += " · كان متسجل: <b>%d</b>" % already
+    if unknown:
+        out += "\nآيديهات مش معروفة (%d): %s" % (len(unknown), esc("، ".join(unknown[:6])))
+    out += "\n\nحاضرين الحصة: <b>%d</b> · <code>/attend</code>" % total
+    return True, out
+
+
+async def cmd_attendimport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = attend_import(args[0] if args else "", " ".join(args[1:]) if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+def student_import(blob):
+    """يسجّل كذا طالب مرة واحدة: «123:يوسف | 456:مريم»."""
+    raw = str(blob or "").replace("\n", "|")
+    parts = [p.strip() for p in raw.replace("،", "|").split("|") if p.strip()]
+    if not parts:
+        return False, ("اكتب الطلاب بالشكل ده: "
+                       "<code>/studentimport 123:يوسف | 456:مريم</code>")
+    if len(parts) > 60:
+        return False, "٦٠ طالب في المرة الواحدة كفاية."
+    added = 0
+    updated = 0
+    bad = []
+    for p in parts:
+        if ":" not in p:
+            bad.append(p[:24])
+            continue
+        uid_s, name = p.split(":", 1)
+        uid_s = uid_s.strip()
+        name = " ".join(name.split())[:60]
+        try:
+            uid = int(uid_s)
+        except (TypeError, ValueError):
+            bad.append(p[:24])
+            continue
+        if uid <= 0 or len(name) < 2:
+            bad.append(p[:24])
+            continue
+        before = db.get_student(uid)
+        try:
+            db.register_user(uid, name, "غير محدد")
+            db.touch_student(uid, name, name)
+        except Exception:  # noqa: BLE001
+            bad.append(p[:24])
+            continue
+        if before:
+            updated += 1
+        else:
+            added += 1
+    if not added and not updated:
+        return False, "ما اتسجلش ولا طالب. الشكل: <code>123:يوسف</code>"
+    out = "👥 <b>الفصل اتحدّث</b>"
+    out += "\n\nجديد: <b>%d</b> · اتحدّث: <b>%d</b>" % (added, updated)
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), esc("، ".join(bad)))
+    out += "\n\nشوف الفصل: <code>/classlevels</code>"
+    return True, out
+
+
+async def cmd_studentimport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = student_import(" ".join(args))
+    await update.message.reply_text(msg, reply_markup=owner_kb())

@@ -6384,6 +6384,8 @@ HELP_GROUPS = [
         ("/weekprize", "مكافأة الأسبوع وحصيلتك"),
         ("/gradesheet", "ورقة درجاتك للطباعة"),
         ("/focusimport", "سجّل جلسات تركيز بأثر رجعي"),
+        ("/slump", "مستوى نشاطك آخر فترة"),
+        ("/comeback", "خطة رجوع بعد انقطاع"),
         ("/moodimport", "سجّل طاقتك كذا يوم مرة واحدة"),
         ("/sleepimport", "سجّل نوم كذا يوم مرة واحدة"),
         ("/badge", "شاراتك اللي كسبتها واللي جاية"),
@@ -19778,6 +19780,14 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\u26A1 طاقتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/slump", "/فتور"):
+        return (slump_text(st, args[0] if args else 7), {"inline_keyboard": [[
+            {"text": "\U0001F4C8 حصيلة الأسبوع", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/comeback", "/رجوع"):
+        return (comeback_text(st), {"inline_keyboard": [[
+            {"text": "\U0001F449 ابدأ دلوقتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -28106,3 +28116,110 @@ def mood_import(text, st=None):
         out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
     out += "\n\nشوف اتجاهك: <code>/moodtrend</code>"
     return True, out
+
+
+# ------------------------------ اكتشاف الفتور والرجوع (دورة ٢٥١)
+def _day_activity(st, day_iso):
+    """نشاط يوم: ملفات خلصت + دقايق + درجات مسجلة."""
+    files = 0
+    for v in (st.get("items") or {}).values():
+        if isinstance(v, dict) and str(v.get("done") or "")[:10] == day_iso:
+            files += 1
+    try:
+        minutes = int((st.get("minutes_by_day") or {}).get(day_iso) or 0)
+    except (TypeError, ValueError):
+        minutes = 0
+    grades = 0
+    for rows in (st.get("grades") or {}).values():
+        if not isinstance(rows, list):
+            continue
+        for r in rows:
+            if isinstance(r, dict) and str(r.get("d") or "")[:10] == day_iso:
+                grades += 1
+    return {"files": files, "minutes": minutes, "grades": grades,
+            "score": files * 30 + min(minutes, 180) + grades * 20}
+
+
+def slump_rows(st=None, days=7):
+    """مقارنة نشاط آخر كام يوم بالفترة اللي قبلها."""
+    st = st or load()
+    t = now_local().date()
+    days = max(3, min(14, int(days)))
+    recent = [0, 0, 0]
+    before = [0, 0, 0]
+    for i in range(days):
+        a = _day_activity(st, (t - dt.timedelta(days=i)).isoformat())
+        recent[0] += a["files"]
+        recent[1] += a["minutes"]
+        recent[2] += a["grades"]
+    for i in range(days, 2 * days):
+        a = _day_activity(st, (t - dt.timedelta(days=i)).isoformat())
+        before[0] += a["files"]
+        before[1] += a["minutes"]
+        before[2] += a["grades"]
+    active_recent = len([1 for i in range(days)
+                         if _day_activity(st, (t - dt.timedelta(days=i)).isoformat())["score"] > 0])
+    return {"days": days, "recent": recent, "before": before,
+            "active_recent": active_recent,
+            "empty_recent": active_recent == 0}
+
+
+def slump_text(st=None, days=7):
+    d = slump_rows(st, days)
+    lines = ["🌤 <b>مستوى نشاطك</b>", ""]
+    lines.append("آخر %d يوم: <b>%d</b> ملف · <b>%d</b> دقيقة · <b>%d</b> درجة"
+                 % (d["days"], d["recent"][0], d["recent"][1], d["recent"][2]))
+    lines.append("الـ%d يوم اللي قبلهم: %d ملف · %d دقيقة · %d درجة"
+                 % (d["days"], d["before"][0], d["before"][1], d["before"][2]))
+    lines.append("أيام فيهم نشاط: <b>%d</b> من %d." % (d["active_recent"], d["days"]))
+    lines.append("")
+    prev_score = d["before"][0] * 30 + d["before"][1] + d["before"][2] * 20
+    now_score = d["recent"][0] * 30 + d["recent"][1] + d["recent"][2] * 20
+    if d["empty_recent"]:
+        lines.append("⚠️ مفيش نشاط مسجل الأيام اللي فاتت — ده وقت رجوع صغير مش كبير.")
+        lines.append("ابدأ بحاجة واحدة: <code>/startnow</code>")
+    elif prev_score and now_score < prev_score * 0.5:
+        lines.append("⚠️ نشاطك نزل أكتر من النص عن الفترة اللي قبلها.")
+        lines.append("مش محتاج تعوّض كل حاجة — ملف واحد النهارده يكسر الوقفة.")
+        lines.append("خطوتك: <code>/startnow</code> · أو <code>/comeback</code>")
+    elif now_score >= prev_score:
+        lines.append("✅ ماشي أحسن من الفترة اللي قبلها — كمّل بنفس الإيقاع.")
+    else:
+        lines.append("🟡 نشاطك أقل شوية من قبل — مش مشكلة، بس خلّي عينك عليه.")
+    lines.append("")
+    lines.append("حصيلة الأسبوع: <code>/weekwins</code> · خطتك: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+def comeback_text(st=None):
+    """خطة رجوع صغيرة بعد انقطاع."""
+    st = st or load()
+    t = now_local().date()
+    last = str(st.get("last_active") or "")[:10]
+    gap = None
+    if last:
+        try:
+            gap = (t - dt.date.fromisoformat(last)).days
+        except (TypeError, ValueError):
+            gap = None
+    lines = ["🚪 <b>الرجوع</b>", ""]
+    if gap is None:
+        lines.append("مفيش نشاط مسجل لسه — ابدأ بأول خطوة: <code>/startnow</code>")
+        return "\n".join(lines)
+    if gap <= 1:
+        lines.append("انت ماشي أصلًا — آخر نشاط %s." % last)
+        lines.append("")
+        lines.append("كمّل من مكانك: <code>/startnow</code>")
+        return "\n".join(lines)
+    lines.append("آخر نشاط ليك كان <b>%s</b> (فاضل %d يوم)." % (last, gap))
+    lines.append("")
+    lines.append("<b>خطة رجوع ٣ خطوات (٣٠ دقيقة):</b>")
+    lines.append("1) افتح ملف واحد بس: <code>/startnow</code>")
+    lines.append("2) ذاكر ٢٥ دقيقة: <code>/focus 25</code>")
+    lines.append("3) سجّل غلطة واحدة لو حصلت: <code>/miss</code>")
+    lines.append("")
+    lines.append("متفتحش كل حاجة مرة واحدة — الرجوع بالشوية بيثبت.")
+    lines.append("خطتك الحالية: <code>/plan</code>")
+    return "\n".join(lines)
+
+
