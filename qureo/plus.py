@@ -14982,6 +14982,8 @@ def command_handlers():
         CommandHandler("backup", cmd_backup),
         CommandHandler("examslip", cmd_examslip),
         CommandHandler("attendfile", cmd_attendfile),
+        CommandHandler("mix", cmd_mix),
+        CommandHandler("parenttermfile", cmd_parenttermfile),
         CommandHandler("challengefile", cmd_challengefile),
         CommandHandler("mistakerate", cmd_mistakerate),
         CommandHandler("classplanfile", cmd_classplanfile),
@@ -23620,6 +23622,8 @@ def help_lines() -> str:
         "/classplanfile (للمشرف) خطة الحصص كملف\n"
         "/examslip كشف امتحانات المستويات كملف للطباعة\n"
         "/attendfile كشف حضورك كملف للطباعة\n"
+        "/mix جلسة مذاكرة منوّعة بأوامر جاهزة (/mix 45)\n"
+        "/parenttermfile تقرير الترم للأهل كملف\n"
         "/challengefile (للمشرف) ترتيب تحدي الفصل كملف\n"
         "/mistakerate نسبة إغلاق أخطائك مستوى بمستوى\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
@@ -33269,6 +33273,193 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def mix_plan(uid, minutes=30):
+    """أجندة جلسة مذاكرة منوّعة من بياناتك: دروس مستحقة + أخطاء + بطاقات + تمارين."""
+    uid = int(uid)
+    try:
+        total = max(15, min(120, int(str(minutes).strip())))
+    except (TypeError, ValueError):
+        total = 30
+    blocks = []
+    try:
+        lessons = lesson_review_due(uid, limit=3)
+    except Exception:  # noqa: BLE001
+        lessons = []
+    if lessons:
+        blocks.append({"t": "مراجعة دروس مستحقة", "m": 10,
+                       "d": " · ".join("%s (مستوى %d)" % (r["title"], r["lv"]) for r in lessons[:3]),
+                       "cmd": "/lessonreview"})
+    open_m = 0
+    try:
+        open_m = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                             (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        open_m = 0
+    if open_m:
+        blocks.append({"t": "غلطات مفتوحة", "m": 10,
+                       "d": "%d غلطة محتاجة تتقفل" % open_m, "cmd": "/oldmistakes"})
+    cards = 0
+    try:
+        cards = srs_count(uid)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    if cards:
+        blocks.append({"t": "بطاقات مراجعة", "m": 5,
+                       "d": "%d بطاقة مستحقة النهارده" % cards, "cmd": "/cards"})
+    try:
+        exs = ex_review_rows(uid, limit=3)
+    except Exception:  # noqa: BLE001
+        exs = []
+    if exs:
+        blocks.append({"t": "تمارين علّمت عليها مراجعة", "m": 10,
+                       "d": " · ".join("%s تمرين %d" % (r["title"] or "مستوى %d" % r["level"],
+                                                        r["ex"]) for r in exs[:3]),
+                       "cmd": "/exreview"})
+    if not blocks:
+        return {"minutes": total, "blocks": [], "empty": True}
+    # وزّع الدقايق على الجلسة كلها
+    weight = sum(b["m"] for b in blocks) or 1
+    alloc = [max(5, int(round(float(total) * b["m"] / weight))) for b in blocks]
+    diff = total - sum(alloc)
+    if diff:
+        i = max(range(len(alloc)), key=lambda j: alloc[j])
+        alloc[i] = max(5, alloc[i] + diff)
+    for b, m in zip(blocks, alloc):
+        b["m"] = m
+    return {"minutes": total, "blocks": blocks, "empty": False}
+
+
+def mix_text(uid, minutes=30):
+    """جلسة مذاكرة منوّعة بأوامر جاهزة — ابدأ منها وخلّص."""
+    d = mix_plan(uid, minutes)
+    lines = ["🎛 <b>جلسة مذاكرة %d دقيقة</b>" % d["minutes"], ""]
+    if d["empty"]:
+        lines.append("مفيش حاجة مستحقة عندك دلوقتي 👌")
+        lines.append("")
+        lines.append("ابدأ درس جديد: <code>/lessonmap</code> · أو تمرين: <code>/daily</code>")
+        return "\n".join(lines)
+    clock = 0
+    for i, b in enumerate(d["blocks"], 1):
+        end = clock + b["m"]
+        lines.append("<b>%d) %s</b> — %d دقيقة (%02d:%02d → %02d:%02d)"
+                     % (i, esc(b["t"]), b["m"], clock // 60, clock % 60, end // 60, end % 60))
+        lines.append("   %s" % esc(b["d"]))
+        lines.append("   ابدأ: <code>%s</code>" % b["cmd"])
+        lines.append("")
+        clock = end
+    lines.append("إجمالي: <b>%d</b> دقيقة · جلسة التركيز بالمؤقت: <code>/focus</code>" % clock)
+    return "\n".join(lines)
+
+
+async def cmd_mix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        mix_text(update.effective_user.id, args[0] if args else 30),
+        reply_markup=_home_kb())
+
+
+def parent_term_file(uid):
+    """تقرير الترم للأهل كملف: من أول نشاط لحد النهارده."""
+    uid = int(uid)
+    t = today()
+    first = None
+    try:
+        first = _scalar("SELECT MIN(answered_at) FROM quiz_answers WHERE user_id=?", (uid,))
+    except Exception:  # noqa: BLE001
+        first = None
+    start = str(first or "")[:10] or t.isoformat()
+    lines = ["تقرير الترم للأهل", "=" * 24, "من %s لحد %s" % (start, t.isoformat()), ""]
+    try:
+        lessons = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?",
+                              (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        lessons = 0
+    lines.append("الدروس اللي فتحها: %d" % lessons)
+    answered = correct = 0
+    try:
+        row = _one("SELECT COUNT(*) n, SUM(correct) c FROM quiz_answers WHERE user_id=?",
+                   (uid,)) or {}
+        answered = int(row.get("n") or 0)
+        correct = int(row.get("c") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    acc = int(round(100.0 * correct / answered)) if answered else 0
+    lines.append("الأسئلة: %d · دقة %d%%" % (answered, acc))
+    mocks = 0
+    best = 0
+    try:
+        row = _one("SELECT COUNT(*) n, COALESCE(MAX(score*100.0/total),0) b "
+                   "FROM exam_results WHERE user_id=? AND kind='mock'", (uid,)) or {}
+        mocks = int(row.get("n") or 0)
+        best = int(round(float(row.get("b") or 0)))
+    except Exception:  # noqa: BLE001
+        pass
+    if mocks:
+        lines.append("المحاكاة: %d مرة · أحسن نتيجة %d%%" % (mocks, best))
+    total_m = closed = 0
+    try:
+        row = _one("SELECT COUNT(*) n, SUM(mastered) m FROM mistakes WHERE user_id=?",
+                   (uid,)) or {}
+        total_m = int(row.get("n") or 0)
+        closed = int(row.get("m") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    if total_m:
+        lines.append("الأخطاء: %d · اتقفل منها %d (%d%%)"
+                     % (total_m, closed, int(round(100.0 * closed / total_m))))
+    lines.append("")
+    lines.append("التزامه بالحصص:")
+    try:
+        _ensure_attend()
+        alls = int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0)
+        mine = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        alls = mine = 0
+    if alls:
+        lines.append("   حضر %d من %d حصة (%d%%)"
+                     % (mine, alls, int(round(100.0 * mine / alls))))
+    else:
+        lines.append("   مفيش حصص مسجلة لسه")
+    lines.append("")
+    lines.append("امتحانات مستوياته الجاية:")
+    try:
+        exams = level_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    upcoming = [r for r in exams if int(r["days"]) >= 0]
+    if upcoming:
+        for r in upcoming[:5]:
+            lines.append("   مستوى %d — %s (فاضل %d يوم)" % (int(r["lv"]), r["date"], int(r["days"])))
+    else:
+        lines.append("   مفيش مواعيد مسجلة")
+    lines.append("")
+    lines.append("نصيحة للبيت: اسألوه يشرح درس من اللي خلّصه بصوته — الشرح بيكشف اللي فاهمه فعلًا.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("parentterm", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "parent-term.txt"
+
+
+async def cmd_parenttermfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = parent_term_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗂 تقرير الترم جاهز تبعته لأهلك.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("التقرير اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
+
+
 def attend_slip(uid, limit=30):
     """كشف حضورك كملف: كل حصة بتاريخها، حاضر ولا غايب، والنسبة."""
     uid = int(uid)

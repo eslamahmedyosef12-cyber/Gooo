@@ -45,17 +45,22 @@ def main():
     plus.mark("fiqh", "درس ١")
     plus.mark("alg", "درس ١")
     st = plus.load()
-    st["minutes_by_day"] = {plus.today(): 40,
-                            (plus.now_local().date() - dt.timedelta(days=1)).isoformat(): 20}
+    _today = plus.now_local().date()
+    _prev = _today - dt.timedelta(days=1)
+    st["minutes_by_day"] = {_today.isoformat(): 40}
+    _exp_min, _exp_days = 40, 1
+    if _prev.month == _today.month:
+        st["minutes_by_day"][_prev.isoformat()] = 20
+        _exp_min, _exp_days = 60, 2
     plus.save(st)
     m = plus.month_stats()
     check("ملفات الشهر", m["done"] == 2, m["done"])
-    check("دقايق الشهر", m["minutes"] == 60, m["minutes"])
-    check("أيام النشاط", m["active_days"] == 2, m["active_days"])
+    check("دقايق الشهر", m["minutes"] == _exp_min, m["minutes"])
+    check("أيام النشاط", m["active_days"] == _exp_days, m["active_days"])
     check("أكتر المواد", m["by_subject"].get("fiqh") == 1 and m["by_subject"].get("alg") == 1,
           m["by_subject"])
     text = plus.month_text()
-    check("نص التقرير", "تقرير" in text and "60" in text, text[:100])
+    check("نص التقرير", "تقرير" in text and str(_exp_min) in text, text[:100])
     check("نص فيه المواد", "الفقه" in text, text)
     check("نص فيه الإجمالي", "الإجمالي" in text, text)
 

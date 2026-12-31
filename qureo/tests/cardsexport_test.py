@@ -72,7 +72,7 @@ def main():
     csv2 = plus.attend_csv(UID)
     l2 = [x for x in csv2.split("\n") if x.strip()]
     check("٢ سطور", len(l2) == 2, csv2)
-    check("فيه التاريخ", plus.today().isoformat()[:7] in csv2, csv2)
+    check("فيه التاريخ", sess[:7] in csv2, csv2)
 
     # ---------- ٥) الأوامر مسجلة
     names = set()

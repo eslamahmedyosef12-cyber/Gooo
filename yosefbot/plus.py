@@ -6396,6 +6396,8 @@ HELP_GROUPS = [
         ("/topicnote", "ملاحظة على موضوع (و /topicnote fiqh الوضوء نص)"),
         ("/topictrend", "ثقتك في مواضيعك: إيه اللي اتحسن وإيه اللي نزل"),
         ("/examweak", "امتحاناتك الجاية والمواضيع الضعيفة فيها"),
+        ("/mix", "جلسة مذاكرة منوّعة (/mix 45)"),
+        ("/tomorrow", "خطة بكرة: امتحانات وفاضل وخطوات"),
         ("/topicrev", "مواضيع محتاجة مراجعة دلوقتي"),
         ("/topicrevdone", "علّم إنك راجعت موضوع (/topicrevdone fiqh::الوضوء)"),
         ("/gradeslip", "كشف درجاتك كملف للطباعة"),
@@ -20958,6 +20960,12 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/mix", "/جلسة_منوعة"):
+        return (mix_text(int(args[0]) if args and str(args[0]).isdigit() else 30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tomorrow", "/خطة_بكرة"):
+        return (tomorrow_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/topicrev", "/مواضيع_للمراجعة"):
         return (topic_rev_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28563,6 +28571,101 @@ def topic_note_add(ref, text, st=None):
     save(st)
     return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
         _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def mix_text(minutes=30, st=None):
+    """جلسة مذاكرة منوّعة: بطاقات مستحقة + الملفات الصعبة + مواضيع ضعيفة + خطة النهارده."""
+    st = load() if st is None else st
+    try:
+        total = max(15, min(120, int(str(minutes).strip())))
+    except (TypeError, ValueError):
+        total = 30
+    t = today()
+    blocks = []
+    due = [k for k, v in (st.get("notes_srs") or {}).items()
+           if isinstance(v, dict) and str(v.get("due") or "0000") <= t]
+    if due:
+        blocks.append({"t": "بطاقات مستحقة", "m": 10,
+                       "d": "%d بطاقة جاهزة للمراجعة" % len(due), "cmd": "/reviewall"})
+    hard = [k for k, v in (st.get("items") or {}).items()
+            if isinstance(v, dict) and v.get("hard")]
+    if hard:
+        blocks.append({"t": "الملفات الصعبة", "m": 10,
+                       "d": "%d ملف متعلّم صعب" % len(hard), "cmd": "/hardrev"})
+    weak = topic_rev_rows(7, st)
+    if weak:
+        blocks.append({"t": "مواضيع ضعيفة", "m": 10,
+                       "d": " · ".join(_clip(r["title"], 22) for r in weak[:3]), "cmd": "/topicrev"})
+    plan = plan_items(3, st)
+    if plan:
+        names = []
+        for sid, _idx, title in plan:
+            sec = section(sid) or {}
+            names.append("%s: %s" % (sec.get("n") or sid, _clip(title, 20)))
+        blocks.append({"t": "خطة النهارده", "m": 10,
+                       "d": " · ".join(names), "cmd": "/plan"})
+    lines = ["🎛 <b>جلسة مذاكرة %d دقيقة</b>" % total, ""]
+    if not blocks:
+        lines.append("مفيش حاجة مستحقة عندك دلوقتي 👌")
+        lines.append("")
+        lines.append("افتح خطة جديدة: <code>/plan</code> · أو سجّل جلسة: <code>/focus</code>")
+        return "\n".join(lines)
+    weight = sum(b["m"] for b in blocks) or 1
+    alloc = [max(5, int(round(float(total) * b["m"] / weight))) for b in blocks]
+    diff = total - sum(alloc)
+    if diff:
+        i = max(range(len(alloc)), key=lambda j: alloc[j])
+        alloc[i] = max(5, alloc[i] + diff)
+    clock = 0
+    for i, (b, mins) in enumerate(zip(blocks, alloc), 1):
+        b["m"] = mins
+        end = clock + b["m"]
+        lines.append("<b>%d) %s</b> — %d دقيقة (%02d:%02d → %02d:%02d)"
+                     % (i, _esc(b["t"]), b["m"], clock // 60, clock % 60, end // 60, end % 60))
+        lines.append("   %s" % _esc(b["d"]))
+        lines.append("   ابدأ: <code>%s</code>" % b["cmd"])
+        lines.append("")
+        clock = end
+    lines.append("إجمالي: <b>%d</b> دقيقة · مؤقت الجلسة: <code>/focus</code>" % clock)
+    return "\n".join(lines)
+
+
+def tomorrow_text(st=None):
+    """خطة بكرة: امتحانات بكرة، اللي فاضل في الخطة، ومواضيع ضعيفة تبدأ بيها."""
+    st = load() if st is None else st
+    t = now_local().date()
+    tm = t + dt.timedelta(days=1)
+    lines = ["🌅 <b>خطة بكرة</b> — %s" % tm.isoformat(), ""]
+    exams = []
+    for sid, d in (st.get("exams") or {}).items():
+        if str(d or "")[:10] == tm.isoformat():
+            exams.append((sid, (section(sid) or {}).get("n") or sid))
+    if exams:
+        lines.append("⚠️ امتحان بكرة: <b>%s</b>"
+                     % " · ".join(_esc(n) for _s, n in exams))
+        lines.append("   خطة المراجعة: <code>/examplan %s</code>" % exams[0][0])
+        lines.append("")
+    plan = plan_items(5, st)
+    if plan:
+        lines.append("فاضل في خطتك:")
+        for sid, _idx, title in plan:
+            sec = section(sid) or {}
+            lines.append("• %s — %s" % (_esc(sec.get("n") or sid), _esc(_clip(title, 40))))
+        lines.append("")
+    else:
+        lines.append("خطتك فاضية — كل الملفات خلصت ✅")
+        lines.append("")
+    due = [k for k, v in (st.get("notes_srs") or {}).items()
+           if isinstance(v, dict) and str(v.get("due") or "0000") <= tm.isoformat()]
+    if due:
+        lines.append("بطاقات مستحقة بكرة: <b>%d</b> — <code>/reviewall</code>" % len(due))
+    weak = topic_rev_rows(7, st)
+    if weak:
+        lines.append("ابدأ بموضوع ضعيف: <b>%s</b> (%d/٥) — <code>/topicrev</code>"
+                     % (_esc(_clip(weak[0]["title"], 30)), weak[0]["c"]))
+    lines.append("")
+    lines.append("جلسة منوّعة جاهزة: <code>/mix 30</code>")
+    return "\n".join(lines)
 
 
 def topic_rev_rows(days=7, st=None):
