@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("studentgrade", cmd_studentgrade),
+        CommandHandler("quizundo", cmd_quizundo),
         CommandHandler("classaddstudent", cmd_classaddstudent),
         CommandHandler("assignnote", cmd_assignnote),
         CommandHandler("assigndue", cmd_assigndue),
@@ -23564,6 +23566,8 @@ def help_lines() -> str:
         "/homeworkfile ورقة واجباتك للطباعة\n"
         "/assigndue (للمشرف) غيّر موعد تسليم واجب\n"
         "/assignnote (للمشرف) عدّل ملاحظة واجب\n"
+        "/studentgrade (للمشرف) عدّل صف طالب\n"
+        "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
         "/assigndel (للمشرف) امسح واجب (بتأكيد)\n"
         "/classhomework (للمشرف) مين ورا في كل واجب\n"
@@ -31728,3 +31732,75 @@ async def cmd_assignnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ok, msg = assign_note(args[0] if args else "",
                           " ".join(args[1:]) if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+# ------------------------------- تصحيح بيانات الطالب وإجابته (دورة ٢٤٣)
+def student_grade(uid, grade):
+    """المشرف يعدّل صف/سنة طالب مسجل."""
+    raw = str(uid or "").strip()
+    if not raw:
+        return False, "اكتب آيدي الطالب: <code>/studentgrade 123456789 تالتة ثانوي</code>"
+    try:
+        u = int(raw)
+    except (TypeError, ValueError):
+        return False, "الآيدي لازم يكون رقم."
+    st_row = db.get_student(u)
+    if not st_row:
+        return False, ("مفيش طالب بالآيدي ده — سجّله الأول: "
+                       "<code>/classaddstudent %d اسم الطالب</code>" % u)
+    gr = " ".join(str(grade or "").split())[:40]
+    if len(gr) < 2:
+        return False, "اكتب الصف: <code>/studentgrade %d تالتة ثانوي</code>" % u
+    row = _one("SELECT name FROM registrations WHERE user_id=?", (u,))
+    if not row:
+        return False, "الطالب مش مسجل في الفصل — سجّله: <code>/classaddstudent %d اسمه</code>" % u
+    _exec("UPDATE registrations SET grade=?, updated=CURRENT_TIMESTAMP WHERE user_id=?",
+          (gr, u))
+    return True, "🎓 صف الطالب <b>%s</b> (<code>%d</code>) بقى: <b>%s</b>" % (
+        esc(str(row["name"] or "")), u, esc(gr))
+
+
+async def cmd_studentgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = student_grade(args[0] if args else "",
+                            " ".join(args[1:]) if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+def quiz_undo(uid, level, qidx):
+    """يمسح إجابة كويز اتسجلت غلط عشان السؤال يتحسب تاني."""
+    uid = int(uid)
+    try:
+        lv = int(str(level or "").strip())
+        qno = int(str(qidx or "").strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى ورقم السؤال: <code>/quizundo 3 2</code>"
+    qi = qno - 1
+    try:
+        quiz = C.level(lv).get("quiz") or []
+    except Exception:  # noqa: BLE001
+        quiz = []
+    if not (0 <= qi < len(quiz)):
+        return False, "مستوى %d مفيش فيه سؤال رقم %d." % (lv, qno)
+    row = _one("SELECT correct FROM quiz_answers WHERE user_id=? AND level=? AND qidx=?",
+               (uid, lv, qi))
+    if not row:
+        return False, "السؤال ده مش متسجل عليك إجابة أصلًا — مفيش حاجة تتشال."
+    was = "صح" if int(row["correct"] or 0) else "غلط"
+    _exec("DELETE FROM quiz_answers WHERE user_id=? AND level=? AND qidx=?",
+          (uid, lv, qi))
+    return True, ("🗑 اتشالت إجابة سؤال %d في مستوى %d (كانت %s) — "
+                  "هتتحسب من جديد لما تحله: <code>/next</code>" % (qno, lv, was))
+
+
+async def cmd_quizundo(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = quiz_undo(update.effective_user.id, args[0] if args else "",
+                        args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=_home_kb())

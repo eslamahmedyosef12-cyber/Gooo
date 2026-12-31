@@ -6376,6 +6376,8 @@ HELP_GROUPS = [
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
         ("/missdel", "امسح غلطة من سجلك"),
+        ("/tnoteedit", "عدّل نص ملاحظة مدرس"),
+        ("/bookfix", "صلّح صفحة كتاب مسجلة غلط"),
         ("/planrepeat", "حط اللي خلّصته في خطة مراجعة"),
         ("/kitimport", "ضيف كذا حاجة للشنطة مرة واحدة"),
         ("/distractdel", "امسح تسجيل مشتت"),
@@ -19675,6 +19677,18 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F392 الشنطة", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnoteedit", "/عدّل_ملاحظة_مدرس"):
+        ok, msg = tnote_edit(args[0] if args else "",
+                              " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5E3 كلام المدرس", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/bookfix", "/صلّح_صفحة"):
+        ok, msg = book_fix(args[0] if args else "",
+                           args[1] if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4D6 كتبي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27245,4 +27259,75 @@ def kit_import(text, st=None):
     if dup:
         out += " · موجود قبل كده: <b>%d</b>" % dup
     out += "\n\nشوف الشنطة: <code>/examkit</code>"
+    return True, out
+
+
+# ------------------------- تصحيح ملاحظة مدرس وصفحة كتاب (دورة ٢٤٣)
+def tnote_edit(index, text, st=None):
+    """يعدّل نص ملاحظة مدرس (نفس ترقيم /tnotes)."""
+    st = load() if st is None else st
+    rows = tnote_rows(None, st, 1000)
+    try:
+        want = int(str(index).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الملاحظة من <code>/tnotes</code>: <code>/tnoteedit 1 نص جديد</code>"
+    if want < 1 or want > len(rows):
+        return False, "مفيش ملاحظة رقم %d — شوف القائمة: /tnotes" % want
+    body = " ".join(str(text or "").split())[:240]
+    if len(body) < 3:
+        return False, "اكتب نص الملاحظة الجديد: <code>/tnoteedit 1 ركز على أحكام السهو</code>"
+    target = rows[want - 1]
+    old = str(target.get("t") or "")
+    target["t"] = body
+    save(st)
+    sec = section(str(target.get("sid") or "")) or {}
+    return True, "✏️ اتعدّلت ملاحظة %s (%d):\nمن: %s\nلـ: <b>%s</b>" % (
+        _esc(sec.get("n") or target.get("sid")), want,
+        _esc(_clip(old, 50)), _esc(_clip(body, 80)))
+
+
+def book_fix(index, page, st=None):
+    """يصلّح رقم الصفحة اللي وصله كتاب (ويظبط آخر سطر في السجل)."""
+    st = load() if st is None else st
+    books = st.get("books") or []
+    try:
+        want = int(str(index).strip())
+        pg = int(str(page).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم الكتاب والصفحة: <code>/bookfix 1 45</code>"
+    if want < 1 or want > len(books):
+        return False, "مفيش كتاب رقم %d — شوف القائمة: /books" % want
+    b = books[want - 1]
+    if not isinstance(b, dict):
+        return False, "الكتاب ده مش سليم — امسحه وضيفه تاني: /bookdel %d" % want
+    total = int(b.get("pages") or 0)
+    if pg < 0 or pg > total:
+        return False, "الصفحة لازم تكون من ٠ لـ %d." % total
+    old = int(b.get("page") or 0)
+    if pg == old:
+        return False, "الصفحة مسجلة %d خلاص — مفيش حاجة تتصلح." % pg
+    b["page"] = pg
+    b["upd"] = today()
+    name = str(b.get("name") or "")
+    log = [r for r in (st.get("book_log") or []) if isinstance(r, dict)]
+    fixed = False
+    for r in reversed(log):
+        if str(r.get("name") or "") != name:
+            continue
+        if int(r.get("page") or 0) == old:
+            r["page"] = pg
+            fixed = True
+        break
+    if not fixed:
+        log.append({"d": today(), "name": name, "page": pg})
+    st["book_log"] = log[-400:]
+    st["books"] = books
+    save(st)
+    days, pace, left, eta = _book_pace(b)
+    out = "✏️ «%s» — الصفحة اتصلحت من %d لـ <b>%d</b> من %d." % (
+        _esc(_clip(name, 40)), old, pg, total)
+    if left:
+        out += "\nفاضل <b>%d</b> صفحة · سرعتك %g صفحة/يوم." % (left, round(pace, 1))
+    else:
+        out += "\n🎉 خلصت الكتاب!"
     return True, out
