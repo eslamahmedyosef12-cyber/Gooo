@@ -6326,6 +6326,8 @@ HELP_GROUPS = [
         ("/notedump", "ضيف كذا ملاحظة مرة واحدة (بينهم |)"),
         ("/topicbulk", "سجل مواضيع كتير مرة واحدة"),
         ("/gradebulk", "سجل درجات كتير مرة واحدة"),
+        ("/notefix", "عدّل سطر ملاحظة موجود"),
+        ("/planunpin", "فك تثبيت ملف في الخطة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17447,6 +17449,63 @@ def feel_vs_result_text(st=None):
 
 # ------------------------------------------------- إضافة ملفات للخطة بالجملة + ملاحظات بالجملة (دورة ٢٣٢)
 # ------------------------------------------------- مواضيع ودرجات بالجملة (دورة ٢٣٣)
+# ------------------------------------------------- تعديل ملاحظة + فك تثبيت ملف (دورة ٢٣٤)
+def note_fix(sid, idx, new_text, st=None):
+    """يعدّل سطر ملاحظة في مادة (رقم السطر من /subjectnotes)."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    try:
+        i = int(str(idx).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم السطر: <code>/notefix fiqh 2 النص الجديد</code>"
+    body = str(new_text or "").strip()
+    if not body:
+        return False, "اكتب النص الجديد: <code>/notefix fiqh 2 النص</code>"
+    k = "%s::*" % sid
+    notes = st.setdefault("notes", {})
+    lines = [x for x in str(notes.get(k) or "").split("\n") if x.strip()]
+    if not lines:
+        return False, "مفيش ملاحظات في %s." % ((section(sid) or {}).get("n") or sid)
+    if i < 1 or i > len(lines):
+        return False, "الملاحظات من ١ لـ %d." % len(lines)
+    old = lines[i - 1]
+    stamp = old[1:old.index("]")] if old.startswith("[") and "]" in old else \
+        now_local().date().isoformat()[5:]
+    lines[i - 1] = "[%s] %s" % (stamp, body[:300])
+    notes[k] = "\n".join(lines)
+    save(st)
+    return True, ("\u2705 عدّلت الملاحظة %d في %s.\n<i>%s</i>"
+                  % (i, (section(sid) or {}).get("n") or sid, _clip(lines[i - 1], 80)))
+
+
+def plan_unpin(ref, st=None):
+    """يفك تثبيت ملف واحد من الخطة."""
+    st = load() if st is None else st
+    pins = st.get("plan_pin") or {}
+    if not pins:
+        return False, "مفيش ملفات مثبتة أصلاً."
+    raw = str(ref or "").strip()
+    if not raw:
+        return False, "اكتب الملف: <code>/planunpin fiqh::الوضوء</code>"
+    sid, title = _split_file_ref(raw)
+    if not sid or not title:
+        return False, "اكتب الملف كده: <code>/planunpin fiqh::الوضوء</code>"
+    k = key(sid, title)
+    if k not in pins:
+        near = [x for x in pins if title in x or x.endswith(title)]
+        if len(near) == 1:
+            k = near[0]
+        else:
+            return False, "الملف ده مش مثبت. المثبت: %s" % _clip(
+                " · ".join(sorted(pins)[:3]), 70)
+    st["plan_pin"].pop(k, None)
+    save(st)
+    return True, "\U0001F513 فكيت تثبيت <b>%s</b> — <code>/planauto</code> يقدر يحرّكه." % _clip(
+        k.split("::")[-1], 40)
+
+
 def topics_bulk_add(sid, spec, st=None):
     """يسجل مواضيع كتير مرة واحدة: 'الوضوء 3, الصلاة 2'."""
     st = load() if st is None else st
@@ -19167,6 +19226,16 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notefix", "/عدّل_ملاحظة"):
+        if len(args) < 3:
+            return ("اكتب: <code>/notefix fiqh 2 النص الجديد</code>", None, None)
+        ok, msg = note_fix(args[0], args[1], " ".join(args[2:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4DD ملاحظاتي", "callback_data": "home"}]]}, None)
+    if cmd in ("/planunpin", "/فك_تثبيت"):
+        ok, msg = plan_unpin(" ".join(args) if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4CC المثبتة", "callback_data": "home"}]]}, None)
     if cmd in ("/topicbulk", "/مواضيع_بالجملة"):
         if len(args) < 2:
             return ("اكتب: <code>/topicbulk fiqh الوضوء 3, الصلاة 2</code>", None, None)

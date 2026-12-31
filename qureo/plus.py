@@ -15106,6 +15106,8 @@ def command_handlers():
         CommandHandler("moodtop", cmd_moodtop),
         CommandHandler("projectcheck", cmd_projectcheck),
         CommandHandler("attendmissed", cmd_attendmissed),
+        CommandHandler("cardsexport", cmd_cardsexport),
+        CommandHandler("attendcsv", cmd_attendcsv),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22704,6 +22706,96 @@ def attend_missed_text(uid):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- تصدير بطاقاتك وحضورك (دورة ٢٣٤)
+def cards_csv(uid) -> str:
+    """ملف بطاقات المراجعة: المستوى، السؤال، الإجابة."""
+    uid = int(uid)
+    rows = _all("SELECT level, qidx, reps, due FROM px_srs WHERE user_id=? "
+                "ORDER BY level, qidx", (uid,))
+    out = ["\uFEFFالمستوى,السؤال,الإجابة,عدد المراجعات,الاستحقاق"]
+    for r in rows:
+        q = q_of(int(r["level"] or 0), int(r["qidx"] or 0))
+        if not q:
+            continue
+        question = str(q.get("q") or "").replace(",", " ").replace("\n", " ")[:200]
+        opts = q.get("options") or []
+        try:
+            ans = int(q.get("answer") or 0)
+        except (TypeError, ValueError):
+            ans = 0
+        answer = ""
+        if 0 <= ans < len(opts):
+            answer = str(opts[ans])
+        answer = answer.replace(",", " ").replace("\n", " ")[:120]
+        out.append("%d,%s,%s,%d,%s" % (int(r["level"] or 0), question, answer,
+                                       int(r["reps"] or 0), str(r["due"] or "")[:10]))
+    return "\n".join(out) + "\n"
+
+
+def cards_csv_name():
+    return "qureo-cards-%s.csv" % today().isoformat()
+
+
+def attend_csv(uid) -> str:
+    """ملف حضورك: الحصة، وقت تسجيلك."""
+    uid = int(uid)
+    _ensure_attend()
+    rows = _all("SELECT session, at FROM px_attend WHERE user_id=? ORDER BY session", (uid,))
+    out = ["\uFEFFالحصة,سجلت في"]
+    for r in rows:
+        out.append("%s,%s" % (str(r["session"] or "")[:19], str(r["at"] or "")[:19]))
+    return "\n".join(out) + "\n"
+
+
+def attend_csv_name():
+    return "qureo-attend-%s.csv" % today().isoformat()
+
+
+async def cmd_cardsexport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    import io as _io
+    uid = update.effective_user.id
+    n = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش بطاقات لسه — <code>/cards</code> أو <code>/srsadd</code> يضيفوا.",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io.BytesIO(cards_csv(uid).encode("utf-8")),
+            filename=cards_csv_name(),
+            caption="\U0001F0CF بطاقاتك (%d)" % n)
+        await update.message.reply_text("\U0001F4C4 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
+async def cmd_attendcsv(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    import io as _io
+    uid = update.effective_user.id
+    _ensure_attend()
+    n = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (int(uid),)) or 0)
+    if not n:
+        await update.message.reply_text(
+            "مفيش حضور مسجل — سجّل حضورك في الحصة بـ <code>/here</code>.",
+            reply_markup=_home_kb())
+        return
+    try:
+        await context.bot.send_document(
+            chat_id=uid, document=_io.BytesIO(attend_csv(uid).encode("utf-8")),
+            filename=attend_csv_name(),
+            caption="\U0001F4C5 حضورك (%d حصة)" % n)
+        await update.message.reply_text("\U0001F4C4 الملف وصل فوق 👆", reply_markup=_home_kb())
+    except TelegramError:
+        await update.message.reply_text("التصدير اتعمل بس الإرسال فشل — جرّب تاني.",
+                                        reply_markup=_home_kb())
+
+
 async def cmd_projectcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -23240,6 +23332,8 @@ def help_lines() -> str:
         "/moodtop (للمشرف) ترتيب الفصل بالطاقة\n"
         "/projectcheck فحص كود مشروعك بأخطاء شائعة\n"
         "/attendmissed الحصص اللي غبت عنها\n"
+        "/cardsexport نزّل بطاقات مراجعتك كملف\n"
+        "/attendcsv نزّل سجل حضورك كملف\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
