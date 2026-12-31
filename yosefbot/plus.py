@@ -6328,6 +6328,8 @@ HELP_GROUPS = [
         ("/gradebulk", "سجل درجات كتير مرة واحدة"),
         ("/notefix", "عدّل سطر ملاحظة موجود"),
         ("/planunpin", "فك تثبيت ملف في الخطة"),
+        ("/topicdel", "امسح موضوع اتسجل غلط"),
+        ("/mooddel", "امسح تسجيل طاقة غلط"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17450,6 +17452,52 @@ def feel_vs_result_text(st=None):
 # ------------------------------------------------- إضافة ملفات للخطة بالجملة + ملاحظات بالجملة (دورة ٢٣٢)
 # ------------------------------------------------- مواضيع ودرجات بالجملة (دورة ٢٣٣)
 # ------------------------------------------------- تعديل ملاحظة + فك تثبيت ملف (دورة ٢٣٤)
+# ------------------------------------------------- امسح موضوع/طاقة مسجلة غلط (دورة ٢٣٥)
+def topic_del(sid, title, st=None):
+    """يمسح موضوع من خريطة مواضيعك."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    title = str(title or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    topics = (st.get("topics") or {}).get(sid) or {}
+    if not topics:
+        return False, "مفيش مواضيع مسجلة في %s." % sid
+    if not title:
+        return False, "اكتب اسم الموضوع: <code>/topicdel fiqh الوضوء</code>"
+    hit = title if title in topics else None
+    if not hit:
+        near = [x for x in topics if title in x or x in title]
+        if len(near) == 1:
+            hit = near[0]
+    if not hit:
+        return False, "مفيش موضوع اسمه «%s» في %s." % (_clip(title, 30),
+                                                      (section(sid) or {}).get("n") or sid)
+    topics.pop(hit, None)
+    if not topics:
+        st.get("topics", {}).pop(sid, None)
+    save(st)
+    return True, "\U0001F5D1 مسحت موضوع <b>%s</b> من %s." % (
+        _clip(hit, 40), (section(sid) or {}).get("n") or sid)
+
+
+def mood_del(day="", st=None):
+    """يمسح تسجيل طاقتك (النهارده أو يوم محدد)."""
+    st = load() if st is None else st
+    ds = str(day or "").strip()[:10] or now_local().date().isoformat()
+    try:
+        dt.date.fromisoformat(ds)
+    except ValueError:
+        return False, "اكتب التاريخ كده: <code>2026-12-30</code> أو سيبها فاضية."
+    mood = st.get("mood") or {}
+    if ds not in mood:
+        return False, "مفيش طاقة مسجلة في اليوم ده."
+    mood.pop(ds, None)
+    (st.get("mood_why") or {}).pop(ds, None)
+    save(st)
+    return True, "\U0001F5D1 مسحت تسجيل طاقة <b>%s</b>." % ds
+
+
 def note_fix(sid, idx, new_text, st=None):
     """يعدّل سطر ملاحظة في مادة (رقم السطر من /subjectnotes)."""
     st = load() if st is None else st
@@ -19226,6 +19274,16 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicdel", "/امسح_موضوع"):
+        if len(args) < 2:
+            return ("اكتب: <code>/topicdel fiqh الوضوء</code>", None, None)
+        ok, msg = topic_del(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"}]]}, None)
+    if cmd in ("/mooddel", "/امسح_طاقتي"):
+        ok, msg = mood_del(args[0] if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u26A1 طاقتي", "callback_data": "home"}]]}, None)
     if cmd in ("/notefix", "/عدّل_ملاحظة"):
         if len(args) < 3:
             return ("اكتب: <code>/notefix fiqh 2 النص الجديد</code>", None, None)

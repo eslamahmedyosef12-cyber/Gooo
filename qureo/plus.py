@@ -15108,6 +15108,8 @@ def command_handlers():
         CommandHandler("attendmissed", cmd_attendmissed),
         CommandHandler("cardsexport", cmd_cardsexport),
         CommandHandler("attendcsv", cmd_attendcsv),
+        CommandHandler("mooddel", cmd_mooddel),
+        CommandHandler("notice", cmd_notice),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22751,6 +22753,103 @@ def attend_csv_name():
     return "qureo-attend-%s.csv" % today().isoformat()
 
 
+# ------------------------------------------------- امسح تسجيل طاقة + لوحة إعلانات الفصل (دورة ٢٣٥)
+NOTICE_KEY = "class_notice"
+
+
+def mood_delete(uid, day=""):
+    """يمسح تسجيل الطاقة (النهارده أو يوم محدد)."""
+    uid = int(uid)
+    ds = str(day or "").strip()[:10] or today().isoformat()
+    try:
+        dt.date.fromisoformat(ds)
+    except ValueError:
+        return False, "اكتب التاريخ كده: <code>2026-12-30</code> — أو سيبها فاضية للنهارده."
+    n = int(_scalar("SELECT COUNT(*) FROM px_mood WHERE user_id=? AND day=?", (uid, ds)) or 0)
+    if not n:
+        return False, "مفيش طاقة مسجلة في اليوم ده."
+    _exec("DELETE FROM px_mood WHERE user_id=? AND day=?", (uid, ds))
+    return True, "\U0001F5D1 مسحت تسجيل طاقة <b>%s</b>." % ds
+
+
+def notice_set(text):
+    body = str(text or "").strip()
+    if not body:
+        return False, "اكتب الإعلان: <code>/notice مراجعة بكرة الساعة ٦</code>"
+    meta_set(NOTICE_KEY, json.dumps({"t": body[:400],
+                                     "d": today().isoformat()}, ensure_ascii=False))
+    return True, "\U0001F4E2 الإعلان اتنشر للفصل:\n<i>%s</i>" % esc(body[:200])
+
+
+def notice_get():
+    raw = meta_get(NOTICE_KEY, "")
+    if not raw:
+        return None
+    try:
+        d = json.loads(raw)
+    except (ValueError, TypeError):
+        return None
+    if not isinstance(d, dict) or not str(d.get("t") or "").strip():
+        return None
+    return {"t": str(d.get("t") or ""), "d": str(d.get("d") or "")[:10]}
+
+
+def notice_clear():
+    old = notice_get()
+    meta_set(NOTICE_KEY, "")
+    return old is not None
+
+
+def notice_text(for_owner=False):
+    n = notice_get()
+    lines = ["\U0001F4E2 <b>لوحة إعلانات الفصل</b>", ""]
+    if not n:
+        if for_owner:
+            lines.append("مفيش إعلان منشور.")
+            lines.append("انشر: <code>/notice مراجعة بكرة الساعة ٦</code>")
+        else:
+            lines.append("مفيش إعلان دلوقتي.")
+        return "\n".join(lines)
+    lines.append("<i>%s</i>" % esc(n["t"]))
+    lines.append("")
+    lines.append("منشور: %s" % n["d"])
+    if for_owner:
+        lines.append("")
+        lines.append("تشيله: <code>/notice clear</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mooddel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    ok, msg = mood_delete(update.effective_user.id,
+                          context.args[0] if context.args else "")
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+async def cmd_notice(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    owner = is_owner(u.id)
+    args = [str(a) for a in (context.args or [])]
+    if args and str(args[0]).strip().lower() in ("clear", "امسح", "مسح"):
+        if not owner:
+            await update.message.reply_text("الأمر ده للمشرف فقط.")
+            return
+        done = notice_clear()
+        await update.message.reply_text("\u2705 الإعلان اتشال." if done else "مفيش إعلان.",
+                                        reply_markup=owner_kb())
+        return
+    if args:
+        if not owner:
+            await update.message.reply_text("الأمر ده للمشرف فقط.")
+            return
+        ok, msg = notice_set(" ".join(args))
+        await update.message.reply_text(msg, reply_markup=owner_kb())
+        return
+    await update.message.reply_text(notice_text(owner),
+                                    reply_markup=owner_kb() if owner else _home_kb())
+
+
 async def cmd_cardsexport(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -23334,6 +23433,8 @@ def help_lines() -> str:
         "/attendmissed الحصص اللي غبت عنها\n"
         "/cardsexport نزّل بطاقات مراجعتك كملف\n"
         "/attendcsv نزّل سجل حضورك كملف\n"
+        "/mooddel امسح تسجيل طاقة غلط\n"
+        "/notice لوحة إعلانات الفصل (المشرف ينشر)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"
