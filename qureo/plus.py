@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("attendfix", cmd_attendfix),
+        CommandHandler("attendadd", cmd_attendadd),
         CommandHandler("cardsnooze", cmd_cardsnooze),
         CommandHandler("srsreset", cmd_srsreset),
         CommandHandler("studentgrade", cmd_studentgrade),
@@ -23570,6 +23572,8 @@ def help_lines() -> str:
         "/assignnote (للمشرف) عدّل ملاحظة واجب\n"
         "/studentgrade (للمشرف) عدّل صف طالب\n"
         "/cardsnooze أجّل بطاقة مراجعة كام يوم\n"
+        "/attendfix (للمشرف) شيل حضور اتسجل غلط\n"
+        "/attendadd (للمشرف) سجّل حضور طالب يدويًا\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -31870,3 +31874,84 @@ async def cmd_srsreset(update: Update, context: ContextTypes.DEFAULT_TYPE):
     ok, msg = card_reset(update.effective_user.id, args[0] if args else "",
                          args[1] if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ---------------------------------- تصحيح الحضور يدويًا (دورة ٢٤٥)
+def attend_fix(uid, code="", st=None):
+    """يشيل حضور طالب اتسجل غلط من حصة الحضور الحالية."""
+    d = attend_state()
+    if not d or not d.get("session"):
+        return False, "مفيش حصة حضور مسجلة — ابدأها: <code>/attend 15</code>"
+    want_code = str(code or "").strip()
+    if want_code and want_code != str(d.get("code")):
+        return False, ("الكود ده مش بتاع الحصة الحالية (الكود الحالي: "
+                       "<code>%s</code>)." % str(d.get("code")))
+    raw = str(uid or "").strip()
+    if not raw:
+        return False, "اكتب آيدي الطالب: <code>/attendfix 123456789</code>"
+    try:
+        u = int(raw)
+    except (TypeError, ValueError):
+        return False, "الآيدي لازم يكون رقم."
+    _ensure_attend()
+    session = str(d.get("session"))
+    row = _one("SELECT at FROM px_attend WHERE session=? AND user_id=?", (session, u))
+    if not row:
+        return False, "الطالب ده مش متسجل حضور في الحصة الحالية أصلًا."
+    _exec("DELETE FROM px_attend WHERE session=? AND user_id=?", (session, u))
+    who = (db.get_student(u) or {}).get("full_name") or str(u)
+    left = len(attend_rows(session))
+    return True, "🗑 اتشال حضور <b>%s</b> من حصة %s — باقي <b>%d</b> حاضر." % (
+        esc(str(who)), str(session)[5:16], left)
+
+
+async def cmd_attendfix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = attend_fix(args[0] if args else "", args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+def attend_add(uid, code=""):
+    """المشرف يسجّل حضور طالب نسي يكتب الكود."""
+    d = attend_state()
+    if not d or not d.get("session"):
+        return False, "مفيش حصة حضور مسجلة — ابدأها: <code>/attend 15</code>"
+    want_code = str(code or "").strip()
+    if want_code and want_code != str(d.get("code")):
+        return False, ("الكود ده مش بتاع الحصة الحالية (الكود الحالي: "
+                       "<code>%s</code>)." % str(d.get("code")))
+    raw = str(uid or "").strip()
+    if not raw:
+        return False, "اكتب آيدي الطالب: <code>/attendadd 123456789</code>"
+    try:
+        u = int(raw)
+    except (TypeError, ValueError):
+        return False, "الآيدي لازم يكون رقم."
+    if not db.get_student(u):
+        return False, "مفيش طالب بالآيدي ده — سجّله: <code>/classaddstudent %d اسمه</code>" % u
+    _ensure_attend()
+    session = str(d.get("session"))
+    row = _one("SELECT at FROM px_attend WHERE session=? AND user_id=?", (session, u))
+    if row:
+        return False, "الطالب ده متسجل حضور في الحصة دي خلاص."
+    _exec("INSERT OR IGNORE INTO px_attend(session,user_id,at) VALUES(?,?,?)",
+          (session, u, now().strftime("%Y-%m-%d %H:%M:%S")))
+    note_event(u, "attend", session)
+    who = (db.get_student(u) or {}).get("full_name") or str(u)
+    total = len(attend_rows(session))
+    return True, "✅ اتسجل حضور <b>%s</b> في حصة %s — بقى <b>%d</b> حاضر." % (
+        esc(str(who)), str(session)[5:16], total)
+
+
+async def cmd_attendadd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = attend_add(args[0] if args else "", args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())

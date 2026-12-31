@@ -6377,6 +6377,8 @@ HELP_GROUPS = [
         ("/pause", "وقف التذكيرات كام يوم"),
         ("/missdel", "امسح غلطة من سجلك"),
         ("/confhistory", "تاريخ ثقتك في مادة"),
+        ("/examrevsheet", "ورقة مراجعة مادة قبل امتحانها"),
+        ("/tnoteimport", "سجّل كلام المدرس دفعة واحدة"),
         ("/hardimport", "علّم كذا ملف صعب مرة واحدة"),
         ("/tnoteedit", "عدّل نص ملاحظة مدرس"),
         ("/bookfix", "صلّح صفحة كتاب مسجلة غلط"),
@@ -19702,6 +19704,17 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F525 ملفاتي الصعبة", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examrevsheet", "/ورقة_مراجعة"):
+        return (exam_rev_sheet_text(args[0] if args else "", st),
+                {"inline_keyboard": [[
+            {"text": "\U0001F4C4 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/tnoteimport", "/كلام_المدرس_دفعة"):
+        ok, msg = tnote_import(args[0] if args else "",
+                               " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5E3 كلام المدرس", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27435,3 +27448,129 @@ def hard_import(sid, text, st=None):
         out += "\nما اتقريش (%d): %s" % (len(skipped), _esc("، ".join(skipped)))
     out += "\n\nشوفهم: <code>/hard</code>"
     return True, out
+
+
+# ------------------- ورقة مراجعة مادة + كلام المدرس دفعة (دورة ٢٤٥)
+def exam_rev_sheet(sid, st=None):
+    """كل اللي محتاجه قبل امتحان مادة: ملفات وصعبات وأخطاء وكلام المدرس."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return None, "اكتب المادة: <code>/examrevsheet fiqh</code>"
+    titles = file_titles(sid)
+    items = st.get("items") or {}
+    left = []
+    hard = []
+    for t in titles:
+        v = items.get(key(sid, t)) or {}
+        if isinstance(v, dict) and v.get("done"):
+            continue
+        left.append(t)
+        if isinstance(v, dict) and v.get("hard"):
+            hard.append(t)
+    exam = str((st.get("exams") or {}).get(sid) or "")[:10]
+    days = None
+    if exam:
+        try:
+            days = (dt.date.fromisoformat(exam) - now_local().date()).days
+        except (TypeError, ValueError):
+            days = None
+    misses = [r for r in (st.get("misses") or [])
+              if isinstance(r, dict) and str(r.get("sid") or "") == sid]
+    bank = [r for r in (st.get("mistake_bank") or [])
+            if isinstance(r, dict) and str(r.get("sid") or "") == sid and not r.get("fixed")]
+    notes = [r for r in (st.get("teacher_notes") or [])
+             if isinstance(r, dict) and str(r.get("sid") or "") == sid]
+    asks = [r for r in (st.get("doubts") or [])
+            if isinstance(r, dict) and str(r.get("sid") or "") == sid and not r.get("done")]
+    mine = []
+    for k, v in (st.get("notes") or {}).items():
+        if str(k).startswith(sid + "::") and str(v or "").strip():
+            mine.append((str(k).split("::", 1)[1], str(v)))
+    return {"sid": sid, "name": sec.get("n") or sid, "exam": exam, "days": days,
+            "left": left, "hard": hard, "misses": misses, "bank": bank,
+            "notes": notes, "asks": asks, "mine": mine}, ""
+
+
+def exam_rev_sheet_text(sid, st=None):
+    d, err = exam_rev_sheet(sid, st)
+    if not d:
+        return err
+    lines = ["📄 <b>ورقة مراجعة %s</b>" % _esc(d["name"]), ""]
+    if d["exam"]:
+        when = ("النهارده" if d["days"] == 0 else
+                ("بكرة" if d["days"] == 1 else "فاضل %d يوم" % d["days"]))
+        lines.append("الامتحان: <b>%s</b> (%s)" % (d["exam"], when))
+    else:
+        lines.append("مفيش موعد امتحان مسجل — <code>/exam %s 2027-01-15</code>" % d["sid"])
+    lines.append("")
+    lines.append("<b>ملفات لسه ما خلصتش (%d):</b>" % len(d["left"]))
+    for t in d["left"][:12]:
+        mark = "🔥 " if t in d["hard"] else ""
+        lines.append("  • %s%s" % (mark, _esc(_clip(t, 50))))
+    if len(d["left"]) > 12:
+        lines.append("  …و%d كمان" % (len(d["left"]) - 12))
+    if not d["left"]:
+        lines.append("  ✅ كل ملفات المادة خلصت")
+    lines.append("")
+    if d["bank"]:
+        lines.append("<b>أخطاء مفتوحة في بنك الغلطات (%d):</b>" % len(d["bank"]))
+        for r in d["bank"][:6]:
+            why = str(r.get("why") or "").strip()
+            lines.append("  • %s%s" % (_esc(_clip(str(r.get("what") or ""), 46)),
+                                       (" — " + _esc(_clip(why, 26))) if why else ""))
+        lines.append("")
+    if d["misses"]:
+        agg = {}
+        for r in d["misses"]:
+            k = str(r.get("why") or "").strip() or "غير محدد"
+            agg[k] = agg.get(k, 0) + 1
+        top = sorted(agg.items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        lines.append("<b>أسباب أخطائك (%d غلطة):</b> " % len(d["misses"])
+                     + " · ".join("%s %d" % (_esc(k), n) for k, n in top))
+        lines.append("")
+    if d["notes"]:
+        lines.append("<b>كلام المدرس (%d):</b>" % len(d["notes"]))
+        for r in d["notes"][-4:]:
+            lines.append("  • %s" % _esc(_clip(str(r.get("t") or ""), 70)))
+        lines.append("")
+    if d["asks"]:
+        lines.append("<b>أسئلة لسه هتسألها (%d):</b>" % len(d["asks"]))
+        for r in d["asks"][:4]:
+            lines.append("  • %s" % _esc(_clip(str(r.get("q") or ""), 60)))
+        lines.append("")
+    if d["mine"]:
+        lines.append("<b>ملاحظاتك (%d):</b>" % len(d["mine"]))
+        for title, body in d["mine"][:4]:
+            lines.append("  • %s: %s" % (_esc(_clip(title, 24)), _esc(_clip(body, 56))))
+        lines.append("")
+    lines.append("خطة المادة: <code>/subjplan %s</code> · الحصص: <code>/classnext</code>" % d["sid"])
+    return "\n".join(lines)
+
+
+def tnote_import(sid, text, st=None):
+    """يسجّل كذا حاجة المدرس قالها مرة واحدة: «نص١ | نص٢»."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "اكتب المادة الأول: <code>/tnoteimport fiqh ركز على السهو | راجع الوضوء</code>"
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if len(x) >= 3]
+    if not items:
+        return False, ("اكتب اللي المدرس قاله مفصول بـ | : "
+                       "<code>/tnoteimport fiqh ركز على السهو | راجع الوضوء</code>")
+    if len(items) > 15:
+        return False, "١٥ ملاحظة في المرة الواحدة كفاية."
+    added = 0
+    for it in items:
+        ok, _msg = tnote_add(sid, it, st=st)
+        if ok:
+            added += 1
+    if not added:
+        return False, "ما اتسجلش ولا ملاحظة — جرّب نص أطول شوية."
+    total = len([r for r in (st.get("teacher_notes") or [])
+                 if isinstance(r, dict) and str(r.get("sid") or "") == sid])
+    return True, "🗣 اتسجل <b>%d</b> ملاحظة في %s (بقى عندك %d)." % (
+        added, _esc(sec.get("n") or sid), total)
