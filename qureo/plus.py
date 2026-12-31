@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("homeworkfile", cmd_homeworkfile),
+        CommandHandler("classhomework", cmd_classhomework),
         CommandHandler("quizreview", cmd_quizreview),
         CommandHandler("classlevels", cmd_classlevels),
         CommandHandler("sprintstats", cmd_sprintstats),
@@ -23555,6 +23557,8 @@ def help_lines() -> str:
         "/exam 2026-12-31 وضع الامتحان وخطة الأيام الباقية\n"
         "/examplan خطة مراجعة يوم بيوم لحد الامتحان (و done تعلّم النهارده)\n"
         "/homework الواجبات المطلوبة منك وتقدمك فيها\n"
+        "/homeworkfile ورقة واجباتك للطباعة\n"
+        "/classhomework (للمشرف) مين ورا في كل واجب\n"
         "/quizreview راجع آخر كويز: غلطاتك بالسؤال والشرح\n"
         "/classlevels (للمشرف) توزيع الفصل على المستويات\n"
         "/invite لينك دعوة صحابك\n"
@@ -31452,3 +31456,127 @@ async def cmd_classlevels(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(class_levels_text(), reply_markup=owner_kb())
+
+
+# --------------------------------------------- ورقة واجباتي للطباعة (دورة ٢٤٠)
+def homework_file(uid):
+    """ملف نصي فيه واجباتك المفتوحة ودروس كل واجب بتأشيرة."""
+    uid = int(uid)
+    rows = list_assignments()
+    if not rows:
+        return None, "مفيش واجب مطلوب منك دلوقتي."
+    lines = ["ورقة واجباتي", "=" * 22, "التاريخ: %s" % str(today()), ""]
+    for a in rows:
+        done, total = assignment_progress(uid, a)
+        lines.append("مستوى %d — دروس %d→%d   (%d/%d)"
+                     % (int(a["level"]), int(a["from_lesson"]),
+                        int(a["to_lesson"]), done, total))
+        if str(a["due"] or "").strip():
+            lines.append("  تسليم: %s" % str(a["due"])[:10])
+        if str(a["note"] or "").strip():
+            lines.append("  ملاحظة: %s" % str(a["note"])[:120])
+        try:
+            lessons = C.level(int(a["level"])).get("lessons") or []
+        except Exception:  # noqa: BLE001
+            lessons = []
+        last_done = int(a["from_lesson"]) + done - 1
+        for i in range(int(a["from_lesson"]), int(a["to_lesson"]) + 1):
+            title = ""
+            if 1 <= i <= len(lessons) and isinstance(lessons[i - 1], dict):
+                lsn = lessons[i - 1]
+                title = str(lsn.get("title") or lsn.get("n") or "")
+            mark = "x" if i <= last_done else " "
+            lines.append("  [%s] %d) %s" % (mark, i, title[:90]))
+        lines.append("")
+    body = "\n".join(lines).strip() + "\n"
+    path = CERT_DIR / ("homework_%d" % uid)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body, encoding="utf-8")
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return str(path), "homework.txt"
+
+
+async def cmd_homeworkfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = homework_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📝 ورقة واجباتك جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+# --------------------------------------- واجبات الفصل: مين ورا (دورة ٢٤٠)
+def class_homework(limit_students=60):
+    """مصفوفة الطلاب × الواجبات: كل طالب وكام درس خلّص في كل واجب."""
+    rows = list_assignments()
+    assignments = [{"id": int(a["id"]), "level": int(a["level"]),
+                    "from": int(a["from_lesson"]), "to": int(a["to_lesson"]),
+                    "due": str(a["due"] or "")} for a in rows]
+    students = _all("SELECT user_id, COALESCE(full_name, '') n FROM students "
+                    "ORDER BY user_id LIMIT ?", (int(limit_students),))
+    out = []
+    for s in students:
+        uid = int(s["user_id"])
+        cells = []
+        for a in rows:
+            done, total = assignment_progress(uid, a)
+            cells.append({"done": done, "total": total,
+                          "ok": total > 0 and done >= total})
+        out.append({"uid": uid, "name": str(s["n"] or ""), "cells": cells})
+    return {"assignments": assignments, "students": out}
+
+
+def class_homework_text(show_behind=8):
+    data = class_homework()
+    head = "📚 <b>واجبات الفصل — مين ورا</b>"
+    if not data["assignments"]:
+        return head + "\n\nمفيش واجبات مفتوحة."
+    if not data["students"]:
+        return head + "\n\nمفيش طلاب مسجلين لسه."
+    total_students = len(data["students"])
+    lines = [head, ""]
+    for i, a in enumerate(data["assignments"], 1):
+        label = "مستوى %d — دروس %d→%d" % (a["level"], a["from"], a["to"])
+        if a["due"]:
+            label += " · تسليم %s" % a["due"][5:]
+        behind = [s for s in data["students"] if not s["cells"][i - 1]["ok"]]
+        done_n = total_students - len(behind)
+        lines.append("<b>%d) %s</b> — خلّصه <b>%d</b> من %d"
+                     % (i, esc(label), done_n, total_students))
+        if not behind:
+            lines.append("   ✅ الكل خلّص")
+            continue
+        for s in behind[:int(show_behind)]:
+            c = s["cells"][i - 1]
+            who = s["name"] or str(s["uid"])
+            lines.append("   • %s — %d/%d" % (esc(clip(who, 22)), c["done"], c["total"]))
+        if len(behind) > int(show_behind):
+            lines.append("   …و<b>%d</b> كمان" % (len(behind) - int(show_behind)))
+    lines.append("")
+    lagging = [s for s in data["students"]
+               if any(not c["ok"] for c in s["cells"])]
+    if lagging:
+        lines.append("متأخرين في واجب واحد على الأقل: <b>%d</b> من %d"
+                     % (len(lagging), total_students))
+    else:
+        lines.append("✅ مفيش حد متأخر — الفصل كله ماشي.")
+    lines.append("واجباتك كطالب: <code>/homework</code> · "
+                 "مين مش داخل: <code>/classidle</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classhomework(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_homework_text(), reply_markup=owner_kb())

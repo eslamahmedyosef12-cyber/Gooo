@@ -6375,6 +6375,8 @@ HELP_GROUPS = [
         ("/planclear", "فرّغ أيام الخطة (بتأكيد)"),
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
+        ("/classimport", "استورد جدول الحصص كله مرة واحدة"),
+        ("/doubtsimport", "سجّل كذا سؤال للمدرس مرة واحدة"),
         ("/weekgrid", "جدول الأسبوع كامل بحصصه"),
         ("/remindpush", "أجّل تذكير يوم معيّن كام يوم"),
         ("/planauto", "وزّع كل ملفاتك على الأيام تلقائي"),
@@ -19631,6 +19633,17 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\u23F0 تذكيراتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/classimport", "/استيراد_الجدول"):
+        ok, msg = class_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5D3 جدول الأسبوع", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/doubtsimport", "/استيراد_أسئلة"):
+        ok, msg = doubts_import(args[0] if args else "",
+                                " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u2753 أسئلتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -26972,3 +26985,73 @@ def push_once_reminder(idx, days, st=None):
     return True, "⏭ اتأجّل تذكير «%s» من <b>%s</b> لـ <b>%s</b> (+%d يوم)." % (
         _esc(_clip(str(target.get("t") or ""), 40)),
         old.isoformat(), new.isoformat(), shift)
+
+
+# --------------------------------------- استيراد جدول الحصص مرة واحدة (دورة ٢٤٠)
+def class_import(text, st=None):
+    """يستورد كذا حصة مرة واحدة: «السبت 1 fiqh | الأحد 2 alg»."""
+    st = load() if st is None else st
+    raw = str(text or "").strip()
+    if not raw:
+        return False, ("اكتب الحصص مفصولة بـ | : "
+                       "<code>/classimport السبت 1 fiqh | الأحد 2 alg</code>")
+    items = [x.strip() for x in raw.replace("،", "|").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, "مفيش حصص في النص ده."
+    if len(items) > 30:
+        return False, "٣٠ حصة في المرة الواحدة كفاية."
+    added = 0
+    updated = 0
+    bad = []
+    for it in items:
+        parts = it.split()
+        if len(parts) < 3:
+            bad.append(it[:30])
+            continue
+        day_word = parts[0]
+        period = parts[1]
+        sid = parts[2]
+        ok, msg = class_add(day_word, period, sid, st=st)
+        if not ok:
+            bad.append(it[:30])
+        elif "اتغيّرت" in msg:
+            updated += 1
+        else:
+            added += 1
+    if not added and not updated:
+        return False, "ما اتضافتش ولا حصة. تأكد من الشكل: <code>السبت 1 fiqh</code>"
+    out = "📥 <b>جدول الحصص اتحدّث</b>"
+    out += "\n\nاتضاف: <b>%d</b> · اتغيّر: <b>%d</b>" % (added, updated)
+    if bad:
+        out += "\n\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف الجدول: <code>/classes</code> أو <code>/weekgrid</code>"
+    return True, out
+
+
+# --------------------------------------- استيراد أسئلة للمدرس مرة واحدة (دورة ٢٤٠)
+def doubts_import(sid, text, st=None):
+    """يسجّل كذا سؤال للمدرس مرة واحدة: «س١ | س٢ | س٣»."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, ("اكتب المادة الأول: <code>/doubtsimport fiqh سؤال ١ | سؤال ٢</code>")
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if len(x) >= 3]
+    if not items:
+        return False, ("اكتب أسئلتك مفصولة بـ | : "
+                       "<code>/doubtsimport fiqh سؤال ١ | سؤال ٢</code>")
+    if len(items) > 20:
+        return False, "٢٠ سؤال في المرة الواحدة كفاية."
+    added = 0
+    for it in items:
+        ok, _msg = doubt_add(sid, it, st=st)
+        if ok:
+            added += 1
+    if not added:
+        return False, "ما اتسجلش ولا سؤال — جرّب نص أطول شوية."
+    left = len([r for r in (st.get("doubts") or [])
+                if isinstance(r, dict) and not r.get("done")])
+    return True, "❓ اتسجل <b>%d</b> سؤال في %s (عندك %d سؤال مفتوح)." % (
+        added, sec.get("n") or sid, left)
