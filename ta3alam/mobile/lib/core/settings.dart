@@ -9,7 +9,6 @@ class AppSettings extends ChangeNotifier {
 
   static const _fontKey = 'ta3_font_scale';
   static const _accentKey = 'ta3_accent';
-  static const _dataSaverKey = 'ta3_data_saver';
   static const List<Color> accents = [
     Color(0xFF756BFF),
     Color(0xFF28B7D8),
@@ -21,18 +20,12 @@ class AppSettings extends ChangeNotifier {
   double fontScale = 1.0;
   int accent = 0;
 
-  /// وضع توفير البيانات: بيقفل النداءات الاختيارية اللي بتحتاج نت
-  /// (التشغيل أونلاين في المحرر ومزامنة التقدم مع السحابة).
-  /// الدروس والمناهج المحلية شغالة زي ما هي.
-  bool dataSaver = false;
-
   Color get accentColor => accents[accent.clamp(0, accents.length - 1)];
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     fontScale = (p.getDouble(_fontKey) ?? 1.0).clamp(0.85, 1.4);
     accent = (p.getInt(_accentKey) ?? 0).clamp(0, accents.length - 1);
-    dataSaver = p.getBool(_dataSaverKey) ?? false;
     notifyListeners();
   }
 
@@ -46,11 +39,5 @@ class AppSettings extends ChangeNotifier {
     accent = i.clamp(0, accents.length - 1);
     notifyListeners();
     await (await SharedPreferences.getInstance()).setInt(_accentKey, accent);
-  }
-
-  Future<void> setDataSaver(bool on) async {
-    dataSaver = on;
-    notifyListeners();
-    await (await SharedPreferences.getInstance()).setBool(_dataSaverKey, on);
   }
 }

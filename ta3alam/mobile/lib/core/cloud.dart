@@ -2,7 +2,6 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local_accounts.dart';
-import 'settings.dart';
 
 /// Global (online) account + progress sync on Supabase (free tier).
 /// Uses only the public anon key; all data access goes through ta3_* functions
@@ -72,10 +71,8 @@ class Cloud {
   }
 
   /// Merge cloud progress with local progress (union of completed lessons), then push the union.
-  /// Returns true when synced. Silent no-op when offline, not logged in online,
-  /// or when the learner turned on data saver (sync is an optional network call).
+  /// Returns true when synced. Silent no-op when offline or not logged in online.
   Future<bool> sync() async {
-    if (AppSettings.instance.dataSaver) return false;
     final t = await _token();
     if (t == null) return false;
     final p = await SharedPreferences.getInstance();
@@ -92,7 +89,6 @@ class Cloud {
 
   /// Push exactly the local set (used right after the user ticks/unticks a lesson).
   Future<void> pushLocal() async {
-    if (AppSettings.instance.dataSaver) return;
     final t = await _token();
     if (t == null) return;
     final p = await SharedPreferences.getInstance();

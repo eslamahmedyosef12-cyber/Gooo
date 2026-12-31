@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'app.dart';
-import 'core/nav.dart';
 import 'core/settings.dart';
 
 void main() async {
@@ -20,7 +19,6 @@ class TaalamApp extends StatelessWidget {
     final seed = AppSettings.instance.accentColor;
     return MaterialApp(
       debugShowCheckedModeBanner: false,
-      navigatorKey: AppNav.key,
       title: 'تعلّم',
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar'), Locale('en')],

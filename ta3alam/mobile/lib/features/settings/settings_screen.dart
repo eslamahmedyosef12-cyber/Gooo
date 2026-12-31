@@ -64,22 +64,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
           ]),
           const SizedBox(height: 26),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: s.dataSaver,
-            onChanged: (v) async {
-              await s.setDataSaver(v);
-              if (mounted) setState(() {});
-            },
-            title: const Text('وضع توفير البيانات',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
-            subtitle: const Text(
-              'بيقفل النداءات اللي بتستهلك نت: التشغيل أونلاين في المحرر ومزامنة التقدم مع السحابة.\n'
-              'الدروس والمناهج المحلية والتقدم على جهازك شغالين زي ما هم.',
-              style: TextStyle(height: 1.6),
-            ),
-          ),
-          const SizedBox(height: 26),
           const Card(
             child: Padding(
               padding: EdgeInsets.all(14),

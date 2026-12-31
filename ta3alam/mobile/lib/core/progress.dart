@@ -278,35 +278,6 @@ class Progress {
     return best;
   }
 
-  /// تاريخ إتمام كل درس خلصه المتعلم فعلًا (الدرس -> التاريخ).
-  /// بيتقرا من نفس المفاتيح اللي setDone بيكتبها، عشان المراجعة تتحسب من
-  /// تاريخ حقيقي مش من عدّاد.
-  static Future<Map<String, DateTime>> doneDates() async {
-    final p = await SharedPreferences.getInstance();
-    final out = <String, DateTime>{};
-    for (final k in p.getKeys()) {
-      if (!k.startsWith(_doneAtPrefix)) continue;
-      final d = DateTime.tryParse(p.getString(k) ?? '');
-      if (d != null) out[k.substring(_doneAtPrefix.length)] = d;
-    }
-    return out;
-  }
-
-  /// الدروس اللي فيها أسئلة اتغلطت فيها ولسه متصلّحتش، من كل المسارات.
-  static Future<Set<String>> lessonsWithMistakes() async {
-    final p = await SharedPreferences.getInstance();
-    final prefix = 'ta3_mistakes_${LocalAccounts.ns}_';
-    final out = <String>{};
-    for (final k in p.getKeys()) {
-      if (!k.startsWith(prefix)) continue;
-      for (final item in (p.getStringList(k) ?? const <String>[])) {
-        final i = item.indexOf('::');
-        if (i > 0) out.add(item.substring(0, i));
-      }
-    }
-    return out;
-  }
-
   static Future<StatsSnapshot> load() async {
     final p = await SharedPreferences.getInstance();
     final doneIds = p.getKeys()
