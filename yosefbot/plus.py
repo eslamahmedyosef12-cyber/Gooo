@@ -78,6 +78,7 @@ DEFAULT = {
     "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
     "topic_history": [],         # [{"sid","t","c","from","d"}] تاريخ تغيّر ثقتك في الموضوع
+    "topic_review": {},          # "sid::title" -> تاريخ آخر مراجعة للموضوع
     "mistake_bank": [],          # [{"d": تاريخ, "sid": المادة, "what": الغلطة, "why": السبب, "fixed": تاريخ}]
     "sleep_goal": 0,             # هدف ساعات النوم في الليلة
     "last_backup": "",           # آخر مرة عملت نسخة احتياطية
@@ -6395,6 +6396,9 @@ HELP_GROUPS = [
         ("/topicnote", "ملاحظة على موضوع (و /topicnote fiqh الوضوء نص)"),
         ("/topictrend", "ثقتك في مواضيعك: إيه اللي اتحسن وإيه اللي نزل"),
         ("/examweak", "امتحاناتك الجاية والمواضيع الضعيفة فيها"),
+        ("/topicrev", "مواضيع محتاجة مراجعة دلوقتي"),
+        ("/topicrevdone", "علّم إنك راجعت موضوع (/topicrevdone fiqh::الوضوء)"),
+        ("/gradeslip", "كشف درجاتك كملف للطباعة"),
         ("/hardclearall", "شيل علامة الصعب عن كل الملفات"),
         ("/planunpinall", "فك تثبيت كل ملفات الخطة"),
         ("/sleepwhy", "سبب نوم امبارح"),
@@ -20954,6 +20958,19 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/topicrev", "/مواضيع_للمراجعة"):
+        return (topic_rev_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicrevdone", "/راجعت_موضوع"):
+        if not args:
+            return ("اكتب الموضوع: <code>/topicrevdone fiqh::الوضوء</code>",
+                    {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = topic_rev_done(args[0], st)
+        return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeslip", "/كشف_درجاتي"):
+        return ("📄 كشف درجاتك جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "gradeslip")
     if cmd in ("/topictrend", "/اتجاه_مواضيعي"):
         return (topictrend_text(int(args[0]) if args and str(args[0]).isdigit() else 30, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28546,6 +28563,150 @@ def topic_note_add(ref, text, st=None):
     save(st)
     return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
         _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def topic_rev_rows(days=7, st=None):
+    """المواضيع اللي محتاجة مراجعة: ثقة ضعيفة أو عدّى عليها كام يوم من غير مراجعة."""
+    st = load() if st is None else st
+    span = max(1, int(days or 7))
+    cut = (now_local().date() - dt.timedelta(days=span - 1)).isoformat()
+    reviewed = st.get("topic_review") or {}
+    out = []
+    for sid, topics in (st.get("topics") or {}).items():
+        if not isinstance(topics, dict):
+            continue
+        for title, rec in topics.items():
+            if not isinstance(rec, dict):
+                continue
+            c = int(rec.get("c") or 0)
+            k = key(sid, title)
+            last = str(reviewed.get(k) or "")
+            weak = c <= 2
+            if weak:
+                # الضعيف بيفضل في القائمة لحد ما تراجعه، وبعدها يرتاح ٣ أيام
+                soon = (now_local().date() - dt.timedelta(days=2)).isoformat()
+                due = (not last) or last < soon
+            else:
+                touch = last or str(rec.get("d") or "")
+                due = (not touch) or touch < cut
+            if not due:
+                continue
+            out.append({"sid": sid, "title": title, "c": c, "last": last,
+                        "weak": weak, "stale": not last})
+    out.sort(key=lambda r: (r["c"], r["last"] or "0000", r["title"]))
+    return out
+
+
+def topic_rev_text(days=7, st=None):
+    """المواضيع اللي لازم تراجعها دلوقتي — الأضعف والأقدم مراجعة الأول."""
+    st = load() if st is None else st
+    span = max(1, int(days or 7))
+    rows = topic_rev_rows(span, st)
+    lines = ["🔁 <b>مواضيع محتاجة مراجعة</b>", ""]
+    if not rows:
+        if not (st.get("topics") or {}):
+            lines.append("مفيش مواضيع مسجلة لسه.")
+            lines.append("")
+            lines.append("سجّل: <code>/topics fiqh الوضوء 3</code>")
+            return "\n".join(lines)
+        lines.append("كل مواضيعك مراجعها قريب وثقتك فيها كويسة 👍")
+        lines.append("")
+        lines.append("تشوفها كلها: <code>/topics</code>")
+        return "\n".join(lines)
+    shown = 0
+    for r in rows[:12]:
+        sec = section(r["sid"]) or {}
+        if r["last"]:
+            ago = (now_local().date() - dt.date.fromisoformat(r["last"][:10])).days
+            last = "آخر مراجعة من %d يوم" % ago if ago > 0 else "راجعتها النهارده"
+        else:
+            last = "لسه ما راجعتهاش"
+        why = "ثقة ضعيفة" if r["weak"] else "قديمة"
+        lines.append("• <b>%s</b> (%s) — %d/٥ · %s · %s"
+                     % (_esc(_clip(r["title"], 34)), _esc(sec.get("n") or r["sid"]),
+                        r["c"], why, last))
+        shown += 1
+    if len(rows) > shown:
+        lines.append("")
+        lines.append("وفاضل <b>%d</b> موضوع كمان." % (len(rows) - shown))
+    lines.append("")
+    lines.append("خلّصت واحد؟ <code>/topicrevdone fiqh::الوضوء</code>")
+    return "\n".join(lines)
+
+
+def topic_rev_done(ref, st=None):
+    """يسجّل إنك راجعت موضوع النهارده."""
+    st = load() if st is None else st
+    ref = str(ref or "").strip()
+    if "::" not in ref:
+        return False, ("اكتب المادة والموضوع كده: "
+                       "<code>/topicrevdone fiqh::الوضوء</code>")
+    sid, title = ref.split("::", 1)
+    sid = sid.strip()
+    title = title.strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    topics = (st.get("topics") or {}).get(sid) or {}
+    if not isinstance(topics, dict) or title not in topics:
+        near = [t for t in topics if title and (title in t or t in title)]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return False, "مفيش موضوع اسمه «%s» في %s." % (
+                _clip(title, 30), _esc(sec.get("n") or sid))
+    st.setdefault("topic_review", {})[key(sid, title)] = now_local().date().isoformat()
+    save(st)
+    left = len(topic_rev_rows(7, st))
+    tail = ("فاضل <b>%d</b> موضوع في قائمة المراجعة." % left) if left else "قائمة المراجعة فاضية 👌"
+    return True, "🔁 راجعت <b>%s</b> (%s) — %s" % (
+        _esc(_clip(title, 30)), _esc(sec.get("n") or sid), tail)
+
+
+def grade_slip_text(st=None):
+    """كشف درجاتك للطباعة: كل مادة بدرجاتها ومعدلها وهدفها."""
+    st = load() if st is None else st
+    grades = st.get("grades") or {}
+    targets = st.get("targets") or {}
+    t = now_local().date()
+    lines = ["كشف درجاتي", "=" * 22, "اتولد: %s" % t.isoformat(), ""]
+    any_row = False
+    for sid, rows in grades.items():
+        rows = [r for r in (rows or []) if isinstance(r, dict)]
+        if not rows:
+            continue
+        any_row = True
+        sec = section(sid) or {}
+        lines.append("— %s" % (sec.get("t") or sec.get("n") or sid))
+        pcts = []
+        for r in rows[-12:]:
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            pct = 100.0 * sc / m
+            pcts.append(pct)
+            lines.append("   %s · %s/%s (%d%%)" % (
+                str(r.get("d") or "")[:10], ("%g" % sc), ("%g" % m), int(round(pct))))
+        if pcts:
+            avg = sum(pcts) / len(pcts)
+            lines.append("   المعدل: %d%%" % int(round(avg)))
+            tgt = int((targets.get(sid) or 0))
+            if tgt:
+                diff = tgt - avg
+                if diff > 0:
+                    lines.append("   هدفك %d%% — فاضل %d نقطة" % (tgt, int(round(diff))))
+                else:
+                    lines.append("   هدفك %d%% — إنت فوقه 👍" % tgt)
+        lines.append("")
+    if not any_row:
+        lines.append("مفيش درجات مسجلة لسه.")
+        lines.append("سجّل درجة: <code>/grade fiqh 18/20</code>")
+    body = "\n".join(lines).strip() + "\n"
+    return body
 
 
 def topictrend_text(days=30, st=None):

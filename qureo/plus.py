@@ -14981,6 +14981,8 @@ def command_handlers():
         CommandHandler("classweak", cmd_classweak),
         CommandHandler("backup", cmd_backup),
         CommandHandler("examslip", cmd_examslip),
+        CommandHandler("attendfile", cmd_attendfile),
+        CommandHandler("challengefile", cmd_challengefile),
         CommandHandler("mistakerate", cmd_mistakerate),
         CommandHandler("classplanfile", cmd_classplanfile),
         CommandHandler("parentmonthfile", cmd_parentmonthfile),
@@ -23617,6 +23619,8 @@ def help_lines() -> str:
         "/backup (للمشرف) نسخة احتياطية من قاعدة البيانات\n"
         "/classplanfile (للمشرف) خطة الحصص كملف\n"
         "/examslip كشف امتحانات المستويات كملف للطباعة\n"
+        "/attendfile كشف حضورك كملف للطباعة\n"
+        "/challengefile (للمشرف) ترتيب تحدي الفصل كملف\n"
         "/mistakerate نسبة إغلاق أخطائك مستوى بمستوى\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
@@ -33265,6 +33269,101 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def attend_slip(uid, limit=30):
+    """كشف حضورك كملف: كل حصة بتاريخها، حاضر ولا غايب، والنسبة."""
+    uid = int(uid)
+    _ensure_attend()
+    try:
+        limit = max(1, min(60, int(str(limit).strip())))
+    except (TypeError, ValueError):
+        limit = 30
+    sessions = [str(r["session"]) for r in _all(
+        "SELECT DISTINCT session FROM px_attend ORDER BY session DESC LIMIT ?", (limit,))]
+    if not sessions:
+        return None, "مفيش حصص مسجلة لسه — الحضور بيتسجل بكود الحصة: /here"
+    mine = {str(r["session"]) for r in _all(
+        "SELECT session FROM px_attend WHERE user_id=?", (uid,))}
+    rows = sorted(sessions)
+    lines = ["كشف حضورك", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    came = 0
+    for sess in rows:
+        day = sess[:10]
+        clock = sess[11:16]
+        here = sess in mine
+        if here:
+            came += 1
+        lines.append("%s %s — %s" % (day, clock, "حاضر ✅" if here else "غايب ❌"))
+    total = len(rows)
+    pct = int(round(100.0 * came / total)) if total else 0
+    lines.append("")
+    lines.append("حضرت %d من %d حصة (%d%%)." % (came, total, pct))
+    if pct < 70:
+        lines.append("حضورك واطي — الحصة بتفرق في الدرجة.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("attendslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "attend-slip.txt"
+
+
+async def cmd_attendfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    path, info = attend_slip(uid, args[0] if args else 30)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📋 كشف حضورك جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def challenge_file(limit=200):
+    """ترتيب تحدي الفصل كملف للطباعة."""
+    d = challenge_board(limit=limit)
+    if not d["all"]:
+        return None, "مفيش مشاركات في التحدي الأسبوع ده لسه — ابدأ: /daily"
+    lines = ["ترتيب تحدي الفصل", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    if d["goal"]:
+        pct = min(100, int(round(100.0 * d["total"] / d["goal"])))
+        lines.append("التحدي: %d إجابة · وصلنا %d (%d%%) · فاضل %d يوم"
+                     % (d["goal"], d["total"], pct, d["days"]))
+    else:
+        lines.append("إجمالي إجابات الفصل: %d" % d["total"])
+    lines.append("")
+    for i, r in enumerate(d["all"], 1):
+        lines.append("%d) %s — %d إجابة (%d%%)" % (i, r["name"], r["n"], r["pct"]))
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("challenge", 0, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "class-challenge.txt"
+
+
+async def cmd_challengefile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    path, info = challenge_file()
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🏆 ترتيب تحدي الفصل جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الملف اتجهّز بس الإرسال فشل.", reply_markup=owner_kb())
+
+
 def exam_slip(uid):
     """كشف امتحانات المستويات كملف للطباعة: التاريخ، فاضل كام يوم، الوقت، المكان، الهدف."""
     uid = int(uid)

@@ -896,6 +896,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F3AF أهدافك وتقدمك في ملف"},
                {"document": ("yosef-targets.csv", payload)})
         return
+    if doc == "gradeslip":
+        try:
+            payload = plus.grade_slip_text().encode("utf-8")
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "كشف الدرجات فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C4 كشف درجاتك جاهز للطباعة"},
+               {"document": ("yosef-gradeslip.txt", payload)}, mime="text/plain")
+        return
     if doc == "doubts":
         try:
             payload = plus.doubts_csv()
