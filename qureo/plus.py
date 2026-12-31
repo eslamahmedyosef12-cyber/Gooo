@@ -14983,6 +14983,8 @@ def command_handlers():
         CommandHandler("examslip", cmd_examslip),
         CommandHandler("attendfile", cmd_attendfile),
         CommandHandler("mix", cmd_mix),
+        CommandHandler("mixweek", cmd_mixweek),
+        CommandHandler("classplancheck", cmd_classplancheck),
         CommandHandler("parenttermfile", cmd_parenttermfile),
         CommandHandler("challengefile", cmd_challengefile),
         CommandHandler("mistakerate", cmd_mistakerate),
@@ -23623,6 +23625,8 @@ def help_lines() -> str:
         "/examslip كشف امتحانات المستويات كملف للطباعة\n"
         "/attendfile كشف حضورك كملف للطباعة\n"
         "/mix جلسة مذاكرة منوّعة بأوامر جاهزة (/mix 45)\n"
+        "/mixweek خطة أسبوع من جلسات منوّعة\n"
+        "/classplancheck (للمشرف) تعارض خطة الحصص مع الامتحانات\n"
         "/parenttermfile تقرير الترم للأهل كملف\n"
         "/challengefile (للمشرف) ترتيب تحدي الفصل كملف\n"
         "/mistakerate نسبة إغلاق أخطائك مستوى بمستوى\n"
@@ -33273,6 +33277,118 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def mix_week_text(uid, days=7):
+    """خطة أسبوع من جلسات منوّعة: كل يوم له تركيز وأمر جاهز."""
+    uid = int(uid)
+    try:
+        span = max(3, min(14, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 7
+    base = mix_plan(uid, 30)
+    blocks = [b for b in base["blocks"] if b.get("cmd")]
+    lines = ["🗓 <b>خطة أسبوع منوّعة</b> — %d يوم" % span, ""]
+    if not blocks:
+        lines.append("مفيش حاجة مستحقة عندك دلوقتي 👌")
+        lines.append("")
+        lines.append("ابدأ درس جديد: <code>/lessonmap</code> · تمرين: <code>/daily</code>")
+        return "\n".join(lines)
+    t = today()
+    names = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
+    for i in range(span):
+        day = t + dt.timedelta(days=i)
+        b = blocks[i % len(blocks)]
+        when = "النهارده" if i == 0 else ("بكرة" if i == 1 else names[day.weekday()])
+        lines.append("<b>%s %s</b> — %s" % (day.strftime("%m-%d"), when, esc(b["t"])))
+        lines.append("   %s" % esc(b["d"]))
+        lines.append("   ابدأ: <code>%s</code>" % b["cmd"])
+    lines.append("")
+    lines.append("٣٠ دقيقة في اليوم كفاية — والجلسة الواحدة: <code>/mix 30</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mixweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        mix_week_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
+def classplan_check(days=30):
+    """تعارضات خطة الحصص مع امتحانات الفصل: حصة يوم امتحان، أو خطة فاضية قبله."""
+    try:
+        span = max(7, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 30
+    rows = classplan_rows()
+    t = today()
+    exams = class_exams(span)
+    exam_days = {e["date"]: e for e in exams}
+    issues = []
+    by_day = {}
+    for r in rows:
+        d = str(r.get("d") or "")[:10]
+        if not d or d < t.isoformat():
+            continue
+        by_day.setdefault(d, []).append(str(r.get("t") or ""))
+    for d in sorted(by_day):
+        if d in exam_days:
+            issues.append({"kind": "حصة في يوم امتحان", "d": d,
+                           "n": len(by_day[d]),
+                           "students": len(exam_days[d]["students"])})
+    gaps = []
+    for e in exams:
+        day = dt.date.fromisoformat(e["date"])
+        before = [(day - dt.timedelta(days=k)).isoformat() for k in range(1, 4)]
+        if not any(b in by_day for b in before):
+            gaps.append(e)
+    return {"issues": issues, "gaps": gaps, "planned": len(by_day),
+            "exams": len(exams), "days": span}
+
+
+def classplan_check_text(days=30):
+    d = classplan_check(days)
+    lines = ["🧩 <b>فحص خطة الحصص مع الامتحانات</b>", ""]
+    if not d["planned"]:
+        lines.append("مفيش حصص مخططة — ضيف: <code>/classplan بكرة مراجعة الوحدة 2</code>")
+        return "\n".join(lines)
+    if not d["exams"]:
+        lines.append("مفيش امتحانات فصل مسجلة في الـ %d يوم الجاية." % d["days"])
+        lines.append("سجّل مواعيد المستويات: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    lines.append("حصص مخططة: <b>%d</b> يوم · امتحانات: <b>%d</b>"
+                 % (d["planned"], d["exams"]))
+    lines.append("")
+    if d["issues"]:
+        lines.append("⚠️ <b>حصة في يوم امتحان</b>")
+        for i in d["issues"][:6]:
+            lines.append("• %s — %d حصة، وفيه %d طالب ممتحن"
+                         % (i["d"], i["n"], i["students"]))
+        lines.append("")
+    if d["gaps"]:
+        lines.append("⚠️ <b>امتحانات من غير حصة مراجعة قبلها</b>")
+        for e in d["gaps"][:6]:
+            lines.append("• %s (فاضل %d يوم) — %d طالب"
+                         % (e["date"], e["days"], len(e["students"])))
+        lines.append("")
+    if not d["issues"] and not d["gaps"]:
+        lines.append("✅ مفيش تعارضات — الخطة ماشية مع الامتحانات.")
+        lines.append("")
+    lines.append("الخطة: <code>/classplan</code> · كملف: <code>/classplanfile</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classplancheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(classplan_check_text(args[0] if args else 30),
+                                   reply_markup=owner_kb())
+
+
 def mix_plan(uid, minutes=30):
     """أجندة جلسة مذاكرة منوّعة من بياناتك: دروس مستحقة + أخطاء + بطاقات + تمارين."""
     uid = int(uid)

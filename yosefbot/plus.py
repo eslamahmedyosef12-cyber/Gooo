@@ -6397,6 +6397,8 @@ HELP_GROUPS = [
         ("/topictrend", "ثقتك في مواضيعك: إيه اللي اتحسن وإيه اللي نزل"),
         ("/examweak", "امتحاناتك الجاية والمواضيع الضعيفة فيها"),
         ("/mix", "جلسة مذاكرة منوّعة (/mix 45)"),
+        ("/mixweek", "خطة أسبوع من جلسات منوّعة"),
+        ("/gradegoal", "الطريق لهدفك في كل مادة"),
         ("/tomorrow", "خطة بكرة: امتحانات وفاضل وخطوات"),
         ("/topicrev", "مواضيع محتاجة مراجعة دلوقتي"),
         ("/topicrevdone", "علّم إنك راجعت موضوع (/topicrevdone fiqh::الوضوء)"),
@@ -20960,6 +20962,12 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/mixweek", "/أسبوع_منوع"):
+        return (mix_week_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradegoal", "/طريق_هدفي"):
+        return (grade_goal_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mix", "/جلسة_منوعة"):
         return (mix_text(int(args[0]) if args and str(args[0]).isdigit() else 30, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28571,6 +28579,92 @@ def topic_note_add(ref, text, st=None):
     save(st)
     return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
         _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def mix_week_text(days=7, st=None):
+    """خطة أسبوع من جلسات منوّعة: كل يوم له تركيز وأمر جاهز."""
+    st = load() if st is None else st
+    try:
+        span = max(3, min(14, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 7
+    blocks = []
+    t = today()
+    due = [k for k, v in (st.get("notes_srs") or {}).items()
+           if isinstance(v, dict) and str(v.get("due") or "0000") <= t]
+    if due:
+        blocks.append({"t": "بطاقات مستحقة", "d": "%d بطاقة" % len(due), "cmd": "/reviewall"})
+    hard = [k for k, v in (st.get("items") or {}).items()
+            if isinstance(v, dict) and v.get("hard")]
+    if hard:
+        blocks.append({"t": "الملفات الصعبة", "d": "%d ملف صعب" % len(hard), "cmd": "/hardrev"})
+    weak = topic_rev_rows(7, st)
+    if weak:
+        blocks.append({"t": "مواضيع ضعيفة", "d": " · ".join(
+            _clip(r["title"], 20) for r in weak[:2]), "cmd": "/topicrev"})
+    plan = plan_items(3, st)
+    if plan:
+        blocks.append({"t": "خطة النهارده", "d": "%d ملف فاضل" % len(plan), "cmd": "/plan"})
+    lines = ["🗓 <b>خطة أسبوع منوّعة</b> — %d يوم" % span, ""]
+    if not blocks:
+        lines.append("مفيش حاجة مستحقة عندك دلوقتي 👌")
+        lines.append("")
+        lines.append("افتح خطة: <code>/plan</code> · سجّل جلسة: <code>/focus</code>")
+        return "\n".join(lines)
+    names = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
+    base = now_local().date()
+    for i in range(span):
+        day = base + dt.timedelta(days=i)
+        b = blocks[i % len(blocks)]
+        when = "النهارده" if i == 0 else ("بكرة" if i == 1 else names[day.weekday()])
+        lines.append("<b>%s %s</b> — %s" % (day.strftime("%m-%d"), when, _esc(b["t"])))
+        lines.append("   %s" % _esc(b["d"]))
+        lines.append("   ابدأ: <code>%s</code>" % b["cmd"])
+    lines.append("")
+    lines.append("٣٠ دقيقة في اليوم كفاية — الجلسة الواحدة: <code>/mix 30</code>")
+    return "\n".join(lines)
+
+
+def grade_goal_text(st=None):
+    """لكل مادة عندها هدف: إنت فين، ومحتاج كام في اللي فاضل — الأقرب للهدف الأول."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    lines = ["🎯 <b>الطريق لهدفك في كل مادة</b>", ""]
+    if not targets:
+        lines.append("مفيش أهداف محددة.")
+        lines.append("")
+        lines.append("حدّد: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    rows = []
+    for sid, pct in targets.items():
+        res = target_needed(sid, st)
+        if not res:
+            continue
+        rows.append({"sid": sid, "target": float(pct), "have": res.get("have") or 0.0,
+                     "need": res.get("needed"), "left": res.get("left") or 0.0})
+    if not rows:
+        lines.append("مفيش بيانات كفاية — سجّل درجاتك: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    done = [r for r in rows if r["have"] >= r["target"]]
+    todo = [r for r in rows if r["have"] < r["target"]]
+    todo.sort(key=lambda r: (r["need"] is None, r["need"] or 0))
+    for r in todo:
+        sec = section(r["sid"]) or {}
+        name = _esc(sec.get("t") or sec.get("n") or r["sid"])
+        if r["need"] is None:
+            lines.append("• <b>%s</b> — هدفك %d%% · الدرجات خدت كل الوزن" % (name, int(r["target"])))
+            continue
+        lines.append("• <b>%s</b> — إنت %d%% · هدفك %d%% · محتاج %d%% في اللي فاضل"
+                     % (name, int(round(r["have"])), int(r["target"]), int(round(r["need"]))))
+        if r["left"] and r["left"] < 100:
+            lines.append("   فاضل من الوزن: %d%%" % int(round(r["left"])))
+    if done:
+        lines.append("")
+        lines.append("🎉 وصلت هدفك في: " + " · ".join(
+            _esc((section(r["sid"]) or {}).get("t") or r["sid"]) for r in done))
+    lines.append("")
+    lines.append("التفاصيل: <code>/targets</code> · الدرجات: <code>/grades</code>")
+    return "\n".join(lines)
 
 
 def mix_text(minutes=30, st=None):
