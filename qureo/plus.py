@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("tell", cmd_tell),
+        CommandHandler("classremind", cmd_classremind),
         CommandHandler("attendimport", cmd_attendimport),
         CommandHandler("studentimport", cmd_studentimport),
         CommandHandler("revweek", cmd_revweek),
@@ -23598,6 +23600,8 @@ def help_lines() -> str:
         "/examtips نصايح عملية قبل أقرب امتحان\n"
         "/attendimport (للمشرف) حضور كذا طالب بكود الحصة\n"
         "/studentimport (للمشرف) سجّل كذا طالب مرة واحدة\n"
+        "/tell (للمشرف) ابعت رسالة لطالب واحد\n"
+        "/classremind (للمشرف) ذكّر اللي لسه ما خلّصوش واجب\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32862,3 +32866,119 @@ async def cmd_studentimport(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     ok, msg = student_import(" ".join(args))
     await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+# ---------------------- رسالة لطالب وتذكير المتأخرين (دورة ٢٥٢)
+def tell_body(text):
+    """ينضّف نص الرسالة المباشرة."""
+    body = " ".join(str(text or "").split())
+    if len(body) < 2:
+        return None, "اكتب الرسالة: <code>/tell 123456789 شغل حلو النهارده</code>"
+    if len(body) > 600:
+        body = body[:600]
+    return body, ""
+
+
+async def cmd_tell(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب الآيدي والرسالة: <code>/tell 123456789 شغل حلو النهارده</code>",
+            reply_markup=owner_kb())
+        return
+    try:
+        uid = int(str(args[0]).strip())
+    except (TypeError, ValueError):
+        await update.message.reply_text("الآيدي لازم يكون رقم.", reply_markup=owner_kb())
+        return
+    body, err = tell_body(" ".join(args[1:]))
+    if not body:
+        await update.message.reply_text(err, reply_markup=owner_kb())
+        return
+    st_row = db.get_student(uid)
+    if not st_row:
+        await update.message.reply_text(
+            "مفيش طالب بالآيدي ده — سجّله: <code>/studentimport %d:اسمه</code>" % uid,
+            reply_markup=owner_kb())
+        return
+    try:
+        await context.bot.send_message(chat_id=uid, text="📩 " + body)
+    except Exception:  # noqa: BLE001
+        await update.message.reply_text(
+            "الرسالة ما وصلتش — الطالب ممكن يكون قافل البوت.",
+            reply_markup=owner_kb())
+        return
+    await update.message.reply_text(
+        "✅ وصلت الرسالة لـ<b>%s</b>." % esc(str(st_row.get("full_name") or uid)),
+        reply_markup=owner_kb())
+
+
+def assignment_behind(a):
+    """الطلاب اللي لسه ما خلّصوش واجب معيّن."""
+    out = []
+    for s_row in _all("SELECT user_id, COALESCE(full_name,'') n FROM students ORDER BY user_id"):
+        uid = int(s_row["user_id"])
+        done, total = assignment_progress(uid, a)
+        if total and done >= total:
+            continue
+        out.append({"uid": uid, "name": str(s_row["n"] or ""), "done": done, "total": total})
+    return out
+
+
+def assignment_at(idx):
+    """واجب برقمه (١ = الأحدث زي /classhomework)."""
+    rows = list_assignments(active_only=False)
+    try:
+        n = int(str(idx or "").strip())
+    except (TypeError, ValueError):
+        return None, "اكتب رقم الواجب: <code>/classremind 1 متنساش الواجب</code>"
+    if not (1 <= n <= len(rows)):
+        return None, "مفيش واجب رقم %d — شوف <code>/classhomework</code>." % n
+    return rows[n - 1], ""
+
+
+async def cmd_classremind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب رقم الواجب والرسالة: <code>/classremind 1 متنساش الواجب بكرة</code>",
+            reply_markup=owner_kb())
+        return
+    a, err = assignment_at(args[0])
+    if not a:
+        await update.message.reply_text(err, reply_markup=owner_kb())
+        return
+    body, err2 = tell_body(" ".join(args[1:]))
+    if not body:
+        await update.message.reply_text(err2, reply_markup=owner_kb())
+        return
+    behind = assignment_behind(a)
+    if not behind:
+        await update.message.reply_text(
+            "كل الطلاب خلّصوا الواجب ده ✅", reply_markup=owner_kb())
+        return
+    sent = 0
+    failed = 0
+    for r in behind:
+        try:
+            await context.bot.send_message(
+                chat_id=r["uid"],
+                text="📚 " + body + "\n\n(فاضل %d من %d درس في واجب مستوى %d)"
+                % (max(0, r["total"] - r["done"]), r["total"], int(a["level"])))
+            sent += 1
+        except Exception:  # noqa: BLE001
+            failed += 1
+    out = "📨 <b>تذكير الواجب اتبعت</b>"
+    out += "\n\nوصل لـ <b>%d</b> من <b>%d</b> طالب لسه ما خلّصوش." % (sent, len(behind))
+    if failed:
+        out += "\nفشل مع <b>%d</b> (ممكن يكونوا قافلين البوت)." % failed
+    out += "\n\nشوف الواجبات: <code>/classhomework</code>"
+    await update.message.reply_text(out, reply_markup=owner_kb())

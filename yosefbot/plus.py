@@ -6385,6 +6385,8 @@ HELP_GROUPS = [
         ("/gradesheet", "ورقة درجاتك للطباعة"),
         ("/focusimport", "سجّل جلسات تركيز بأثر رجعي"),
         ("/slump", "مستوى نشاطك آخر فترة"),
+        ("/confimport", "سجّل ثقتك في كذا مادة مرة واحدة"),
+        ("/examfeelimport", "سجّل إحساسك بعد كذا امتحان"),
         ("/comeback", "خطة رجوع بعد انقطاع"),
         ("/moodimport", "سجّل طاقتك كذا يوم مرة واحدة"),
         ("/sleepimport", "سجّل نوم كذا يوم مرة واحدة"),
@@ -19788,6 +19790,16 @@ def handle_command(text, sections=None):
         return (comeback_text(st), {"inline_keyboard": [[
             {"text": "\U0001F449 ابدأ دلوقتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confimport", "/ثقة_دفعة"):
+        ok, msg = conf_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4CA ثقتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examfeelimport", "/إحساس_دفعة"):
+        ok, msg = exam_feel_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F9E0 إحساسي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -28223,3 +28235,64 @@ def comeback_text(st=None):
     return "\n".join(lines)
 
 
+# ------------------- ثقتك وإحساسك لكل مادة مرة واحدة (دورة ٢٥٢)
+def conf_import(text, st=None):
+    """يسجّل ثقتك في كذا مادة مرة واحدة: «fiqh 4 | alg 3»."""
+    st = load() if st is None else st
+    parts = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    parts = [x for x in parts if x]
+    if not parts:
+        return False, "اكتب كده: <code>/confimport fiqh 4 | alg 3</code>"
+    if len(parts) > 20:
+        return False, "٢٠ مادة في المرة الواحدة كفاية."
+    done = 0
+    bad = []
+    for p in parts:
+        bits = p.split()
+        if len(bits) < 2:
+            bad.append(p[:24])
+            continue
+        ok, _msg = set_subject_conf(bits[0], bits[1], st=st)
+        if ok:
+            done += 1
+        else:
+            bad.append(p[:24])
+    if not done:
+        return False, "ما اتسجلش ولا مادة. الشكل: <code>fiqh 4</code> (من ١ لـ ٥)"
+    out = "📊 <b>ثقتك اتسجلت</b>"
+    out += "\n\nاتسجل: <b>%d</b> مادة." % done
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف ترتيبك: <code>/confidence</code>"
+    return True, out
+
+
+def exam_feel_import(text, st=None):
+    """يسجّل إحساسك بعد كذا امتحان مرة واحدة: «fiqh easy | alg hard»."""
+    st = load() if st is None else st
+    parts = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    parts = [x for x in parts if x]
+    if not parts:
+        return False, "اكتب كده: <code>/examfeelimport fiqh easy | alg hard</code>"
+    if len(parts) > 20:
+        return False, "٢٠ مادة في المرة الواحدة كفاية."
+    done = 0
+    bad = []
+    for p in parts:
+        bits = p.split()
+        if len(bits) < 2:
+            bad.append(p[:24])
+            continue
+        ok, _msg = exam_feel_set(bits[0], bits[1], st=st)
+        if ok:
+            done += 1
+        else:
+            bad.append(p[:24])
+    if not done:
+        return False, "ما اتسجلش ولا مادة. الإحساس: سهل · متوسط · صعب"
+    out = "🧠 <b>إحساسك اتسجل</b>"
+    out += "\n\nاتسجل: <b>%d</b> مادة." % done
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nقارنه بنتايجك: <code>/feelvsresult</code>"
+    return True, out
