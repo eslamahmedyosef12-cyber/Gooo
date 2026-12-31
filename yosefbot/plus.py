@@ -6376,6 +6376,8 @@ HELP_GROUPS = [
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
         ("/missdel", "امسح غلطة من سجلك"),
+        ("/planrepeat", "حط اللي خلّصته في خطة مراجعة"),
+        ("/kitimport", "ضيف كذا حاجة للشنطة مرة واحدة"),
         ("/distractdel", "امسح تسجيل مشتت"),
         ("/doubtedit", "عدّل نص سؤال للمدرس"),
         ("/classimport", "استورد جدول الحصص كله مرة واحدة"),
@@ -19663,6 +19665,16 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\u2753 أسئلتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planrepeat", "/مراجعة_اللي_خلصته"):
+        ok, msg = plan_repeat(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/kitimport", "/شنطة_دفعة"):
+        ok, msg = kit_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F392 الشنطة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27163,3 +27175,74 @@ def doubt_edit(idx, text, st=None):
     save(st)
     return True, "✏️ اتعدّل السؤال %d:\nمن: %s\nلـ: <b>%s</b>" % (
         n, _esc(_clip(old, 50)), _esc(_clip(body, 80)))
+
+
+# ------------------- مراجعة اللي خلّصته + شنطة دفعة واحدة (دورة ٢٤٢)
+def plan_repeat(st=None, days=7, gap=7):
+    """يحط الملفات اللي خلّصتها آخر كام يوم في خطة المراجعة بعد gap يوم."""
+    st = load() if st is None else st
+    try:
+        days = max(1, min(30, int(days)))
+        gap = max(1, min(60, int(gap)))
+    except (TypeError, ValueError):
+        return False, "الأرقام لازم تكون صحيحة."
+    t = now_local().date()
+    since = (t - dt.timedelta(days=days - 1)).isoformat()
+    plan = st.setdefault("plan_assigned", {})
+    items = st.get("items") or {}
+    put = 0
+    already = 0
+    for key, v in items.items():
+        if not isinstance(v, dict) or not v.get("done"):
+            continue
+        d = str(v.get("done") or "")[:10]
+        if not d or d < since:
+            continue
+        try:
+            target = (dt.date.fromisoformat(d) + dt.timedelta(days=gap)).isoformat()
+        except (TypeError, ValueError):
+            continue
+        if str(plan.get(key) or "")[:10] == target:
+            already += 1
+            continue
+        plan[key] = target
+        put += 1
+    if not put and not already:
+        return False, "مفيش ملفات خلّصتها آخر %d يوم تحطها للمراجعة." % days
+    save(st)
+    out = "🔁 <b>مراجعة اللي خلّصته</b>"
+    out += "\n\nاتحط في خطة المراجعة: <b>%d</b> ملف (بعد %d يوم من كل يوم خلصت فيه)." % (put, gap)
+    if already:
+        out += "\nكان مستني مراجعة خلاص: <b>%d</b>." % already
+    out += "\n\nشوف الأيام الجاية: <code>/weekplan</code>"
+    return True, out
+
+
+def kit_import(text, st=None):
+    """يضيف كذا حاجة لشنطة الامتحان مرة واحدة: «قلم | مسطرة | آلة»."""
+    st = load() if st is None else st
+    raw = str(text or "").strip()
+    if not raw:
+        return False, ("اكتب الحاجات مفصولة بـ | : "
+                       "<code>/kitimport قلم | مسطرة | آلة حاسبة</code>")
+    parts = [x.strip() for x in raw.replace("،", "|").replace("\n", "|").split("|")]
+    parts = [x for x in parts if len(x) >= 2]
+    if not parts:
+        return False, "مفيش حاجات في النص ده."
+    if len(parts) > 20:
+        return False, "٢٠ حاجة في المرة الواحدة كفاية."
+    added = 0
+    dup = 0
+    for p in parts:
+        ok, _msg = kit_add(p, st=st)
+        if ok:
+            added += 1
+        else:
+            dup += 1
+    if not added:
+        return False, "كل الحاجات دي موجودة في الشنطة خلاص."
+    out = "🎒 <b>الشنطة اتحدّثت</b>\n\nاتضاف: <b>%d</b>" % added
+    if dup:
+        out += " · موجود قبل كده: <b>%d</b>" % dup
+    out += "\n\nشوف الشنطة: <code>/examkit</code>"
+    return True, out

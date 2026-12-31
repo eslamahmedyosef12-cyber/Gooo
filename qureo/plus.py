@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("classaddstudent", cmd_classaddstudent),
+        CommandHandler("assignnote", cmd_assignnote),
         CommandHandler("assigndue", cmd_assigndue),
         CommandHandler("assigndel", cmd_assigndel),
         CommandHandler("homeworkfile", cmd_homeworkfile),
@@ -23561,6 +23563,8 @@ def help_lines() -> str:
         "/homework الواجبات المطلوبة منك وتقدمك فيها\n"
         "/homeworkfile ورقة واجباتك للطباعة\n"
         "/assigndue (للمشرف) غيّر موعد تسليم واجب\n"
+        "/assignnote (للمشرف) عدّل ملاحظة واجب\n"
+        "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
         "/assigndel (للمشرف) امسح واجب (بتأكيد)\n"
         "/classhomework (للمشرف) مين ورا في كل واجب\n"
         "/quizreview راجع آخر كويز: غلطاتك بالسؤال والشرح\n"
@@ -31660,4 +31664,67 @@ async def cmd_assigndel(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     args = list(getattr(context, "args", None) or [])
     ok, msg = assign_del(args[0] if args else "", args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+# ------------------------- تسجيل طالب وملاحظة واجب (دورة ٢٤٢)
+def class_add_student(uid, name, grade=""):
+    """المشرف يسجّل طالب في الفصل بمعلوماته."""
+    raw = str(uid or "").strip()
+    if not raw:
+        return False, "اكتب آيدي الطالب: <code>/classaddstudent 123456789 يوسف</code>"
+    try:
+        u = int(raw)
+    except (TypeError, ValueError):
+        return False, "الآيدي لازم يكون رقم: <code>/classaddstudent 123456789 يوسف</code>"
+    if u <= 0:
+        return False, "الآيدي مش صحيح."
+    nm = " ".join(str(name or "").split())[:60]
+    if len(nm) < 2:
+        return False, "اكتب اسم الطالب: <code>/classaddstudent %d يوسف</code>" % u
+    gr = " ".join(str(grade or "").split())[:40] or "غير محدد"
+    before = db.get_student(u)
+    try:
+        db.register_user(u, nm, gr)
+        db.touch_student(u, nm, nm)
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أسجّل الطالب — جرّب تاني."
+    if before:
+        return True, "🔄 بيانات الطالب <b>%s</b> (<code>%d</code>) اتحدّثت." % (esc(nm), u)
+    return True, "✅ الطالب <b>%s</b> (<code>%d</code>) اتسجل في الفصل." % (esc(nm), u)
+
+
+async def cmd_classaddstudent(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = class_add_student(args[0] if args else "",
+                               " ".join(args[1:]) if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=owner_kb())
+
+
+def assign_note(idx, note=""):
+    """يعدّل ملاحظة واجب (أو يشيلها لو النص فاضي)."""
+    a, err = assign_at(idx)
+    if not a:
+        return False, err
+    body = " ".join(str(note or "").split())[:120]
+    _exec("UPDATE px_assignments SET note=? WHERE id=?", (body, int(a["id"])))
+    label = "مستوى %d (دروس %d→%d)" % (int(a["level"]), int(a["from_lesson"]),
+                                       int(a["to_lesson"]))
+    if not body:
+        return True, "🧹 اتشالت ملاحظة واجب %s." % label
+    return True, "📝 ملاحظة واجب %s بقت: <i>%s</i>" % (label, esc(body))
+
+
+async def cmd_assignnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = assign_note(args[0] if args else "",
+                          " ".join(args[1:]) if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=owner_kb())
