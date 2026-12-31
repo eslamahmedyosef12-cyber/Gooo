@@ -95,6 +95,7 @@ DEFAULT = {
     "week_prize": {},          # مكافأة الأسبوع: {"w": "YYYY-Www", "t": نص}
     "grade_why": {},           # sid -> [{"d","t"}] أسباب الدرجات
     "sleep_why": {},           # "YYYY-MM-DD" -> سبب النوم
+    "topic_notes": {},         # "sid::الموضوع" -> نص الملاحظة
 }
 
 
@@ -6390,6 +6391,8 @@ HELP_GROUPS = [
         ("/confimport", "سجّل ثقتك في كذا مادة مرة واحدة"),
         ("/gradewhy", "سبب درجة مادة (و /gradewhy fiqh نص)"),
         ("/remindedit", "عدّل وقت أو نص تذكير"),
+        ("/topicnote", "ملاحظة على موضوع (و /topicnote fiqh الوضوء نص)"),
+        ("/hardclearall", "شيل علامة الصعب عن كل الملفات"),
         ("/planunpinall", "فك تثبيت كل ملفات الخطة"),
         ("/sleepwhy", "سبب نوم امبارح"),
         ("/examfeelimport", "سجّل إحساسك بعد كذا امتحان"),
@@ -19834,6 +19837,21 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F5C2 خطتي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicnote", "/ملاحظة_موضوع"):
+        if len(args) >= 2:
+            ok, msg = topic_note_add(args[0], " ".join(args[1:]), st)
+        elif len(args) == 1:
+            ok, msg = topic_notes_text(args[0], st)
+        else:
+            msg = topic_notes_text(None, st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardclearall", "/فك_كل_الصعب"):
+        ok, msg = hard_clear_all(st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F525 ملفاتي الصعبة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -28478,3 +28496,82 @@ def plan_unpin_all(st=None):
     st["plan_pin"] = {}
     save(st)
     return True, "📌 اتشالت <b>%d</b> ملف من التثبيت — الخطة رجعت تتوزّع طبيعي." % n
+
+
+# ------------------- ملاحظة على موضوع وفك كل الصعب (دورة ٢٥٥)
+def topic_note_add(ref, text, st=None):
+    """يسجّل ملاحظة على موضوع: «fiqh::الوضوء» + النص."""
+    st = load() if st is None else st
+    ref = str(ref or "").strip()
+    if "::" not in ref:
+        return False, ("اكتب المادة والموضوع كده: "
+                       "<code>/topicnote fiqh::الوضوء محتاج أراجع الشروط</code>")
+    sid, name = ref.split("::", 1)
+    sid = sid.strip()
+    name = name.strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    topics = (st.get("topics") or {}).get(sid) or {}
+    if not isinstance(topics, dict) or not topics:
+        return False, ("مفيش مواضيع مسجلة في %s — سجّل موضوع الأول: "
+                       "<code>/topics %s الوضوء 3</code>" % (_esc(sec.get("n") or sid), sid))
+    if name not in topics:
+        near = [t for t in topics if name and (name in t or t in name)]
+        if len(near) == 1:
+            name = near[0]
+        else:
+            return False, "مفيش موضوع اسمه «%s» في %s." % (
+                _clip(name, 30), _esc(sec.get("n") or sid))
+    body = " ".join(str(text or "").split())[:160]
+    if len(body) < 3:
+        return False, "اكتب الملاحظة: <code>/topicnote fiqh::الوضوء محتاج أراجع الشروط</code>"
+    st.setdefault("topic_notes", {})[key(sid, name)] = body
+    save(st)
+    return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
+        _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def topic_notes_text(sid=None, st=None):
+    st = load() if st is None else st
+    notes = st.get("topic_notes") or {}
+    head = "📝 <b>ملاحظات مواضيعك</b>"
+    if sid:
+        sec = section(str(sid)) or {}
+        head += " — %s" % _esc(sec.get("n") or str(sid))
+    lines = [head, ""]
+    shown = 0
+    for k, v in notes.items():
+        k = str(k)
+        if "::" not in k:
+            continue
+        s_id, title = k.split("::", 1)
+        if sid and s_id != str(sid):
+            continue
+        sec = section(s_id) or {}
+        lines.append("• <b>%s</b> (%s) — %s" % (
+            _esc(_clip(title, 34)), _esc(sec.get("n") or s_id), _esc(_clip(str(v), 70))))
+        shown += 1
+    if not shown:
+        lines.append("مفيش ملاحظات على مواضيعك لسه.")
+        lines.append("")
+        lines.append("سجّل: <code>/topicnote fiqh::الوضوء محتاج أراجع الشروط</code>")
+    else:
+        lines.append("")
+        lines.append("مواضيعك وثقتك: <code>/topics</code> · الأضعف: <code>/topicorder</code>")
+    return "\n".join(lines)
+
+
+def hard_clear_all(st=None):
+    """يشيل علامة «صعب» عن كل الملفات مرة واحدة."""
+    st = load() if st is None else st
+    items = st.get("items") or {}
+    n = 0
+    for v in items.values():
+        if isinstance(v, dict) and v.get("hard"):
+            v.pop("hard", None)
+            n += 1
+    if not n:
+        return False, "مفيش ملفات متعلّمة صعب."
+    save(st)
+    return True, "✳️ اتشالت علامة «صعب» عن <b>%d</b> ملف." % n

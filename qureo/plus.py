@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("backup", cmd_backup),
+        CommandHandler("classplanfile", cmd_classplanfile),
         CommandHandler("parentmonthfile", cmd_parentmonthfile),
         CommandHandler("revweekfile", cmd_revweekfile),
         CommandHandler("studentstreak", cmd_studentstreak),
@@ -23610,6 +23612,8 @@ def help_lines() -> str:
         "/examkitimport ضيف كذا حاجة للشنطة مرة واحدة\n"
         "/parentmonthfile تقرير الشهر للأهل كملف\n"
         "/revweekfile خطة مراجعة الأسبوع كملف\n"
+        "/backup (للمشرف) نسخة احتياطية من قاعدة البيانات\n"
+        "/classplanfile (للمشرف) خطة الحصص كملف\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -33254,3 +33258,95 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except TelegramError:
         pass
     await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+# ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def backup_file():
+    """نسخة احتياطية من قاعدة البيانات — للمشرف."""
+    try:
+        import shutil
+    except Exception:  # noqa: BLE001
+        return None, "معرفتش أجهّز النسخة."
+    try:
+        src = Path(str(db.DB_PATH))
+    except Exception:  # noqa: BLE001
+        return None, "مسار قاعدة البيانات مش معروف."
+    if not src.exists():
+        return None, "قاعدة البيانات مش موجودة على الجهاز ده."
+    stamp = now().strftime("%Y%m%d-%H%M")
+    path = CERT_DIR / ("qureo-backup-%s.db" % stamp)
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(str(src), str(path))
+    except Exception:  # noqa: BLE001
+        return None, "النسخة فشلت — جرّب تاني."
+    size = 0
+    try:
+        size = int(path.stat().st_size)
+    except Exception:  # noqa: BLE001
+        size = 0
+    if not size:
+        return None, "النسخة طلعت فاضية — جرّب تاني."
+    return str(path), "qureo-backup-%s.db" % stamp
+
+
+async def cmd_backup(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    path, info = backup_file()
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(
+            document=open(path, "rb"), filename=info,
+            caption="🗄 نسخة احتياطية من قاعدة بيانات كوريو.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("النسخة اتجهّزت بس الإرسال فشل.", reply_markup=owner_kb())
+
+
+def classplan_file():
+    """خطة الحصص كملف نصي للطباعة."""
+    rows = classplan_rows()
+    t = today()
+    upcoming = [r for r in rows if str(r.get("d") or "") >= t.isoformat()]
+    if not upcoming:
+        return None, "مفيش حصص متخططة — ضيف: /classplan 2027-01-05 مراجعة الوحدة 2"
+    lines = ["خطة حصص الفصل", "=" * 22, "اتولدت: %s" % t.isoformat(), ""]
+    for i, r in enumerate(upcoming, 1):
+        d = str(r.get("d") or "")
+        try:
+            days = (dt.date.fromisoformat(d[:10]) - t).days
+        except (TypeError, ValueError):
+            days = 0
+        when = ("النهارده" if days == 0 else ("بكرة" if days == 1 else "بعد %d يوم" % days))
+        lines.append("%d) %s (%s)" % (i, d, when))
+        lines.append("   %s" % str(r.get("t") or ""))
+        lines.append("")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("classplan", 0, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "class-plan.txt"
+
+
+async def cmd_classplanfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    path, info = classplan_file()
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗒 خطة الحصص جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=owner_kb())
