@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("revweek", cmd_revweek),
+        CommandHandler("examtips", cmd_examtips),
         CommandHandler("revday", cmd_revday),
         CommandHandler("parentexamweek", cmd_parentexamweek),
         CommandHandler("classaward", cmd_classaward),
@@ -23590,6 +23592,8 @@ def help_lines() -> str:
         "/classreward (للمشرف) مكافأة تحدي الفصل\n"
         "/revday خطة مراجعة النهارده قبل أقرب امتحان\n"
         "/parentexamweek رسالة للأهل عن امتحانات الأسبوع\n"
+        "/revweek مراجعة الأسبوع: فاضل إيه لكل امتحان\n"
+        "/examtips نصايح عملية قبل أقرب امتحان\n"
         "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
@@ -32586,4 +32590,136 @@ async def cmd_parentexamweek(update: Update, context: ContextTypes.DEFAULT_TYPE)
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(parent_exam_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# -------------------- خطة مراجعة الأسبوع ونصايح الامتحان (دورة ٢٥٠)
+def rev_week_rows(uid, days=7):
+    """كل امتحان في الأسبوع الجاي وإيه اللي فاضل عليه."""
+    uid = int(uid)
+    out = []
+    for e in level_exams(uid):
+        d = int(e["days"])
+        if d < 0 or d >= int(days):
+            continue
+        lv = int(e["lv"])
+        try:
+            lessons_total = len(C.level(lv).get("lessons") or [])
+        except Exception:  # noqa: BLE001
+            lessons_total = 0
+        try:
+            seen = db.lessons_seen(uid, lv) or 0
+            seen = len(seen) if not isinstance(seen, int) else seen
+        except Exception:  # noqa: BLE001
+            seen = 0
+        left = max(0, lessons_total - seen) if lessons_total else 0
+        wrongs = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=? AND level=? "
+                             "AND correct=0", (uid, lv)) or 0)
+        try:
+            cards = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND level=?",
+                                (uid, lv)) or 0)
+        except Exception:  # noqa: BLE001
+            cards = 0
+        out.append({"lv": lv, "date": e["date"], "days": d, "left": left,
+                    "wrongs": wrongs, "cards": cards})
+    out.sort(key=lambda r: (r["days"], r["lv"]))
+    return out
+
+
+def rev_week_text(uid, days=7):
+    rows = rev_week_rows(uid, days)
+    lines = ["🗓 <b>مراجعة الأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات في الأسبوع الجاي.")
+        lines.append("")
+        lines.append("حدد مواعيدك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> امتحان — ده اللي فاضل على كل واحد:" % len(rows))
+    lines.append("")
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"]))
+        lines.append("<b>مستوى %d</b> — %s (%s)" % (r["lv"], r["date"], when))
+        bits = []
+        if r["left"]:
+            per_day = int(-(-r["left"] // max(1, r["days"] + 1)))
+            bits.append("<b>%d</b> درس (≈%d في اليوم)" % (r["left"], per_day))
+        else:
+            bits.append("الدروس خلصت ✅")
+        if r["wrongs"]:
+            bits.append("<b>%d</b> غلطة" % r["wrongs"])
+        if r["cards"]:
+            bits.append("<b>%d</b> بطاقة" % r["cards"])
+        lines.append("   " + " · ".join(bits))
+    lines.append("")
+    first = rows[0]
+    lines.append("ابدأ النهارده: <code>/revday</code> · مستوى %d: "
+                 "<code>/levelplan %d</code>" % (first["lv"], first["lv"]))
+    lines.append("رسالة للأهل: <code>/parentexamweek</code>")
+    return "\n".join(lines)
+
+
+async def cmd_revweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(rev_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_tips_text(uid):
+    """نصايح عملية قبل أقرب امتحان، مبنية على وضع الطالب نفسه."""
+    uid = int(uid)
+    exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    lines = ["💡 <b>نصايح قبل الامتحان</b>", ""]
+    if not exams:
+        lines.append("مفيش امتحان مسجل — حدد موعده الأول:")
+        lines.append("<code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    e = min(exams, key=lambda x: int(x["days"]))
+    lv = int(e["lv"])
+    days = int(e["days"])
+    meta = exam_meta(uid, lv) or {}
+    when = ("النهارده" if days == 0 else ("بكرة" if days == 1 else "فاضل %d يوم" % days))
+    lines.append("أقرب امتحان: <b>مستوى %d</b> — %s." % (lv, when))
+    lines.append("")
+    tips = []
+    if not str(meta.get("time") or "").strip():
+        tips.append("حدد ميعاد الامتحان: <code>/examtime %d 09:00</code>" % lv)
+    if not str(meta.get("place") or "").strip():
+        tips.append("حدد مكان الامتحان: <code>/examplace %d قاعة 3</code>" % lv)
+    kit_left = [it.get("t") for it in kit_items(uid) if not it.get("done")]
+    if kit_left:
+        tips.append("الشنطة ناقصة: %s — <code>/examkit</code>"
+                    % "، ".join(str(x) for x in kit_left[:4]))
+    else:
+        tips.append("الشنطة كاملة ✅ — راجعها ليلة الامتحان برضه: <code>/examkit</code>")
+    wrongs = int(_scalar("SELECT COUNT(*) FROM quiz_answers WHERE user_id=? AND level=? "
+                         "AND correct=0", (uid, lv)) or 0)
+    if wrongs:
+        tips.append("فاضل <b>%d</b> غلطة في المستوى — راجعهم: <code>/repeatwrong</code>"
+                    % wrongs)
+    try:
+        cards = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND level=? "
+                            "AND due<=?", (uid, lv, today().isoformat())) or 0)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    if cards:
+        tips.append("عندك <b>%d</b> بطاقة مستحقة النهارده: <code>/cards</code>" % cards)
+    if days <= 1:
+        tips.append("الليلة: نوم بدري، ومتراجعش حاجة جديدة — راجع بس غلطاتك.")
+        tips.append("الصبح: فطار خفيف، وروح بدري بـ ٢٠ دقيقة.")
+    else:
+        tips.append("قسّم الباقي: <code>/revday</code> كل يوم بدل ما تراكم.")
+    for t in tips:
+        lines.append("• " + t)
+    lines.append("")
+    lines.append("ورقة المراجعة: <code>/examsheet %d</code> · خطة اليوم: <code>/revday</code>"
+                 % lv)
+    return "\n".join(lines)
+
+
+async def cmd_examtips(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_tips_text(update.effective_user.id),
                                     reply_markup=_home_kb())

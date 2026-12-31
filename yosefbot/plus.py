@@ -6383,6 +6383,8 @@ HELP_GROUPS = [
         ("/bookimport", "ضيف كذا كتاب مرة واحدة"),
         ("/weekprize", "مكافأة الأسبوع وحصيلتك"),
         ("/gradesheet", "ورقة درجاتك للطباعة"),
+        ("/focusimport", "سجّل جلسات تركيز بأثر رجعي"),
+        ("/moodimport", "سجّل طاقتك كذا يوم مرة واحدة"),
         ("/sleepimport", "سجّل نوم كذا يوم مرة واحدة"),
         ("/badge", "شاراتك اللي كسبتها واللي جاية"),
         ("/missimport", "سجّل كذا غلطة مرة واحدة"),
@@ -19766,6 +19768,16 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F634 نومي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusimport", "/جلسات_دفعة"):
+        ok, msg = focus_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u23F1 جلساتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodimport", "/طاقة_دفعة"):
+        ok, msg = mood_import(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\u26A1 طاقتي", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27995,4 +28007,102 @@ def sleep_import(text, st=None):
     if bad:
         out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
     out += "\n\nشوف نومك: <code>/sleeptrend</code>"
+    return True, out
+
+
+# ------------------- جلسات تركيز وطاقة بأثر رجعي (دورة ٢٥٠)
+def focus_import(text, st=None):
+    """يسجّل جلسات تركيز مرة واحدة: «45 | 30» النهارده، أو «2026-12-29:45»."""
+    st = load() if st is None else st
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, ("اكتب الدقايق: <code>/focusimport 45 | 30</code> "
+                       "أو بتاريخ: <code>2026-12-29:45</code>")
+    if len(items) > 15:
+        return False, "١٥ جلسة في المرة الواحدة كفاية."
+    t = now_local().date()
+    done = 0
+    total = 0
+    bad = []
+    by_day = st.setdefault("minutes_by_day", {})
+    log = st.setdefault("sessions_log", [])
+    for it in items:
+        day = t
+        raw = it
+        if ":" in it:
+            day_s, raw = it.rsplit(":", 1)
+            try:
+                day = dt.date.fromisoformat(day_s.strip()[:10])
+            except (TypeError, ValueError):
+                bad.append(it[:20])
+                continue
+            if day > t:
+                bad.append(it[:20])
+                continue
+        try:
+            n = int(str(raw).strip())
+        except (TypeError, ValueError):
+            bad.append(it[:20])
+            continue
+        if n < 1 or n > 600:
+            bad.append(it[:20])
+            continue
+        key = day.isoformat()
+        st["minutes"] = int(st.get("minutes") or 0) + n
+        by_day[key] = int(by_day.get(key) or 0) + n
+        log.append({"ts": "%s 12:00:00" % key, "min": n, "item": ""})
+        st["focus_sessions"] = int(st.get("focus_sessions") or 0) + 1
+        done += 1
+        total += n
+    if not done:
+        return False, "ما اتسجلتش ولا جلسة. الشكل: <code>45</code> أو <code>2026-12-29:45</code>"
+    st["sessions_log"] = log[-SESSION_MAX:]
+    touch(st)
+    save(st)
+    out = "⏱ <b>جلسات اتسجلت</b>"
+    out += "\n\nاتسجل: <b>%d</b> جلسة · <b>%d</b> دقيقة." % (done, total)
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف جلساتك: <code>/sessions</code>"
+    return True, out
+
+
+def mood_import(text, st=None):
+    """يسجّل طاقتك كذا يوم مرة واحدة: «2026-12-28:4 | 2026-12-29:3»."""
+    st = load() if st is None else st
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if x]
+    if not items:
+        return False, ("اكتب كده: <code>/moodimport 2026-12-28:4 | 2026-12-29:3</code>")
+    if len(items) > 14:
+        return False, "١٤ يوم في المرة الواحدة كفاية."
+    t = now_local().date()
+    done = 0
+    bad = []
+    mood = st.setdefault("mood", {})
+    for it in items:
+        if ":" not in it:
+            bad.append(it[:20])
+            continue
+        day_s, val = it.rsplit(":", 1)
+        try:
+            d = dt.date.fromisoformat(day_s.strip()[:10])
+            n = int(str(val).strip())
+        except (TypeError, ValueError):
+            bad.append(it[:20])
+            continue
+        if d > t or n < 1 or n > 5:
+            bad.append(it[:20])
+            continue
+        mood[d.isoformat()] = n
+        done += 1
+    if not done:
+        return False, "ما اتسجلش ولا يوم. الطاقة من ١ لـ ٥."
+    save(st)
+    out = "⚡ <b>طاقتك اتسجلت</b>"
+    out += "\n\nاتسجل: <b>%d</b> يوم." % done
+    if bad:
+        out += "\nما اتقريش (%d): %s" % (len(bad), _esc("، ".join(bad)))
+    out += "\n\nشوف اتجاهك: <code>/moodtrend</code>"
     return True, out
