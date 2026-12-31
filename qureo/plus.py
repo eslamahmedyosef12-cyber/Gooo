@@ -15104,6 +15104,8 @@ def command_handlers():
         CommandHandler("pollhistory", cmd_pollhistory),
         CommandHandler("pick", cmd_pick),
         CommandHandler("moodtop", cmd_moodtop),
+        CommandHandler("projectcheck", cmd_projectcheck),
+        CommandHandler("attendmissed", cmd_attendmissed),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22599,6 +22601,124 @@ def mood_top_text(days=14):
     return "\n".join(lines)
 
 
+# ------------------------------------------------- فحص كود مشروعك + الحصص اللي غبت عنها (دورة ٢٣٣)
+def project_lint(uid, name=""):
+    """فحص سريع لكود مشروع: أخطاء شائعة للمبتدئين."""
+    uid = int(uid)
+    name = str(name or "").strip()
+    if name:
+        row = _one("SELECT name, language, code FROM projects WHERE user_id=? "
+                   "AND name LIKE ? ORDER BY updated DESC LIMIT 1", (uid, "%" + name + "%"))
+    else:
+        row = _one("SELECT name, language, code FROM projects WHERE user_id=? "
+                   "ORDER BY updated DESC LIMIT 1", (uid,))
+    if not row:
+        return None
+    code = str(row["code"] or "")
+    lang = str(row["language"] or "javascript").lower()
+    issues = []
+    if not code.strip():
+        issues.append({"k": "empty", "t": "المشروع فاضي — اكتب أول سطر كود."})
+        return {"name": str(row["name"]), "lang": lang, "lines": 0, "issues": issues,
+                "score": 0}
+    lines = [x for x in code.split("\n")]
+    if lang in ("javascript", "js"):
+        eq = len(_re_mod_find(r"(?<![=!<>])==", code))
+        if eq:
+            issues.append({"k": "loose_eq", "t": "%d مرة استخدمت <code>==</code> — "
+                                                  "الأفضل <code>===</code>." % eq})
+        var = len(_re_mod_find(r"\bvar\s+", code))
+        if var:
+            issues.append({"k": "var", "t": "%d مرة استخدمت <code>var</code> — "
+                                            "استخدم <code>let</code> أو <code>const</code>." % var})
+        logs = len(_re_mod_find(r"console\.log\(", code))
+        if logs >= 4:
+            issues.append({"k": "logs", "t": "%d مرة <code>console.log</code> — "
+                                            "امسح اللي مش محتاجه." % logs})
+        if code.count("{") != code.count("}"):
+            issues.append({"k": "braces", "t": "أقواس <code>{ }</code> مش متساوية "
+                                               "(%d مقابل %d)." % (code.count("{"), code.count("}"))})
+        if code.count("(") != code.count(")"):
+            issues.append({"k": "parens", "t": "أقواس <code>( )</code> مش متساوية."})
+    long_lines = sum(1 for x in lines if len(x) > 120)
+    if long_lines:
+        issues.append({"k": "long", "t": "%d سطر أطول من ١٢٠ حرف — قسّمهم." % long_lines})
+    if len(code) > 20000:
+        issues.append({"k": "big", "t": "المشروع كبير (٢٠ ألف حرف) — قسّمه ملفات."})
+    score = max(0, 100 - 12 * len(issues))
+    return {"name": str(row["name"]), "lang": lang, "lines": len(lines),
+            "issues": issues, "score": score}
+
+
+def _re_mod_find(pattern, text):
+    import re as _re
+    return _re.findall(pattern, text)
+
+
+def project_lint_text(uid, name=""):
+    d = project_lint(uid, name)
+    lines = ["\U0001F50E <b>فحص كود مشروعك</b>", ""]
+    if d is None:
+        lines.append("مفيش مشروع محفوظ لسه — ابدأ من <code>/projects</code>.")
+        return "\n".join(lines)
+    lines.append("<b>%s</b> · %d سطر · درجة نظافة <b>%d</b>/100"
+                 % (esc(d["name"][:40]), d["lines"], d["score"]))
+    lines.append("")
+    if not d["issues"]:
+        lines.append("\u2705 الكود نضيف — مفيش حاجة واضحة تصلحها.")
+        return "\n".join(lines)
+    lines.append("اللي محتاج تعديل:")
+    for i in d["issues"][:6]:
+        lines.append("• " + i["t"])
+    lines.append("")
+    lines.append("افتح المشروع: <code>/projectcode %s</code>" % esc(d["name"][:30]))
+    return "\n".join(lines)
+
+
+def attend_missed(uid, limit=8):
+    """حصص الفصل اللي غبت عنها."""
+    uid = int(uid)
+    _ensure_attend()
+    sessions = [str(r["session"]) for r in
+                _all("SELECT DISTINCT session FROM px_attend ORDER BY session DESC")]
+    if not sessions:
+        return []
+    mine = {str(r["session"]) for r in
+            _all("SELECT session FROM px_attend WHERE user_id=?", (uid,))}
+    missed = [s for s in sessions if s not in mine]
+    return missed[:max(1, int(limit))]
+
+
+def attend_missed_text(uid):
+    rows = attend_missed(uid)
+    lines = ["\U0001F4C5 <b>الحصص اللي غبت عنها</b>", ""]
+    if not rows:
+        lines.append("\u2705 حضرت كل الحصص المسجلة — تمام.")
+        return "\n".join(lines)
+    lines.append("غبت عن <b>%d</b> حصة:" % len(rows))
+    lines.append("")
+    for s in rows:
+        lines.append("• " + s[:16])
+    lines.append("")
+    lines.append("الحق اللي فاتك: <code>/lessonreview</code> · حضورك: <code>/attendstreak</code>")
+    return "\n".join(lines)
+
+
+async def cmd_projectcheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    name = " ".join(str(a) for a in (context.args or [])).strip()
+    await update.message.reply_text(project_lint_text(update.effective_user.id, name),
+                                    reply_markup=_home_kb())
+
+
+async def cmd_attendmissed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_missed_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
 async def cmd_pick(update: Update, context: ContextTypes.DEFAULT_TYPE):
     u = update.effective_user
     if not is_owner(u.id):
@@ -23118,6 +23238,8 @@ def help_lines() -> str:
         "/pollhistory (للمشرف) أرشيف تصويتات الفصل\n"
         "/pick (للمشرف) اختيار طالب عشوائي للسؤال\n"
         "/moodtop (للمشرف) ترتيب الفصل بالطاقة\n"
+        "/projectcheck فحص كود مشروعك بأخطاء شائعة\n"
+        "/attendmissed الحصص اللي غبت عنها\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

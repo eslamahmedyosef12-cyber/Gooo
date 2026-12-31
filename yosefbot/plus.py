@@ -6324,6 +6324,8 @@ HELP_GROUPS = [
         ("/targetfit", "هل هدفك واقعي؟ (هدفك مقابل مستواك)"),
         ("/planbulk", "ضيف ملفات مادة للخطة مرة واحدة"),
         ("/notedump", "ضيف كذا ملاحظة مرة واحدة (بينهم |)"),
+        ("/topicbulk", "سجل مواضيع كتير مرة واحدة"),
+        ("/gradebulk", "سجل درجات كتير مرة واحدة"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17444,6 +17446,74 @@ def feel_vs_result_text(st=None):
 
 
 # ------------------------------------------------- إضافة ملفات للخطة بالجملة + ملاحظات بالجملة (دورة ٢٣٢)
+# ------------------------------------------------- مواضيع ودرجات بالجملة (دورة ٢٣٣)
+def topics_bulk_add(sid, spec, st=None):
+    """يسجل مواضيع كتير مرة واحدة: 'الوضوء 3, الصلاة 2'."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid, 0
+    parts = [x.strip() for x in str(spec or "").replace("،", ",").split(",") if x.strip()]
+    if not parts:
+        return False, "اكتب: <code>/topicbulk fiqh الوضوء 3, الصلاة 2</code>", 0
+    done = 0
+    bad = []
+    store = st.setdefault("topics", {}).setdefault(sid, {})
+    for part in parts:
+        bits = part.rsplit(" ", 1)
+        if len(bits) != 2:
+            bad.append(part)
+            continue
+        title, conf = bits[0].strip(), bits[1].strip()
+        try:
+            c = int(conf)
+        except (TypeError, ValueError):
+            bad.append(part)
+            continue
+        if not title or c < 1 or c > 5:
+            bad.append(part)
+            continue
+        store[title] = {"c": c, "d": today()}
+        done += 1
+    if done:
+        save(st)
+    name = (section(sid) or {}).get("n") or sid
+    if not done:
+        return False, "مفيش موضوع اتسجل. اكتب الاسم والثقة: <code>الوضوء 3</code>", 0
+    msg = "\U0001F4CC سجلت <b>%d</b> موضوع في %s." % (done, name)
+    if bad:
+        msg += "\n\u26A0\uFE0F مش فاهم: %s" % _clip(" · ".join(bad[:3]), 60)
+    return True, msg, done
+
+
+def grades_bulk_add(sid, spec, st=None):
+    """يسجل درجات كتير مرة واحدة: '18/20, 15/20*30'."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid, []
+    parts = [x.strip() for x in str(spec or "").replace("،", ",").split(",") if x.strip()]
+    if not parts:
+        return False, "اكتب: <code>/gradebulk fiqh 18/20, 15/20</code>", []
+    added, bad = [], []
+    rows = st.setdefault("grades", {}).setdefault(sid, [])
+    for part in parts:
+        ok, _msg = add_grade(sid, part, "", st)
+        if ok:
+            added.append(part)
+        else:
+            bad.append(part)
+    if added:
+        save(st)
+    name = (section(sid) or {}).get("n") or sid
+    if not added:
+        return False, "مفيش درجة اتسجلت. الشكل: <code>18/20</code>", []
+    msg = "\U0001F4DD سجلت <b>%d</b> درجة في %s (المجموع %d)." % (len(added), name, len(rows))
+    if bad:
+        msg += "\n\u26A0\uFE0F مش فاهم: %s" % _clip(" · ".join(bad[:3]), 60)
+    return True, msg, added
+
+
 def plan_bulk_add(sid, titles, st=None, gap=1):
     """يضيف ملفات مادة للخطة يوم ورا يوم."""
     st = load() if st is None else st
@@ -19097,6 +19167,18 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicbulk", "/مواضيع_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب: <code>/topicbulk fiqh الوضوء 3, الصلاة 2</code>", None, None)
+        ok, msg, _n = topics_bulk_add(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradebulk", "/درجات_بالجملة"):
+        if len(args) < 2:
+            return ("اكتب: <code>/gradebulk fiqh 18/20, 15/20</code>", None, None)
+        ok, msg, _g = grades_bulk_add(args[0], " ".join(args[1:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F4CA درجاتي", "callback_data": "home"}]]}, None)
     if cmd in ("/planbulk", "/خطة_بالجملة"):
         if len(args) < 2:
             return ("اكتب: <code>/planbulk fiqh الوضوء, الصلاة</code>", None, None)
