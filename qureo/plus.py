@@ -15112,6 +15112,8 @@ def command_handlers():
         CommandHandler("notice", cmd_notice),
         CommandHandler("difficulty", cmd_difficulty),
         CommandHandler("votedel", cmd_votedel),
+        CommandHandler("levelset", cmd_levelset),
+        CommandHandler("lessonmark", cmd_lessonmark),
         CommandHandler("parentfile", cmd_parentfile),
         CommandHandler("mockgoal", cmd_mockgoal),
         CommandHandler("classquest", cmd_classquest),
@@ -22886,6 +22888,129 @@ def poll_delete(poll_id):
         str(row["question"])[:80]))
 
 
+# ------------------------------------------------- تخصيص المستوى بالأوامر + تعليم درس كمقروء (دورة ٢٣٧)
+LEVEL_KEYS = ("goal", "diff", "remind", "pinned", "hidden")
+
+
+def level_set(uid, level, key, value):
+    """تخصيص مستوى بالأوامر بدل الأزرار."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم المستوى: <code>/levelset 3 goal 2</code>"
+    try:
+        C.level(lv)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % lv
+    k = str(key or "").strip().lower()
+    v = str(value or "").strip().lower()
+    if k not in LEVEL_KEYS:
+        return False, ("الإعدادات: <code>goal</code> · <code>diff</code> · "
+                       "<code>remind</code> · <code>pinned</code> · <code>hidden</code>")
+    if k == "goal":
+        try:
+            n = int(v)
+        except (TypeError, ValueError):
+            return False, "الهدف اليومي رقم: <code>/levelset 3 goal 2</code>"
+        if n < 1 or n > 10:
+            return False, "الهدف من ١ لـ ١٠ دروس."
+        set_pref(uid, "lv:%d" % lv, "goal", n)
+        return True, "\U0001F3AF هدفك اليومي في المستوى %d: <b>%d</b> درس." % (lv, n)
+    if k == "diff":
+        key2 = DIFF_ALIASES.get(v)
+        if not key2:
+            return False, "الصعوبة: easy · normal · hard"
+        set_pref(uid, "lv:%d" % lv, "diff", key2)
+        return True, "\u2699\uFE0F صعوبة المستوى %d: <b>%s</b>." % (
+            lv, dict(DIFFS).get(key2, key2))
+    if k in ("remind", "pinned", "hidden"):
+        on = v in ("1", "on", "تشغيل", "شغل", "نعم", "true")
+        off = v in ("0", "off", "قفل", "اقفل", "لا", "false")
+        if not (on or off):
+            return False, "اكتب on أو off."
+        set_pref(uid, "lv:%d" % lv, k, "1" if on else "0")
+        label = {"remind": "التذكير", "pinned": "التثبيت في الأول", "hidden": "الإخفاء"}[k]
+        return True, "%s المستوى %d: <b>%s</b>." % (label, lv, "شغال" if on else "مقفول")
+    return False, "مش فاهم الإعداد."
+
+
+def level_set_text(uid, level):
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم المستوى: <code>/levelset 3</code>"
+    try:
+        brief = C.level_brief(lv)
+    except Exception:  # noqa: BLE001
+        return "مفيش مستوى %d." % lv
+    lines = ["\u2699\uFE0F <b>المستوى %d — %s</b>" % (lv, esc(str(brief.get("title") or ""))), ""]
+    lines.append("• الهدف اليومي: <b>%d</b> درس" % level_goal(uid, lv))
+    lines.append("• الصعوبة: <b>%s</b>" % dict(DIFFS).get(level_diff(uid, lv), "عادي"))
+    lines.append("• التذكير: <b>%s</b>" % ("شغال" if level_remind(uid, lv) else "مقفول"))
+    lines.append("• مثبت في الأول: <b>%s</b>"
+                 % ("أيوه" if pref(uid, "lv:%d" % lv, "pinned") == "1" else "لأ"))
+    lines.append("• مخفي: <b>%s</b>"
+                 % ("أيوه" if pref(uid, "lv:%d" % lv, "hidden") == "1" else "لأ"))
+    lines.append("")
+    lines.append("غيّر: <code>/levelset %d goal 2</code> · <code>/levelset %d hidden on</code>"
+                 % (lv, lv))
+    return "\n".join(lines)
+
+
+def lesson_mark(uid, level, lesson):
+    """يعلّم درس كمقروء (لو ذاكرته برّه البوت)."""
+    uid = int(uid)
+    try:
+        lv = int(str(level).strip())
+        ls = int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب المستوى ورقم الدرس: <code>/lessonmark 3 2</code>"
+    try:
+        data = C.level(lv)
+    except Exception:  # noqa: BLE001
+        return False, "مفيش مستوى %d." % lv
+    total = len(data.get("lessons") or [])
+    if ls < 1 or ls > total:
+        return False, "المستوى %d فيه %d درس بس." % (lv, total)
+    seen = db.lessons_seen(uid, lv) or set()
+    if ls in seen:
+        return False, "الدرس ده متعلم عليه خلاص."
+    _exec("INSERT OR REPLACE INTO lesson_progress(user_id,level,lesson,seen_at) "
+          "VALUES(?,?,?,?)", (uid, lv, ls, today().isoformat() + " 00:00:00"))
+    return True, ("\u2705 علّمت الدرس %d في المستوى %d كمقروء — تقدمك بقى %d من %d."
+                  % (ls, lv, len(seen) + 1, total))
+
+
+async def cmd_levelset(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    args = [str(a).strip() for a in (context.args or [])]
+    if not args:
+        await update.message.reply_text("اكتب رقم المستوى: <code>/levelset 3</code>",
+                                        reply_markup=_home_kb())
+        return
+    if len(args) >= 3:
+        ok, msg = level_set(uid, args[0], args[1], args[2])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(level_set_text(uid, args[0]), reply_markup=_home_kb())
+
+
+async def cmd_lessonmark(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = [str(a).strip() for a in (context.args or [])]
+    if len(args) < 2:
+        await update.message.reply_text("اكتب: <code>/lessonmark 3 2</code>",
+                                        reply_markup=_home_kb())
+        return
+    ok, msg = lesson_mark(update.effective_user.id, args[0], args[1])
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
 async def cmd_difficulty(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
@@ -23525,6 +23650,8 @@ def help_lines() -> str:
         "/notice لوحة إعلانات الفصل (المشرف ينشر)\n"
         "/difficulty صعوبة أسئلتك لكل مستوى (مثال: /difficulty 3 hard)\n"
         "/votedel (للمشرف) امسح تصويت من الأرشيف\n"
+        "/levelset تخصيص مستوى بالأوامر (مثال: /levelset 3 goal 2)\n"
+        "/lessonmark علّم درس كمقروء (مثال: /lessonmark 3 2)\n"
         "/parentfile تقرير الأسبوع للأهل كملف (/parentfile)\n"
         "/reasonall حدد سبب لكل أخطاء مستوى (مثال: /reasonall 2 نسيت)\n"
         "/answerstreak سلسلة إجاباتك الصح\n"

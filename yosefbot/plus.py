@@ -6332,6 +6332,8 @@ HELP_GROUPS = [
         ("/mooddel", "امسح تسجيل طاقة غلط"),
         ("/topicrename", "غيّر اسم موضوع مع الاحتفاظ بثقتك"),
         ("/hardclear", "شيل علامة «صعب» عن ملف"),
+        ("/topicmerge", "ادمج موضوعين في واحد"),
+        ("/sleepdel", "امسح تسجيل نوم غلط"),
         ("/sleepmood", "نومك وطاقتك مع بعض"),
         ("/resulttrend", "اتجاه نتايج امتحاناتك"),
         ("/distractwin", "مشتتاتك أسبوع بأسبوع"),
@@ -17456,6 +17458,67 @@ def feel_vs_result_text(st=None):
 # ------------------------------------------------- تعديل ملاحظة + فك تثبيت ملف (دورة ٢٣٤)
 # ------------------------------------------------- امسح موضوع/طاقة مسجلة غلط (دورة ٢٣٥)
 # ------------------------------------------------- غيّر اسم موضوع + شيل تعليم الصعب (دورة ٢٣٦)
+# ------------------------------------------------- دمج مواضيع + امسح تسجيل نوم (دورة ٢٣٧)
+def topic_merge(sid, first, second, st=None):
+    """يدمج موضوعين في واحد بثقة الأعلى."""
+    st = load() if st is None else st
+    sid = str(sid or "").strip()
+    if not section(sid):
+        return False, "المادة «%s» مش موجودة." % sid
+    topics = (st.get("topics") or {}).get(sid) or {}
+    if len(topics) < 2:
+        return False, "محتاج موضوعين على الأقل في %s." % ((section(sid) or {}).get("n") or sid)
+    first = str(first or "").strip()
+    second = str(second or "").strip()
+    if not first or not second:
+        return False, "اكتب الموضوعين: <code>/topicmerge fiqh الوضوء الطهارة</code>"
+
+    def _find(name):
+        if name in topics:
+            return name
+        near = [x for x in topics if name in x or x in name]
+        return near[0] if len(near) == 1 else None
+
+    a, b = _find(first), _find(second)
+    if not a or not b:
+        return False, "مش لاقي الموضوعين. الموجود: %s" % _clip(" · ".join(list(topics)[:4]), 60)
+    if a == b:
+        return False, "الموضوعين نفس الحاجة."
+    ra, rb = topics[a], topics[b]
+    try:
+        ca = int((ra or {}).get("c") or 0)
+    except (TypeError, ValueError):
+        ca = 0
+    try:
+        cb = int((rb or {}).get("c") or 0)
+    except (TypeError, ValueError):
+        cb = 0
+    keep = a if ca >= cb else b
+    drop = b if keep == a else a
+    topics[keep] = {"c": max(ca, cb),
+                    "d": str((topics[keep] or {}).get("d") or today())[:10]}
+    topics.pop(drop, None)
+    save(st)
+    return True, ("\U0001F517 دمجت «%s» في <b>%s</b> — الثقة <b>%d</b>/٥."
+                  % (_clip(drop, 25), _clip(keep, 25), max(ca, cb)))
+
+
+def sleep_del(day="", st=None):
+    """يمسح تسجيل نوم غلط."""
+    st = load() if st is None else st
+    ds = str(day or "").strip()[:10] or now_local().date().isoformat()
+    try:
+        dt.date.fromisoformat(ds)
+    except ValueError:
+        return False, "اكتب التاريخ كده: <code>2026-12-30</code> أو سيبها فاضية."
+    sleep = st.get("sleep") or {}
+    if ds not in sleep:
+        return False, "مفيش نوم مسجل في اليوم ده."
+    sleep.pop(ds, None)
+    save(st)
+    return True, "\U0001F5D1 مسحت تسجيل نوم <b>%s</b>." % ds
+
+
 def topic_rename(sid, old, new, st=None):
     """يغيّر اسم موضوع مع الاحتفاظ بثقتك فيه."""
     st = load() if st is None else st
@@ -19331,6 +19394,16 @@ def handle_command(text, sections=None):
         return (subj_time_text(st), {"inline_keyboard": [[
             {"text": "\u2696\uFE0F موازنة الوقت", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicmerge", "/ادمج_مواضيع"):
+        if len(args) < 3:
+            return ("اكتب: <code>/topicmerge fiqh الوضوء الطهارة</code>", None, None)
+        ok, msg = topic_merge(args[0], args[1], " ".join(args[2:]), st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F5C2 مواضيعي", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepdel", "/امسح_نومي"):
+        ok, msg = sleep_del(args[0] if args else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F634 نومي", "callback_data": "home"}]]}, None)
     if cmd in ("/topicrename", "/غيّر_اسم_موضوع"):
         if len(args) < 3:
             return ("اكتب: <code>/topicrename fiqh الوضوء الطهارة</code>", None, None)
