@@ -6376,6 +6376,8 @@ HELP_GROUPS = [
         ("/backupcheck", "آخر نسخة احتياطية إمتى"),
         ("/pause", "وقف التذكيرات كام يوم"),
         ("/missdel", "امسح غلطة من سجلك"),
+        ("/confhistory", "تاريخ ثقتك في مادة"),
+        ("/hardimport", "علّم كذا ملف صعب مرة واحدة"),
         ("/tnoteedit", "عدّل نص ملاحظة مدرس"),
         ("/bookfix", "صلّح صفحة كتاب مسجلة غلط"),
         ("/planrepeat", "حط اللي خلّصته في خطة مراجعة"),
@@ -19689,6 +19691,17 @@ def handle_command(text, sections=None):
         return (msg, {"inline_keyboard": [[
             {"text": "\U0001F4D6 كتبي", "callback_data": "home"},
             {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/confhistory", "/تاريخ_ثقتي"):
+        return (conf_history_text(args[0] if args else "", st),
+                {"inline_keyboard": [[
+            {"text": "\U0001F4C8 اتجاه الثقة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardimport", "/ملفات_صعبة_دفعة"):
+        ok, msg = hard_import(args[0] if args else "",
+                              " ".join(args[1:]) if len(args) > 1 else "", st)
+        return (msg, {"inline_keyboard": [[
+            {"text": "\U0001F525 ملفاتي الصعبة", "callback_data": "home"},
+            {"text": "\U0001F519 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/statecheck", "/فحص_حالتي"):
         if args and str(args[0]).strip().lower() in ("fix", "إصلاح", "اصلاح"):
             n = state_clean(st)
@@ -27330,4 +27343,95 @@ def book_fix(index, page, st=None):
         out += "\nفاضل <b>%d</b> صفحة · سرعتك %g صفحة/يوم." % (left, round(pace, 1))
     else:
         out += "\n🎉 خلصت الكتاب!"
+    return True, out
+
+
+# --------------------------- تاريخ ثقتك في مادة + ملفات صعبة دفعة (دورة ٢٤٤)
+def conf_history(sid=None, st=None):
+    """تقييمات ثقتك في مادة بترتيب الوقت (الأقدم الأول)."""
+    st = st or load()
+    rows = [r for r in (st.get("conf_hist") or []) if isinstance(r, dict)]
+    if sid:
+        rows = [r for r in rows if str(r.get("k") or "") == str(sid)]
+    out = []
+    for r in rows:
+        try:
+            sc = int(r.get("s"))
+        except (TypeError, ValueError):
+            continue
+        out.append({"d": str(r.get("d") or "")[:10], "s": sc})
+    out.sort(key=lambda x: x["d"])
+    return out
+
+
+def conf_history_text(sid=None, st=None):
+    st = load() if st is None else st
+    head = "📜 <b>تاريخ ثقتك</b>"
+    if sid:
+        sec = section(str(sid)) or {}
+        head += " — %s" % _esc(sec.get("n") or str(sid))
+    rows = conf_history(sid, st)
+    if not rows:
+        lines = [head, "", "مفيش تقييمات لسه."]
+        lines.append("قيّم: <code>/confidence %s 4</code>" % (sid or "fiqh"))
+        return "\n".join(lines)
+    lines = [head, ""]
+    for r in rows[-10:]:
+        bar = "█" * r["s"]
+        lines.append("• %s — <b>%d</b>/5 %s" % (r["d"][5:], r["s"], bar))
+    first, last = rows[0], rows[-1]
+    diff = last["s"] - first["s"]
+    lines.append("")
+    if diff > 0:
+        lines.append("📈 اتحسنت <b>+%d</b> من أول تقييم (%d → %d)." % (diff, first["s"], last["s"]))
+    elif diff < 0:
+        lines.append("📉 نزلت <b>%d</b> من أول تقييم (%d → %d)." % (diff, first["s"], last["s"]))
+    else:
+        lines.append("ثابتة على <b>%d</b>/5 من أول تقييم." % last["s"])
+    lines.append("متوسط ثقتك لكل مادة: <code>/confidence</code> · "
+                 "اتجاه الأسابيع: <code>/conftrend</code>")
+    return "\n".join(lines)
+
+
+def hard_import(sid, text, st=None):
+    """يعلّم كذا ملف كصعب مرة واحدة: «الوضوء | الصلاة»."""
+    st = load() if st is None else st
+    sid = (sid or "").strip()
+    sec = section(sid)
+    if not sec:
+        return False, "اكتب المادة الأول: <code>/hardimport fiqh الوضوء | الصلاة</code>"
+    items = [x.strip() for x in str(text or "").replace("\n", "|").split("|")]
+    items = [x for x in items if len(x) >= 2]
+    if not items:
+        return False, ("اكتب الملفات مفصولة بـ | : "
+                       "<code>/hardimport fiqh الوضوء | الصلاة</code>")
+    if len(items) > 20:
+        return False, "٢٠ ملف في المرة الواحدة كفاية."
+    titles = file_titles(sid)
+    marked = 0
+    already = 0
+    skipped = []
+    for it in items:
+        title = it if it in titles else ""
+        if not title:
+            near = [t for t in titles if it in t or t in it]
+            if len(near) == 1:
+                title = near[0]
+        if not title:
+            skipped.append(it[:24])
+            continue
+        if is_hard(sid, title, st):
+            already += 1
+            continue
+        toggle_hard(sid, title, st)
+        marked += 1
+    if not marked and not already:
+        return False, ("ما اتعلّمش ولا ملف. تأكد من أسماء الملفات: <code>/w %s</code>" % sid)
+    out = "🔥 <b>ملفات صعبة</b> في %s" % _esc(sec.get("n") or sid)
+    out += "\n\nاتعلّم: <b>%d</b>" % marked
+    if already:
+        out += " · كان متعلّم قبل كده: <b>%d</b>" % already
+    if skipped:
+        out += "\nما اتقريش (%d): %s" % (len(skipped), _esc("، ".join(skipped)))
+    out += "\n\nشوفهم: <code>/hard</code>"
     return True, out

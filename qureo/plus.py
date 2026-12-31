@@ -14979,6 +14979,8 @@ def command_handlers():
         CommandHandler("mockblank", cmd_mockblank),
         CommandHandler("challenge", cmd_challenge),
         CommandHandler("classweak", cmd_classweak),
+        CommandHandler("cardsnooze", cmd_cardsnooze),
+        CommandHandler("srsreset", cmd_srsreset),
         CommandHandler("studentgrade", cmd_studentgrade),
         CommandHandler("quizundo", cmd_quizundo),
         CommandHandler("classaddstudent", cmd_classaddstudent),
@@ -23567,6 +23569,8 @@ def help_lines() -> str:
         "/assigndue (للمشرف) غيّر موعد تسليم واجب\n"
         "/assignnote (للمشرف) عدّل ملاحظة واجب\n"
         "/studentgrade (للمشرف) عدّل صف طالب\n"
+        "/cardsnooze أجّل بطاقة مراجعة كام يوم\n"
+        "/srsreset رجّع بطاقة كأنها جديدة\n"
         "/quizundo امسح إجابة كويز اتسجلت غلط\n"
         "/classaddstudent (للمشرف) سجّل طالب في الفصل\n"
         "/assigndel (للمشرف) امسح واجب (بتأكيد)\n"
@@ -31803,4 +31807,66 @@ async def cmd_quizundo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     args = list(getattr(context, "args", None) or [])
     ok, msg = quiz_undo(update.effective_user.id, args[0] if args else "",
                         args[1] if len(args) > 1 else "")
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+# ------------------------------------- تأجيل وتصفير بطاقة مراجعة (دورة ٢٤٤)
+def card_snooze(uid, level, qidx, days=1):
+    """يأجّل بطاقة مراجعة كام يوم (مش بيمسحها من المراجعة)."""
+    uid = int(uid)
+    try:
+        lv = int(str(level or "").strip())
+        qno = int(str(qidx or "").strip())
+        gap = int(str(days or "1").strip() or 1)
+    except (TypeError, ValueError):
+        return False, "الصيغة: <code>/cardsnooze 3 2 3</code> — مستوى، سؤال، أيام."
+    if gap < 1 or gap > 30:
+        return False, "التأجيل من يوم لـ ٣٠ يوم."
+    row = _one("SELECT due FROM px_srs WHERE user_id=? AND level=? AND qidx=?",
+               (uid, lv, qno - 1))
+    if not row:
+        return False, ("مفيش بطاقة للسؤال ده — شوف بطاقاتك: <code>/cards</code> "
+                       "أو ضيفه: <code>/srsadd</code>")
+    new_due = (today() + dt.timedelta(days=gap)).isoformat()
+    _exec("UPDATE px_srs SET due=? WHERE user_id=? AND level=? AND qidx=?",
+          (new_due, uid, lv, qno - 1))
+    return True, "😴 اتأجلت بطاقة مستوى %d سؤال %d لحد <b>%s</b> (%d يوم)." % (
+        lv, qno, new_due, gap)
+
+
+async def cmd_cardsnooze(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = card_snooze(update.effective_user.id, args[0] if args else "",
+                          args[1] if len(args) > 1 else "",
+                          args[2] if len(args) > 2 else "1")
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def card_reset(uid, level, qidx):
+    """يرجّع بطاقة كأنها جديدة: مستحقة النهارده وتكرارها صفر."""
+    uid = int(uid)
+    try:
+        lv = int(str(level or "").strip())
+        qno = int(str(qidx or "").strip())
+    except (TypeError, ValueError):
+        return False, "الصيغة: <code>/srsreset 3 2</code> — مستوى ورقم السؤال."
+    row = _one("SELECT reps, interval_days, lapses FROM px_srs "
+               "WHERE user_id=? AND level=? AND qidx=?", (uid, lv, qno - 1))
+    if not row:
+        return False, ("مفيش بطاقة للسؤال ده — شوف بطاقاتك: <code>/cards</code>")
+    _exec("UPDATE px_srs SET reps=0, interval_days=0, due=?, ease=2.5 "
+          "WHERE user_id=? AND level=? AND qidx=?", (today().isoformat(), uid, lv, qno - 1))
+    return True, ("🔄 بطاقة مستوى %d سؤال %d رجعت جديدة (كانت %d تكرار و%d نسيان) — "
+                  "هتظهر النهارده تاني." % (lv, qno, int(row["reps"] or 0),
+                                            int(row["lapses"] or 0)))
+
+
+async def cmd_srsreset(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    ok, msg = card_reset(update.effective_user.id, args[0] if args else "",
+                         args[1] if len(args) > 1 else "")
     await update.message.reply_text(msg, reply_markup=_home_kb())
