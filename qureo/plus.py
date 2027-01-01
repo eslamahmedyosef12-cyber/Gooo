@@ -14998,6 +14998,8 @@ def command_handlers():
         CommandHandler("examdata", cmd_examdata),
         CommandHandler("reviewqueue", cmd_reviewqueue),
         CommandHandler("examprep", cmd_examprep),
+        CommandHandler("weeklygoal", cmd_weeklygoal),
+        CommandHandler("weeklyspeed", cmd_weeklyspeed),
         CommandHandler("studybudget", cmd_studybudget),
         CommandHandler("challengeinvite", cmd_challengeinvite),
         CommandHandler("classquesteta", cmd_classquesteta),
@@ -23666,6 +23668,8 @@ def help_lines() -> str:
         "/examdata فحص بيانات امتحاناتك (وقت/مكان/هدف)\n"
         "/reviewqueue طابور المراجعة المستحقة مستوى مستوى\n"
         "/examprep كارت تجهيز كل امتحان جاي\n"
+        "/weeklygoal هدف أسبوعي في الدروس وتقدمك فيه\n"
+        "/weeklyspeed وتيرتك وهل تكفي قبل الامتحان\n"
         "/studybudget كام حاجة تراجع في اليوم على قد الأيام الباقية\n"
         "/challengeinvite نص دعوة جاهز تبعته لأصحابك في تحدي الفصل\n"
         "/classquesteta تحدي الفصل: متى نوصل الهدف\n"
@@ -35650,4 +35654,151 @@ async def cmd_studybudget(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(study_budget_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 273: هدف الأسبوع + وتيرتي مقابل المطلوب ----
+WGOAL_PREFIX = "wgoal:%d"
+
+
+def week_start():
+    """أول يوم في أسبوعنا (السبت)."""
+    t = today()
+    return t - dt.timedelta(days=(t.weekday() + 2) % 7)
+
+
+def weekly_goal(uid):
+    """هدفك الأسبوعي في الدروس (0 = مش متحدد)."""
+    try:
+        return int(float(meta_get(WGOAL_PREFIX % int(uid), 0) or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_weekly_goal(uid, n):
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدروس: <code>/weeklygoal 5</code>"
+    if n < 0 or n > 200:
+        return False, "الهدف لازم يكون بين ٠ و٢٠٠ درس."
+    meta_set(WGOAL_PREFIX % int(uid), n)
+    if n == 0:
+        return True, "اتقفل الهدف الأسبوعي."
+    return True, "🎯 هدفك الأسبوعي: <b>%d</b> درس." % n
+
+
+def week_lessons_done(uid):
+    """كم درس فتحته من أول الأسبوع."""
+    uid = int(uid)
+    since = week_start().isoformat()
+    try:
+        n = _scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=? AND "
+                    "substr(seen_at,1,10)>=?", (uid, since))
+        return int(n or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def weekly_goal_board(uid):
+    uid = int(uid)
+    goal = weekly_goal(uid)
+    done = week_lessons_done(uid)
+    days_gone = (today() - week_start()).days + 1
+    days_left_week = max(0, 7 - days_gone)
+    need = None
+    if goal and done < goal:
+        need = int(-(-(goal - done) // max(1, days_left_week))) if days_left_week else (goal - done)
+    return {"goal": goal, "done": done, "days_gone": days_gone,
+            "days_left": days_left_week, "need_per_day": need,
+            "pct": (int(round(100.0 * done / goal)) if goal else 0)}
+
+
+def weekly_goal_text(uid):
+    """هدف الأسبوع: انت فين منه وفاضل كام في اليوم."""
+    b = weekly_goal_board(uid)
+    lines = ["🗓 <b>هدف الأسبوع</b>", ""]
+    if not b["goal"]:
+        lines.append("مفيش هدف أسبوعي متحدد.")
+        lines.append("")
+        lines.append("حط هدف واقعي: <code>/weeklygoal 5</code> — ٥ دروس في الأسبوع.")
+        if b["done"]:
+            lines.append("من أول الأسبوع فتحت <b>%d</b> درس." % b["done"])
+        return "\n".join(lines)
+    lines.append("%s <b>%d/%d</b> (%d%%)" % (bar(b["pct"], 10), b["done"], b["goal"], b["pct"]))
+    if b["done"] >= b["goal"]:
+        lines.append("خلصت هدفك 🎉 اللي بعده: راجع أخطاءك — <code>/mistakes</code>")
+    elif b["days_left"] == 0:
+        lines.append("آخر يوم في الأسبوع — فاضل <b>%d</b> درس، اشد حيلك."
+                     % (b["goal"] - b["done"]))
+    else:
+        lines.append("فاضل <b>%d</b> درس على <b>%d</b> يوم → <b>%d</b> في اليوم."
+                     % (b["goal"] - b["done"], b["days_left"], b["need_per_day"]))
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/weeklygoal 7</code> · وقفه: <code>/weeklygoal 0</code>")
+    return "\n".join(lines)
+
+
+async def cmd_weeklygoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    uid = update.effective_user.id
+    if args:
+        ok, msg = set_weekly_goal(uid, args[0])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        if not ok:
+            return
+        return
+    await update.message.reply_text(weekly_goal_text(uid), reply_markup=_home_kb())
+
+
+def speed_board(uid):
+    """وتيرتي: دروس/يوم آخر أسبوع مقابل اللي المنهج محتاجه قبل الامتحان."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=6)).isoformat()
+    try:
+        week = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=? AND "
+                           "substr(seen_at,1,10)>=?", (uid, since)) or 0)
+    except Exception:  # noqa: BLE001
+        week = 0
+    try:
+        rem = len(remaining_lessons(uid))
+    except Exception:  # noqa: BLE001
+        rem = 0
+    left = days_left(uid)
+    required = None
+    if left is not None and left > 0 and rem:
+        required = int(-(-rem // left))
+    return {"week": week, "per_day": round(week / 7.0, 1), "remaining": rem,
+            "days_left": left, "required": required,
+            "on_track": (required is not None and (week / 7.0) >= required)}
+
+
+def speed_text(uid):
+    """وتيرتك الحقيقية وهل تكفي توصل المنهج قبل الامتحان."""
+    b = speed_board(uid)
+    lines = ["🏃 <b>وتيرتي</b>", ""]
+    lines.append("آخر ٧ أيام: <b>%d</b> درس (≈ %.1f في اليوم)." % (b["week"], b["per_day"]))
+    lines.append("فاضل من المنهج: <b>%d</b> درس." % b["remaining"])
+    if b["required"] is None:
+        lines.append("")
+        lines.append("مفيش امتحان متسجل، فمفيش وتيرة مطلوبة.")
+        lines.append("سجّل موعدك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    lines.append("عشان تخلص قبل الامتحان: <b>%d</b> درس/يوم (%d يوم فاضل)."
+                 % (b["required"], b["days_left"]))
+    lines.append("")
+    if b["on_track"]:
+        lines.append("✅ وتيرتك كفاية — كمّل كده.")
+    else:
+        gap = int(round(b["required"] - b["per_day"]))
+        lines.append("⚠️ محتاج تزود <b>%d</b> درس/يوم." % max(1, gap))
+        lines.append("خطة الأيام: <code>/sprint</code> · الميزانية: <code>/studybudget</code>")
+    return "\n".join(lines)
+
+
+async def cmd_weeklyspeed(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(speed_text(update.effective_user.id),
                                     reply_markup=_home_kb())

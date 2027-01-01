@@ -6418,6 +6418,8 @@ HELP_GROUPS = [
         ("/planmiss", "اللي فات من خطتك"),
         ("/studyload", "عبء المذاكرة قبل كل امتحان"),
         ("/nextaction", "أهم خطوة واحدة دلوقتي"),
+        ("/itemsleft", "الملفات الفاضلة في كل مادة"),
+        ("/plancover", "هل خطتك بتغطي كل الفاضل"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
@@ -21002,6 +21004,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/itemsleft", "/الفاضل_عليا"):
+        return (items_left_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plancover", "/تغطية_خطتي"):
+        return (plan_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/studyload", "/عبء_المذاكرة"):
         return (study_load_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30301,4 +30309,100 @@ def next_action_text(st=None):
     a = next_action(st)
     lines = ["👉 <b>أهم خطوة دلوقتي</b>", "", a["text"], ""]
     lines.append("الأمر: <code>%s</code>" % a["cmd"])
+    return "\n".join(lines)
+
+# ---- cycle 273: الملفات الفاضلة + تغطية الخطة ----
+def items_left_rows(st=None):
+    """لكل مادة: الملفات الفاضلة والإنجاز، الأقل إنجازًا الأول."""
+    st = st or load()
+    out = []
+    for r in subject_progress(st):
+        try:
+            titles = file_titles(r["k"])
+        except Exception:  # noqa: BLE001
+            titles = []
+        left = [t for t in titles if not is_done(r["k"], t, st)]
+        if not titles:
+            continue
+        out.append({"k": r["k"], "n": r["n"], "left": len(left), "total": len(titles),
+                    "done": len(titles) - len(left), "pct": int(r["pct"]),
+                    "first": (left[0] if left else "")})
+    out.sort(key=lambda r: (r["left"] == 0, r["pct"], -r["left"]))
+    return out
+
+
+def items_left_text(st=None):
+    """الفاضل عليك في كل مادة — من غير ما تستنى امتحان."""
+    st = st or load()
+    rows = items_left_rows(st)
+    lines = ["📚 <b>الملفات الفاضلة</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة لسه.")
+        lines.append("ضيف مادة: <code>/class</code> أو <code>/import</code>")
+        return "\n".join(lines)
+    total_left = 0
+    for r in rows:
+        total_left += r["left"]
+        if r["left"] == 0:
+            lines.append("✅ <b>%s</b> — خلصت (%d ملف)" % (_esc(r["n"]), r["total"]))
+            continue
+        lines.append("• <b>%s</b> — فاضل <b>%d</b> من %d (%d%%)"
+                     % (_esc(r["n"]), r["left"], r["total"], r["pct"]))
+        if r["first"]:
+            lines.append("   التالي: %s" % _esc(r["first"][:40]))
+    lines.append("")
+    lines.append("الإجمالي الفاضل: <b>%d</b> ملف." % total_left)
+    if total_left:
+        worst = [r for r in rows if r["left"]]
+        if worst:
+            lines.append("ابدأ بـ<b>%s</b>." % _esc(worst[0]["n"]))
+    lines.append("خطة النهارده: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+def plan_cover(st=None):
+    """هل خطتك بتغطي كل الفاضل؟"""
+    st = st or load()
+    assigned = st.get("plan_assigned") or {}
+    planned = set()
+    for k in assigned:
+        planned.add(str(k))
+    missing = []
+    total_left = 0
+    for r in items_left_rows(st):
+        for title in file_titles(r["k"]):
+            if is_done(r["k"], title, st):
+                continue
+            total_left += 1
+            if key(r["k"], title) not in planned:
+                missing.append({"k": r["k"], "n": r["n"], "t": title})
+    return {"planned": len(planned), "left": total_left,
+            "missing": missing, "covered": total_left - len(missing),
+            "pct": (int(round(100.0 * (total_left - len(missing)) / total_left))
+                    if total_left else 100)}
+
+
+def plan_cover_text(st=None):
+    """تغطية الخطة: كام من الفاضل داخل خطتك وكام لسه برّا."""
+    st = st or load()
+    d = plan_cover(st)
+    lines = ["🗺 <b>تغطية الخطة</b>", ""]
+    if not d["left"]:
+        lines.append("مفيش ملفات فاضلة — كل حاجة خلصت ✅")
+        return "\n".join(lines)
+    lines.append("الخطة فيها <b>%d</b> ملف · الفاضل عليك <b>%d</b>." % (d["planned"], d["left"]))
+    lines.append("التغطية: <b>%d%%</b>" % d["pct"])
+    lines.append("")
+    if not d["missing"]:
+        lines.append("خطتك مغطّية كل الفاضل 👌")
+    else:
+        lines.append("برّا الخطة: <b>%d</b> ملف" % len(d["missing"]))
+        per = {}
+        for m in d["missing"]:
+            per.setdefault(m["n"], []).append(m["t"])
+        for name, items in list(per.items())[:4]:
+            lines.append("• <b>%s</b> — %d ملف" % (_esc(name), len(items)))
+            lines.append("   %s" % _esc("، ".join(items[:3])))
+    lines.append("")
+    lines.append("ظبّط الخطة: <code>/plan</code> · الفاضل: <code>/itemsleft</code>")
     return "\n".join(lines)
