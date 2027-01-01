@@ -14986,6 +14986,8 @@ def command_handlers():
         CommandHandler("mixweek", cmd_mixweek),
         CommandHandler("attendtrend", cmd_attendtrend),
         CommandHandler("lessonfile", cmd_lessonfile),
+        CommandHandler("studyslip", cmd_studyslip),
+        CommandHandler("classexamslip", cmd_classexamslip),
         CommandHandler("classattendfile", cmd_classattendfile),
         CommandHandler("mistakecalendar", cmd_mistakecalendar),
         CommandHandler("classplancheck", cmd_classplancheck),
@@ -23632,6 +23634,8 @@ def help_lines() -> str:
         "/mixweek خطة أسبوع من جلسات منوّعة\n"
         "/attendtrend حضورك أسبوع بأسبوع\n"
         "/lessonfile ورقة درس للطباعة (/lessonfile 2 3)\n"
+        "/studyslip ورقة مذاكرة اليوم للطباعة\n"
+        "/classexamslip (للمشرف) كشف امتحانات الفصل كملف\n"
         "/classattendfile (للمشرف) كشف حضور الفصل كملف\n"
         "/mistakecalendar غلطاتك أسبوع بأسبوع (جديدة/اتقفلت)\n"
         "/classplancheck (للمشرف) تعارض خطة الحصص مع الامتحانات\n"
@@ -33289,6 +33293,149 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def study_slip_file(uid):
+    """ورقة مذاكرة اليوم للطباعة: أقرب امتحان، دروس مستحقة، بطاقات، أخطاء، تمارين."""
+    uid = int(uid)
+    t = today()
+    lines = ["ورقة مذاكرة اليوم", "=" * 22, "التاريخ: %s" % t.isoformat(), ""]
+    try:
+        exams = [r for r in level_exams(uid) if int(r["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        e = exams[0]
+        meta = exam_meta(uid, e["lv"]) or {}
+        bits = ["مستوى %d" % int(e["lv"]), "%s" % e["date"],
+                ("النهارده" if int(e["days"]) == 0 else "فاضل %d يوم" % int(e["days"]))]
+        if meta.get("time"):
+            bits.append("الساعة %s" % meta["time"])
+        if meta.get("place"):
+            bits.append("المكان %s" % meta["place"])
+        lines.append("أقرب امتحان: " + " · ".join(bits))
+    else:
+        lines.append("أقرب امتحان: مفيش موعد مسجل")
+    lines.append("")
+    try:
+        lessons = lesson_review_due(uid, limit=6)
+    except Exception:  # noqa: BLE001
+        lessons = []
+    lines.append("دروس مستحقة المراجعة:")
+    if lessons:
+        for r in lessons:
+            lines.append("  ☐ م%d · %s (فاضل %d يوم)" % (r["lv"], r["title"], r["days"]))
+    else:
+        lines.append("  (مفيش دروس مستحقة)")
+    lines.append("")
+    cards = 0
+    try:
+        cards = srs_count(uid)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    lines.append("بطاقات مراجعة مستحقة: %d" % cards)
+    try:
+        exs = ex_review_rows(uid, limit=6)
+    except Exception:  # noqa: BLE001
+        exs = []
+    lines.append("")
+    lines.append("تمارين علّمت عليها مراجعة:")
+    if exs:
+        for r in exs:
+            lines.append("  ☐ %s · تمرين %d" % (r["title"] or ("مستوى %d" % r["level"]), r["ex"]))
+    else:
+        lines.append("  (مفيش تمارين معلّمة)")
+    lines.append("")
+    tops = []
+    try:
+        tops = _all("SELECT level, qidx, hits FROM mistakes WHERE user_id=? AND mastered=0 "
+                    "ORDER BY hits DESC, level, qidx LIMIT 6", (uid,))
+    except Exception:  # noqa: BLE001
+        tops = []
+    open_n = 0
+    try:
+        open_n = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                             (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        open_n = 0
+    lines.append("أخطاء مفتوحة: %d" % open_n)
+    for r in tops:
+        lines.append("  ☐ م%d سؤال %d (كررتها %d مرة)"
+                     % (int(r["level"]), int(r["qidx"]) + 1, int(r["hits"] or 0)))
+    lines.append("")
+    lines.append("كل ما تخلّص حاجة علّم عليها بالقلم ✅")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("studyslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "study-slip.txt"
+
+
+async def cmd_studyslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = study_slip_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📝 ورقة مذاكرة النهارده جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الورقة اتجهّزت بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def class_exams_slip(days=21):
+    """كشف امتحانات الفصل كملف للطباعة، يوم بيوم."""
+    try:
+        span = max(3, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 21
+    rows = class_exams(span)
+    if not rows:
+        return None, "مفيش امتحانات فصل مسجلة في الـ %d يوم الجاية." % span
+    lines = ["كشف امتحانات الفصل", "=" * 22, "اتولد: %s" % today().isoformat(),
+             "الفترة: %d يوم" % span, ""]
+    for e in rows:
+        days = int(e["days"])
+        when = "النهارده" if days == 0 else ("بكرة" if days == 1 else "فاضل %d يوم" % days)
+        lv_bits = " · ".join("م%d: %d" % (int(lv), int(n)) for lv, n in
+                             sorted((e.get("levels") or {}).items(), key=lambda kv: int(kv[0])))
+        lines.append("%s (%s) — %d طالب" % (e["date"], when, len(e["students"])))
+        if lv_bits:
+            lines.append("   " + lv_bits)
+        names = e["students"][:12]
+        if names:
+            lines.append("   " + " · ".join(names))
+        lines.append("")
+    lines.append("إجمالي الأيام اللي فيها امتحانات: %d" % len(rows))
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("classexamslip", 0, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "class-exams.txt"
+
+
+async def cmd_classexamslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    path, info = class_exams_slip(args[0] if args else 21)
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗓 كشف امتحانات الفصل جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=owner_kb())
 
 
 def lesson_sheet_file(uid, lv, lesson):

@@ -906,6 +906,26 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C4 كشف درجاتك جاهز للطباعة"},
                {"document": ("yosef-gradeslip.txt", payload)}, mime="text/plain")
         return
+    if doc == "examkitfile":
+        try:
+            payload = plus.kit_slip_text().encode("utf-8")
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "ملف الشنطة فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F392 شنطة الامتحان جاهزة للطباعة"},
+               {"document": ("yosef-examkit.txt", payload)}, mime="text/plain")
+        return
+    if doc == "planslip":
+        try:
+            payload = plus.plan_slip_text().encode("utf-8")
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "ملف الخطة فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F5D2 خطة الأسبوع جاهزة للطباعة"},
+               {"document": ("yosef-plan.txt", payload)}, mime="text/plain")
+        return
     if doc == "sessionslip":
         try:
             payload = plus.sessions_slip_text().encode("utf-8")

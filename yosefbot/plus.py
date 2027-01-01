@@ -6402,6 +6402,8 @@ HELP_GROUPS = [
         ("/cardgoal", "هدف البطاقات اليومي (/cardgoal 10)"),
         ("/hardplan", "خطة الملفات الصعبة قبل أقرب امتحان"),
         ("/sessionslip", "كشف جلسات التركيز كملف للطباعة"),
+        ("/examkitfile", "شنطة الامتحان كملف للطباعة"),
+        ("/planslip", "خطة الأسبوع كملف للطباعة"),
         ("/topicslip", "كشف مواضيعك وثقتك كملف للطباعة"),
         ("/gradegoal", "الطريق لهدفك في كل مادة"),
         ("/tomorrow", "خطة بكرة: امتحانات وفاضل وخطوات"),
@@ -20967,6 +20969,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/examkitfile", "/شنطتي_ملف"):
+        return ("🎒 شنطة الامتحان جاهزة للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "examkitfile")
+    if cmd in ("/planslip", "/خطتي_ملف"):
+        return ("🗒 خطة الأسبوع جاهزة للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "planslip")
     if cmd in ("/sessionslip", "/كشف_جلساتي"):
         return ("⏱ كشف جلسات التركيز جاهز للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -28616,6 +28626,78 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def kit_slip_text(st=None):
+    """شنطة الامتحان كملف للطباعة — تتعلّم بالقلم."""
+    st = load() if st is None else st
+    items = kit_items(st)
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines = ["شنطة الامتحان", "=" * 22, "اتولد: %s" % today(), ""]
+    if exams:
+        e = exams[0]
+        lines.append("أقرب امتحان: %s — %s" % (str(e.get("n") or ""), _days_text(int(e.get("days") or 0))))
+        info = exam_info_line(str(e.get("k") or ""), st)
+        if info:
+            lines.append("المكان/الوقت: %s" % info)
+        lines.append("")
+    if not items:
+        lines.append("الشنطة فاضية — ضيف: /examkit add قلم")
+        return "\n".join(lines)
+    done = len([it for it in items if it["done"]])
+    lines.append("جاهز: %d من %d" % (done, len(items)))
+    lines.append("")
+    for i, it in enumerate(items, 1):
+        lines.append("%s %d. %s" % ("[x]" if it["done"] else "[ ]", i, str(it["t"])[:60]))
+    lines.append("")
+    lines.append("علّم اللي جهزته بالقلم ☑️ — وعلّم في البوت: /examkit done 1")
+    return "\n".join(lines)
+
+
+def plan_slip_text(st=None):
+    """خطة الأسبوع للطباعة: الملفات الفاضلة، الامتحانات، المواضيع الضعيفة، البطاقات."""
+    st = load() if st is None else st
+    t = today()
+    lines = ["خطة الأسبوع", "=" * 22, "اتولد: %s" % t, ""]
+    plan = plan_items(8, st)
+    lines.append("ملفات الخطة:")
+    if plan:
+        for sid, _idx, title in plan:
+            sec = section(sid) or {}
+            lines.append("  [ ] %s — %s" % (str(sec.get("n") or sid)[:24], str(title)[:40]))
+    else:
+        lines.append("  (كل ملفات الخطة خلصت)")
+    lines.append("")
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines.append("الامتحانات الجاية:")
+    if exams:
+        for e in exams[:5]:
+            lines.append("  %s — %s (%s)" % (e["date"], str(e.get("n") or ""),
+                                             _days_text(int(e.get("days") or 0))))
+    else:
+        lines.append("  (مفيش امتحانات مسجلة)")
+    lines.append("")
+    weak = topic_rev_rows(7, st)
+    lines.append("مواضيع محتاجة مراجعة:")
+    if weak:
+        for r in weak[:6]:
+            sec = section(r["sid"]) or {}
+            lines.append("  [ ] %s (%s) — %d/٥" % (str(r["title"])[:36],
+                                                   str(sec.get("n") or r["sid"])[:20],
+                                                   int(r["c"])))
+    else:
+        lines.append("  (مفيش مواضيع مستحقة)")
+    lines.append("")
+    due = [k for k, v in (st.get("notes_srs") or {}).items()
+           if isinstance(v, dict) and str(v.get("due") or "0000") <= t]
+    lines.append("بطاقات مستحقة: %d" % len(due))
+    hard = [k for k, v in (st.get("items") or {}).items()
+            if isinstance(v, dict) and v.get("hard")]
+    if hard:
+        lines.append("ملفات متعلّمة صعب: %d" % len(hard))
+    lines.append("")
+    lines.append("كل ما تخلّص حاجة علّم عليها ☑️")
+    return "\n".join(lines)
 
 
 def sessions_slip_text(days=14, st=None):
