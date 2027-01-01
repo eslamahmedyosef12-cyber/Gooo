@@ -6425,6 +6425,8 @@ HELP_GROUPS = [
         ("/sessionplan", "طول جلسة النهارده"),
         ("/itemsweek", "إنجاز الأسبوع لكل مادة"),
         ("/coach", "ملخص المدرب في ٤ سطور"),
+        ("/notequick", "ملاحظة على آخر ملف خلصته"),
+        ("/planquick", "ابدأ جلسة على أهم ملف في خطتك"),
         ("/notesweekplan", "توزيع مراجعة ملاحظاتك على الأسبوع"),
         ("/weekendplan", "خطة الويكند"),
         ("/planorder", "بأي ملف تبدأ النهارده"),
@@ -21016,6 +21018,18 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notequick", "/ملاحظة_سريعة"):
+        ok, msg = note_quick(" ".join(args), st)
+        return (msg,
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planquick", "/ابدأ_بأهم_ملف"):
+        mins = 25
+        if args:
+            try:
+                mins = max(5, min(120, int(args[0])))
+            except ValueError:
+                mins = 25
+        return (plan_quick_text(mins, st), focus_kb(), None)
     if cmd in ("/coach", "/ملخص_المدرب"):
         return (coach_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31075,4 +31089,58 @@ def notes_plan_text(st=None):
     if b["late"]:
         lines.append("فايت <b>%d</b> — ابدأ بيهم." % b["late"])
     lines.append("ابدأ: <code>/flash</code>")
+    return "\n".join(lines)
+
+# ---- cycle 281: ملاحظة على آخر ملف + جلسة على أول ملف في الخطة ----
+def last_done_item(st=None):
+    """آخر ملف علّمته خلص — عشان الملاحظة السريعة."""
+    st = load() if st is None else st
+    best = None
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        d = str(rec.get("done") or "")[:10]
+        if not d:
+            continue
+        sid, _sep, title = str(k).partition("::")
+        if best is None or d >= best["d"]:
+            best = {"sid": sid, "title": title, "d": d,
+                    "name": str((section(sid) or {}).get("n") or sid)}
+    return best
+
+
+def note_quick(text, st=None):
+    """ملاحظة على آخر ملف خلصته من غير ما تكتب اسمه."""
+    st = load() if st is None else st
+    item = last_done_item(st)
+    if not item:
+        return False, ("لسه ما خلصتش ملف — علّم ملف الأول: <code>/did</code>")
+    body = str(text or "").strip()
+    if not body:
+        return False, "اكتب نص الملاحظة: <code>/notequick الوضوء شروطه ٧</code>"
+    add_note(item["sid"], item["title"], body)
+    return True, ("📝 اتحفظت ملاحظة على <b>%s — %s</b>."
+                  % (_esc(item["name"]), _esc(item["title"][:40])))
+
+
+def plan_quick_start(minutes=25, st=None):
+    """يبدأ جلسة تركيز على أول ملف في خطة النهارده بالأولوية."""
+    st = load() if st is None else st
+    rows = plan_order_rows(st)
+    if not rows:
+        return None, "مفيش ملفات فاضلة في خطة النهارده — <code>/plan</code> يظبطها."
+    top = rows[0]
+    focus_start(minutes, top["sid"], top["title"])
+    return top, ("▶️ جلسة <b>%d</b> دقيقة على <b>%s — %s</b>."
+                 % (int(minutes), _esc(top["name"]), _esc(top["title"][:40])))
+
+
+def plan_quick_text(minutes=25, st=None):
+    """ابدأ فورًا على أهم ملف — من غير ما تدور."""
+    top, msg = plan_quick_start(minutes, st)
+    if top is None:
+        return msg
+    lines = [msg, ""]
+    lines.append("لو خلصت بدري: <code>/did</code> يعلّمه خلص.")
+    lines.append("باقي الخطة: <code>/planorder</code>")
     return "\n".join(lines)

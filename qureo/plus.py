@@ -15006,6 +15006,8 @@ def command_handlers():
         CommandHandler("classweaklesson", cmd_classweaklesson),
         CommandHandler("examcountdown", cmd_examcountdown),
         CommandHandler("srsweekly", cmd_srsweekly),
+        CommandHandler("classweekrecap", cmd_classweekrecap),
+        CommandHandler("examlist", cmd_examlist),
         CommandHandler("exampost", cmd_exampost),
         CommandHandler("parentslip", cmd_parentslip),
         CommandHandler("challengenext", cmd_challengenext),
@@ -23687,6 +23689,7 @@ def help_lines() -> str:
         "/challengeday هدف تحدي الفصل النهارده\n"
         "/examcountdown عدّاد الامتحانات بالوقت الفاضل\n"
         "/srsweekly توزيع بطاقاتك على الأسبوع\n"
+        "/examlist خط امتحاناتك: اللي عدّى واللي جاي\n"
         "/exampost خطوات بعد الامتحان\n"
         "/parentslip نص قصير للأهل على واتساب\n"
         "/challengenext اللي فوقك في تحدي الفصل\n"
@@ -36546,4 +36549,144 @@ async def cmd_exampost(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(exam_post_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 281: ملخص أسبوع الفصل + تايم لاين الامتحانات ----
+def class_week_recap(days=7):
+    """أسبوع الفصل: دروس، إجابات، دقة، وأضعف ٣ دروس."""
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    out = {"days": int(days), "students": 0, "lessons": 0, "answers": 0,
+           "correct": 0, "acc": 0, "active": 0, "weak": []}
+    try:
+        out["lessons"] = int(_scalar(
+            "SELECT COUNT(*) FROM lesson_progress WHERE substr(seen_at,1,10)>=?",
+            (since,)) or 0)
+        out["students"] = int(_scalar(
+            "SELECT COUNT(DISTINCT user_id) FROM lesson_progress WHERE substr(seen_at,1,10)>=?",
+            (since,)) or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE substr(answered_at,1,10)>=?", (since,)) or {}
+        out["answers"] = int(row.get("n") or 0)
+        out["correct"] = int(row.get("c") or 0)
+        out["acc"] = int(round(100.0 * out["correct"] / out["answers"])) if out["answers"] else 0
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out["active"] = int(_scalar(
+            "SELECT COUNT(DISTINCT user_id) FROM quiz_answers WHERE substr(answered_at,1,10)>=?",
+            (since,)) or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out["weak"] = class_weak_lessons(3)
+    except Exception:  # noqa: BLE001
+        out["weak"] = []
+    return out
+
+
+def class_week_recap_text(days=7):
+    """أسبوع الفصل في أرقام — للمشرف قبل الحصة."""
+    d = class_week_recap(days)
+    lines = ["📊 <b>أسبوع الفصل</b>", ""]
+    lines.append("طلاب فتحوا دروس: <b>%d</b> · دروس اتفتحت: <b>%d</b>"
+                 % (d["students"], d["lessons"]))
+    if d["answers"]:
+        lines.append("إجابات: <b>%d</b> · دقة الفصل: <b>%d%%</b>"
+                     % (d["answers"], d["acc"]))
+        lines.append("طلاب حلّوا: <b>%d</b>" % d["active"])
+    else:
+        lines.append("مفيش إجابات مسجلة الأسبوع ده.")
+    if d["weak"]:
+        lines.append("")
+        lines.append("<b>أضعف دروس الفصل:</b>")
+        for i, w in enumerate(d["weak"], 1):
+            lines.append("%d) م%d — %s (%d تمرين)" % (i, w["lv"],
+                                                     esc(clip(w["title"], 35)), w["n"]))
+    lines.append("")
+    if not d["lessons"] and not d["answers"]:
+        lines.append("أسبوع هادي — ابعت تذكير: <code>/classremind</code>")
+    else:
+        lines.append("التفاصيل: <code>/classweaklesson</code> · <code>/classweak</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classweekrecap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_week_recap_text(), reply_markup=_home_kb())
+
+
+def exam_timeline(uid):
+    """كل امتحاناتك في خط واحد: اللي عدّى بدرجاته واللي جاي بأيامه."""
+    uid = int(uid)
+    rows = []
+    try:
+        exams = level_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    for e in exams:
+        lv = int(e["lv"])
+        rec = None
+        try:
+            rec = _one("SELECT score, total FROM px_realexam WHERE user_id=? AND level=? "
+                       "ORDER BY ts DESC LIMIT 1", (uid, lv))
+        except Exception:  # noqa: BLE001
+            rec = None
+        pct = None
+        if rec and float(rec.get("total") or 0) > 0:
+            pct = int(round(100.0 * float(rec["score"]) / float(rec["total"])))
+        goal = 0
+        try:
+            goal = int(round(float(exam_goal(uid, lv) or 0)))
+        except Exception:  # noqa: BLE001
+            goal = 0
+        rows.append({"lv": lv, "date": e["date"], "days": int(e["days"]),
+                     "pct": pct, "goal": goal})
+    rows.sort(key=lambda r: r["date"])
+    return rows
+
+
+def exam_timeline_text(uid):
+    """خط الامتحانات: من اللي عدّى لللي جاي."""
+    rows = exam_timeline(uid)
+    lines = ["🗓 <b>خط امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة.")
+        lines.append("سجّل موعد: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["days"] < 0:
+            state = "عدّى"
+            if r["pct"] is None:
+                tail = "لسه مسجلتش درجته"
+            elif r["goal"] and r["pct"] >= r["goal"]:
+                tail = "<b>%d%%</b> — فوق الهدف ✅" % r["pct"]
+            else:
+                tail = "<b>%d%%</b>" % r["pct"]
+        elif r["days"] == 0:
+            state, tail = "النهارده", "شد حيلك"
+        elif r["days"] == 1:
+            state, tail = "بكرة", "راجع الأهم"
+        else:
+            state, tail = "فاضل %d يوم" % r["days"], "على مهلك"
+        lines.append("• <b>مستوى %d</b> · %s · %s — %s"
+                     % (r["lv"], r["date"], state, tail))
+    lines.append("")
+    upcoming = [r for r in rows if r["days"] >= 0]
+    if upcoming:
+        lines.append("الجاي: مستوى <b>%d</b> — <code>/examcountdown</code>" % upcoming[0]["lv"])
+    else:
+        lines.append("كل امتحاناتك عدّت 👏 سجّل الدرجات: <code>/realexam</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examlist(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_timeline_text(update.effective_user.id),
                                     reply_markup=_home_kb())
