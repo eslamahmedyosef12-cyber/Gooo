@@ -14997,6 +14997,8 @@ def command_handlers():
         CommandHandler("today", cmd_today),
         CommandHandler("examdata", cmd_examdata),
         CommandHandler("reviewqueue", cmd_reviewqueue),
+        CommandHandler("examprep", cmd_examprep),
+        CommandHandler("studybudget", cmd_studybudget),
         CommandHandler("challengeinvite", cmd_challengeinvite),
         CommandHandler("classquesteta", cmd_classquesteta),
         CommandHandler("offlinetrend", cmd_offlinetrend),
@@ -23663,6 +23665,8 @@ def help_lines() -> str:
         "/today لوحة النهارده: امتحانك ودروسك والمستحق\n"
         "/examdata فحص بيانات امتحاناتك (وقت/مكان/هدف)\n"
         "/reviewqueue طابور المراجعة المستحقة مستوى مستوى\n"
+        "/examprep كارت تجهيز كل امتحان جاي\n"
+        "/studybudget كام حاجة تراجع في اليوم على قد الأيام الباقية\n"
         "/challengeinvite نص دعوة جاهز تبعته لأصحابك في تحدي الفصل\n"
         "/classquesteta تحدي الفصل: متى نوصل الهدف\n"
         "/offlinetrend مذاكرتك برّه البوت أسبوع بأسبوع\n"
@@ -35512,4 +35516,138 @@ async def cmd_challengeinvite(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(challenge_invite_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 272: كارت تجهيز الامتحان + ميزانية المراجعة اليومية ----
+def exam_prep_rows(uid):
+    """لكل امتحان جاي: الأيام، الوقت/المكان، الجاهزية، النواقص، والمستحق مراجعة."""
+    uid = int(uid)
+    gaps = {int(g["lv"]): g for g in (exam_data_gaps(uid) or [])}
+    try:
+        ready = readiness(uid) or {}
+        base = int(ready.get("score") or 0)
+    except Exception:  # noqa: BLE001
+        base = 0
+    queue = {}
+    try:
+        for r in review_queue_rows(uid):
+            queue[int(r["lv"])] = int(r["total"])
+    except Exception:  # noqa: BLE001
+        queue = {}
+    out = []
+    for lv, g in gaps.items():
+        miss = list(g.get("missing") or [])
+        left = int(queue.get(lv) or 0)
+        score = max(0, base - 4 * len(miss) - min(20, left))
+        if score >= 75 and not miss:
+            verdict = "جاهز"
+        elif score >= 50:
+            verdict = "قريب"
+        else:
+            verdict = "محتاج شغل"
+        out.append({"lv": lv, "date": g["date"], "days": int(g["days"]),
+                    "missing": miss, "left": left,
+                    "score": int(score), "verdict": verdict})
+    out.sort(key=lambda r: (r["days"], r["lv"]))
+    return out
+
+
+def exam_prep_text(uid):
+    """كارت تجهيز لكل امتحان: انت فين وايش الناقص بالظبط."""
+    rows = exam_prep_rows(uid)
+    lines = ["🎯 <b>تجهيز الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة جاية.")
+        lines.append("سجّل موعدك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        lines.append("• <b>مستوى %d</b> — %s (%s)" % (r["lv"], when, r["date"]))
+        lines.append("   جاهزية <b>%d%%</b> — %s" % (r["score"], r["verdict"]))
+        if r["missing"]:
+            lines.append("   ناقص: %s" % "، ".join(r["missing"]))
+        else:
+            lines.append("   البيانات كاملة ✅")
+        if r["left"]:
+            lines.append("   مستحق مراجعة: <b>%d</b> حاجة" % r["left"])
+    lines.append("")
+    first = rows[0]
+    if first["missing"]:
+        lines.append("أول حاجة: كمّل %s — <code>/examdata</code>"
+                     % "، ".join(first["missing"]))
+    elif first["left"]:
+        lines.append("أول حاجة: نضّف المراجعة — <code>/reviewqueue</code>")
+    else:
+        lines.append("تمام 👌 راجع بسرعة: <code>/reviewqueue</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examprep(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_prep_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def study_budget(uid, mins_per_item=2):
+    """ميزانية المراجعة: كام حاجة في اليوم على قد الأيام الباقية للامتحان."""
+    uid = int(uid)
+    total = 0
+    try:
+        total = sum(int(r["total"]) for r in review_queue_rows(uid))
+    except Exception:  # noqa: BLE001
+        total = 0
+    days = None
+    try:
+        for e in level_exams(uid):
+            if int(e["days"]) >= 0:
+                days = int(e["days"])
+                break
+    except Exception:  # noqa: BLE001
+        days = None
+    if days is not None and days > 0:
+        per_day = int(-(-total // days))
+        minutes = per_day * int(mins_per_item)
+        return {"total": total, "days": days, "per_day": per_day,
+                "minutes": minutes, "exam_soon": days <= 7}
+    return {"total": total, "days": days, "per_day": None,
+            "minutes": None, "exam_soon": False}
+
+
+def study_budget_text(uid):
+    """الميزانية اليومية: لو ماشي على قدها توصل الامتحان وانت نضيف."""
+    b = study_budget(uid)
+    lines = ["⏳ <b>ميزانية المراجعة</b>", ""]
+    if b["total"] <= 0:
+        lines.append("مفيش مستحق عليك دلوقتي 👌")
+        lines.append("افتح درس جديد وابدأ: <code>/lessons</code>")
+        return "\n".join(lines)
+    lines.append("المستحق: <b>%d</b> حاجة." % b["total"])
+    if b["per_day"] is None:
+        lines.append("مفيش امتحان متسجل، فمفيش ضغط أيام.")
+        lines.append("لو عايز تخلّص في أسبوع: <b>%d</b> حاجة/يوم."
+                     % int(-(-b["total"] // 7)))
+        lines.append("سجّل موعد امتحانك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    if b["days"] == 0:
+        lines.append("امتحانك النهارده — راجع الأهم بس وسيب الباقي.")
+        lines.append("شوف الطابور: <code>/reviewqueue</code>")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> يوم على أقرب امتحان." % b["days"])
+    lines.append("على قدها: <b>%d</b> حاجة/يوم ≈ <b>%d</b> دقيقة."
+                 % (b["per_day"], b["minutes"]))
+    if b["exam_soon"]:
+        lines.append("الأسبوع ده حاسم، خليك على القدح.")
+    else:
+        lines.append("وتيرة هادية، بس متأجلهاش.")
+    lines.append("")
+    lines.append("الطابور: <code>/reviewqueue</code> · التجهيز: <code>/examprep</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studybudget(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(study_budget_text(update.effective_user.id),
                                     reply_markup=_home_kb())

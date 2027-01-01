@@ -6416,6 +6416,8 @@ HELP_GROUPS = [
         ("/examdata", "فحص بيانات امتحاناتك (وقت/مكان)"),
         ("/gaptarget", "انت فين من هدفك في كل مادة"),
         ("/planmiss", "اللي فات من خطتك"),
+        ("/studyload", "عبء المذاكرة قبل كل امتحان"),
+        ("/nextaction", "أهم خطوة واحدة دلوقتي"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
@@ -21000,6 +21002,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/studyload", "/عبء_المذاكرة"):
+        return (study_load_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/nextaction", "/أهم_خطوة"):
+        return (next_action_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gaptarget", "/فرقي_عن_هدفي"):
         return (target_gap_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30190,4 +30198,107 @@ def plan_missed_text(st=None):
     lines.append("الإجمالي: <b>%d</b> عنصر من <b>%d</b> مادة · أقدم يوم %s"
                  % (len(rows), len(per), rows[0]["day"][5:]))
     lines.append("ابدأ بالأقدم: <code>/plan</code> يظبطلك خطة النهارده.")
+    return "\n".join(lines)
+
+# ---- cycle 272: عبء المذاكرة + أهم خطوة ----
+def study_load_rows(st=None):
+    """لكل مادة ليها امتحان: الملفات الفاضلة والأيام الباقية وملفات/يوم."""
+    st = st or load()
+    out = []
+    for r in exam_rows(st):
+        sid = r["k"]
+        try:
+            titles = file_titles(sid)
+        except Exception:  # noqa: BLE001
+            titles = []
+        left = [t for t in titles if not is_done(sid, t, st)]
+        days = int(r["days"])
+        per_day = None
+        if days > 0:
+            per_day = int(-(-len(left) // days))
+        out.append({"k": sid, "n": r["n"], "days": days, "date": r["date"],
+                    "left": len(left), "total": len(titles), "per_day": per_day,
+                    "first": (left[0] if left else "")})
+    out.sort(key=lambda r: (0 if r["days"] >= 0 else 1, r["days"], -r["left"]))
+    return out
+
+
+def study_load_text(st=None):
+    """العبء الحقيقي: كل مادة قبل امتحانها بكام ملف في اليوم."""
+    st = st or load()
+    rows = study_load_rows(st)
+    lines = ["📦 <b>عبء المذاكرة</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات متسجلة.")
+        lines.append("سجّل موعد: <code>/exam fiqh 2027-01-15</code>")
+        return "\n".join(lines)
+    hot = 0
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        if r["days"] < 0:
+            lines.append("• <b>%s</b> — الامتحان عدّى (%s)" % (r["n"], r["date"]))
+            continue
+        lines.append("• <b>%s</b> — %s · فاضل <b>%d</b> من %d ملف"
+                     % (r["n"], when, r["left"], r["total"]))
+        if r["left"] == 0:
+            lines.append("   خلصت المادة ✅ راجع بس.")
+            continue
+        if r["per_day"]:
+            lines.append("   يعني <b>%d</b> ملف/يوم." % r["per_day"])
+            if r["per_day"] >= 3:
+                hot += 1
+        if r["first"]:
+            lines.append("   ابدأ بـ: %s" % _esc(r["first"][:40]))
+    lines.append("")
+    if hot:
+        lines.append("⚠️ <b>%d</b> مادة عبئها تقيل — رتّبها الأول." % hot)
+    else:
+        lines.append("العبء متوزّع كويس 👌")
+    lines.append("خطة النهارده: <code>/plan</code>")
+    return "\n".join(lines)
+
+
+def next_action(st=None):
+    """أهم خطوة واحدة دلوقتي، بالأولوية: امتحان قريب → تحت الهدف → فايت من الخطة → أخطاء."""
+    st = st or load()
+    exams = [r for r in exam_rows(st) if 0 <= int(r["days"]) <= 3]
+    if exams:
+        e = exams[0]
+        if int(e["days"]) == 0:
+            return {"kind": "exam", "text": "امتحان <b>%s</b> النهارده — راجع أهم ملف فيه."
+                    % _esc(e["n"]), "cmd": "/exam %s" % e["k"]}
+        return {"kind": "exam", "text": "امتحان <b>%s</b> فاضل %d يوم — ابدأ فيه دلوقتي."
+                % (_esc(e["n"]), int(e["days"])), "cmd": "/plan"}
+    gaps = [r for r in target_gap_rows(st) if r["gap"] is not None and r["gap"] < 0]
+    if gaps:
+        g = gaps[0]
+        return {"kind": "target", "text": "<b>%s</b> ناقصك <b>%d%%</b> عن هدفك — ذاكر ملف واحد فيها."
+                % (_esc(g["name"]), int(round(-g["gap"]))), "cmd": "/gaptarget"}
+    missed = plan_missed_rows(st)
+    if missed:
+        m = missed[0]
+        return {"kind": "plan", "text": "<b>%d</b> عنصر فات من خطتك — أقدمهم: %s."
+                % (len(missed), _esc(m["title"][:40])), "cmd": "/planmiss"}
+    try:
+        open_mb = [r for r in mistake_bank_rows() if not r.get("fixed")]
+    except Exception:  # noqa: BLE001
+        open_mb = []
+    if open_mb:
+        return {"kind": "mistake", "text": "عندك <b>%d</b> غلطة في بنك الأخطاء — صلّح واحدة."
+                % len(open_mb), "cmd": "/mistakes"}
+    done, total, pct = overall(st)
+    if total and done < total:
+        return {"kind": "plan", "text": "خطتك فاضية — %d%% بس من المنهج خلص." % pct,
+                "cmd": "/plan"}
+    return {"kind": "free", "text": "مفيش حاجة مستعجلة 👌 افتح ملف جديد أو خد بريك.",
+            "cmd": "/subjects"}
+
+
+def next_action_text(st=None):
+    """خطوة واحدة بس — عشان متتشتتش."""
+    st = st or load()
+    a = next_action(st)
+    lines = ["👉 <b>أهم خطوة دلوقتي</b>", "", a["text"], ""]
+    lines.append("الأمر: <code>%s</code>" % a["cmd"])
     return "\n".join(lines)
