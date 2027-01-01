@@ -6414,6 +6414,8 @@ HELP_GROUPS = [
         ("/planready", "هل خطتك كفاية قبل الامتحانات"),
         ("/examslip", "كشف امتحاناتك كملف للطباعة"),
         ("/examdata", "فحص بيانات امتحاناتك (وقت/مكان)"),
+        ("/gaptarget", "انت فين من هدفك في كل مادة"),
+        ("/planmiss", "اللي فات من خطتك"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
@@ -20998,6 +21000,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gaptarget", "/فرقي_عن_هدفي"):
+        return (target_gap_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planmiss", "/اللي_فات_من_خطتي"):
+        return (plan_missed_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examslip", "/كشف_امتحاناتي"):
         return ("📅 كشف امتحاناتك جاهز للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -30079,3 +30087,107 @@ def hard_clear_all(st=None):
         return False, "مفيش ملفات متعلّمة صعب."
     save(st)
     return True, "✳️ اتشالت علامة «صعب» عن <b>%d</b> ملف." % n
+
+# ---- cycle 271: الفرق عن الهدف + خطة فاتت ----
+def target_gap_rows(st=None):
+    """لكل مادة عندها هدف: الهدف، متوسطك، الفرق، والمطلوب في اللي فاضل."""
+    st = st or load()
+    out = []
+    for sid, pct in (st.get("targets") or {}).items():
+        try:
+            tgt = float(pct or 0)
+        except (TypeError, ValueError):
+            continue
+        if tgt <= 0:
+            continue
+        res = target_needed(sid, st)
+        if not res:
+            continue
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        avg = None
+        if rows:
+            avg = sum(100.0 * float(r["s"]) / float(r["m"]) for r in rows) / len(rows)
+        _sec = section(sid) or {}
+        out.append({"sid": sid, "name": str(_sec.get("t") or _sec.get("n") or sid),
+                    "target": tgt, "avg": avg,
+                    "gap": (avg - tgt) if avg is not None else None,
+                    "needed": res.get("needed"), "n": len(rows)})
+    out.sort(key=lambda r: (r["gap"] is None,
+                            r["gap"] if r["gap"] is not None else 0))
+    return out
+
+
+def target_gap_text(st=None):
+    """انت فين من هدفك في كل مادة — واللي محتاجه في اللي فاضل."""
+    st = st or load()
+    rows = target_gap_rows(st)
+    lines = ["🎯 <b>انت فين من هدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش مادة ليها هدف لسه.")
+        lines.append("حدّد هدفك: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["avg"] is None:
+            lines.append("• <b>%s</b> — هدفك %d%% · مفيش درجات مسجلة"
+                         % (r["name"], int(r["target"])))
+            continue
+        gap = r["gap"]
+        if gap >= 0:
+            tail = "فوق الهدف بـ<b>%d</b>" % int(round(gap))
+        else:
+            tail = "ناقصك <b>%d</b>" % int(round(-gap))
+        lines.append("• <b>%s</b> — هدفك %d%% · متوسطك <b>%d%%</b> · %s"
+                     % (r["name"], int(r["target"]), int(round(r["avg"])), tail))
+        if r["needed"] is not None and gap < 0:
+            lines.append("   محتاج <b>%d%%</b> في اللي فاضل عشان توصل."
+                         % int(round(max(0.0, float(r["needed"])))))
+    behind = [r for r in rows if r["gap"] is not None and r["gap"] < 0]
+    lines.append("")
+    if behind:
+        lines.append("أقرب مادة للهدف: <b>%s</b> — ابدأ بيها." % behind[-1]["name"])
+    else:
+        lines.append("كله فوق الهدف 👌 حافظ على المستوى.")
+    lines.append("تفاصيل مادة: <code>/target &lt;المادة&gt;</code>")
+    return "\n".join(lines)
+
+
+def plan_missed_rows(st=None):
+    """عناصر الخطة اللي يومها فات ولسه ما اتعلمتش."""
+    st = st or load()
+    t = today()
+    out = []
+    for key, day in (st.get("plan_assigned") or {}).items():
+        d = str(day or "")[:10]
+        if not d or d >= t:
+            continue
+        sid, _, title = str(key).partition("::")
+        _sec = section(sid) or {}
+        out.append({"sid": sid, "title": title, "day": d,
+                    "name": str(_sec.get("t") or _sec.get("n") or sid)})
+    out.sort(key=lambda r: (r["day"], r["sid"]))
+    return out
+
+
+def plan_missed_text(st=None):
+    """اللي فات من خطتك — عشان تعرف تلمّه بدل ما يتراكم."""
+    st = st or load()
+    rows = plan_missed_rows(st)
+    lines = ["⏳ <b>فات من خطتك</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة فاتت — انت ماشي على الخطة 👌")
+        return "\n".join(lines)
+    per = {}
+    for r in rows:
+        per.setdefault(r["name"], []).append(r)
+    for name, items in sorted(per.items(), key=lambda kv: -len(kv[1])):
+        lines.append("• <b>%s</b> — <b>%d</b> عنصر" % (name, len(items)))
+        for it in items[:3]:
+            lines.append("   %s — %s" % (it["day"][5:], _esc(it["title"][:40])))
+        if len(items) > 3:
+            lines.append("   و%d كمان" % (len(items) - 3))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> عنصر من <b>%d</b> مادة · أقدم يوم %s"
+                 % (len(rows), len(per), rows[0]["day"][5:]))
+    lines.append("ابدأ بالأقدم: <code>/plan</code> يظبطلك خطة النهارده.")
+    return "\n".join(lines)

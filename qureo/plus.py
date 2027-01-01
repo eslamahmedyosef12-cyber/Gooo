@@ -14996,6 +14996,8 @@ def command_handlers():
         CommandHandler("studied", cmd_studied),
         CommandHandler("today", cmd_today),
         CommandHandler("examdata", cmd_examdata),
+        CommandHandler("reviewqueue", cmd_reviewqueue),
+        CommandHandler("challengeinvite", cmd_challengeinvite),
         CommandHandler("classquesteta", cmd_classquesteta),
         CommandHandler("offlinetrend", cmd_offlinetrend),
         CommandHandler("offlinecheck", cmd_offlinecheck),
@@ -23660,6 +23662,8 @@ def help_lines() -> str:
         "/studied سجّل مذاكرة درس في خطوة (/studied 3 2 45)\n"
         "/today لوحة النهارده: امتحانك ودروسك والمستحق\n"
         "/examdata فحص بيانات امتحاناتك (وقت/مكان/هدف)\n"
+        "/reviewqueue طابور المراجعة المستحقة مستوى مستوى\n"
+        "/challengeinvite نص دعوة جاهز تبعته لأصحابك في تحدي الفصل\n"
         "/classquesteta تحدي الفصل: متى نوصل الهدف\n"
         "/offlinetrend مذاكرتك برّه البوت أسبوع بأسبوع\n"
         "/offlinecheck أيام نشاط من غير تسجيل مذاكرة برّه البوت\n"
@@ -35398,3 +35402,114 @@ async def cmd_classplanfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except TelegramError:
         pass
     await update.message.reply_text(info, reply_markup=owner_kb())
+
+# ---- cycle 271: طابور المراجعة + دعوة تحدي الفصل ----
+def review_queue_rows(uid):
+    """طابور المراجعة: لكل مستوى المستحق (دروس/تمارين/أخطاء) مرتب بالأقرب امتحانًا."""
+    uid = int(uid)
+    lv_exam = {}
+    try:
+        for e in level_exams(uid):
+            if int(e["days"]) >= 0 and int(e["lv"]) not in lv_exam:
+                lv_exam[int(e["lv"])] = int(e["days"])
+    except Exception:  # noqa: BLE001
+        lv_exam = {}
+    buckets = {}
+
+    def _b(lv):
+        return buckets.setdefault(int(lv), {"lessons": 0, "ex": 0, "mistakes": 0})
+
+    try:
+        for r in lesson_review_due(uid, limit=200):
+            _b(int(r.get("lv") or r.get("level") or 0))["lessons"] += 1
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for r in ex_review_rows(uid, limit=500):
+            _b(int(r.get("level") or 0))["ex"] += 1
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        for r in _all("SELECT level, COUNT(*) AS c FROM mistakes "
+                      "WHERE user_id=? AND mastered=0 GROUP BY level", (uid,)):
+            _b(int(r.get("level") or 0))["mistakes"] += int(r.get("c") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    out = []
+    for lv, b in buckets.items():
+        total = b["lessons"] + b["ex"] + b["mistakes"]
+        if total <= 0:
+            continue
+        out.append({"lv": lv, "lessons": b["lessons"], "ex": b["ex"],
+                    "mistakes": b["mistakes"], "total": total,
+                    "days": lv_exam.get(lv)})
+    out.sort(key=lambda r: (0 if r["days"] is not None else 1,
+                            r["days"] if r["days"] is not None else 9999,
+                            -r["total"]))
+    return out
+
+
+def review_queue_text(uid):
+    """طابور المراجعة: اللي مستحق عليك مستوى مستوى، والأقرب امتحانًا الأول."""
+    rows = review_queue_rows(uid)
+    lines = ["🧹 <b>طابور المراجعة</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة مستحقة مراجعة دلوقتي 👌")
+        lines.append("أول ما تفتح درس وتعدّي ٣ أيام هتلاقيه هنا.")
+        return "\n".join(lines)
+    tot = sum(r["total"] for r in rows)
+    for r in rows:
+        when = ("امتحان فاضل %d يوم" % r["days"]) if r["days"] is not None else "من غير امتحان متسجل"
+        bits = []
+        if r["lessons"]:
+            bits.append("دروس %d" % r["lessons"])
+        if r["ex"]:
+            bits.append("تمارين %d" % r["ex"])
+        if r["mistakes"]:
+            bits.append("أخطاء %d" % r["mistakes"])
+        lines.append("• <b>مستوى %d</b> — %s" % (r["lv"], when))
+        lines.append("   %s  (<b>%d</b>)" % (" · ".join(bits), r["total"]))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> حاجة على <b>%d</b> مستوى." % (tot, len(rows)))
+    top = rows[0]
+    lines.append("ابدأ بمستوى <b>%d</b> (%d حاجة)." % (top["lv"], top["total"]))
+    return "\n".join(lines)
+
+
+async def cmd_reviewqueue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(review_queue_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def challenge_invite_text(uid=None):
+    """نص دعوة جاهز تبعته لصحابك في الفصل عشان يدخلوا التحدي."""
+    d = challenge_board()
+    lines = ["📣 <b>دعوة تحدي الفصل</b>", "", "انسخ الكلام ده وابعته لأصحابك:", ""]
+    body = ["🔥 تحدي المراجعة شغال في كوريو!"]
+    if d.get("goal"):
+        body.append("الهدف %d إجابة صح للفصل · وصلنا %d · فاضل %d يوم."
+                    % (int(d["goal"]), int(d["total"]), int(d["days"])))
+    else:
+        body.append("الفصل جايب %d إجابة صح لحد دلوقتي." % int(d["total"]))
+    if d.get("players"):
+        body.append("%d زميل داخل التحدي." % int(d["players"]))
+    body.append("شارك من البوت: /daily — كل إجابة صح بتتحسب ليك وللفصل.")
+    lines.extend(body)
+    if uid:
+        mine = [r for r in d["all"] if r["uid"] == int(uid)]
+        lines.append("")
+        if mine:
+            rank = d["all"].index(mine[0]) + 1
+            lines.append("انت دلوقتي رقم <b>%d</b> — كمّل عشان تطلع فوق." % rank)
+        else:
+            lines.append("لسه ما شاركتش — <code>/daily</code> وتبدأ.")
+    return "\n".join(lines)
+
+
+async def cmd_challengeinvite(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(challenge_invite_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
