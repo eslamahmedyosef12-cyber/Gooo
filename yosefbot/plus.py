@@ -6433,6 +6433,8 @@ HELP_GROUPS = [
         ("/gradeready", "هل درجاتك حديثة قبل الامتحان"),
         ("/reviewgoal", "هدف مراجعة يومي"),
         ("/plannow", "خطة الـ٢٠ دقيقة"),
+        ("/goalpace", "وتيرة هدف الأسبوع"),
+        ("/notespack", "حزمة ملاحظاتك"),
         ("/mbgoal", "هدف إغلاق الغلطات اليومي"),
         ("/weekpack", "حزمة الأسبوع في رسالة"),
         ("/misspack", "حزمة أخطائك وتوزيعها"),
@@ -21032,6 +21034,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/goalpace", "/وتيرة_هدفي"):
+        return (goal_pace_week_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notespack", "/حزمة_ملاحظاتي"):
+        return (notes_pack_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/plannow", "/خطة_٢٠_دقيقة"):
         return (plan_now_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31727,4 +31735,105 @@ def mb_goal_text(st=None):
         lines.append("مفتوح عندك: <b>%d</b>." % open_n)
     lines.append("")
     lines.append("غيّر الهدف: <code>/mbgoal 3</code> · وقفه: <code>/mbgoal 0</code>")
+    return "\n".join(lines)
+
+# ---- cycle 287: وتيرة هدف الأسبوع + حزمة الملاحظات ----
+def goal_pace_week(st=None):
+    """هدف الأسبوع: كام ملف في اليوم عشان تلحقه."""
+    st = load() if st is None else st
+    cm = commitment_board(st)
+    t = now_local().date()
+    start = t - dt.timedelta(days=(t.weekday() + 2) % 7)
+    days_gone = (t - start).days + 1
+    days_left = max(0, 7 - days_gone)
+    need = cm["goal_week"] - cm["done_week"]
+    per_day = None
+    if need > 0:
+        per_day = int(-(-need // max(1, days_left))) if days_left else need
+    return {"goal": cm["goal_week"], "done": cm["done_week"], "need": max(0, need),
+            "days_left": days_left, "days_gone": days_gone, "per_day": per_day}
+
+
+def goal_pace_week_text(st=None):
+    """هل هدف أسبوعك لسه في المتناول؟"""
+    st = load() if st is None else st
+    d = goal_pace_week(st)
+    lines = ["🎯 <b>وتيرة هدف الأسبوع</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف أسبوعي متحدد.")
+        lines.append("")
+        lines.append("حدده: <code>/wgoal 10</code> — ١٠ ملفات في الأسبوع.")
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * d["done"] / d["goal"])))
+    lines.append("%s <b>%d/%d</b> ملف" % (bar(pct, 10), d["done"], d["goal"]))
+    if d["need"] <= 0:
+        lines.append("خلصت هدف الأسبوع ✅ اللي بعده: راجع ملاحظاتك.")
+        lines.append("<code>/flash</code>")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ملف على <b>%d</b> يوم." % (d["need"], d["days_left"]))
+    if d["days_left"] == 0:
+        lines.append("آخر يوم في الأسبوع — اشد حيلك النهارده.")
+    else:
+        lines.append("يعني <b>%d</b> في اليوم." % d["per_day"])
+    lines.append("")
+    lines.append("خطتك: <code>/plan</code> · التزامك: <code>/commitment</code>")
+    return "\n".join(lines)
+
+
+def notes_pack(st=None):
+    """حزمة ملاحظاتك: العدد، المستحق، والتوزيع على المواد."""
+    st = load() if st is None else st
+    try:
+        cards = flash_cards(st)
+    except Exception:  # noqa: BLE001
+        cards = []
+    t = now_local().date()
+    due = 0
+    old = 0
+    per = {}
+    oldest = ""
+    for c in cards:
+        sid = str(c.get("sid") or "")
+        per[sid] = per.get(sid, 0) + 1
+        d = str(c.get("due") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if dd <= t:
+            due += 1
+        if not oldest or d < oldest:
+            oldest = d
+        if (t - dd).days >= 14:
+            old += 1
+    subs = []
+    for sid, n in per.items():
+        sec = section(sid) or {}
+        subs.append({"n": str(sec.get("n") or sec.get("t") or sid), "count": n})
+    subs.sort(key=lambda r: -r["count"])
+    return {"cards": len(cards), "due": due, "old": old, "oldest": oldest, "subs": subs}
+
+
+def notes_pack_text(st=None):
+    """حزمة ملاحظاتك: من فين تبدأ ومين متأخر."""
+    st = load() if st is None else st
+    d = notes_pack(st)
+    lines = ["🗂 <b>حزمة الملاحظات</b>", ""]
+    if not d["cards"]:
+        lines.append("مفيش ملاحظات مسجلة.")
+        lines.append("اكتب ملاحظة: <code>/note fiqh الوضوء</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> ملاحظة · مستحق النهارده <b>%d</b>."
+                 % (d["cards"], d["due"]))
+    if d["old"]:
+        lines.append("منهم <b>%d</b> مراجعتهم متأخرة أسبوعين+ (أقدمهم %s)."
+                     % (d["old"], d["oldest"][5:] if d["oldest"] else ""))
+    lines.append("")
+    lines.append("<b>التوزيع:</b>")
+    for r in d["subs"][:5]:
+        lines.append("• %s — <b>%d</b>" % (_esc(r["n"]), r["count"]))
+    lines.append("")
+    lines.append("راجع: <code>/flash</code> · الأسبوع: <code>/notesweekplan</code>")
     return "\n".join(lines)

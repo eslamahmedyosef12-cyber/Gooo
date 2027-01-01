@@ -15012,6 +15012,8 @@ def command_handlers():
         CommandHandler("exammorning", cmd_exammorning),
         CommandHandler("kitready", cmd_kitready),
         CommandHandler("plannow", cmd_plannow),
+        CommandHandler("timerweek", cmd_timerweek),
+        CommandHandler("parentstudy", cmd_parentstudy),
         CommandHandler("timer", cmd_timer),
         CommandHandler("parentkit", cmd_parentkit),
         CommandHandler("examnight", cmd_examnight),
@@ -23705,6 +23707,8 @@ def help_lines() -> str:
         "/exammorning صباح الامتحان: وقت ومكان وشنطة\n"
         "/kitready شنطة كل امتحان جاي\n"
         "/plannow خطة الـ٢٠ دقيقة الجاية\n"
+        "/timerweek دقايق مذاكرتك على الأسبوع\n"
+        "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
         "/examnight ليلة الامتحان: مراجعة خفيفة ونوم\n"
@@ -37372,3 +37376,95 @@ async def cmd_timer(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text(msg, reply_markup=_home_kb())
         return
     await update.message.reply_text(timer_text(uid), reply_markup=_home_kb())
+
+# ---- cycle 287: دقايق المذاكرة على الأسبوع + نص للأهل عن المجهود ----
+def timer_week_board(uid, days=7):
+    """دقايق المذاكرة المسجلة بالمؤقت، يوم بيوم."""
+    uid = int(uid)
+    t = today()
+    out = []
+    total = 0
+    best = None
+    for i in range(int(days) - 1, -1, -1):
+        d = t - dt.timedelta(days=i)
+        mins = 0
+        try:
+            d0, d1 = day_bounds(d)
+            mins = int(_scalar("SELECT COALESCE(SUM(CAST(data AS INTEGER)),0) FROM px_events "
+                               "WHERE user_id=? AND kind='study_minutes' AND ts>=? AND ts<?",
+                               (uid, d0, d1)) or 0)
+        except Exception:  # noqa: BLE001
+            mins = 0
+        total += mins
+        if best is None or mins > best["min"]:
+            best = {"date": d.isoformat(), "min": mins}
+        out.append({"date": d.isoformat(), "min": mins})
+    return {"days": out, "total": total, "best": best,
+            "avg": int(round(total / float(days))) if days else 0}
+
+
+def timer_week_text(uid):
+    """مذاكرتك بالمؤقت آخر أسبوع — الأرقام مش الإحساس."""
+    b = timer_week_board(uid)
+    lines = ["⏱ <b>دقايق مذاكرتك</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش دقايق مسجلة الأسبوع ده.")
+        lines.append("")
+        lines.append("شغّل المؤقت وانت بتذاكر: <code>/timer start</code>")
+        return "\n".join(lines)
+    top = max(d["min"] for d in b["days"]) or 1
+    for d in b["days"]:
+        width = int(round(8.0 * d["min"] / top))
+        lines.append("%s %s %s <b>%d</b>"
+                     % (d["date"][5:], "█" * width + "░" * (8 - width),
+                        " " * (1 if width else 0), d["min"]))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة · المتوسط: <b>%d</b> في اليوم."
+                 % (b["total"], b["avg"]))
+    if b["best"] and b["best"]["min"]:
+        lines.append("أحسن يوم: <b>%s</b> بـ<b>%d</b> دقيقة."
+                     % (b["best"]["date"][5:], b["best"]["min"]))
+    lines.append("ابدأ جلسة: <code>/timer start</code> · خطتك: <code>/plannow</code>")
+    return "\n".join(lines)
+
+
+async def cmd_timerweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(timer_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def parent_study_text(uid):
+    """نص قصير للأهل عن مجهود الأسبوع (دقايق + دروس)."""
+    uid = int(uid)
+    b = timer_week_board(uid)
+    lines = ["👨‍👩‍👦 <b>نص للأهل عن المجهود</b>", "", "انسخ ده وابعته:", ""]
+    if not b["total"]:
+        lines.append("لسه مفيش دقايق مذاكرة مسجلة الأسبوع ده.")
+        lines.append("")
+        lines.append("لو بيذاكر من غير ما يشغّل المؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    hours = b["total"] // 60
+    mins = b["total"] % 60
+    dur = ("%d ساعة و%d دقيقة" % (hours, mins)) if hours else ("%d دقيقة" % mins)
+    lines.append("ذاكر %s الأسبوع ده (بمتوسط %d دقيقة في اليوم)." % (dur, b["avg"]))
+    if b["best"] and b["best"]["min"]:
+        lines.append("أحسن يوم كان %s بـ%d دقيقة." % (b["best"]["date"][5:], b["best"]["min"]))
+    try:
+        d = week_recap(uid)
+        if d["lessons"] or d["answers"]:
+            lines.append("فتح %d درس وحل %d سؤال (دقة %d%%)."
+                         % (d["lessons"], d["answers"], d["acc"]))
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
+    lines.append("التفاصيل: <code>/timerweek</code> · تقرير الأسبوع: <code>/parentweekfile</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentstudy(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_study_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
