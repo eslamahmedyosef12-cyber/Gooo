@@ -14991,6 +14991,8 @@ def command_handlers():
         CommandHandler("mistakeslip", cmd_mistakeslip),
         CommandHandler("lessonfind", cmd_lessonfind),
         CommandHandler("examweekplan", cmd_examweekplan),
+        CommandHandler("examlogfile", cmd_examlogfile),
+        CommandHandler("confslip", cmd_confslip),
         CommandHandler("weekplanfile", cmd_weekplanfile),
         CommandHandler("studentreportfile", cmd_studentreportfile),
         CommandHandler("classexamslip", cmd_classexamslip),
@@ -23645,6 +23647,8 @@ def help_lines() -> str:
         "/mistakeslip كراسة أخطائك كلها كملف للطباعة\n"
         "/lessonfind بحث في محتوى الدروس (/lessonfind present perfect)\n"
         "/examweekplan خطة أسبوع الامتحانات يوم بيوم\n"
+        "/examlogfile كشف امتحاناتك ونتايجك كملف للطباعة\n"
+        "/confslip كشف ثقتك في الدروس كملف للطباعة\n"
         "/weekplanfile خطة أسبوعك كملف للطباعة\n"
         "/studentreportfile (للمشرف) تقرير طالب كملف\n"
         "/classexamslip (للمشرف) كشف امتحانات الفصل كملف\n"
@@ -33305,6 +33309,126 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def exam_log_file(uid):
+    """كشف امتحاناتك: المواعيد، هدفك، أحسن نتيجة، وإحساسك — للطباعة."""
+    uid = int(uid)
+    rows = exam_goal_rows(uid)
+    exams = []
+    try:
+        exams = level_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    feels = {}
+    try:
+        for r in exam_feel_rows(uid):
+            lv = int(r.get("level") or r.get("lv") or 0)
+            if lv:
+                feels[lv] = str(r.get("feel") or "")
+    except Exception:  # noqa: BLE001
+        feels = {}
+    if not rows and not exams:
+        return None, "مفيش امتحانات مسجلة — حدد موعد: /examdate 3 2027-01-10"
+    dates = {int(e["lv"]): e for e in exams}
+    lines = ["كشف امتحاناتي", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    levels = sorted({int(r["level"]) for r in rows} | set(dates))
+    for lv in levels:
+        goal = next((r for r in rows if int(r["level"]) == lv), None)
+        lines.append("مستوى %d" % lv)
+        e = dates.get(lv)
+        if e:
+            when = ("النهارده" if int(e["days"]) == 0
+                    else ("بكرة" if int(e["days"]) == 1 else "فاضل %d يوم" % int(e["days"])))
+            lines.append("   الموعد: %s (%s)" % (e["date"], when))
+        meta = exam_meta(uid, lv) or {}
+        if meta.get("time") or meta.get("place"):
+            bits = []
+            if meta.get("time"):
+                bits.append("الساعة %s" % meta["time"])
+            if meta.get("place"):
+                bits.append("المكان %s" % meta["place"])
+            lines.append("   " + " · ".join(bits))
+        if goal:
+            lines.append("   هدفك: %d%%" % int(goal["goal"]))
+            if goal.get("best") is not None:
+                lines.append("   أحسن نتيجة: %d%%" % int(round(goal["best"])))
+            if goal.get("last") is not None and goal.get("n"):
+                lines.append("   آخر نتيجة: %d%% (من %d محاولة)"
+                             % (int(round(goal["last"])), int(goal["n"])))
+        if feels.get(lv):
+            lines.append("   إحساسك: %s" % feels[lv])
+        lines.append("")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("examlog", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "exam-log.txt"
+
+
+async def cmd_examlogfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = exam_log_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📄 كشف امتحاناتك جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def conf_slip_file(uid):
+    """كشف ثقتك في الدروس كملف للطباعة — الأضعف الأول."""
+    uid = int(uid)
+    rows = conf_rows(uid)
+    if not rows:
+        return None, "مفيش تقييمات ثقة لسه — قيّم درس: /rate 3 2 4"
+    by_level = {}
+    for r in rows:
+        by_level.setdefault(int(r["lv"]), []).append(r)
+    lines = ["كشف ثقتي في الدروس", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    weak = 0
+    for lv in sorted(by_level):
+        items = sorted(by_level[lv], key=lambda x: (x["score"], x["ls"]))
+        lines.append("مستوى %d" % lv)
+        for r in items:
+            if int(r["score"]) <= 2:
+                weak += 1
+            lines.append("   %d/٥ — درس %d · %s" % (int(r["score"]), int(r["ls"]),
+                                                   str(r["t"])[:50]))
+        lines.append("")
+    lines.append("إجمالي الدروس المقيّمة: %d · منها ضعيفة (٢/٥ أو أقل): %d"
+                 % (len(rows), weak))
+    if weak:
+        lines.append("ابدأ بالأضعف: /confplan · /confmiss")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("confslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "conf-slip.txt"
+
+
+async def cmd_confslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = conf_slip_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🎚 كشف ثقتك في الدروس جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
 
 
 def exam_week_plan(uid, days=7):

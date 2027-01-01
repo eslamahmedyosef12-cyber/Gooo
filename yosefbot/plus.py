@@ -6406,6 +6406,8 @@ HELP_GROUPS = [
         ("/weekfile", "تقرير الأسبوع كملف للطباعة"),
         ("/doubtslip", "كشف أسئلتك للمدرس كملف للطباعة"),
         ("/examweekplan", "خطة أسبوع الامتحانات يوم بيوم"),
+        ("/moodslip", "كشف طاقتك كملف للطباعة"),
+        ("/sleepslip", "كشف نومك كملف للطباعة"),
         ("/mbslip", "كراسة أخطائك كملف للطباعة"),
         ("/journalslip", "تأملاتك الأسبوعية كملف للطباعة"),
         ("/targetslip", "كشف الأهداف والدرجات كملف للطباعة"),
@@ -20975,6 +20977,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/moodslip", "/كشف_طاقتي"):
+        return ("🙂 كشف طاقتك جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "moodslip")
+    if cmd in ("/sleepslip", "/كشف_نومي"):
+        return ("😴 كشف نومك جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "sleepslip")
     if cmd in ("/examweekplan", "/خطة_أسبوع_الامتحانات"):
         return (exam_week_plan_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28655,6 +28665,72 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def mood_slip_text(days=14, st=None):
+    """كشف طاقتك يوم بيوم للطباعة: الطاقة، سببها، وتركيزك بعدها."""
+    st = load() if st is None else st
+    try:
+        days = max(3, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        days = 14
+    rows = mood_rows(days, st)
+    why = st.get("mood_why") or {}
+    lines = ["كشف طاقتي", "=" * 22, "آخر %d يوم · لحد %s" % (days, today()), ""]
+    if not rows:
+        lines.append("مفيش تسجيل طاقة في الفترة دي.")
+        lines.append("سجّل: /mood 4")
+        return "\n".join(lines)
+    labels = {1: "منهار", 2: "تعبان", 3: "عادي", 4: "كويس", 5: "ممتاز"}
+    for r in rows:
+        m = int(r["mood"])
+        line = "%s — %d/٥ (%s) · تركيز %d دقيقة" % (
+            r["d"], m, labels.get(m, ""), int(r.get("min") or 0))
+        lines.append(line)
+        w = str(why.get(r["d"]) or "")
+        if w:
+            lines.append("      السبب: %s" % w[:80])
+    avg = sum(int(r["mood"]) for r in rows) / float(len(rows))
+    lines.append("")
+    lines.append("متوسط طاقتك: %.1f/٥ على %d يوم" % (avg, len(rows)))
+    low = [r for r in rows if int(r["mood"]) <= 2]
+    if low:
+        lines.append("أيام طاقتك واطية: %d — أقلها %s" % (len(low), low[-1]["d"]))
+    return "\n".join(lines)
+
+
+def sleep_slip_text(days=14, st=None):
+    """كشف نومك للطباعة: ساعات النوم يوم بيوم ومتوسطاتك."""
+    st = load() if st is None else st
+    try:
+        days = max(3, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        days = 14
+    s = sleep_stats(days, st)
+    rows = s["rows"]
+    lines = ["كشف نومي", "=" * 22, "آخر %d يوم · لحد %s" % (days, today()), ""]
+    if not s["logged"]:
+        lines.append("مفيش نوم مسجل في الفترة دي.")
+        lines.append("سجّل: /sleep 7.5")
+        return "\n".join(lines)
+    for r in rows:
+        h = r.get("h")
+        if h is None:
+            continue
+        lines.append("%s — %g ساعة · تركيز اليوم اللي بعده %d دقيقة"
+                     % (r["d"], float(h), int(r.get("next_min") or 0)))
+    lines.append("")
+    lines.append("متوسط نومك: %.1f ساعة على %d يوم مسجل" % (float(s["avg"]), int(s["logged"])))
+    lines.append("أيام نوم كفاية (٧+): %d · أيام نوم قليل (أقل من ٦): %d"
+                 % (int(s["good"]), int(s["short"])))
+    if s["good"] and s["short"]:
+        diff = float(s["good_min"]) - float(s["short_min"])
+        if abs(diff) >= 5:
+            if diff > 0:
+                lines.append("تركيزك بعد نوم كفاية أعلى بـ %d دقيقة في المتوسط." % int(diff))
+            else:
+                lines.append("تركيزك بعد نوم قليل أعلى بـ %d دقيقة — راقب السبب." % int(-diff))
+    return "\n".join(lines)
 
 
 def exam_week_plan_text(days=7, st=None):
