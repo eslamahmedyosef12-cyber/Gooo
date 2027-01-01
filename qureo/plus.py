@@ -15010,6 +15010,8 @@ def command_handlers():
         CommandHandler("reviewdays", cmd_reviewdays),
         CommandHandler("mistakerepeat", cmd_mistakerepeat),
         CommandHandler("exammorning", cmd_exammorning),
+        CommandHandler("kitready", cmd_kitready),
+        CommandHandler("parentkit", cmd_parentkit),
         CommandHandler("examnight", cmd_examnight),
         CommandHandler("goalsfile", cmd_goalsfile),
         CommandHandler("goalpace", cmd_goalpace),
@@ -23699,6 +23701,8 @@ def help_lines() -> str:
         "/reviewdays توزيع مراجعة الدروس على الأيام\n"
         "/mistakerepeat أسئلة غلطتها أكتر من مرة\n"
         "/exammorning صباح الامتحان: وقت ومكان وشنطة\n"
+        "/kitready شنطة كل امتحان جاي\n"
+        "/parentkit نص للأهل عن تجهيز الامتحان\n"
         "/examnight ليلة الامتحان: مراجعة خفيفة ونوم\n"
         "/goalsfile ملف بكل أهدافك\n"
         "/goalpace هدفك في الامتحان مقابل جاهزيتك\n"
@@ -37088,4 +37092,105 @@ async def cmd_examnight(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(exam_night_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 285: شنطة الامتحانات الجاية + نص للأهل عن التجهيز ----
+def kit_ready_rows(uid):
+    """لكل امتحان جاي: الشنطة ناقصة إيه."""
+    uid = int(uid)
+    try:
+        items = kit_items(uid)
+    except Exception:  # noqa: BLE001
+        items = []
+    left = [str(it.get("t")) for it in items if not it.get("done")]
+    out = []
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    for e in exams:
+        lv = int(e["lv"])
+        meta = exam_meta(uid, lv) or {}
+        out.append({"lv": lv, "date": e["date"], "days": int(e["days"]),
+                    "time": str(meta.get("time") or "").strip(),
+                    "place": str(meta.get("place") or "").strip(),
+                    "left": list(left)})
+    out.sort(key=lambda r: (r["days"], r["lv"]))
+    return out
+
+
+def kit_ready_text(uid):
+    """الشنطة قبل كل امتحان: إيه الناقص بالظبط."""
+    rows = kit_ready_rows(uid)
+    lines = ["🎒 <b>شنطة الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    any_left = False
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        head = "• <b>مستوى %d</b> — %s" % (r["lv"], when)
+        if r["time"] or r["place"]:
+            bits = []
+            if r["time"]:
+                bits.append("الساعة %s" % r["time"])
+            if r["place"]:
+                bits.append(r["place"])
+            head += " · " + " · ".join(bits)
+        lines.append(head)
+        if r["left"]:
+            any_left = True
+            lines.append("   ناقص: %s" % "، ".join(r["left"][:5]))
+        else:
+            lines.append("   الشنطة كاملة ✅")
+    lines.append("")
+    if any_left:
+        lines.append("علّم اللي جهزته: <code>/examkit</code>")
+    else:
+        lines.append("كل حاجة جاهزة 👌 صباح الامتحان: <code>/exammorning</code>")
+    return "\n".join(lines)
+
+
+async def cmd_kitready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(kit_ready_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def parent_kit_text(uid):
+    """نص قصير للأهل عن تجهيزات الامتحان — يتبعت على واتساب."""
+    uid = int(uid)
+    rows = kit_ready_rows(uid)
+    lines = ["👨‍👩‍👦 <b>نص للأهل عن الامتحان</b>", "", "انسخ ده وابعته:", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة عندي.")
+        lines.append("")
+        lines.append("سجّل الموعد: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    first = rows[0]
+    when = ("النهارده" if first["days"] == 0 else
+            ("بكرة" if first["days"] == 1 else "بعد %d يوم" % first["days"]))
+    bits = ["امتحان مستوى %d %s (%s)" % (first["lv"], when, first["date"])]
+    if first["time"]:
+        bits.append("الساعة %s" % first["time"])
+    if first["place"]:
+        bits.append(first["place"])
+    lines.append(" ".join(bits) + ".")
+    if first["left"]:
+        lines.append("ناقص في الشنطة: %s." % "، ".join(first["left"][:5]))
+    else:
+        lines.append("الشنطة كاملة.")
+    lines.append("محتاج نوم بدري الليلة اللي قبله، وفطار قبل الخروج.")
+    lines.append("")
+    lines.append("كل الامتحانات: <code>/examlist</code> · الشنطة: <code>/kitready</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_kit_text(update.effective_user.id),
                                     reply_markup=_home_kb())

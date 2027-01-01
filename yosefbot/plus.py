@@ -6431,6 +6431,8 @@ HELP_GROUPS = [
         ("/examcover", "نسبة استعدادك لكل امتحان"),
         ("/gradeready", "هل درجاتك حديثة قبل الامتحان"),
         ("/reviewgoal", "هدف مراجعة يومي"),
+        ("/weekpack", "حزمة الأسبوع في رسالة"),
+        ("/misspack", "حزمة أخطائك وتوزيعها"),
         ("/todayplan", "خطة النهارده في ٣ خطوات"),
         ("/intentdone", "علّم نية الأسبوع إنها اتحققت"),
         ("/weekintent", "نية الأسبوع بجملة واحدة"),
@@ -21027,6 +21029,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekpack", "/حزمة_الأسبوع"):
+        return (week_pack_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/misspack", "/حزمة_الأخطاء"):
+        return (miss_pack_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/reviewgoal", "/هدف_المراجعة"):
         if args:
             ok, msg = set_review_goal(args[0], st)
@@ -31492,4 +31500,110 @@ def today_plan_text(st=None):
         lines.append("   <code>%s</code>" % s2["cmd"])
     lines.append("")
     lines.append("كل حاجة مرة واحدة: <code>/coach</code> · الحمل: <code>/dayload</code>")
+    return "\n".join(lines)
+
+# ---- cycle 285: حزمة الأسبوع + حزمة الأخطاء ----
+def week_pack(st=None):
+    """كل اللي يخص أسبوعك في مكان واحد."""
+    st = load() if st is None else st
+    cm = commitment_board(st)
+    exams = [r for r in exam_rows(st) if 0 <= int(r["days"]) <= 7]
+    rows = [r for r in items_left_rows(st) if r["left"]]
+    left_total = sum(r["left"] for r in rows)
+    return {"intent": week_intent(st), "goal_week": cm["goal_week"],
+            "done_week": cm["done_week"], "goal_day": cm["goal_day"],
+            "done_day": cm["done_day"], "exams": exams,
+            "left": left_total, "subjects": len(rows),
+            "review_goal": review_goal(st), "reviewed": reviewed_today(st)}
+
+
+def week_pack_text(st=None):
+    """حزمة الأسبوع: نيتك، هدفك، امتحاناتك، والفاضل عليك."""
+    st = load() if st is None else st
+    d = week_pack(st)
+    lines = ["📦 <b>حزمة الأسبوع</b>", ""]
+    if d["intent"]:
+        mark = " ✅" if intent_done(st) else ""
+        lines.append("🎯 نيتك: <b>%s</b>%s" % (_esc(d["intent"]), mark))
+    else:
+        lines.append("🎯 نيتك: مش متحددة — <code>/weekintent ...</code>")
+    if d["goal_week"]:
+        lines.append("هدف الأسبوع: <b>%d/%d</b> ملف." % (d["done_week"], d["goal_week"]))
+    else:
+        lines.append("هدف الأسبوع: مش متحدد — <code>/wgoal 10</code>")
+    lines.append("النهارده: <b>%d/%d</b> ملف." % (d["done_day"], d["goal_day"]))
+    if d["exams"]:
+        names = "، ".join("%s (%d يوم)" % (_esc(r["n"]), int(r["days"])) for r in d["exams"][:3])
+        lines.append("امتحانات الأسبوع: %s." % names)
+    else:
+        lines.append("امتحانات الأسبوع: مفيش.")
+    lines.append("فاضل عليك: <b>%d</b> ملف في <b>%d</b> مادة." % (d["left"], d["subjects"]))
+    if d["review_goal"]:
+        lines.append("مراجعة النهارده: <b>%d/%d</b> بطاقة."
+                     % (d["reviewed"], d["review_goal"]))
+    lines.append("")
+    lines.append("خطة الأسبوع: <code>/plan</code> · الويكند: <code>/weekendplan</code>")
+    return "\n".join(lines)
+
+
+def miss_pack(st=None):
+    """حزمة الأخطاء: العدد، العمر، الوتيرة، والتوزيع على المواد."""
+    st = load() if st is None else st
+    try:
+        rows = mistake_bank_rows(st=st, open_only=True)
+    except Exception:  # noqa: BLE001
+        rows = []
+    t = now_local().date()
+    per = {}
+    old = 0
+    oldest = ""
+    for r in rows:
+        sid = str(r.get("sid") or "")
+        per[sid] = per.get(sid, 0) + 1
+        d = str(r.get("d") or "")[:10]
+        if d:
+            if not oldest or d < oldest:
+                oldest = d
+            try:
+                if (t - dt.date.fromisoformat(d)).days >= 14:
+                    old += 1
+            except ValueError:
+                continue
+    try:
+        mp = miss_pace(st)
+    except Exception:  # noqa: BLE001
+        mp = {"per_day": None, "days": None}
+    subs = []
+    for sid, n in per.items():
+        sec = section(sid) or {}
+        subs.append({"n": str(sec.get("n") or sec.get("t") or sid), "count": n})
+    subs.sort(key=lambda r: -r["count"])
+    return {"open": len(rows), "old": old, "oldest": oldest,
+            "per_day": mp.get("per_day"), "days": mp.get("days"), "subs": subs}
+
+
+def miss_pack_text(st=None):
+    """حزمة أخطائك: من فين تبدأ وإيه الأقدم."""
+    st = load() if st is None else st
+    d = miss_pack(st)
+    lines = ["🧷 <b>حزمة الأخطاء</b>", ""]
+    if not d["open"]:
+        lines.append("مفيش غلطات مفتوحة 👌 بنكك نضيف.")
+        lines.append("سجّل غلطة: <code>/mb</code>")
+        return "\n".join(lines)
+    lines.append("مفتوح: <b>%d</b> غلطة على <b>%d</b> مادة."
+                 % (d["open"], len(d["subs"])))
+    if d["oldest"]:
+        lines.append("أقدمهم من <b>%s</b> ومنهم <b>%d</b> قديمة (٢ أسبوع+)."
+                     % (d["oldest"][5:], d["old"]))
+    if d["per_day"]:
+        lines.append("وتيرتك المطلوبة: <b>%d</b> في اليوم." % d["per_day"])
+    elif d["days"] is not None:
+        lines.append("مفيش امتحان قريب — خدها على مهلك.")
+    lines.append("")
+    lines.append("<b>التوزيع:</b>")
+    for r in d["subs"][:5]:
+        lines.append("• %s — <b>%d</b>" % (_esc(r["n"]), r["count"]))
+    lines.append("")
+    lines.append("ابدأ: <code>/mb</code> · الوتيرة: <code>/misspace</code>")
     return "\n".join(lines)
