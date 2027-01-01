@@ -71,6 +71,7 @@ DEFAULT = {
     "week_intent": "",           # نية الأسبوع: جملة واحدة كتبها بنفسه
     "week_intent_done": "",      # الأسبوع اللي اتحققت فيه النية (YYYY-Www)
     "review_goal": 0,            # هدف مراجعة الملاحظات في اليوم (بطاقات)
+    "mb_goal": 0,                # هدف إغلاق الغلطات في اليوم
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
@@ -6431,6 +6432,8 @@ HELP_GROUPS = [
         ("/examcover", "نسبة استعدادك لكل امتحان"),
         ("/gradeready", "هل درجاتك حديثة قبل الامتحان"),
         ("/reviewgoal", "هدف مراجعة يومي"),
+        ("/plannow", "خطة الـ٢٠ دقيقة"),
+        ("/mbgoal", "هدف إغلاق الغلطات اليومي"),
         ("/weekpack", "حزمة الأسبوع في رسالة"),
         ("/misspack", "حزمة أخطائك وتوزيعها"),
         ("/todayplan", "خطة النهارده في ٣ خطوات"),
@@ -21029,6 +21032,15 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plannow", "/خطة_٢٠_دقيقة"):
+        return (plan_now_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbgoal", "/هدف_الغلطات"):
+        if args:
+            ok, msg = set_mb_goal(args[0], st)
+            return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (mb_goal_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/weekpack", "/حزمة_الأسبوع"):
         return (week_pack_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31606,4 +31618,113 @@ def miss_pack_text(st=None):
         lines.append("• %s — <b>%d</b>" % (_esc(r["n"]), r["count"]))
     lines.append("")
     lines.append("ابدأ: <code>/mb</code> · الوتيرة: <code>/misspace</code>")
+    return "\n".join(lines)
+
+# ---- cycle 286: خطة الـ٢٠ دقيقة + هدف إغلاق الغلطات ----
+def plan_now_steps(st=None):
+    """٣ خطوات صغيرة على قد ٢٠ دقيقة."""
+    st = load() if st is None else st
+    steps = []
+    order = plan_order_rows(st)
+    if order:
+        steps.append({"text": "اقرأ <b>%s — %s</b>."
+                              % (_esc(order[0]["name"]), _esc(order[0]["title"][:35])),
+                      "cmd": "/planquick"})
+    try:
+        mb = mistake_bank_rows(st=st, open_only=True)
+    except Exception:  # noqa: BLE001
+        mb = []
+    if mb:
+        steps.append({"text": "صلّح <b>%s</b> من بنك أخطائك."
+                              % _esc(str(mb[0].get("what") or "")[:35]),
+                      "cmd": "/mbfix 1"})
+    try:
+        due = flash_due(st)
+    except Exception:  # noqa: BLE001
+        due = []
+    if due:
+        steps.append({"text": "راجع <b>%d</b> بطاقة ملاحظات." % len(due),
+                      "cmd": "/flash"})
+    if len(steps) < 3:
+        left = [r for r in items_left_rows(st) if r["left"]]
+        if left:
+            steps.append({"text": "افتح ملف جديد في <b>%s</b>." % _esc(left[0]["n"]),
+                          "cmd": "/plan"})
+    if not steps:
+        steps.append({"text": "كل حاجة نضيفة 👌 خد بريك.", "cmd": "/today"})
+    return steps[:3]
+
+
+def plan_now_text(st=None):
+    st = load() if st is None else st
+    steps = plan_now_steps(st)
+    lines = ["⚡ <b>خطة الـ٢٠ دقيقة</b>", ""]
+    for i, s2 in enumerate(steps, 1):
+        lines.append("%d) %s" % (i, s2["text"]))
+        lines.append("   <code>%s</code>" % s2["cmd"])
+    lines.append("")
+    lines.append("حمل النهارده: <code>/dayload</code> · المدرب: <code>/coach</code>")
+    return "\n".join(lines)
+
+
+def mb_goal(st=None):
+    st = load() if st is None else st
+    try:
+        return max(0, min(20, int(st.get("mb_goal") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_mb_goal(n, st=None):
+    st = load() if st is None else st
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم من ٠ لـ٢٠: <code>/mbgoal 2</code>"
+    if n < 0 or n > 20:
+        return False, "الهدف لازم يكون من ٠ لـ٢٠ غلطة."
+    st["mb_goal"] = n
+    save(st)
+    if not n:
+        return True, "اتقفل هدف إغلاق الغلطات."
+    return True, "🛠 هدفك: تقفل <b>%d</b> غلطة في اليوم." % n
+
+
+def mb_fixed_today(st=None):
+    """كام غلطة قفلتها النهارده."""
+    st = load() if st is None else st
+    t = today()
+    n = 0
+    for it in (st.get("mistake_bank") or []):
+        if isinstance(it, dict) and str(it.get("fixed") or "")[:10] == t:
+            n += 1
+    return n
+
+
+def mb_goal_text(st=None):
+    st = load() if st is None else st
+    goal = mb_goal(st)
+    done = mb_fixed_today(st)
+    try:
+        open_n = len(mistake_bank_rows(st=st, open_only=True))
+    except Exception:  # noqa: BLE001
+        open_n = 0
+    lines = ["🛠 <b>هدف إغلاق الغلطات</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف متحدد.")
+        lines.append("")
+        lines.append("حدده: <code>/mbgoal 2</code> — غلطتين في اليوم.")
+        lines.append("مفتوح عندك: <b>%d</b> غلطة." % open_n)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * done / goal)))
+    lines.append("%s <b>%d/%d</b> غلطة" % (bar(pct, 10), done, goal))
+    if done >= goal:
+        lines.append("قفلت هدف النهارده ✅")
+    else:
+        lines.append("فاضل <b>%d</b> — <code>/mb</code> وبعدها <code>/mbfix 1</code>"
+                     % (goal - done))
+    if open_n:
+        lines.append("مفتوح عندك: <b>%d</b>." % open_n)
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/mbgoal 3</code> · وقفه: <code>/mbgoal 0</code>")
     return "\n".join(lines)

@@ -22,6 +22,7 @@ os.environ["RATE_MAX"] = "100000"
 import plus  # noqa: E402
 
 FAILS = []
+FUT = (plus.now_local().date() + dt.timedelta(days=7)).isoformat()
 
 
 def check(name, cond, extra=""):
@@ -95,19 +96,19 @@ def main():
     check("فيه المطلوب في اليوم", "صفحة في اليوم" in t, t[:400])
     check("فيه المقارنة", "سرعتك" in t, t[:500])
 
-    check("كتاب غلط", "مفيش كتاب رقم 9" in plus.book_plan_text(9, "2027-01-01"))
+    check("كتاب غلط", "مفيش كتاب رقم 9" in plus.book_plan_text(9, FUT))
     check("تاريخ غلط", "اكتب التاريخ" in plus.book_plan_text(1, "بكرة"))
     check("تاريخ فات", "عدّى خلاص" in plus.book_plan_text(1, (today_d - dt.timedelta(days=2)).isoformat()))
-    check("رقم مش رقم", "اكتب رقم الكتاب" in plus.book_plan_text("س", "2027-01-01"))
+    check("رقم مش رقم", "اكتب رقم الكتاب" in plus.book_plan_text("س", FUT))
 
     # كتاب خلص
     plus.book_set_page(1, 120)
-    check("خلص", "خلص خلاص" in plus.book_plan_text(1, "2027-01-01"))
+    check("خلص", "خلص خلاص" in plus.book_plan_text(1, FUT))
 
     # من الأوامر
     out = plus.handle_command("/classprep")
     check("أمر classprep", out and "تحضير حصص" in out[0], (out or [None])[0])
-    out = plus.handle_command("/bookplan 1 2027-01-01")
+    out = plus.handle_command("/bookplan 1 " + FUT)
     check("أمر bookplan", out and "خلص خلاص" in out[0], (out or [None])[0])
 
     h = plus.help_text()

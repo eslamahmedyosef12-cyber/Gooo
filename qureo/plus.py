@@ -15011,6 +15011,8 @@ def command_handlers():
         CommandHandler("mistakerepeat", cmd_mistakerepeat),
         CommandHandler("exammorning", cmd_exammorning),
         CommandHandler("kitready", cmd_kitready),
+        CommandHandler("plannow", cmd_plannow),
+        CommandHandler("timer", cmd_timer),
         CommandHandler("parentkit", cmd_parentkit),
         CommandHandler("examnight", cmd_examnight),
         CommandHandler("goalsfile", cmd_goalsfile),
@@ -23702,6 +23704,8 @@ def help_lines() -> str:
         "/mistakerepeat أسئلة غلطتها أكتر من مرة\n"
         "/exammorning صباح الامتحان: وقت ومكان وشنطة\n"
         "/kitready شنطة كل امتحان جاي\n"
+        "/plannow خطة الـ٢٠ دقيقة الجاية\n"
+        "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
         "/examnight ليلة الامتحان: مراجعة خفيفة ونوم\n"
         "/goalsfile ملف بكل أهدافك\n"
@@ -37194,3 +37198,177 @@ async def cmd_parentkit(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(parent_kit_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+# ---- cycle 286: خطة الـ٢٠ دقيقة + مؤقت مذاكرة ----
+def plan_now_steps(uid, minutes=20):
+    """٣ خطوات صغيرة تملاها في الوقت اللي عندك دلوقتي."""
+    uid = int(uid)
+    steps = []
+    try:
+        due = lesson_review_due(uid, limit=1)
+    except Exception:  # noqa: BLE001
+        due = []
+    if due:
+        r = due[0]
+        steps.append({"text": "راجع درس <b>م%d — %s</b>."
+                              % (int(r.get("lv") or 0),
+                                 esc(clip(str(r.get("title") or ""), 40))),
+                      "cmd": "/lessonreview"})
+    try:
+        weak = weak_lesson_rows(uid, limit=1)
+    except Exception:  # noqa: BLE001
+        weak = []
+    if weak:
+        w = weak[0]
+        steps.append({"text": "حل تمارين <b>م%d — %s</b> (عليها مراجعة)."
+                              % (w["lv"], esc(clip(w["title"], 40))),
+                      "cmd": "/exreview"})
+    cards = 0
+    try:
+        cards = int(srs_count(uid))
+    except Exception:  # noqa: BLE001
+        cards = 0
+    if cards:
+        steps.append({"text": "اقفل <b>%d</b> بطاقة مستحقة." % min(cards, 10),
+                      "cmd": "/cards"})
+    if len(steps) < 3:
+        try:
+            open_m = mistakes_count(uid)
+        except Exception:  # noqa: BLE001
+            open_m = 0
+        if open_m:
+            steps.append({"text": "تدريب سريع على <b>%d</b> سؤال غلط." % open_m,
+                          "cmd": "/drill"})
+    if len(steps) < 3:
+        try:
+            rem = remaining_lessons(uid)
+        except Exception:  # noqa: BLE001
+            rem = []
+        if rem:
+            lv, ls, title = rem[0]
+            steps.append({"text": "افتح درس جديد: <b>م%d — %s</b>."
+                                  % (int(lv), esc(clip(str(title), 40))),
+                          "cmd": "/lesson %d %d" % (int(lv), int(ls))})
+    if not steps:
+        steps.append({"text": "كل حاجة نضيفة 👌 خد بريك أو راجع بسرعة: <code>/cards</code>",
+                      "cmd": "/cards"})
+    return steps[:3]
+
+
+def plan_now_text(uid, minutes=20):
+    """خطة الـ٢٠ دقيقة: ٣ حاجات بس، بالأوامر."""
+    steps = plan_now_steps(uid, minutes)
+    lines = ["⚡ <b>خطة الـ%d دقيقة</b>" % int(minutes), ""]
+    for i, st in enumerate(steps, 1):
+        lines.append("%d) %s" % (i, st["text"]))
+        lines.append("   <code>%s</code>" % st["cmd"])
+    lines.append("")
+    lines.append("الطابور الكامل: <code>/reviewqueue</code> · النهارده: <code>/today</code>")
+    return "\n".join(lines)
+
+
+async def cmd_plannow(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    minutes = 20
+    if args:
+        try:
+            minutes = max(5, min(120, int(args[0])))
+        except (TypeError, ValueError):
+            minutes = 20
+    await update.message.reply_text(plan_now_text(update.effective_user.id, minutes),
+                                    reply_markup=_home_kb())
+
+
+TIMER_KEY = "timer:%d"
+
+
+def timer_state(uid):
+    raw = meta_get(TIMER_KEY % int(uid), "")
+    if not raw:
+        return None
+    try:
+        data = json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+    if not isinstance(data, dict) or not data.get("start"):
+        return None
+    return data
+
+
+def timer_start(uid):
+    uid = int(uid)
+    if timer_state(uid):
+        return False, "المؤقت شغال بالفعل — أوقفه الأول: <code>/timer stop</code>"
+    meta_set(TIMER_KEY % uid, json.dumps({"start": dt.datetime.now().isoformat(timespec="seconds")}))
+    return True, "⏱ المؤقت بدأ. لما تخلص: <code>/timer stop</code>"
+
+
+def timer_stop(uid):
+    uid = int(uid)
+    st = timer_state(uid)
+    if not st:
+        return None, "مفيش مؤقت شغال — ابدأه: <code>/timer start</code>"
+    try:
+        started = dt.datetime.fromisoformat(str(st["start"]))
+    except (TypeError, ValueError):
+        meta_set(TIMER_KEY % uid, "")
+        return None, "المؤقت كان بايظ، ابدأه من جديد."
+    mins = int(round((dt.datetime.now() - started).total_seconds() / 60.0))
+    mins = max(1, min(600, mins))
+    meta_set(TIMER_KEY % uid, "")
+    note_event(uid, "study_minutes", str(mins))
+    return mins, "✅ سجلت <b>%d</b> دقيقة مذاكرة." % mins
+
+
+def timer_today(uid):
+    try:
+        d0, d1 = day_bounds(today())
+        row = _one("SELECT COALESCE(SUM(CAST(data AS INTEGER)),0) s FROM px_events "
+                   "WHERE user_id=? AND kind='study_minutes' AND ts>=? AND ts<?",
+                   (int(uid), d0, d1))
+        return int((row or {}).get("s") or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+def timer_text(uid):
+    uid = int(uid)
+    lines = ["⏱ <b>مؤقت المذاكرة</b>", ""]
+    st = timer_state(uid)
+    total = timer_today(uid)
+    if st:
+        try:
+            started = dt.datetime.fromisoformat(str(st["start"]))
+            elapsed = max(0, int((dt.datetime.now() - started).total_seconds() // 60))
+        except (TypeError, ValueError):
+            elapsed = 0
+        lines.append("شغال من <b>%d</b> دقيقة." % elapsed)
+        lines.append("توقف: <code>/timer stop</code>")
+    else:
+        lines.append("مش شغال دلوقتي.")
+        lines.append("ابدأ: <code>/timer start</code>")
+    if total:
+        lines.append("")
+        lines.append("النهارده سجلت <b>%d</b> دقيقة." % total)
+    return "\n".join(lines)
+
+
+async def cmd_timer(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    action = str(args[0]).strip().lower() if args else ""
+    uid = update.effective_user.id
+    if action in ("start", "ابدأ", "بدء"):
+        ok, msg = timer_start(uid)
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    if action in ("stop", "ايقاف", "إيقاف", "قف"):
+        mins, msg = timer_stop(uid)
+        if mins is not None:
+            msg += "\nالنهارده: <b>%d</b> دقيقة." % timer_today(uid)
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(timer_text(uid), reply_markup=_home_kb())
