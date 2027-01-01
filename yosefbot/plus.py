@@ -6405,6 +6405,8 @@ HELP_GROUPS = [
         ("/examkitfile", "شنطة الامتحان كملف للطباعة"),
         ("/weekfile", "تقرير الأسبوع كملف للطباعة"),
         ("/doubtslip", "كشف أسئلتك للمدرس كملف للطباعة"),
+        ("/examweekplan", "خطة أسبوع الامتحانات يوم بيوم"),
+        ("/mbslip", "كراسة أخطائك كملف للطباعة"),
         ("/journalslip", "تأملاتك الأسبوعية كملف للطباعة"),
         ("/targetslip", "كشف الأهداف والدرجات كملف للطباعة"),
         ("/planslip", "خطة الأسبوع كملف للطباعة"),
@@ -20973,6 +20975,13 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/examweekplan", "/خطة_أسبوع_الامتحانات"):
+        return (exam_week_plan_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbslip", "/كراسة_أخطائي"):
+        return ("🗒 كراسة أخطائك جاهزة للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "mbslip")
     if cmd in ("/doubtslip", "/كشف_أسئلتي"):
         return ("❓ كشف أسئلتك للمدرس جاهز للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -28646,6 +28655,87 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def exam_week_plan_text(days=7, st=None):
+    """خطة أسبوع الامتحانات: كل يوم بيوم — مين عليه امتحان وإيه اللي يراجعه."""
+    st = load() if st is None else st
+    try:
+        span = max(3, min(14, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 7
+    base = now_local().date()
+    exams = [r for r in exam_rows(st) if 0 <= int(r.get("days") or 0) < span]
+    by_day = {}
+    for e in exams:
+        by_day.setdefault(str(e["date"])[:10], []).append(e)
+    plan = plan_items(20, st)
+    left_by_subj = {}
+    for sid, _idx, _title in plan:
+        left_by_subj[sid] = left_by_subj.get(sid, 0) + 1
+    lines = ["🗓 <b>خطة أسبوع الامتحانات</b>", ""]
+    if not exams and not plan:
+        lines.append("مفيش امتحانات ولا ملفات في الخطة.")
+        lines.append("")
+        lines.append("سجّل امتحان: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    names = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
+    for i in range(span):
+        day = base + dt.timedelta(days=i)
+        iso = day.isoformat()
+        when = "النهارده" if i == 0 else ("بكرة" if i == 1 else names[day.weekday()])
+        head = "<b>%s %s</b>" % (iso[5:], when)
+        todays = by_day.get(iso) or []
+        if todays:
+            first = todays[0]
+            lines.append("%s — ⚠️ امتحان %s" % (head, _esc(str(first.get("n") or ""))))
+            lines.append("   ورقة: <code>/examrevsheet %s</code> · الشنطة: <code>/examkit</code>"
+                         % str(first.get("k") or ""))
+        else:
+            focus = None
+            for e in exams:
+                if int(e.get("days") or 0) > i:
+                    focus = e
+                    break
+            if focus:
+                sid = str(focus.get("k") or "")
+                lines.append("%s — مراجعة %s" % (head, _esc(str(focus.get("n") or ""))))
+                left = left_by_subj.get(sid, 0)
+                if left:
+                    lines.append("   فاضل %d ملف في الخطة · <code>/plan</code>" % left)
+                lines.append("   خطة المادة: <code>/examplan %s</code>" % sid)
+            elif plan:
+                lines.append("%s — كمّل خطتك (<code>/plan</code>)" % head)
+            else:
+                lines.append("%s — يوم راحة" % head)
+    lines.append("")
+    lines.append("جلسة سريعة: <code>/mix 30</code> · تشيك ليست: <code>/weekcheck</code>")
+    return "\n".join(lines)
+
+
+def mb_slip_text(st=None):
+    """كراسة أخطائك كملف للطباعة: كل غلطة وسببها وملاحظاتك."""
+    st = load() if st is None else st
+    rows = mistake_bank_rows(st, open_only=False)
+    lines = ["كراسة أخطائي", "=" * 22, "اتولد: %s" % today(), ""]
+    if not rows:
+        lines.append("مفيش غلطات مسجلة.")
+        lines.append("سجّل: /miss fiqh نسيت شرط الوضوء")
+        return "\n".join(lines)
+    open_rows = [r for r in rows if not r.get("fixed")]
+    lines.append("مفتوحة: %d · اتصلحت: %d" % (len(open_rows), len(rows) - len(open_rows)))
+    lines.append("")
+    for r in rows:
+        mark = "[x]" if r.get("fixed") else "[ ]"
+        lines.append("%s %s — %s" % (mark, str(r.get("name") or r.get("sid") or ""),
+                                     str(r.get("what") or "")[:80]))
+        if r.get("note"):
+            lines.append("      ملاحظة: %s" % str(r["note"])[:80])
+        if r.get("d"):
+            lines.append("      (%s)" % str(r["d"])[:10])
+    lines.append("")
+    lines.append("علّم اللي اتصحح: /mbfix <رقم> · كلهم: /mbfixall")
+    return "\n".join(lines)
 
 
 def doubts_slip_text(st=None):

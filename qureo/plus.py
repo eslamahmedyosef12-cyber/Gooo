@@ -14990,6 +14990,8 @@ def command_handlers():
         CommandHandler("levelslip", cmd_levelslip),
         CommandHandler("mistakeslip", cmd_mistakeslip),
         CommandHandler("lessonfind", cmd_lessonfind),
+        CommandHandler("examweekplan", cmd_examweekplan),
+        CommandHandler("weekplanfile", cmd_weekplanfile),
         CommandHandler("studentreportfile", cmd_studentreportfile),
         CommandHandler("classexamslip", cmd_classexamslip),
         CommandHandler("classattendfile", cmd_classattendfile),
@@ -23642,6 +23644,8 @@ def help_lines() -> str:
         "/levelslip كشف تقدمك في المستويات كملف\n"
         "/mistakeslip كراسة أخطائك كلها كملف للطباعة\n"
         "/lessonfind بحث في محتوى الدروس (/lessonfind present perfect)\n"
+        "/examweekplan خطة أسبوع الامتحانات يوم بيوم\n"
+        "/weekplanfile خطة أسبوعك كملف للطباعة\n"
         "/studentreportfile (للمشرف) تقرير طالب كملف\n"
         "/classexamslip (للمشرف) كشف امتحانات الفصل كملف\n"
         "/classattendfile (للمشرف) كشف حضور الفصل كملف\n"
@@ -33301,6 +33305,139 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def exam_week_plan(uid, days=7):
+    """لكل يوم من الأيام الجاية: فيه امتحان؟ وإيه اللي تراجعه."""
+    uid = int(uid)
+    try:
+        span = max(3, min(14, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 7
+    t = today()
+    exams = []
+    try:
+        exams = level_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    by_day = {}
+    for e in exams:
+        if int(e["days"]) < 0 or int(e["days"]) >= span:
+            continue
+        by_day.setdefault(e["date"], []).append(int(e["lv"]))
+    rem = {}
+    try:
+        for item in remaining_lessons(uid):
+            lv = int(item[0]) if isinstance(item, (tuple, list)) else 0
+            rem[lv] = rem.get(lv, 0) + 1
+    except Exception:  # noqa: BLE001
+        rem = {}
+    out = []
+    for i in range(span):
+        day = t + dt.timedelta(days=i)
+        iso = day.isoformat()
+        lvs = by_day.get(iso) or []
+        focus = None
+        if lvs:
+            focus = lvs[0]
+        else:
+            for e in exams:
+                if int(e["days"]) > i:
+                    focus = int(e["lv"])
+                    break
+        out.append({"d": iso, "days": i, "exams": lvs, "focus": focus,
+                    "left": rem.get(focus, 0) if focus else 0})
+    return out
+
+
+def exam_week_plan_text(uid, days=7):
+    rows = exam_week_plan(uid, days)
+    lines = ["🗓 <b>خطة أسبوع الامتحانات</b>", ""]
+    if not any(r["exams"] for r in rows) and not any(r["focus"] for r in rows):
+        lines.append("مفيش امتحانات مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("حدد موعد: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    names = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
+    for r in rows:
+        day = dt.date.fromisoformat(r["d"])
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1
+                                                 else names[day.weekday()])
+        head = "<b>%s %s</b>" % (r["d"][5:], when)
+        if r["exams"]:
+            lines.append("%s — ⚠️ امتحان %s" % (
+                head, " · ".join("م%d" % lv for lv in r["exams"])))
+            lines.append("   ورقة الامتحان: <code>/examday %d</code> · تسخين: <code>/examwarm %d</code>"
+                         % (r["exams"][0], r["exams"][0]))
+        elif r["focus"]:
+            lines.append("%s — مراجعة م%d" % (head, r["focus"]))
+            if r["left"]:
+                lines.append("   فاضل %d درس · <code>/lessonmap %d</code>"
+                             % (r["left"], r["focus"]))
+            lines.append("   <code>/levelplan %d</code> · <code>/mistakesheet %d</code>"
+                         % (r["focus"], r["focus"]))
+        else:
+            lines.append("%s — يوم راحة أو مراجعة حرة" % head)
+    lines.append("")
+    lines.append("جلسة سريعة في أي وقت: <code>/mix 30</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examweekplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        exam_week_plan_text(update.effective_user.id, args[0] if args else 7),
+        reply_markup=_home_kb())
+
+
+def week_plan_file(uid):
+    """خطة الأسبوع كملف للطباعة: الدروس اللي في كل يوم."""
+    uid = int(uid)
+    rows = week_plan_rows(uid, 7)
+    if not rows:
+        return None, "مفيش خطة أسبوع لسه — افتح: /weekplan"
+    lines = ["خطة الأسبوع", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    total = 0
+    for day, chunk in rows:
+        label = WEEKDAYS_AR[day.weekday()]
+        lines.append("%s %s" % (day.strftime("%d/%m"), label))
+        if not chunk:
+            lines.append("   يوم مراجعة وراحة")
+        for c in chunk:
+            if isinstance(c, (tuple, list)) and len(c) >= 3:
+                lv, _ls, title = c[0], c[1], c[2]
+            elif isinstance(c, dict):
+                lv, title = c.get("level") or c.get("lv") or "", c.get("title") or c.get("t") or ""
+            else:
+                lv, title = "", c
+            lines.append("   [ ] م%s · %s" % (str(lv), str(title)[:50]))
+            total += 1
+        lines.append("")
+    lines.append("إجمالي الدروس في الخطة: %d" % total)
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("weekplan", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "week-plan.txt"
+
+
+async def cmd_weekplanfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = week_plan_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗓 خطة أسبوعك جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الخطة اتجهّزت بس الإرسال فشل.", reply_markup=_home_kb())
 
 
 def lesson_search(word, limit=8):
