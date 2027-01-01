@@ -6419,6 +6419,8 @@ HELP_GROUPS = [
         ("/studyload", "عبء المذاكرة قبل كل امتحان"),
         ("/nextaction", "أهم خطوة واحدة دلوقتي"),
         ("/itemsleft", "الملفات الفاضلة في كل مادة"),
+        ("/commitment", "التزامك بهدف اليوم والأسبوع"),
+        ("/dayload", "حمل النهارده بالدقايق"),
         ("/plancover", "هل خطتك بتغطي كل الفاضل"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
@@ -21004,6 +21006,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/commitment", "/التزامي"):
+        return (commitment_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/dayload", "/حمل_النهارده"):
+        return (day_load_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/itemsleft", "/الفاضل_عليا"):
         return (items_left_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30405,4 +30413,122 @@ def plan_cover_text(st=None):
             lines.append("   %s" % _esc("، ".join(items[:3])))
     lines.append("")
     lines.append("ظبّط الخطة: <code>/plan</code> · الفاضل: <code>/itemsleft</code>")
+    return "\n".join(lines)
+
+# ---- cycle 274: الالتزام + حمل النهارده ----
+def commitment_board(st=None):
+    """هل انت ماشي على اللي خططته: هدف اليوم + هدف الأسبوع + خطة النهارده."""
+    st = st or load()
+    t = today()
+    goal_day = 0
+    try:
+        goal_day = int(daily_goal_files(st) or 0)
+    except Exception:  # noqa: BLE001
+        goal_day = 0
+    done_day = 0
+    for _k, rec in (st.get("items") or {}).items():
+        if isinstance(rec, dict) and str(rec.get("done") or "")[:10] == t:
+            done_day += 1
+    goal_week = int(st.get("files_week_goal") or 0)
+    done_week = 0
+    start = now_local().date() - dt.timedelta(days=(now_local().date().weekday() + 2) % 7)
+    for _k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        d = str(rec.get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            if dt.date.fromisoformat(d) >= start:
+                done_week += 1
+        except ValueError:
+            continue
+    planned_today = 0
+    for _k, day in (st.get("plan_assigned") or {}).items():
+        if str(day or "")[:10] == t:
+            planned_today += 1
+    return {"goal_day": goal_day, "done_day": done_day,
+            "goal_week": goal_week, "done_week": done_week,
+            "planned_today": planned_today}
+
+
+def commitment_text(st=None):
+    """الالتزام: بتنجز قد اللي خططته ولا لأ."""
+    st = st or load()
+    d = commitment_board(st)
+    lines = ["🤝 <b>التزامك</b>", ""]
+    if d["goal_day"]:
+        pct = min(100, int(round(100.0 * d["done_day"] / d["goal_day"])))
+        lines.append("هدف اليوم: %s <b>%d/%d</b> ملف" % (bar(pct, 10), d["done_day"], d["goal_day"]))
+    else:
+        lines.append("هدف اليوم: مش متحدد — <code>/dgoal 2</code>")
+        lines.append("خلصت النهارده <b>%d</b> ملف." % d["done_day"])
+    if d["goal_week"]:
+        pct_w = min(100, int(round(100.0 * d["done_week"] / d["goal_week"])))
+        lines.append("هدف الأسبوع: %s <b>%d/%d</b> ملف"
+                     % (bar(pct_w, 10), d["done_week"], d["goal_week"]))
+    else:
+        lines.append("هدف الأسبوع: مش متحدد — <code>/wgoal 10</code>")
+    if d["planned_today"]:
+        lines.append("خطة النهارده: <b>%d</b> ملف مظبوط لك." % d["planned_today"])
+    lines.append("")
+    if d["goal_day"] and d["done_day"] >= d["goal_day"]:
+        lines.append("خلصت هدف اليوم ✅")
+    elif d["goal_day"]:
+        lines.append("فاضل <b>%d</b> ملف على هدف اليوم." % (d["goal_day"] - d["done_day"]))
+    elif d["planned_today"]:
+        lines.append("ابدأ بأول ملف في الخطة: <code>/plan</code>")
+    else:
+        lines.append("مفيش خطة النهارده — <code>/plan</code> يظبطها.")
+    return "\n".join(lines)
+
+
+def day_load(st=None):
+    """حمل النهارده: خطة اليوم + اللي خلص + الوقت المتوقع."""
+    st = st or load()
+    t = today()
+    items = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        if str(day or "")[:10] != t:
+            continue
+        sid, _, title = str(k).partition("::")
+        sec = section(sid) or {}
+        items.append({"sid": sid, "title": title,
+                      "name": str(sec.get("t") or sec.get("n") or sid),
+                      "done": is_done(sid, title, st)})
+    left = [it for it in items if not it["done"]]
+    done = len(items) - len(left)
+    avg_min = 0
+    try:
+        logs = [s for s in (st.get("sessions_log") or []) if isinstance(s, dict)]
+        mins = [float(s.get("min") or 0) for s in logs[-20:] if float(s.get("min") or 0) > 0]
+        if mins:
+            avg_min = int(round(sum(mins) / len(mins)))
+    except Exception:  # noqa: BLE001
+        avg_min = 0
+    return {"items": items, "left": left, "done": done,
+            "avg_min": avg_min, "eta": (len(left) * avg_min if avg_min else None)}
+
+
+def day_load_text(st=None):
+    """حمل النهارده بالأرقام: كام ملف، وكم دقيقة متوقعة."""
+    st = st or load()
+    d = day_load(st)
+    lines = ["📥 <b>حمل النهارده</b>", ""]
+    if not d["items"]:
+        lines.append("مفيش ملفات مظبوطة النهارده.")
+        lines.append("ظبّط خطتك: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("الخطة: <b>%d</b> ملف · خلصت <b>%d</b> · فاضل <b>%d</b>"
+                 % (len(d["items"]), d["done"], len(d["left"])))
+    if d["eta"]:
+        lines.append("الوقت المتوقع: ≈ <b>%d</b> دقيقة (على متوسط جلساتك)." % d["eta"])
+    lines.append("")
+    for it in d["items"][:6]:
+        mark = "✅" if it["done"] else "•"
+        lines.append("%s <b>%s</b> — %s" % (mark, _esc(it["name"]), _esc(it["title"][:40])))
+    if len(d["items"]) > 6:
+        lines.append("و%d كمان." % (len(d["items"]) - 6))
+    lines.append("")
+    lines.append("ابدأ جلسة: <code>/focus</code> · الخطة كاملة: <code>/plan</code>")
     return "\n".join(lines)

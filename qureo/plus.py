@@ -14999,6 +14999,8 @@ def command_handlers():
         CommandHandler("reviewqueue", cmd_reviewqueue),
         CommandHandler("examprep", cmd_examprep),
         CommandHandler("weeklygoal", cmd_weeklygoal),
+        CommandHandler("mistakepace", cmd_mistakepace),
+        CommandHandler("weekrecap", cmd_weekrecap),
         CommandHandler("weeklyspeed", cmd_weeklyspeed),
         CommandHandler("studybudget", cmd_studybudget),
         CommandHandler("challengeinvite", cmd_challengeinvite),
@@ -23669,6 +23671,8 @@ def help_lines() -> str:
         "/reviewqueue طابور المراجعة المستحقة مستوى مستوى\n"
         "/examprep كارت تجهيز كل امتحان جاي\n"
         "/weeklygoal هدف أسبوعي في الدروس وتقدمك فيه\n"
+        "/mistakepace وتيرة إغلاق أخطائك قبل الامتحان\n"
+        "/weekrecap ملخص أسبوعك في أرقام\n"
         "/weeklyspeed وتيرتك وهل تكفي قبل الامتحان\n"
         "/studybudget كام حاجة تراجع في اليوم على قد الأيام الباقية\n"
         "/challengeinvite نص دعوة جاهز تبعته لأصحابك في تحدي الفصل\n"
@@ -35801,4 +35805,130 @@ async def cmd_weeklyspeed(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(speed_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 274: وتيرة الأخطاء + ملخص أسبوعي ----
+def mistake_pace(uid):
+    """وتيرة إغلاق أخطائك: كام خطأ في اليوم على قد الأيام الباقية للامتحان."""
+    uid = int(uid)
+    total = mistakes_count(uid)
+    fixed = mistakes_total(uid) - total
+    oldest = ""
+    try:
+        row = _one("SELECT MIN(seen_at) d FROM mistakes WHERE user_id=? AND mastered=0", (uid,))
+        oldest = str((row or {}).get("d") or "")[:10]
+    except Exception:  # noqa: BLE001
+        oldest = ""
+    left = days_left(uid)
+    per_day = None
+    if left is not None and left > 0 and total:
+        per_day = int(-(-total // left))
+    return {"total": total, "fixed": fixed, "days_left": left,
+            "per_day": per_day, "oldest": oldest}
+
+
+def mistake_pace_text(uid):
+    """الأخطاء المفتوحة ÷ الأيام الباقية — وتيرة واقعية لإغلاقها."""
+    b = mistake_pace(uid)
+    lines = ["🧮 <b>وتيرة الأخطاء</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش أخطاء مفتوحة — نضيف ✅")
+        if b["fixed"]:
+            lines.append("<i>قفلت %d سؤال قبل كده 👏</i>" % b["fixed"])
+        return "\n".join(lines)
+    lines.append("مفتوح عندك <b>%d</b> سؤال." % b["total"])
+    if b["oldest"]:
+        lines.append("أقدمهم من <b>%s</b>." % b["oldest"][5:])
+    if b["fixed"]:
+        lines.append("قفلت <b>%d</b> قبل كده 👏" % b["fixed"])
+    lines.append("")
+    if b["per_day"] is None:
+        if b["days_left"] is not None and b["days_left"] <= 0:
+            lines.append("امتحانك النهارده — اقفل اللي تقدر عليه بس.")
+        else:
+            lines.append("مفيش امتحان متسجل، فخدها هادية: <b>%d</b> في اليوم تخلصهم في أسبوع."
+                         % int(-(-b["total"] // 7)))
+    else:
+        lines.append("فاضل <b>%d</b> يوم → <b>%d</b> سؤال في اليوم."
+                     % (b["days_left"], b["per_day"]))
+    lines.append("")
+    lines.append("ابدأ بأكترها تكرارًا: <code>/mistakes</code> · تمرين سريع: <code>/drill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakepace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_pace_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def week_recap(uid, days=7):
+    """ملخص آخر أسبوع: دروس، إجابات، دقة، وهدف الأسبوع."""
+    uid = int(uid)
+    since = (today() - dt.timedelta(days=int(days) - 1)).isoformat()
+    out = {"days": int(days), "lessons": 0, "answers": 0, "correct": 0,
+           "acc": 0, "open_mistakes": 0, "active_days": 0,
+           "goal": 0, "goal_done": 0}
+    try:
+        out["lessons"] = int(_scalar(
+            "SELECT COUNT(*) FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)>=?",
+            (uid, since)) or 0)
+    except Exception:  # noqa: BLE001
+        out["lessons"] = 0
+    try:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=? AND substr(answered_at,1,10)>=?", (uid, since)) or {}
+        out["answers"] = int(row.get("n") or 0)
+        out["correct"] = int(row.get("c") or 0)
+        out["acc"] = int(round(100.0 * out["correct"] / out["answers"])) if out["answers"] else 0
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        out["active_days"] = int(_scalar(
+            "SELECT COUNT(DISTINCT substr(answered_at,1,10)) FROM quiz_answers "
+            "WHERE user_id=? AND substr(answered_at,1,10)>=?", (uid, since)) or 0)
+    except Exception:  # noqa: BLE001
+        out["active_days"] = 0
+    try:
+        out["open_mistakes"] = mistakes_count(uid)
+    except Exception:  # noqa: BLE001
+        out["open_mistakes"] = 0
+    try:
+        g = weekly_goal_board(uid)
+        out["goal"] = int(g.get("goal") or 0)
+        out["goal_done"] = int(g.get("done") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def week_recap_text(uid):
+    """أسبوعك في ٦ سطور — الأرقام مش الإحساس."""
+    d = week_recap(uid)
+    lines = ["🧾 <b>ملخص أسبوعك</b>", ""]
+    lines.append("دروس فتحتها: <b>%d</b>" % d["lessons"])
+    if d["answers"]:
+        lines.append("أسئلة حلّيتها: <b>%d</b> · دقة <b>%d%%</b>"
+                     % (d["answers"], d["acc"]))
+    else:
+        lines.append("أسئلة حلّيتها: <b>0</b> — جرب <code>/daily</code>")
+    lines.append("أيام نشاط: <b>%d</b> من %d" % (d["active_days"], d["days"]))
+    lines.append("أخطاء مفتوحة: <b>%d</b>" % d["open_mistakes"])
+    if d["goal"]:
+        lines.append("هدف الأسبوع: <b>%d/%d</b> درس" % (d["goal_done"], d["goal"]))
+    lines.append("")
+    if d["active_days"] >= 5 and d["acc"] >= 70:
+        lines.append("أسبوع قوي 👏 كمّل على نفس النمط.")
+    elif d["active_days"] >= 3:
+        lines.append("ماشي كويس — زوّد يوم كمان وتبقى تمام.")
+    else:
+        lines.append("الأسبوع كان خفيف — النهارده يوم جديد: <code>/today</code>")
+    return "\n".join(lines)
+
+
+async def cmd_weekrecap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(week_recap_text(update.effective_user.id),
                                     reply_markup=_home_kb())
