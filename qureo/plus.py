@@ -15001,6 +15001,8 @@ def command_handlers():
         CommandHandler("weeklygoal", cmd_weeklygoal),
         CommandHandler("mistakepace", cmd_mistakepace),
         CommandHandler("srsdue", cmd_srsdue),
+        CommandHandler("weaklessons", cmd_weaklessons),
+        CommandHandler("challengenext", cmd_challengenext),
         CommandHandler("parentweekfile", cmd_parentweekfile),
         CommandHandler("weekrecap", cmd_weekrecap),
         CommandHandler("weeklyspeed", cmd_weeklyspeed),
@@ -23675,6 +23677,8 @@ def help_lines() -> str:
         "/weeklygoal هدف أسبوعي في الدروس وتقدمك فيه\n"
         "/mistakepace وتيرة إغلاق أخطائك قبل الامتحان\n"
         "/srsdue بطاقاتك المستحقة النهارده\n"
+        "/weaklessons أضعف دروسك اللي بترجع لها\n"
+        "/challengenext اللي فوقك في تحدي الفصل\n"
         "/parentweekfile تقرير الأسبوع للأهل كملف\n"
         "/weekrecap ملخص أسبوعك في أرقام\n"
         "/weeklyspeed وتيرتك وهل تكفي قبل الامتحان\n"
@@ -36047,3 +36051,101 @@ async def cmd_parentweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE)
     except TelegramError:
         pass
     await update.message.reply_text(info, reply_markup=_home_kb())
+
+# ---- cycle 276: أضعف الدروس + بعد كده في تحدي الفصل ----
+def weak_lesson_rows(uid, limit=5):
+    """الدروس اللي علّمت عليها «محتاج مراجعة» أكتر من غيرها."""
+    uid = int(uid)
+    rows = []
+    try:
+        rows = _all("SELECT level, lesson, COUNT(*) c FROM exercise_marks "
+                    "WHERE user_id=? AND mark='review' GROUP BY level, lesson "
+                    "ORDER BY c DESC, level, lesson LIMIT ?", (uid, int(limit)))
+    except Exception:  # noqa: BLE001
+        rows = []
+    out = []
+    for r in rows:
+        lv, ls = int(r.get("level") or 0), int(r.get("lesson") or 0)
+        try:
+            title = lesson_title(lv, ls) or ("درس %d" % ls)
+        except Exception:  # noqa: BLE001
+            title = "درس %d" % ls
+        out.append({"lv": lv, "lesson": ls, "n": int(r.get("c") or 0), "title": title})
+    return out
+
+
+def weak_lessons_text(uid):
+    """أضعف دروسك — اللي بترجع تعلم عليها «محتاج مراجعة» كل مرة."""
+    rows = weak_lesson_rows(uid)
+    lines = ["🔎 <b>أضعف دروسك</b>", ""]
+    if not rows:
+        lines.append("مفيش دروس علّمت عليها «محتاج مراجعة» 👌")
+        lines.append("لو حسيت بدرس صعب: <code>/exreview</code>")
+        return "\n".join(lines)
+    lines.append("أكتر دروس بترجع لها:")
+    lines.append("")
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) <b>م%d — %s</b>" % (i, r["lv"], esc(clip(r["title"], 45))))
+        lines.append("   <i>%d تمرين محتاج مراجعة</i>" % r["n"])
+    lines.append("")
+    top = rows[0]
+    lines.append("ابدأ بمستوى <b>%d</b> درس <b>%d</b>: <code>/lesson %d %d</code>"
+                 % (top["lv"], top["lesson"], top["lv"], top["lesson"]))
+    return "\n".join(lines)
+
+
+async def cmd_weaklessons(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(weak_lessons_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def challenge_next(uid):
+    """ترتيبك في تحدي الفصل والفارق بينك وبين اللي فوقك."""
+    d = challenge_board()
+    rows = d.get("all") or []
+    me = None
+    for i, r in enumerate(rows):
+        if int(r["uid"]) == int(uid):
+            me = (i, r)
+            break
+    above = rows[me[0] - 1] if me and me[0] > 0 else None
+    return {"rank": (me[0] + 1) if me else None, "mine": (me[1] if me else None),
+            "above": above, "players": int(d.get("players") or 0),
+            "total": int(d.get("total") or 0), "goal": int(d.get("goal") or 0),
+            "days": int(d.get("days") or 0)}
+
+
+def challenge_next_text(uid):
+    """بعد كده في الترتيب: كام إجابة تفصلك عن اللي فوقك."""
+    c = challenge_next(uid)
+    lines = ["🥇 <b>بعد كده في الترتيب</b>", ""]
+    if not c["mine"]:
+        lines.append("لسه ما شاركتش في تحدي الفصل.")
+        lines.append("")
+        lines.append("أول إجابة صح بتحطك على اللوحة: <code>/daily</code>")
+        return "\n".join(lines)
+    lines.append("انت رقم <b>%d</b> من <b>%d</b> بـ<b>%d</b> إجابة."
+                 % (c["rank"], c["players"], int(c["mine"]["n"])))
+    if not c["above"]:
+        lines.append("ومفيش حد فوقك 👑 حافظ على مكانك.")
+        return "\n".join(lines)
+    gap = int(c["above"]["n"]) - int(c["mine"]["n"])
+    lines.append("اللي فوقك <b>%s</b> بـ<b>%d</b> إجابة."
+                 % (esc(str(c["above"]["name"])), int(c["above"]["n"])))
+    lines.append("")
+    if gap <= 3:
+        lines.append("فاضلك <b>%d</b> إجابة صح وتعديه 🔥" % max(1, gap + 1))
+    else:
+        lines.append("فاضلك <b>%d</b> إجابة صح — يعني %d في اليوم."
+                     % (gap + 1, int(-(-(gap + 1) // max(1, c["days"])))))
+    lines.append("كل إجابة من <code>/daily</code> بتتحسب.")
+    return "\n".join(lines)
+
+
+async def cmd_challengenext(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(challenge_next_text(update.effective_user.id),
+                                    reply_markup=_home_kb())

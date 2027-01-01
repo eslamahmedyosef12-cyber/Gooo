@@ -6421,6 +6421,8 @@ HELP_GROUPS = [
         ("/itemsleft", "الملفات الفاضلة في كل مادة"),
         ("/commitment", "التزامك بهدف اليوم والأسبوع"),
         ("/misspace", "وتيرة إغلاق غلطاتك"),
+        ("/examgrades", "درجاتك قبل كل امتحان جاي"),
+        ("/mbcover", "غلطاتك على مواد الامتحانات الجاية"),
         ("/plancatch", "لمّ الفايت من الخطة على النهارده"),
         ("/dayload", "حمل النهارده بالدقايق"),
         ("/plancover", "هل خطتك بتغطي كل الفاضل"),
@@ -21008,6 +21010,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examgrades", "/درجاتي_قبل_الامتحان"):
+        return (grade_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbcover", "/غلطاتي_على_الامتحانات"):
+        return (mb_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/misspace", "/وتيرة_غلطاتي"):
         return (miss_pace_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30615,4 +30623,109 @@ def plan_catch_text(st=None):
     lines.append("أقدمهم: %s (%s)" % (_esc(rows[0]["title"][:40]), rows[0]["day"][5:]))
     lines.append("")
     lines.append("تنقلهم كلهم لخطة النهارده: <code>/plancatch</code>")
+    return "\n".join(lines)
+
+# ---- cycle 276: تغطية الدرجات + غلطات مواد الامتحانات ----
+def grade_cover_rows(st=None):
+    """لكل مادة امتحانها جاي: عندك درجات مسجلة ولا لأ، وآخر درجة، والفرق عن الهدف."""
+    st = st or load()
+    out = []
+    for e in exam_rows(st):
+        if int(e["days"]) < 0:
+            continue
+        sid = e["k"]
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        last = None
+        if rows:
+            last = int(round(100.0 * float(rows[-1]["s"]) / float(rows[-1]["m"])))
+        target = float((st.get("targets") or {}).get(sid) or 0)
+        out.append({"k": sid, "n": e["n"], "days": int(e["days"]), "date": e["date"],
+                    "n_grades": len(rows), "last": last,
+                    "target": (int(target) if target else 0)})
+    out.sort(key=lambda r: (r["days"], r["k"]))
+    return out
+
+
+def grade_cover_text(st=None):
+    """قبل كل امتحان: هل عندك أرقام تقيس بيها نفسك؟"""
+    st = st or load()
+    rows = grade_cover_rows(st)
+    lines = ["🧾 <b>درجاتك قبل الامتحانات</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    bare = 0
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        if not r["n_grades"]:
+            bare += 1
+            lines.append("• <b>%s</b> — %s · مفيش درجات مسجلة ⚠️" % (_esc(r["n"]), when))
+            continue
+        tail = "آخر درجة <b>%d%%</b> من %d" % (r["last"], r["n_grades"])
+        if r["target"]:
+            if r["last"] >= r["target"]:
+                tail += " · فوق هدفك %d ✅" % r["target"]
+            else:
+                tail += " · ناقصك %d عن هدفك" % (r["target"] - r["last"])
+        lines.append("• <b>%s</b> — %s · %s" % (_esc(r["n"]), when, tail))
+    lines.append("")
+    if bare:
+        lines.append("سجّل درجة بأمر <code>/grade</code> عشان تعرف انت فين.")
+    else:
+        lines.append("كل مادة ليها امتحان عندها أرقام 👌")
+    lines.append("الدرجات: <code>/grades</code> · الأهداف: <code>/gaptarget</code>")
+    return "\n".join(lines)
+
+
+def mb_cover(st=None):
+    """غلطاتك على مواد الامتحانات الجاية: كام غلطة وكام منها قديم."""
+    st = load() if st is None else st
+    exams = {r["k"]: r for r in exam_rows(st) if int(r["days"]) >= 0}
+    try:
+        rows = mistake_bank_rows(st=st, open_only=True)
+    except Exception:  # noqa: BLE001
+        rows = []
+    t = now_local().date()
+    out = []
+    for sid, e in exams.items():
+        mine = [r for r in rows if r["sid"] == sid]
+        old = 0
+        for r in mine:
+            d = str(r.get("d") or "")[:10]
+            try:
+                if d and (t - dt.date.fromisoformat(d)).days >= 14:
+                    old += 1
+            except ValueError:
+                continue
+        out.append({"k": sid, "n": e["n"], "days": int(e["days"]),
+                    "open": len(mine), "old": old})
+    out.sort(key=lambda r: (r["days"], -r["open"]))
+    return out
+
+
+def mb_cover_text(st=None):
+    """غلطاتك مصنّفة على امتحاناتك الجاية."""
+    st = load() if st is None else st
+    rows = mb_cover(st)
+    lines = ["🧷 <b>غلطاتك على امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    total = 0
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        total += r["open"]
+        if not r["open"]:
+            lines.append("✅ <b>%s</b> — %s · مفيش غلطات مفتوحة" % (_esc(r["n"]), when))
+            continue
+        extra = (" · منها <b>%d</b> قديمة (٢ أسبوع+)" % r["old"]) if r["old"] else ""
+        lines.append("• <b>%s</b> — %s · <b>%d</b> غلطة%s" % (_esc(r["n"]), when, r["open"], extra))
+    lines.append("")
+    lines.append("إجمالي الغلطات على مواد الامتحانات: <b>%d</b>." % total)
+    lines.append("ابدأ بالأقدم: <code>/mb</code> · الوتيرة: <code>/misspace</code>")
     return "\n".join(lines)
