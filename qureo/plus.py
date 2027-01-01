@@ -15008,6 +15008,8 @@ def command_handlers():
         CommandHandler("srsweekly", cmd_srsweekly),
         CommandHandler("classweekrecap", cmd_classweekrecap),
         CommandHandler("reviewdays", cmd_reviewdays),
+        CommandHandler("mistakerepeat", cmd_mistakerepeat),
+        CommandHandler("goalsfile", cmd_goalsfile),
         CommandHandler("goalpace", cmd_goalpace),
         CommandHandler("examlist", cmd_examlist),
         CommandHandler("exampost", cmd_exampost),
@@ -23693,6 +23695,8 @@ def help_lines() -> str:
         "/srsweekly توزيع بطاقاتك على الأسبوع\n"
         "/examlist خط امتحاناتك: اللي عدّى واللي جاي\n"
         "/reviewdays توزيع مراجعة الدروس على الأيام\n"
+        "/mistakerepeat أسئلة غلطتها أكتر من مرة\n"
+        "/goalsfile ملف بكل أهدافك\n"
         "/goalpace هدفك في الامتحان مقابل جاهزيتك\n"
         "/exampost خطوات بعد الامتحان\n"
         "/parentslip نص قصير للأهل على واتساب\n"
@@ -36826,3 +36830,126 @@ async def cmd_goalpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(goal_pace_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+# ---- cycle 283: أسئلة غلطتها أكتر من مرة + ملف الأهداف ----
+def repeat_mistake_rows(uid, limit=10):
+    """أسئلة غلطتها أكتر من مرة — دي مش زلة، دي فهم ناقص."""
+    uid = int(uid)
+    try:
+        rows = _all("SELECT level, qidx, hits, seen_at FROM mistakes "
+                    "WHERE user_id=? AND mastered=0 AND hits>=2 "
+                    "ORDER BY hits DESC, seen_at ASC LIMIT ?", (uid, int(limit)))
+    except Exception:  # noqa: BLE001
+        rows = []
+    out = []
+    for r in rows:
+        lv, qi = int(r.get("level") or 0), int(r.get("qidx") or 0)
+        q = {}
+        try:
+            q = q_of(lv, qi) or {}
+        except Exception:  # noqa: BLE001
+            q = {}
+        out.append({"lv": lv, "qidx": qi, "hits": int(r.get("hits") or 1),
+                    "d": str(r.get("seen_at") or "")[:10],
+                    "text": str(q.get("q") or "سؤال")})
+    return out
+
+
+def repeat_mistakes_text(uid):
+    """الأسئلة اللي بترجع تغلطها — ابدأ بيها النهارده."""
+    rows = repeat_mistake_rows(uid)
+    lines = ["🔁 <b>أسئلة غلطتها أكتر من مرة</b>", ""]
+    if not rows:
+        lines.append("مفيش سؤال غلطته أكتر من مرة 👌")
+        lines.append("شوف كل أخطائك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) <b>م%d س%d</b> — غلطتها <b>%d</b> مرة"
+                     % (i, r["lv"], r["qidx"], r["hits"]))
+        lines.append("   %s" % esc(clip(r["text"], 70)))
+    lines.append("")
+    lines.append("دي أسئلة محتاجة فهم مش حفظ — راجع الدرس بتاعها.")
+    lines.append("قفلها لما تفهمها: <code>/mistakes</code> · تمرين: <code>/drill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakerepeat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(repeat_mistakes_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def goals_file(uid):
+    """ملف بكل أهدافك: امتحاناتك، أهداف درجاتك، وهدف الأسبوع."""
+    uid = int(uid)
+    lines = ["أهدافي", "=" * 20, "اتولد: %s" % today().isoformat(), ""]
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        lines.append("الامتحانات الجاية:")
+        for e in exams:
+            lv = int(e["lv"])
+            meta = exam_meta(uid, lv) or {}
+            try:
+                goal = int(round(float(exam_goal(uid, lv) or 0)))
+            except Exception:  # noqa: BLE001
+                goal = 0
+            bits = ["مستوى %d" % lv, e["date"],
+                    ("فاضل %d يوم" % int(e["days"])) if int(e["days"]) else "النهارده"]
+            if str(meta.get("time") or "").strip():
+                bits.append("الساعة %s" % str(meta["time"]).strip())
+            if goal:
+                bits.append("هدفي %d%%" % goal)
+            lines.append("  - " + " · ".join(bits))
+    else:
+        lines.append("مفيش امتحانات مسجلة.")
+    lines.append("")
+    try:
+        wg = weekly_goal_board(uid)
+    except Exception:  # noqa: BLE001
+        wg = {"goal": 0, "done": 0}
+    if wg.get("goal"):
+        lines.append("هدف الأسبوع: %d درس من %d (وصلت %d)."
+                     % (int(wg["goal"]), int(wg["goal"]), int(wg["done"])))
+    else:
+        lines.append("هدف الأسبوع: مش متحدد — /weeklygoal 5")
+    try:
+        sp = speed_board(uid)
+        if sp.get("required") is not None:
+            lines.append("المطلوب يوميًا للمنهج: %d درس (وتيرتك %.1f)."
+                         % (int(sp["required"]), float(sp.get("per_day") or 0)))
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
+    lines.append("الجاهزية دلوقتي: %d%%" % _readiness_score(uid))
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("goals", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "goals.txt"
+
+
+def _readiness_score(uid):
+    try:
+        return int((readiness(uid) or {}).get("score") or 0)
+    except Exception:  # noqa: BLE001
+        return 0
+
+
+async def cmd_goalsfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = goals_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🎯 ملف أهدافك جاهز.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())

@@ -69,6 +69,7 @@ DEFAULT = {
     "notes_srs": {},             # "sid::title" -> {"due": iso, "reps": n, "last": iso}
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
     "week_intent": "",           # نية الأسبوع: جملة واحدة كتبها بنفسه
+    "week_intent_done": "",      # الأسبوع اللي اتحققت فيه النية (YYYY-Www)
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
@@ -6427,6 +6428,8 @@ HELP_GROUPS = [
         ("/itemsweek", "إنجاز الأسبوع لكل مادة"),
         ("/coach", "ملخص المدرب في ٤ سطور"),
         ("/examcover", "نسبة استعدادك لكل امتحان"),
+        ("/gradeready", "هل درجاتك حديثة قبل الامتحان"),
+        ("/intentdone", "علّم نية الأسبوع إنها اتحققت"),
         ("/weekintent", "نية الأسبوع بجملة واحدة"),
         ("/notequick", "ملاحظة على آخر ملف خلصته"),
         ("/planquick", "ابدأ جلسة على أهم ملف في خطتك"),
@@ -21021,6 +21024,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeready", "/حداثة_درجاتي"):
+        return (grade_ready_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/intentdone", "/نيتي_اتحقت"):
+        ok, msg = mark_intent_done(st)
+        return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examcover", "/تغطية_استعدادي"):
         return (exam_cover_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31054,7 +31063,8 @@ def coach_text(st=None):
     try:
         intent = week_intent(st)
         if intent:
-            lines.append("🎯 نية الأسبوع: <b>%s</b>" % _esc(intent))
+            mark = " ✅" if intent_done(st) else ""
+            lines.append("🎯 نية الأسبوع: <b>%s</b>%s" % (_esc(intent), mark))
     except Exception:  # noqa: BLE001
         pass
     lines.append("")
@@ -31269,4 +31279,100 @@ def week_intent_text(st=None):
         lines.append("هدف الأسبوع: <b>%d/%d</b> ملف." % (d["done_week"], d["goal_week"]))
     lines.append("")
     lines.append("غيّرها: <code>/weekintent ...</code> · امسحها: <code>/weekintent -</code>")
+    return "\n".join(lines)
+
+# ---- cycle 283: حداثة درجاتك + تحقيق نية الأسبوع ----
+def grade_ready_rows(st=None, fresh_days=14):
+    """لكل مادة امتحانها جاي: هل عندك درجة حديثة تقيس بيها نفسك؟"""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for e in exam_rows(st):
+        if int(e["days"]) < 0:
+            continue
+        sid = e["k"]
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        last_d = ""
+        last_pct = None
+        if rows:
+            last = rows[-1]
+            last_d = str(last.get("d") or "")[:10]
+            last_pct = int(round(100.0 * float(last["s"]) / float(last["m"])))
+        age = None
+        if last_d:
+            try:
+                age = (t - dt.date.fromisoformat(last_d)).days
+            except ValueError:
+                age = None
+        out.append({"k": sid, "n": e["n"], "days": int(e["days"]),
+                    "last": last_d, "age": age, "pct": last_pct,
+                    "fresh": (age is not None and age <= int(fresh_days))})
+    out.sort(key=lambda r: (r["days"], r["fresh"], r["k"]))
+    return out
+
+
+def grade_ready_text(st=None, fresh_days=14):
+    """الدرجات القديمة مش مقياس — قبل كل امتحان لازم رقم حديث."""
+    st = load() if st is None else st
+    rows = grade_ready_rows(st, fresh_days)
+    lines = ["🕒 <b>حداثة درجاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    stale = 0
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        if not r["last"]:
+            stale += 1
+            lines.append("• <b>%s</b> — %s · مفيش درجات خالص ⚠️" % (_esc(r["n"]), when))
+            continue
+        if r["fresh"]:
+            lines.append("• <b>%s</b> — %s · <b>%d%%</b> من %d يوم ✅"
+                         % (_esc(r["n"]), when, r["pct"], int(r["age"])))
+        else:
+            stale += 1
+            lines.append("• <b>%s</b> — %s · <b>%d%%</b> من %d يوم (قديمة)"
+                         % (_esc(r["n"]), when, r["pct"], int(r["age"])))
+    lines.append("")
+    if stale:
+        lines.append("سجّل درجة حديثة قبل الامتحان: <code>/grade</code>")
+    else:
+        lines.append("كل مادة عندها رقم حديث 👌")
+    lines.append("التغطية: <code>/examgrades</code> · الاستعداد: <code>/examcover</code>")
+    return "\n".join(lines)
+
+
+def intent_done(st=None):
+    st = load() if st is None else st
+    return str(st.get("week_intent_done") or "").strip() == week_key()
+
+
+def mark_intent_done(st=None):
+    """يعلم إن نية الأسبوع اتحققت."""
+    st = load() if st is None else st
+    if not week_intent(st):
+        return False, "مفيش نية متحددة — اكتبها الأول: <code>/weekintent ...</code>"
+    st["week_intent_done"] = week_key()
+    save(st)
+    return True, "✅ سجلت إنك حققت نية الأسبوع. تمام!"
+
+
+def intent_status_text(st=None):
+    st = load() if st is None else st
+    intent = week_intent(st)
+    lines = ["🎯 <b>حالة نية الأسبوع</b>", ""]
+    if not intent:
+        lines.append("مفيش نية متحددة.")
+        lines.append("اكتبها: <code>/weekintent ...</code>")
+        return "\n".join(lines)
+    lines.append("نيتك: <b>%s</b>" % _esc(intent))
+    if intent_done(st):
+        lines.append("الحالة: <b>اتحقت</b> ✅")
+    else:
+        lines.append("الحالة: لسه ماشي عليها 💪")
+        lines.append("")
+        lines.append("لما تخلصها: <code>/intentdone</code>")
     return "\n".join(lines)
