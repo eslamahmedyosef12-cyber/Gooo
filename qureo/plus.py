@@ -14987,6 +14987,8 @@ def command_handlers():
         CommandHandler("attendtrend", cmd_attendtrend),
         CommandHandler("lessonfile", cmd_lessonfile),
         CommandHandler("studyslip", cmd_studyslip),
+        CommandHandler("levelslip", cmd_levelslip),
+        CommandHandler("mistakeslip", cmd_mistakeslip),
         CommandHandler("classexamslip", cmd_classexamslip),
         CommandHandler("classattendfile", cmd_classattendfile),
         CommandHandler("mistakecalendar", cmd_mistakecalendar),
@@ -23635,6 +23637,8 @@ def help_lines() -> str:
         "/attendtrend حضورك أسبوع بأسبوع\n"
         "/lessonfile ورقة درس للطباعة (/lessonfile 2 3)\n"
         "/studyslip ورقة مذاكرة اليوم للطباعة\n"
+        "/levelslip كشف تقدمك في المستويات كملف\n"
+        "/mistakeslip كراسة أخطائك كلها كملف للطباعة\n"
         "/classexamslip (للمشرف) كشف امتحانات الفصل كملف\n"
         "/classattendfile (للمشرف) كشف حضور الفصل كملف\n"
         "/mistakecalendar غلطاتك أسبوع بأسبوع (جديدة/اتقفلت)\n"
@@ -33293,6 +33297,117 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def mistakes_slip_file(uid, per_level=8):
+    """كراسة أخطائك للطباعة: كل مستوى وأسئلته المفتوحة اللي كررتها."""
+    uid = int(uid)
+    try:
+        per_level = max(3, min(20, int(str(per_level).strip())))
+    except (TypeError, ValueError):
+        per_level = 8
+    rows = _all("SELECT level, qidx, hits FROM mistakes WHERE user_id=? AND mastered=0 "
+                "ORDER BY level, hits DESC, qidx", (uid,))
+    if not rows:
+        return None, "مفيش أخطاء مفتوحة — تمام 👌"
+    levels = {}
+    for r in rows:
+        levels.setdefault(int(r.get("level") or 0), []).append(r)
+    lines = ["كراسة أخطائي", "=" * 22, "اتولد: %s" % today().isoformat(), ""]
+    total = 0
+    for lv in sorted(levels):
+        items = levels[lv]
+        total += len(items)
+        lines.append("مستوى %d — %d غلطة مفتوحة" % (lv, len(items)))
+        for r in items[:per_level]:
+            lines.append("  ☐ سؤال %d (كررتها %d مرة)"
+                         % (int(r["qidx"]) + 1, int(r["hits"] or 0)))
+        if len(items) > per_level:
+            lines.append("  ... و%d كمان" % (len(items) - per_level))
+        lines.append("")
+    lines.append("إجمالي الأخطاء المفتوحة: %d" % total)
+    lines.append("اقفل اللي خلصته: /oldmistakes · ورقة مستوى: /mistakesheet")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("mistakeslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "mistakes-slip.txt"
+
+
+async def cmd_mistakeslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    uid = update.effective_user.id
+    path, info = mistakes_slip_file(uid, args[0] if args else 8)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗒 كراسة أخطائك جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكراسة اتجهّزت بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def levels_slip_file(uid):
+    """كشف تقدمك في المستويات كملف للطباعة."""
+    uid = int(uid)
+    rows = level_breakdown(uid)
+    if not rows:
+        return None, "مفيش مستويات مسجلة."
+    exams = {}
+    try:
+        for e in level_exams(uid):
+            exams[int(e["lv"])] = e
+    except Exception:  # noqa: BLE001
+        exams = {}
+    lines = ["كشف تقدمي في المستويات", "=" * 24, "اتولد: %s" % today().isoformat(), ""]
+    active = 0
+    for r in rows:
+        lv = int(r["level"])
+        if not (r["lessons"] or r["answers"]):
+            continue
+        active += 1
+        acc = int(round(100.0 * r["correct"] / r["answers"])) if r["answers"] else 0
+        lines.append("مستوى %d — %s" % (lv, r.get("title") or ""))
+        lines.append("   الدروس: %d من %d (%d%%)" % (r["lessons"], r["total"], r["pct"]))
+        lines.append("   الأسئلة: %d · الدقة %d%%" % (r["answers"], acc))
+        if r.get("mistakes") is not None:
+            lines.append("   أخطاء مفتوحة: %d" % int(r["mistakes"]))
+        e = exams.get(lv)
+        if e:
+            when = "النهارده" if int(e["days"]) == 0 else "فاضل %d يوم" % int(e["days"])
+            lines.append("   امتحان: %s (%s)" % (e["date"], when))
+        lines.append("")
+    if not active:
+        lines.append("لسه ما بدأتش أي مستوى — ابدأ من /lessonmap")
+    else:
+        lines.append("مستويات فيها نشاط: %d" % active)
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("levelslip", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "levels-slip.txt"
+
+
+async def cmd_levelslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    uid = update.effective_user.id
+    path, info = levels_slip_file(uid)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📊 كشف تقدمك في المستويات جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=_home_kb())
 
 
 def study_slip_file(uid):

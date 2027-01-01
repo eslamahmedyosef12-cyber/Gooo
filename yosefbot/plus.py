@@ -6403,6 +6403,8 @@ HELP_GROUPS = [
         ("/hardplan", "خطة الملفات الصعبة قبل أقرب امتحان"),
         ("/sessionslip", "كشف جلسات التركيز كملف للطباعة"),
         ("/examkitfile", "شنطة الامتحان كملف للطباعة"),
+        ("/weekfile", "تقرير الأسبوع كملف للطباعة"),
+        ("/targetslip", "كشف الأهداف والدرجات كملف للطباعة"),
         ("/planslip", "خطة الأسبوع كملف للطباعة"),
         ("/topicslip", "كشف مواضيعك وثقتك كملف للطباعة"),
         ("/gradegoal", "الطريق لهدفك في كل مادة"),
@@ -20969,6 +20971,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/weekfile", "/تقرير_أسبوعي_ملف"):
+        return ("📄 تقرير الأسبوع جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "weekfile")
+    if cmd in ("/targetslip", "/كشف_أهدافي"):
+        return ("🎯 كشف الأهداف والدرجات جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "targetslip")
     if cmd in ("/examkitfile", "/شنطتي_ملف"):
         return ("🎒 شنطة الامتحان جاهزة للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -28626,6 +28636,102 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def week_slip_text(st=None):
+    """تقرير الأسبوع كملف للطباعة: اللي خلصته، دقايقك، درجاتك، وامتحاناتك."""
+    st = load() if st is None else st
+    w = week_stats(st)
+    since = (now_local().date() - dt.timedelta(days=6)).isoformat()
+    lines = ["تقرير الأسبوع", "=" * 22,
+             "من %s لحد %s" % (since, today()), ""]
+    done, total, pct = overall(st)
+    lines.append("ملفات خلصتها الأسبوع ده: %d" % int(w.get("done") or 0))
+    lines.append("دقايق التركيز: %d على %d يوم" % (int(w.get("minutes") or 0),
+                                                   int(w.get("active_days") or 0)))
+    if w.get("top"):
+        lines.append("أكتر مادة اشتغلت عليها: %s" % str(w["top"]))
+    lines.append("إنجازك الكلي: %d%% (%d/%d ملف)" % (int(pct), int(done), int(total)))
+    lines.append("")
+    lines.append("درجاتك الأسبوع ده:")
+    got = 0
+    for sid, rows in (st.get("grades") or {}).items():
+        sec = section(sid) or {}
+        fresh = [r for r in (rows or []) if isinstance(r, dict)
+                 and str(r.get("d") or "") >= since]
+        for r in fresh:
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            got += 1
+            lines.append("  %s — %s/%s (%d%%)" % (str(sec.get("n") or sid),
+                                                  ("%g" % sc), ("%g" % m),
+                                                  int(round(100.0 * sc / m))))
+    if not got:
+        lines.append("  (مفيش درجات مسجلة الأسبوع ده)")
+    lines.append("")
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines.append("امتحاناتك الجاية:")
+    if exams:
+        for e in exams[:5]:
+            lines.append("  %s — %s (%s)" % (e["date"], str(e.get("n") or ""),
+                                             _days_text(int(e.get("days") or 0))))
+    else:
+        lines.append("  (مفيش امتحانات مسجلة)")
+    lines.append("")
+    hard = [k for k, v in (st.get("items") or {}).items()
+            if isinstance(v, dict) and v.get("hard")]
+    lines.append("ملفات متعلّمة صعب: %d" % len(hard))
+    lines.append("سلسلتك: %d يوم · نقاطك: %d XP" % (int(st.get("streak") or 0),
+                                                   int(st.get("xp") or 0)))
+    return "\n".join(lines)
+
+
+def targets_slip_text(st=None):
+    """كشف أهدافك ودرجاتك للطباعة: كل مادة، هدفها، اللي جمعه، والمطلوب."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    lines = ["كشف الأهداف والدرجات", "=" * 22, "اتولد: %s" % today(), ""]
+    if not targets:
+        lines.append("مفيش أهداف محددة — حدّد: /target fiqh 90")
+        return "\n".join(lines)
+    for sid, pct in targets.items():
+        sec = section(sid) or {}
+        res = target_needed(sid, st) or {}
+        lines.append("— %s (هدفك %d%%)" % (str(sec.get("t") or sec.get("n") or sid),
+                                           int(pct)))
+        rows = [r for r in ((st.get("grades") or {}).get(sid) or []) if isinstance(r, dict)]
+        if not rows:
+            lines.append("   (مفيش درجات مسجلة)")
+            lines.append("")
+            continue
+        for r in rows[-8:]:
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            lines.append("   %s · %s/%s (%d%%)" % (str(r.get("d") or "")[:10],
+                                                  ("%g" % sc), ("%g" % m),
+                                                  int(round(100.0 * sc / m))))
+        have = res.get("have")
+        need = res.get("needed")
+        if have is not None:
+            lines.append("   جامع: %d%%" % int(round(float(have))))
+        if need is None:
+            lines.append("   الدرجات خدت كل الوزن")
+        elif need <= 0:
+            lines.append("   إنت فوق هدفك 👍")
+        else:
+            lines.append("   محتاج %d%% في اللي فاضل" % int(round(float(need))))
+        lines.append("")
+    return "\n".join(lines)
 
 
 def kit_slip_text(st=None):
