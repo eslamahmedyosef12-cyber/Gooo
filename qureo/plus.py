@@ -14993,6 +14993,8 @@ def command_handlers():
         CommandHandler("examweekplan", cmd_examweekplan),
         CommandHandler("examlogfile", cmd_examlogfile),
         CommandHandler("streaks", cmd_streaks),
+        CommandHandler("studied", cmd_studied),
+        CommandHandler("offlinecheck", cmd_offlinecheck),
         CommandHandler("confdrop", cmd_confdrop),
         CommandHandler("confslip", cmd_confslip),
         CommandHandler("weekplanfile", cmd_weekplanfile),
@@ -23651,6 +23653,8 @@ def help_lines() -> str:
         "/examweekplan خطة أسبوع الامتحانات يوم بيوم\n"
         "/examlogfile كشف امتحاناتك ونتايجك كملف للطباعة\n"
         "/streaks كل سلاسلك في رسالة واحدة\n"
+        "/studied سجّل مذاكرة درس في خطوة (/studied 3 2 45)\n"
+        "/offlinecheck أيام نشاط من غير تسجيل مذاكرة برّه البوت\n"
         "/confdrop دروس ثقتك نزلت فيها\n"
         "/confslip كشف ثقتك في الدروس كملف للطباعة\n"
         "/weekplanfile خطة أسبوعك كملف للطباعة\n"
@@ -33325,6 +33329,115 @@ def _as_int(v):
         return int(v or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def studied_one(uid, lv, lesson, minutes=None):
+    """يسجّل مذاكرة درس في خطوة: يعلّمه مقروء + يسجّل الدقايق برّه البوت."""
+    uid = int(uid)
+    try:
+        lvn = int(str(lv).strip())
+        lsn = int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return False, ("اكتب كده: <code>/studied 3 2 45</code> "
+                       "(مستوى ٣، درس ٢، ٤٥ دقيقة)")
+    title, _pts = lesson_points(lvn, lsn)
+    if not title:
+        return False, "مفيش درس رقم %d في مستوى %d." % (lsn, lvn)
+    mins = 0
+    if minutes is not None and str(minutes).strip() != "":
+        try:
+            mins = int(str(minutes).strip())
+        except (TypeError, ValueError):
+            return False, "الدقايق لازم تكون رقم: <code>/studied 3 2 45</code>"
+        if mins < 1 or mins > 600:
+            return False, "الدقايق من ١ لـ ٦٠٠."
+    try:
+        db.mark_lesson(uid, lvn, lsn)
+    except Exception:  # noqa: BLE001
+        return False, "معرفتش أعلّم الدرس — جرّب تاني."
+    if mins:
+        ok, msg = offline_add(uid, lvn, mins)
+        if not ok:
+            return False, msg
+    lines = ["✅ <b>اتسجلت مذاكرة</b>", ""]
+    lines.append("م%d · درس %d — %s" % (lvn, lsn, esc(str(title)[:60])))
+    if mins:
+        lines.append("وسجلت <b>%d</b> دقيقة مذاكرة على المستوى." % mins)
+    else:
+        lines.append("(من غير دقايق — لو عايز سجّلها: <code>/offline %d 45</code>)" % lvn)
+    lines.append("")
+    try:
+        due = len(lesson_review_due(uid, limit=20))
+    except Exception:  # noqa: BLE001
+        due = 0
+    if due:
+        lines.append("عندك <b>%d</b> درس مستحق مراجعة — <code>/lessonreview</code>" % due)
+    lines.append("الدرس اللي بعده: <code>/resume</code> · تمارينه: <code>/exercises %d %d</code>"
+                 % (lvn, lsn))
+    return True, "\n".join(lines)
+
+
+async def cmd_studied(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى والدرس والدقايق: <code>/studied 3 2 45</code>",
+            reply_markup=_home_kb())
+        return
+    ok, msg = studied_one(update.effective_user.id, args[0], args[1],
+                          args[2] if len(args) > 2 else None)
+    await update.message.reply_text(msg, reply_markup=_home_kb())
+
+
+def offline_gap_rows(uid, days=14):
+    """أيام فيها نشاط في البوت ومفيش تسجيل مذاكرة برّه البوت."""
+    uid = int(uid)
+    try:
+        span = max(3, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 14
+    t = today()
+    start = t - dt.timedelta(days=span - 1)
+    offline = {str(r.get("day") or "")[:10] for r in _all(
+        "SELECT DISTINCT day FROM px_offline WHERE user_id=? AND day>=?",
+        (uid, start.isoformat()))}
+    quiz = {str(r.get("answered_at") or "")[:10] for r in _all(
+        "SELECT answered_at FROM quiz_answers WHERE user_id=?", (uid,))}
+    out = []
+    for i in range(span):
+        day = (start + dt.timedelta(days=i)).isoformat()
+        active = day in quiz
+        if active and day not in offline:
+            out.append(day)
+    return out
+
+
+def offline_gap_text(uid, days=14):
+    rows = offline_gap_rows(uid, days)
+    lines = ["🧾 <b>أيام نشاط من غير تسجيل مذاكرة برّه البوت</b>", ""]
+    if not rows:
+        lines.append("تمام — كل يوم نشاط فيه تسجيل مذاكرة 👌")
+        lines.append("")
+        lines.append("سجّل: <code>/offline 3 45</code>")
+        return "\n".join(lines)
+    lines.append("أيام فيها أسئلة ومفيش عليها دقايق برّه البوت: <b>%d</b>" % len(rows))
+    lines.append("")
+    for d in rows[-10:]:
+        lines.append("• %s — <code>/offline 3 45</code>" % d)
+    lines.append("")
+    lines.append("ده بيخلي حساب وقتك الحقيقي أدق.")
+    return "\n".join(lines)
+
+
+async def cmd_offlinecheck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        offline_gap_text(update.effective_user.id, args[0] if args else 14),
+        reply_markup=_home_kb())
 
 
 def streaks_rows(uid):

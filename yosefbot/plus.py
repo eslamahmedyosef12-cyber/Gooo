@@ -6409,6 +6409,8 @@ HELP_GROUPS = [
         ("/examweekplan", "خطة أسبوع الامتحانات يوم بيوم"),
         ("/moodslip", "كشف طاقتك كملف للطباعة"),
         ("/streaks", "كل سلاسلك في رسالة واحدة"),
+        ("/did", "خلصت ملف وسجّل الدقايق (/did fiqh::الوضوء 30)"),
+        ("/hardwhy", "ليه الملفات دي صعبة: أسباب غلطاتك"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
         ("/mbslip", "كراسة أخطائك كملف للطباعة"),
@@ -20983,6 +20985,15 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/did", "/خلصت_ملف"):
+        if not args:
+            return ("اكتب كده: <code>/did fiqh::الوضوء 30</code>",
+                    {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        ok, msg = did_item(args[0], args[1] if len(args) > 1 else None, st)
+        return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardwhy", "/ليه_صعب"):
+        return (hard_why_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/streaks", "/كل_سلاسل"):
         return (streaks_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28689,6 +28700,101 @@ def _int_streak(fn):
         return int(v or 0)
     except Exception:  # noqa: BLE001
         return None
+
+
+def did_item(ref, minutes=None, st=None):
+    """خلصت ملف في خطوة: يعلّمه منتهي ويسجّل الدقايق في نفس الوقت."""
+    st = load() if st is None else st
+    ref = str(ref or "").strip()
+    if "::" not in ref:
+        return False, ("اكتب كده: <code>/did fiqh::الوضوء 30</code> "
+                       "(المادة::الملف والدقايق)")
+    sid, title = ref.split("::", 1)
+    sid = sid.strip()
+    title = title.strip()
+    sec = section(sid)
+    if not sec:
+        return False, "المادة «%s» مش موجودة. شوف المواد: /board" % sid
+    titles = file_titles(sid)
+    if title not in titles:
+        near = [t for t in titles if title and (title in t or t in title)]
+        if len(near) == 1:
+            title = near[0]
+        else:
+            return False, "مفيش ملف اسمه «%s» في %s." % (
+                _clip(title, 30), _esc(sec.get("n") or sid))
+    mins = 0
+    if minutes is not None and str(minutes).strip() != "":
+        try:
+            mins = int(str(minutes).strip())
+        except (TypeError, ValueError):
+            return False, "الدقايق لازم تكون رقم: <code>/did fiqh::الوضوء 30</code>"
+        if mins < 1 or mins > 600:
+            return False, "الدقايق من ١ لـ ٦٠٠."
+    mark(sid, title)
+    st = load()
+    if mins:
+        log = st.setdefault("sessions_log", [])
+        log.append({"ts": now_local().strftime("%Y-%m-%d %H:%M:%S"), "min": mins,
+                    "item": key(sid, title)})
+        st["sessions_log"] = log[-SESSION_MAX:]
+        mins_by_day = st.setdefault("minutes_by_day", {})
+        mins_by_day[today()] = int(mins_by_day.get(today()) or 0) + mins
+        st["focus_sessions"] = int(st.get("focus_sessions") or 0) + 1
+        save(st)
+    lines = ["✅ <b>خلصت ملف</b>", ""]
+    lines.append("%s — %s" % (_esc(sec.get("n") or sid), _esc(_clip(title, 40))))
+    if mins:
+        lines.append("وسجلت <b>%d</b> دقيقة تركيز." % mins)
+    lines.append("")
+    plan = plan_items(3, load())
+    if plan:
+        nxt_sid, _idx, nxt = plan[0]
+        lines.append("اللي بعده: %s — %s" % (
+            _esc((section(nxt_sid) or {}).get("n") or nxt_sid), _esc(_clip(nxt, 30))))
+        lines.append("اعمله: <code>/did %s::%s</code>" % (nxt_sid, nxt))
+    else:
+        lines.append("خطتك فاضية — افتح خطة جديدة: <code>/plan</code>")
+    return True, "\n".join(lines)
+
+
+def hard_why_text(st=None):
+    """ليه الملفات دي صعبة: أسباب غلطاتك في المواد اللي فيها ملفات صعبة."""
+    st = load() if st is None else st
+    hard = {}
+    for k, v in (st.get("items") or {}).items():
+        if isinstance(v, dict) and v.get("hard") and "::" in str(k):
+            sid = str(k).split("::", 1)[0]
+            hard[sid] = hard.get(sid, 0) + 1
+    lines = ["🤔 <b>ليه الملفات دي صعبة</b>", ""]
+    if not hard:
+        lines.append("مفيش ملفات متعلّمة صعب — تمام 👌")
+        lines.append("")
+        lines.append("علّم ملف صعب: <code>/hard fiqh::الوضوء</code>")
+        return "\n".join(lines)
+    misses = st.get("misses") or []
+    reasons = {}
+    for m in misses:
+        if not isinstance(m, dict):
+            continue
+        sid = str(m.get("sid") or "")
+        why = str(m.get("why") or "").strip()
+        if sid in hard and why:
+            reasons.setdefault(sid, {})
+            reasons[sid][why] = reasons[sid].get(why, 0) + 1
+    for sid, n in sorted(hard.items(), key=lambda kv: -kv[1]):
+        sec = section(sid) or {}
+        lines.append("<b>%s</b> — %d ملف صعب" % (_esc(sec.get("n") or sid), n))
+        got = reasons.get(sid) or {}
+        if got:
+            top = sorted(got.items(), key=lambda kv: -kv[1])[:3]
+            lines.append("   أسباب غلطاتك: " + " · ".join(
+                "%s (%d)" % (_esc(w[:24]), c) for w, c in top))
+        else:
+            lines.append("   مفيش أسباب غلطات مسجلة — سجّل: <code>/miss %s السبب</code>" % sid)
+        lines.append("")
+    lines.append("راجعهم: <code>/hardrev</code> · خطة: <code>/hardplan</code>")
+    return "\n".join(lines)
 
 
 def streaks_text(st=None):
