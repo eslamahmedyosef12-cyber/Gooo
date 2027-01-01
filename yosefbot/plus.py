@@ -76,6 +76,7 @@ DEFAULT = {
     "misses": [],                # [{"d": "YYYY-MM-DD", "sid": المادة, "why": سبب الغلط}]
     "mood_why": {},              # "YYYY-MM-DD" -> سبب الطاقة (نص قصير)
     "hard_goal_week": 0,         # هدف عدد الملفات الصعبة في الأسبوع
+    "hard_log": [],               # [{"k","d","on"}] تاريخ علامة الصعب
     "sleep": {},                 # "YYYY-MM-DD" -> ساعات النوم
     "topics": {},                # sid -> {موضوع: {"c": 1..5, "d": تاريخ}}
     "topic_history": [],         # [{"sid","t","c","from","d"}] تاريخ تغيّر ثقتك في الموضوع
@@ -6407,6 +6408,8 @@ HELP_GROUPS = [
         ("/doubtslip", "كشف أسئلتك للمدرس كملف للطباعة"),
         ("/examweekplan", "خطة أسبوع الامتحانات يوم بيوم"),
         ("/moodslip", "كشف طاقتك كملف للطباعة"),
+        ("/streaks", "كل سلاسلك في رسالة واحدة"),
+        ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
         ("/mbslip", "كراسة أخطائك كملف للطباعة"),
         ("/journalslip", "تأملاتك الأسبوعية كملف للطباعة"),
@@ -11720,6 +11723,9 @@ def toggle_hard(sid, title, st=None):
     k = key(sid, title)
     rec = st["items"].setdefault(k, {"done": "", "reviews": 0, "next": "", "saved": False})
     rec["hard"] = not bool(rec.get("hard"))
+    log = st.setdefault("hard_log", [])
+    log.append({"k": k, "d": today(), "on": bool(rec["hard"])})
+    st["hard_log"] = log[-600:]
     touch(st)
     save(st)
     return bool(rec["hard"])
@@ -20977,6 +20983,12 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/streaks", "/كل_سلاسل"):
+        return (streaks_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/hardwins", "/بقى_سهل"):
+        return (hard_wins_text(int(args[0]) if args and str(args[0]).isdigit() else 30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/moodslip", "/كشف_طاقتي"):
         return ("🙂 كشف طاقتك جاهز للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -28665,6 +28677,101 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def _int_streak(fn):
+    try:
+        v = fn()
+        if isinstance(v, (tuple, list)):
+            return int(v[0] or 0)
+        if isinstance(v, dict):
+            return int(v.get("streak") or v.get("n") or 0)
+        return int(v or 0)
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def streaks_text(st=None):
+    """كل سلاسلك في رسالة واحدة: مراجعة، أخطاء، تركيز، خطة، درجات."""
+    st = load() if st is None else st
+    checks = [
+        ("سلسلة المراجعة", lambda: review_streak(60, st)),
+        ("سلسلة الأخطاء", lambda: mb_streak(st)),
+        ("سلسلة التركيز", lambda: focus_streak(10, 90, st)),
+        ("سلسلة الخطة", lambda: plan_streak(st)),
+        ("سلسلة الملفات", lambda: book_streak(st)),
+    ]
+    rows = []
+    for label, fn in checks:
+        n = _int_streak(fn)
+        if n is None:
+            continue
+        rows.append({"label": label, "n": n})
+    lines = ["🔥 <b>كل سلاسلك</b>", ""]
+    if not rows:
+        lines.append("مفيش سلاسل مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/plan</code> · <code>/focus 25</code>")
+        return "\n".join(lines)
+    alive = 0
+    for r in rows:
+        if r["n"] > 0:
+            alive += 1
+        lines.append("%s %s — <b>%d</b> يوم"
+                     % ("✅" if r["n"] > 0 else "⬜", r["label"], r["n"]))
+    lines.append("")
+    lines.append("سلاسل شغالة: <b>%d</b> من <b>%d</b>" % (alive, len(rows)))
+    weak = [r for r in rows if r["n"] == 0]
+    if weak:
+        lines.append("💡 ابدأ بأسهل واحدة: <b>%s</b>" % weak[0]["label"])
+    lines.append("")
+    lines.append("هدفك: <code>/streakgoal</code> · سلسلتك العامة: <code>/stats</code>")
+    return "\n".join(lines)
+
+
+def hard_wins_rows(days=30, st=None):
+    """الملفات اللي شلت عنها علامة الصعب في آخر كام يوم."""
+    st = load() if st is None else st
+    try:
+        span = max(7, min(180, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 30
+    cut = (now_local().date() - dt.timedelta(days=span - 1)).isoformat()
+    out = []
+    for h in (st.get("hard_log") or []):
+        if not isinstance(h, dict) or h.get("on"):
+            continue
+        d = str(h.get("d") or "")[:10]
+        if not d or d < cut:
+            continue
+        k = str(h.get("k") or "")
+        if "::" not in k:
+            continue
+        sid, title = k.split("::", 1)
+        sec = section(sid) or {}
+        out.append({"sid": sid, "t": title, "d": d,
+                    "n": str(sec.get("n") or sec.get("t") or sid)})
+    out.sort(key=lambda r: r["d"], reverse=True)
+    return out
+
+
+def hard_wins_text(days=30, st=None):
+    rows = hard_wins_rows(days, st)
+    lines = ["🏅 <b>ملفات بقيت سهلة</b>", ""]
+    if not rows:
+        lines.append("لسه ما شلتش علامة صعب عن أي ملف في الفترة دي.")
+        lines.append("")
+        lines.append("لما ملف يبقى سهل: <code>/hardmark fiqh::الوضوء</code>")
+        return "\n".join(lines)
+    lines.append("شلت علامة الصعب عن <b>%d</b> ملف:" % len(rows))
+    lines.append("")
+    for r in rows[:12]:
+        lines.append("• %s — %s <i>(%s)</i>" % (_esc(r["n"]), _esc(_clip(r["t"], 34)), r["d"]))
+    lines.append("")
+    still = [k for k, v in (st.get("items") or {}).items()
+             if isinstance(v, dict) and v.get("hard")]
+    lines.append("فاضل صعب: <b>%d</b> ملف — <code>/hardrev</code>" % len(still))
+    return "\n".join(lines)
 
 
 def mood_slip_text(days=14, st=None):

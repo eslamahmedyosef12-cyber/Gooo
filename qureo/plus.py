@@ -14992,6 +14992,8 @@ def command_handlers():
         CommandHandler("lessonfind", cmd_lessonfind),
         CommandHandler("examweekplan", cmd_examweekplan),
         CommandHandler("examlogfile", cmd_examlogfile),
+        CommandHandler("streaks", cmd_streaks),
+        CommandHandler("confdrop", cmd_confdrop),
         CommandHandler("confslip", cmd_confslip),
         CommandHandler("weekplanfile", cmd_weekplanfile),
         CommandHandler("studentreportfile", cmd_studentreportfile),
@@ -23648,6 +23650,8 @@ def help_lines() -> str:
         "/lessonfind بحث في محتوى الدروس (/lessonfind present perfect)\n"
         "/examweekplan خطة أسبوع الامتحانات يوم بيوم\n"
         "/examlogfile كشف امتحاناتك ونتايجك كملف للطباعة\n"
+        "/streaks كل سلاسلك في رسالة واحدة\n"
+        "/confdrop دروس ثقتك نزلت فيها\n"
         "/confslip كشف ثقتك في الدروس كملف للطباعة\n"
         "/weekplanfile خطة أسبوعك كملف للطباعة\n"
         "/studentreportfile (للمشرف) تقرير طالب كملف\n"
@@ -33309,6 +33313,147 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def _as_int(v):
+    try:
+        if isinstance(v, (tuple, list)):
+            return int(v[0] or 0)
+        if isinstance(v, dict):
+            return int(v.get("streak") or v.get("cur") or v.get("current")
+                       or v.get("n") or 0)
+        return int(v or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
+def streaks_rows(uid):
+    """كل سلاسلك: التمرين، المحاكاة، سؤال اليوم، النشاط."""
+    uid = int(uid)
+    out = []
+    checks = [
+        ("سلسلة التمرين", lambda: quiz_streak(uid)),
+        ("سلسلة المحاكاة", lambda: mock_streak(uid)),
+        ("سلسلة سؤال اليوم", lambda: qotd_streak(uid)),
+    ]
+    for label, fn in checks:
+        try:
+            n = _as_int(fn())
+        except Exception:  # noqa: BLE001
+            continue
+        out.append({"label": label, "n": n})
+    try:
+        d = streak_detail(uid) or {}
+        out.append({"label": "سلسلة النشاط", "n": int(d.get("streak") or 0),
+                    "best": int(d.get("best") or 0), "today": bool(d.get("today"))})
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def streaks_text(uid):
+    rows = streaks_rows(uid)
+    lines = ["🔥 <b>كل سلاسلك</b>", ""]
+    if not rows:
+        lines.append("مفيش سلاسل مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ: <code>/daily</code> · <code>/mock</code> · <code>/qotd</code>")
+        return "\n".join(lines)
+    alive = 0
+    for r in rows:
+        mark = "✅" if r["n"] > 0 else "⬜"
+        if r["n"] > 0:
+            alive += 1
+        extra = ""
+        if r.get("best"):
+            extra = " · أحسن %d" % int(r["best"])
+        if r.get("today") is False:
+            extra += " · النهارده لسه"
+        lines.append("%s %s — <b>%d</b> يوم%s" % (mark, r["label"], r["n"], extra))
+    lines.append("")
+    lines.append("سلاسل شغالة: <b>%d</b> من <b>%d</b>" % (alive, len(rows)))
+    weak = [r for r in rows if r["n"] == 0]
+    if weak:
+        lines.append("💡 ابدأ بأسهل واحدة: <b>%s</b>" % weak[0]["label"])
+    lines.append("")
+    lines.append("هدف السلسلة: <code>/streakgoal</code> · حماية: <code>/freeze</code>")
+    return "\n".join(lines)
+
+
+async def cmd_streaks(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(streaks_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def conf_drop_rows(uid, days=30):
+    """الدروس اللي ثقتك نزلت فيها: أول تقييم مقابل آخر تقييم في الفترة."""
+    uid = int(uid)
+    try:
+        span = max(7, min(120, int(str(days).strip())))
+    except (TypeError, ValueError):
+        span = 30
+    cut = (today() - dt.timedelta(days=span - 1)).isoformat()
+    hist = []
+    try:
+        hist = conf_hist(uid) or []
+    except Exception:  # noqa: BLE001
+        hist = []
+    first, last = {}, {}
+    for h in hist:
+        if not isinstance(h, dict):
+            continue
+        d = str(h.get("d") or "")[:10]
+        if not d or d < cut:
+            continue
+        try:
+            k = (int(h.get("lv") or 0), int(h.get("ls") or 0))
+            sc = int(h.get("s") or 0)
+        except (TypeError, ValueError):
+            continue
+        first.setdefault(k, sc)
+        last[k] = sc
+    out = []
+    for k, sc in last.items():
+        drop = first[k] - sc
+        if drop <= 0:
+            continue
+        title, _pts = lesson_points(k[0], k[1])
+        if not title:
+            continue
+        out.append({"lv": k[0], "ls": k[1], "t": title,
+                    "from": first[k], "to": sc, "drop": drop})
+    out.sort(key=lambda r: (-r["drop"], r["lv"], r["ls"]))
+    return out
+
+
+def conf_drop_text(uid, days=30):
+    rows = conf_drop_rows(uid, days)
+    lines = ["📉 <b>دروس ثقتك نزلت فيها</b>", ""]
+    if not rows:
+        lines.append("مفيش نزول في ثقتك في الفترة دي 👌")
+        lines.append("")
+        lines.append("تقييماتك: <code>/confidence</code> · خطتك: <code>/confplan</code>")
+        return "\n".join(lines)
+    for r in rows[:10]:
+        lines.append("• <b>%s</b> (م%d) — %d/٥ → %d/٥"
+                     % (esc(r["t"][:40]), r["lv"], r["from"], r["to"]))
+        lines.append("   راجع: <code>/lessonrecap %d %d</code> · <code>/rate %d %d 4</code>"
+                     % (r["lv"], r["ls"], r["lv"], r["ls"]))
+    lines.append("")
+    lines.append("عدد الدروس اللي نزلت: <b>%d</b>" % len(rows))
+    lines.append("خطة على الضعيف: <code>/confplan</code>")
+    return "\n".join(lines)
+
+
+async def cmd_confdrop(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        conf_drop_text(update.effective_user.id, args[0] if args else 30),
+        reply_markup=_home_kb())
 
 
 def exam_log_file(uid):
