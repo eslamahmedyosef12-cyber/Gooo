@@ -30570,6 +30570,14 @@ def day_load_text(st=None):
         lines.append("%s <b>%s</b> — %s" % (mark, _esc(it["name"]), _esc(it["title"][:40])))
     if len(d["items"]) > 6:
         lines.append("و%d كمان." % (len(d["items"]) - 6))
+    try:
+        order = plan_order_rows(st)
+        if order:
+            lines.append("")
+            lines.append("👉 ابدأ بـ<b>%s</b> — %s"
+                         % (_esc(order[0]["name"]), _esc(order[0]["title"][:40])))
+    except Exception:  # noqa: BLE001
+        pass
     lines.append("")
     lines.append("ابدأ جلسة: <code>/focus</code> · الخطة كاملة: <code>/plan</code>")
     return "\n".join(lines)
@@ -31004,6 +31012,16 @@ def coach_text(st=None):
                      % (c["behind"], _esc(c["worst"]), c["worst_gap"]))
     else:
         lines.append("كل موادك فوق أهدافها 👌")
+    try:
+        mp = miss_pace(st)
+        if mp["open"]:
+            if mp["per_day"]:
+                lines.append("غلطاتك: <b>%d</b> مفتوحة → <b>%d</b> في اليوم قبل الامتحان."
+                             % (mp["open"], mp["per_day"]))
+            else:
+                lines.append("غلطاتك: <b>%d</b> مفتوحة." % mp["open"])
+    except Exception:  # noqa: BLE001
+        pass
     lines.append("")
     lines.append("👉 الخطوة: %s" % c["action"]["text"])
     lines.append("<code>%s</code>" % c["action"]["cmd"])

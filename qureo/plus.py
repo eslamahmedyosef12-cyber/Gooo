@@ -33668,6 +33668,19 @@ def today_text(uid):
         lines.append("")
     if d["streak"]:
         lines.append("🔥 سلسلة التمرين: <b>%d</b> يوم" % d["streak"])
+    try:
+        wg = weekly_goal_board(uid)
+        if wg["goal"]:
+            lines.append("🎯 هدف الأسبوع: <b>%d/%d</b> درس" % (wg["done"], wg["goal"]))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        b = study_budget(uid)
+        if b["total"] and b["per_day"]:
+            lines.append("⏳ على قد الأيام الباقية: <b>%d</b> حاجة في اليوم"
+                         % b["per_day"])
+    except Exception:  # noqa: BLE001
+        pass
     lines.append("جلسة جاهزة: <code>/mix 30</code> · ورقة للطباعة: <code>/studyslip</code>")
     return "\n".join(lines)
 
@@ -35668,6 +35681,17 @@ def study_budget_text(uid):
         lines.append("الأسبوع ده حاسم، خليك على القدح.")
     else:
         lines.append("وتيرة هادية، بس متأجلهاش.")
+    try:
+        sp = speed_board(uid)
+        if sp.get("required") is not None:
+            pace = float(sp.get("per_day") or 0)
+            if pace >= sp["required"]:
+                lines.append("وتيرتك الحالية (%.1f درس/يوم) كفاية للمنهج." % pace)
+            else:
+                lines.append("وتيرتك %.1f درس/يوم — المطلوب %d للمنهج."
+                             % (pace, int(sp["required"])))
+    except Exception:  # noqa: BLE001
+        pass
     lines.append("")
     lines.append("الطابور: <code>/reviewqueue</code> · التجهيز: <code>/examprep</code>")
     return "\n".join(lines)
