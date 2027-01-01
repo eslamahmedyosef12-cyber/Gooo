@@ -68,6 +68,7 @@ DEFAULT = {
     "card_goal_day": 0,          # هدف البطاقات اليومي
     "notes_srs": {},             # "sid::title" -> {"due": iso, "reps": n, "last": iso}
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
+    "week_intent": "",           # نية الأسبوع: جملة واحدة كتبها بنفسه
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
@@ -6425,6 +6426,8 @@ HELP_GROUPS = [
         ("/sessionplan", "طول جلسة النهارده"),
         ("/itemsweek", "إنجاز الأسبوع لكل مادة"),
         ("/coach", "ملخص المدرب في ٤ سطور"),
+        ("/examcover", "نسبة استعدادك لكل امتحان"),
+        ("/weekintent", "نية الأسبوع بجملة واحدة"),
         ("/notequick", "ملاحظة على آخر ملف خلصته"),
         ("/planquick", "ابدأ جلسة على أهم ملف في خطتك"),
         ("/notesweekplan", "توزيع مراجعة ملاحظاتك على الأسبوع"),
@@ -21018,6 +21021,18 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examcover", "/تغطية_استعدادي"):
+        return (exam_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekintent", "/نية_الأسبوع"):
+        body = " ".join(args).strip()
+        if body == "-":
+            body = ""
+        if body:
+            msg = set_week_intent(body, st)
+            return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (week_intent_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/notequick", "/ملاحظة_سريعة"):
         ok, msg = note_quick(" ".join(args), st)
         return (msg,
@@ -31036,6 +31051,12 @@ def coach_text(st=None):
                 lines.append("غلطاتك: <b>%d</b> مفتوحة." % mp["open"])
     except Exception:  # noqa: BLE001
         pass
+    try:
+        intent = week_intent(st)
+        if intent:
+            lines.append("🎯 نية الأسبوع: <b>%s</b>" % _esc(intent))
+    except Exception:  # noqa: BLE001
+        pass
     lines.append("")
     lines.append("👉 الخطوة: %s" % c["action"]["text"])
     lines.append("<code>%s</code>" % c["action"]["cmd"])
@@ -31143,4 +31164,109 @@ def plan_quick_text(minutes=25, st=None):
     lines = [msg, ""]
     lines.append("لو خلصت بدري: <code>/did</code> يعلّمه خلص.")
     lines.append("باقي الخطة: <code>/planorder</code>")
+    return "\n".join(lines)
+
+# ---- cycle 282: تغطية الاستعداد لكل امتحان + نية الأسبوع ----
+def exam_cover_rows(st=None):
+    """لكل امتحان جاي: ملفات، درجات، ملاحظات، وشنطة — نسبة استعداد واحدة."""
+    st = load() if st is None else st
+    out = []
+    for e in exam_rows(st):
+        if int(e["days"]) < 0:
+            continue
+        sid = e["k"]
+        try:
+            titles = file_titles(sid)
+        except Exception:  # noqa: BLE001
+            titles = []
+        done = sum(1 for t in titles if is_done(sid, t, st))
+        files_pct = int(round(100.0 * done / len(titles))) if titles else 0
+        grades = len([r for r in ((st.get("grades") or {}).get(sid) or [])
+                      if isinstance(r, dict)])
+        notes = len([k for k in (st.get("notes") or {})
+                     if str(k).split("::", 1)[0] == sid])
+        try:
+            kit = kit_items(st)
+            kit_left = len([it for it in kit if not it.get("done")])
+        except Exception:  # noqa: BLE001
+            kit_left = 0
+        score = files_pct
+        if not grades:
+            score -= 15
+        if not notes:
+            score -= 5
+        score = max(0, min(100, score))
+        missing = []
+        if not grades:
+            missing.append("درجات")
+        if not notes:
+            missing.append("ملاحظات")
+        out.append({"k": sid, "n": e["n"], "days": int(e["days"]),
+                    "files_pct": files_pct, "grades": grades, "notes": notes,
+                    "kit_left": kit_left, "score": score, "missing": missing})
+    out.sort(key=lambda r: (r["days"], r["score"]))
+    return out
+
+
+def exam_cover_text(st=None):
+    """كل امتحان جاي: نسبة استعدادك وإيه اللي ناقص بالظبط."""
+    st = load() if st is None else st
+    rows = exam_cover_rows(st)
+    lines = ["🧮 <b>تغطية استعدادك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        lines.append("<b>%s</b> — %s · استعداد <b>%d%%</b>"
+                     % (_esc(r["n"]), when, r["score"]))
+        lines.append("   ملفات %d%% · %d درجة · %d ملاحظة"
+                     % (r["files_pct"], r["grades"], r["notes"]))
+        if r["missing"]:
+            lines.append("   ناقص: %s" % "، ".join(r["missing"]))
+        if r["kit_left"]:
+            lines.append("   شنطة: <b>%d</b> حاجة لسه — <code>/kitcheck</code>" % r["kit_left"])
+    lines.append("")
+    worst = min(rows, key=lambda r: r["score"])
+    if worst["missing"]:
+        lines.append("أول حاجة: <b>%s</b> ناقصه %s."
+                     % (_esc(worst["n"]), "، ".join(worst["missing"])))
+    else:
+        lines.append("كله متغطي 👌 راجع بس.")
+    lines.append("التفاصيل: <code>/examready</code> · <code>/examgrades</code>")
+    return "\n".join(lines)
+
+
+def week_intent(st=None):
+    st = load() if st is None else st
+    return str(st.get("week_intent") or "").strip()
+
+
+def set_week_intent(text, st=None):
+    st = load() if st is None else st
+    body = str(text or "").strip()[:160]
+    st["week_intent"] = body
+    save(st)
+    if not body:
+        return "اتشالت نية الأسبوع."
+    return "🎯 نية الأسبوع: <b>%s</b>" % _esc(body)
+
+
+def week_intent_text(st=None):
+    st = load() if st is None else st
+    intent = week_intent(st)
+    lines = ["🎯 <b>نية الأسبوع</b>", ""]
+    if not intent:
+        lines.append("مفيش نية متحددة للأسبوع ده.")
+        lines.append("")
+        lines.append("اكتب جملة واحدة: <code>/weekintent أخلص الفقه وأراجع النحو</code>")
+        return "\n".join(lines)
+    lines.append("نيتك: <b>%s</b>" % _esc(intent))
+    d = commitment_board(st)
+    if d["goal_week"]:
+        lines.append("هدف الأسبوع: <b>%d/%d</b> ملف." % (d["done_week"], d["goal_week"]))
+    lines.append("")
+    lines.append("غيّرها: <code>/weekintent ...</code> · امسحها: <code>/weekintent -</code>")
     return "\n".join(lines)

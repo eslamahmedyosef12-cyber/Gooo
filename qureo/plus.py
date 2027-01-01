@@ -15007,6 +15007,8 @@ def command_handlers():
         CommandHandler("examcountdown", cmd_examcountdown),
         CommandHandler("srsweekly", cmd_srsweekly),
         CommandHandler("classweekrecap", cmd_classweekrecap),
+        CommandHandler("reviewdays", cmd_reviewdays),
+        CommandHandler("goalpace", cmd_goalpace),
         CommandHandler("examlist", cmd_examlist),
         CommandHandler("exampost", cmd_exampost),
         CommandHandler("parentslip", cmd_parentslip),
@@ -23690,6 +23692,8 @@ def help_lines() -> str:
         "/examcountdown عدّاد الامتحانات بالوقت الفاضل\n"
         "/srsweekly توزيع بطاقاتك على الأسبوع\n"
         "/examlist خط امتحاناتك: اللي عدّى واللي جاي\n"
+        "/reviewdays توزيع مراجعة الدروس على الأيام\n"
+        "/goalpace هدفك في الامتحان مقابل جاهزيتك\n"
         "/exampost خطوات بعد الامتحان\n"
         "/parentslip نص قصير للأهل على واتساب\n"
         "/challengenext اللي فوقك في تحدي الفصل\n"
@@ -36689,4 +36693,136 @@ async def cmd_examlist(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(exam_timeline_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 282: توزيع مراجعة الدروس + وتيرة الوصول للهدف ----
+def review_days_board(uid):
+    """توزيع الدروس المستحقة مراجعة على الأيام الباقية قبل الامتحان."""
+    uid = int(uid)
+    rows = []
+    try:
+        rows = lesson_review_due(uid, limit=200)
+    except Exception:  # noqa: BLE001
+        rows = []
+    days = None
+    lv = None
+    try:
+        for e in level_exams(uid):
+            if int(e["days"]) >= 0:
+                days = int(e["days"])
+                lv = int(e["lv"])
+                break
+    except Exception:  # noqa: BLE001
+        days = None
+    per_day = None
+    if rows and days is not None and days > 0:
+        per_day = int(-(-len(rows) // days))
+    return {"due": len(rows), "days": days, "lv": lv, "per_day": per_day,
+            "top": rows[:3]}
+
+
+def review_days_text(uid):
+    """الدروس المستحقة على الأيام — بدل ما تتكدس آخر يوم."""
+    b = review_days_board(uid)
+    lines = ["📆 <b>مراجعة الدروس على الأيام</b>", ""]
+    if not b["due"]:
+        lines.append("مفيش دروس مستحقة مراجعة 👌")
+        lines.append("أول ما يعدّي ٣ أيام على درس فتحته، هيظهر هنا.")
+        return "\n".join(lines)
+    lines.append("مستحق: <b>%d</b> درس." % b["due"])
+    if b["days"] is None:
+        lines.append("مفيش امتحان متسجل — خدها هادية: <b>%d</b> في اليوم."
+                     % int(-(-b["due"] // 7)))
+    elif b["days"] == 0:
+        lines.append("امتحانك النهارده — راجع اللي تحبه بس.")
+    else:
+        lines.append("فاضل <b>%d</b> يوم على امتحان مستوى %d → <b>%d</b> درس في اليوم."
+                     % (b["days"], b["lv"], b["per_day"]))
+    if b["top"]:
+        lines.append("")
+        lines.append("<b>ابدأ بيهم:</b>")
+        for r in b["top"]:
+            lines.append("• م%d — %s" % (int(r.get("lv") or 0),
+                                         esc(clip(str(r.get("title") or ""), 40))))
+    lines.append("")
+    lines.append("راجع: <code>/lessonreview</code> · الطابور كامل: <code>/reviewqueue</code>")
+    return "\n".join(lines)
+
+
+async def cmd_reviewdays(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(review_days_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def goal_pace(uid):
+    """هل جاهزيتك الحالية كفاية توصل لهدفك في أقرب امتحان؟"""
+    uid = int(uid)
+    ready = 0
+    try:
+        ready = int((readiness(uid) or {}).get("score") or 0)
+    except Exception:  # noqa: BLE001
+        ready = 0
+    lv = None
+    days = None
+    goal = 0
+    try:
+        for e in level_exams(uid):
+            if int(e["days"]) >= 0:
+                lv = int(e["lv"])
+                days = int(e["days"])
+                break
+    except Exception:  # noqa: BLE001
+        lv = None
+    if lv is not None:
+        try:
+            goal = int(round(float(exam_goal(uid, lv) or 0)))
+        except Exception:  # noqa: BLE001
+            goal = 0
+    need = (goal - ready) if goal else 0
+    per_day = None
+    if need > 0 and days is not None and days > 0:
+        per_day = round(need / float(days), 1)
+    return {"lv": lv, "days": days, "goal": goal, "ready": ready,
+            "need": need, "per_day": per_day}
+
+
+def goal_pace_text(uid):
+    """هدفك في الامتحان مقابل جاهزيتك النهارده."""
+    b = goal_pace(uid)
+    lines = ["🎯 <b>وتيرة هدفك</b>", ""]
+    if b["lv"] is None:
+        lines.append("مفيش امتحان مسجل جاي.")
+        lines.append("سجّل موعدك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    lines.append("امتحان مستوى <b>%d</b> — فاضل <b>%d</b> يوم."
+                 % (b["lv"], b["days"] if b["days"] is not None else 0))
+    lines.append("جاهزيتك: <b>%d%%</b>" % b["ready"])
+    if not b["goal"]:
+        lines.append("مفيش هدف متحدد للامتحان ده.")
+        lines.append("")
+        lines.append("حدده: <code>/examgoal %d 85</code>" % b["lv"])
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%d%%</b>" % b["goal"])
+    lines.append("")
+    if b["need"] <= 0:
+        lines.append("انت عند هدفك أو فوقه 👌 حافظ على المستوى.")
+        lines.append("راجع بانتظام: <code>/reviewdays</code>")
+        return "\n".join(lines)
+    lines.append("محتاج <b>%d</b> نقطة زيادة." % b["need"])
+    if b["per_day"] is not None:
+        lines.append("يعني <b>%.1f</b> نقطة في اليوم — طبيعي وواقعي." % b["per_day"]
+                     if b["per_day"] <= 2 else
+                     "يعني <b>%.1f</b> نقطة في اليوم — شدّ حيلك." % b["per_day"])
+    lines.append("")
+    lines.append("الجاهزية بتطلع من: دقة الإجابات، تغطية المنهج، المحاكاة، وثقتك.")
+    lines.append("خطتك: <code>/studybudget</code> · التجهيز: <code>/examprep</code>")
+    return "\n".join(lines)
+
+
+async def cmd_goalpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(goal_pace_text(update.effective_user.id),
                                     reply_markup=_home_kb())
