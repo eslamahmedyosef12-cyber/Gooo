@@ -14984,6 +14984,8 @@ def command_handlers():
         CommandHandler("attendfile", cmd_attendfile),
         CommandHandler("mix", cmd_mix),
         CommandHandler("mixweek", cmd_mixweek),
+        CommandHandler("attendtrend", cmd_attendtrend),
+        CommandHandler("mistakecalendar", cmd_mistakecalendar),
         CommandHandler("classplancheck", cmd_classplancheck),
         CommandHandler("parenttermfile", cmd_parenttermfile),
         CommandHandler("challengefile", cmd_challengefile),
@@ -23626,6 +23628,8 @@ def help_lines() -> str:
         "/attendfile كشف حضورك كملف للطباعة\n"
         "/mix جلسة مذاكرة منوّعة بأوامر جاهزة (/mix 45)\n"
         "/mixweek خطة أسبوع من جلسات منوّعة\n"
+        "/attendtrend حضورك أسبوع بأسبوع\n"
+        "/mistakecalendar غلطاتك أسبوع بأسبوع (جديدة/اتقفلت)\n"
         "/classplancheck (للمشرف) تعارض خطة الحصص مع الامتحانات\n"
         "/parenttermfile تقرير الترم للأهل كملف\n"
         "/challengefile (للمشرف) ترتيب تحدي الفصل كملف\n"
@@ -33277,6 +33281,148 @@ async def cmd_revweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 
 # ------------------- نسخة احتياطية وخطة الحصص كملف (دورة ٢٥٥)
+def _week_starts(weeks):
+    t = today()
+    this_mon = t - dt.timedelta(days=t.weekday())
+    return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def attend_trend(uid, weeks=6):
+    """حضورك أسبوع بأسبوع: كام حصة في الأسبوع وحضرت منها كام."""
+    uid = int(uid)
+    _ensure_attend()
+    try:
+        weeks = max(2, min(12, int(str(weeks).strip())))
+    except (TypeError, ValueError):
+        weeks = 6
+    all_days = {}
+    for r in _all("SELECT DISTINCT session FROM px_attend"):
+        d = str(r.get("session") or "")[:10]
+        if d:
+            all_days[d] = all_days.get(d, 0) + 1
+    mine = {str(r.get("session") or "")[:10] for r in _all(
+        "SELECT session FROM px_attend WHERE user_id=?", (uid,))}
+    out = []
+    for start in _week_starts(weeks):
+        end = start + dt.timedelta(days=6)
+        total = sum(n for d, n in all_days.items() if start.isoformat() <= d <= end.isoformat())
+        came = len([d for d in mine if start.isoformat() <= d <= end.isoformat()])
+        out.append({"start": start.isoformat(), "end": end.isoformat(),
+                    "total": total, "came": came,
+                    "pct": int(round(100.0 * came / total)) if total else 0})
+    return out
+
+
+def attend_trend_text(uid, weeks=6):
+    rows = attend_trend(uid, weeks)
+    lines = ["📈 <b>حضورك أسبوع بأسبوع</b>", ""]
+    if not any(r["total"] for r in rows):
+        lines.append("مفيش حصص مسجلة في الفترة دي.")
+        lines.append("")
+        lines.append("الحضور بيتسجل بكود الحصة: <code>/here</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bar_txt = ("█" * int(round(r["pct"] / 10.0))).ljust(10, "·")
+        label = "%s → %s" % (r["start"][5:], r["end"][5:])
+        lines.append("<code>%s</code> %s <b>%d%%</b> (%d/%d)"
+                     % (label, bar_txt, r["pct"], r["came"], max(r["total"], r["came"])))
+    have = [r for r in rows if r["total"]]
+    if have:
+        avg = int(round(sum(r["pct"] for r in have) / len(have)))
+        lines.append("")
+        lines.append("متوسطك: <b>%d%%</b>" % avg)
+        best = max(have, key=lambda r: r["pct"])
+        worst = min(have, key=lambda r: r["pct"])
+        if best["pct"] != worst["pct"]:
+            lines.append("أحسن أسبوع: %s (%d%%) · أوحش أسبوع: %s (%d%%)"
+                         % (best["start"][5:], best["pct"], worst["start"][5:], worst["pct"]))
+    lines.append("")
+    lines.append("الكشف كملف: <code>/attendfile</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendtrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        attend_trend_text(update.effective_user.id, args[0] if args else 6),
+        reply_markup=_home_kb())
+
+
+def mistake_calendar(uid, weeks=6):
+    """غلطاتك أسبوع بأسبوع: كام غلطة ظهرت وكام اتقفلت."""
+    uid = int(uid)
+    try:
+        weeks = max(2, min(12, int(str(weeks).strip())))
+    except (TypeError, ValueError):
+        weeks = 6
+    new_rows = {}
+    try:
+        for r in _all("SELECT seen_at FROM mistakes WHERE user_id=?", (uid,)):
+            d = str(r.get("seen_at") or "")[:10]
+            if d:
+                new_rows[d] = new_rows.get(d, 0) + 1
+    except Exception:  # noqa: BLE001
+        new_rows = {}
+    fix_rows = {}
+    try:
+        for r in _all("SELECT ts FROM px_events WHERE user_id=? AND kind='mistake_fixed'",
+                      (uid,)):
+            d = str(r.get("ts") or "")[:10]
+            if d:
+                fix_rows[d] = fix_rows.get(d, 0) + 1
+    except Exception:  # noqa: BLE001
+        fix_rows = {}
+    out = []
+    for start in _week_starts(weeks):
+        end = start + dt.timedelta(days=6)
+        lo, hi = start.isoformat(), end.isoformat()
+        new = sum(n for d, n in new_rows.items() if lo <= d <= hi)
+        fixed = sum(n for d, n in fix_rows.items() if lo <= d <= hi)
+        out.append({"start": lo, "end": hi, "new": new, "fixed": fixed, "net": new - fixed})
+    return out
+
+
+def mistake_calendar_text(uid, weeks=6):
+    rows = mistake_calendar(uid, weeks)
+    lines = ["🗓 <b>غلطاتك أسبوع بأسبوع</b>", ""]
+    if not any(r["new"] or r["fixed"] for r in rows):
+        lines.append("مفيش غلطات مسجلة في الفترة دي 👌")
+        lines.append("")
+        lines.append("ابدأ تمرين: <code>/daily</code>")
+        return "\n".join(lines)
+    for r in rows:
+        label = "%s → %s" % (r["start"][5:], r["end"][5:])
+        tail = ""
+        if r["net"] > 0:
+            tail = " · زادت %d" % r["net"]
+        elif r["net"] < 0:
+            tail = " · اتقفل أكتر بـ %d" % (-r["net"])
+        lines.append("<code>%s</code> جديدة <b>%d</b> · اتقفلت <b>%d</b>%s"
+                     % (label, r["new"], r["fixed"], tail))
+    tot_new = sum(r["new"] for r in rows)
+    tot_fix = sum(r["fixed"] for r in rows)
+    lines.append("")
+    lines.append("الإجمالي: جديدة <b>%d</b> · اتقفلت <b>%d</b>" % (tot_new, tot_fix))
+    if tot_new > tot_fix:
+        lines.append("⚠️ بتفتح غلطات أسرع من ما بتقفلها — ابدأ من: <code>/oldmistakes</code>")
+    elif tot_fix:
+        lines.append("👍 بتقفل أسرع من ما بتفتح — كمّل.")
+    lines.append("")
+    lines.append("نسبة الإغلاق لكل مستوى: <code>/mistakerate</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakecalendar(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        mistake_calendar_text(update.effective_user.id, args[0] if args else 6),
+        reply_markup=_home_kb())
+
+
 def mix_week_text(uid, days=7):
     """خطة أسبوع من جلسات منوّعة: كل يوم له تركيز وأمر جاهز."""
     uid = int(uid)

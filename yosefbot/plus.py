@@ -65,6 +65,7 @@ DEFAULT = {
     "notes_reviewed": {}, # "sid::title" -> تاريخ آخر مراجعة
     "pending_focus_mark": None,  # {"sid","title"} بعد جلسة تركيز على ملف
     "focus_goal_week": 0,        # هدف دقايق التركيز الأسبوعي
+    "card_goal_day": 0,          # هدف البطاقات اليومي
     "notes_srs": {},             # "sid::title" -> {"due": iso, "reps": n, "last": iso}
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
@@ -6398,6 +6399,8 @@ HELP_GROUPS = [
         ("/examweak", "امتحاناتك الجاية والمواضيع الضعيفة فيها"),
         ("/mix", "جلسة مذاكرة منوّعة (/mix 45)"),
         ("/mixweek", "خطة أسبوع من جلسات منوّعة"),
+        ("/cardgoal", "هدف البطاقات اليومي (/cardgoal 10)"),
+        ("/hardplan", "خطة الملفات الصعبة قبل أقرب امتحان"),
         ("/gradegoal", "الطريق لهدفك في كل مادة"),
         ("/tomorrow", "خطة بكرة: امتحانات وفاضل وخطوات"),
         ("/topicrev", "مواضيع محتاجة مراجعة دلوقتي"),
@@ -20962,6 +20965,19 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/hardplan", "/خطة_الصعب"):
+        return (hard_plan_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/cardgoal", "/هدف_بطاقاتي"):
+        if args:
+            ok, msg = set_card_goal_day(args[0], st)
+            st = load()
+            if not ok:
+                return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+            return (msg + chr(10) + chr(10) + card_goal_text(st),
+                    {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (card_goal_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mixweek", "/أسبوع_منوع"):
         return (mix_week_text(int(args[0]) if args and str(args[0]).isdigit() else 7, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28579,6 +28595,114 @@ def topic_note_add(ref, text, st=None):
     save(st)
     return True, "📝 اتسجلت ملاحظة على <b>%s</b> في %s: «%s»" % (
         _esc(_clip(name, 30)), _esc(sec.get("n") or sid), _esc(_clip(body, 60)))
+
+
+def today_cards(st=None):
+    """عدد البطاقات اللي راجعتها النهارده."""
+    st = load() if st is None else st
+    t = today()
+    n = 0
+    for v in (st.get("notes_srs") or {}).values():
+        if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
+            n += 1
+    return n
+
+
+def card_goal_text(st=None):
+    """هدف البطاقات اليومي وتقدمك فيه."""
+    st = load() if st is None else st
+    goal = int(st.get("card_goal_day") or 0)
+    have = today_cards(st)
+    lines = ["🗂 <b>هدف البطاقات اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف يومي محدد.")
+        lines.append("")
+        lines.append("حدّده: <code>/cardgoal 10</code>")
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * have / goal)))
+    lines.append("النهارده: <b>%d</b> من <b>%d</b> بطاقة (%d%%)" % (have, goal, pct))
+    lines.append("%s" % bar(pct))
+    left = goal - have
+    if left > 0:
+        lines.append("")
+        lines.append("فاضل <b>%d</b> بطاقة — ابدأ: <code>/reviewall</code>" % left)
+    else:
+        lines.append("")
+        lines.append("🎉 خلّصت هدف البطاقات النهارده.")
+    lines.append("")
+    lines.append("سلسلة المراجعة: <code>/reviewstreak</code> · خطة: <code>/srsplan</code>")
+    return "\n".join(lines)
+
+
+def set_card_goal_day(value, st=None):
+    """يحدد هدف البطاقات اليومي (٠ يلغيه)."""
+    st = load() if st is None else st
+    try:
+        n = int(str(value).strip())
+    except (TypeError, ValueError):
+        return False, "اكتب رقم البطاقات: <code>/cardgoal 10</code>"
+    if n < 0 or n > 200:
+        return False, "الهدف من ٠ لـ٢٠٠ بطاقة في اليوم."
+    st["card_goal_day"] = n
+    save(st)
+    if not n:
+        return True, "اتلغى هدف البطاقات اليومي."
+    return True, "🗂 هدف بطاقاتك اليومي: <b>%d</b> بطاقة." % n
+
+
+def hard_plan_text(st=None):
+    """خطة الملفات الصعبة قبل أقرب امتحان: إيه اللي تراجعه وامتى."""
+    st = load() if st is None else st
+    hard = {}
+    for k, v in (st.get("items") or {}).items():
+        if not isinstance(v, dict) or not v.get("hard"):
+            continue
+        if "::" not in str(k):
+            continue
+        sid, title = str(k).split("::", 1)
+        hard.setdefault(sid, []).append(title)
+    exams = [r for r in exam_rows(st) if r["days"] >= 0]
+    lines = ["🔥 <b>خطة الملفات الصعبة</b>", ""]
+    if not hard:
+        lines.append("مفيش ملفات متعلّمة صعب — تمام 👌")
+        lines.append("")
+        lines.append("لو ملف صعب عليك: <code>/hard fiqh::الوضوء</code>")
+        return "\n".join(lines)
+    if not exams:
+        lines.append("مفيش امتحان قريب مسجل — دي الملفات الصعبة كلها:")
+        lines.append("")
+        for sid in sorted(hard):
+            sec = section(sid) or {}
+            lines.append("<b>%s</b> — %d ملف: %s" % (
+                _esc(sec.get("n") or sid), len(hard[sid]),
+                " · ".join(_esc(_clip(t, 22)) for t in hard[sid][:5])))
+        lines.append("")
+        lines.append("سجّل امتحانك: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    near = exams[0]
+    sid = near["k"]
+    mine = hard.get(sid) or []
+    lines.append("أقرب امتحان: <b>%s</b> — %s" % (_esc(near["n"]), _days_text(near["days"])))
+    if not mine:
+        lines.append("")
+        lines.append("مفيش ملفات صعبة في المادة دي 👍 — راجع العادي: <code>/plan</code>")
+        others = sum(len(v) for k, v in hard.items() if k != sid)
+        if others:
+            lines.append("عندك <b>%d</b> ملف صعب في مواد تانية." % others)
+        return "\n".join(lines)
+    per_day = max(1, int(round(len(mine) / max(1, near["days"]))))
+    lines.append("عندك <b>%d</b> ملف صعب فيها" % len(mine))
+    if near["days"]:
+        lines.append("على %d يوم فاضل: حوالي <b>%d</b> ملف في اليوم"
+                     % (near["days"], per_day))
+    lines.append("")
+    for i, title in enumerate(mine[:10], 1):
+        lines.append("%d. %s" % (i, _esc(_clip(title, 40))))
+    if len(mine) > 10:
+        lines.append("وفاضل <b>%d</b> كمان." % (len(mine) - 10))
+    lines.append("")
+    lines.append("ابدأ: <code>/hardrev</code> · شيل العلامة: <code>/hardclearall</code>")
+    return "\n".join(lines)
 
 
 def mix_week_text(days=7, st=None):
