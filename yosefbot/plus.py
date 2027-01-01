@@ -6412,6 +6412,8 @@ HELP_GROUPS = [
         ("/did", "خلصت ملف وسجّل الدقايق (/did fiqh::الوضوء 30)"),
         ("/hardwhy", "ليه الملفات دي صعبة: أسباب غلطاتك"),
         ("/planready", "هل خطتك كفاية قبل الامتحانات"),
+        ("/examslip", "كشف امتحاناتك كملف للطباعة"),
+        ("/examdata", "فحص بيانات امتحاناتك (وقت/مكان)"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
@@ -20993,6 +20995,13 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         ok, msg = did_item(args[0], args[1] if len(args) > 1 else None, st)
         return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
+        return (exam_data_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examslip", "/كشف_امتحاناتي"):
+        return ("📅 كشف امتحاناتك جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "examslip")
     if cmd in ("/planready", "/خطتي_جاهزة"):
         return (plan_ready_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28765,6 +28774,84 @@ def did_item(ref, minutes=None, st=None):
         lines.append("خطتك فاضية — افتح خطة جديدة: <code>/plan</code>")
     return True, "\n".join(lines)
 
+
+
+
+def exam_data_text(st=None):
+    """فحص بيانات امتحاناتك: أي امتحان ناقصه وقت أو مكان."""
+    st = load() if st is None else st
+    rows = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines = ["🧾 <b>فحص بيانات امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    bad = 0
+    for r in rows:
+        sid = str(r.get("k") or "")
+        rec = exam_info(st, sid) or {}
+        missing = []
+        if not str(rec.get("time") or "").strip():
+            missing.append("الوقت")
+        if not str(rec.get("place") or "").strip():
+            missing.append("المكان")
+        if missing:
+            bad += 1
+            lines.append("⚠️ <b>%s</b> — %s (%s) · ناقص: %s"
+                         % (_esc(str(r.get("n") or sid)), r["date"],
+                            _days_text(int(r.get("days") or 0)), " و".join(missing)))
+            if "الوقت" in missing:
+                lines.append("   <code>/examtime %s 09:00</code>" % sid)
+            if "المكان" in missing:
+                lines.append("   <code>/examplace %s قاعة 3</code>" % sid)
+        else:
+            lines.append("✅ <b>%s</b> — %s (%s) · البيانات كاملة"
+                         % (_esc(str(r.get("n") or sid)), r["date"],
+                            _days_text(int(r.get("days") or 0))))
+    lines.append("")
+    lines.append("امتحانات جاية: <b>%d</b> · ناقصة بيانات: <b>%d</b>" % (len(rows), bad))
+    if not bad:
+        lines.append("كل البيانات كاملة 👌 — كشف للطباعة: <code>/examslip</code>")
+    return "\n".join(lines)
+
+
+def exams_slip_text(st=None):
+    """كشف امتحاناتك كملف للطباعة: التاريخ، الوقت، المكان، والفاضل."""
+    st = load() if st is None else st
+    rows = exam_rows(st)
+    lines = ["كشف امتحاناتي", "=" * 22, "اتولد: %s" % today(), ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة.")
+        lines.append("سجّل: /exam fiqh 2027-01-10")
+        return "\n".join(lines)
+    items = kit_items(st)
+    kit_done = len([it for it in items if it["done"]])
+    left_by_subj = {}
+    for sid, _idx, _title in plan_items(500, st):
+        left_by_subj[sid] = left_by_subj.get(sid, 0) + 1
+    for r in rows:
+        sid = str(r.get("k") or "")
+        days = int(r.get("days") or 0)
+        lines.append("<b>%s</b> — %s (%s)" % (str(r.get("n") or sid), r["date"],
+                                             _days_text(days)))
+        info = exam_info_line(sid, st)
+        if info:
+            lines.append("   " + info.replace("<b>", "").replace("</b>", ""))
+        left = left_by_subj.get(sid, 0)
+        if left:
+            lines.append("   فاضل في الخطة: %d ملف" % left)
+        else:
+            lines.append("   مفيش ملفات فاضلة في الخطة ✅")
+        lines.append("")
+    upcoming = [r for r in rows if int(r.get("days") or 0) >= 0]
+    lines.append("امتحانات جاية: %d · الشنطة جاهزة: %d من %d"
+                 % (len(upcoming), kit_done, len(items)))
+    if upcoming:
+        first = upcoming[0]
+        lines.append("أول امتحان: %s — %s" % (str(first.get("n") or ""),
+                                              _days_text(int(first.get("days") or 0))))
+    return "\n".join(lines)
 
 
 def plan_ready_text(st=None):

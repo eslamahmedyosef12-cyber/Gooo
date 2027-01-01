@@ -906,6 +906,16 @@ def _send_result(chat_id, res, message_id=None, reply_to=None):
                                 "caption": "\U0001F4C4 كشف درجاتك جاهز للطباعة"},
                {"document": ("yosef-gradeslip.txt", payload)}, mime="text/plain")
         return
+    if doc == "examslip":
+        try:
+            payload = plus.exams_slip_text().encode("utf-8")
+        except Exception as exc:  # noqa: BLE001
+            send(chat_id, "كشف الامتحانات فشل: %s" % type(exc).__name__)
+            return
+        upload("sendDocument", {"chat_id": chat_id,
+                                "caption": "\U0001F4C5 كشف امتحاناتك جاهز للطباعة"},
+               {"document": ("yosef-exams.txt", payload)}, mime="text/plain")
+        return
     if doc == "moodslip":
         try:
             payload = plus.mood_slip_text().encode("utf-8")

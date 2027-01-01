@@ -14994,6 +14994,8 @@ def command_handlers():
         CommandHandler("examlogfile", cmd_examlogfile),
         CommandHandler("streaks", cmd_streaks),
         CommandHandler("studied", cmd_studied),
+        CommandHandler("today", cmd_today),
+        CommandHandler("examdata", cmd_examdata),
         CommandHandler("classquesteta", cmd_classquesteta),
         CommandHandler("offlinetrend", cmd_offlinetrend),
         CommandHandler("offlinecheck", cmd_offlinecheck),
@@ -23656,6 +23658,8 @@ def help_lines() -> str:
         "/examlogfile كشف امتحاناتك ونتايجك كملف للطباعة\n"
         "/streaks كل سلاسلك في رسالة واحدة\n"
         "/studied سجّل مذاكرة درس في خطوة (/studied 3 2 45)\n"
+        "/today لوحة النهارده: امتحانك ودروسك والمستحق\n"
+        "/examdata فحص بيانات امتحاناتك (وقت/مكان/هدف)\n"
         "/classquesteta تحدي الفصل: متى نوصل الهدف\n"
         "/offlinetrend مذاكرتك برّه البوت أسبوع بأسبوع\n"
         "/offlinecheck أيام نشاط من غير تسجيل مذاكرة برّه البوت\n"
@@ -33460,6 +33464,184 @@ async def cmd_classquesteta(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(class_quest_eta_text(), reply_markup=_home_kb())
+
+
+def exam_data_gaps(uid):
+    """أي امتحان جاي ناقصه وقت أو مكان أو هدف."""
+    uid = int(uid)
+    out = []
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    goals = {}
+    try:
+        goals = {int(r["level"]): r for r in exam_goal_rows(uid)}
+    except Exception:  # noqa: BLE001
+        goals = {}
+    for e in exams:
+        lv = int(e["lv"])
+        meta = exam_meta(uid, lv) or {}
+        missing = []
+        if not str(meta.get("time") or "").strip():
+            missing.append("الوقت")
+        if not str(meta.get("place") or "").strip():
+            missing.append("المكان")
+        if lv not in goals:
+            missing.append("الهدف")
+        out.append({"lv": lv, "date": e["date"], "days": int(e["days"]),
+                    "missing": missing})
+    return out
+
+
+def exam_data_text(uid):
+    rows = exam_data_gaps(uid)
+    lines = ["🧾 <b>فحص بيانات امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("حدد موعد: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    bad = [r for r in rows if r["missing"]]
+    lines.append("امتحانات جاية: <b>%d</b> · ناقصة بيانات: <b>%d</b>"
+                 % (len(rows), len(bad)))
+    lines.append("")
+    for r in rows:
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else "فاضل %d يوم" % r["days"]))
+        if not r["missing"]:
+            lines.append("✅ م%d — %s (%s) · البيانات كاملة" % (r["lv"], r["date"], when))
+            continue
+        lines.append("⚠️ م%d — %s (%s) · ناقص: %s"
+                     % (r["lv"], r["date"], when, " و".join(r["missing"])))
+        if "الوقت" in r["missing"]:
+            lines.append("   <code>/examtime %d 09:00</code>" % r["lv"])
+        if "المكان" in r["missing"]:
+            lines.append("   <code>/examplace %d قاعة 3</code>" % r["lv"])
+        if "الهدف" in r["missing"]:
+            lines.append("   <code>/examgoal %d 85</code>" % r["lv"])
+    lines.append("")
+    if not bad:
+        lines.append("كل البيانات كاملة 👌 — كشف للطباعة: <code>/examslip</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examdata(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_data_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def today_board(uid):
+    """كل حاجة النهارده في مكان واحد: الامتحان، الدروس، المستحقات، والخطوة."""
+    uid = int(uid)
+    out = {"date": today().isoformat(), "exam": None, "lessons": [],
+           "cards": 0, "lessons_due": 0, "open_mistakes": 0, "ex_review": 0,
+           "streak": 0, "tip": ""}
+    try:
+        for e in level_exams(uid):
+            if int(e["days"]) >= 0:
+                meta = exam_meta(uid, e["lv"]) or {}
+                out["exam"] = {"lv": int(e["lv"]), "date": e["date"],
+                               "days": int(e["days"]),
+                               "time": str(meta.get("time") or ""),
+                               "place": str(meta.get("place") or "")}
+                break
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        rows = week_plan_rows(uid, 1)
+        if rows:
+            out["lessons"] = [c for c in (rows[0][1] or [])][:5]
+    except Exception:  # noqa: BLE001
+        out["lessons"] = []
+    try:
+        out["cards"] = srs_count(uid)
+    except Exception:  # noqa: BLE001
+        out["cards"] = 0
+    try:
+        out["lessons_due"] = len(lesson_review_due(uid, limit=50))
+    except Exception:  # noqa: BLE001
+        out["lessons_due"] = 0
+    try:
+        out["open_mistakes"] = int(_scalar(
+            "SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        out["open_mistakes"] = 0
+    try:
+        out["ex_review"] = int(_scalar(
+            "SELECT COUNT(*) FROM exercise_marks WHERE user_id=? AND mark='review'",
+            (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        out["ex_review"] = 0
+    try:
+        st = quiz_streak(uid)
+        out["streak"] = int((st or {}).get("cur") or 0) if isinstance(st, dict) else int(st or 0)
+    except Exception:  # noqa: BLE001
+        out["streak"] = 0
+    try:
+        out["tip"] = str((next_tip(uid) or {}).get("text") or "")
+    except Exception:  # noqa: BLE001
+        out["tip"] = ""
+    return out
+
+
+def today_text(uid):
+    """لوحة النهارده: امتحانك، دروسك، اللي مستحق، وخطوة واحدة."""
+    d = today_board(uid)
+    lines = ["🌤 <b>النهارده</b> — %s" % d["date"], ""]
+    if d["exam"]:
+        e = d["exam"]
+        when = ("النهارده" if e["days"] == 0 else
+                ("بكرة" if e["days"] == 1 else "فاضل %d يوم" % e["days"]))
+        bits = ["مستوى %d" % e["lv"], e["date"], when]
+        if e["time"]:
+            bits.append("الساعة %s" % e["time"])
+        if e["place"]:
+            bits.append("المكان %s" % e["place"])
+        lines.append("⚠️ أقرب امتحان: " + " · ".join(bits))
+    else:
+        lines.append("أقرب امتحان: مفيش موعد مسجل")
+    lines.append("")
+    if d["lessons"]:
+        lines.append("<b>دروس النهارده</b>")
+        for c in d["lessons"]:
+            if isinstance(c, (tuple, list)) and len(c) >= 3:
+                lines.append("  ☐ م%s · %s" % (c[0], esc(str(c[2])[:50])))
+            elif isinstance(c, dict):
+                lines.append("  ☐ م%s · %s" % (c.get("level") or c.get("lv") or "",
+                                               esc(str(c.get("title") or "")[:50])))
+        lines.append("")
+    lines.append("<b>المستحق عليك</b>")
+    if d["lessons_due"]:
+        lines.append("  📘 دروس مستحقة المراجعة: <b>%d</b> — <code>/lessonreview</code>"
+                     % d["lessons_due"])
+    if d["cards"]:
+        lines.append("  🗂 بطاقات مستحقة: <b>%d</b> — <code>/cards</code>" % d["cards"])
+    if d["open_mistakes"]:
+        lines.append("  ❌ أخطاء مفتوحة: <b>%d</b> — <code>/oldmistakes</code>"
+                     % d["open_mistakes"])
+    if d["ex_review"]:
+        lines.append("  🧩 تمارين للمراجعة: <b>%d</b> — <code>/exreview</code>"
+                     % d["ex_review"])
+    if not (d["lessons_due"] or d["cards"] or d["open_mistakes"] or d["ex_review"]):
+        lines.append("  مفيش حاجة مستحقة 👌 — افتح درس جديد: <code>/resume</code>")
+    lines.append("")
+    if d["tip"]:
+        lines.append("💡 <b>خطوتك الجاية:</b> %s" % d["tip"])
+        lines.append("")
+    if d["streak"]:
+        lines.append("🔥 سلسلة التمرين: <b>%d</b> يوم" % d["streak"])
+    lines.append("جلسة جاهزة: <code>/mix 30</code> · ورقة للطباعة: <code>/studyslip</code>")
+    return "\n".join(lines)
+
+
+async def cmd_today(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(today_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
 
 
 def studied_one(uid, lv, lesson, minutes=None):
