@@ -6420,6 +6420,8 @@ HELP_GROUPS = [
         ("/nextaction", "أهم خطوة واحدة دلوقتي"),
         ("/itemsleft", "الملفات الفاضلة في كل مادة"),
         ("/commitment", "التزامك بهدف اليوم والأسبوع"),
+        ("/misspace", "وتيرة إغلاق غلطاتك"),
+        ("/plancatch", "لمّ الفايت من الخطة على النهارده"),
         ("/dayload", "حمل النهارده بالدقايق"),
         ("/plancover", "هل خطتك بتغطي كل الفاضل"),
         ("/topicscover", "تغطية مواضيعك لكل مادة"),
@@ -21006,6 +21008,13 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/misspace", "/وتيرة_غلطاتي"):
+        return (miss_pace_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/plancatch", "/لمّ_الفايت"):
+        moved, msg = plan_catch_up(st)
+        return (msg + ("\n\n" + plan_catch_text(load()) if moved else ""),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/commitment", "/التزامي"):
         return (commitment_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30531,4 +30540,79 @@ def day_load_text(st=None):
         lines.append("و%d كمان." % (len(d["items"]) - 6))
     lines.append("")
     lines.append("ابدأ جلسة: <code>/focus</code> · الخطة كاملة: <code>/plan</code>")
+    return "\n".join(lines)
+
+# ---- cycle 275: وتيرة الغلطات + لمّ الفايت من الخطة ----
+def miss_pace(st=None):
+    """بنك الأخطاء: كام غلطة مفتوحة وكام في اليوم قبل الامتحان."""
+    st = st or load()
+    try:
+        open_rows = mistake_bank_rows(st=st, open_only=True)
+    except Exception:  # noqa: BLE001
+        open_rows = []
+    exams = [r for r in exam_rows(st) if int(r["days"]) >= 0]
+    days = int(exams[0]["days"]) if exams else None
+    per_day = None
+    if days is not None and days > 0 and open_rows:
+        per_day = int(-(-len(open_rows) // days))
+    oldest = ""
+    if open_rows:
+        oldest = str(open_rows[0].get("d") or "")[:10]
+    return {"open": len(open_rows), "days": days, "per_day": per_day,
+            "oldest": oldest, "exam": (exams[0]["n"] if exams else "")}
+
+
+def miss_pace_text(st=None):
+    """غلطاتك المفتوحة ÷ الأيام الباقية — وتيرة تقدر عليها."""
+    st = st or load()
+    d = miss_pace(st)
+    lines = ["🧮 <b>وتيرة الغلطات</b>", ""]
+    if not d["open"]:
+        lines.append("بنك أخطائك نضيف 👌 مفيش غلطة مفتوحة.")
+        return "\n".join(lines)
+    lines.append("مفتوح عندك <b>%d</b> غلطة." % d["open"])
+    if d["oldest"]:
+        lines.append("أقدمهم من <b>%s</b>." % d["oldest"][5:])
+    if d["days"] is None:
+        lines.append("مفيش امتحان متسجل — صلّح <b>%d</b> في اليوم وتخلصهم في أسبوع."
+                     % int(-(-d["open"] // 7)))
+    elif d["days"] == 0:
+        lines.append("امتحان <b>%s</b> النهارده — راجع اللي تعرفه بس." % _esc(d["exam"]))
+    elif d["per_day"]:
+        lines.append("امتحان <b>%s</b> فاضل <b>%d</b> يوم → <b>%d</b> غلطة في اليوم."
+                     % (_esc(d["exam"]), d["days"], d["per_day"]))
+    lines.append("")
+    lines.append("ابدأ بالأقدم: <code>/mb</code> · صلّح: <code>/mbfix 1</code>")
+    return "\n".join(lines)
+
+
+def plan_catch_up(st=None):
+    """يلم الفايت من الخطة ويحطه على النهارده."""
+    st = st or load()
+    rows = plan_missed_rows(st)
+    if not rows:
+        return 0, "مفيش حاجة فاتت من خطتك 👌"
+    t = today()
+    assigned = st.setdefault("plan_assigned", {})
+    moved = 0
+    for r in rows:
+        k = key(r["sid"], r["title"])
+        if k in assigned:
+            assigned[k] = t
+            moved += 1
+    save(st)
+    return moved, "✅ نُقل <b>%d</b> عنصر لخطة النهارده." % moved
+
+
+def plan_catch_text(st=None):
+    """قبل ما تلم: الفايت كام واللم هيعمل إيه."""
+    rows = plan_missed_rows(st or load())
+    lines = ["🧲 <b>لمّ الفايت من الخطة</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة فاتت 👌 خطتك ماشية.")
+        return "\n".join(lines)
+    lines.append("فايت <b>%d</b> عنصر من <b>%d</b> مادة." % (len(rows), len({r["name"] for r in rows})))
+    lines.append("أقدمهم: %s (%s)" % (_esc(rows[0]["title"][:40]), rows[0]["day"][5:]))
+    lines.append("")
+    lines.append("تنقلهم كلهم لخطة النهارده: <code>/plancatch</code>")
     return "\n".join(lines)

@@ -15000,6 +15000,8 @@ def command_handlers():
         CommandHandler("examprep", cmd_examprep),
         CommandHandler("weeklygoal", cmd_weeklygoal),
         CommandHandler("mistakepace", cmd_mistakepace),
+        CommandHandler("srsdue", cmd_srsdue),
+        CommandHandler("parentweekfile", cmd_parentweekfile),
         CommandHandler("weekrecap", cmd_weekrecap),
         CommandHandler("weeklyspeed", cmd_weeklyspeed),
         CommandHandler("studybudget", cmd_studybudget),
@@ -23672,6 +23674,8 @@ def help_lines() -> str:
         "/examprep كارت تجهيز كل امتحان جاي\n"
         "/weeklygoal هدف أسبوعي في الدروس وتقدمك فيه\n"
         "/mistakepace وتيرة إغلاق أخطائك قبل الامتحان\n"
+        "/srsdue بطاقاتك المستحقة النهارده\n"
+        "/parentweekfile تقرير الأسبوع للأهل كملف\n"
         "/weekrecap ملخص أسبوعك في أرقام\n"
         "/weeklyspeed وتيرتك وهل تكفي قبل الامتحان\n"
         "/studybudget كام حاجة تراجع في اليوم على قد الأيام الباقية\n"
@@ -35932,3 +35936,114 @@ async def cmd_weekrecap(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(week_recap_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+# ---- cycle 275: بطاقات مستحقة النهارده + تقرير الأسبوع للأهل كملف ----
+def srs_pace(uid):
+    """بطاقاتك المستحقة النهارده ووتيرتها قبل الامتحان."""
+    uid = int(uid)
+    due = 0
+    total = 0
+    try:
+        due = int(srs_count(uid))
+    except Exception:  # noqa: BLE001
+        due = 0
+    try:
+        total = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=?", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        total = 0
+    left = days_left(uid)
+    per_day = None
+    if left is not None and left > 0 and due:
+        per_day = int(-(-due // left))
+    return {"due": due, "total": total, "days_left": left, "per_day": per_day}
+
+
+def srs_pace_text(uid):
+    """البطاقات المستحقة: ابدأ بيهم النهارده، مش آخر يوم."""
+    b = srs_pace(uid)
+    lines = ["🃏 <b>بطاقات مستحقة</b>", ""]
+    if not b["total"]:
+        lines.append("معندكش بطاقات لسه.")
+        lines.append("أول ما تحل أسئلة، البطاقات بتتولد لوحدها: <code>/cards</code>")
+        return "\n".join(lines)
+    if not b["due"]:
+        lines.append("مفيش بطاقة مستحقة النهارده 👌")
+        lines.append("عندك <b>%d</b> بطاقة في المجموع." % b["total"])
+        lines.append("شوف الجاي: <code>/srsahead</code>")
+        return "\n".join(lines)
+    lines.append("مستحق النهارده: <b>%d</b> بطاقة من <b>%d</b>." % (b["due"], b["total"]))
+    if b["per_day"] is not None:
+        lines.append("فاضل <b>%d</b> يوم على الامتحان → <b>%d</b> بطاقة في اليوم تكفي."
+                     % (b["days_left"], b["per_day"]))
+    else:
+        lines.append("مفيش امتحان متسجل، فخدها على مهلك.")
+    lines.append("")
+    lines.append("ابدأ: <code>/cards</code> · تذكير: <code>/cardsnooze</code>")
+    return "\n".join(lines)
+
+
+async def cmd_srsdue(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(srs_pace_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def parent_week_file(uid):
+    """تقرير الأسبوع للأهل كملف نصي جاهز للطباعة أو الإرسال."""
+    uid = int(uid)
+    d = week_recap(uid)
+    t = today()
+    start = t - dt.timedelta(days=int(d["days"]) - 1)
+    lines = ["تقرير الأسبوع للأهل", "=" * 24,
+             "من %s لـ %s" % (start.isoformat(), t.isoformat()), ""]
+    lines.append("دروس فتحها: %d" % d["lessons"])
+    lines.append("أسئلة حلها: %d (دقة %d%%)" % (d["answers"], d["acc"]))
+    lines.append("أيام نشاط: %d من %d" % (d["active_days"], d["days"]))
+    lines.append("أخطاء لسه مفتوحة: %d" % d["open_mistakes"])
+    if d["goal"]:
+        lines.append("هدف الأسبوع: %d من %d درس" % (d["goal_done"], d["goal"]))
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0][:3]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        lines.append("")
+        lines.append("امتحانات جاية:")
+        for e in exams:
+            meta = exam_meta(uid, int(e["lv"])) or {}
+            bits = ["مستوى %d — %s" % (int(e["lv"]), e["date"]),
+                    ("فاضل %d يوم" % int(e["days"])) if int(e["days"]) else "النهارده"]
+            if str(meta.get("time") or "").strip():
+                bits.append("الساعة %s" % str(meta["time"]).strip())
+            if str(meta.get("place") or "").strip():
+                bits.append(str(meta["place"]).strip())
+            lines.append("  - " + " · ".join(bits))
+    lines.append("")
+    if d["active_days"] >= 5 and d["acc"] >= 70:
+        lines.append("الخلاصة: أسبوع قوي ومستقر.")
+    elif d["active_days"] >= 3:
+        lines.append("الخلاصة: ماشي كويس، محتاج يومين زيادة.")
+    else:
+        lines.append("الخلاصة: الأسبوع كان خفيف — محتاج انتظام أكتر.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("parentweek", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "parent-week.txt"
+
+
+async def cmd_parentweekfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = parent_week_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="👨‍👩‍👦 تقرير الأسبوع للأهل جاهز.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
