@@ -14985,6 +14985,8 @@ def command_handlers():
         CommandHandler("mix", cmd_mix),
         CommandHandler("mixweek", cmd_mixweek),
         CommandHandler("attendtrend", cmd_attendtrend),
+        CommandHandler("lessonfile", cmd_lessonfile),
+        CommandHandler("classattendfile", cmd_classattendfile),
         CommandHandler("mistakecalendar", cmd_mistakecalendar),
         CommandHandler("classplancheck", cmd_classplancheck),
         CommandHandler("parenttermfile", cmd_parenttermfile),
@@ -23629,6 +23631,8 @@ def help_lines() -> str:
         "/mix جلسة مذاكرة منوّعة بأوامر جاهزة (/mix 45)\n"
         "/mixweek خطة أسبوع من جلسات منوّعة\n"
         "/attendtrend حضورك أسبوع بأسبوع\n"
+        "/lessonfile ورقة درس للطباعة (/lessonfile 2 3)\n"
+        "/classattendfile (للمشرف) كشف حضور الفصل كملف\n"
         "/mistakecalendar غلطاتك أسبوع بأسبوع (جديدة/اتقفلت)\n"
         "/classplancheck (للمشرف) تعارض خطة الحصص مع الامتحانات\n"
         "/parenttermfile تقرير الترم للأهل كملف\n"
@@ -33285,6 +33289,134 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def lesson_sheet_file(uid, lv, lesson):
+    """ورقة درس للطباعة: العنوان، نقاط الدرس، ملاحظاتك، وتمارينه."""
+    uid = int(uid)
+    try:
+        lvn, lsn = int(str(lv).strip()), int(str(lesson).strip())
+    except (TypeError, ValueError):
+        return None, "اكتب المستوى ورقم الدرس: <code>/lessonfile 2 3</code>"
+    title, pts = lesson_points(lvn, lsn)
+    if not title:
+        return None, "مفيش درس بالرقم ده في المستوى %d." % lvn
+    lines = ["ورقة درس", "=" * 22,
+             "مستوى %d · درس %d — %s" % (lvn, lsn, title), ""]
+    try:
+        seen = _one("SELECT seen_at FROM lesson_progress WHERE user_id=? AND level=? "
+                    "AND lesson=?", (uid, lvn, lsn)) or {}
+    except Exception:  # noqa: BLE001
+        seen = {}
+    lines.append("الحالة: %s" % ("فتحته قبل كده (%s)" % str(seen.get("seen_at") or "")[:10]
+                                 if seen.get("seen_at") else "لسه ما فتحتهوش"))
+    lines.append("")
+    lines.append("نقاط الدرس:")
+    if pts:
+        for i, p in enumerate(pts, 1):
+            lines.append("%d. %s" % (i, str(p)[:300]))
+    else:
+        lines.append("(الدرس ده مفيهوش نقاط مكتوبة)")
+    notes = []
+    try:
+        notes = [r for r in lesson_note_rows(uid, lv=lvn) if int(r.get("lesson") or 0) == lsn]
+    except Exception:  # noqa: BLE001
+        notes = []
+    lines.append("")
+    lines.append("ملاحظاتك:")
+    if notes:
+        for r in notes[:10]:
+            lines.append("• %s" % str(r.get("note") or "")[:200])
+    else:
+        lines.append("(مفيش ملاحظات — اكتب: /lessonnote %d %d نص)" % (lvn, lsn))
+    try:
+        idx = ex_list(lvn, lsn)
+    except Exception:  # noqa: BLE001
+        idx = []
+    lines.append("")
+    if idx:
+        marks = {}
+        try:
+            marks = db.exercise_marks(uid, lvn, lsn) or {}
+        except Exception:  # noqa: BLE001
+            marks = {}
+        done = len([k for k, v in marks.items() if v in ("done", "ok", 1, True)])
+        lines.append("تمارين الدرس: %d" % len(idx))
+        if marks:
+            lines.append("حليت منها: %d" % done)
+        lines.append("ابدأ: /exercises %d %d" % (lvn, lsn))
+    else:
+        lines.append("الدرس ده مفيهوش تمارين.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("lesson-%d-%d" % (lvn, lsn), uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "lesson-%d-%d.txt" % (lvn, lsn)
+
+
+async def cmd_lessonfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    if len(args) < 2:
+        await update.message.reply_text(
+            "اكتب المستوى ورقم الدرس: <code>/lessonfile 2 3</code>",
+            reply_markup=_home_kb())
+        return
+    path, info = lesson_sheet_file(update.effective_user.id, args[0], args[1])
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📄 ورقة الدرس جاهزة للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الورقة اتجهّزت بس الإرسال فشل.", reply_markup=_home_kb())
+
+
+def class_attend_file(limit=500):
+    """كشف حضور الفصل كملف للطباعة: كل طالب وعدد حصصه ونسبته."""
+    d = attend_board(limit=limit)
+    if not d["total"]:
+        return None, "مفيش حصص مسجلة لسه — ابدأ حضور: /attend 15"
+    if not d["rows"]:
+        return None, "مفيش طلاب مسجلين في الفصل."
+    lines = ["كشف حضور الفصل", "=" * 22, "اتولد: %s" % today().isoformat(), "",
+             "عدد الحصص المسجلة: %d" % int(d["total"]), ""]
+    for i, r in enumerate(d["rows"], 1):
+        lines.append("%d) %s — %d من %d (%d%%)"
+                     % (i, r["name"], int(r["n"]), int(d["total"]), int(r["pct"])))
+    low = [r for r in d["rows"] if r["pct"] < 70]
+    lines.append("")
+    if low:
+        lines.append("أقل من 70%%: %d طالب" % len(low))
+    else:
+        lines.append("كل الطلاب فوق 70% 👌")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("classattend", 0, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "class-attend.txt"
+
+
+async def cmd_classattendfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    path, info = class_attend_file()
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📋 كشف حضور الفصل جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("الكشف اتجهّز بس الإرسال فشل.", reply_markup=owner_kb())
 
 
 def attend_trend(uid, weeks=6):

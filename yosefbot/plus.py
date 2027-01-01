@@ -6401,6 +6401,8 @@ HELP_GROUPS = [
         ("/mixweek", "خطة أسبوع من جلسات منوّعة"),
         ("/cardgoal", "هدف البطاقات اليومي (/cardgoal 10)"),
         ("/hardplan", "خطة الملفات الصعبة قبل أقرب امتحان"),
+        ("/sessionslip", "كشف جلسات التركيز كملف للطباعة"),
+        ("/topicslip", "كشف مواضيعك وثقتك كملف للطباعة"),
         ("/gradegoal", "الطريق لهدفك في كل مادة"),
         ("/tomorrow", "خطة بكرة: امتحانات وفاضل وخطوات"),
         ("/topicrev", "مواضيع محتاجة مراجعة دلوقتي"),
@@ -20965,6 +20967,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/sessionslip", "/كشف_جلساتي"):
+        return ("⏱ كشف جلسات التركيز جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "sessionslip")
+    if cmd in ("/topicslip", "/كشف_مواضيعي"):
+        return ("🗂 كشف مواضيعك وثقتك جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "topicslip")
     if cmd in ("/hardplan", "/خطة_الصعب"):
         return (hard_plan_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28606,6 +28616,89 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def sessions_slip_text(days=14, st=None):
+    """كشف جلسات التركيز للطباعة: يوم بيوم، والمجموع، والمتوسط."""
+    st = load() if st is None else st
+    try:
+        days = max(1, min(60, int(str(days).strip())))
+    except (TypeError, ValueError):
+        days = 14
+    rows = sessions_daily(days, st)
+    total = sum(r["min"] for r in rows)
+    lines = ["كشف جلسات التركيز", "=" * 22,
+             "آخر %d يوم · لحد %s" % (days, today()), ""]
+    if not total:
+        lines.append("مفيش جلسات مسجلة في الفترة دي.")
+        lines.append("ابدأ جلسة: /focus 25")
+        return "\n".join(lines)
+    names = ["الاتنين", "التلات", "الأربع", "الخميس", "الجمعة", "السبت", "الحد"]
+    for r in rows:
+        if not r["min"]:
+            continue
+        try:
+            wd = names[dt.date.fromisoformat(r["d"]).weekday()]
+        except ValueError:
+            wd = ""
+        lines.append("%s %s — %d دقيقة" % (r["d"], wd, int(r["min"])))
+    active = len([r for r in rows if r["min"]])
+    lines.append("")
+    lines.append("الإجمالي: %d دقيقة على %d يوم" % (total, active))
+    lines.append("المتوسط في اليوم النشط: %d دقيقة" % int(round(float(total) / max(1, active))))
+    best = max(rows, key=lambda r: r["min"])
+    lines.append("أحسن يوم: %s (%d دقيقة)" % (best["d"], int(best["min"])))
+    goal = week_focus_goal(st)
+    week_min = sum(r["min"] for r in sessions_daily(7, st))
+    if goal:
+        lines.append("")
+        lines.append("هدف الأسبوع: %d دقيقة · عملت %d (%d%%)"
+                     % (int(goal), week_min, int(round(100.0 * week_min / goal))))
+    return "\n".join(lines)
+
+
+def topics_slip_text(st=None):
+    """كشف مواضيعك وثقتك فيها للطباعة، مع آخر مراجعة وملاحظاتك."""
+    st = load() if st is None else st
+    topics = st.get("topics") or {}
+    notes = st.get("topic_notes") or {}
+    reviewed = st.get("topic_review") or {}
+    lines = ["كشف المواضيع والثقة", "=" * 22, "اتولد: %s" % today(), ""]
+    if not topics:
+        lines.append("مفيش مواضيع مسجلة لسه.")
+        lines.append("سجّل: /topics fiqh الوضوء 3")
+        return "\n".join(lines)
+    total = 0
+    for sid in sorted(topics):
+        rows = topics.get(sid) or {}
+        if not isinstance(rows, dict) or not rows:
+            continue
+        sec = section(sid) or {}
+        lines.append("— %s" % (sec.get("n") or sec.get("t") or sid))
+        ordered = sorted(rows.items(), key=lambda kv: int((kv[1] or {}).get("c") or 0))
+        for title, rec in ordered:
+            rec = rec if isinstance(rec, dict) else {}
+            c = int(rec.get("c") or 0)
+            k = key(sid, title)
+            last = str(reviewed.get(k) or "")
+            line = "   %s — %d/٥" % (str(title)[:40], c)
+            if last:
+                line += " · آخر مراجعة %s" % last
+            lines.append(line)
+            note = str(notes.get(k) or "")
+            if note:
+                lines.append("      ملاحظة: %s" % note[:80])
+            total += 1
+        lines.append("")
+    lines.append("إجمالي المواضيع: %d" % total)
+    weak = 0
+    for sid, rows in topics.items():
+        for _t, rec in (rows or {}).items():
+            if isinstance(rec, dict) and int(rec.get("c") or 0) <= 2:
+                weak += 1
+    if weak:
+        lines.append("مواضيع ثقتك فيها ٢/٥ أو أقل: %d — ابدأ بيها: /topicrev" % weak)
+    return "\n".join(lines)
 
 
 def card_goal_text(st=None):
