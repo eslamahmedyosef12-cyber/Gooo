@@ -70,6 +70,7 @@ DEFAULT = {
     "files_week_goal": 0,        # هدف عدد الملفات في الأسبوع
     "week_intent": "",           # نية الأسبوع: جملة واحدة كتبها بنفسه
     "week_intent_done": "",      # الأسبوع اللي اتحققت فيه النية (YYYY-Www)
+    "review_goal": 0,            # هدف مراجعة الملاحظات في اليوم (بطاقات)
     "flash_current": "",         # مفتاح البطاقة اللي بتتعرض دلوقتي
     "mood": {},                  # "YYYY-MM-DD" -> 1..5 (طاقتك)
     "journal": {},               # "YYYY-Www" -> نص التأمل الأسبوعي
@@ -6429,6 +6430,8 @@ HELP_GROUPS = [
         ("/coach", "ملخص المدرب في ٤ سطور"),
         ("/examcover", "نسبة استعدادك لكل امتحان"),
         ("/gradeready", "هل درجاتك حديثة قبل الامتحان"),
+        ("/reviewgoal", "هدف مراجعة يومي"),
+        ("/todayplan", "خطة النهارده في ٣ خطوات"),
         ("/intentdone", "علّم نية الأسبوع إنها اتحققت"),
         ("/weekintent", "نية الأسبوع بجملة واحدة"),
         ("/notequick", "ملاحظة على آخر ملف خلصته"),
@@ -21024,6 +21027,15 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/reviewgoal", "/هدف_المراجعة"):
+        if args:
+            ok, msg = set_review_goal(args[0], st)
+            return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+        return (review_goal_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/todayplan", "/خطة_النهارده"):
+        return (today_plan_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/gradeready", "/حداثة_درجاتي"):
         return (grade_ready_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31375,4 +31387,109 @@ def intent_status_text(st=None):
         lines.append("الحالة: لسه ماشي عليها 💪")
         lines.append("")
         lines.append("لما تخلصها: <code>/intentdone</code>")
+    return "\n".join(lines)
+
+# ---- cycle 284: هدف مراجعة يومي + خطة النهارده في ٣ خطوات ----
+def review_goal(st=None):
+    st = load() if st is None else st
+    try:
+        return max(0, min(50, int(st.get("review_goal") or 0)))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_review_goal(n, st=None):
+    st = load() if st is None else st
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب رقم من ٠ لـ٥٠: <code>/reviewgoal 5</code>"
+    if n < 0 or n > 50:
+        return False, "الهدف لازم يكون من ٠ لـ٥٠ بطاقة."
+    st["review_goal"] = n
+    save(st)
+    if not n:
+        return True, "اتقفل هدف المراجعة اليومي."
+    return True, "🔁 هدف المراجعة اليومي: <b>%d</b> بطاقة." % n
+
+
+def reviewed_today(st=None):
+    """كام بطاقة ملاحظة راجعتها النهارده."""
+    st = load() if st is None else st
+    t = today()
+    n = 0
+    for rec in (st.get("notes_srs") or {}).values():
+        if isinstance(rec, dict) and str(rec.get("last") or "")[:10] == t:
+            n += 1
+    return n
+
+
+def review_goal_text(st=None):
+    st = load() if st is None else st
+    goal = review_goal(st)
+    done = reviewed_today(st)
+    try:
+        due = len(flash_due(st))
+    except Exception:  # noqa: BLE001
+        due = 0
+    lines = ["🔁 <b>هدف المراجعة اليومي</b>", ""]
+    if not goal:
+        lines.append("مفيش هدف مراجعة متحدد.")
+        lines.append("")
+        lines.append("حدده: <code>/reviewgoal 5</code> — ٥ بطاقات في اليوم.")
+        lines.append("مستحق النهارده: <b>%d</b> بطاقة." % due)
+        return "\n".join(lines)
+    pct = min(100, int(round(100.0 * done / goal)))
+    lines.append("%s <b>%d/%d</b> بطاقة" % (bar(pct, 10), done, goal))
+    if done >= goal:
+        lines.append("خلصت هدف المراجعة النهارده ✅")
+    else:
+        lines.append("فاضل <b>%d</b> بطاقة — <code>/flash</code>" % (goal - done))
+    if due:
+        lines.append("مستحق النهارده: <b>%d</b>." % due)
+    lines.append("")
+    lines.append("غيّر الهدف: <code>/reviewgoal 10</code> · وقفه: <code>/reviewgoal 0</code>")
+    return "\n".join(lines)
+
+
+def today_plan_steps(st=None):
+    """خطة النهارده في ٣ خطوات مرقّمة."""
+    st = load() if st is None else st
+    steps = []
+    cm = commitment_board(st)
+    if cm["goal_day"] and cm["done_day"] < cm["goal_day"]:
+        steps.append({"text": "افتح <b>%d</b> ملف على هدف النهارده." % (cm["goal_day"] - cm["done_day"]),
+                      "cmd": "/planquick"})
+    order = plan_order_rows(st)
+    if order:
+        steps.append({"text": "ابدأ بـ<b>%s — %s</b>."
+                              % (_esc(order[0]["name"]), _esc(order[0]["title"][:35])),
+                      "cmd": "/planquick"})
+    try:
+        mp = miss_pace(st)
+    except Exception:  # noqa: BLE001
+        mp = {"open": 0}
+    if mp.get("open"):
+        steps.append({"text": "صلّح <b>%d</b> غلطة من بنك أخطائك." % int(mp["open"]),
+                      "cmd": "/mb"})
+    goal = review_goal(st)
+    done_r = reviewed_today(st)
+    if goal and done_r < goal:
+        steps.append({"text": "راجع <b>%d</b> بطاقة ملاحظات." % (goal - done_r),
+                      "cmd": "/flash"})
+    if not steps:
+        steps.append({"text": "مفيش حاجة مستعجلة — افتح ملف جديد أو خد بريك.",
+                      "cmd": "/plan"})
+    return steps[:3]
+
+
+def today_plan_text(st=None):
+    st = load() if st is None else st
+    steps = today_plan_steps(st)
+    lines = ["📋 <b>خطة النهارده</b>", ""]
+    for i, s2 in enumerate(steps, 1):
+        lines.append("%d) %s" % (i, s2["text"]))
+        lines.append("   <code>%s</code>" % s2["cmd"])
+    lines.append("")
+    lines.append("كل حاجة مرة واحدة: <code>/coach</code> · الحمل: <code>/dayload</code>")
     return "\n".join(lines)

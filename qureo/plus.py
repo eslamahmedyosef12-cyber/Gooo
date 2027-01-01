@@ -15009,6 +15009,8 @@ def command_handlers():
         CommandHandler("classweekrecap", cmd_classweekrecap),
         CommandHandler("reviewdays", cmd_reviewdays),
         CommandHandler("mistakerepeat", cmd_mistakerepeat),
+        CommandHandler("exammorning", cmd_exammorning),
+        CommandHandler("examnight", cmd_examnight),
         CommandHandler("goalsfile", cmd_goalsfile),
         CommandHandler("goalpace", cmd_goalpace),
         CommandHandler("examlist", cmd_examlist),
@@ -23696,6 +23698,8 @@ def help_lines() -> str:
         "/examlist خط امتحاناتك: اللي عدّى واللي جاي\n"
         "/reviewdays توزيع مراجعة الدروس على الأيام\n"
         "/mistakerepeat أسئلة غلطتها أكتر من مرة\n"
+        "/exammorning صباح الامتحان: وقت ومكان وشنطة\n"
+        "/examnight ليلة الامتحان: مراجعة خفيفة ونوم\n"
         "/goalsfile ملف بكل أهدافك\n"
         "/goalpace هدفك في الامتحان مقابل جاهزيتك\n"
         "/exampost خطوات بعد الامتحان\n"
@@ -36953,3 +36957,135 @@ async def cmd_goalsfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except TelegramError:
         pass
     await update.message.reply_text(info, reply_markup=_home_kb())
+
+# ---- cycle 284: صباح الامتحان + ليلة الامتحان ----
+def next_exam(uid, max_days=1):
+    """أقرب امتحان في خلال عدد أيام (أو None)."""
+    try:
+        for e in level_exams(uid):
+            d = int(e["days"])
+            if 0 <= d <= int(max_days):
+                return e
+    except Exception:  # noqa: BLE001
+        return None
+    return None
+
+
+def exam_morning_board(uid):
+    """صباح الامتحان: الوقت، المكان، والشنطة."""
+    uid = int(uid)
+    e = next_exam(uid, 0)
+    out = {"exam": None, "time": "", "place": "", "kit_left": [], "ready": True}
+    if not e:
+        return out
+    lv = int(e["lv"])
+    meta = exam_meta(uid, lv) or {}
+    out["exam"] = {"lv": lv, "date": e["date"], "days": int(e["days"])}
+    out["time"] = str(meta.get("time") or "").strip()
+    out["place"] = str(meta.get("place") or "").strip()
+    try:
+        out["kit_left"] = [it.get("t") for it in kit_items(uid) if not it.get("done")]
+    except Exception:  # noqa: BLE001
+        out["kit_left"] = []
+    out["ready"] = bool(out["time"] and out["place"] and not out["kit_left"])
+    return out
+
+
+def exam_morning_text(uid):
+    """صباح الامتحان: ٤ حاجات بس قبل ما تخرج."""
+    b = exam_morning_board(uid)
+    lines = ["☀️ <b>صباح الامتحان</b>", ""]
+    if not b["exam"]:
+        e = next_exam(uid, 30)
+        if e:
+            lines.append("مفيش امتحان النهارده.")
+            lines.append("أقرب امتحان: مستوى <b>%d</b> بعد <b>%d</b> يوم (%s)."
+                         % (int(e["lv"]), int(e["days"]), e["date"]))
+            lines.append("")
+            lines.append("تجهيزك: <code>/examprep</code>")
+        else:
+            lines.append("مفيش امتحان النهارده ولا مواعيد مسجلة.")
+            lines.append("سجّل: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    e = b["exam"]
+    lines.append("مستوى <b>%d</b> — النهارده (%s)" % (e["lv"], e["date"]))
+    lines.append("")
+    lines.append("١) الوقت: %s" % ("<b>%s</b>" % b["time"] if b["time"]
+                                    else "مش مسجل ⚠️ — <code>/examtime %d 09:00</code>" % e["lv"]))
+    lines.append("٢) المكان: %s" % ("<b>%s</b>" % b["place"] if b["place"]
+                                     else "مش مسجل ⚠️ — <code>/examplace %d قاعة 3</code>" % e["lv"]))
+    if b["kit_left"]:
+        lines.append("٣) الشنطة ناقصة: %s" % "، ".join(str(x) for x in b["kit_left"][:5]))
+        lines.append("   <code>/examkit</code>")
+    else:
+        lines.append("٣) الشنطة كاملة ✅")
+    lines.append("٤) كل حاجة تمام: ادخل مطمن، واقرأ السؤال مرتين.")
+    lines.append("")
+    lines.append("مش عارف تبدأ بإيه: <code>/examwarm</code>")
+    return "\n".join(lines)
+
+
+async def cmd_exammorning(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_morning_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_night_board(uid):
+    """ليلة الامتحان: مراجعة خفيفة + شنطة + نوم."""
+    uid = int(uid)
+    e = next_exam(uid, 1)
+    out = {"exam": None, "light": 0, "kit_left": [], "cards": 0}
+    if not e:
+        return out
+    lv = int(e["lv"])
+    out["exam"] = {"lv": lv, "date": e["date"], "days": int(e["days"])}
+    try:
+        out["light"] = len([r for r in review_queue_rows(uid) if int(r["lv"]) == lv])
+    except Exception:  # noqa: BLE001
+        out["light"] = 0
+    try:
+        out["kit_left"] = [it.get("t") for it in kit_items(uid) if not it.get("done")]
+    except Exception:  # noqa: BLE001
+        out["kit_left"] = []
+    try:
+        out["cards"] = int(srs_count(uid))
+    except Exception:  # noqa: BLE001
+        out["cards"] = 0
+    return out
+
+
+def exam_night_text(uid):
+    """ليلة الامتحان: راجع خفيف، جهّز الشنطة، ونام بدري."""
+    b = exam_night_board(uid)
+    lines = ["🌙 <b>ليلة الامتحان</b>", ""]
+    if not b["exam"]:
+        lines.append("مفيش امتحان بكرة 👌")
+        lines.append("شوف الأسبوع: <code>/examlist</code>")
+        return "\n".join(lines)
+    e = b["exam"]
+    when = "بكرة" if e["days"] == 1 else "النهارده"
+    lines.append("امتحان مستوى <b>%d</b> %s (%s)." % (e["lv"], when, e["date"]))
+    lines.append("")
+    lines.append("١) مراجعة خفيفة: <b>%d</b> حاجة على المستوى ده." % b["light"])
+    lines.append("   سيب الجديد، راجع اللي تعرفه: <code>/reviewqueue</code>")
+    if b["cards"]:
+        lines.append("٢) بطاقات مستحقة: <b>%d</b> — اقفل اللي تقدر عليه بس." % b["cards"])
+    else:
+        lines.append("٢) مفيش بطاقات مستحقة ✅")
+    if b["kit_left"]:
+        lines.append("٣) الشنطة: ناقص %s" % "، ".join(str(x) for x in b["kit_left"][:5]))
+    else:
+        lines.append("٣) الشنطة جاهزة ✅")
+    lines.append("٤) نام بدري — المخ بيرتب اللي ذاكرته وانت نايم.")
+    lines.append("")
+    lines.append("صباحًا: <code>/exammorning</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examnight(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_night_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
