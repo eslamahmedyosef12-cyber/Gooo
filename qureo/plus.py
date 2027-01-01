@@ -15003,6 +15003,8 @@ def command_handlers():
         CommandHandler("srsdue", cmd_srsdue),
         CommandHandler("weaklessons", cmd_weaklessons),
         CommandHandler("challengeday", cmd_challengeday),
+        CommandHandler("classweaklesson", cmd_classweaklesson),
+        CommandHandler("examcountdown", cmd_examcountdown),
         CommandHandler("parentslip", cmd_parentslip),
         CommandHandler("challengenext", cmd_challengenext),
         CommandHandler("parentweekfile", cmd_parentweekfile),
@@ -23681,6 +23683,7 @@ def help_lines() -> str:
         "/srsdue بطاقاتك المستحقة النهارده\n"
         "/weaklessons أضعف دروسك اللي بترجع لها\n"
         "/challengeday هدف تحدي الفصل النهارده\n"
+        "/examcountdown عدّاد الامتحانات بالوقت الفاضل\n"
         "/parentslip نص قصير للأهل على واتساب\n"
         "/challengenext اللي فوقك في تحدي الفصل\n"
         "/parentweekfile تقرير الأسبوع للأهل كملف\n"
@@ -36248,4 +36251,139 @@ async def cmd_parentslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(parent_slip_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 278: أضعف دروس الفصل + عدّاد الامتحان ----
+def class_weak_lessons(limit=8):
+    """أضعف دروس الفصل: أكتر دروس عليها «محتاج مراجعة» عند الطلاب."""
+    try:
+        rows = _all("SELECT level, lesson, COUNT(*) c, COUNT(DISTINCT user_id) u "
+                    "FROM exercise_marks WHERE mark='review' "
+                    "GROUP BY level, lesson ORDER BY c DESC, u DESC, level, lesson LIMIT ?",
+                    (int(limit),))
+    except Exception:  # noqa: BLE001
+        rows = []
+    out = []
+    for r in rows:
+        lv, ls = int(r.get("level") or 0), int(r.get("lesson") or 0)
+        try:
+            title = lesson_title(lv, ls) or ("درس %d" % ls)
+        except Exception:  # noqa: BLE001
+            title = "درس %d" % ls
+        out.append({"lv": lv, "lesson": ls, "n": int(r.get("c") or 0),
+                    "students": int(r.get("u") or 0), "title": title})
+    return out
+
+
+def class_weak_lessons_text():
+    """أضعف دروس الفصل — للمشرف عشان يعيدها في الحصة."""
+    rows = class_weak_lessons()
+    lines = ["🧭 <b>أضعف دروس الفصل</b>", ""]
+    if not rows:
+        lines.append("مفيش تمارين معلّمة «محتاج مراجعة» لحد دلوقتي.")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) <b>م%d — %s</b>" % (i, r["lv"], esc(clip(r["title"], 45))))
+        lines.append("   <i>%d تمرين · %d طالب</i>" % (r["n"], r["students"]))
+    top = rows[0]
+    lines.append("")
+    lines.append("ابدأ بيهم في الحصة: مستوى <b>%d</b> درس <b>%d</b>." % (top["lv"], top["lesson"]))
+    lines.append("نظرة على الفصل: <code>/classweak</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classweaklesson(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_weak_lessons_text(), reply_markup=_home_kb())
+
+
+def exam_countdown(uid):
+    """عدّاد لكل امتحان جاي: فاضل كام يوم/ساعة وإيه اللي لازم يخلص."""
+    uid = int(uid)
+    out = []
+    now_ts = dt.datetime.now()
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    queue = {}
+    try:
+        for r in review_queue_rows(uid):
+            queue[int(r["lv"])] = int(r["total"])
+    except Exception:  # noqa: BLE001
+        queue = {}
+    cards = 0
+    try:
+        cards = int(srs_count(uid))
+    except Exception:  # noqa: BLE001
+        cards = 0
+    for e in exams:
+        lv = int(e["lv"])
+        meta = exam_meta(uid, lv) or {}
+        hours = None
+        when = str(meta.get("time") or "").strip()
+        if int(e["days"]) == 0 and when:
+            try:
+                hh, mm = [int(x) for x in when.replace(".", ":").split(":")[:2]]
+                at = dt.datetime.combine(today(), dt.time(hh, mm))
+                hours = max(0, int((at - now_ts).total_seconds() // 3600))
+            except (TypeError, ValueError):
+                hours = None
+        out.append({"lv": lv, "date": e["date"], "days": int(e["days"]),
+                    "time": when, "place": str(meta.get("place") or ""),
+                    "hours": hours, "left": int(queue.get(lv) or 0)})
+    out.sort(key=lambda r: (r["days"], r["lv"]))
+    return {"exams": out, "cards": cards}
+
+
+def exam_countdown_text(uid):
+    """عدّاد الامتحانات: الوقت الفاضل بالظبط وإيه اللي لازم يخلص."""
+    d = exam_countdown(uid)
+    lines = ["⏰ <b>عدّاد الامتحانات</b>", ""]
+    if not d["exams"]:
+        lines.append("مفيش امتحانات مسجلة جاية.")
+        lines.append("سجّل موعدك: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    for e in d["exams"]:
+        if e["days"] == 0:
+            head = "🔥 <b>مستوى %d</b> — النهارده" % e["lv"]
+            if e["hours"] is not None:
+                head += " (فاضل %d ساعة)" % e["hours"]
+        elif e["days"] == 1:
+            head = "<b>مستوى %d</b> — بكرة" % e["lv"]
+        else:
+            head = "<b>مستوى %d</b> — فاضل %d يوم" % (e["lv"], e["days"])
+        lines.append(head)
+        if e["time"] or e["place"]:
+            bits = []
+            if e["time"]:
+                bits.append("الساعة %s" % e["time"])
+            if e["place"]:
+                bits.append(e["place"])
+            lines.append("   " + " · ".join(bits))
+        todo = []
+        if e["left"]:
+            todo.append("%d مراجعة" % e["left"])
+        if d["cards"]:
+            todo.append("%d بطاقة" % d["cards"])
+        if todo:
+            lines.append("   لازم يخلص: %s" % " · ".join(todo))
+        else:
+            lines.append("   نضيف ✅ راجع بس")
+    lines.append("")
+    first = d["exams"][0]
+    if first["days"] == 0:
+        lines.append("ركّز على مستوى <b>%d</b> بس النهارده." % first["lv"])
+    else:
+        lines.append("ابدأ بمستوى <b>%d</b> — <code>/examprep</code>" % first["lv"])
+    return "\n".join(lines)
+
+
+async def cmd_examcountdown(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_countdown_text(update.effective_user.id),
                                     reply_markup=_home_kb())

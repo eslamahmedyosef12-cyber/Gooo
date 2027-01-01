@@ -6423,6 +6423,8 @@ HELP_GROUPS = [
         ("/misspace", "وتيرة إغلاق غلطاتك"),
         ("/examgrades", "درجاتك قبل كل امتحان جاي"),
         ("/sessionplan", "طول جلسة النهارده"),
+        ("/itemsweek", "إنجاز الأسبوع لكل مادة"),
+        ("/weekendplan", "خطة الويكند"),
         ("/planorder", "بأي ملف تبدأ النهارده"),
         ("/mbcover", "غلطاتك على مواد الامتحانات الجاية"),
         ("/plancatch", "لمّ الفايت من الخطة على النهارده"),
@@ -21012,6 +21014,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/itemsweek", "/إنجاز_الأسبوع"):
+        return (items_week_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/weekendplan", "/خطة_الويكند"):
+        return (weekend_plan_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/sessionplan", "/جلسة_النهارده"):
         return (session_plan_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30824,4 +30832,128 @@ def plan_order_text(st=None):
         lines.append("   <i>%s</i>" % why)
     lines.append("")
     lines.append("ابدأ بالأول: <code>/focus</code> · الخطة: <code>/plan</code>")
+    return "\n".join(lines)
+
+# ---- cycle 278: إنجاز الأسبوع لكل مادة + خطة الويكند ----
+def items_week_rows(st=None, days=7):
+    """إنجاز آخر أسبوع لكل مادة: كام ملف خلصت."""
+    st = load() if st is None else st
+    start = now_local().date() - dt.timedelta(days=int(days) - 1)
+    per = {}
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        d = str(rec.get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if dd < start:
+            continue
+        sid = str(k).split("::", 1)[0]
+        per[sid] = per.get(sid, 0) + 1
+    out = []
+    for r in subject_progress(st):
+        out.append({"k": r["k"], "n": r["n"], "week": per.get(r["k"], 0),
+                    "pct": int(r["pct"]), "left": int(r["total"] - r["done"])})
+    out.sort(key=lambda r: (-r["week"], r["pct"], r["k"]))
+    return out
+
+
+def items_week_text(st=None, days=7):
+    """مين اللي اشتغلت عليه الأسبوع ده ومين سايبه."""
+    st = load() if st is None else st
+    rows = items_week_rows(st, days)
+    lines = ["📅 <b>إنجاز الأسبوع لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة.")
+        lines.append("ضيف مادة: <code>/class</code>")
+        return "\n".join(lines)
+    total = sum(r["week"] for r in rows)
+    lines.append("خلصت <b>%d</b> ملف آخر %d يوم." % (total, int(days)))
+    lines.append("")
+    for r in rows:
+        if not r["week"]:
+            lines.append("• <b>%s</b> — مفيش إنجاز · فاضل %d" % (_esc(r["n"]), r["left"]))
+        else:
+            lines.append("• <b>%s</b> — <b>%d</b> ملف · إجمالي %d%%"
+                         % (_esc(r["n"]), r["week"], r["pct"]))
+    lines.append("")
+    best = [r for r in rows if r["week"]]
+    idle = [r for r in rows if not r["week"] and r["left"]]
+    if best:
+        lines.append("أكتر مادة اشتغلت عليها: <b>%s</b>." % _esc(best[0]["n"]))
+    if idle:
+        lines.append("محتاجة لفتة: <b>%s</b> — <code>/plan</code>" % _esc(idle[0]["n"]))
+    return "\n".join(lines)
+
+
+def weekend_plan(st=None):
+    """خطة الويكند (الجمعة والسبت): توزيع الملفات الفاضلة على الأيام."""
+    st = load() if st is None else st
+    t = now_local().date()
+    days = [t + dt.timedelta(days=i) for i in range(7)]
+    days = [d for d in days if d.weekday() in (4, 5)]
+    rows = [r for r in items_left_rows(st) if r["left"]]
+    queue = []
+    for r in rows:
+        left = [title for title in file_titles(r["k"]) if not is_done(r["k"], title, st)]
+        for title in left:
+            queue.append({"sid": r["k"], "name": r["n"], "title": title})
+    avg = 0
+    try:
+        mins = [float(s.get("min") or 0) for s in (st.get("sessions_log") or [])[-20:]
+                if isinstance(s, dict) and float(s.get("min") or 0) > 0]
+        if mins:
+            avg = int(round(sum(mins) / len(mins)))
+    except Exception:  # noqa: BLE001
+        avg = 0
+    per_day = 0
+    if days and queue:
+        per_day = int(-(-len(queue) // len(days)))
+    plan = []
+    i = 0
+    for d in days:
+        chunk = queue[i:i + per_day] if per_day else []
+        i += len(chunk)
+        plan.append({"date": d.isoformat(), "items": chunk})
+    return {"days": [d.isoformat() for d in days], "plan": plan,
+            "total": len(queue), "per_day": per_day, "avg": avg,
+            "covered": i, "left_after": max(0, len(queue) - i)}
+
+
+def weekend_plan_text(st=None):
+    """خطة الويكند بالأرقام: إيه تتذاكر الجمعة وإيه السبت."""
+    st = load() if st is None else st
+    p = weekend_plan(st)
+    lines = ["🌤 <b>خطة الويكند</b>", ""]
+    if not p["days"]:
+        lines.append("مفيش أيام ويكند في الأسبوع الجاي.")
+        return "\n".join(lines)
+    if not p["total"]:
+        lines.append("مفيش ملفات فاضلة 👌 الويكند راحة.")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ملف · الويكند <b>%d</b> يوم → <b>%d</b> في اليوم."
+                 % (p["total"], len(p["days"]), p["per_day"]))
+    if p["avg"]:
+        lines.append("الوقت المتوقع: ≈ <b>%d</b> دقيقة في اليوم."
+                     % (p["per_day"] * p["avg"]))
+    lines.append("")
+    for day in p["plan"]:
+        lines.append("📌 <b>%s</b>" % day["date"][5:])
+        if not day["items"]:
+            lines.append("   مفيش ملفات")
+            continue
+        per = {}
+        for it in day["items"]:
+            per.setdefault(it["name"], []).append(it["title"])
+        for name, titles in per.items():
+            lines.append("   • <b>%s</b> — %s" % (_esc(name), _esc("، ".join(titles[:3]))))
+    if p["left_after"]:
+        lines.append("")
+        lines.append("فاضل <b>%d</b> ملف بعد الويكند." % p["left_after"])
+    lines.append("")
+    lines.append("الخطة الكاملة: <code>/plan</code> · الترتيب: <code>/planorder</code>")
     return "\n".join(lines)
