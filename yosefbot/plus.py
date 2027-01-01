@@ -6434,6 +6434,8 @@ HELP_GROUPS = [
         ("/reviewgoal", "هدف مراجعة يومي"),
         ("/plannow", "خطة الـ٢٠ دقيقة"),
         ("/goalpace", "وتيرة هدف الأسبوع"),
+        ("/mbquick", "غلطة سريعة على آخر ملف"),
+        ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
         ("/mbgoal", "هدف إغلاق الغلطات اليومي"),
         ("/weekpack", "حزمة الأسبوع في رسالة"),
@@ -21034,6 +21036,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/mbquick", "/غلطة_سريعة"):
+        ok, msg = mb_quick(" ".join(args), st)
+        return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/daypack", "/حزمة_النهارده"):
+        return (day_pack_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/goalpace", "/وتيرة_هدفي"):
         return (goal_pace_week_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31836,4 +31844,60 @@ def notes_pack_text(st=None):
         lines.append("• %s — <b>%d</b>" % (_esc(r["n"]), r["count"]))
     lines.append("")
     lines.append("راجع: <code>/flash</code> · الأسبوع: <code>/notesweekplan</code>")
+    return "\n".join(lines)
+
+# ---- cycle 288: غلطة سريعة على آخر ملف + حزمة النهارده ----
+def mb_quick(text, st=None):
+    """يسجل غلطة على آخر ملف خلصته من غير ما تكتب اسمه."""
+    st = load() if st is None else st
+    item = last_done_item(st)
+    if not item:
+        return False, "لسه ما خلصتش ملف — علّم ملف الأول: <code>/did</code>"
+    body = str(text or "").strip()
+    if not body:
+        return False, "اكتب الغلطة: <code>/mbquick نسيت شرط الترتيب</code>"
+    st.setdefault("mistake_bank", []).append({
+        "sid": item["sid"], "what": body[:200], "d": today(), "note": "", "fixed": ""})
+    save(st)
+    return True, ("🧷 اتحفظت غلطة على <b>%s — %s</b>."
+                  % (_esc(item["name"]), _esc(item["title"][:40])))
+
+
+def day_pack(st=None):
+    """أرقام النهارده: خطة، دقايق، مراجعة، وغلطات."""
+    st = load() if st is None else st
+    d = day_load(st)
+    mins = 0
+    try:
+        mins = int((st.get("minutes_by_day") or {}).get(today()) or 0)
+    except Exception:  # noqa: BLE001
+        mins = 0
+    cm = commitment_board(st)
+    return {"plan_total": len(d["items"]), "plan_done": d["done"],
+            "plan_left": len(d["left"]), "minutes": mins,
+            "goal_day": cm["goal_day"], "done_day": cm["done_day"],
+            "reviewed": reviewed_today(st), "review_goal": review_goal(st),
+            "mb_fixed": mb_fixed_today(st), "mb_goal": mb_goal(st)}
+
+
+def day_pack_text(st=None):
+    """حزمة النهارده بالأرقام — كل حاجة في سطر."""
+    st = load() if st is None else st
+    d = day_pack(st)
+    lines = ["📦 <b>حزمة النهارده</b>", ""]
+    if d["plan_total"]:
+        lines.append("الخطة: <b>%d/%d</b> ملف (فاضل %d)."
+                     % (d["plan_done"], d["plan_total"], d["plan_left"]))
+    else:
+        lines.append("الخطة: مفيش ملفات مظبوطة النهارده — <code>/plan</code>")
+    lines.append("هدف اليوم: <b>%d/%d</b> ملف." % (d["done_day"], d["goal_day"]))
+    if d["minutes"]:
+        lines.append("دقايق التركيز: <b>%d</b>." % d["minutes"])
+    if d["review_goal"]:
+        lines.append("مراجعة الملاحظات: <b>%d/%d</b> بطاقة."
+                     % (d["reviewed"], d["review_goal"]))
+    if d["mb_goal"]:
+        lines.append("غلطات اتقفلت: <b>%d/%d</b>." % (d["mb_fixed"], d["mb_goal"]))
+    lines.append("")
+    lines.append("خطوتك الجاية: <code>/plannow</code> · النظرة الكبيرة: <code>/coach</code>")
     return "\n".join(lines)

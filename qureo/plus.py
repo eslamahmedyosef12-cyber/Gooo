@@ -15013,6 +15013,8 @@ def command_handlers():
         CommandHandler("kitready", cmd_kitready),
         CommandHandler("plannow", cmd_plannow),
         CommandHandler("timerweek", cmd_timerweek),
+        CommandHandler("timerday", cmd_timerday),
+        CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
         CommandHandler("timer", cmd_timer),
         CommandHandler("parentkit", cmd_parentkit),
@@ -23708,6 +23710,7 @@ def help_lines() -> str:
         "/kitready شنطة كل امتحان جاي\n"
         "/plannow خطة الـ٢٠ دقيقة الجاية\n"
         "/timerweek دقايق مذاكرتك على الأسبوع\n"
+        "/timerday هدف دقايق النهارده\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -37468,3 +37471,120 @@ async def cmd_parentstudy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
     await update.message.reply_text(parent_study_text(update.effective_user.id),
                                     reply_markup=_home_kb())
+
+# ---- cycle 288: هدف دقايق النهارده + دقايق الفصل ----
+TMIN_KEY = "tgoal:%d"
+
+
+def timer_goal(uid):
+    try:
+        return max(0, min(600, int(float(meta_get(TMIN_KEY % int(uid), 0) or 0))))
+    except (TypeError, ValueError):
+        return 0
+
+
+def set_timer_goal(uid, n):
+    try:
+        n = int(n)
+    except (TypeError, ValueError):
+        return False, "اكتب عدد الدقايق: <code>/timerday 60</code>"
+    if n < 0 or n > 600:
+        return False, "الهدف لازم يكون من ٠ لـ٦٠٠ دقيقة."
+    meta_set(TMIN_KEY % int(uid), n)
+    if not n:
+        return True, "اتقفل هدف الدقايق اليومي."
+    return True, "⏱ هدفك النهارده: <b>%d</b> دقيقة مذاكرة." % n
+
+
+def timer_day_board(uid):
+    uid = int(uid)
+    goal = timer_goal(uid)
+    mins = timer_today(uid)
+    week = timer_week_board(uid)
+    return {"goal": goal, "min": mins, "week_avg": week["avg"],
+            "week_total": week["total"],
+            "pct": (min(100, int(round(100.0 * mins / goal))) if goal else 0)}
+
+
+def timer_day_text(uid):
+    """دقايق النهارده مقابل هدفك."""
+    b = timer_day_board(uid)
+    lines = ["⏱ <b>دقايق النهارده</b>", ""]
+    if b["goal"]:
+        lines.append("%s <b>%d/%d</b> دقيقة" % (bar(b["pct"], 10), b["min"], b["goal"]))
+        if b["min"] >= b["goal"]:
+            lines.append("خلصت هدف النهارده ✅")
+        else:
+            lines.append("فاضل <b>%d</b> دقيقة — <code>/timer start</code>"
+                         % (b["goal"] - b["min"]))
+    else:
+        lines.append("سجلت النهارده <b>%d</b> دقيقة." % b["min"])
+        lines.append("")
+        lines.append("حدد هدف: <code>/timerday 60</code> — ٦٠ دقيقة في اليوم.")
+    if b["week_total"]:
+        lines.append("")
+        lines.append("الأسبوع: <b>%d</b> دقيقة (متوسط %d في اليوم)."
+                     % (b["week_total"], b["week_avg"]))
+    lines.append("الأسبوع كامل: <code>/timerweek</code>")
+    return "\n".join(lines)
+
+
+async def cmd_timerday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = getattr(context, "args", None) or []
+    uid = update.effective_user.id
+    if args:
+        ok, msg = set_timer_goal(uid, args[0])
+        await update.message.reply_text(msg, reply_markup=_home_kb())
+        return
+    await update.message.reply_text(timer_day_text(uid), reply_markup=_home_kb())
+
+
+def class_study(days=7):
+    """دقايق مذاكرة الفصل بالمؤقت: المتوسط والمشاركين."""
+    d0, _d1 = range_bounds(today() - dt.timedelta(days=int(days) - 1), today())
+    _d2, d3 = day_bounds(today())
+    try:
+        row = _one("SELECT COALESCE(SUM(CAST(data AS INTEGER)),0) s, "
+                   "COUNT(DISTINCT user_id) u, COUNT(DISTINCT substr(ts,1,10)) d "
+                   "FROM px_events WHERE kind='study_minutes' AND ts>=? AND ts<?",
+                   (d0, d3)) or {}
+    except Exception:  # noqa: BLE001
+        row = {}
+    total = int(row.get("s") or 0)
+    users = int(row.get("u") or 0)
+    days_n = int(row.get("d") or 0)
+    return {"total": total, "users": users, "days": days_n,
+            "per_user": (int(round(total / float(users))) if users else 0),
+            "per_day": (int(round(total / float(days_n))) if days_n else 0)}
+
+
+def class_study_text(days=7):
+    """مذاكرة الفصل بالمؤقت — للمشرف."""
+    d = class_study(days)
+    lines = ["⏱ <b>مذاكرة الفصل</b>", ""]
+    if not d["total"]:
+        lines.append("مفيش دقايق مسجلة الأسبوع ده.")
+        lines.append("")
+        lines.append("شجّع الطلاب: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("إجمالي: <b>%d</b> دقيقة على <b>%d</b> طالب."
+                 % (d["total"], d["users"]))
+    lines.append("المتوسط للطالب: <b>%d</b> دقيقة." % d["per_user"])
+    lines.append("المتوسط لليوم: <b>%d</b> دقيقة." % d["per_day"])
+    lines.append("")
+    if d["per_user"] < 60:
+        lines.append("المتوسط أقل من ساعة للطالب — محتاج دفعة.")
+    else:
+        lines.append("المتوسط كويس 👌 حافظوا عليه.")
+    lines.append("أضعف الدروس: <code>/classweaklesson</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classstudy(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    await update.message.reply_text(class_study_text(), reply_markup=_home_kb())
