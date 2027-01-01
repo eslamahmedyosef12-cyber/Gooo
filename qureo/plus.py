@@ -14989,6 +14989,8 @@ def command_handlers():
         CommandHandler("studyslip", cmd_studyslip),
         CommandHandler("levelslip", cmd_levelslip),
         CommandHandler("mistakeslip", cmd_mistakeslip),
+        CommandHandler("lessonfind", cmd_lessonfind),
+        CommandHandler("studentreportfile", cmd_studentreportfile),
         CommandHandler("classexamslip", cmd_classexamslip),
         CommandHandler("classattendfile", cmd_classattendfile),
         CommandHandler("mistakecalendar", cmd_mistakecalendar),
@@ -23639,6 +23641,8 @@ def help_lines() -> str:
         "/studyslip ورقة مذاكرة اليوم للطباعة\n"
         "/levelslip كشف تقدمك في المستويات كملف\n"
         "/mistakeslip كراسة أخطائك كلها كملف للطباعة\n"
+        "/lessonfind بحث في محتوى الدروس (/lessonfind present perfect)\n"
+        "/studentreportfile (للمشرف) تقرير طالب كملف\n"
         "/classexamslip (للمشرف) كشف امتحانات الفصل كملف\n"
         "/classattendfile (للمشرف) كشف حضور الفصل كملف\n"
         "/mistakecalendar غلطاتك أسبوع بأسبوع (جديدة/اتقفلت)\n"
@@ -33297,6 +33301,149 @@ def _week_starts(weeks):
     t = today()
     this_mon = t - dt.timedelta(days=t.weekday())
     return [this_mon - dt.timedelta(days=7 * k) for k in range(int(weeks) - 1, -1, -1)]
+
+
+def lesson_search(word, limit=8):
+    """بحث في محتوى الدروس: بيرجع المستوى والدرس والنقطة اللي فيها الكلمة."""
+    q = str(word or "").strip().lower()
+    if len(q) < 2:
+        return []
+    out = []
+    try:
+        levels = C.index()["levels"]
+    except Exception:  # noqa: BLE001
+        return []
+    for lv in levels:
+        n = int(lv.get("n") or 0)
+        for ls in range(1, len(lv.get("lessons") or []) + 1):
+            title, pts = lesson_points(n, ls)
+            if not title:
+                continue
+            if q in str(title).lower():
+                out.append({"lv": n, "lesson": ls, "title": title,
+                            "where": "عنوان الدرس", "snippet": str(title)[:120]})
+                if len(out) >= int(limit):
+                    return out
+                continue
+            hit = None
+            for p in (pts or []):
+                if q in str(p).lower():
+                    hit = str(p)
+                    break
+            if hit:
+                out.append({"lv": n, "lesson": ls, "title": title,
+                            "where": "نقاط الدرس", "snippet": hit[:160]})
+                if len(out) >= int(limit):
+                    return out
+    return out
+
+
+def lesson_search_text(word, limit=8):
+    """نتايج البحث في الدروس."""
+    q = " ".join(str(word or "").split())
+    lines = ["🔍 <b>بحث في الدروس</b> — «%s»" % esc(q[:60]), ""]
+    if len(q) < 2:
+        lines.append("اكتب كلمتين على الأقل: <code>/lessonfind present perfect</code>")
+        return "\n".join(lines)
+    rows = lesson_search(q, limit)
+    if not rows:
+        lines.append("مفيش نتايج — جرّب كلمة تانية.")
+        lines.append("")
+        lines.append("فهرس الدروس: <code>/lessonmap 2</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>م%d · %s</b> — %s" % (r["lv"], esc(r["title"][:44]), r["where"]))
+        lines.append("   %s" % esc(r["snippet"]))
+        lines.append("   <code>/lessonrecap %d %d</code>" % (r["lv"], r["lesson"]))
+    lines.append("")
+    lines.append("عدد النتايج: <b>%d</b>" % len(rows))
+    return "\n".join(lines)
+
+
+async def cmd_lessonfind(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(lesson_search_text(" ".join(args)),
+                                    reply_markup=_home_kb())
+
+
+def student_report_file(word):
+    """تقرير طالب كامل كملف للمشرف: تقدم، دقة، أخطاء، حضور، امتحانات."""
+    s = find_student(word)
+    if not s:
+        return None, "مش لاقي طالب بالاسم ده — <code>/roster</code> يشوف القائمة."
+    uid = int(s["uid"])
+    lines = ["تقرير طالب", "=" * 22, "الاسم: %s" % str(s["name"])[:60],
+             "اتولد: %s" % today().isoformat(), ""]
+    try:
+        rows = level_breakdown(uid)
+    except Exception:  # noqa: BLE001
+        rows = []
+    active = [r for r in rows if r["lessons"] or r["answers"]]
+    if active:
+        lines.append("المستويات اللي فيها نشاط:")
+        for r in active[:10]:
+            acc = int(round(100.0 * r["correct"] / r["answers"])) if r["answers"] else 0
+            lines.append("  م%d — دروس %d/%d · أسئلة %d · دقة %d%% · أخطاء مفتوحة %d"
+                         % (int(r["level"]), r["lessons"], r["total"], r["answers"], acc,
+                            int(r.get("mistakes") or 0)))
+    else:
+        lines.append("لسه ما بدأش أي مستوى.")
+    lines.append("")
+    try:
+        _ensure_attend()
+        total_s = int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0)
+        mine = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        total_s = mine = 0
+    lines.append("الحضور: %d من %d حصة" % (mine, total_s))
+    open_m = 0
+    try:
+        open_m = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? AND mastered=0",
+                             (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        open_m = 0
+    lines.append("الأخطاء المفتوحة: %d" % open_m)
+    try:
+        exams = [r for r in level_exams(uid) if int(r["days"]) >= 0]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        lines.append("")
+        lines.append("امتحانات جاية:")
+        for e in exams[:5]:
+            lines.append("  م%d — %s (فاضل %d يوم)" % (int(e["lv"]), e["date"], int(e["days"])))
+    lines.append("")
+    lines.append("الخطوة الجاية: مراجعة أضعف مستوى + كلم ولي الأمر على الأرقام دي.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("studentreport-%d" % uid, uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "student-report.txt"
+
+
+async def cmd_studentreportfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    if not args:
+        await update.message.reply_text("اكتب اسم الطالب: <code>/studentreportfile يوسف</code>",
+                                        reply_markup=owner_kb())
+        return
+    path, info = student_report_file(" ".join(args))
+    if not path:
+        await update.message.reply_text(info, reply_markup=owner_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="📄 تقرير الطالب جاهز للطباعة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text("التقرير اتجهّز بس الإرسال فشل.", reply_markup=owner_kb())
 
 
 def mistakes_slip_file(uid, per_level=8):

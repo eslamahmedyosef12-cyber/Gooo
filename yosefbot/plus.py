@@ -6404,6 +6404,8 @@ HELP_GROUPS = [
         ("/sessionslip", "كشف جلسات التركيز كملف للطباعة"),
         ("/examkitfile", "شنطة الامتحان كملف للطباعة"),
         ("/weekfile", "تقرير الأسبوع كملف للطباعة"),
+        ("/doubtslip", "كشف أسئلتك للمدرس كملف للطباعة"),
+        ("/journalslip", "تأملاتك الأسبوعية كملف للطباعة"),
         ("/targetslip", "كشف الأهداف والدرجات كملف للطباعة"),
         ("/planslip", "خطة الأسبوع كملف للطباعة"),
         ("/topicslip", "كشف مواضيعك وثقتك كملف للطباعة"),
@@ -20971,6 +20973,14 @@ def handle_command(text, sections=None):
             return msg, None, None
         return msg + chr(10) + chr(10) + topics_text(st), {"inline_keyboard": [[
             {"text": "🔙 رجوع", "callback_data": "home"}]]}, None
+    if cmd in ("/doubtslip", "/كشف_أسئلتي"):
+        return ("❓ كشف أسئلتك للمدرس جاهز للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "doubtslip")
+    if cmd in ("/journalslip", "/كشف_تأملاتي"):
+        return ("📔 تأملاتك الأسبوعية جاهزة للطباعة.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "journalslip")
     if cmd in ("/weekfile", "/تقرير_أسبوعي_ملف"):
         return ("📄 تقرير الأسبوع جاهز للطباعة.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -28636,6 +28646,57 @@ def today_cards(st=None):
         if isinstance(v, dict) and str(v.get("last") or "")[:10] == t:
             n += 1
     return n
+
+
+def doubts_slip_text(st=None):
+    """كشف أسئلتك للمدرس للطباعة: كل مادة وأسئلتها، والمفتوح الأول."""
+    st = load() if st is None else st
+    rows = [r for r in (st.get("doubts") or []) if isinstance(r, dict)]
+    lines = ["أسئلتي للمدرس", "=" * 22, "اتولد: %s" % today(), ""]
+    if not rows:
+        lines.append("مفيش أسئلة مسجلة.")
+        lines.append("سجّل سؤال: /doubt fiqh إزاي أحسب نصيب الأم؟")
+        return "\n".join(lines)
+    open_n = [r for r in rows if not r.get("done")]
+    done_n = [r for r in rows if r.get("done")]
+    lines.append("مفتوح: %d · اتسأل: %d" % (len(open_n), len(done_n)))
+    lines.append("")
+    for sid in sorted({str(r.get("sid") or "") for r in rows}):
+        sec = section(sid) or {}
+        mine = [r for r in rows if str(r.get("sid") or "") == sid]
+        lines.append("— %s (%d سؤال)" % (str(sec.get("n") or sec.get("t") or sid), len(mine)))
+        for r in mine:
+            mark = "[x]" if r.get("done") else "[ ]"
+            lines.append("  %s %s" % (mark, str(r.get("q") or "")[:90]))
+            if r.get("d"):
+                lines.append("      (%s)" % str(r["d"])[:10])
+        lines.append("")
+    lines.append("علّم اللي سألته: /doubtdone · كلها: /doubtsdone")
+    return "\n".join(lines)
+
+
+def journal_slip_text(weeks=6, st=None):
+    """تأملاتك الأسبوعية كملف للطباعة."""
+    st = load() if st is None else st
+    try:
+        weeks = max(1, min(26, int(str(weeks).strip())))
+    except (TypeError, ValueError):
+        weeks = 6
+    rows = journal_rows(weeks, st)
+    lines = ["تأملاتي الأسبوعية", "=" * 22, "اتولد: %s" % today(), ""]
+    if not rows:
+        lines.append("مفيش تأملات مسجلة.")
+        lines.append("اكتب تأملك: /reflect")
+        return "\n".join(lines)
+    for r in rows:
+        label = str(r.get("label") or r.get("w") or "")
+        body = str(r.get("text") or r.get("t") or r.get("body") or "").strip()
+        lines.append("— %s" % label)
+        for ln in body.splitlines()[:12]:
+            lines.append("   %s" % ln[:120])
+        lines.append("")
+    lines.append("عدد الأسابيع: %d" % len(rows))
+    return "\n".join(lines)
 
 
 def week_slip_text(st=None):
