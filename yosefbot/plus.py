@@ -6411,6 +6411,8 @@ HELP_GROUPS = [
         ("/streaks", "كل سلاسلك في رسالة واحدة"),
         ("/did", "خلصت ملف وسجّل الدقايق (/did fiqh::الوضوء 30)"),
         ("/hardwhy", "ليه الملفات دي صعبة: أسباب غلطاتك"),
+        ("/planready", "هل خطتك كفاية قبل الامتحانات"),
+        ("/topicscover", "تغطية مواضيعك لكل مادة"),
         ("/hardwins", "الملفات اللي بقت سهلة"),
         ("/sleepslip", "كشف نومك كملف للطباعة"),
         ("/mbslip", "كراسة أخطائك كملف للطباعة"),
@@ -20991,6 +20993,12 @@ def handle_command(text, sections=None):
                     {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
         ok, msg = did_item(args[0], args[1] if len(args) > 1 else None, st)
         return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planready", "/خطتي_جاهزة"):
+        return (plan_ready_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/topicscover", "/تغطية_مواضيعي"):
+        return (topics_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/hardwhy", "/ليه_صعب"):
         return (hard_why_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -28756,6 +28764,92 @@ def did_item(ref, minutes=None, st=None):
     else:
         lines.append("خطتك فاضية — افتح خطة جديدة: <code>/plan</code>")
     return True, "\n".join(lines)
+
+
+
+def plan_ready_text(st=None):
+    """هل خطتك كفاية قبل الامتحانات: لكل مادة قريبة، فاضل كام ملف وكام يوم."""
+    st = load() if st is None else st
+    exams = [r for r in exam_rows(st) if int(r.get("days") or 0) >= 0]
+    lines = ["🧭 <b>هل خطتك كفاية قبل الامتحانات</b>", ""]
+    if not exams:
+        lines.append("مفيش امتحانات مسجلة — سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    left_by_subj = {}
+    for sid, _idx, _title in plan_items(500, st):
+        left_by_subj[sid] = left_by_subj.get(sid, 0) + 1
+    risky = []
+    for e in exams[:6]:
+        sid = str(e.get("k") or "")
+        days = int(e.get("days") or 0)
+        left = left_by_subj.get(sid, 0)
+        name = _esc(str(e.get("n") or sid))
+        if not left:
+            lines.append("✅ <b>%s</b> — مفيش ملفات فاضلة في الخطة (%s)"
+                         % (name, _days_text(days)))
+            continue
+        per_day = float(left) / max(1, days) if days else float(left)
+        if days == 0:
+            lines.append("⚠️ <b>%s</b> — امتحان النهارده وفاضل <b>%d</b> ملف!" % (name, left))
+            risky.append(sid)
+        elif per_day > 3:
+            lines.append("⚠️ <b>%s</b> — فاضل <b>%d</b> ملف في <b>%d</b> يوم (%.1f في اليوم)"
+                         % (name, left, days, per_day))
+            risky.append(sid)
+        else:
+            lines.append("✅ <b>%s</b> — فاضل <b>%d</b> ملف في <b>%d</b> يوم"
+                         % (name, left, days))
+    lines.append("")
+    if risky:
+        lines.append("مواد محتاجة قرار: <b>%d</b>" % len(risky))
+        lines.append("حرّك الخطة: <code>/planshift</code> · ركّز: <code>/mix 30</code>")
+    else:
+        lines.append("خطتك ماشية مع امتحاناتك 👌")
+    lines.append("")
+    lines.append("التفاصيل: <code>/plan</code> · خطة المادة: <code>/examplan</code>")
+    return "\n".join(lines)
+
+
+def topics_cover_text(st=None):
+    """تغطية مواضيعك لكل مادة: كام موضوع مسجل من كام ملف."""
+    st = load() if st is None else st
+    topics = st.get("topics") or {}
+    lines = ["🗂 <b>تغطية مواضيعك</b>", ""]
+    if not topics:
+        lines.append("مفيش مواضيع مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/topics fiqh الوضوء 3</code>")
+        return "\n".join(lines)
+    exams = {str(r.get("k") or ""): r for r in exam_rows(st)}
+    rows = []
+    for sid, items in topics.items():
+        if not isinstance(items, dict):
+            continue
+        files = file_titles(sid)
+        n_files = len(files)
+        n_topics = len(items)
+        pct = int(round(100.0 * min(n_topics, n_files) / n_files)) if n_files else 0
+        e = exams.get(sid)
+        rows.append({"sid": sid, "n": (section(sid) or {}).get("n") or sid,
+                     "topics": n_topics, "files": n_files, "pct": pct,
+                     "days": int(e.get("days") or 0) if e else None})
+    rows.sort(key=lambda r: (r["pct"], r["days"] if r["days"] is not None else 999))
+    for r in rows:
+        tail = ""
+        if r["days"] is not None:
+            tail = " · امتحان %s" % _days_text(r["days"])
+        lines.append("<b>%s</b> — %d موضوع من %d ملف (%d%%)%s"
+                     % (_esc(str(r["n"])), r["topics"], r["files"], r["pct"], tail))
+    weak = [r for r in rows if r["pct"] < 50]
+    lines.append("")
+    if weak:
+        lines.append("⚠️ مواد تغطيتها أقل من 50%%: <b>%d</b> — سجّل مواضيعها: "
+                     "<code>/topics %s موضوع 3</code>" % (len(weak), weak[0]["sid"]))
+    else:
+        lines.append("تغطيتك كويسة 👌 — راجع المواضيع الضعيفة: <code>/topicrev</code>")
+    lines.append("")
+    lines.append("كشف للطباعة: <code>/topicslip</code> · الأضعف: <code>/topicorder</code>")
+    return "\n".join(lines)
 
 
 def hard_why_text(st=None):

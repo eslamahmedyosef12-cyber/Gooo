@@ -14994,6 +14994,8 @@ def command_handlers():
         CommandHandler("examlogfile", cmd_examlogfile),
         CommandHandler("streaks", cmd_streaks),
         CommandHandler("studied", cmd_studied),
+        CommandHandler("classquesteta", cmd_classquesteta),
+        CommandHandler("offlinetrend", cmd_offlinetrend),
         CommandHandler("offlinecheck", cmd_offlinecheck),
         CommandHandler("confdrop", cmd_confdrop),
         CommandHandler("confslip", cmd_confslip),
@@ -23654,6 +23656,8 @@ def help_lines() -> str:
         "/examlogfile كشف امتحاناتك ونتايجك كملف للطباعة\n"
         "/streaks كل سلاسلك في رسالة واحدة\n"
         "/studied سجّل مذاكرة درس في خطوة (/studied 3 2 45)\n"
+        "/classquesteta تحدي الفصل: متى نوصل الهدف\n"
+        "/offlinetrend مذاكرتك برّه البوت أسبوع بأسبوع\n"
         "/offlinecheck أيام نشاط من غير تسجيل مذاكرة برّه البوت\n"
         "/confdrop دروس ثقتك نزلت فيها\n"
         "/confslip كشف ثقتك في الدروس كملف للطباعة\n"
@@ -33329,6 +33333,133 @@ def _as_int(v):
         return int(v or 0)
     except (TypeError, ValueError):
         return 0
+
+
+def offline_trend(uid, weeks=6):
+    """دقايق مذاكرتك برّه البوت أسبوع بأسبوع."""
+    uid = int(uid)
+    try:
+        weeks = max(2, min(12, int(str(weeks).strip())))
+    except (TypeError, ValueError):
+        weeks = 6
+    t = today()
+    this_mon = t - dt.timedelta(days=t.weekday())
+    rows = _all("SELECT day, minutes FROM px_offline WHERE user_id=?", (uid,))
+    out = []
+    for k in range(weeks - 1, -1, -1):
+        start = this_mon - dt.timedelta(days=7 * k)
+        end = start + dt.timedelta(days=6)
+        lo, hi = start.isoformat(), end.isoformat()
+        mins = sum(int(r.get("minutes") or 0) for r in rows
+                   if lo <= str(r.get("day") or "")[:10] <= hi)
+        days = len({str(r.get("day") or "")[:10] for r in rows
+                    if lo <= str(r.get("day") or "")[:10] <= hi})
+        out.append({"start": lo, "end": hi, "minutes": mins, "days": days})
+    return out
+
+
+def offline_trend_text(uid, weeks=6):
+    rows = offline_trend(uid, weeks)
+    lines = ["📚 <b>مذاكرتك برّه البوت أسبوع بأسبوع</b>", ""]
+    if not any(r["minutes"] for r in rows):
+        lines.append("مفيش مذاكرة مسجلة برّه البوت في الفترة دي.")
+        lines.append("")
+        lines.append("سجّل: <code>/offline 3 45</code>")
+        return "\n".join(lines)
+    peak = max(r["minutes"] for r in rows) or 1
+    for r in rows:
+        fill = int(round(10.0 * r["minutes"] / peak))
+        lines.append("<code>%s → %s</code> %s <b>%d</b> دقيقة (%d يوم)"
+                     % (r["start"][5:], r["end"][5:], ("█" * fill).ljust(10, "·"),
+                        r["minutes"], r["days"]))
+    total = sum(r["minutes"] for r in rows)
+    have = [r for r in rows if r["minutes"]]
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> دقيقة · متوسط الأسبوع النشط: <b>%d</b> دقيقة"
+                 % (total, int(round(float(total) / max(1, len(have))))))
+    best = max(rows, key=lambda r: r["minutes"])
+    lines.append("أحسن أسبوع: %s (%d دقيقة)" % (best["start"][5:], best["minutes"]))
+    lines.append("")
+    lines.append("أرقامك: <code>/offlinestats</code> · الكشف: <code>/offlinesheet</code>")
+    return "\n".join(lines)
+
+
+async def cmd_offlinetrend(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    args = list(getattr(context, "args", None) or [])
+    await update.message.reply_text(
+        offline_trend_text(update.effective_user.id, args[0] if args else 6),
+        reply_markup=_home_kb())
+
+
+def class_quest_eta():
+    """بمعدل الفصل ده، هنوصل هدف التحدي إمتى — ومين أقرب للهدف."""
+    p = class_quest_progress()
+    goal = int(p.get("goal") or 0)
+    total = int(p.get("total") or 0)
+    days = int(p.get("days") or 0)
+    out = {"goal": goal, "total": total, "days_left": days,
+           "per": p.get("per") or {}, "players": int(p.get("players") or 0),
+           "eta_days": None, "top": []}
+    names = {}
+    try:
+        for s in roster_rows(limit=500):
+            names[int(s["uid"])] = str(s["name"] or "")
+    except Exception:  # noqa: BLE001
+        names = {}
+    per = sorted((p.get("per") or {}).items(), key=lambda kv: -int(kv[1] or 0))[:5]
+    out["top"] = [{"name": names.get(int(uid)) or str(uid), "n": int(n or 0)}
+                  for uid, n in per]
+    if goal and total and days:
+        rate = float(total) / max(1, 7 - days)
+        if rate > 0 and total < goal:
+            out["eta_days"] = int(-(-(goal - total) // rate))
+    return out
+
+
+def class_quest_eta_text():
+    d = class_quest_eta()
+    lines = ["🏁 <b>تحدي الفصل — متى نوصل الهدف</b>", ""]
+    if not d["goal"]:
+        lines.append("مفيش هدف تحددي محدد للفصل.")
+        lines.append("")
+        lines.append("حدده: <code>/classquest 500</code>")
+        return "\n".join(lines)
+    lines.append("الهدف: <b>%d</b> إجابة · وصلنا <b>%d</b> · فاضل <b>%d</b> يوم"
+                 % (d["goal"], d["total"], d["days_left"]))
+    if d["total"] >= d["goal"]:
+        lines.append("")
+        lines.append("🎉 الفصل وصل الهدف — ارفعوه: <code>/classquest %d</code>"
+                     % (d["goal"] * 2))
+    elif d["eta_days"] is None:
+        lines.append("")
+        lines.append("لسه محتاجين إجابات — ابدأوا: <code>/daily</code>")
+    else:
+        lines.append("")
+        left = d["goal"] - d["total"]
+        lines.append("بمعدل الفصل ده: فاضل حوالي <b>%d</b> يوم للهدف." % d["eta_days"])
+        if d["eta_days"] > d["days_left"]:
+            lines.append("⚠️ الهدف محتاج سرعة أعلى من كده — التحدي بيقفل بعد %d يوم."
+                         % d["days_left"])
+        else:
+            lines.append("✅ المعدل كفاية — كمّلوا.")
+        per_day = int(-(-left // max(1, d["days_left"])))
+        lines.append("المطلوب في اليوم: <b>%d</b> إجابة صح." % per_day)
+    if d["top"]:
+        lines.append("")
+        lines.append("المتصدرين:")
+        for i, r in enumerate(d["top"], 1):
+            lines.append("%d. %s — <b>%d</b>" % (i, esc(r["name"]), r["n"]))
+    lines.append("")
+    lines.append("الترتيب الكامل: <code>/challengeboard</code> · كملف: <code>/challengefile</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classquesteta(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_quest_eta_text(), reply_markup=_home_kb())
 
 
 def studied_one(uid, lv, lesson, minutes=None):
