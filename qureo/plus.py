@@ -15002,6 +15002,8 @@ def command_handlers():
         CommandHandler("mistakepace", cmd_mistakepace),
         CommandHandler("srsdue", cmd_srsdue),
         CommandHandler("weaklessons", cmd_weaklessons),
+        CommandHandler("challengeday", cmd_challengeday),
+        CommandHandler("parentslip", cmd_parentslip),
         CommandHandler("challengenext", cmd_challengenext),
         CommandHandler("parentweekfile", cmd_parentweekfile),
         CommandHandler("weekrecap", cmd_weekrecap),
@@ -23678,6 +23680,8 @@ def help_lines() -> str:
         "/mistakepace وتيرة إغلاق أخطائك قبل الامتحان\n"
         "/srsdue بطاقاتك المستحقة النهارده\n"
         "/weaklessons أضعف دروسك اللي بترجع لها\n"
+        "/challengeday هدف تحدي الفصل النهارده\n"
+        "/parentslip نص قصير للأهل على واتساب\n"
         "/challengenext اللي فوقك في تحدي الفصل\n"
         "/parentweekfile تقرير الأسبوع للأهل كملف\n"
         "/weekrecap ملخص أسبوعك في أرقام\n"
@@ -36148,4 +36152,100 @@ async def cmd_challengenext(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(challenge_next_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 277: هدف التحدي اليومي + نص قصير للأهل ----
+def challenge_day_board(uid=None):
+    """هدف تحدي الفصل النهارده: كام إجابة محتاجين وانت جبت كام."""
+    p = class_quest_progress()
+    goal = int(p.get("goal") or 0)
+    total = int(p.get("total") or 0)
+    days = int(p.get("days") or 0)
+    need_today = None
+    if goal and total < goal:
+        need_today = int(-(-(goal - total) // max(1, days)))
+    mine = 0
+    if uid:
+        try:
+            d0 = today().isoformat()
+            mine = int(_scalar(
+                "SELECT COUNT(*) FROM px_events WHERE user_id=? AND substr(ts,1,10)=? AND "
+                "(kind='qotd' AND data='ok' OR kind='srs_answer' AND data='ok' "
+                "OR kind='daily_answer' AND data LIKE '%:ok' OR kind='drill_answer' AND data='1')",
+                (int(uid), d0)) or 0)
+        except Exception:  # noqa: BLE001
+            mine = 0
+    return {"goal": goal, "total": total, "days": days,
+            "need_today": need_today, "mine_today": mine,
+            "players": int(p.get("players") or 0),
+            "done": bool(goal and total >= goal)}
+
+
+def challenge_day_text(uid=None):
+    """تحدي الفصل النهارده: كام إجابة محتاجين عشان نخلص الهدف في وقته."""
+    b = challenge_day_board(uid)
+    lines = ["🏁 <b>تحدي الفصل النهارده</b>", ""]
+    if not b["goal"]:
+        lines.append("مفيش هدف متحدد للتحدي الأسبوع ده.")
+        if b["total"]:
+            lines.append("الفصل جاوب صح <b>%d</b> إجابة." % b["total"])
+        lines.append("")
+        lines.append("شوف اللوحة: <code>/challengeboard</code>")
+        return "\n".join(lines)
+    if b["done"]:
+        lines.append("الفصل خلّص الهدف <b>%d/%d</b> 🎉" % (b["total"], b["goal"]))
+        lines.append("زيدوا الهدف: <code>/classquest %d</code>" % (b["goal"] + 100))
+        return "\n".join(lines)
+    lines.append("وصلنا <b>%d</b> من <b>%d</b> · فاضل <b>%d</b> يوم."
+                 % (b["total"], b["goal"], b["days"]))
+    lines.append("محتاجين <b>%d</b> إجابة صح في اليوم عشان نلحق." % (b["need_today"] or 0))
+    if uid:
+        lines.append("")
+        lines.append("انت جبت النهارده: <b>%d</b>." % b["mine_today"])
+        if b["need_today"] and b["mine_today"] >= b["need_today"]:
+            lines.append("عملت نصيبك وكفاية 👏")
+        else:
+            left = (b["need_today"] or 0) - b["mine_today"]
+            lines.append("فاضلك <b>%d</b> عشان تاخد نصيبك." % max(0, left))
+    lines.append("")
+    lines.append("سؤال اليوم: <code>/daily</code> · اللوحة: <code>/challengeboard</code>")
+    return "\n".join(lines)
+
+
+async def cmd_challengeday(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(challenge_day_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def parent_slip_text(uid):
+    """نص قصير للأهل — ٤ سطور تتبعت على واتساب."""
+    d = week_recap(uid)
+    lines = ["👨‍👩‍👦 <b>نص قصير للأهل</b>", "", "انسخ ده وابعته:"]
+    lines.append("")
+    lines.append("تقرير الأسبوع: %d درس · %d سؤال (دقة %d%%) · %d يوم نشاط."
+                 % (d["lessons"], d["answers"], d["acc"], d["active_days"]))
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0][:1]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        e = exams[0]
+        when = ("النهارده" if int(e["days"]) == 0 else
+                ("بكرة" if int(e["days"]) == 1 else "بعد %d يوم" % int(e["days"])))
+        lines.append("أقرب امتحان: مستوى %d — %s (%s)." % (int(e["lv"]), e["date"], when))
+    if d["open_mistakes"]:
+        lines.append("فاضل مراجعة %d سؤال غلط." % d["open_mistakes"])
+    else:
+        lines.append("مفيش أخطاء مفتوحة.")
+    lines.append("")
+    lines.append("التقرير الكامل كملف: <code>/parentweekfile</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentslip(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_slip_text(update.effective_user.id),
                                     reply_markup=_home_kb())

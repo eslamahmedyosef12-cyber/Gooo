@@ -6422,6 +6422,8 @@ HELP_GROUPS = [
         ("/commitment", "التزامك بهدف اليوم والأسبوع"),
         ("/misspace", "وتيرة إغلاق غلطاتك"),
         ("/examgrades", "درجاتك قبل كل امتحان جاي"),
+        ("/sessionplan", "طول جلسة النهارده"),
+        ("/planorder", "بأي ملف تبدأ النهارده"),
         ("/mbcover", "غلطاتك على مواد الامتحانات الجاية"),
         ("/plancatch", "لمّ الفايت من الخطة على النهارده"),
         ("/dayload", "حمل النهارده بالدقايق"),
@@ -21010,6 +21012,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionplan", "/جلسة_النهارده"):
+        return (session_plan_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planorder", "/ترتيب_خطتي"):
+        return (plan_order_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/examgrades", "/درجاتي_قبل_الامتحان"):
         return (grade_cover_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30728,4 +30736,92 @@ def mb_cover_text(st=None):
     lines.append("")
     lines.append("إجمالي الغلطات على مواد الامتحانات: <b>%d</b>." % total)
     lines.append("ابدأ بالأقدم: <code>/mb</code> · الوتيرة: <code>/misspace</code>")
+    return "\n".join(lines)
+
+# ---- cycle 277: خطة جلسة النهارده + ترتيب ملفات الخطة ----
+def session_plan(st=None):
+    """جلسة تركيز على قد حمل النهارده: كام جلسة وطولها."""
+    st = load() if st is None else st
+    d = day_load(st)
+    left = len(d["left"])
+    avg = int(d["avg_min"] or 0)
+    if not left:
+        return {"left": 0, "avg": avg, "session": 0, "count": 0, "total": 0}
+    session = avg if 10 <= avg <= 45 else 25
+    total = left * session
+    count = left
+    return {"left": left, "avg": avg, "session": session,
+            "count": count, "total": total}
+
+
+def session_plan_text(st=None):
+    """خطة جلستك: قد إيه تقعد وانت مرتاح، وإمتى توقف."""
+    st = load() if st is None else st
+    p = session_plan(st)
+    lines = ["⏱ <b>جلسة النهارده</b>", ""]
+    if not p["left"]:
+        lines.append("مفيش ملفات فاضلة في خطة النهارده 👌")
+        lines.append("شوف خطة بكرة: <code>/plan</code>")
+        return "\n".join(lines)
+    lines.append("فاضل <b>%d</b> ملف في خطة النهارده." % p["left"])
+    lines.append("الجلسة المقترحة: <b>%d</b> دقيقة للملف." % p["session"])
+    if p["avg"]:
+        lines.append("<i>على متوسط جلساتك (%d دقيقة).</i>" % p["avg"])
+    else:
+        lines.append("<i>مفيش جلسات مسجلة لسه، فده الطول الافتراضي.</i>")
+    if p["total"] >= 60:
+        lines.append("الإجمالي: <b>%d</b> دقيقة (ساعة و%d)."
+                     % (p["total"], int(round((p["total"] % 60) / 5.0) * 5)))
+    else:
+        lines.append("الإجمالي: <b>%d</b> دقيقة." % p["total"])
+    lines.append("")
+    lines.append("ابدأ: <code>/focus %d</code> · سجّل جلسة: <code>/logminutes %d</code>"
+                 % (p["session"], p["session"]))
+    return "\n".join(lines)
+
+
+def plan_order_rows(st=None):
+    """ترتيب ملفات خطة النهارده بالأولوية: امتحان أقرب، بعدين إنجاز أقل."""
+    st = load() if st is None else st
+    t = today()
+    exams = {r["k"]: r for r in exam_rows(st)}
+    progress = {r["k"]: r for r in subject_progress(st)}
+    items = []
+    for k, day in (st.get("plan_assigned") or {}).items():
+        if str(day or "")[:10] != t:
+            continue
+        sid, _, title = str(k).partition("::")
+        if is_done(sid, title, st):
+            continue
+        e = exams.get(sid) or {}
+        pr = progress.get(sid) or {}
+        days = int(e.get("days", 999)) if e else 999
+        items.append({"sid": sid, "title": title,
+                      "name": str(pr.get("n") or (section(sid) or {}).get("n") or sid),
+                      "days": days, "pct": int(pr.get("pct") or 0)})
+    items.sort(key=lambda r: (r["days"], r["pct"], r["title"]))
+    return items
+
+
+def plan_order_text(st=None):
+    """بأي ملف تبدأ النهارده — بالسبب."""
+    st = load() if st is None else st
+    rows = plan_order_rows(st)
+    lines = ["🔢 <b>ترتيب ملفات النهارده</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات فاضلة النهارده 👌")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        if r["days"] == 0:
+            why = "امتحانها النهارده"
+        elif r["days"] == 1:
+            why = "امتحانها بكرة"
+        elif r["days"] < 999:
+            why = "امتحانها بعد %d يوم" % r["days"]
+        else:
+            why = "من غير امتحان · إنجازك %d%%" % r["pct"]
+        lines.append("%d) <b>%s</b> — %s" % (i, _esc(r["name"]), _esc(r["title"][:40])))
+        lines.append("   <i>%s</i>" % why)
+    lines.append("")
+    lines.append("ابدأ بالأول: <code>/focus</code> · الخطة: <code>/plan</code>")
     return "\n".join(lines)
