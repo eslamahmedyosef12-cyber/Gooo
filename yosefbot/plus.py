@@ -6424,6 +6424,8 @@ HELP_GROUPS = [
         ("/examgrades", "درجاتك قبل كل امتحان جاي"),
         ("/sessionplan", "طول جلسة النهارده"),
         ("/itemsweek", "إنجاز الأسبوع لكل مادة"),
+        ("/coach", "ملخص المدرب في ٤ سطور"),
+        ("/notesweekplan", "توزيع مراجعة ملاحظاتك على الأسبوع"),
         ("/weekendplan", "خطة الويكند"),
         ("/planorder", "بأي ملف تبدأ النهارده"),
         ("/mbcover", "غلطاتك على مواد الامتحانات الجاية"),
@@ -21014,6 +21016,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/coach", "/ملخص_المدرب"):
+        return (coach_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesweekplan", "/مراجعة_ملاحظاتي_أسبوعيًا"):
+        return (notes_plan_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/itemsweek", "/إنجاز_الأسبوع"):
         return (items_week_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -30956,4 +30964,97 @@ def weekend_plan_text(st=None):
         lines.append("فاضل <b>%d</b> ملف بعد الويكند." % p["left_after"])
     lines.append("")
     lines.append("الخطة الكاملة: <code>/plan</code> · الترتيب: <code>/planorder</code>")
+    return "\n".join(lines)
+
+# ---- cycle 279: ملخص المدرب + توزيع مراجعة الملاحظات ----
+def coach_board(st=None):
+    """٣ أرقام وخطوة واحدة: درجاتك، التزامك، وخطتك."""
+    st = load() if st is None else st
+    done, total, pct = overall(st)
+    cm = commitment_board(st)
+    gaps = [r for r in target_gap_rows(st) if r["gap"] is not None and r["gap"] < 0]
+    exams = [r for r in exam_rows(st) if 0 <= int(r["days"]) <= 7]
+    worst = gaps[0] if gaps else None
+    action = next_action(st)
+    return {"done": done, "total": total, "pct": pct,
+            "day_done": cm["done_day"], "day_goal": cm["goal_day"],
+            "behind": (len(gaps)), "worst": (worst["name"] if worst else ""),
+            "worst_gap": (int(round(-worst["gap"])) if worst else 0),
+            "exams_week": len(exams), "action": action}
+
+
+def coach_text(st=None):
+    """ملخص المدرب: انت فين في ٤ سطور، وخطوة واحدة."""
+    st = load() if st is None else st
+    c = coach_board(st)
+    lines = ["🧑‍🏫 <b>ملخص المدرب</b>", ""]
+    lines.append("المنهج: %s <b>%d%%</b> (%d/%d ملف)." % (bar(c["pct"]), c["pct"],
+                                                         c["done"], c["total"]))
+    if c["day_goal"]:
+        lines.append("النهارده: <b>%d/%d</b> ملف على هدفك اليومي."
+                     % (c["day_done"], c["day_goal"]))
+    else:
+        lines.append("النهارده: خلصت <b>%d</b> ملف (مفيش هدف يومي متحدد)." % c["day_done"])
+    if c["exams_week"]:
+        lines.append("امتحانات الأسبوع: <b>%d</b>." % c["exams_week"])
+    else:
+        lines.append("امتحانات الأسبوع: مفيش.")
+    if c["behind"]:
+        lines.append("مواد تحت هدفك: <b>%d</b> — أضعفهم <b>%s</b> (ناقص %d)."
+                     % (c["behind"], _esc(c["worst"]), c["worst_gap"]))
+    else:
+        lines.append("كل موادك فوق أهدافها 👌")
+    lines.append("")
+    lines.append("👉 الخطوة: %s" % c["action"]["text"])
+    lines.append("<code>%s</code>" % c["action"]["cmd"])
+    return "\n".join(lines)
+
+
+def notes_plan_rows(st=None, days=7):
+    """توزيع مراجعة الملاحظات على الأيام الجاية."""
+    st = load() if st is None else st
+    t = now_local().date()
+    cards = flash_cards(st)
+    days_list = []
+    for i in range(int(days)):
+        days_list.append({"date": (t + dt.timedelta(days=i)).isoformat(), "n": 0})
+    late = 0
+    for c in cards:
+        d = str(c.get("due") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if dd <= t:
+            late += 1
+            days_list[0]["n"] += 1
+            continue
+        off = (dd - t).days
+        if off < int(days):
+            days_list[off]["n"] += 1
+    return {"days": days_list, "late": late, "cards": len(cards),
+            "total": sum(d["n"] for d in days_list)}
+
+
+def notes_plan_text(st=None):
+    """مراجعة ملاحظاتك على الأسبوع — بدل ما تتكدس."""
+    st = load() if st is None else st
+    b = notes_plan_rows(st)
+    lines = ["🗂 <b>مراجعة الملاحظات على الأسبوع</b>", ""]
+    if not b["cards"]:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("اكتب ملاحظة: <code>/note fiqh الوضوء</code>")
+        return "\n".join(lines)
+    for i, d in enumerate(b["days"]):
+        label = ("النهارده" if i == 0 else ("بكرة" if i == 1 else d["date"][5:]))
+        mark = "🔴" if d["n"] >= 6 else ("🟡" if d["n"] else "•")
+        lines.append("%s <b>%s</b> — %d ملاحظة" % (mark, label, d["n"]))
+    lines.append("")
+    lines.append("عندك <b>%d</b> ملاحظة، منهم <b>%d</b> مستحقين الأسبوع ده."
+                 % (b["cards"], b["total"]))
+    if b["late"]:
+        lines.append("فايت <b>%d</b> — ابدأ بيهم." % b["late"])
+    lines.append("ابدأ: <code>/flash</code>")
     return "\n".join(lines)

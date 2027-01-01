@@ -15005,6 +15005,8 @@ def command_handlers():
         CommandHandler("challengeday", cmd_challengeday),
         CommandHandler("classweaklesson", cmd_classweaklesson),
         CommandHandler("examcountdown", cmd_examcountdown),
+        CommandHandler("srsweekly", cmd_srsweekly),
+        CommandHandler("exampost", cmd_exampost),
         CommandHandler("parentslip", cmd_parentslip),
         CommandHandler("challengenext", cmd_challengenext),
         CommandHandler("parentweekfile", cmd_parentweekfile),
@@ -23684,6 +23686,8 @@ def help_lines() -> str:
         "/weaklessons أضعف دروسك اللي بترجع لها\n"
         "/challengeday هدف تحدي الفصل النهارده\n"
         "/examcountdown عدّاد الامتحانات بالوقت الفاضل\n"
+        "/srsweekly توزيع بطاقاتك على الأسبوع\n"
+        "/exampost خطوات بعد الامتحان\n"
         "/parentslip نص قصير للأهل على واتساب\n"
         "/challengenext اللي فوقك في تحدي الفصل\n"
         "/parentweekfile تقرير الأسبوع للأهل كملف\n"
@@ -36386,4 +36390,136 @@ async def cmd_examcountdown(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(exam_countdown_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+# ---- cycle 279: توزيع البطاقات على الأسبوع + خطوات بعد الامتحان ----
+def srs_plan_board(uid, days=7):
+    """توزيع البطاقات المستحقة على الأيام الجاية."""
+    uid = int(uid)
+    t = today()
+    out = []
+    try:
+        rows = _all("SELECT due FROM px_srs WHERE user_id=?", (uid,))
+    except Exception:  # noqa: BLE001
+        rows = []
+    for i in range(int(days)):
+        out.append({"date": (t + dt.timedelta(days=i)).isoformat(), "n": 0})
+    late = 0
+    for r in rows:
+        d = str(r.get("due") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        if dd <= t:
+            late += 1
+            out[0]["n"] += 1
+            continue
+        off = (dd - t).days
+        if off < int(days):
+            out[off]["n"] += 1
+    return {"days": out, "late": late,
+            "total": sum(d["n"] for d in out)}
+
+
+def srs_plan_text(uid):
+    """بطاقاتك على الأسبوع — عشان متتكدسش آخر يوم."""
+    b = srs_plan_board(uid)
+    lines = ["🗓 <b>بطاقات الأسبوع</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش بطاقات مستحقة الأسبوع ده 👌")
+        lines.append("شوف مجموعك: <code>/srsstats</code>")
+        return "\n".join(lines)
+    for i, d in enumerate(b["days"]):
+        label = ("النهارده" if i == 0 else ("بكرة" if i == 1 else d["date"][5:]))
+        mark = "•"
+        if d["n"] >= 10:
+            mark = "🔴"
+        elif d["n"]:
+            mark = "🟡"
+        lines.append("%s <b>%s</b> — %d بطاقة" % (mark, label, d["n"]))
+    lines.append("")
+    lines.append("الإجمالي: <b>%d</b> بطاقة على %d يوم." % (b["total"], len(b["days"])))
+    if b["late"]:
+        lines.append("منهم <b>%d</b> فاتت موعدها — ابدأ بيهم." % b["late"])
+    lines.append("ابدأ: <code>/cards</code>")
+    return "\n".join(lines)
+
+
+async def cmd_srsweekly(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(srs_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def exam_post_steps(uid):
+    """بعد الامتحان: سجّل درجتك، علّم الصعب، وابدأ اللي بعده."""
+    uid = int(uid)
+    out = []
+    try:
+        exams = level_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    done = [e for e in exams if int(e["days"]) < 0]
+    for e in done[-3:]:
+        lv = int(e["lv"])
+        rec = None
+        try:
+            rec = _one("SELECT score, total, ts FROM px_realexam WHERE user_id=? AND level=? "
+                       "ORDER BY ts DESC LIMIT 1", (uid, lv))
+        except Exception:  # noqa: BLE001
+            rec = None
+        goal = 0
+        try:
+            goal = int(exam_goal(uid, lv) or 0)
+        except Exception:  # noqa: BLE001
+            goal = 0
+        pct = None
+        if rec and float(rec.get("total") or 0) > 0:
+            pct = int(round(100.0 * float(rec["score"]) / float(rec["total"])))
+        out.append({"lv": lv, "date": e["date"], "recorded": pct is not None,
+                    "pct": pct, "goal": goal})
+    out.sort(key=lambda r: r["date"], reverse=True)
+    return out
+
+
+def exam_post_text(uid):
+    """بعد الامتحان: اللي لازم يتعمل دلوقتي بالظبط."""
+    rows = exam_post_steps(uid)
+    lines = ["🧾 <b>بعد الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات عدّت مسجلة.")
+        lines.append("سجّل مواعيدك الأول: <code>/examdate 3 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        head = "<b>مستوى %d</b> — %s" % (r["lv"], r["date"])
+        if not r["recorded"]:
+            lines.append(head)
+            lines.append("   سجّل درجتك: <code>/realexam %d 17/20</code>" % r["lv"])
+            continue
+        tail = "درجتك <b>%d%%</b>" % r["pct"]
+        if r["goal"]:
+            if r["pct"] >= r["goal"]:
+                tail += " — فوق هدفك (%d) ✅" % r["goal"]
+            else:
+                tail += " — هدفك كان %d" % r["goal"]
+        lines.append(head)
+        lines.append("   " + tail)
+    lines.append("")
+    newest = rows[0]
+    if not newest["recorded"]:
+        lines.append("أول حاجة: سجّل درجة مستوى <b>%d</b>." % newest["lv"])
+    else:
+        lines.append("علّم الأسئلة اللي جت صعبة: <code>/mistakenote</code>")
+        lines.append("وابدأ المستوى اللي بعده: <code>/levels</code>")
+    return "\n".join(lines)
+
+
+async def cmd_exampost(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_post_text(update.effective_user.id),
                                     reply_markup=_home_kb())
