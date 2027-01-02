@@ -6435,6 +6435,8 @@ HELP_GROUPS = [
         ("/plannow", "خطة الـ٢٠ دقيقة"),
         ("/goalpace", "وتيرة هدف الأسبوع"),
         ("/mbquick", "غلطة سريعة على آخر ملف"),
+        ("/minutesfile", "ملف دقايق تركيزك"),
+        ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
         ("/mbgoal", "هدف إغلاق الغلطات اليومي"),
@@ -21036,6 +21038,13 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/minutesfile", "/ملف_دقايقي"):
+        return ("⏱ ملف دقايقك جاهز.",
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
+                "minutesfile")
+    if cmd in ("/gradespack", "/حزمة_درجاتي"):
+        return (grades_pack_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/mbquick", "/غلطة_سريعة"):
         ok, msg = mb_quick(" ".join(args), st)
         return (msg, {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
@@ -31900,4 +31909,84 @@ def day_pack_text(st=None):
         lines.append("غلطات اتقفلت: <b>%d/%d</b>." % (d["mb_fixed"], d["mb_goal"]))
     lines.append("")
     lines.append("خطوتك الجاية: <code>/plannow</code> · النظرة الكبيرة: <code>/coach</code>")
+    return "\n".join(lines)
+
+# ---- cycle 289: ملف دقايق التركيز + حزمة الدرجات ----
+def minutes_slip_text(st=None, days=14):
+    """نص ملف دقايق التركيز يوم بيوم."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = st.get("minutes_by_day") or {}
+    rows = []
+    total = 0
+    for i in range(int(days) - 1, -1, -1):
+        d = t - dt.timedelta(days=i)
+        k = d.isoformat()
+        mins = int(per.get(k) or 0)
+        total += mins
+        rows.append({"date": k, "min": mins})
+    lines = ["دقايق التركيز", "=" * 20, "آخر %d يوم" % int(days), ""]
+    for r in rows:
+        lines.append("%s  %4d دقيقة" % (r["date"], r["min"]))
+    lines.append("")
+    lines.append("الإجمالي: %d دقيقة" % total)
+    lines.append("المتوسط اليومي: %d دقيقة" % int(round(total / float(days))))
+    best = max(rows, key=lambda r: r["min"]) if rows else None
+    if best and best["min"]:
+        lines.append("أحسن يوم: %s (%d دقيقة)" % (best["date"], best["min"]))
+    return "\n".join(lines).strip() + "\n"
+
+
+def grades_pack_rows(st=None):
+    """لكل مادة: عدد الدرجات، آخر درجة، الاتجاه، والفرق عن الهدف."""
+    st = load() if st is None else st
+    out = []
+    for r in subject_progress(st):
+        sid = r["k"]
+        rows = [g for g in ((st.get("grades") or {}).get(sid) or [])
+                if isinstance(g, dict) and float(g.get("m") or 0) > 0]
+        if not rows:
+            continue
+        pcts = [100.0 * float(g["s"]) / float(g["m"]) for g in rows]
+        last = int(round(pcts[-1]))
+        trend = None
+        if len(pcts) >= 2:
+            trend = int(round(pcts[-1] - pcts[-2]))
+        target = float((st.get("targets") or {}).get(sid) or 0)
+        out.append({"k": sid, "n": r["n"], "count": len(rows), "last": last,
+                    "avg": int(round(sum(pcts) / len(pcts))), "trend": trend,
+                    "target": (int(target) if target else 0)})
+    out.sort(key=lambda r: (-(r["target"] - r["last"]) if r["target"] else 0, r["last"]))
+    return out
+
+
+def grades_pack_text(st=None):
+    """حزمة درجاتك: آخر درجة، الاتجاه، والفرق عن الهدف."""
+    st = load() if st is None else st
+    rows = grades_pack_rows(st)
+    lines = ["📊 <b>حزمة الدرجات</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات مسجلة لسه.")
+        lines.append("سجّل: <code>/grade fiqh 18/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bits = ["آخر <b>%d%%</b>" % r["last"], "متوسط %d%%" % r["avg"]]
+        if r["trend"] is not None:
+            if r["trend"] > 0:
+                bits.append("↑%d" % r["trend"])
+            elif r["trend"] < 0:
+                bits.append("↓%d" % (-r["trend"]))
+            else:
+                bits.append("ثابت")
+        if r["target"]:
+            diff = r["last"] - r["target"]
+            bits.append("هدف %d (%s%d)" % (r["target"], "+" if diff >= 0 else "", diff))
+        lines.append("• <b>%s</b> — %s" % (_esc(r["n"]), " · ".join(bits)))
+    lines.append("")
+    behind = [r for r in rows if r["target"] and r["last"] < r["target"]]
+    if behind:
+        lines.append("أبعد مادة عن هدفها: <b>%s</b>." % _esc(behind[0]["n"]))
+    else:
+        lines.append("كله عند أهدافه أو فوقها 👌")
+    lines.append("التفاصيل: <code>/grades</code> · المطلوب: <code>/needscore</code>")
     return "\n".join(lines)

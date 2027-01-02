@@ -15014,6 +15014,8 @@ def command_handlers():
         CommandHandler("plannow", cmd_plannow),
         CommandHandler("timerweek", cmd_timerweek),
         CommandHandler("timerday", cmd_timerday),
+        CommandHandler("timerfile", cmd_timerfile),
+        CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
         CommandHandler("timer", cmd_timer),
@@ -23711,6 +23713,7 @@ def help_lines() -> str:
         "/plannow خطة الـ٢٠ دقيقة الجاية\n"
         "/timerweek دقايق مذاكرتك على الأسبوع\n"
         "/timerday هدف دقايق النهارده\n"
+        "/timerfile سجل دقايق مذاكرتك كملف\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -37588,3 +37591,90 @@ async def cmd_classstudy(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("الأمر ده للمشرف فقط.")
         return
     await update.message.reply_text(class_study_text(), reply_markup=_home_kb())
+
+# ---- cycle 289: ملف دقايق المذاكرة + ملف دقايق الفصل ----
+def timer_file(uid, days=14):
+    """ملف سجل دقايق المذاكرة بالمؤقت."""
+    uid = int(uid)
+    b = timer_week_board(uid, days=int(days))
+    lines = ["سجل دقايق المذاكرة", "=" * 24, "آخر %d يوم" % int(days), ""]
+    for d in b["days"]:
+        lines.append("%s  %4d دقيقة" % (d["date"], d["min"]))
+    lines.append("")
+    lines.append("الإجمالي: %d دقيقة" % b["total"])
+    lines.append("المتوسط اليومي: %d دقيقة" % b["avg"])
+    if b["best"] and b["best"]["min"]:
+        lines.append("أحسن يوم: %s (%d دقيقة)" % (b["best"]["date"], b["best"]["min"]))
+    goal = timer_goal(uid)
+    if goal:
+        lines.append("هدفك اليومي: %d دقيقة" % goal)
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("timer", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "study-minutes.txt"
+
+
+async def cmd_timerfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = timer_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="⏱ سجل دقايق مذاكرتك جاهز.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+def class_study_file(days=7):
+    """ملف دقايق مذاكرة الفصل يوم بيوم — للمشرف."""
+    t = today()
+    rows = []
+    total = 0
+    for i in range(int(days) - 1, -1, -1):
+        d = t - dt.timedelta(days=i)
+        d0, d1 = day_bounds(d)
+        try:
+            row = _one("SELECT COALESCE(SUM(CAST(data AS INTEGER)),0) s, "
+                       "COUNT(DISTINCT user_id) u FROM px_events "
+                       "WHERE kind='study_minutes' AND ts>=? AND ts<?", (d0, d1)) or {}
+        except Exception:  # noqa: BLE001
+            row = {}
+        mins = int(row.get("s") or 0)
+        total += mins
+        rows.append({"date": d.isoformat(), "min": mins, "users": int(row.get("u") or 0)})
+    lines = ["دقايق مذاكرة الفصل", "=" * 24, "آخر %d يوم" % int(days), ""]
+    for r in rows:
+        lines.append("%s  %5d دقيقة  (%d طالب)" % (r["date"], r["min"], r["users"]))
+    lines.append("")
+    lines.append("الإجمالي: %d دقيقة" % total)
+    if days:
+        lines.append("المتوسط اليومي: %d دقيقة" % int(round(total / float(days))))
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("classstudy", 0, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "class-minutes.txt"
+
+
+async def cmd_classstudyfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    path, info = class_study_file()
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="⏱ دقايق مذاكرة الفصل جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
