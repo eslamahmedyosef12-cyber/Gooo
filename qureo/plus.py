@@ -15045,6 +15045,8 @@ def command_handlers():
         CommandHandler("quizgap", cmd_quizgap),
         CommandHandler("classmix", cmd_classmix),
         CommandHandler("attendgap", cmd_attendgap),
+        CommandHandler("levelspan", cmd_levelspan),
+        CommandHandler("notespan", cmd_notespan),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23774,6 +23776,8 @@ def help_lines() -> str:
         "/quizgap أسئلة غلط مش مسجلة\n"
         "/classmix توزيع نقاط الفصل\n"
         "/attendgap الحصص اللي غبتها\n"
+        "/levelspan مدى مستوياتك بالأيام\n"
+        "/notespan ملاحظاتك أسبوع بأسبوع\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39503,4 +39507,126 @@ async def cmd_attendgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(attend_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ مدى مستوياتك
+def level_span_rows(uid):
+    """لكل مستوى فتحته: أول درس، آخر درس، وكام يوم خدت."""
+    uid = int(uid)
+    out = []
+    for r in _all("SELECT level, MIN(seen_at) first, MAX(seen_at) last, COUNT(*) n "
+                  "FROM lesson_progress WHERE user_id=? GROUP BY level ORDER BY level",
+                  (uid,)):
+        lv = int(r["level"])
+        first = str(r["first"] or "")[:10]
+        last = str(r["last"] or "")[:10]
+        days = None
+        try:
+            days = (dt.date.fromisoformat(last) - dt.date.fromisoformat(first)).days
+        except ValueError:
+            days = None
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        out.append({"lv": lv, "title": title, "first": first, "last": last,
+                    "days": days, "n": int(r["n"] or 0)})
+    return out
+
+
+def level_span_text(uid):
+    """كم يوم وانت في كل مستوى — فين بتتعلق وفين بتخلص بسرعة."""
+    uid = int(uid)
+    rows = level_span_rows(uid)
+    lines = ["📏 <b>مدى مستوياتك</b>", ""]
+    if not rows:
+        lines.append("لسه ما فتحتش دروس في أي مستوى.")
+        lines.append("")
+        lines.append("ابدأ: <code>/levels</code>")
+        return "\n".join(lines)
+    for r in rows:
+        span = ("%d يوم" % int(r["days"])) if r["days"] is not None else "—"
+        lines.append("• <b>%s</b> — %d درس · من %s لـ %s (%s)"
+                     % (esc(r["title"]), int(r["n"]), r["first"][5:] or "—",
+                        r["last"][5:] or "—", span))
+    lines.append("")
+    timed = [r for r in rows if r["days"] is not None]
+    if len(timed) >= 2:
+        fast = min(timed, key=lambda r: (r["days"], r["lv"]))
+        slow = max(timed, key=lambda r: (r["days"], r["lv"]))
+        lines.append("أسرع مستوى: <b>%s</b> في %d يوم." % (esc(fast["title"]), int(fast["days"])))
+        if slow["lv"] != fast["lv"]:
+            lines.append("أطول مستوى: <b>%s</b> — %d يوم." % (esc(slow["title"]), int(slow["days"])))
+    elif timed:
+        lines.append("محتاج تفتح دروس في مستوى تاني عشان المقارنة تبان.")
+    else:
+        lines.append("محتاج بيانات أيام أكتر عشان أعرف المدة.")
+    lines.append("")
+    lines.append("خطة المستوى: <code>/levelplan %d</code> · الناقص: <code>/levelstuck</code>"
+                 % int(rows[-1]["lv"]))
+    return "\n".join(lines)
+
+
+async def cmd_levelspan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(level_span_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ ملاحظاتك أسبوع بأسبوع
+def note_span_rows(uid, weeks=6):
+    """كام ملاحظة كتبت في كل أسبوع."""
+    uid = int(uid)
+    _ensure_lesson_notes()
+    _ensure_ex_notes()
+    per = {}
+    for table in ("px_lesson_notes", "px_ex_notes"):
+        for r in _all("SELECT updated FROM %s WHERE user_id=?" % table, (uid,)):
+            s = str(r["updated"] or "")[:10]
+            try:
+                d = dt.date.fromisoformat(s)
+            except ValueError:
+                continue
+            iso = d.isocalendar()
+            key = "%04d-W%02d" % (iso[0], iso[1])
+            per[key] = per.get(key, 0) + 1
+    cur = today().isocalendar()
+    cur_key = "%04d-W%02d" % (cur[0], cur[1])
+    keys = sorted(set(list(per.keys()) + [cur_key]), reverse=True)[:int(weeks)]
+    return [{"w": k, "n": int(per.get(k, 0))} for k in keys]
+
+
+def note_span_text(uid, weeks=6):
+    """نشاطك في كتابة الملاحظات أسبوع بأسبوع."""
+    uid = int(uid)
+    rows = note_span_rows(uid, weeks)
+    total = sum(r["n"] for r in rows)
+    lines = ["✍️ <b>ملاحظاتك أسبوع بأسبوع</b>", ""]
+    if not total:
+        lines.append("لسه ما كتبتش ملاحظات.")
+        lines.append("")
+        lines.append("اكتب: <code>/lessonnote 2 3 راجع المثال</code>")
+        return "\n".join(lines)
+    lines.append("كتبت <b>%d</b> ملاحظة في آخر %d أسبوع." % (total, int(weeks)))
+    lines.append("")
+    for r in rows:
+        if not r["n"]:
+            continue
+        lines.append("• <b>%s</b> — %d ملاحظة" % (r["w"], int(r["n"])))
+    best = max(rows, key=lambda r: (r["n"], r["w"]))
+    lines.append("")
+    lines.append("أكتر أسبوع: <b>%s</b> بـ<b>%d</b> ملاحظة." % (best["w"], int(best["n"])))
+    if rows and rows[0]["n"] == 0:
+        lines.append("الأسبوع ده لسه مفيهوش ملاحظات — اكتب واحدة النهارده.")
+    lines.append("")
+    lines.append("آخر ملاحظاتك: <code>/noteslast</code> · بالمستوى: <code>/notesmix</code>")
+    return "\n".join(lines)
+
+
+async def cmd_notespan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(note_span_text(update.effective_user.id),
                                     reply_markup=_home_kb())

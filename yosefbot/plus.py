@@ -6466,6 +6466,8 @@ HELP_GROUPS = [
         ("/examsoon", "امتحانك الجاي في شاشة"),
         ("/dirty", "بيانات قديمة محتاجة تنظيف"),
         ("/sleepmix", "نومك على أيام الأسبوع"),
+        ("/examspan", "مدى امتحاناتك"),
+        ("/trackcover", "تغطية تسجيلك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21158,6 +21160,12 @@ def handle_command(text, sections=None):
     if cmd in ("/sleepmix", "/نومي_على_الأيام"):
         return (sleep_mix_text(60, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examspan", "/مدى_الامتحانات"):
+        return (exam_span_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/trackcover", "/تغطية_تسجيلي"):
+        return (track_cover_text(14, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33840,4 +33848,115 @@ def sleep_mix_text(days=60, st=None):
         lines.append("نومك متوازن على الأيام 👌")
     lines.append("")
     lines.append("نومك أسبوع بأسبوع: <code>/sleeptrend</code> · هدفك: <code>/sleepgoal</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مدى امتحاناتك
+def exam_span_rows(st=None):
+    """امتحاناتك بالترتيب والمسافة بين كل امتحان واللي قبله."""
+    st = load() if st is None else st
+    rows = exam_rows(st)
+    out = []
+    prev = None
+    for r in rows:
+        gap = None
+        if prev is not None:
+            try:
+                gap = (dt.date.fromisoformat(r["date"]) -
+                       dt.date.fromisoformat(prev)).days
+            except ValueError:
+                gap = None
+        out.append({"k": r["k"], "n": r["n"], "date": r["date"],
+                    "days": int(r["days"]), "gap": gap})
+        prev = r["date"]
+    return out
+
+
+def exam_span_text(st=None):
+    """امتحاناتك على خط واحد: المسافة بينهم بتديك وقتك للمراجعة."""
+    st = load() if st is None else st
+    rows = exam_span_rows(st)
+    lines = ["🗓 <b>مدى امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة.")
+        lines.append("")
+        lines.append("سجّل: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        tail = ""
+        if r["gap"] is not None:
+            tail = " · قبلها بـ%d يوم" % int(r["gap"])
+        when = ("النهارده" if r["days"] == 0 else
+                ("بكرة" if r["days"] == 1 else
+                 ("فاضل %d يوم" % r["days"] if r["days"] > 0 else
+                  ("فات من %d يوم" % (-r["days"])))))
+        lines.append("• <b>%s</b> — %s (%s)%s" % (_esc(r["n"]), r["date"], when, tail))
+    gaps = [r["gap"] for r in rows if r["gap"] is not None]
+    lines.append("")
+    if gaps:
+        avg = sum(gaps) / float(len(gaps))
+        lines.append("متوسط المسافة بين امتحاناتك: <b>%.1f</b> يوم." % avg)
+        tight = [r for r in rows if r["gap"] is not None and r["gap"] <= 2]
+        if tight:
+            lines.append("⚠️ فيه امتحانات ورا بعض (يومين أو أقل): %s — حضّرهم بدري."
+                         % "، ".join(_esc(r["n"]) for r in tight[:3]))
+    else:
+        lines.append("سجّل امتحانين على الأقل عشان المسافات تبان.")
+    upcoming = [r for r in rows if r["days"] >= 0]
+    if upcoming:
+        lines.append("أقرب واحد: <b>%s</b> — <code>/examsoon</code>" % _esc(upcoming[0]["n"]))
+    lines.append("")
+    lines.append("حمل كل امتحان: <code>/examload</code> · خط الامتحانات: <code>/examweek</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تغطية تسجيلك
+def track_cover(days=14, st=None):
+    """آخر N يوم: كام يوم فيه مزاج، نوم، تركيز، وملفات خلصت."""
+    st = load() if st is None else st
+    t = now_local().date()
+    span = [t - dt.timedelta(days=i) for i in range(int(days) - 1, -1, -1)]
+    mood = set(str(k)[:10] for k in (st.get("mood") or {}).keys())
+    sleep = set(str(k)[:10] for k in (st.get("sleep") or {}).keys())
+    focus = set()
+    for r in (st.get("sessions_log") or []):
+        if isinstance(r, dict):
+            s = str(r.get("ts") or "")[:10]
+            if s:
+                focus.add(s)
+    done = set()
+    for k, rec in (st.get("items") or {}).items():
+        s = str((rec or {}).get("done") or "")[:10]
+        if s:
+            done.add(s)
+
+    def hit(days_set):
+        return sum(1 for d in span if d.isoformat() in days_set)
+
+    return {"days": int(days), "mood": hit(mood), "sleep": hit(sleep),
+            "focus": hit(focus), "files": hit(done), "total": len(span)}
+
+
+def track_cover_text(days=14, st=None):
+    """تغطية تسجيلك — الأرقام مش هتظبط لو التسجيل ناقص."""
+    st = load() if st is None else st
+    b = track_cover(days, st)
+    lines = ["📋 <b>تغطية تسجيلك</b>", ""]
+    lines.append("آخر <b>%d</b> يوم:" % b["days"])
+    lines.append("")
+    for label, key in (("مزاجك", "mood"), ("نومك", "sleep"),
+                       ("جلسات تركيز", "focus"), ("ملفات خلصتها", "files")):
+        n = int(b[key])
+        pct = int(round(100.0 * n / b["total"])) if b["total"] else 0
+        lines.append("• <b>%s</b> — %d من %d يوم (%d%%)" % (label, n, b["total"], pct))
+    lines.append("")
+    weak = sorted([("مزاجك", b["mood"], "/mood 4"), ("نومك", b["sleep"], "/sleep 7"),
+                   ("تركيزك", b["focus"], "/focus")], key=lambda x: x[1])
+    if weak and weak[0][1] < b["total"] // 2:
+        lines.append("أقل حاجة بتسجلها: <b>%s</b> — ابدأ بـ<code>%s</code>"
+                     % (weak[0][0], weak[0][2]))
+    else:
+        lines.append("تسجيلك مغطي معظم الأيام 👌")
+    lines.append("")
+    lines.append("خطتك: <code>/todayplan</code> · أرقامك: <code>/weekstats</code>")
     return "\n".join(lines)
