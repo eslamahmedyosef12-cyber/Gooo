@@ -15041,6 +15041,8 @@ def command_handlers():
         CommandHandler("notesmix", cmd_notesmix),
         CommandHandler("moodnote", cmd_moodnote),
         CommandHandler("attendmix", cmd_attendmix),
+        CommandHandler("noteslast", cmd_noteslast),
+        CommandHandler("quizgap", cmd_quizgap),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23766,6 +23768,8 @@ def help_lines() -> str:
         "/notesmix ملاحظاتك على المستويات\n"
         "/moodnote ملاحظات أيامك وطاقتك\n"
         "/attendmix حضورك أسبوع بأسبوع\n"
+        "/noteslast آخر ملاحظاتك\n"
+        "/quizgap أسئلة غلط مش مسجلة\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39299,4 +39303,95 @@ async def cmd_attendmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(attend_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ آخر ملاحظاتك
+def notes_last_rows(uid, limit=8):
+    """آخر الملاحظات اللي كتبتها (دروس وتمارين) بترتيب الوقت."""
+    uid = int(uid)
+    _ensure_lesson_notes()
+    _ensure_ex_notes()
+    out = []
+    for r in _all("SELECT level, lesson, note, updated FROM px_lesson_notes WHERE user_id=?",
+                  (uid,)):
+        out.append({"kind": "درس", "lv": int(r["level"]), "lesson": int(r["lesson"]),
+                    "note": str(r["note"] or "").strip(), "at": str(r["updated"] or "")[:16]})
+    for r in _all("SELECT level, lesson, ex_index, note, updated FROM px_ex_notes "
+                  "WHERE user_id=?", (uid,)):
+        out.append({"kind": "تمرين", "lv": int(r["level"]), "lesson": int(r["lesson"]),
+                    "note": str(r["note"] or "").strip(), "at": str(r["updated"] or "")[:16]})
+    out = [r for r in out if r["note"]]
+    out.sort(key=lambda r: (r["at"], r["lv"]), reverse=True)
+    return out[:int(limit)]
+
+
+def notes_last_text(uid):
+    """آخر الملاحظات اللي كتبتها — ترجع للي كتبته بسرعة."""
+    uid = int(uid)
+    rows = notes_last_rows(uid)
+    lines = ["🕐 <b>آخر ملاحظاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("")
+        lines.append("اكتب ملاحظة درس: <code>/lessonnote 2 3 راجع المثال</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>م%d %s %d</b> — %s" % (int(r["lv"]), r["kind"],
+                                                 int(r["lesson"]), esc(r["note"][:90])))
+        if r["at"]:
+            lines.append("   <i>%s</i>" % r["at"].replace("T", " "))
+    lines.append("")
+    lines.append("كل ملاحظاتك: <code>/notebook</code> · بالمستوى: <code>/notesmix</code>")
+    return "\n".join(lines)
+
+
+async def cmd_noteslast(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(notes_last_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ أسئلة غلط مش مسجلة
+def quiz_gap_rows(uid, limit=12):
+    """أسئلة جاوبتها غلط ولسه مش داخلة في سجل أخطائك."""
+    uid = int(uid)
+    have = set()
+    for r in _all("SELECT level, qidx FROM mistakes WHERE user_id=?", (uid,)):
+        have.add((int(r["level"]), int(r["qidx"])))
+    out = []
+    for r in _all("SELECT level, qidx FROM quiz_answers WHERE user_id=? AND correct=0", (uid,)):
+        key = (int(r["level"]), int(r["qidx"]))
+        if key in have:
+            continue
+        out.append({"lv": key[0], "qidx": key[1]})
+    out.sort(key=lambda r: (r["lv"], r["qidx"]))
+    return out[:int(limit)]
+
+
+def quiz_gap_text(uid):
+    """الأسئلة اللي غلطت فيها ومش مسجلة كأخطاء — عشان متضيعش."""
+    uid = int(uid)
+    rows = quiz_gap_rows(uid)
+    lines = ["🔍 <b>أسئلة غلط مش مسجلة</b>", ""]
+    if not rows:
+        lines.append("كل غلطة اتسجلت في أخطائك ✅")
+        lines.append("")
+        lines.append("راجع أخطاءك: <code>/mistakes</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> سؤال غلط في التمارين مش داخل في سجل أخطائك." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• م%d — سؤال %d" % (int(r["lv"]), int(r["qidx"]) + 1))
+    lines.append("")
+    lines.append("ضيفهم للمراجعة: <code>/srsadd</code>")
+    lines.append("كل أخطائك: <code>/mistakes</code> · تغطية الأسباب: <code>/mistakecover</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_gap_text(update.effective_user.id),
                                     reply_markup=_home_kb())

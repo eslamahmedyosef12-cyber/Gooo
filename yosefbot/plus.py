@@ -6462,6 +6462,8 @@ HELP_GROUPS = [
         ("/planrest", "أيام خطتك الفاضية"),
         ("/journalmix", "تأملاتك أسبوع بأسبوع"),
         ("/missmix", "غلطاتك على أيام الأسبوع"),
+        ("/helpcat", "أقسام الأوامر"),
+        ("/examsoon", "امتحانك الجاي في شاشة"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21142,6 +21144,12 @@ def handle_command(text, sections=None):
     if cmd in ("/missmix", "/غلطاتي_على_الأيام"):
         return (miss_mix_text(90, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/helpcat", "/أقسام_الأوامر"):
+        return (help_cat_text(args[0] if args else None, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examsoon", "/امتحاني_الجاي"):
+        return (exam_soon_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33609,4 +33617,99 @@ def miss_mix_text(days=90, st=None):
                      % top["name"])
     lines.append("")
     lines.append("أسبابك: <code>/missstats</code> · خطة من أخطائك: <code>/missplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أقسام الأوامر
+def help_cat_rows():
+    """أقسام دليل الأوامر وعدد الأوامر في كل قسم."""
+    out = []
+    for i, (title, rows) in enumerate(HELP_GROUPS, 1):
+        out.append({"i": i, "title": str(title), "n": len(rows or [])})
+    return out
+
+
+def help_cat_text(num=None, st=None):
+    """دليل مختصر: أقسام الأوامر، أو أوامر قسم واحد."""
+    rows = help_cat_rows()
+    lines = ["🧭 <b>أقسام الأوامر</b>", ""]
+    if num is None:
+        if not rows:
+            lines.append("مفيش أقسام.")
+            return "\n".join(lines)
+        total = sum(r["n"] for r in rows)
+        lines.append("عندك <b>%d</b> أمر في <b>%d</b> قسم:" % (total, len(rows)))
+        lines.append("")
+        for r in rows:
+            lines.append("%d) <b>%s</b> — %d أمر" % (r["i"], _esc(r["title"]), int(r["n"])))
+        lines.append("")
+        lines.append("أوامر قسم واحد: <code>/helpcat 3</code>")
+        lines.append("الدليل الكامل: <code>/help</code> · دوّر بالكلمة: <code>/cmdfind</code>")
+        return "\n".join(lines)
+    try:
+        idx = int(str(num).strip())
+    except (TypeError, ValueError):
+        return "اكتب رقم القسم: <code>/helpcat 3</code>"
+    pick = [r for r in rows if r["i"] == idx]
+    if not pick:
+        return "مفيش قسم بالرقم ده — شوف الأقسام: <code>/helpcat</code>"
+    title, cmds = HELP_GROUPS[idx - 1]
+    lines.append("<b>%s</b>" % _esc(str(title)))
+    lines.append("")
+    for cmd, what in cmds:
+        lines.append("• <code>%s</code> — %s" % (cmd, _esc(what)))
+    lines.append("")
+    lines.append("الأقسام: <code>/helpcat</code> · الكل: <code>/help</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ امتحانك الجاي في شاشة
+def exam_soon(st=None):
+    """كل حاجة عن أقرب امتحان: التاريخ، الفاضل، والملفات."""
+    st = load() if st is None else st
+    rows = [r for r in exam_rows(st) if int(r["days"]) >= 0]
+    if not rows:
+        return None
+    e = rows[0]
+    left = {r["k"]: r for r in items_left_rows(st)}
+    info = left.get(e["k"]) or {}
+    g = grade_stats(e["k"], st)
+    return {"k": e["k"], "n": e["n"], "date": e["date"], "days": int(e["days"]),
+            "files": int(info.get("left") or 0), "pct": info.get("pct"),
+            "first": str(info.get("first") or ""),
+            "grade": g.get("pct"), "grades": int(g.get("n") or 0)}
+
+
+def exam_soon_text(st=None):
+    """أقرب امتحان عندك وكل اللي محتاجه في شاشة واحدة."""
+    st = load() if st is None else st
+    b = exam_soon(st)
+    lines = ["⏰ <b>امتحانك الجاي</b>", ""]
+    if not b:
+        lines.append("مفيش امتحانات مسجلة جاية.")
+        lines.append("")
+        lines.append("سجّل امتحان: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    when = "النهارده" if b["days"] == 0 else ("بكرة" if b["days"] == 1 else
+                                              ("فاضل %d يوم" % b["days"]))
+    lines.append("<b>%s</b> — %s (%s)" % (_esc(b["n"]), b["date"], when))
+    lines.append("")
+    if b["files"]:
+        lines.append("• فاضل <b>%d</b> ملف في المادة." % b["files"])
+        if b["days"]:
+            lines.append("• يعني <b>%d</b> ملف في اليوم."
+                         % int(-(-b["files"] // max(1, b["days"]))))
+        if b["first"]:
+            lines.append("• أول واحد: <b>%s</b>" % _esc(b["first"]))
+    else:
+        lines.append("• كل ملفات المادة خلصت ✅")
+    if b["pct"] is not None:
+        lines.append("• إنجازك في المادة: <b>%d%%</b>" % int(b["pct"]))
+    if b["grade"] is not None:
+        lines.append("• متوسط درجاتك: <b>%d%%</b> من %d درجة."
+                     % (int(round(b["grade"])), b["grades"]))
+    else:
+        lines.append("• مفيش درجات مسجلة في المادة — سجّل: <code>/grade</code>")
+    lines.append("")
+    lines.append("خطة الأيام: <code>/examplan</code> · خطة النهارده: <code>/todayplan</code>")
     return "\n".join(lines)
