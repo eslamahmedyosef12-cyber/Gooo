@@ -15039,6 +15039,8 @@ def command_handlers():
         CommandHandler("parentmix", cmd_parentmix),
         CommandHandler("sessionmix", cmd_sessionmix),
         CommandHandler("notesmix", cmd_notesmix),
+        CommandHandler("moodnote", cmd_moodnote),
+        CommandHandler("attendmix", cmd_attendmix),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23762,6 +23764,8 @@ def help_lines() -> str:
         "/parentmix نص واحد للأهل: مجهود وحضور ودرجات\n"
         "/sessionmix توزيع جلسات مذاكرتك\n"
         "/notesmix ملاحظاتك على المستويات\n"
+        "/moodnote ملاحظات أيامك وطاقتك\n"
+        "/attendmix حضورك أسبوع بأسبوع\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39175,4 +39179,124 @@ async def cmd_notesmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(notes_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ ملاحظاتك على أيامك
+MOOD_FACES = {1: "😞", 2: "😕", 3: "😐", 4: "🙂", 5: "😄"}
+
+
+def mood_note_rows(uid, limit=8):
+    """أيام كتبت فيها ملاحظة مع طاقتك."""
+    uid = int(uid)
+    rows = _all("SELECT day, mood, note FROM px_mood WHERE user_id=? "
+                "AND COALESCE(TRIM(note),'')<>'' ORDER BY day DESC LIMIT ?",
+                (uid, int(limit)))
+    out = []
+    for r in rows:
+        out.append({"day": str(r["day"] or "")[:10], "mood": int(r["mood"] or 0),
+                    "note": str(r["note"] or "").strip()[:200]})
+    return out
+
+
+def mood_note_text(uid):
+    """ملاحظاتك على أيامك — إيه اللي بيأثر على طاقتك."""
+    uid = int(uid)
+    rows = mood_note_rows(uid)
+    lines = ["🗒 <b>ملاحظات أيامك</b>", ""]
+    if not rows:
+        lines.append("لسه ما كتبتش ملاحظة مع طاقتك.")
+        lines.append("")
+        lines.append("سجلها: <code>/mood 3 خلصت نص المنهج</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> يوم فيه ملاحظة." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("%s %s — %s" % (MOOD_FACES.get(r["mood"], "🙂"), r["day"][5:],
+                                     esc(r["note"])))
+    lines.append("")
+    avg = sum(r["mood"] for r in rows) / float(len(rows))
+    lines.append("متوسط طاقتك في الأيام دي: <b>%.1f</b> من ٥." % avg)
+    lines.append("")
+    lines.append("طاقتك أسبوع بأسبوع: <code>/moodtrend</code> · سجل النهارده: <code>/mood</code>")
+    return "\n".join(lines)
+
+
+async def cmd_moodnote(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mood_note_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ حضورك أسبوع بأسبوع
+def attend_mix_rows(uid, weeks=4):
+    """حضورك في كل أسبوع من آخر N أسبوع."""
+    uid = int(uid)
+    _ensure_attend()
+    t = today()
+    mine = {}
+    total = {}
+    for r in _all("SELECT DISTINCT session FROM px_attend"):
+        s = str(r["session"] or "")[:10]
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            continue
+        iso = d.isocalendar()
+        key = "%04d-W%02d" % (iso[0], iso[1])
+        total[key] = total.get(key, 0) + 1
+    for r in _all("SELECT session FROM px_attend WHERE user_id=?", (uid,)):
+        s = str(r["session"] or "")[:10]
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            continue
+        iso = d.isocalendar()
+        key = "%04d-W%02d" % (iso[0], iso[1])
+        mine[key] = mine.get(key, 0) + 1
+    cur = t.isocalendar()
+    cur_key = "%04d-W%02d" % (cur[0], cur[1])
+    keys = sorted(set(list(total.keys()) + [cur_key]), reverse=True)[:int(weeks)]
+    out = []
+    for k in keys:
+        tot = int(total.get(k, 0))
+        got = int(mine.get(k, 0))
+        out.append({"w": k, "total": tot, "mine": got,
+                    "pct": int(round(100.0 * got / tot)) if tot else 0})
+    return out
+
+
+def attend_mix_text(uid, weeks=4):
+    """حضورك أسبوع بأسبوع — فين بتغيب أكتر."""
+    uid = int(uid)
+    rows = attend_mix_rows(uid, weeks)
+    lines = ["📊 <b>حضورك أسبوع بأسبوع</b>", ""]
+    if not rows or not any(r["total"] for r in rows):
+        lines.append("لسه مفيش حصص مسجلة.")
+        lines.append("")
+        lines.append("الحضور بيتسجل بكود الحصة: <code>/here</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["total"]:
+            lines.append("• <b>%s</b> — مفيش حصص مسجلة" % r["w"])
+            continue
+        lines.append("• <b>%s</b> — حضرت %d من %d (%d%%)"
+                     % (r["w"], int(r["mine"]), int(r["total"]), int(r["pct"])))
+    lines.append("")
+    with_total = [r for r in rows if r["total"]]
+    worst = min(with_total, key=lambda r: (r["pct"], r["w"]))
+    if worst["pct"] < 70:
+        lines.append("⚠️ أضعف أسبوع: <b>%s</b> (%d%%) — حاول متغيبش." % (worst["w"], worst["pct"]))
+    else:
+        lines.append("حضورك كله فوق ٧٠٪ 👌")
+    lines.append("")
+    lines.append("سجل الحضور: <code>/attendhistory</code> · ترتيب الفصل: <code>/attendboard</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_mix_text(update.effective_user.id),
                                     reply_markup=_home_kb())

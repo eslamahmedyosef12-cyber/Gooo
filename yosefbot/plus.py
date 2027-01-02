@@ -6460,6 +6460,8 @@ HELP_GROUPS = [
         ("/missreasonmix", "أسباب غلطاتك لكل مادة"),
         ("/focusmix", "توزيع جلسات تركيزك"),
         ("/planrest", "أيام خطتك الفاضية"),
+        ("/journalmix", "تأملاتك أسبوع بأسبوع"),
+        ("/missmix", "غلطاتك على أيام الأسبوع"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21134,6 +21136,12 @@ def handle_command(text, sections=None):
     if cmd in ("/planrest", "/أيام_خطتي"):
         return (plan_rest_text(st, 7),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/journalmix", "/تأملاتي_وأرقامي"):
+        return (journal_mix_text(6, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missmix", "/غلطاتي_على_الأيام"):
+        return (miss_mix_text(90, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33506,4 +33514,99 @@ def plan_rest_text(st=None, days=7):
         lines.append("توزيع أسبوعك متوازن 👌")
     lines.append("")
     lines.append("خطة النهارده: <code>/todayplan</code> · تدقيق الخطة: <code>/planaudit</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تأملاتك مع أرقامها
+def journal_mix_rows(weeks=6, st=None):
+    """تأملاتك أسبوع بأسبوع، وكل أسبوع خلصت فيه كام ملف."""
+    st = load() if st is None else st
+    j = st.get("journal") or {}
+    keys = sorted([str(k) for k in j.keys()], reverse=True)[:int(weeks)]
+    counts = {}
+    for k, rec in (st.get("items") or {}).items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        iso = dd.isocalendar()
+        wk = "%04d-W%02d" % (iso[0], iso[1])
+        counts[wk] = counts.get(wk, 0) + 1
+    out = []
+    for w in keys:
+        out.append({"w": w, "text": str(j[w] or "").strip()[:140],
+                    "done": int(counts.get(w, 0))})
+    return out
+
+
+def journal_mix_text(weeks=6, st=None):
+    """تأملاتك السابقة وأرقام كل أسبوع جنبها."""
+    st = load() if st is None else st
+    rows = journal_mix_rows(weeks, st)
+    lines = ["📚 <b>تأملاتك أسبوع بأسبوع</b>", ""]
+    if not rows:
+        lines.append("لسه ما كتبتش تأملات.")
+        lines.append("")
+        lines.append("اكتب: <code>/reflect إيه اللي مشي وإيه اللي وقفك</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("<b>%s</b> — %d ملف" % (r["w"], int(r["done"])))
+        if r["text"]:
+            lines.append("   <i>%s</i>" % _esc(r["text"]))
+    lines.append("")
+    best = max(rows, key=lambda r: (r["done"], r["w"]))
+    lines.append("أقوى أسبوع فيهم: <b>%s</b> بـ<b>%d</b> ملف." % (best["w"], int(best["done"])))
+    lines.append("")
+    lines.append("تأملك الحالي: <code>/reflect</code> · نيتك: <code>/weekintent</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ غلطاتك على أيام الأسبوع
+def miss_mix_rows(days=90, st=None):
+    """أيام الأسبوع اللي بتغلط فيها أكتر."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+        except ValueError:
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        per[d.weekday()] = per.get(d.weekday(), 0) + 1
+    rows = [{"wd": int(wd), "name": WEEKDAYS_AR[int(wd)], "n": int(n)}
+            for wd, n in per.items()]
+    rows.sort(key=lambda r: (-r["n"], r["wd"]))
+    return {"rows": rows, "days": int(days), "total": sum(r["n"] for r in rows)}
+
+
+def miss_mix_text(days=90, st=None):
+    """غلطاتك موزعة على أيام الأسبوع — عشان تعرف يومك التقيل."""
+    st = load() if st is None else st
+    b = miss_mix_rows(days, st)
+    rows = b["rows"]
+    lines = ["📅 <b>غلطاتك على أيام الأسبوع</b>", ""]
+    if not rows:
+        lines.append("مفيش غلطات مسجلة في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("سجّل: <code>/miss fiqh مش مركز</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم: <b>%d</b> غلطة." % (b["days"], b["total"]))
+    lines.append("")
+    for r in rows:
+        lines.append("• <b>%s</b> — %d غلطة" % (r["name"], int(r["n"])))
+    lines.append("")
+    top = rows[0]
+    if top["n"] >= 2:
+        lines.append("أكتر يوم بتغلط فيه: <b>%s</b> — راجع شغلك فيه."
+                     % top["name"])
+    lines.append("")
+    lines.append("أسبابك: <code>/missstats</code> · خطة من أخطائك: <code>/missplan</code>")
     return "\n".join(lines)
