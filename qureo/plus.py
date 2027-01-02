@@ -15027,6 +15027,8 @@ def command_handlers():
         CommandHandler("mistakeweek", cmd_mistakeweek),
         CommandHandler("mistakemix", cmd_mistakemix),
         CommandHandler("classquiz", cmd_classquiz),
+        CommandHandler("dayclose", cmd_dayclose),
+        CommandHandler("parentgrade", cmd_parentgrade),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23738,6 +23740,8 @@ def help_lines() -> str:
         "/mistakeweek أخطاء الأسبوع يوم بيوم\n"
         "/mistakemix أخطاؤك على المستويات\n"
         "/classquiz سلم الفصل والتوب ٣\n"
+        "/dayclose قفل يومك وحصيلته\n"
+        "/parentgrade نص للأهل عن درجاتك\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38467,4 +38471,113 @@ async def cmd_classquiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(class_quiz_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ قفل اليوم
+def day_close(uid):
+    """حصيلة النهارده: دقايق، دروس فتحتها، وأخطاء جديدة."""
+    uid = int(uid)
+    t = today().isoformat()
+    try:
+        minutes = int(study_warn(uid).get("today") or 0)
+    except Exception:  # noqa: BLE001
+        minutes = 0
+    row = _one("SELECT COUNT(*) n FROM mistakes WHERE user_id=? AND substr(seen_at,1,10)=?",
+               (uid, t)) or {}
+    new_mistakes = int(row.get("n") or 0)
+    row = _one("SELECT COUNT(*) n FROM lesson_progress WHERE user_id=? AND substr(seen_at,1,10)=?",
+               (uid, t)) or {}
+    new_lessons = int(row.get("n") or 0)
+    try:
+        due = lesson_review_due(uid, limit=2)
+    except Exception:  # noqa: BLE001
+        due = []
+    return {"minutes": minutes, "mistakes": new_mistakes, "lessons": new_lessons,
+            "next": due, "days": next_exam_days(uid)}
+
+
+def day_close_text(uid):
+    """اقفل يومك: اللي عملته النهارده، وأول حاجة بكرة."""
+    uid = int(uid)
+    b = day_close(uid)
+    lines = ["🌙 <b>قفل اليوم</b>", ""]
+    if not (b["minutes"] or b["lessons"] or b["mistakes"]):
+        lines.append("النهارده مفيهوش أي تسجيل لسه.")
+        lines.append("لسه فيه وقت — ابدأ بـ<code>/plannow</code>.")
+        lines.append("")
+    else:
+        if b["minutes"]:
+            lines.append("⏱ مذاكرة: <b>%d دقيقة</b>." % b["minutes"])
+        if b["lessons"]:
+            lines.append("📖 فتحت <b>%d</b> درس جديد." % b["lessons"])
+        if b["mistakes"]:
+            lines.append("✏️ سجلت <b>%d</b> غلطة — دي اللي هتتصلح." % b["mistakes"])
+        lines.append("")
+    if b["days"] is not None and b["days"] <= 1:
+        lines.append("امتحانك قريب — ليلة هادية ونوم بدري.")
+    if b["next"]:
+        lines.append("أول حاجة بكرة:")
+        for r in b["next"]:
+            lines.append("• م%d — <b>%s</b> (مستنية من %d يوم)"
+                         % (int(r["lv"]), esc(r["title"]), int(r["days"])))
+    else:
+        lines.append("مفيش دروس مستحقة بكرة — افتح درس جديد: <code>/levels</code>")
+    lines.append("")
+    lines.append("خطة بكرة: <code>/examdrill</code> · متابعة الأسبوع: <code>/weekstats</code>")
+    return "\n".join(lines)
+
+
+async def cmd_dayclose(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(day_close_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ نص للأهل عن الدرجات
+def parent_grade_text(uid):
+    """نص قصير للأهل عن درجات امتحانات المستوى — جاهز للنسخ."""
+    uid = int(uid)
+    rows = real_exams(uid)
+    lines = ["👨‍👩‍👦 <b>نص للأهل عن الدرجات</b>", "", "انسخ ده وابعته:", ""]
+    if not rows:
+        lines.append("لسه مفيش امتحانات مستوى متسجلة.")
+        lines.append("")
+        lines.append("بعد أول امتحان: <code>/examresult</code>")
+        return "\n".join(lines)
+    pcts = []
+    for r in rows[:3]:
+        try:
+            total = float(r.get("total") or 0)
+            score = float(r.get("score") or 0)
+        except (TypeError, ValueError):
+            continue
+        pct = int(round(100.0 * score / total)) if total else 0
+        pcts.append(pct)
+        when = str(r.get("ts") or "")[:10]
+        lines.append("مستوى %d: %d من %d (%d%%) — %s"
+                     % (int(r.get("level") or 0), int(score), int(total), pct, when))
+    if pcts:
+        lines.append("")
+        lines.append("أعلى نتيجة: <b>%d%%</b> · آخر نتيجة: <b>%d%%</b>."
+                     % (max(pcts), pcts[0]))
+        if len(pcts) >= 2:
+            diff = pcts[0] - pcts[1]
+            if diff > 0:
+                lines.append("آخر امتحان أحسن من اللي قبله بـ<b>%d</b> نقطة." % diff)
+            elif diff < 0:
+                lines.append("آخر امتحان أقل من اللي قبله بـ<b>%d</b> نقطة — شغال على إصلاحها."
+                             % (-diff))
+            else:
+                lines.append("المستوى ثابت بين آخر امتحانين.")
+    lines.append("")
+    lines.append("التفاصيل: <code>/examlist</code> · خطة التالي: <code>/examdrill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_grade_text(update.effective_user.id),
                                     reply_markup=_home_kb())

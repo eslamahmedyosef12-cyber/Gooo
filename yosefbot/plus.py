@@ -6448,6 +6448,8 @@ HELP_GROUPS = [
         ("/intentfit", "نيتك مقابل الأرقام"),
         ("/moodfit", "طاقتك مقابل إنتاجك"),
         ("/planmix", "توزيع الخطة على المواد"),
+        ("/notesage", "أعمار ملاحظاتك"),
+        ("/journalfit", "تأملك مقابل أرقامك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21086,6 +21088,12 @@ def handle_command(text, sections=None):
     if cmd in ("/planmix", "/توزيع_الخطة"):
         return (plan_mix_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notesage", "/أعمار_ملاحظاتي"):
+        return (notes_age_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/journalfit", "/تأملي_وأرقامي"):
+        return (journal_fit_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32792,4 +32800,101 @@ def plan_mix_text(st=None):
         lines.append("مواد من غير خطة: %s" % "، ".join(_esc(r["n"]) for r in empty[:4]))
     lines.append("")
     lines.append("ظبط الخطة: <code>/weekplan</code> · خطة النهارده: <code>/todayplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أعمار ملاحظاتك
+def notes_age_rows(st=None):
+    """ملاحظاتك مع كام يوم عدّوا على آخر مراجعة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for k, rec in (st.get("notes_srs") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        last = str(rec.get("last") or "")[:10]
+        age = None
+        if last:
+            try:
+                age = (t - dt.date.fromisoformat(last)).days
+            except ValueError:
+                age = None
+        sid, _sep, title = str(k).partition("::")
+        out.append({"k": k, "sid": sid, "t": title or k,
+                    "age": age, "reps": int(rec.get("reps") or 0),
+                    "due": str(rec.get("due") or "")[:10]})
+    out.sort(key=lambda r: (-(r["age"] if r["age"] is not None else 9999), r["k"]))
+    return out
+
+
+def notes_age_text(st=None):
+    """أقدم ملاحظاتك وأكترها إهمالًا — عشان ترجّعها للمراجعة."""
+    st = load() if st is None else st
+    rows = notes_age_rows(st)
+    lines = ["🕰 <b>أعمار ملاحظاتك</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات داخلة المراجعة لسه.")
+        lines.append("")
+        lines.append("ضيف ملاحظة: <code>/note</code>")
+        return "\n".join(lines)
+    old = [r for r in rows if r["age"] is None or r["age"] >= 21]
+    lines.append("عندك <b>%d</b> ملاحظة في المراجعة، منهم <b>%d</b> عدّى عليهم ٢١ يوم."
+                 % (len(rows), len(old)))
+    lines.append("")
+    for r in rows[:6]:
+        if r["age"] is None:
+            when = "لسه ما اتراجعتش"
+        elif r["age"] == 0:
+            when = "راجعتها النهارده"
+        else:
+            when = "من %d يوم" % int(r["age"])
+        lines.append("• <b>%s</b> — %s (مراجعات: %d)" % (_esc(r["t"]), when, int(r["reps"])))
+    lines.append("")
+    if old:
+        first = old[0]
+        lines.append("أقدم واحدة: <b>%s</b> — رجّعها النهارده." % _esc(first["t"]))
+    lines.append("طابور المراجعة كله: <code>/reviewall</code> · مراجعة سريعة: <code>/flash</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تأملك مقابل أرقامك
+def journal_fit(st=None):
+    """هل كتبت تأمل الأسبوع؟ وأرقام الأسبوع بتقول إيه؟"""
+    st = load() if st is None else st
+    j = st.get("journal") or {}
+    cur = week_label()
+    d = files_week(st)
+    weeks = sorted([str(k) for k in j.keys()])
+    return {"weeks": len(weeks), "cur": cur, "written": bool(j.get(cur)),
+            "last": (weeks[-1] if weeks else ""), "done": int(d["done"]),
+            "goal": int(d["goal"]), "left_days": int(d["left_days"])}
+
+
+def journal_fit_text(st=None):
+    """تأملك الأسبوعي وأرقام الأسبوع جنب بعض."""
+    st = load() if st is None else st
+    b = journal_fit(st)
+    lines = ["📓 <b>تأملك مقابل أرقامك</b>", ""]
+    lines.append("الأسبوع الحالي: <b>%s</b>" % b["cur"])
+    if b["written"]:
+        lines.append("كتبت تأملك ✅")
+    else:
+        lines.append("لسه ما كتبتش تأمل الأسبوع ده.")
+    if b["goal"]:
+        pct = int(round(100.0 * b["done"] / b["goal"])) if b["goal"] else 0
+        lines.append("ملفاتك: <b>%d</b> من <b>%d</b> (%d%%) — فاضل %d يوم."
+                     % (b["done"], b["goal"], min(100, pct), b["left_days"]))
+    else:
+        lines.append("خلصت <b>%d</b> ملف الأسبوع ده." % b["done"])
+    lines.append("")
+    if b["weeks"]:
+        lines.append("كتبت <b>%d</b> تأمل قبل كده · آخر واحد: <b>%s</b>."
+                     % (b["weeks"], b["last"]))
+    if not b["written"]:
+        lines.append("")
+        lines.append("اكتب ٣ سطور: إيه اللي مشي، وإيه اللي وقّفك.")
+        lines.append("<code>/reflect نص تأملك</code>")
+    else:
+        lines.append("")
+        lines.append("راجع تأملك: <code>/reflect</code> · أرقامك: <code>/weekstats</code>")
     return "\n".join(lines)
