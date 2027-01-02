@@ -15025,6 +15025,8 @@ def command_handlers():
         CommandHandler("timeplan", cmd_timeplan),
         CommandHandler("cardpace", cmd_cardpace),
         CommandHandler("mistakeweek", cmd_mistakeweek),
+        CommandHandler("mistakemix", cmd_mistakemix),
+        CommandHandler("classquiz", cmd_classquiz),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23734,6 +23736,8 @@ def help_lines() -> str:
         "/timeplan توزيع وقت النهارده\n"
         "/cardpace وتيرة بطاقاتك قبل الامتحان\n"
         "/mistakeweek أخطاء الأسبوع يوم بيوم\n"
+        "/mistakemix أخطاؤك على المستويات\n"
+        "/classquiz سلم الفصل والتوب ٣\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38345,4 +38349,122 @@ async def cmd_mistakeweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(mistake_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ أخطاؤك على المستويات
+def mistake_mix_rows(uid):
+    """أخطاؤك المفتوحة موزعة على المستويات — أي مستوى محتاج وقفة."""
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n, MIN(seen_at) oldest, MAX(hits) worst "
+                "FROM mistakes WHERE user_id=? AND mastered=0 GROUP BY level", (uid,))
+    out = []
+    for r in rows:
+        lv = int(r["level"])
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        out.append({"lv": lv, "n": int(r["n"] or 0), "title": title,
+                    "oldest": str(r["oldest"] or "")[:10],
+                    "worst": int(r["worst"] or 0)})
+    out.sort(key=lambda r: (-r["n"], r["lv"]))
+    return out
+
+
+def mistake_mix_text(uid):
+    """توزيع أخطائك على المستويات — ابدأ بالمستوى اللي فيه أكتر أخطاء."""
+    uid = int(uid)
+    rows = mistake_mix_rows(uid)
+    lines = ["🧩 <b>أخطاؤك على المستويات</b>", ""]
+    if not rows:
+        lines.append("مفيش أخطاء مفتوحة — تمام ✅")
+        lines.append("")
+        lines.append("سجّل غلطة لما تحصل: <code>/mistakes</code>")
+        return "\n".join(lines)
+    total = sum(r["n"] for r in rows)
+    lines.append("مفتوح عندك <b>%d</b> سؤال في <b>%d</b> مستوى." % (total, len(rows)))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d سؤال (أكتر تكرار: %d)"
+                     % (esc(r["title"]), int(r["n"]), int(r["worst"])))
+        if r["oldest"]:
+            lines.append("   أقدمهم من %s" % r["oldest"][5:])
+    lines.append("")
+    worst = rows[0]
+    lines.append("ابدأ بمستوى <b>%s</b> — عليه %d سؤال." % (esc(worst["title"]), int(worst["n"])))
+    lines.append("تدريب عليه: <code>/drill</code> · وتيرتك: <code>/mistakepace</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakemix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ سلم الفصل
+def class_ladder(limit=3):
+    """أعلى N طالب في نقاط الأسبوع (من غير أسماء) وعدد اللاعبين."""
+    totals = class_week_xp()
+    active = sorted(((int(u), int(v)) for u, v in totals.items() if int(v) > 0),
+                    key=lambda kv: (-kv[1], kv[0]))
+    return active[:int(limit)], len(active)
+
+
+def class_quiz(uid, limit=3):
+    """مكانك في سلم الفصل والنقاط اللي محتاجها تدخل التوب ٣."""
+    uid = int(uid)
+    pos = class_position(uid)
+    top, players = class_ladder(limit)
+    mine = int(pos["mine"] or 0)
+    days = max(1, week_days_left() + 1)
+    third = int(top[-1][1]) if len(top) >= int(limit) else 0
+    first = int(top[0][1]) if top else 0
+    need_top3 = max(0, third - mine + 1) if third and mine < third else 0
+    need_first = max(0, first - mine + 1) if first and mine < first else 0
+    return {"mine": mine, "top": [v for _u, v in top], "players": players,
+            "rank": pos["rank"], "days": days, "need_top3": need_top3,
+            "need_first": need_first, "third": third, "first": first,
+            "per_day": int(-(-need_top3 // days)) if need_top3 else 0}
+
+
+def class_quiz_text(uid):
+    """سلم الفصل: أعلى ٣ أرقام، مكانك، والنقاط اللي تنقلك لفوق."""
+    uid = int(uid)
+    g = class_quiz(uid)
+    lines = ["🏆 <b>سلم الفصل</b> — آخر ٧ أيام", ""]
+    if not g["players"]:
+        lines.append("محدش خد نقاط الأسبوع ده لسه.")
+        lines.append("كن أول واحد: <code>/drill</code>")
+        return "\n".join(lines)
+    if g["top"]:
+        medals = ["🥇", "🥈", "🥉"]
+        for i, v in enumerate(g["top"]):
+            lines.append("%s <b>%d XP</b>" % (medals[i] if i < len(medals) else "•", int(v)))
+    lines.append("")
+    lines.append("نقاطك: <b>%d XP</b> · مشاركين: <b>%d</b>" % (g["mine"], g["players"]))
+    if g["rank"]:
+        lines.append("مكانك: <b>#%d</b>" % int(g["rank"]))
+    else:
+        lines.append("لسه من غير مكان — محتاج أول نقاط الأسبوع.")
+    lines.append("")
+    if not g["need_top3"]:
+        lines.append("انت في التوب ٣ الأسبوع ده 🎉")
+        if g["need_first"]:
+            lines.append("فاضل <b>%d XP</b> عشان تبقى الأول." % int(g["need_first"]))
+    else:
+        lines.append("محتاج <b>%d XP</b> عشان تدخل التوب ٣ — يعني <b>%d XP</b> في اليوم "
+                     "لفاضل %d يوم." % (int(g["need_top3"]), int(g["per_day"]), int(g["days"])))
+        lines.append("أسرع طريق: <code>/drill</code> · <code>/plannow</code>")
+    lines.append("")
+    lines.append("فارقك عن المتوسط: <code>/classgap</code> · تحديات الفصل: <code>/classstudy</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classquiz(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_quiz_text(update.effective_user.id),
                                     reply_markup=_home_kb())

@@ -6446,6 +6446,8 @@ HELP_GROUPS = [
         ("/distractionfix", "خطة من مشتتاتك"),
         ("/planaudit", "تدقيق خطة الأسبوع"),
         ("/intentfit", "نيتك مقابل الأرقام"),
+        ("/moodfit", "طاقتك مقابل إنتاجك"),
+        ("/planmix", "توزيع الخطة على المواد"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21078,6 +21080,12 @@ def handle_command(text, sections=None):
     if cmd in ("/intentfit", "/نيتي_بالأرقام"):
         return (intent_fit_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodfit", "/طاقتي_وإنتاجي"):
+        return (mood_fit_text(30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planmix", "/توزيع_الخطة"):
+        return (plan_mix_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32646,4 +32654,142 @@ def intent_fit_text(st=None):
     if b["intent"] and not b["declared"]:
         lines.append("لو النية اتحققت: <code>/intentdone</code>")
     lines.append("أرقام الأسبوع: <code>/weekstats</code> · هدفك: <code>/wfiles</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ طاقتك مقابل إنتاجك
+def mood_fit(days=30, st=None):
+    """لما طاقتك عالية بتخلص كام ملف؟ ولما واطية؟"""
+    st = load() if st is None else st
+    days = max(1, int(days))
+    t = now_local().date()
+    done_by_day = {}
+    for k, rec in (st.get("items") or {}).items():
+        if not isinstance(rec, dict) or not rec.get("done"):
+            continue
+        d = str(rec.get("done") or "")[:10]
+        if d:
+            done_by_day[d] = done_by_day.get(d, 0) + 1
+    buckets = {"high": [], "mid": [], "low": []}
+    for d_s, v in (st.get("mood") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+        except ValueError:
+            continue
+        age = (t - d).days
+        if age < 0 or age >= days:
+            continue
+        try:
+            m = int(v)
+        except (TypeError, ValueError):
+            continue
+        key = "high" if m >= 4 else ("mid" if m == 3 else "low")
+        buckets[key].append(done_by_day.get(d.isoformat(), 0))
+
+    def avg(vals):
+        return (sum(vals) / float(len(vals))) if vals else None
+
+    return {"days": days, "high": avg(buckets["high"]), "mid": avg(buckets["mid"]),
+            "low": avg(buckets["low"]), "n_high": len(buckets["high"]),
+            "n_mid": len(buckets["mid"]), "n_low": len(buckets["low"])}
+
+
+def mood_fit_text(days=30, st=None):
+    """إنتاجك في الأيام اللي طاقتك فيها عالية مقابل الواطية."""
+    st = load() if st is None else st
+    b = mood_fit(days, st)
+    lines = ["🔋 <b>طاقتك مقابل إنتاجك</b>", ""]
+    if not (b["n_high"] or b["n_mid"] or b["n_low"]):
+        lines.append("لسه ما سجلتش طاقتك في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("سجّلها كل يوم: <code>/mood 4</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم:" % int(days))
+    if b["high"] is not None:
+        lines.append("• طاقة عالية (٤-٥): <b>%.1f</b> ملف في اليوم (%d يوم)"
+                     % (b["high"], int(b["n_high"])))
+    if b["mid"] is not None:
+        lines.append("• طاقة متوسطة (٣): <b>%.1f</b> ملف في اليوم (%d يوم)"
+                     % (b["mid"], int(b["n_mid"])))
+    if b["low"] is not None:
+        lines.append("• طاقة واطية (١-٢): <b>%.1f</b> ملف في اليوم (%d يوم)"
+                     % (b["low"], int(b["n_low"])))
+    lines.append("")
+    if b["high"] is not None and b["low"] is not None:
+        gap = b["high"] - b["low"]
+        if gap >= 1:
+            lines.append("الفرق <b>%.1f</b> ملف — يعني أيام طاقتك العالية هي أيامك الذهبية."
+                         % gap)
+            lines.append("حطّ أصعب ملف في يوم متوقع فيه طاقة عالية.")
+        elif gap <= 0:
+            lines.append("إنتاجك مش بيتأثر بطاقتك — ثبات حلو 👌")
+        else:
+            lines.append("الفرق بسيط — كمّل على نفس الوتيرة.")
+    else:
+        lines.append("سجّل طاقتك كام يوم كمان عشان المقارنة تبان.")
+    lines.append("")
+    lines.append("خطة على حسب طاقتك: <code>/moodplan</code> · طاقتك: <code>/moodtrend</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ توزيع الخطة على المواد
+def plan_mix(st=None):
+    """خطة الأسبوع موزعة على المواد — مين واخد نصيب الأسد ومين منسي."""
+    st = load() if st is None else st
+    assigned = st.get("plan_assigned") or {}
+    items = st.get("items") or {}
+    per = {}
+    for k in assigned:
+        rec = items.get(k) or {}
+        if isinstance(rec, dict) and rec.get("done"):
+            continue
+        sid = str(k).partition("::")[0]
+        per[sid] = per.get(sid, 0) + 1
+    exams = {r["k"]: r for r in exam_rows(st)}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        e = exams.get(sid)
+        out.append({"sid": sid, "n": str(sec.get("n") or sid),
+                    "count": int(per.get(sid, 0)),
+                    "days": (int(e["days"]) if e and int(e["days"]) >= 0 else None)})
+    out.sort(key=lambda r: (-r["count"], r["n"]))
+    return out
+
+
+def plan_mix_text(st=None):
+    """توزيع خطة الأسبوع على المواد ولو فيه مادة امتحانها قريب ومنسية."""
+    st = load() if st is None else st
+    rows = plan_mix(st)
+    lines = ["⚖️ <b>توزيع الخطة على المواد</b>", ""]
+    total = sum(r["count"] for r in rows)
+    if not total:
+        lines.append("مفيش ملفات في الخطة دلوقتي.")
+        lines.append("")
+        lines.append("ابدأ: <code>/planbulk</code> أو <code>/planmove</code>")
+        return "\n".join(lines)
+    lines.append("في الخطة <b>%d</b> ملف على <b>%d</b> مادة:"
+                 % (total, sum(1 for r in rows if r["count"])))
+    lines.append("")
+    for r in rows:
+        if not r["count"]:
+            continue
+        pct = int(round(100.0 * r["count"] / total))
+        lines.append("• <b>%s</b> — %d ملف (%d%%)" % (_esc(r["n"]), int(r["count"]), pct))
+    heavy = rows[0] if rows else None
+    empty = [r for r in rows if not r["count"]]
+    lines.append("")
+    if heavy and heavy["count"]:
+        lines.append("أكتر مادة واخدة وقت: <b>%s</b> (%d ملف)." % (_esc(heavy["n"]), heavy["count"]))
+    soon = [r for r in empty if r["days"] is not None and r["days"] <= 7]
+    if soon:
+        s = soon[0]
+        lines.append("⚠️ <b>%s</b> امتحانها بعد %d يوم ومفيش ولا ملف في الخطة!"
+                     % (_esc(s["n"]), int(s["days"])))
+    elif empty:
+        lines.append("مواد من غير خطة: %s" % "، ".join(_esc(r["n"]) for r in empty[:4]))
+    lines.append("")
+    lines.append("ظبط الخطة: <code>/weekplan</code> · خطة النهارده: <code>/todayplan</code>")
     return "\n".join(lines)
