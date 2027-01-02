@@ -15035,6 +15035,8 @@ def command_handlers():
         CommandHandler("mistakecover", cmd_mistakecover),
         CommandHandler("cardwait", cmd_cardwait),
         CommandHandler("levelfit", cmd_levelfit),
+        CommandHandler("lessonorder", cmd_lessonorder),
+        CommandHandler("parentmix", cmd_parentmix),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23754,6 +23756,8 @@ def help_lines() -> str:
         "/mistakecover تغطية أسباب أخطائك\n"
         "/cardwait بطاقاتك المتأخرة\n"
         "/levelfit مستواك مناسب لدقتك؟\n"
+        "/lessonorder ترتيب شغلك على الدروس\n"
+        "/parentmix نص واحد للأهل: مجهود وحضور ودرجات\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38929,4 +38933,116 @@ async def cmd_levelfit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(level_fit_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ ترتيب شغلك على الدروس
+def lesson_order_rows(uid, limit=8):
+    """قائمة واحدة مرتبة: مراجعة مستحقة، أخطاء، ودروس من غير ملاحظة."""
+    uid = int(uid)
+    out = []
+    try:
+        due = lesson_review_due(uid, limit=6)
+    except Exception:  # noqa: BLE001
+        due = []
+    for r in due:
+        out.append({"score": 100 + int(r["days"]), "why": "مراجعة مستحقة من %d يوم" % int(r["days"]),
+                    "title": "م%d — %s" % (int(r["lv"]), r["title"]),
+                    "cmd": "/lessonreview %d %d" % (int(r["lv"]), int(r["lesson"]))})
+    try:
+        mixes = mistake_mix_rows(uid)[:3]
+    except Exception:  # noqa: BLE001
+        mixes = []
+    for r in mixes:
+        out.append({"score": 50 + int(r["n"]), "why": "%d خطأ مفتوح" % int(r["n"]),
+                    "title": esc(r["title"]), "cmd": "/drill"})
+    try:
+        bare = lesson_note_gap(uid, limit=3)
+    except Exception:  # noqa: BLE001
+        bare = []
+    for r in bare:
+        out.append({"score": 10, "why": "درس من غير ملاحظة",
+                    "title": "م%d — %s" % (int(r["lv"]), esc(r["title"])),
+                    "cmd": "/lessonnote %d %d راجع المثال" % (int(r["lv"]), int(r["lesson"]))})
+    out.sort(key=lambda r: -r["score"])
+    return out[:int(limit)]
+
+
+def lesson_order_text(uid):
+    """ترتيب شغلك على الدروس من الأهم للأقل."""
+    uid = int(uid)
+    rows = lesson_order_rows(uid)
+    lines = ["📋 <b>ترتيب شغلك على الدروس</b>", ""]
+    if not rows:
+        lines.append("مفيش حاجة مستحقة — كل دروسك متظبطة ✅")
+        lines.append("")
+        lines.append("افتح درس جديد: <code>/levels</code>")
+        return "\n".join(lines)
+    for i, r in enumerate(rows, 1):
+        lines.append("%d) <b>%s</b> — %s" % (i, r["title"], r["why"]))
+        lines.append("   <code>%s</code>" % r["cmd"])
+    lines.append("")
+    lines.append("ابدأ بالأول بس، وبعد ما تخلص ارجع هنا.")
+    lines.append("خطة الـ٢٠ دقيقة: <code>/plannow</code>")
+    return "\n".join(lines)
+
+
+async def cmd_lessonorder(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(lesson_order_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ نص واحد للأهل
+def parent_mix_text(uid):
+    """نص واحد للأهل: مجهود + حضور + درجات في ٣ سطور."""
+    uid = int(uid)
+    lines = ["👨‍👩‍👦 <b>نص واحد للأهل</b>", "", "انسخ ده وابعته:", ""]
+    wrote = False
+    try:
+        w = timer_week_board(uid)
+    except Exception:  # noqa: BLE001
+        w = {"total": 0, "avg": 0}
+    if w["total"]:
+        hours, mins = w["total"] // 60, w["total"] % 60
+        dur = ("%d ساعة و%d دقيقة" % (hours, mins)) if hours else ("%d دقيقة" % mins)
+        lines.append("• المذاكرة: %s الأسبوع ده (متوسط %d دقيقة في اليوم)." % (dur, w["avg"]))
+        wrote = True
+    try:
+        a = attend_letter(uid)
+    except Exception:  # noqa: BLE001
+        a = {"total": 0}
+    if a["total"]:
+        lines.append("• الحضور: %d من %d حصة (%d%%)." % (a["mine"], a["total"], a["pct"]))
+        wrote = True
+    try:
+        exams = real_exams(uid)
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        r = exams[0]
+        try:
+            pct = int(round(100.0 * float(r.get("score") or 0) / float(r.get("total") or 1)))
+        except (TypeError, ValueError):
+            pct = 0
+        lines.append("• آخر امتحان مستوى %d: %d%%." % (int(r.get("level") or 0), pct))
+        wrote = True
+    if not wrote:
+        lines.append("لسه مفيش بيانات كفاية (مذاكرة أو حضور أو امتحان).")
+        lines.append("")
+        lines.append("ابدأ بمؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("")
+    lines.append("بيشتغل على اللي ناقص — والتفاصيل في البوت.")
+    lines.append("")
+    lines.append("مجهود: <code>/parentstudy</code> · درجات: <code>/parentgrade</code> · "
+                 "حضور: <code>/attendletter</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_mix_text(update.effective_user.id),
                                     reply_markup=_home_kb())

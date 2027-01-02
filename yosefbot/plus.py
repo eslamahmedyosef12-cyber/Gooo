@@ -6456,6 +6456,8 @@ HELP_GROUPS = [
         ("/cardmix", "بطاقاتك لكل مادة"),
         ("/targetmix", "توزيع أهدافك"),
         ("/moodmix", "طاقتك على أيام الأسبوع"),
+        ("/planwait", "ملفات لسه ما اتلمستش"),
+        ("/missreasonmix", "أسباب غلطاتك لكل مادة"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21118,6 +21120,12 @@ def handle_command(text, sections=None):
     if cmd in ("/moodmix", "/مزاجي_على_الأيام"):
         return (mood_mix_text(60, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planwait", "/ملفات_لسه_ما_اتلمستش"):
+        return (plan_wait_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/missreasonmix", "/أسباب_الغلط_بالمادة"):
+        return (miss_reason_mix_text(60, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33252,4 +33260,120 @@ def mood_mix_text(days=60, st=None):
         lines.append("طاقتك مستقرة على أيام الأسبوع — مفيش يوم بيفرق.")
     lines.append("")
     lines.append("طاقتك وانتاجك: <code>/moodfit</code> · خطة على طاقتك: <code>/moodplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملفات الخطة اللي لسه ما اتلمستش
+def plan_wait_rows(st=None):
+    """ملفات داخلة الخطة ولسه محصلش فيها أي شغل ولا ملاحظة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    assigned = st.get("plan_assigned") or {}
+    notes = st.get("notes") or {}
+    reviewed = st.get("notes_reviewed") or {}
+    out = []
+    for k, day_s in assigned.items():
+        rec = st.get("items", {}).get(k) or {}
+        if not isinstance(rec, dict) or rec.get("done"):
+            continue
+        if int(rec.get("reviews") or 0) or str(notes.get(k) or "").strip() or reviewed.get(k):
+            continue
+        sid, _sep, title = str(k).partition("::")
+        try:
+            d = dt.date.fromisoformat(str(day_s or "")[:10])
+            age = (t - d).days
+        except ValueError:
+            d = None
+            age = None
+        out.append({"k": k, "sid": sid, "t": title or k,
+                    "n": str((section(sid) or {}).get("n") or sid),
+                    "day": (d.isoformat() if d else ""), "age": age})
+    out.sort(key=lambda r: (-(r["age"] if r["age"] is not None else 9999), r["k"]))
+    return out
+
+
+def plan_wait_text(st=None):
+    """ملفات في خطتك لسه ما بدأتهاش — عشان الخطة متبقاش ديكور."""
+    st = load() if st is None else st
+    rows = plan_wait_rows(st)
+    lines = ["🕳 <b>ملفات لسه ما اتلمستش</b>", ""]
+    if not rows:
+        lines.append("كل ملف في خطتك بدأت فيه 👌")
+        lines.append("")
+        lines.append("خطة النهارده: <code>/todayplan</code>")
+        return "\n".join(lines)
+    total = len(st.get("plan_assigned") or {})
+    lines.append("في خطتك <b>%d</b> ملف، منهم <b>%d</b> لسه ما اتفتحوش خالص."
+                 % (total, len(rows)))
+    lines.append("")
+    for r in rows[:6]:
+        when = ""
+        if r["age"] is not None:
+            when = " · " + ("النهارده" if r["age"] == 0 else
+                            ("فات من %d يوم" % r["age"] if r["age"] > 0 else
+                             ("بعد %d يوم" % (-r["age"]))))
+        lines.append("• <b>%s</b> (%s)%s" % (_esc(r["t"]), _esc(r["n"]), when))
+    first = rows[0]
+    lines.append("")
+    lines.append("ابدأ بواحد بس: <b>%s</b> — <code>/plannow</code>" % _esc(first["t"]))
+    lines.append("تشيله من الخطة: <code>/planmove %s clear</code>" % first["k"])
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أسباب غلطاتك لكل مادة
+def miss_reason_mix_rows(days=60, st=None):
+    """لكل مادة: عدد الغلطات وأكتر سبب متكرر."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+        except ValueError:
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        sid = str(r.get("sid") or "")
+        why = str(r.get("why") or "").strip() or "غير محدد"
+        per.setdefault(sid, {})
+        per[sid][why] = per[sid].get(why, 0) + 1
+    rows = []
+    for sid, whys in per.items():
+        total = sum(whys.values())
+        top_why, top_n = sorted(whys.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        rows.append({"sid": sid, "n": str((section(sid) or {}).get("n") or sid or "—"),
+                     "total": total, "why": top_why, "why_n": top_n})
+    rows.sort(key=lambda r: (-r["total"], r["n"]))
+    return {"rows": rows, "days": int(days)}
+
+
+def miss_reason_mix_text(days=60, st=None):
+    """أسباب غلطاتك موزعة على المواد — كل مادة وسببها الثابت."""
+    st = load() if st is None else st
+    b = miss_reason_mix_rows(days, st)
+    rows = b["rows"]
+    lines = ["🧾 <b>أسباب غلطاتك لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش أسباب غلطات مسجلة في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("سجّل سبب: <code>/miss fiqh مش مركز</code>")
+        return "\n".join(lines)
+    total = sum(r["total"] for r in rows)
+    lines.append("آخر %d يوم: <b>%d</b> غلطة في <b>%d</b> مادة." % (b["days"], total, len(rows)))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d غلطة · أكتر سبب: <b>%s</b> (%d)"
+                     % (_esc(r["n"]), int(r["total"]), _esc(r["why"]), int(r["why_n"])))
+    lines.append("")
+    top = rows[0]
+    if top["why_n"] >= 2:
+        lines.append("في <b>%s</b> السبب متكرر: <b>%s</b> — عالجه مش المادة بس."
+                     % (_esc(top["n"]), _esc(top["why"])))
+    else:
+        lines.append("أسبابك متنوعة — شوف التفاصيل: <code>/missstats</code>")
+    lines.append("")
+    lines.append("خطة من أخطائك: <code>/missplan</code> · أسبابك: <code>/missstats</code>")
     return "\n".join(lines)
