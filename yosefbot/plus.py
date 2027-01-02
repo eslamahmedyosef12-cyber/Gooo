@@ -6478,6 +6478,8 @@ HELP_GROUPS = [
         ("/examgoal", "نتايج امتحاناتك مقابل هدفك"),
         ("/exampace", "امتحاناتك الجاية وسرعة اللازم"),
         ("/gradeconsist", "ثبات درجاتك"),
+        ("/sleepeffect", "نومك وأثره على مذاكرة بكرة"),
+        ("/examsleep", "نومك قبل الامتحان ونتيجتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21206,6 +21208,12 @@ def handle_command(text, sections=None):
     if cmd in ("/gradeconsist", "/ثبات_درجاتي"):
         return (grade_consist_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepeffect", "/نومي_وأثره"):
+        return (sleep_effect_text(30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examsleep", "/نومي_قبل_الامتحان"):
+        return (exam_sleep_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34641,4 +34649,144 @@ def grade_consist_text(st=None):
         lines.append("درجاتك مستقرة 👌")
     lines.append("")
     lines.append("اتجاهك: <code>/gradetrend</code> · درجاتك: <code>/grades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك وأثره على بكرة
+def sleep_effect(days=30, st=None):
+    """ساعات نومك مقابل دقايق مذاكرتك اليوم اللي بعده."""
+    st = load() if st is None else st
+    t = now_local().date()
+    sleep = st.get("sleep") or {}
+    mins = st.get("minutes_by_day") or {}
+    try:
+        goal = float(st.get("sleep_goal") or 0) or 7.5
+    except (TypeError, ValueError):
+        goal = 7.5
+    pairs = []
+    for i in range(1, int(days) + 1):
+        d = t - dt.timedelta(days=i)
+        nxt = (d + dt.timedelta(days=1)).isoformat()
+        h = sleep.get(d.isoformat())
+        m = mins.get(nxt)
+        if h is None or m is None:
+            continue
+        try:
+            pairs.append({"d": d.isoformat(), "h": float(h), "m": int(m)})
+        except (TypeError, ValueError):
+            continue
+    good = [p for p in pairs if p["h"] >= goal]
+    short = [p for p in pairs if p["h"] < goal]
+    def _avg(rows):
+        return (sum(p["m"] for p in rows) / float(len(rows))) if rows else None
+    return {"goal": goal, "n": len(pairs), "good": len(good), "short": len(short),
+            "good_avg": _avg(good), "short_avg": _avg(short), "days": int(days)}
+
+
+def sleep_effect_text(days=30, st=None):
+    """نومك بيأثر على مذاكرتك بكرة ولا لأ."""
+    st = load() if st is None else st
+    b = sleep_effect(days, st)
+    lines = ["😴 <b>نومك وأثره على مذاكرتك</b>", ""]
+    if b["n"] < 2:
+        lines.append("محتاج ليلتين على الأقل فيهم نوم مسجل ومذاكرة اليوم اللي بعده.")
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7</code> والمؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("قارنت <b>%d</b> ليلة بدقايق اليوم اللي بعدها." % b["n"])
+    lines.append("")
+    if b["good_avg"] is not None:
+        lines.append("• بعد ليلة <b>%.1f+</b> ساعة: متوسط <b>%d</b> دقيقة مذاكرة"
+                     % (b["goal"], int(round(b["good_avg"]))))
+    else:
+        lines.append("• مفيش ليلة نوم كفاية في الفترة دي")
+    if b["short_avg"] is not None:
+        lines.append("• بعد ليلة ناقصة: متوسط <b>%d</b> دقيقة مذاكرة"
+                     % int(round(b["short_avg"])))
+    lines.append("")
+    if b["good_avg"] is not None and b["short_avg"] is not None:
+        diff = b["good_avg"] - b["short_avg"]
+        if diff >= 10:
+            lines.append("النوم الكفاية بيفرق معاك: <b>+%d</b> دقيقة في اليوم اللي بعده."
+                         % int(round(diff)))
+        elif diff <= -10:
+            lines.append("الغريب إن مذاكرتك أحسن بعد الليالي القصيرة — يمكن بتعوّض.")
+        else:
+            lines.append("الفرق بسيط — نومك مش بيظبط مذاكرتك لوحده.")
+    lines.append("")
+    lines.append("نومك مقابل هدفك: <code>/sleepfit</code> · هدفك: <code>/sleepgoal</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك قبل الامتحان
+def exam_sleep_rows(st=None):
+    """كل نتيجة امتحان: نومك الليلة اللي قبله ونسبتك."""
+    st = load() if st is None else st
+    sleep = st.get("sleep") or {}
+    out = []
+    for sid, rows in (st.get("exam_results") or {}).items():
+        sec = section(sid) or {}
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                sc = float(r.get("s") or 0)
+                d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            h = sleep.get((d - dt.timedelta(days=1)).isoformat())
+            if h is None:
+                continue
+            try:
+                h = float(h)
+            except (TypeError, ValueError):
+                continue
+            out.append({"sid": sid, "n": str(sec.get("n") or sec.get("t") or sid),
+                        "d": d.isoformat(), "h": h, "pct": 100.0 * sc / m})
+    out.sort(key=lambda r: r["d"])
+    return out
+
+
+def exam_sleep_text(st=None):
+    """نومك قبل الامتحان بيبان في نتيجتك؟"""
+    st = load() if st is None else st
+    rows = exam_sleep_rows(st)
+    lines = ["🌙 <b>نومك قبل الامتحان</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحان مسجل وله نوم في الليلة اللي قبله.")
+        lines.append("")
+        lines.append("سجّل نتيجة: <code>/examresult</code> ونومك: <code>/sleep 7</code>")
+        return "\n".join(lines)
+    try:
+        goal = float(st.get("sleep_goal") or 0) or 7.5
+    except (TypeError, ValueError):
+        goal = 7.5
+    for r in rows[-6:]:
+        lines.append("• <b>%s</b> — نوم %.1f ساعة · نتيجة %d%%"
+                     % (r["n"], r["h"], int(round(r["pct"]))))
+    good = [r for r in rows if r["h"] >= goal]
+    short = [r for r in rows if r["h"] < goal]
+    lines.append("")
+    if good:
+        lines.append("امتحانات بعد نوم كفاية: متوسط <b>%d%%</b>"
+                     % int(round(sum(r["pct"] for r in good) / len(good))))
+    if short:
+        lines.append("امتحانات بعد نوم ناقص: متوسط <b>%d%%</b>"
+                     % int(round(sum(r["pct"] for r in short) / len(short))))
+    if good and short:
+        diff = (sum(r["pct"] for r in good) / len(good)) - (sum(r["pct"] for r in short) / len(short))
+        lines.append("")
+        if diff >= 5:
+            lines.append("الفرق <b>%d</b> نقطة لصالح النوم الكفاية — نام بدري قبل الامتحان."
+                         % int(round(diff)))
+        elif diff <= -5:
+            lines.append("النتايج مش مربوطة بالنوم عندك — الفرق %d نقطة بس."
+                         % int(round(abs(diff))))
+        else:
+            lines.append("الفرق بسيط (%d نقطة) — مش عامل حاسم." % int(round(abs(diff))))
+    lines.append("")
+    lines.append("نومك ودرجاتك: <code>/sleepgrades</code> · نومك مقابل هدفك: <code>/sleepfit</code>")
     return "\n".join(lines)

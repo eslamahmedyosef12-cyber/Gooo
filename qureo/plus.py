@@ -15057,6 +15057,8 @@ def command_handlers():
         CommandHandler("parentreport", cmd_parentreport),
         CommandHandler("classduel", cmd_classduel),
         CommandHandler("mistakesplan", cmd_mistakesplan),
+        CommandHandler("classtime", cmd_classtime),
+        CommandHandler("timefit", cmd_timefit),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23798,6 +23800,8 @@ def help_lines() -> str:
         "/parentreport تقرير الأسبوع للأهل\n"
         "/classduel تحدي الفصل بنقاط الأسبوع\n"
         "/mistakesplan خطة تنضيف غلطاتك\n"
+        "/classtime (للمشرف) دقايق مذاكرة الفصل\n"
+        "/timefit دقايقك مقابل متوسط الفصل\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -40414,4 +40418,142 @@ async def cmd_mistakesplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(mistakes_plan_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ دقايق الفصل
+def class_time_rows(days=7):
+    """دقايق مذاكرة كل طالب في آخر N يوم (من سجل المؤقت)."""
+    t = today()
+    start = t - dt.timedelta(days=max(1, int(days)) - 1)
+    try:
+        d0 = day_bounds(start)[0]
+        d1 = day_bounds()[1]
+    except Exception:  # noqa: BLE001
+        d0 = start.isoformat() + " 00:00:00"
+        d1 = t.isoformat() + " 23:59:59"
+    totals = {}
+    for r in _all("SELECT user_id, data FROM px_events WHERE kind='study_minutes' "
+                  "AND ts>=? AND ts<?", (d0, d1)):
+        uid = int(r.get("user_id") or 0)
+        if uid <= 0:
+            continue
+        try:
+            v = int(str(r.get("data") or "0").strip() or 0)
+        except ValueError:
+            continue
+        if v <= 0:
+            continue
+        totals[uid] = totals.get(uid, 0) + v
+    try:
+        regs = {int(x["user_id"]): x["name"] for x in db.list_registrations(2000)}
+    except Exception:  # noqa: BLE001
+        regs = {}
+    rows = [(uid, m, regs.get(uid) or "طالب") for uid, m in totals.items()]
+    rows.sort(key=lambda r: (-r[1], r[0]))
+    return {"rows": rows, "total": sum(m for _u, m, _n in rows),
+            "students": len(regs), "active": len(rows), "days": int(days)}
+
+
+def class_time_text(days=7):
+    """دقايق الفصل الأسبوع ده: مين بيذاكر بجد ومين ساكت."""
+    b = class_time_rows(days)
+    lines = ["⏱ <b>دقايق مذاكرة الفصل</b>", ""]
+    if not b["rows"]:
+        lines.append("مفيش دقايق مسجلة للفصل في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("شغّل المؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("آخر <b>%d</b> يوم: <b>%d</b> دقيقة من <b>%d</b> طالب."
+                 % (b["days"], b["total"], b["active"]))
+    if b["students"]:
+        lines.append("متوسط الفصل لكل طالب: <b>%d</b> دقيقة."
+                     % int(round(float(b["total"]) / b["students"])))
+    lines.append("")
+    for i, (_u, m, name) in enumerate(b["rows"][:5], 1):
+        h, mm = divmod(int(m), 60)
+        txt = ("%d ساعة و%d دقيقة" % (h, mm)) if h else ("%d دقيقة" % mm)
+        lines.append("%d. <b>%s</b> — %s" % (i, name, txt))
+    silent = b["students"] - b["active"]
+    lines.append("")
+    if silent > 0:
+        lines.append("⚠️ <b>%d</b> طالب مسجل ومفيش له دقايق في الفترة دي." % silent)
+    else:
+        lines.append("كل الطلاب المسجلين عندهم دقايق ✅")
+    lines.append("")
+    lines.append("إيقاع الفصل: <code>/classpace</code> · تحدي الفصل: <code>/classduel</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classtime(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    u = update.effective_user
+    if not is_owner(u.id):
+        await update.message.reply_text("الأمر ده للمشرف فقط.")
+        return
+    args = list(getattr(context, "args", None) or [])
+    days = 7
+    if args:
+        try:
+            days = max(1, min(30, int(str(args[0]).strip())))
+        except (TypeError, ValueError):
+            days = 7
+    await update.message.reply_text(class_time_text(days), reply_markup=owner_kb())
+
+
+# ------------------------------------------------------------------ دقايقك مقابل الفصل
+def time_fit(uid, days=7):
+    """دقايقك في آخر N يوم مقابل متوسط الفصل."""
+    uid = int(uid)
+    b = class_time_rows(days)
+    mine = 0
+    rank = None
+    for i, (u, m, _name) in enumerate(b["rows"]):
+        if u == uid:
+            mine = int(m)
+            rank = i + 1
+            break
+    students = b["students"] or b["active"] or 1
+    avg = float(b["total"]) / students if students else 0.0
+    diff = None
+    if avg:
+        diff = int(round(100.0 * (mine - avg) / avg))
+    return {"mine": mine, "avg": avg, "rank": rank, "active": b["active"],
+            "students": students, "diff": diff, "days": int(days),
+            "total": b["total"]}
+
+
+def time_fit_text(uid, days=7):
+    """انت بتذاكر أكتر من فصل ولا أقل."""
+    uid = int(uid)
+    b = time_fit(uid, days)
+    lines = ["⏱ <b>دقايقك مقابل الفصل</b>", ""]
+    lines.append("آخر <b>%d</b> يوم: انت <b>%d</b> دقيقة." % (b["days"], b["mine"]))
+    if not b["total"]:
+        lines.append("")
+        lines.append("مفيش دقايق مسجلة للفصل خالص في الفترة دي.")
+        lines.append("شغّل المؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("متوسط الفصل: <b>%d</b> دقيقة لكل طالب." % int(round(b["avg"])))
+    lines.append("")
+    if b["diff"] is None:
+        lines.append("مفيش متوسط للمقارنة لسه.")
+    elif b["diff"] >= 0:
+        lines.append("انت فوق المتوسط بـ<b>%d%%</b> 🔼" % b["diff"])
+    else:
+        lines.append("انت تحت المتوسط بـ<b>%d%%</b> — فاضلك <b>%d</b> دقيقة تلحقه."
+                     % (-b["diff"], max(0, int(round(b["avg"])) - b["mine"])))
+    if b["rank"]:
+        lines.append("ترتيبك في الدقايق: <b>%d</b> من %d طالب." % (b["rank"], b["active"]))
+    lines.append("")
+    if b["mine"] == 0:
+        lines.append("ابدأ النهارده: <code>/timer start</code> وبعدها <code>/timer stop</code>")
+    else:
+        lines.append("هدفك اليومي: <code>/timerday 60</code> · دقايقك: <code>/timerweek</code>")
+    return "\n".join(lines)
+
+
+async def cmd_timefit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(time_fit_text(update.effective_user.id),
                                     reply_markup=_home_kb())
