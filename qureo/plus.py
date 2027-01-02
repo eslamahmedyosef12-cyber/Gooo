@@ -15031,6 +15031,8 @@ def command_handlers():
         CommandHandler("parentgrade", cmd_parentgrade),
         CommandHandler("noteless", cmd_noteless),
         CommandHandler("srsmix", cmd_srsmix),
+        CommandHandler("attendletter", cmd_attendletter),
+        CommandHandler("mistakecover", cmd_mistakecover),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23746,6 +23748,8 @@ def help_lines() -> str:
         "/parentgrade نص للأهل عن درجاتك\n"
         "/noteless دروس فتحتها من غير ملاحظة\n"
         "/srsmix بطاقاتك على المستويات\n"
+        "/attendletter نص للأهل عن حضورك\n"
+        "/mistakecover تغطية أسباب أخطائك\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38691,4 +38695,115 @@ async def cmd_srsmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(srs_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ نص للأهل عن الحضور
+def attend_letter(uid):
+    """حصيلة حضورك في الحصص — جاهزة كنص للأهل."""
+    uid = int(uid)
+    _ensure_attend()
+    total = int(_scalar("SELECT COUNT(DISTINCT session) FROM px_attend") or 0)
+    mine = int(_scalar("SELECT COUNT(*) FROM px_attend WHERE user_id=?", (uid,)) or 0)
+    pct = int(round(100.0 * mine / total)) if total else 0
+    last = [str(r["session"]) for r in _all(
+        "SELECT session FROM px_attend WHERE user_id=? ORDER BY session DESC LIMIT 3", (uid,))]
+    return {"total": total, "mine": mine, "pct": pct, "last": last}
+
+
+def attend_letter_text(uid):
+    """نص قصير للأهل عن حضور الحصص."""
+    uid = int(uid)
+    b = attend_letter(uid)
+    lines = ["👨‍👩‍👦 <b>نص للأهل عن الحضور</b>", "", "انسخ ده وابعته:", ""]
+    if not b["total"]:
+        lines.append("لسه مفيش حصص مسجلة في البوت.")
+        lines.append("")
+        lines.append("الحضور بيتسجل بكود الحصة: <code>/here</code>")
+        return "\n".join(lines)
+    lines.append("حضر <b>%d</b> من <b>%d</b> حصة (%d%%)." % (b["mine"], b["total"], b["pct"]))
+    if b["last"]:
+        lines.append("آخر حصص حضرها: %s." % "، ".join(x[:10] for x in b["last"]))
+    lines.append("")
+    if b["pct"] >= 90:
+        lines.append("حضور ممتاز — مفيش حصة بتفوته.")
+    elif b["pct"] >= 70:
+        lines.append("حضور كويس، وفيه كام حصة فايتة.")
+    else:
+        lines.append("الحضور واطي عن ٧٠٪ — ده بيأثر على الفهم والدرجة.")
+    lines.append("")
+    lines.append("سجل الحضور: <code>/attendhistory</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendletter(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_letter_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ تغطية أسباب الأخطاء
+def mistake_cover(uid):
+    """كام خطأ مفتوح عليه سبب وكام من غير — وكل مستوى محتاج إيه."""
+    uid = int(uid)
+    _ensure_mistake_reason_col()
+    _ensure_mistake_note_col()
+    row = _one("SELECT COUNT(*) n, "
+               "SUM(CASE WHEN COALESCE(TRIM(reason),'')<>'' THEN 1 ELSE 0 END) r, "
+               "SUM(CASE WHEN COALESCE(TRIM(note),'')<>'' THEN 1 ELSE 0 END) nn "
+               "FROM mistakes WHERE user_id=? AND mastered=0", (uid,)) or {}
+    total = int(row.get("n") or 0)
+    with_reason = int(row.get("r") or 0)
+    with_note = int(row.get("nn") or 0)
+    bare = []
+    if total:
+        for r in _all("SELECT level, COUNT(*) n FROM mistakes WHERE user_id=? AND mastered=0 "
+                      "AND COALESCE(TRIM(reason),'')='' GROUP BY level ORDER BY n DESC",
+                      (uid,)):
+            lv = int(r["level"])
+            try:
+                title = C.level_title(lv) or ("مستوى %d" % lv)
+            except Exception:  # noqa: BLE001
+                title = "مستوى %d" % lv
+            bare.append({"lv": lv, "title": title, "n": int(r["n"] or 0)})
+    return {"total": total, "reason": with_reason, "note": with_note, "bare": bare,
+            "missing": max(0, total - with_reason)}
+
+
+def mistake_cover_text(uid):
+    """تغطية أسباب أخطائك: الخطأ من غير سبب بيتكرر."""
+    uid = int(uid)
+    b = mistake_cover(uid)
+    lines = ["🧠 <b>تغطية أسباب أخطائك</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش أخطاء مفتوحة — تمام ✅")
+        lines.append("")
+        lines.append("شوف تدريب: <code>/drill</code>")
+        return "\n".join(lines)
+    lines.append("مفتوح عندك <b>%d</b> خطأ." % b["total"])
+    lines.append("• عليه سبب مكتوب: <b>%d</b>" % b["reason"])
+    lines.append("• عليه ملاحظة: <b>%d</b>" % b["note"])
+    if b["missing"]:
+        pct = int(round(100.0 * b["reason"] / b["total"])) if b["total"] else 0
+        lines.append("")
+        lines.append("<code>%s</code> %d%% من أخطائك عليها سبب." % (bar(pct), pct))
+        if b["bare"]:
+            top = b["bare"][0]
+            lines.append("أكتر مستوى من غير أسباب: <b>%s</b> (%d خطأ)."
+                         % (esc(top["title"]), int(top["n"])))
+        lines.append("")
+        lines.append("اكتب سبب غلطة: <code>/mistakenote</code>")
+    else:
+        lines.append("")
+        lines.append("كل أخطائك عليها أسباب مكتوبة 👌 — ده اللي يمنع التكرار.")
+    lines.append("")
+    lines.append("أسبابك: <code>/mistakenotes</code> · الأخطاء: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakecover(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_cover_text(update.effective_user.id),
                                     reply_markup=_home_kb())

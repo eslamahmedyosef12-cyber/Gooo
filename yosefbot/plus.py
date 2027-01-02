@@ -6452,6 +6452,8 @@ HELP_GROUPS = [
         ("/journalfit", "تأملك مقابل أرقامك"),
         ("/prefcheck", "فحص إعداداتك"),
         ("/examvgrade", "امتحانك مقابل درجاتك"),
+        ("/notescover", "تغطية ملاحظاتك"),
+        ("/cardmix", "بطاقاتك لكل مادة"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21102,6 +21104,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examvgrade", "/امتحاني_ودرجاتي"):
         return (exam_vs_grade_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/notescover", "/تغطية_ملاحظاتي"):
+        return (notes_cover_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/cardmix", "/بطاقاتي_بالمادة"):
+        return (card_mix_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33012,4 +33020,113 @@ def exam_vs_grade_text(st=None):
         lines.append("امتحاناتك على قد درجاتك اليومية — ثبات 👌")
     lines.append("")
     lines.append("نتايجك: <code>/examgrades</code> · درجاتك: <code>/grades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تغطية ملاحظاتك
+def notes_cover_rows(st=None):
+    """لكل مادة: كام ملف خلصته وكام واحد منهم عليه ملاحظة."""
+    st = load() if st is None else st
+    notes = st.get("notes") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        titles = [it.get("t") or "" for it in (sec.get("items") or [])]
+        titles += [t for t in custom_items(sid, st) if t not in titles]
+        titles = [t for t in titles if t]
+        done = [t for t in titles if is_done(sid, t, st)]
+        noted = [t for t in done if str(notes.get(key(sid, t)) or "").strip()]
+        pct = int(round(100.0 * len(noted) / len(done))) if done else 0
+        out.append({"sid": sid, "n": str(sec.get("n") or sid),
+                    "done": len(done), "noted": len(noted), "pct": pct})
+    out.sort(key=lambda r: (r["pct"], -r["done"], r["n"]))
+    return out
+
+
+def notes_cover_text(st=None):
+    """الملفات اللي خلصتها وعليها ملاحظة — واللي خلصتها ونسيتها."""
+    st = load() if st is None else st
+    rows = notes_cover_rows(st)
+    done = sum(r["done"] for r in rows)
+    noted = sum(r["noted"] for r in rows)
+    lines = ["🗒 <b>تغطية ملاحظاتك</b>", ""]
+    if not done:
+        lines.append("لسه ما خلصتش ملفات — لما تخلص ملف اكتب عليه ملاحظة.")
+        lines.append("")
+        lines.append("ابدأ: <code>/todayplan</code>")
+        return "\n".join(lines)
+    pct = int(round(100.0 * noted / done)) if done else 0
+    lines.append("خلصت <b>%d</b> ملف، منهم <b>%d</b> عليهم ملاحظة (%d%%)."
+                 % (done, noted, pct))
+    lines.append("<code>%s</code>" % bar(pct))
+    lines.append("")
+    worst = [r for r in rows if r["done"] and r["noted"] < r["done"]]
+    for r in (worst or rows)[:5]:
+        if not r["done"]:
+            continue
+        lines.append("• <b>%s</b> — %d من %d عليهم ملاحظة"
+                     % (_esc(r["n"]), int(r["noted"]), int(r["done"])))
+    lines.append("")
+    if worst:
+        lines.append("ابدأ بـ<b>%s</b> — أكتر مادة فيها ملفات من غير ملاحظة."
+                     % _esc(worst[0]["n"]))
+        lines.append("اكتب ملاحظة على آخر ملف: <code>/notequick</code>")
+    else:
+        lines.append("كل ملف خلصته عليه ملاحظة 👌")
+    lines.append("ملاحظاتك: <code>/notespack</code> · من غير مراجعة: <code>/notesage</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بطاقاتك لكل مادة
+def card_mix_rows(st=None):
+    """بطاقات الملاحظات موزعة على المواد: إجمالي، مستحق النهارده، ومن غير مراجعة."""
+    st = load() if st is None else st
+    t = today()
+    per = {}
+    for k, rec in (st.get("notes_srs") or {}).items():
+        if not isinstance(rec, dict):
+            continue
+        sid = str(k).partition("::")[0]
+        b = per.setdefault(sid, {"n": 0, "due": 0, "never": 0})
+        b["n"] += 1
+        due = str(rec.get("due") or "")[:10]
+        if due and due <= t:
+            b["due"] += 1
+        if int(rec.get("reps") or 0) == 0:
+            b["never"] += 1
+    rows = []
+    for sid, v in per.items():
+        rows.append({"sid": sid, "n": str((section(sid) or {}).get("n") or sid),
+                     "n_cards": v["n"], "due": v["due"], "never": v["never"]})
+    rows.sort(key=lambda r: (-r["due"], -r["n_cards"], r["n"]))
+    return rows
+
+
+def card_mix_text(st=None):
+    """بطاقاتك لكل مادة — مين شايل مراجعتك."""
+    st = load() if st is None else st
+    rows = card_mix_rows(st)
+    lines = ["🃏 <b>بطاقاتك لكل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش بطاقات مراجعة لسه.")
+        lines.append("")
+        lines.append("ضيف غلطاتك للبطاقات: <code>/srsadd</code>")
+        return "\n".join(lines)
+    total = sum(r["n_cards"] for r in rows)
+    due = sum(r["due"] for r in rows)
+    lines.append("عندك <b>%d</b> بطاقة في <b>%d</b> مادة، مستحق النهارده <b>%d</b>."
+                 % (total, len(rows), due))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d بطاقة · مستحق %d · لسه ما اتراجعتش %d"
+                     % (_esc(r["n"]), int(r["n_cards"]), int(r["due"]), int(r["never"])))
+    lines.append("")
+    if due:
+        lines.append("ابدأ بـ<b>%s</b> — عليه <b>%d</b> مستحق."
+                     % (_esc(rows[0]["n"]), int(rows[0]["due"])))
+        lines.append("راجع: <code>/reviewall</code> · هدفك اليومي: <code>/cardgoal</code>")
+    else:
+        lines.append("مفيش مستحق النهارده ✅")
     return "\n".join(lines)
