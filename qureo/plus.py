@@ -15055,6 +15055,8 @@ def command_handlers():
         CommandHandler("studygoal", cmd_studygoal),
         CommandHandler("examready", cmd_examready),
         CommandHandler("parentreport", cmd_parentreport),
+        CommandHandler("classduel", cmd_classduel),
+        CommandHandler("mistakesplan", cmd_mistakesplan),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23794,6 +23796,8 @@ def help_lines() -> str:
         "/studygoal دقايقك مقابل هدفك\n"
         "/examready انت جاهز للامتحان؟\n"
         "/parentreport تقرير الأسبوع للأهل\n"
+        "/classduel تحدي الفصل بنقاط الأسبوع\n"
+        "/mistakesplan خطة تنضيف غلطاتك\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -40269,4 +40273,145 @@ async def cmd_parentreport(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(parent_week_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ تحدي الفصل
+def class_duel_rows(limit=10):
+    """ترتيب الفصل بنقاط الأسبوع ده."""
+    w0 = week_start()
+    try:
+        d0 = day_bounds(w0)[0]
+        d1 = day_bounds()[1]
+    except Exception:  # noqa: BLE001
+        d0 = w0.isoformat() + " 00:00:00"
+        d1 = today().isoformat() + " 23:59:59"
+    totals = {}
+    for r in _all("SELECT user_id, data FROM px_events WHERE kind='xp' AND ts>=? AND ts<?",
+                  (d0, d1)):
+        uid = int(r.get("user_id") or 0)
+        if uid <= 0:
+            continue
+        try:
+            v = int(str(r.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+        if v <= 0:
+            continue
+        totals[uid] = totals.get(uid, 0) + v
+    try:
+        regs = {int(x["user_id"]): x["name"] for x in db.list_registrations(2000)}
+    except Exception:  # noqa: BLE001
+        regs = {}
+    rows = [(uid, xp, regs.get(uid) or "طالب") for uid, xp in totals.items()]
+    rows.sort(key=lambda r: (-r[1], r[0]))
+    return rows[:int(limit)]
+
+
+def class_duel_text(uid, limit=5):
+    """تحدي الفصل: انت فين من اللي فوقك."""
+    uid = int(uid)
+    rows = class_duel_rows(1000)
+    lines = ["⚔️ <b>تحدي الفصل — الأسبوع ده</b>", ""]
+    if not rows:
+        lines.append("مفيش نقاط للفصل الأسبوع ده لسه.")
+        lines.append("")
+        lines.append("كن أول واحد: <code>/drill</code>")
+        return "\n".join(lines)
+    top = rows[:int(limit)]
+    medals = ["🥇", "🥈", "🥉"]
+    for i, (u, xp, name) in enumerate(top):
+        tag = medals[i] if i < len(medals) else "%d." % (i + 1)
+        mark = " ← انت" if u == uid else ""
+        lines.append("%s <b>%s</b> — %d XP%s" % (tag, name, int(xp), mark))
+    lines.append("")
+    mine = None
+    for i, (u, xp, _name) in enumerate(rows):
+        if u == uid:
+            mine = (i + 1, xp)
+            break
+    if mine is None:
+        lines.append("انت لسه مفيش لك نقاط الأسبوع ده — أول تمرين يفتحلك المكان.")
+    else:
+        rank, xp = mine
+        lines.append("مركزك: <b>%d</b> من %d بـ<b>%d XP</b>." % (rank, len(rows), int(xp)))
+        if rank > 1:
+            ahead_xp = rows[rank - 2][1]
+            gap = int(ahead_xp) - int(xp) + 1
+            lines.append("فاضلك <b>%d XP</b> تسبق <b>%s</b>."
+                         % (gap, rows[rank - 2][2]))
+        else:
+            lines.append("انت الأول في الفصل 👑 — حافظ على المكان.")
+    lines.append("")
+    lines.append("نقاطك يوم بيوم: <code>/classmix</code> · إيقاع الفصل: <code>/classpace</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classduel(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_duel_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ خطة الغلطات
+def mistakes_plan_rows(uid):
+    """غلطاتك اللي لسه مش متقنة، مستوى بمستوى."""
+    uid = int(uid)
+    out = []
+    try:
+        rows = _all("SELECT level, COUNT(*) n, COALESCE(SUM(hits),0) h, MAX(seen_at) last "
+                    "FROM mistakes WHERE user_id=? AND COALESCE(mastered,0)=0 "
+                    "GROUP BY level", (uid,))
+    except Exception:  # noqa: BLE001
+        rows = []
+    for r in rows:
+        try:
+            lvl = int(r.get("level") or 0)
+            n = int(r.get("n") or 0)
+            h = int(r.get("h") or 0)
+        except (TypeError, ValueError):
+            continue
+        if n <= 0:
+            continue
+        out.append({"level": lvl, "n": n, "hits": h,
+                    "last": str(r.get("last") or "")[:10],
+                    "per": (float(h) / n)})
+    out.sort(key=lambda r: (-r["n"], -r["hits"], r["level"]))
+    return out
+
+
+def mistakes_plan_text(uid):
+    """خطة مرتبة لتنضيف الغلطات المفتوحة."""
+    uid = int(uid)
+    rows = mistakes_plan_rows(uid)
+    lines = ["🧹 <b>خطة الغلطات</b>", ""]
+    if not rows:
+        lines.append("مفيش غلطات مفتوحة — كله نضيف ✅")
+        lines.append("")
+        lines.append("امتحن نفسك تحافظ على ده: <code>/drill</code>")
+        return "\n".join(lines)
+    total = sum(r["n"] for r in rows)
+    lines.append("عندك <b>%d</b> غلطة مفتوحة في <b>%d</b> مستوى." % (total, len(rows)))
+    lines.append("")
+    for i, r in enumerate(rows[:6], 1):
+        tail = ""
+        if r["last"]:
+            tail = " · آخر مرة %s" % r["last"][5:]
+        lines.append("%d. مستوى <b>%d</b> — <b>%d</b> غلطة%s"
+                     % (i, r["level"], r["n"], tail))
+    lines.append("")
+    first = rows[0]
+    lines.append("ابدأ بمستوى <b>%d</b>: <code>/mistakesheet %d</code>" % (first["level"], first["level"]))
+    if first["per"] >= 2:
+        lines.append("الغلطات دي بتتكرر (متوسط %.1f مرة) — اقرا الشرح مش الحل." % first["per"])
+    lines.append("")
+    lines.append("كل غلطاتك: <code>/mistakes</code> · مستحق المراجعة: <code>/srsdue</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakesplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistakes_plan_text(update.effective_user.id),
                                     reply_markup=_home_kb())

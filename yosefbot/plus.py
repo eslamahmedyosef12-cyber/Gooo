@@ -6476,6 +6476,8 @@ HELP_GROUPS = [
         ("/focusfit", "تركيزك مقابل هدفك"),
         ("/gradefit", "درجاتك مقابل هدفك"),
         ("/examgoal", "نتايج امتحاناتك مقابل هدفك"),
+        ("/exampace", "امتحاناتك الجاية وسرعة اللازم"),
+        ("/gradeconsist", "ثبات درجاتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21198,6 +21200,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examgoal", "/نتايجي_مقابل_هدفي"):
         return (exam_goal_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/exampace", "/امتحاناتي_الجاية"):
+        return (exam_pace_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradeconsist", "/ثبات_درجاتي"):
+        return (grade_consist_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34496,4 +34504,141 @@ def exam_goal_text(st=None):
         lines.append("آخر نتايجك ماشية مع متوسطك 👌")
     lines.append("")
     lines.append("كل النتايج: <code>/examcheck</code> · درجاتك: <code>/grades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ امتحاناتك الجاية
+def exam_pace_rows(st=None):
+    """كل امتحان جاي: كام يوم فاضل وكام ملف لسه في المادة."""
+    st = load() if st is None else st
+    t = now_local().date()
+    items = st.get("items") or {}
+    out = []
+    for sid, d_s in (st.get("exams") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+        except ValueError:
+            continue
+        days = (d - t).days
+        if days < 0:
+            continue
+        try:
+            titles = file_titles(sid)
+        except Exception:  # noqa: BLE001
+            titles = []
+        done = 0
+        pending = 0
+        for title in titles:
+            rec = items.get("%s::%s" % (sid, title)) or {}
+            if isinstance(rec, dict) and rec.get("done"):
+                done += 1
+            else:
+                pending += 1
+        sec = section(sid) or {}
+        per_day = int(-(-pending // max(1, days))) if pending else 0
+        out.append({"sid": sid, "n": str(sec.get("n") or sec.get("t") or sid),
+                    "d": d.isoformat(), "days": days, "total": len(titles),
+                    "done": done, "pending": pending, "per_day": per_day})
+    out.sort(key=lambda r: r["days"])
+    return out
+
+
+def exam_pace_text(st=None):
+    """امتحاناتك الجاية وسرعة اللازم تمشي بيها."""
+    st = load() if st is None else st
+    rows = exam_pace_rows(st)
+    lines = ["🗓 <b>امتحاناتك الجاية</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات جاية مسجلة.")
+        lines.append("")
+        lines.append("سجّل امتحان: <code>/exam fiqh 2027-01-20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        when = "النهارده" if r["days"] == 0 else ("بكرة" if r["days"] == 1 else "بعد %d يوم" % r["days"])
+        lines.append("• <b>%s</b> — %s (%s)" % (r["n"], when, r["d"]))
+        if r["total"]:
+            lines.append("   خلصت <b>%d</b> من %d · فاضل <b>%d</b>"
+                         % (r["done"], r["total"], r["pending"]))
+            if r["pending"] and r["per_day"] > 1:
+                lines.append("   يعني <b>%d</b> ملف في اليوم عشان تلحق" % r["per_day"])
+            elif r["pending"]:
+                lines.append("   ملف واحد في اليوم يكفي")
+            else:
+                lines.append("   المادة خلصت ✅ راجع بس")
+        else:
+            lines.append("   مفيش ملفات مسجلة للمادة دي")
+    lines.append("")
+    tight = [r for r in rows if r["per_day"] >= 2]
+    if tight:
+        lines.append("⚠️ محتاج تسريع في: %s" % "، ".join(r["n"] for r in tight[:3]))
+    else:
+        lines.append("السرعة المطلوبة معقولة 👌")
+    lines.append("")
+    lines.append("خطتك: <code>/planpace</code> · امتحانات عدّت: <code>/examcheck</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ثبات درجاتك
+def grade_consist_rows(st=None, min_grades=2):
+    """لكل مادة: متوسط درجاتك ومدى تقلبها."""
+    st = load() if st is None else st
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        pcts = []
+        for r in ((st.get("grades") or {}).get(sid) or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                s = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m > 0:
+                pcts.append(100.0 * s / m)
+        if len(pcts) < int(min_grades):
+            continue
+        avg = sum(pcts) / len(pcts)
+        var = sum((p - avg) ** 2 for p in pcts) / len(pcts)
+        spread = var ** 0.5
+        out.append({"sid": sid, "n": str(sec.get("n") or sid), "count": len(pcts),
+                    "avg": avg, "spread": spread,
+                    "best": max(pcts), "worst": min(pcts)})
+    out.sort(key=lambda r: -r["spread"])
+    return out
+
+
+def grade_consist_text(st=None):
+    """درجاتك ثابتة ولا بتتقلب؟"""
+    st = load() if st is None else st
+    rows = grade_consist_rows(st)
+    lines = ["📉 <b>ثبات درجاتك</b>", ""]
+    if not rows:
+        lines.append("محتاج درجتين على الأقل في مادة عشان أحسب الثبات.")
+        lines.append("")
+        lines.append("سجّل درجة: <code>/grade</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["spread"] < 5:
+            tag = "ثابتة"
+        elif r["spread"] < 12:
+            tag = "متوسطة التقلب"
+        else:
+            tag = "بتتقلب"
+        lines.append("• <b>%s</b> — متوسط %d%% · تقلب %d · %s"
+                     % (r["n"], int(round(r["avg"])), int(round(r["spread"])), tag))
+        lines.append("   أحسن %d%% · أوطى %d%% في %d درجة"
+                     % (int(round(r["best"])), int(round(r["worst"])), r["count"]))
+    lines.append("")
+    worst = rows[0]
+    if worst["spread"] >= 12:
+        lines.append("أكتر مادة بتتقلب: <b>%s</b> — الفرق بين أحسن وأوطى %d نقطة."
+                     % (worst["n"], int(round(worst["best"] - worst["worst"]))))
+        lines.append("راجع أسباب الدرجات: <code>/miss %s</code>" % worst["sid"])
+    else:
+        lines.append("درجاتك مستقرة 👌")
+    lines.append("")
+    lines.append("اتجاهك: <code>/gradetrend</code> · درجاتك: <code>/grades</code>")
     return "\n".join(lines)
