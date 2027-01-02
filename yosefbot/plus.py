@@ -6480,6 +6480,8 @@ HELP_GROUPS = [
         ("/gradeconsist", "ثبات درجاتك"),
         ("/sleepeffect", "نومك وأثره على مذاكرة بكرة"),
         ("/examsleep", "نومك قبل الامتحان ونتيجتك"),
+        ("/goalcalib", "أهدافك على مقاس حصيلتك"),
+        ("/remindaudit", "تدقيق تذكيراتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21214,6 +21216,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examsleep", "/نومي_قبل_الامتحان"):
         return (exam_sleep_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/goalcalib", "/أهدافي_على_مقاسي"):
+        return (goal_calib_text(4, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/remindaudit", "/تدقيق_تذكيراتي"):
+        return (reminder_audit_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34789,4 +34797,160 @@ def exam_sleep_text(st=None):
             lines.append("الفرق بسيط (%d نقطة) — مش عامل حاسم." % int(round(abs(diff))))
     lines.append("")
     lines.append("نومك ودرجاتك: <code>/sleepgrades</code> · نومك مقابل هدفك: <code>/sleepfit</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أهدافك على مقاسك
+def goal_calib_rows(weeks=4, st=None):
+    """حصيلتك الحقيقية أسبوع بأسبوع — أساس اقتراح أهداف واقعية."""
+    st = load() if st is None else st
+    t = now_local().date()
+    done = {}
+    for v in (st.get("items") or {}).values():
+        if not isinstance(v, dict):
+            continue
+        d = str(v.get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        iso = dd.isocalendar()
+        wk = "%04d-W%02d" % (iso[0], iso[1])
+        done[wk] = done.get(wk, 0) + 1
+    mins = {}
+    for d, m in (st.get("minutes_by_day") or {}).items():
+        try:
+            dd = dt.date.fromisoformat(str(d)[:10])
+            v = int(m or 0)
+        except (TypeError, ValueError):
+            continue
+        iso = dd.isocalendar()
+        wk = "%04d-W%02d" % (iso[0], iso[1])
+        mins[wk] = mins.get(wk, 0) + v
+    keys = []
+    for i in range(int(weeks)):
+        d = t - dt.timedelta(days=7 * i)
+        iso = d.isocalendar()
+        keys.append("%04d-W%02d" % (iso[0], iso[1]))
+    keys = list(reversed(keys))
+    rows = [{"w": k, "files": int(done.get(k, 0)), "min": int(mins.get(k, 0))} for k in keys]
+    files = [r["files"] for r in rows if r["files"]]
+    mnts = [r["min"] for r in rows if r["min"]]
+    def _median(vals):
+        if not vals:
+            return 0
+        s = sorted(vals)
+        n = len(s)
+        return s[n // 2] if n % 2 else int(round((s[n // 2 - 1] + s[n // 2]) / 2.0))
+    return {"rows": rows, "files_sug": _median(files), "min_sug": _median(mnts),
+            "files_goal": int(st.get("files_week_goal") or 0),
+            "min_goal": int(st.get("focus_goal_week") or 0),
+            "weeks": int(weeks)}
+
+
+def goal_calib_text(weeks=4, st=None):
+    """أهدافك الأسبوعية مظبوطة على حصيلتك ولا محتاجة تعديل."""
+    st = load() if st is None else st
+    b = goal_calib_rows(weeks, st)
+    lines = ["🎯 <b>أهدافك على مقاسك</b>", ""]
+    if not any(r["files"] or r["min"] for r in b["rows"]):
+        lines.append("مفيش حصيلة في آخر %d أسبوع — محتاج بيانات الأول." % b["weeks"])
+        lines.append("")
+        lines.append("ابدأ بملف: <code>/done</code> والوقت: <code>/logminutes</code>")
+        return "\n".join(lines)
+    lines.append("<b>حصيلتك أسبوع بأسبوع:</b>")
+    for r in b["rows"]:
+        lines.append("• %s — %d ملف · %d دقيقة" % (r["w"], r["files"], r["min"]))
+    lines.append("")
+    lines.append("الاقتراح الواقعي (وسيط حصيلتك): <b>%d</b> ملف و<b>%d</b> دقيقة في الأسبوع."
+                 % (b["files_sug"], b["min_sug"]))
+    lines.append("")
+    if b["files_goal"]:
+        diff = b["files_sug"] - b["files_goal"]
+        if diff > 0:
+            lines.append("هدفك الحالي (%d ملف) أقل من اللي بتعمله فعلًا بـ%d — ينفع ترفعه."
+                         % (b["files_goal"], diff))
+        elif diff < 0:
+            lines.append("هدفك الحالي (%d ملف) أعلى من حصيلتك بـ%d — ينفع تخففه."
+                         % (b["files_goal"], -diff))
+        else:
+            lines.append("هدف ملفاتك مظبوط على حصيلتك 👌")
+    else:
+        lines.append("لسه محددتش هدف ملفات — اقتراحي: <code>/wfiles %d</code>" % b["files_sug"])
+    if b["min_goal"]:
+        diff = b["min_sug"] - b["min_goal"]
+        if abs(diff) >= 30:
+            lines.append("هدف الدقايق: %s (<code>/wgoal %d</code>)"
+                         % (("ينفع يزيد" if diff > 0 else "ينفع يقل"), b["min_sug"]))
+    else:
+        lines.append("هدف دقايق أسبوعي مش محدد — اقتراحي: <b>%d</b> دقيقة." % b["min_sug"])
+    lines.append("")
+    lines.append("حصيلة أسبوعك: <code>/week</code> · أهدافك: <code>/goals</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تدقيق تذكيراتك
+def reminder_audit_rows(st=None):
+    """كل تذكير: شغال؟ فات كام يوم؟ موجّه لمادة موجودة؟"""
+    st = load() if st is None else st
+    t = now_local().date()
+    out = []
+    for i, r in enumerate((st.get("reminders") or []), 1):
+        if not isinstance(r, dict):
+            continue
+        last = str(r.get("last") or "")[:10]
+        days = None
+        if last:
+            try:
+                days = (t - dt.date.fromisoformat(last)).days
+            except ValueError:
+                days = None
+        body = str(r.get("t") or "")
+        known = True
+        for sec in SECTIONS:
+            if body and str(sec.get("n") or "") and str(sec.get("n")) in body:
+                known = True
+                break
+        out.append({"i": i, "at": str(r.get("at") or ""), "t": body,
+                    "on": bool(r.get("on")), "last": last, "days": days,
+                    "days_list": list(r.get("days") or [])})
+    return out
+
+
+def reminder_audit_text(st=None):
+    """تذكيراتك شغالة بجد ولا بتضيع."""
+    st = load() if st is None else st
+    rows = reminder_audit_rows(st)
+    lines = ["🔔 <b>تدقيق تذكيراتك</b>", ""]
+    if not rows:
+        lines.append("مفيش تذكيرات عندك.")
+        lines.append("")
+        lines.append("زوّد واحد: <code>/remind add 18:30 فقه</code>")
+        return "\n".join(lines)
+    off = [r for r in rows if not r["on"]]
+    never = [r for r in rows if r["on"] and not r["last"]]
+    stale = [r for r in rows if r["on"] and r["last"] and r["days"] is not None and r["days"] > 14]
+    for r in rows:
+        bits = "%d. %s — %s" % (r["i"], r["at"], r["t"] or "بدون نص")
+        if not r["on"]:
+            bits += " · مقفول ⏸"
+        elif not r["last"]:
+            bits += " · لسه مافيش تنبيه"
+        else:
+            bits += " · آخر مرة %s" % r["last"][5:]
+        if r["days_list"]:
+            bits += " · أيام محددة"
+        lines.append(bits)
+    lines.append("")
+    lines.append("شغال: <b>%d</b> · مقفول: <b>%d</b>" % (len(rows) - len(off), len(off)))
+    if never:
+        lines.append("تذكيرات شغالة ومبعتتش ولا مرة: <b>%d</b> — اتأكد من الوقت." % len(never))
+    if stale:
+        lines.append("تذكيرات فات عليها أكتر من أسبوعين من غير تنبيه: <b>%d</b>" % len(stale))
+    if not never and not stale:
+        lines.append("كل تذكيراتك الشغالة بتبعت في وقتها ✅")
+    lines.append("")
+    lines.append("تذكيراتك: <code>/remind list</code> · زوّد: <code>/remind add 18:30 فقه</code>")
     return "\n".join(lines)

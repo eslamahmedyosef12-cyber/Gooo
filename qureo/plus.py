@@ -15059,6 +15059,8 @@ def command_handlers():
         CommandHandler("mistakesplan", cmd_mistakesplan),
         CommandHandler("classtime", cmd_classtime),
         CommandHandler("timefit", cmd_timefit),
+        CommandHandler("exampredict", cmd_exampredict),
+        CommandHandler("mistaketime", cmd_mistaketime),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23802,6 +23804,8 @@ def help_lines() -> str:
         "/mistakesplan خطة تنضيف غلطاتك\n"
         "/classtime (للمشرف) دقايق مذاكرة الفصل\n"
         "/timefit دقايقك مقابل متوسط الفصل\n"
+        "/exampredict توقع نتيجتك الجاية\n"
+        "/mistaketime ساعات غلطاتك\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -40556,4 +40560,137 @@ async def cmd_timefit(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(time_fit_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ توقع نتيجتك
+def exam_predict_rows(uid):
+    """لكل مستوى: توقع نتيجتك في الامتحان الجاي من آخر امتحاناتك."""
+    uid = int(uid)
+    rows = _all("SELECT level, score, total, ts FROM px_realexam WHERE user_id=? "
+                "ORDER BY ts, level", (uid,))
+    per = {}
+    for r in rows:
+        try:
+            lvl = int(r.get("level") or 0)
+            tot = float(r.get("total") or 0)
+            sc = float(r.get("score") or 0)
+        except (TypeError, ValueError):
+            continue
+        if tot <= 0:
+            continue
+        per.setdefault(lvl, []).append(100.0 * sc / tot)
+    out = []
+    for lvl, pcts in per.items():
+        if len(pcts) < 2:
+            continue
+        n = len(pcts)
+        xs = list(range(n))
+        mx = sum(xs) / float(n)
+        my = sum(pcts) / float(n)
+        den = sum((x - mx) ** 2 for x in xs)
+        slope = (sum((xs[i] - mx) * (pcts[i] - my) for i in range(n)) / den) if den else 0.0
+        nxt = my + slope * (n - mx)
+        nxt = max(0.0, min(100.0, nxt))
+        out.append({"level": lvl, "n": n, "last": pcts[-1], "avg": my,
+                    "slope": slope, "next": nxt})
+    out.sort(key=lambda r: r["next"])
+    return out
+
+
+def exam_predict_text(uid):
+    """نتيجتك الجاية على نفس المسار — فوق النجاح ولا تحت؟"""
+    uid = int(uid)
+    rows = exam_predict_rows(uid)
+    lines = ["🔮 <b>توقع نتيجتك الجاية</b>", ""]
+    if not rows:
+        lines.append("محتاج امتحانين على الأقل في نفس المستوى عشان أتوقع.")
+        lines.append("")
+        lines.append("امتحن نفسك: <code>/realexam</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        arrow = "🔼" if r["slope"] >= 2 else ("🔽" if r["slope"] <= -2 else "➡️")
+        lines.append("• مستوى <b>%d</b> — آخر نتيجة %d%% %s"
+                     % (r["level"], int(round(r["last"])), arrow))
+        lines.append("   توقع الجاي: <b>%d%%</b> (من %d امتحان · متوسط %d%%)"
+                     % (int(round(r["next"])), r["n"], int(round(r["avg"]))))
+    lines.append("")
+    best = max(rows, key=lambda r: r["next"])
+    worst = rows[0]
+    lines.append("أقوى توقع: مستوى <b>%d</b> بـ<b>%d%%</b>." % (best["level"], int(round(best["next"]))))
+    if worst["next"] < 50:
+        lines.append("⚠️ مستوى <b>%d</b> متوقع تحت النص — راجعه الأول."
+                     % worst["level"])
+        lines.append("خطته: <code>/levelplan %d</code>" % worst["level"])
+    else:
+        lines.append("مفيش مستوى متوقع تحت النص ✅")
+    lines.append("")
+    lines.append("امتحاناتك: <code>/examlist</code> · جاهزيتك: <code>/examready</code>")
+    return "\n".join(lines)
+
+
+async def cmd_exampredict(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_predict_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ ساعات غلطاتك
+def mistake_time_rows(uid):
+    """غلطاتك موزعة على ساعات اليوم."""
+    uid = int(uid)
+    buckets = {}
+    for r in _all("SELECT seen_at FROM mistakes WHERE user_id=?", (uid,)):
+        s = str(r.get("seen_at") or "")
+        if len(s) < 13:
+            continue
+        try:
+            hour = int(s[11:13])
+        except ValueError:
+            continue
+        if hour < 0 or hour > 23:
+            continue
+        buckets[hour] = buckets.get(hour, 0) + 1
+    rows = sorted(buckets.items(), key=lambda kv: -kv[1])
+    total = sum(n for _h, n in rows)
+    late = sum(n for h, n in rows if h >= 23 or h < 5)
+    return {"rows": rows, "total": total, "late": late,
+            "hours": len(rows)}
+
+
+def mistake_time_text(uid):
+    """امتى بتغلط أكتر — عشان تعرف وقت الخطر."""
+    uid = int(uid)
+    b = mistake_time_rows(uid)
+    lines = ["🕐 <b>ساعات غلطاتك</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش غلطات مسجلة لسه.")
+        lines.append("")
+        lines.append("ابدأ تمرين: <code>/drill</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> غلطة موزعة على <b>%d</b> ساعة." % (b["total"], b["hours"]))
+    lines.append("")
+    top = b["rows"][0][1] or 1
+    for hour, n in b["rows"][:5]:
+        width = int(round(8.0 * n / top))
+        lines.append("%02d:00 %s <b>%d</b>" % (hour, bar(min(100, int(round(100.0 * n / top))), 8), n))
+    lines.append("")
+    worst_hour = b["rows"][0][0]
+    share = int(round(100.0 * b["rows"][0][1] / b["total"]))
+    lines.append("أكتر ساعة بتغلط فيها: <b>%02d:00</b> (%d%% من غلطاتك)." % (worst_hour, share))
+    if b["late"]:
+        lines.append("⚠️ <b>%d</b> غلطة بعد نص الليل أو قبل الفجر — ذاكر وانت صاحي."
+                     % b["late"])
+    else:
+        lines.append("مفيش غلطات في ساعات الليل المتأخرة ✅")
+    lines.append("")
+    lines.append("أحسن وقت ليك: <code>/besthour</code> · غلطاتك: <code>/mistakes</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistaketime(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_time_text(update.effective_user.id),
                                     reply_markup=_home_kb())
