@@ -15033,6 +15033,8 @@ def command_handlers():
         CommandHandler("srsmix", cmd_srsmix),
         CommandHandler("attendletter", cmd_attendletter),
         CommandHandler("mistakecover", cmd_mistakecover),
+        CommandHandler("cardwait", cmd_cardwait),
+        CommandHandler("levelfit", cmd_levelfit),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23750,6 +23752,8 @@ def help_lines() -> str:
         "/srsmix بطاقاتك على المستويات\n"
         "/attendletter نص للأهل عن حضورك\n"
         "/mistakecover تغطية أسباب أخطائك\n"
+        "/cardwait بطاقاتك المتأخرة\n"
+        "/levelfit مستواك مناسب لدقتك؟\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38806,4 +38810,123 @@ async def cmd_mistakecover(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(mistake_cover_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ بطاقات متأخرة
+def card_wait(uid, late_days=7):
+    """البطاقات اللي مستحقة من فترة طويلة — مش مستحقة النهارده بس."""
+    uid = int(uid)
+    t = today()
+    cut = (t - dt.timedelta(days=int(late_days))).isoformat()
+    row = _one("SELECT COUNT(*) n, MIN(due) oldest FROM px_srs WHERE user_id=? AND due<=?",
+               (uid, cut)) or {}
+    late = int(row.get("n") or 0)
+    oldest = str(row.get("oldest") or "")[:10]
+    age = None
+    if oldest:
+        try:
+            age = (t - dt.date.fromisoformat(oldest)).days
+        except ValueError:
+            age = None
+    per = []
+    for r in _all("SELECT level, COUNT(*) n FROM px_srs WHERE user_id=? AND due<=? "
+                  "GROUP BY level ORDER BY n DESC", (uid, cut)):
+        lv = int(r["level"])
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        per.append({"lv": lv, "title": title, "n": int(r["n"] or 0)})
+    return {"late": late, "oldest": oldest, "age": age, "levels": per,
+            "late_days": int(late_days), "due_today": srs_count(uid)}
+
+
+def card_wait_text(uid, late_days=7):
+    """بطاقاتك المتأخرة: اللي كانت مستحقة من أسبوع ولسه."""
+    uid = int(uid)
+    b = card_wait(uid, late_days)
+    lines = ["⌛ <b>بطاقات متأخرة</b>", ""]
+    if not b["late"]:
+        lines.append("مفيش بطاقة متأخرة أكتر من %d يوم ✅" % int(b["late_days"]))
+        lines.append("")
+        lines.append("المستحق النهارده: <b>%d</b> — <code>/cards</code>" % b["due_today"])
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> بطاقة مستحقة من أكتر من <b>%d</b> يوم."
+                 % (b["late"], int(b["late_days"])))
+    if b["age"]:
+        lines.append("أقدم واحدة مستحقة من <b>%d</b> يوم." % int(b["age"]))
+    lines.append("")
+    for r in b["levels"][:5]:
+        lines.append("• <b>%s</b> — %d بطاقة متأخرة" % (esc(r["title"]), int(r["n"])))
+    lines.append("")
+    lines.append("ابدأ بالأقدم — ٥ بطاقات بس: <code>/cards</code>")
+    lines.append("وتيرتك قبل الامتحان: <code>/cardpace</code>")
+    return "\n".join(lines)
+
+
+async def cmd_cardwait(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(card_wait_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ مستواك مناسب؟
+def level_fit_rows(uid, limit=5):
+    """دقة إجاباتك في كل مستوى — هل مستواك الحالي تقيل عليك؟"""
+    uid = int(uid)
+    rows = _all("SELECT level, COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                "WHERE user_id=? GROUP BY level ORDER BY level DESC", (uid,))
+    out = []
+    for r in rows[:int(limit)]:
+        n = int(r["n"] or 0)
+        c = int(r["c"] or 0)
+        lv = int(r["level"])
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        out.append({"lv": lv, "title": title, "n": n,
+                    "acc": int(round(100.0 * c / n)) if n else 0})
+    return out
+
+
+def level_fit_text(uid):
+    """دقتك في كل مستوى — جاهز تكمل ولا محتاج ترجع؟"""
+    uid = int(uid)
+    rows = level_fit_rows(uid)
+    lines = ["📐 <b>مستواك مناسب؟</b>", ""]
+    if not rows:
+        lines.append("مفيش إجابات مسجلة لسه — حل تمارين وارجع.")
+        lines.append("")
+        lines.append("ابدأ: <code>/levels</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — دقة <b>%d%%</b> من %d سؤال"
+                     % (esc(r["title"]), int(r["acc"]), int(r["n"])))
+    lines.append("")
+    top = rows[0]
+    if top["n"] < 5:
+        lines.append("محتاج تحل شوية أسئلة أكتر في <b>%s</b> عشان الحكم يبان."
+                     % esc(top["title"]))
+    elif top["acc"] < 70:
+        lines.append("⚠️ دقتك في <b>%s</b> أقل من ٧٠%% — راجع دروسه قبل ما تكمل."
+                     % esc(top["title"]))
+        lines.append("دروسه: <code>/lessonmap %d</code>" % int(top["lv"]))
+    elif top["acc"] >= 85:
+        lines.append("👌 دقتك في <b>%s</b> عالية — جاهز تكمل للمستوى اللي بعده."
+                     % esc(top["title"]))
+    else:
+        lines.append("دقتك في <b>%s</b> متوسطة — كمل بشوية مراجعة مع كل درس."
+                     % esc(top["title"]))
+    lines.append("")
+    lines.append("أضعف مستوياتك: <code>/weakmock</code> · دقة التمارين: <code>/srsstats</code>")
+    return "\n".join(lines)
+
+
+async def cmd_levelfit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(level_fit_text(update.effective_user.id),
                                     reply_markup=_home_kb())

@@ -6454,6 +6454,8 @@ HELP_GROUPS = [
         ("/examvgrade", "امتحانك مقابل درجاتك"),
         ("/notescover", "تغطية ملاحظاتك"),
         ("/cardmix", "بطاقاتك لكل مادة"),
+        ("/targetmix", "توزيع أهدافك"),
+        ("/moodmix", "طاقتك على أيام الأسبوع"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21110,6 +21112,12 @@ def handle_command(text, sections=None):
     if cmd in ("/cardmix", "/بطاقاتي_بالمادة"):
         return (card_mix_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetmix", "/توزيع_أهدافي"):
+        return (target_mix_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodmix", "/مزاجي_على_الأيام"):
+        return (mood_mix_text(60, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33129,4 +33137,119 @@ def card_mix_text(st=None):
         lines.append("راجع: <code>/reviewall</code> · هدفك اليومي: <code>/cardgoal</code>")
     else:
         lines.append("مفيش مستحق النهارده ✅")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ توزيع أهدافك
+def target_mix_rows(st=None):
+    """أهدافك لكل مادة ونصيب كل هدف من مجموع أهدافك."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    rows = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        try:
+            tgt = int(targets.get(sid) or 0)
+        except (TypeError, ValueError):
+            tgt = 0
+        if not tgt:
+            continue
+        g = grade_stats(sid, st)
+        rows.append({"sid": sid, "n": str(sec.get("n") or sid), "target": tgt,
+                     "cur": g.get("pct"), "count": int(g.get("n") or 0)})
+    total = sum(r["target"] for r in rows)
+    for r in rows:
+        r["share"] = int(round(100.0 * r["target"] / total)) if total else 0
+        r["gap"] = (r["target"] - r["cur"]) if r["cur"] is not None else None
+    rows.sort(key=lambda r: (-r["target"], r["n"]))
+    return {"rows": rows, "total": total}
+
+
+def target_mix_text(st=None):
+    """أهدافك موزعة: مين هدفه بيسحب المجموع ومين لسه من غير درجات."""
+    st = load() if st is None else st
+    b = target_mix_rows(st)
+    rows = b["rows"]
+    lines = ["🎯 <b>توزيع أهدافك</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف متحددة.")
+        lines.append("")
+        lines.append("حدد هدف مادة: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    lines.append("<b>%d</b> مادة بهدف · مجموع الأهداف <b>%d</b>." % (len(rows), b["total"]))
+    lines.append("")
+    for r in rows:
+        tail = ""
+        if r["cur"] is None:
+            tail = " · مفيش درجات"
+        else:
+            tail = " · حالي %d%%" % int(round(r["cur"]))
+        lines.append("• <b>%s</b> — هدف %d%% (%d%% من مجموعك)%s"
+                     % (_esc(r["n"]), int(r["target"]), int(r["share"]), tail))
+    lines.append("")
+    heavy = [r for r in rows if r["share"] >= 55]
+    if heavy:
+        lines.append("⚠️ هدف <b>%s</b> لوحده %d%% من مجموع أهدافك — لو نزل فيه كل حاجة بتتأثر."
+                     % (_esc(heavy[0]["n"]), int(heavy[0]["share"])))
+    nodata = [r for r in rows if r["cur"] is None]
+    if nodata:
+        lines.append("مواد بهدف من غير درجات: %s — سجّل درجة عشان تقيس."
+                     % "، ".join(_esc(r["n"]) for r in nodata[:3]))
+    if not heavy and not nodata:
+        lines.append("التوزيع متوازن وكل مادة ليها درجات 👌")
+    lines.append("")
+    lines.append("لوحة الأهداف: <code>/targetboard</code> · كل أهدافك: <code>/goals</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مزاجك على أيام الأسبوع
+def mood_mix_rows(days=60, st=None):
+    """متوسط طاقتك في كل يوم من أيام الأسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = {}
+    for d_s, v in (st.get("mood") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+            m = int(v)
+        except (TypeError, ValueError):
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        per.setdefault(d.weekday(), []).append(m)
+    rows = []
+    for wd, vals in per.items():
+        rows.append({"wd": int(wd), "name": WEEKDAYS_AR[int(wd)],
+                     "avg": sum(vals) / float(len(vals)), "n": len(vals)})
+    rows.sort(key=lambda r: (r["avg"], r["wd"]))
+    return {"rows": rows, "days": int(days)}
+
+
+def mood_mix_text(days=60, st=None):
+    """أي يوم في الأسبوع طاقتك فيه أعلى — وأي يوم واطية."""
+    st = load() if st is None else st
+    b = mood_mix_rows(days, st)
+    rows = b["rows"]
+    lines = ["📆 <b>طاقتك على أيام الأسبوع</b>", ""]
+    if not rows:
+        lines.append("لسه ما سجلتش طاقتك في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("سجّلها كل يوم: <code>/mood 4</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %.1f من ٥ (%d يوم)" % (r["name"], r["avg"], int(r["n"])))
+    lines.append("")
+    low = rows[0]
+    high = rows[-1]
+    if low["avg"] < 3 and low["wd"] != high["wd"]:
+        lines.append("أوطى يوم: <b>%s</b> — حط فيه أخف ملفاتك." % low["name"])
+    if high["avg"] >= 4:
+        lines.append("أعلى يوم: <b>%s</b> — حط فيه أصعب حاجة." % high["name"])
+    if low["avg"] >= 3 and high["avg"] < 4:
+        lines.append("طاقتك مستقرة على أيام الأسبوع — مفيش يوم بيفرق.")
+    lines.append("")
+    lines.append("طاقتك وانتاجك: <code>/moodfit</code> · خطة على طاقتك: <code>/moodplan</code>")
     return "\n".join(lines)
