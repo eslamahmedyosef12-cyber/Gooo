@@ -15019,6 +15019,8 @@ def command_handlers():
         CommandHandler("reviewfile", cmd_reviewfile),
         CommandHandler("examdrill", cmd_examdrill),
         CommandHandler("classgap", cmd_classgap),
+        CommandHandler("lessonlate", cmd_lessonlate),
+        CommandHandler("levelstuck", cmd_levelstuck),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23722,6 +23724,8 @@ def help_lines() -> str:
         "/reviewfile ملف مراجعة الأسبوع\n"
         "/examdrill تدريب مرتب قبل الامتحان\n"
         "/classgap فارقك عن متوسط الفصل\n"
+        "/lessonlate دروس قديمة لسه ما راجعتهاش\n"
+        "/levelstuck مستوياتك الناقصة\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -37960,4 +37964,129 @@ async def cmd_classgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(class_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ دروس قديمة متراجعتش
+def lesson_late_rows(uid, days=14, limit=10):
+    """دروس فتحتها من N يوم ولسه ما راجعتهاش ولا مرة."""
+    uid = int(uid)
+    _ensure_lesson_rev()
+    revs = {}
+    for r in _all("SELECT level, lesson, reps FROM px_lesson_rev WHERE user_id=?", (uid,)):
+        revs[(int(r["level"]), int(r["lesson"]))] = int(r["reps"] or 0)
+    t = today()
+    out = []
+    for r in _all("SELECT level, lesson, seen_at FROM lesson_progress WHERE user_id=?", (uid,)):
+        lv, ls = int(r["level"]), int(r["lesson"])
+        if revs.get((lv, ls), 0) > 0:
+            continue
+        base = str(r.get("seen_at") or "")[:10]
+        try:
+            opened = dt.date.fromisoformat(base)
+        except ValueError:
+            continue
+        age = (t - opened).days
+        if age < int(days):
+            continue
+        out.append({"lv": lv, "lesson": ls, "age": age, "opened": base,
+                    "title": lesson_title_of(lv, ls) or ("درس %d" % ls)})
+    out.sort(key=lambda r: (-r["age"], r["lv"], r["lesson"]))
+    return out[:int(limit)]
+
+
+def lesson_late_text(uid, days=14):
+    """دروس قديمة لسه من غير أي مراجعة — الأقدم الأول."""
+    uid = int(uid)
+    rows = lesson_late_rows(uid, days)
+    lines = ["🕰 <b>دروس قديمة متراجعتش</b>", ""]
+    if not rows:
+        lines.append("مفيش دروس قديمة من غير مراجعة — تمام ✅")
+        lines.append("")
+        lines.append("المراجعات الجاية: <code>/reviewdays</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> درس فتحتهم من <b>%d</b> يوم أو أكتر ولسه ما راجعتهاش."
+                 % (len(rows), int(days)))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• م%d · <b>%s</b> — فتحته من %d يوم"
+                     % (int(r["lv"]), esc(r["title"]), int(r["age"])))
+    first = rows[0]
+    lines.append("")
+    lines.append("ابدأ بيه: <code>/lessonreview %d %d</code>"
+                 % (int(first["lv"]), int(first["lesson"])))
+    lines.append("توزيع المراجعة على الأيام: <code>/reviewdays</code>")
+    return "\n".join(lines)
+
+
+async def cmd_lessonlate(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(lesson_late_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ المستويات الناقصة
+def level_stuck_rows(uid):
+    """كل مستوى فتحته: فتحت كام درس من كام، وكام درس مراجعته لسه صفر."""
+    uid = int(uid)
+    seen = _all("SELECT level, COUNT(*) n FROM lesson_progress WHERE user_id=? GROUP BY level",
+                (uid,))
+    revs = {}
+    for r in _all("SELECT level, lesson, reps FROM px_lesson_rev WHERE user_id=?", (uid,)):
+        if int(r["reps"] or 0) > 0:
+            revs.setdefault(int(r["level"]), set()).add(int(r["lesson"]))
+    out = []
+    for r in seen:
+        lv = int(r["level"])
+        opened = int(r["n"])
+        try:
+            total = len(C.level(lv).get("lessons") or []) or opened
+        except Exception:  # noqa: BLE001
+            total = opened
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        pct = int(round(100.0 * opened / total)) if total else 0
+        out.append({"lv": lv, "title": title, "opened": opened, "total": total,
+                    "left": max(0, total - opened), "pct": pct,
+                    "reviewed": len(revs.get(lv) or ())})
+    out.sort(key=lambda r: (r["pct"], -r["opened"], r["lv"]))
+    return out
+
+
+def level_stuck_text(uid):
+    """أي مستوى لسه ناقص عندك — بالترتيب من الأقل إنجازًا."""
+    uid = int(uid)
+    rows = level_stuck_rows(uid)
+    lines = ["🧱 <b>مستوياتك الناقصة</b>", ""]
+    if not rows:
+        lines.append("لسه ما فتحتش دروس في أي مستوى.")
+        lines.append("")
+        lines.append("ابدأ من هنا: <code>/levels</code>")
+        return "\n".join(lines)
+    lines.append("فتحت دروس في <b>%d</b> مستوى:" % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — فتحت %d من %d <code>%s</code> %d%%"
+                     % (esc(r["title"]), int(r["opened"]), int(r["total"]),
+                        bar(r["pct"], 6), int(r["pct"])))
+        if r["left"]:
+            lines.append("   فاضل <b>%d</b> درس · مراجعاتك: %d" % (int(r["left"]), int(r["reviewed"])))
+    lines.append("")
+    worst = rows[0]
+    if worst["left"]:
+        lines.append("أقرب مستوى يقفل: <b>%s</b> — فاضل %d درس."
+                     % (esc(worst["title"]), int(worst["left"])))
+        lines.append("دروسه: <code>/level %d</code>" % int(worst["lv"]))
+    else:
+        lines.append("كل المستويات اللي فتحتها مكتملة الدروس ✅")
+    return "\n".join(lines)
+
+
+async def cmd_levelstuck(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(level_stuck_text(update.effective_user.id),
                                     reply_markup=_home_kb())

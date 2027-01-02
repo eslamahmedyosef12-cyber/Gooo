@@ -6440,6 +6440,8 @@ HELP_GROUPS = [
         ("/targetboard", "لوحة أهداف موادك"),
         ("/customclean", "ملفاتك المضافة من غير خطة"),
         ("/subjectquiet", "مواد ساكتة من فترة"),
+        ("/sessionstreak", "سلسلة جلسات التركيز"),
+        ("/subjectnext", "خطوة كل مادة"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21054,6 +21056,12 @@ def handle_command(text, sections=None):
     if cmd in ("/subjectquiet", "/مواد_ساكتة"):
         return (subject_quiet_text(10, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sessionstreak", "/سلسلة_تركيزي"):
+        return (session_streak_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectnext", "/خطوة_كل_مادة"):
+        return (subject_next_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32239,4 +32247,119 @@ def subject_quiet_text(days=10, st=None):
     lines.append("حطّه في خطة النهارده: <code>/planmove %s::%s %s</code>"
                  % (first["sid"], first["first"], today()))
     lines.append("كل موادك بالأرقام: <code>/subjecttime</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ سلسلة جلسات التركيز
+def session_streak(st=None):
+    """أيام ورا بعض فيها جلسة تركيز واحدة على الأقل."""
+    st = load() if st is None else st
+    days = set()
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        s = str(r.get("ts") or "")[:10]
+        try:
+            days.add(dt.date.fromisoformat(s))
+        except ValueError:
+            continue
+    if not days:
+        return {"streak": 0, "best": 0, "last": "", "total": 0}
+    t = now_local().date()
+    streak = 0
+    d = t if t in days else (t - dt.timedelta(days=1))
+    while d in days:
+        streak += 1
+        d -= dt.timedelta(days=1)
+    best = 0
+    run = 0
+    prev = None
+    for day in sorted(days):
+        run = run + 1 if (prev and (day - prev).days == 1) else 1
+        best = max(best, run)
+        prev = day
+    return {"streak": streak, "best": max(best, streak), "last": max(days).isoformat(),
+            "total": len(days)}
+
+
+def session_streak_text(st=None):
+    """سلسلة أيام جلسات التركيز — وأحسن سلسلة وصلتلها."""
+    st = load() if st is None else st
+    b = session_streak(st)
+    lines = ["🔥 <b>سلسلة جلسات التركيز</b>", ""]
+    if not b["total"]:
+        lines.append("لسه ما سجلتش جلسة تركيز واحدة.")
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus</code> — والهدف اليومي: <code>/focusgoal</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك الحالية: <b>%d يوم</b>." % int(b["streak"]))
+    lines.append("أحسن سلسلة: <b>%d يوم</b> · إجمالي أيام فيها تركيز: <b>%d</b>."
+                 % (int(b["best"]), int(b["total"])))
+    lines.append("آخر يوم فيه جلسة: <b>%s</b>." % b["last"])
+    lines.append("")
+    if b["streak"] >= int(b["best"]) and b["streak"] > 0:
+        lines.append("دي أحسن سلسلة ليك — كمّلها النهارده 💪")
+    elif b["streak"] == 0:
+        lines.append("السلسلة اتقطعت — جلسة واحدة النهارده ترجّعها.")
+    else:
+        lines.append("فاضل <b>%d يوم</b> عشان تعدّي أحسن سلسلة." % (int(b["best"]) - int(b["streak"]) + 1))
+    lines.append("ابدأ جلسة: <code>/focus</code> · دقايقك: <code>/focuslog</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطوة كل مادة
+def subject_next_rows(st=None):
+    """لكل مادة: الخطوة الجاية بالظبط — خطة، شغل، ولا ملفات لسه."""
+    st = load() if st is None else st
+    assigned = st.get("plan_assigned") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        titles = [it.get("t") or "" for it in (sec.get("items") or [])]
+        titles += [t for t in custom_items(sid, st) if t not in titles]
+        titles = [t for t in titles if t]
+        left = [t for t in titles if not is_done(sid, t, st)]
+        inplan = [t for t in left if key(sid, t) in assigned]
+        if not titles:
+            step, why = "ضيف أول ملف للمادة", "مفيش ملفات في المادة"
+        elif not left:
+            step, why = "المادة خلصت — ابدأ مراجعة", "كل الملفات خلصت"
+        elif not inplan:
+            step, why = "حط «%s» في خطة النهارده" % left[0], "فاضل %d من غير خطة" % len(left)
+        else:
+            step, why = "اشتغل على «%s»" % inplan[0], "في الخطة · فاضل %d" % len(left)
+        out.append({"sid": sid, "n": str(sec.get("n") or sid), "left": len(left),
+                    "plan": len(inplan), "step": step, "why": why,
+                    "empty": not titles})
+    out.sort(key=lambda r: (r["empty"], r["plan"] > 0, -int(r["left"]), r["n"]))
+    return out
+
+
+def subject_next_text(st=None):
+    """الخطوة الجاية في كل مادة — من غير ما تدوّر."""
+    st = load() if st is None else st
+    rows = subject_next_rows(st)
+    lines = ["🧭 <b>خطوة كل مادة</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة.")
+        lines.append("")
+        lines.append("شوف موادك: <code>/subjects</code>")
+        return "\n".join(lines)
+    lines.append("أول مادة محتاجة وقفة: <b>%s</b>" % _esc(rows[0]["n"]))
+    lines.append("")
+    for r in rows[:8]:
+        lines.append("• <b>%s</b> (%s) — %s" % (_esc(r["n"]), r["why"], _esc(r["step"])))
+    first = rows[0]
+    if first["empty"]:
+        lines.append("")
+        lines.append("ضيف ملف: <code>/add %s :: اسم الملف</code>" % first["sid"])
+    elif first["plan"]:
+        lines.append("")
+        lines.append("خطتك الحالية: <code>/plannow</code> · كل الخطة: <code>/weekplan</code>")
+    else:
+        lines.append("")
+        lines.append("حطّه في الخطة: <code>/planmove %s::%s %s</code>"
+                     % (first["sid"], first["step"].split("«")[-1].split("»")[0], today()))
     return "\n".join(lines)
