@@ -41,27 +41,34 @@ def main():
     check("مفيش خطة تترحل", ok is False, msg)
 
     # ---------- ٢) خطة فيها قديم وحاضر وجاي
+    # الأسبوع بيبدأ السبت: لو النهارده سبت مفيش يوم فات في الأسبوع، فالترحيل بيتحسب على قد المتاح
+    start = t - dt.timedelta(days=(t.weekday() - 5) % 7)
+    past = start if start < t else None
+    done_day = past if past else t
     st = plus.load()
     st["plan_assigned"] = {
-        "fiqh::الوضوء": (t - dt.timedelta(days=1)).isoformat(),   # فاضل → يترحل
         "fiqh::الصلاة": t.isoformat(),                            # فاضل → يترحل
-        "fiqh::الزكاة": (t - dt.timedelta(days=2)).isoformat(),    # خلص → يتساب
+        "fiqh::الزكاة": done_day.isoformat(),                     # خلص → يتساب
         "alg::المعادلات": (t + dt.timedelta(days=1)).isoformat(),  # جاي → ما يتلمسش
     }
+    if past:
+        st["plan_assigned"]["fiqh::الوضوء"] = past.isoformat()    # فاضل → يترحل
     st["items"] = {"fiqh::الزكاة": {"done": t.isoformat()}}
     plus.save(st)
 
     ok, msg = plus.week_roll(plus.load())
     check("الترحيل نجح", ok is True, msg)
-    check("الرسالة فيها ٢", "<b>2</b>" in msg, msg)
+    moved_want = 2 if past else 1
+    check("الرسالة فيها العدد", "<b>%d</b>" % moved_want in msg, msg)
     check("الرسالة فيها الخلصان", "خلصان" in msg, msg)
     plan = plus.load()["plan_assigned"]
-    check("الوضوء اترحل ٧ أيام",
-          plan["fiqh::الوضوء"] == (t + dt.timedelta(days=6)).isoformat(), plan)
+    if past:
+        check("الوضوء اترحل ٧ أيام",
+              plan["fiqh::الوضوء"] == (past + dt.timedelta(days=7)).isoformat(), plan)
     check("الصلاة اترحلت ٧ أيام",
           plan["fiqh::الصلاة"] == (t + dt.timedelta(days=7)).isoformat(), plan)
     check("الزكاة ما اتحركتش",
-          plan["fiqh::الزكاة"] == (t - dt.timedelta(days=2)).isoformat(), plan)
+          plan["fiqh::الزكاة"] == done_day.isoformat(), plan)
     check("الجاي ما اتلمسش",
           plan["alg::المعادلات"] == (t + dt.timedelta(days=1)).isoformat(), plan)
 

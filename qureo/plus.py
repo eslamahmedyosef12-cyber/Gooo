@@ -15017,6 +15017,8 @@ def command_handlers():
         CommandHandler("timerfile", cmd_timerfile),
         CommandHandler("studywarn", cmd_studywarn),
         CommandHandler("reviewfile", cmd_reviewfile),
+        CommandHandler("examdrill", cmd_examdrill),
+        CommandHandler("classgap", cmd_classgap),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23718,6 +23720,8 @@ def help_lines() -> str:
         "/timerfile سجل دقايق مذاكرتك كملف\n"
         "/studywarn تنبيه لو ما سجلتش مذاكرة النهارده\n"
         "/reviewfile ملف مراجعة الأسبوع\n"
+        "/examdrill تدريب مرتب قبل الامتحان\n"
+        "/classgap فارقك عن متوسط الفصل\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -37801,3 +37805,159 @@ async def cmd_reviewfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
     except TelegramError:
         pass
     await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ خطة تدريب قبل الامتحان
+def next_exam_days(uid):
+    """أقرب امتحان جاي (التاريخ العام أو أقرب امتحان مستوى) بالأيام — أو None."""
+    uid = int(uid)
+    best = None
+    try:
+        d = exam_date(uid)
+    except Exception:  # noqa: BLE001
+        d = None
+    if d:
+        best = (d - today()).days
+    try:
+        for e in level_exams(uid):
+            k = int(e.get("days"))
+            if k < 0:
+                continue
+            if best is None or k < best:
+                best = k
+    except Exception:  # noqa: BLE001
+        pass
+    return best
+
+
+def exam_drill_blocks(uid):
+    """بلوكات تدريب النهارده قبل أقرب امتحان — كل بلوك بدقايقه وأمره."""
+    uid = int(uid)
+    left = next_exam_days(uid)
+    try:
+        open_mistakes = mistakes_count(uid)
+    except Exception:  # noqa: BLE001
+        open_mistakes = 0
+    try:
+        cards = srs_count(uid)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    try:
+        due = lesson_review_due(uid, limit=8)
+    except Exception:  # noqa: BLE001
+        due = []
+    wg_left = 0
+    try:
+        wg = weekly_goal_board(uid)
+        wg_left = max(0, int(wg["goal"] or 0) - int(wg["done"] or 0))
+    except Exception:  # noqa: BLE001
+        wg_left = 0
+    blocks = []
+    if open_mistakes:
+        blocks.append({"k": "mistakes", "n": "أخطاء مفتوحة", "c": open_mistakes,
+                       "m": min(25, max(10, 5 * open_mistakes)), "cmd": "/drill"})
+    if due:
+        blocks.append({"k": "lessons", "n": "دروس مستحقة مراجعة", "c": len(due),
+                       "m": min(30, max(10, 8 * len(due))), "cmd": "/reviewdays"})
+    if cards:
+        blocks.append({"k": "cards", "n": "بطاقات مستحقة", "c": cards,
+                       "m": min(20, max(8, 3 * cards)), "cmd": "/cards"})
+    if wg_left:
+        blocks.append({"k": "week", "n": "دروس هدف الأسبوع", "c": wg_left,
+                       "m": min(30, max(10, 10 * wg_left)), "cmd": "/plannow"})
+    if not blocks:
+        blocks.append({"k": "warm", "n": "تمرين سريع", "c": 0, "m": 15, "cmd": "/drill"})
+    if left is not None and left <= 2:
+        order = {"mistakes": 0, "lessons": 1, "cards": 2, "week": 3, "warm": 4}
+        blocks.sort(key=lambda b: order.get(b["k"], 9))
+    return {"days": left, "blocks": blocks,
+            "mins": sum(int(b["m"]) for b in blocks)}
+
+
+def exam_drill_text(uid):
+    """خطة تدريب مرتبة للنهارده قبل الامتحان — بلوكات بدقايق وأوامر."""
+    uid = int(uid)
+    d = exam_drill_blocks(uid)
+    lines = ["🏋️ <b>تدريب النهارده قبل الامتحان</b>", ""]
+    if d["days"] is None:
+        lines.append("مفيش امتحان متسجل — دي خطة تدريب عادية ليوم شغل.")
+        lines.append("سجّل موعد امتحانك: <code>/examdate 2 2027-01-10</code>")
+    elif d["days"] <= 0:
+        lines.append("امتحانك <b>النهارده</b> — خد البلوكات الخفيفة بس ومتنهكش نفسك.")
+    else:
+        lines.append("فاضل <b>%d</b> يوم على امتحانك." % int(d["days"]))
+    lines.append("إجمالي التدريب: <b>%d دقيقة</b> على %d بلوك." % (d["mins"], len(d["blocks"])))
+    lines.append("")
+    for i, b in enumerate(d["blocks"], 1):
+        extra = (" · %d" % int(b["c"])) if b["c"] else ""
+        lines.append("%d) <b>%s</b>%s — %d دقيقة → <code>%s</code>"
+                     % (i, b["n"], extra, int(b["m"]), b["cmd"]))
+    lines.append("")
+    lines.append("ابدأ بأول بلوك: <code>/timer start</code> · وتيرة أخطائك: <code>/mistakepace</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examdrill(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_drill_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ فارقك عن الفصل
+def class_gap(uid):
+    """فارقك عن الفصل الأسبوع ده: المتوسط، اللي فوقك، والمطلوب في اليوم."""
+    uid = int(uid)
+    pos = class_position(uid)
+    days = max(1, week_days_left() + 1)
+    avg = float(pos["avg"] or 0)
+    mine = int(pos["mine"] or 0)
+    top = int(pos["top"] or 0)
+    gap_avg = avg - mine
+    gap_top = top - mine
+    return {"mine": mine, "avg": avg, "top": top, "rank": pos["rank"],
+            "players": int(pos["players"] or 0), "better": int(pos["better"] or 0),
+            "days": days, "gap_avg": gap_avg, "gap_top": gap_top,
+            "per_day_avg": int(-(-gap_avg // days)) if gap_avg > 0 else 0,
+            "per_day_top": int(-(-gap_top // days)) if gap_top > 0 else 0}
+
+
+def class_gap_text(uid):
+    """فارقك عن متوسط الفصل وأعلى واحد — وكام نقطة في اليوم عشان تلحق."""
+    uid = int(uid)
+    g = class_gap(uid)
+    lines = ["🏁 <b>فارقك عن الفصل</b> — آخر ٧ أيام", ""]
+    if not g["players"]:
+        lines.append("محدش خد نقاط الأسبوع ده لسه — كن أول واحد.")
+        lines.append("اجمع نقاط: <code>/drill</code> أو <code>/plannow</code>")
+        return "\n".join(lines)
+    lines.append("نقاطك: <b>%d XP</b> · متوسط الفصل: <b>%d XP</b>"
+                 % (g["mine"], int(round(g["avg"]))))
+    if g["avg"]:
+        pct = int(round(100.0 * g["mine"] / g["avg"]))
+        lines.append("<code>%s</code> %d%% من المتوسط" % (bar(pct), pct))
+    if g["rank"]:
+        lines.append("مكانك: <b>#%d</b> من %d طالب نشط." % (g["rank"], g["players"]))
+    else:
+        lines.append("لسه من غير مكان — محتاج أول نقاط الأسبوع.")
+    lines.append("")
+    if g["gap_avg"] > 0:
+        lines.append("محتاج <b>%d XP</b> عشان توصل المتوسط — يعني <b>%d XP</b> في اليوم "
+                     "على فاضل %d يوم." % (int(round(g["gap_avg"])), g["per_day_avg"], g["days"]))
+    else:
+        lines.append("انت فوق المتوسط بـ<b>%d XP</b> 👌" % int(round(-g["gap_avg"])))
+    if g["gap_top"] > 0 and g["better"]:
+        lines.append("فوقك %d طالب، وأولهم أعلى منك بـ<b>%d XP</b> — يعني <b>%d XP</b> في اليوم."
+                     % (g["better"], g["top"] - g["mine"], g["per_day_top"]))
+    elif g["top"]:
+        lines.append("انت أعلى واحد في الفصل الأسبوع ده 🥇")
+    lines.append("")
+    lines.append("اجمع نقاط: <code>/drill</code> · مكانك بالتفصيل: <code>/class</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())

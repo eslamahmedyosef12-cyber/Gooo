@@ -6438,6 +6438,8 @@ HELP_GROUPS = [
         ("/minutesfile", "ملف دقايق تركيزك"),
         ("/focuswarn", "تنبيه لو ما سجلتش تركيز النهارده"),
         ("/targetboard", "لوحة أهداف موادك"),
+        ("/customclean", "ملفاتك المضافة من غير خطة"),
+        ("/subjectquiet", "مواد ساكتة من فترة"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21046,6 +21048,12 @@ def handle_command(text, sections=None):
     if cmd in ("/targetboard", "/لوحة_أهدافي"):
         return (target_board_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/customclean", "/ملفاتي_المضافة"):
+        return (custom_clean_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectquiet", "/مواد_ساكتة"):
+        return (subject_quiet_text(10, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32105,4 +32113,130 @@ def target_board_text(st=None):
     else:
         lines.append("كله عند هدفه أو فوقه 👌")
     lines.append("التفاصيل: <code>/needscore</code> · الدرجات: <code>/gradespack</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ ملفاتك اللي ضفتها بإيدك
+def custom_clean_rows(st=None):
+    """ملفات ضفتها بنفسك ولسه ما خلصتش: في الخطة ولا لأ، وعليها ملاحظة ولا لأ."""
+    st = load() if st is None else st
+    out = []
+    for sid in list((st.get("custom_items") or {}).keys()):
+        sec = section(sid) or {}
+        for title in custom_items(sid, st):
+            k = key(sid, title)
+            rec = st["items"].get(k) or {}
+            if rec.get("done"):
+                continue
+            out.append({"sid": sid, "n": str(sec.get("n") or sid), "t": title,
+                        "plan": str((st.get("plan_assigned") or {}).get(k) or "")[:10],
+                        "note": bool((st.get("notes") or {}).get(k)),
+                        "reviews": int(rec.get("reviews") or 0)})
+    out.sort(key=lambda r: (bool(r["plan"]), -int(r["reviews"]), r["n"], r["t"]))
+    return out
+
+
+def custom_clean_text(st=None):
+    """قائمة ملفاتك المضافة بإيدك اللي محتاجة خطة — الأقدم استخدامًا الأول."""
+    st = load() if st is None else st
+    rows = custom_clean_rows(st)
+    lines = ["🧹 <b>ملفاتك اللي ضفتها</b>", ""]
+    if not rows:
+        lines.append("مفيش ملفات مضافة بإيدك لسه فاضلة — كله متخطّط أو خلص ✅")
+        lines.append("")
+        lines.append("ضيف ملف: <code>/add fiqh :: ملف جديد</code>")
+        return "\n".join(lines)
+    noplan = [r for r in rows if not r["plan"]]
+    lines.append("عندك <b>%d</b> ملف مضاف لسه ما خلصش، منهم <b>%d</b> من غير خطة."
+                 % (len(rows), len(noplan)))
+    lines.append("")
+    for r in rows[:8]:
+        bits = ["في الخطة %s" % r["plan"][5:] if r["plan"] else "من غير خطة"]
+        if r["note"]:
+            bits.append("عليه ملاحظة")
+        if r["reviews"]:
+            bits.append("مراجعات %d" % r["reviews"])
+        lines.append("• <b>%s</b> — %s (%s)" % (_esc(r["t"]), _esc(r["n"]), " · ".join(bits)))
+    lines.append("")
+    first = noplan[0] if noplan else rows[0]
+    lines.append("حطّه في الخطة: <code>/planmove %s::%s %s</code>"
+                 % (first["sid"], first["t"], today()))
+    lines.append("أو امسحه: <code>/delfile %s::%s</code>" % (first["sid"], first["t"]))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ مواد ساكتة
+def subject_quiet_rows(days=10, st=None):
+    """مواد لسه فيها ملفات ومحصلش فيها أي حركة من N يوم."""
+    st = load() if st is None else st
+    days = max(1, int(days))
+    today_d = now_local().date()
+    last = {}
+
+    def _mark(sid, iso):
+        s = str(iso or "")[:10]
+        if not s:
+            return
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            return
+        if sid not in last or d > last[sid]:
+            last[sid] = d
+
+    for k, rec in (st.get("items") or {}).items():
+        if isinstance(rec, dict) and rec.get("done"):
+            _mark(str(k).partition("::")[0], rec.get("done"))
+    for table in ("grades", "exam_results"):
+        for sid, rows in (st.get(table) or {}).items():
+            for r in (rows or []):
+                if isinstance(r, dict):
+                    _mark(sid, r.get("d"))
+    for k, iso in (st.get("notes_reviewed") or {}).items():
+        _mark(str(k).partition("::")[0], iso)
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        left_files = [it.get("t") or "" for it in (sec.get("items") or [])
+                      if not is_done(sid, it.get("t") or "", st)]
+        if not left_files:
+            continue
+        d = last.get(sid)
+        silent = (today_d - d).days if d else None
+        if silent is not None and silent < days:
+            continue
+        out.append({"sid": sid, "n": str(sec.get("n") or sid), "silent": silent,
+                    "left": len(left_files), "first": left_files[0],
+                    "last": d.isoformat() if d else ""})
+    out.sort(key=lambda r: (-(r["silent"] if r["silent"] is not None else 9999), r["n"]))
+    return out
+
+
+def subject_quiet_text(days=10, st=None):
+    """أي مادة بقالها فترة من غير أي حركة — وابدأ بإيه فيها."""
+    st = load() if st is None else st
+    rows = subject_quiet_rows(days, st)
+    lines = ["🫥 <b>مواد ساكتة</b>", ""]
+    if not rows:
+        lines.append("مفيش مادة ساكتة %d يوم — كل موادك فيها حركة ✅" % int(days))
+        lines.append("")
+        lines.append("شوف كل مادة على حدة: <code>/subjectlog</code>")
+        return "\n".join(lines)
+    lines.append("مواد بقالها <b>%d</b> يوم أو أكتر من غير إنجاز ولا درجة:" % int(days))
+    lines.append("")
+    for r in rows[:8]:
+        if r["silent"] is None:
+            when = "لسه ما اتعملش فيها حاجة"
+        else:
+            when = "ساكتة من %d يوم" % int(r["silent"])
+        lines.append("• <b>%s</b> — %s · فاضل %d ملف" % (_esc(r["n"]), when, int(r["left"])))
+    lines.append("")
+    first = rows[0]
+    lines.append("ابدأ بمادة <b>%s</b>: ملف <b>%s</b>"
+                 % (_esc(first["n"]), _esc(first["first"])))
+    lines.append("حطّه في خطة النهارده: <code>/planmove %s::%s %s</code>"
+                 % (first["sid"], first["first"], today()))
+    lines.append("كل موادك بالأرقام: <code>/subjecttime</code>")
     return "\n".join(lines)
