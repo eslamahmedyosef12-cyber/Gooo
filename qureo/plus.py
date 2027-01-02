@@ -15037,6 +15037,8 @@ def command_handlers():
         CommandHandler("levelfit", cmd_levelfit),
         CommandHandler("lessonorder", cmd_lessonorder),
         CommandHandler("parentmix", cmd_parentmix),
+        CommandHandler("sessionmix", cmd_sessionmix),
+        CommandHandler("notesmix", cmd_notesmix),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23758,6 +23760,8 @@ def help_lines() -> str:
         "/levelfit مستواك مناسب لدقتك؟\n"
         "/lessonorder ترتيب شغلك على الدروس\n"
         "/parentmix نص واحد للأهل: مجهود وحضور ودرجات\n"
+        "/sessionmix توزيع جلسات مذاكرتك\n"
+        "/notesmix ملاحظاتك على المستويات\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39045,4 +39049,130 @@ async def cmd_parentmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(parent_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ توزيع جلسات مذاكرتك
+def session_mix(uid, days=14):
+    """جلسات مذاكرتك المسجلة: العدد، الطول، والتوزيع."""
+    uid = int(uid)
+    t = today()
+    u0, _ = day_bounds(t - dt.timedelta(days=int(days) - 1))
+    mins = []
+    for r in _all("SELECT CAST(data AS INTEGER) m FROM px_events WHERE user_id=? "
+                  "AND kind='study_minutes' AND ts>=?", (uid, u0)):
+        try:
+            v = int(r["m"] or 0)
+        except (TypeError, ValueError):
+            v = 0
+        if v > 0:
+            mins.append(v)
+    buckets = {"short": 0, "mid": 0, "long": 0, "xlong": 0}
+    for v in mins:
+        if v < 15:
+            buckets["short"] += 1
+        elif v < 30:
+            buckets["mid"] += 1
+        elif v <= 60:
+            buckets["long"] += 1
+        else:
+            buckets["xlong"] += 1
+    total = sum(mins)
+    return {"days": int(days), "n": len(mins), "total": total,
+            "avg": int(round(total / float(len(mins)))) if mins else 0,
+            "longest": max(mins) if mins else 0,
+            "shortest": min(mins) if mins else 0,
+            "buckets": buckets}
+
+
+def session_mix_text(uid, days=14):
+    """جلساتك: قصيرة كتير ولا جلسات محترمة؟"""
+    uid = int(uid)
+    b = session_mix(uid, days)
+    lines = ["⏱ <b>توزيع جلسات مذاكرتك</b>", ""]
+    if not b["n"]:
+        lines.append("مفيش جلسات مسجلة في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("شغّل المؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم: <b>%d</b> جلسة · إجمالي <b>%d</b> دقيقة."
+                 % (b["days"], b["n"], b["total"]))
+    lines.append("المتوسط: <b>%d</b> دقيقة · أطول جلسة: <b>%d</b> · أقصر: <b>%d</b>."
+                 % (b["avg"], b["longest"], b["shortest"]))
+    lines.append("")
+    bk = b["buckets"]
+    lines.append("• أقل من ١٥ دقيقة: <b>%d</b>" % bk["short"])
+    lines.append("• ١٥–٢٩ دقيقة: <b>%d</b>" % bk["mid"])
+    lines.append("• ٣٠–٦٠ دقيقة: <b>%d</b>" % bk["long"])
+    lines.append("• أكتر من ساعة: <b>%d</b>" % bk["xlong"])
+    lines.append("")
+    if bk["short"] and bk["short"] * 2 >= b["n"]:
+        lines.append("معظم جلساتك قصيرة — جرّب جلسة ٢٥ دقيقة كاملة بمؤقت.")
+    elif bk["xlong"] and bk["xlong"] * 2 >= b["n"]:
+        lines.append("جلساتك طويلة — خد بريك ٥ دقايق بينهم.")
+    else:
+        lines.append("توزيع جلساتك متوازن 👌")
+    lines.append("")
+    lines.append("دقايقك بالأيام: <code>/timerweek</code> · هدفك: <code>/timerday</code>")
+    return "\n".join(lines)
+
+
+async def cmd_sessionmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(session_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ ملاحظاتك على المستويات
+def notes_mix_rows(uid):
+    """ملاحظاتك (دروس وتمارين) موزعة على المستويات."""
+    uid = int(uid)
+    _ensure_lesson_notes()
+    _ensure_ex_notes()
+    per = {}
+    for r in _all("SELECT level, COUNT(*) n FROM px_lesson_notes WHERE user_id=? GROUP BY level",
+                  (uid,)):
+        per.setdefault(int(r["level"]), {"lesson": 0, "ex": 0})["lesson"] = int(r["n"] or 0)
+    for r in _all("SELECT level, COUNT(*) n FROM px_ex_notes WHERE user_id=? GROUP BY level",
+                  (uid,)):
+        per.setdefault(int(r["level"]), {"lesson": 0, "ex": 0})["ex"] = int(r["n"] or 0)
+    out = []
+    for lv, v in per.items():
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        out.append({"lv": lv, "title": title, "lesson": v["lesson"], "ex": v["ex"],
+                    "total": v["lesson"] + v["ex"]})
+    out.sort(key=lambda r: (-r["total"], r["lv"]))
+    return out
+
+
+def notes_mix_text(uid):
+    """ملاحظاتك على كل مستوى — فين بتبص وتكتب."""
+    uid = int(uid)
+    rows = notes_mix_rows(uid)
+    lines = ["🗂 <b>ملاحظاتك على المستويات</b>", ""]
+    if not rows:
+        lines.append("مفيش ملاحظات لسه.")
+        lines.append("")
+        lines.append("اكتب ملاحظة درس: <code>/lessonnote 2 3 راجع المثال</code>")
+        return "\n".join(lines)
+    total_l = sum(r["lesson"] for r in rows)
+    total_e = sum(r["ex"] for r in rows)
+    lines.append("عندك <b>%d</b> ملاحظة درس و<b>%d</b> ملاحظة تمرين على <b>%d</b> مستوى."
+                 % (total_l, total_e, len(rows)))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — دروس %d · تمارين %d" % (esc(r["title"]), r["lesson"], r["ex"]))
+    lines.append("")
+    lines.append("كل ملاحظاتك: <code>/notebook</code> · دوّر فيها: <code>/notefind</code>")
+    return "\n".join(lines)
+
+
+async def cmd_notesmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(notes_mix_text(update.effective_user.id),
                                     reply_markup=_home_kb())

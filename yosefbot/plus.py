@@ -6458,6 +6458,8 @@ HELP_GROUPS = [
         ("/moodmix", "طاقتك على أيام الأسبوع"),
         ("/planwait", "ملفات لسه ما اتلمستش"),
         ("/missreasonmix", "أسباب غلطاتك لكل مادة"),
+        ("/focusmix", "توزيع جلسات تركيزك"),
+        ("/planrest", "أيام خطتك الفاضية"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21126,6 +21128,12 @@ def handle_command(text, sections=None):
     if cmd in ("/missreasonmix", "/أسباب_الغلط_بالمادة"):
         return (miss_reason_mix_text(60, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusmix", "/توزيع_جلساتي"):
+        return (focus_mix_text(30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planrest", "/أيام_خطتي"):
+        return (plan_rest_text(st, 7),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33376,4 +33384,126 @@ def miss_reason_mix_text(days=60, st=None):
         lines.append("أسبابك متنوعة — شوف التفاصيل: <code>/missstats</code>")
     lines.append("")
     lines.append("خطة من أخطائك: <code>/missplan</code> · أسبابك: <code>/missstats</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ توزيع جلسات تركيزك
+def focus_mix(days=30, st=None):
+    """جلسات تركيزك: العدد، الطول، والتوزيع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    mins = []
+    for r in (st.get("sessions_log") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("ts") or "")[:10])
+        except ValueError:
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        try:
+            m = int(r.get("min") or 0)
+        except (TypeError, ValueError):
+            m = 0
+        if m > 0:
+            mins.append(m)
+    buckets = {"short": 0, "mid": 0, "long": 0}
+    for v in mins:
+        if v < 20:
+            buckets["short"] += 1
+        elif v <= 40:
+            buckets["mid"] += 1
+        else:
+            buckets["long"] += 1
+    total = sum(mins)
+    return {"days": int(days), "n": len(mins), "total": total,
+            "avg": int(round(total / float(len(mins)))) if mins else 0,
+            "longest": max(mins) if mins else 0, "buckets": buckets}
+
+
+def focus_mix_text(days=30, st=None):
+    """جلسات تركيزك: قصيرة كتير ولا جلسات محترمة؟"""
+    st = load() if st is None else st
+    b = focus_mix(days, st)
+    lines = ["🎯 <b>توزيع جلسات تركيزك</b>", ""]
+    if not b["n"]:
+        lines.append("مفيش جلسات تركيز في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("ابدأ جلسة: <code>/focus</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم: <b>%d</b> جلسة · إجمالي <b>%d</b> دقيقة."
+                 % (b["days"], b["n"], b["total"]))
+    lines.append("متوسط الجلسة: <b>%d</b> دقيقة · أطول جلسة: <b>%d</b>."
+                 % (b["avg"], b["longest"]))
+    lines.append("")
+    bk = b["buckets"]
+    lines.append("• أقل من ٢٠ دقيقة: <b>%d</b>" % bk["short"])
+    lines.append("• ٢٠–٤٠ دقيقة: <b>%d</b>" % bk["mid"])
+    lines.append("• أكتر من ٤٠ دقيقة: <b>%d</b>" % bk["long"])
+    lines.append("")
+    if bk["short"] and bk["short"] * 2 >= b["n"]:
+        lines.append("معظم جلساتك قصيرة — جرّب جلسة ٢٥ دقيقة كاملة.")
+    elif bk["long"] and bk["long"] * 2 >= b["n"]:
+        lines.append("جلساتك طويلة — خد بريك بينهم عشان التركيز يكمل.")
+    else:
+        lines.append("توزيع جلساتك متوازن 👌")
+    lines.append("")
+    lines.append("سلسلتك: <code>/sessionstreak</code> · دقايقك: <code>/focuslog</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ أيام خطتك الفاضية
+def plan_rest_rows(st=None, days=7):
+    """أيام الأسبوع الجاي: كل يوم وكام ملف في خطته."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = {}
+    for k, day_s in (st.get("plan_assigned") or {}).items():
+        rec = st.get("items", {}).get(k) or {}
+        if isinstance(rec, dict) and rec.get("done"):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(day_s or "")[:10])
+        except ValueError:
+            continue
+        per[d.isoformat()] = per.get(d.isoformat(), 0) + 1
+    out = []
+    for i in range(int(days)):
+        d = t + dt.timedelta(days=i)
+        out.append({"date": d.isoformat(), "name": WEEKDAYS_AR[d.weekday()],
+                    "n": int(per.get(d.isoformat(), 0))})
+    return out
+
+
+def plan_rest_text(st=None, days=7):
+    """خريطة أسبوعك: أي يوم فيه شغل وأي يوم فاضي."""
+    st = load() if st is None else st
+    rows = plan_rest_rows(st, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["🗓 <b>أيام خطتك</b>", ""]
+    if not total:
+        lines.append("مفيش ملفات في الخطة الأسبوع ده.")
+        lines.append("")
+        lines.append("وزّع ملفاتك: <code>/planauto</code>")
+        return "\n".join(lines)
+    lines.append("في خطتك <b>%d</b> ملف على %d يوم." % (total, len(rows)))
+    lines.append("")
+    for r in rows:
+        tail = "— فاضي" if not r["n"] else ("— %d ملف" % int(r["n"]))
+        lines.append("• <b>%s</b> %s %s" % (r["name"], r["date"][5:], tail))
+    empty = [r for r in rows if not r["n"]]
+    heavy = max(rows, key=lambda r: (r["n"], r["date"]))
+    lines.append("")
+    if heavy["n"] >= 2:
+        lines.append("أكتر يوم محمّل: <b>%s</b> (%d ملف) — وزّع منه شوية."
+                     % (heavy["name"], int(heavy["n"])))
+    if empty:
+        lines.append("أيام فاضية: %s — حط فيها ملف واحد على الأقل."
+                     % "، ".join(_esc(r["name"]) for r in empty[:3]))
+    if not empty and heavy["n"] < 2:
+        lines.append("توزيع أسبوعك متوازن 👌")
+    lines.append("")
+    lines.append("خطة النهارده: <code>/todayplan</code> · تدقيق الخطة: <code>/planaudit</code>")
     return "\n".join(lines)
