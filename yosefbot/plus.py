@@ -6468,6 +6468,8 @@ HELP_GROUPS = [
         ("/sleepmix", "نومك على أيام الأسبوع"),
         ("/examspan", "مدى امتحاناتك"),
         ("/trackcover", "تغطية تسجيلك"),
+        ("/moodpace", "تقلب مزاجك"),
+        ("/examvariance", "تقلب نتايجك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21166,6 +21168,12 @@ def handle_command(text, sections=None):
     if cmd in ("/trackcover", "/تغطية_تسجيلي"):
         return (track_cover_text(14, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/moodpace", "/تقلب_مزاجي"):
+        return (mood_pace_text(60, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examvariance", "/تقلب_نتايجي"):
+        return (exam_variance_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33959,4 +33967,130 @@ def track_cover_text(days=14, st=None):
         lines.append("تسجيلك مغطي معظم الأيام 👌")
     lines.append("")
     lines.append("خطتك: <code>/todayplan</code> · أرقامك: <code>/weekstats</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تقلب مزاجك
+def mood_pace(days=60, st=None):
+    """قد إيه مزاجك بيتغير من يوم ليوم."""
+    st = load() if st is None else st
+    t = now_local().date()
+    vals = []
+    for d_s, v in (st.get("mood") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+            m = int(v)
+        except (TypeError, ValueError):
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        vals.append((d, m))
+    vals.sort()
+    diffs = []
+    up = down = 0
+    worst = None
+    for i in range(1, len(vals)):
+        d0, m0 = vals[i - 1]
+        d1, m1 = vals[i]
+        if (d1 - d0).days != 1:
+            continue
+        diff = m1 - m0
+        diffs.append(abs(diff))
+        if diff > 0:
+            up += 1
+        elif diff < 0:
+            down += 1
+        if worst is None or abs(diff) > abs(worst["diff"]):
+            worst = {"date": d1.isoformat(), "diff": diff}
+    avg = (sum(diffs) / float(len(diffs))) if diffs else None
+    return {"days": int(days), "n": len(vals), "avg": avg,
+            "max": (max(diffs) if diffs else 0), "up": up, "down": down,
+            "worst": worst}
+
+
+def mood_pace_text(days=60, st=None):
+    """مزاجك ثابت ولا بيتقلب — وأكتر يوم اتغير فيه."""
+    st = load() if st is None else st
+    b = mood_pace(days, st)
+    lines = ["🎢 <b>تقلب مزاجك</b>", ""]
+    if b["n"] < 3:
+        lines.append("محتاج تسجل مزاجك ٣ أيام على الأقل.")
+        lines.append("")
+        lines.append("سجّله: <code>/mood 4</code>")
+        return "\n".join(lines)
+    lines.append("سجلت مزاجك <b>%d</b> يوم في آخر %d يوم." % (b["n"], b["days"]))
+    if b["avg"] is None:
+        lines.append("")
+        lines.append("أيامك مش ورا بعض — سجّل كل يوم عشان أعرف التقلب.")
+        return "\n".join(lines)
+    lines.append("متوسط التغير اليومي: <b>%.1f</b> نقطة من ٥." % b["avg"])
+    lines.append("أكبر تغير: <b>%d</b> نقطة · طلوع: %d مرة · نزول: %d مرة."
+                 % (int(b["max"]), int(b["up"]), int(b["down"])))
+    if b["worst"]:
+        lines.append("أكتر يوم اتغيرت فيه: <b>%s</b> (%+d)."
+                     % (b["worst"]["date"][5:], int(b["worst"]["diff"])))
+    lines.append("")
+    if b["avg"] >= 2:
+        lines.append("مزاجك بيتقلب كتير — ثبّت النوم والراحة شوية.")
+    elif b["avg"] <= 0.8:
+        lines.append("مزاجك ثابت 👌")
+    else:
+        lines.append("تقلبك في النطاق الطبيعي.")
+    lines.append("")
+    lines.append("مزاجك أسبوع بأسبوع: <code>/moodtrend</code> · على الأيام: <code>/moodmix</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تقلب نتايجك
+def exam_variance_rows(st=None):
+    """لكل مادة: أعلى وأقل نتيجة في الامتحانات والفرق بينهم."""
+    st = load() if st is None else st
+    out = []
+    for sid, rows in (st.get("exam_results") or {}).items():
+        pcts = []
+        for r in (rows or []):
+            if not isinstance(r, dict):
+                continue
+            try:
+                m = float(r.get("m") or 0)
+                s = float(r.get("s") or 0)
+            except (TypeError, ValueError):
+                continue
+            if m <= 0:
+                continue
+            pcts.append(100.0 * s / m)
+        if len(pcts) < 2:
+            continue
+        out.append({"sid": sid, "n": str((section(sid) or {}).get("n") or sid),
+                    "count": len(pcts), "best": max(pcts), "worst": min(pcts),
+                    "avg": sum(pcts) / float(len(pcts)),
+                    "spread": max(pcts) - min(pcts)})
+    out.sort(key=lambda r: (-r["spread"], r["n"]))
+    return out
+
+
+def exam_variance_text(st=None):
+    """نتايجك ثابتة ولا بتتقلب بين امتحان وامتحان."""
+    st = load() if st is None else st
+    rows = exam_variance_rows(st)
+    lines = ["📈 <b>تقلب نتايجك</b>", ""]
+    if not rows:
+        lines.append("محتاج امتحانين على الأقل في نفس المادة.")
+        lines.append("")
+        lines.append("سجّل: <code>/examresult fiqh 17/20</code>")
+        return "\n".join(lines)
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d امتحان · متوسط <b>%d%%</b> · من %d%% لـ %d%% (فرق %d)"
+                     % (_esc(r["n"]), int(r["count"]), int(round(r["avg"])),
+                        int(round(r["worst"])), int(round(r["best"])), int(round(r["spread"]))))
+    lines.append("")
+    worst = rows[0]
+    if worst["spread"] >= 15:
+        lines.append("⚠️ <b>%s</b> نتايجها بتتقلب (فرق %d) — ثبّت مراجعتك قبلها."
+                     % (_esc(worst["n"]), int(round(worst["spread"]))))
+    else:
+        lines.append("نتايجك ثابتة نسبيًا 👌")
+    lines.append("")
+    lines.append("امتحانك مقابل درجاتك: <code>/examvgrade</code> · نتايجك: <code>/examgrades</code>")
     return "\n".join(lines)

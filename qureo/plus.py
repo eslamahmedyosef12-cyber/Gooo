@@ -15047,6 +15047,8 @@ def command_handlers():
         CommandHandler("attendgap", cmd_attendgap),
         CommandHandler("levelspan", cmd_levelspan),
         CommandHandler("notespan", cmd_notespan),
+        CommandHandler("lessonpace", cmd_lessonpace),
+        CommandHandler("studystreak", cmd_studystreak),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23778,6 +23780,8 @@ def help_lines() -> str:
         "/attendgap الحصص اللي غبتها\n"
         "/levelspan مدى مستوياتك بالأيام\n"
         "/notespan ملاحظاتك أسبوع بأسبوع\n"
+        "/lessonpace سرعة فتح دروسك\n"
+        "/studystreak سلسلة المذاكرة بالمؤقت\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39629,4 +39633,141 @@ async def cmd_notespan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(note_span_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ سرعة فتح الدروس
+def lesson_pace_rows(uid):
+    """متوسط الأيام بين كل درس واللي بعده في كل مستوى."""
+    uid = int(uid)
+    per = {}
+    for r in _all("SELECT level, lesson, seen_at FROM lesson_progress WHERE user_id=? "
+                  "ORDER BY level, lesson", (uid,)):
+        s = str(r["seen_at"] or "")[:10]
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            continue
+        per.setdefault(int(r["level"]), []).append(d)
+    out = []
+    for lv in sorted(per.keys()):
+        dates = sorted(per[lv])
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        row = {"lv": lv, "title": title, "n": len(dates), "avg": None,
+               "fastest": None, "slowest": None}
+        if len(dates) >= 2:
+            gaps = [(dates[i + 1] - dates[i]).days for i in range(len(dates) - 1)]
+            row["avg"] = round(sum(gaps) / float(len(gaps)), 1)
+            row["fastest"] = min(gaps)
+            row["slowest"] = max(gaps)
+        out.append(row)
+    return out
+
+
+def lesson_pace_text(uid):
+    """سرعة فتحك للدروس: كل كام يوم بتفتح درس في كل مستوى."""
+    uid = int(uid)
+    rows = lesson_pace_rows(uid)
+    lines = ["🏃 <b>سرعة فتح دروسك</b>", ""]
+    if not rows:
+        lines.append("لسه ما فتحتش دروس.")
+        lines.append("")
+        lines.append("ابدأ: <code>/levels</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["avg"] is None:
+            lines.append("• <b>%s</b> — %d درس (محتاج درسين عشان أحسب السرعة)"
+                         % (esc(r["title"]), int(r["n"])))
+            continue
+        lines.append("• <b>%s</b> — %d درس · كل <b>%.1f</b> يوم درس"
+                     % (esc(r["title"]), int(r["n"]), r["avg"]))
+        lines.append("   أسرع %d يوم · أبطأ %d يوم" % (int(r["fastest"]), int(r["slowest"])))
+    lines.append("")
+    timed = [r for r in rows if r["avg"] is not None]
+    if timed:
+        best = min(timed, key=lambda r: (r["avg"], r["lv"]))
+        lines.append("أسرع مستوى عندك: <b>%s</b> (كل %.1f يوم)."
+                     % (esc(best["title"]), best["avg"]))
+    lines.append("")
+    lines.append("مدى المستويات: <code>/levelspan</code> · الناقص: <code>/levelstuck</code>")
+    return "\n".join(lines)
+
+
+async def cmd_lessonpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(lesson_pace_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ سلسلة المذاكرة
+def study_streak(uid, days=60):
+    """أيام ورا بعض سجلت فيها مذاكرة بالمؤقت."""
+    uid = int(uid)
+    t = today()
+    marks = []
+    for i in range(int(days)):
+        d = t - dt.timedelta(days=i)
+        d0, d1 = day_bounds(d)
+        n = int(_scalar("SELECT COUNT(*) FROM px_events WHERE user_id=? "
+                        "AND kind='study_minutes' AND ts>=? AND ts<?", (uid, d0, d1)) or 0)
+        marks.append((d, n > 0))
+    streak = 0
+    for _d, hit in marks:
+        if hit:
+            streak += 1
+        else:
+            break
+    best = 0
+    run = 0
+    for _d, hit in reversed(marks):
+        if hit:
+            run += 1
+            best = max(best, run)
+        else:
+            run = 0
+    studied = sum(1 for _d, hit in marks if hit)
+    last = ""
+    for d, hit in marks:
+        if hit:
+            last = d.isoformat()
+            break
+    return {"streak": streak, "best": max(best, streak), "studied": studied,
+            "days": int(days), "last": last}
+
+
+def study_streak_text(uid, days=60):
+    """سلسلتك في المذاكرة المسجلة — الأيام اللي شغّلت فيها المؤقت."""
+    uid = int(uid)
+    b = study_streak(uid, days)
+    lines = ["🔥 <b>سلسلة المذاكرة</b>", ""]
+    if not b["studied"]:
+        lines.append("مفيش أيام فيها مذاكرة مسجلة في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("شغّل المؤقت: <code>/timer start</code>")
+        return "\n".join(lines)
+    lines.append("سلسلتك الحالية: <b>%d يوم</b>." % b["streak"])
+    lines.append("أحسن سلسلة: <b>%d يوم</b> · أيام فيها مذاكرة: <b>%d</b> من %d."
+                 % (b["best"], b["studied"], b["days"]))
+    lines.append("آخر يوم فيه مذاكرة: <b>%s</b>." % b["last"])
+    lines.append("")
+    if b["streak"] == 0:
+        lines.append("السلسلة اتقطعت — جلسة واحدة النهارده ترجّعها.")
+    elif b["streak"] >= b["best"]:
+        lines.append("دي أحسن سلسلة ليك — كمّلها 💪")
+    else:
+        lines.append("فاضل <b>%d يوم</b> عشان تعدّي أحسن سلسلة."
+                     % (int(b["best"]) - int(b["streak"]) + 1))
+    lines.append("")
+    lines.append("دقايقك: <code>/timerweek</code> · جلساتك: <code>/sessionmix</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studystreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(study_streak_text(update.effective_user.id),
                                     reply_markup=_home_kb())
