@@ -15029,6 +15029,8 @@ def command_handlers():
         CommandHandler("classquiz", cmd_classquiz),
         CommandHandler("dayclose", cmd_dayclose),
         CommandHandler("parentgrade", cmd_parentgrade),
+        CommandHandler("noteless", cmd_noteless),
+        CommandHandler("srsmix", cmd_srsmix),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23742,6 +23744,8 @@ def help_lines() -> str:
         "/classquiz سلم الفصل والتوب ٣\n"
         "/dayclose قفل يومك وحصيلته\n"
         "/parentgrade نص للأهل عن درجاتك\n"
+        "/noteless دروس فتحتها من غير ملاحظة\n"
+        "/srsmix بطاقاتك على المستويات\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38580,4 +38584,111 @@ async def cmd_parentgrade(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(parent_grade_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ دروس من غير ملاحظة
+def lesson_note_gap(uid, limit=10):
+    """دروس فتحتها ولسه مفيهاش ملاحظة منك."""
+    uid = int(uid)
+    _ensure_lesson_notes()
+    have = set()
+    for r in _all("SELECT level, lesson FROM px_lesson_notes WHERE user_id=?", (uid,)):
+        have.add((int(r["level"]), int(r["lesson"])))
+    out = []
+    for r in _all("SELECT level, lesson, seen_at FROM lesson_progress WHERE user_id=?", (uid,)):
+        lv, ls = int(r["level"]), int(r["lesson"])
+        if (lv, ls) in have:
+            continue
+        out.append({"lv": lv, "lesson": ls, "seen": str(r.get("seen_at") or "")[:10],
+                    "title": lesson_title_of(lv, ls) or ("درس %d" % ls)})
+    out.sort(key=lambda r: (r["lv"], r["lesson"]))
+    return out[:int(limit)]
+
+
+def lesson_note_gap_text(uid):
+    """دروس مفتوحة من غير ملاحظة — اكتب سطر واحد ويفضل معاك."""
+    uid = int(uid)
+    rows = lesson_note_gap(uid)
+    lines = ["📝 <b>دروس من غير ملاحظة</b>", ""]
+    if not rows:
+        lines.append("كل الدروس اللي فتحتها عليها ملاحظات ✅")
+        lines.append("")
+        lines.append("شوف ملاحظاتك: <code>/notebook</code>")
+        return "\n".join(lines)
+    opened = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (uid,)) or 0)
+    lines.append("فتحت <b>%d</b> درس، منهم <b>%d</b> من غير ملاحظة."
+                 % (opened, len(rows) if len(rows) < opened else opened))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• م%d — <b>%s</b>" % (int(r["lv"]), esc(r["title"])))
+    first = rows[0]
+    lines.append("")
+    lines.append("اكتب ملاحظتك: <code>/lessonnote %d %d راجع المثال التاني</code>"
+                 % (int(first["lv"]), int(first["lesson"])))
+    lines.append("ملاحظات مستوى كامل: <code>/lessonnotesheet %d</code>" % int(first["lv"]))
+    return "\n".join(lines)
+
+
+async def cmd_noteless(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(lesson_note_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ بطاقاتك على المستويات
+def srs_mix_rows(uid):
+    """بطاقاتك موزعة على المستويات: إجمالي، مستحق، ومتمرن."""
+    uid = int(uid)
+    d0 = today().isoformat()
+    rows = _all("SELECT level, COUNT(*) n, SUM(CASE WHEN due<=? THEN 1 ELSE 0 END) d, "
+                "SUM(CASE WHEN reps>0 THEN 1 ELSE 0 END) r FROM px_srs "
+                "WHERE user_id=? GROUP BY level", (d0, uid))
+    out = []
+    for r in rows:
+        lv = int(r["level"])
+        try:
+            title = C.level_title(lv) or ("مستوى %d" % lv)
+        except Exception:  # noqa: BLE001
+            title = "مستوى %d" % lv
+        out.append({"lv": lv, "title": title, "n": int(r["n"] or 0),
+                    "due": int(r["d"] or 0), "practiced": int(r["r"] or 0)})
+    out.sort(key=lambda r: (-r["due"], -r["n"], r["lv"]))
+    return out
+
+
+def srs_mix_text(uid):
+    """بطاقاتك على المستويات — أي مستوى بيستهلك مراجعتك."""
+    uid = int(uid)
+    rows = srs_mix_rows(uid)
+    lines = ["🎴 <b>بطاقاتك على المستويات</b>", ""]
+    if not rows:
+        lines.append("مفيش بطاقات لسه — بتتولد لوحدها من تمارينك.")
+        lines.append("")
+        lines.append("شوف المستحق: <code>/cards</code>")
+        return "\n".join(lines)
+    total = sum(r["n"] for r in rows)
+    due = sum(r["due"] for r in rows)
+    lines.append("عندك <b>%d</b> بطاقة في <b>%d</b> مستوى، مستحق منهم <b>%d</b>."
+                 % (total, len(rows), due))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• <b>%s</b> — %d بطاقة · مستحق %d · اتمرنت %d"
+                     % (esc(r["title"]), int(r["n"]), int(r["due"]), int(r["practiced"])))
+    lines.append("")
+    if due:
+        first = rows[0]
+        lines.append("ابدأ بـ<b>%s</b> — عليه <b>%d</b> بطاقة مستحقة."
+                     % (esc(first["title"]), int(first["due"])))
+        lines.append("راجع: <code>/cards</code> · نضج بطاقاتك: <code>/srsdeck</code>")
+    else:
+        lines.append("مفيش مستحق النهارده ✅")
+    return "\n".join(lines)
+
+
+async def cmd_srsmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(srs_mix_text(update.effective_user.id),
                                     reply_markup=_home_kb())

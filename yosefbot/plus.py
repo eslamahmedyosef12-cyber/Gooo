@@ -6450,6 +6450,8 @@ HELP_GROUPS = [
         ("/planmix", "توزيع الخطة على المواد"),
         ("/notesage", "أعمار ملاحظاتك"),
         ("/journalfit", "تأملك مقابل أرقامك"),
+        ("/prefcheck", "فحص إعداداتك"),
+        ("/examvgrade", "امتحانك مقابل درجاتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21094,6 +21096,12 @@ def handle_command(text, sections=None):
     if cmd in ("/journalfit", "/تأملي_وأرقامي"):
         return (journal_fit_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/prefcheck", "/فحص_إعداداتي"):
+        return (pref_check_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examvgrade", "/امتحاني_ودرجاتي"):
+        return (exam_vs_grade_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32897,4 +32905,111 @@ def journal_fit_text(st=None):
     else:
         lines.append("")
         lines.append("راجع تأملك: <code>/reflect</code> · أرقامك: <code>/weekstats</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ فحص إعداداتك
+def pref_check_rows(st=None):
+    """إعدادات كل مادة: مخفية، هدفها، وتنبيهاتها."""
+    st = load() if st is None else st
+    prefs = st.get("prefs") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        p = prefs.get(sid) or {}
+        if not isinstance(p, dict):
+            p = {}
+        out.append({"sid": sid, "n": str(sec.get("n") or sid),
+                    "hide": bool(p.get("hide")),
+                    "goal": int(p.get("goal") or 0),
+                    "remind": p.get("remind") is not False,
+                    "diff": str(p.get("diff") or "")})
+    return out
+
+
+def pref_check_text(st=None):
+    """مراجعة سريعة لإعداداتك — حاجة مخفية أو تنبيه مقفول بيغيّر كل حاجة."""
+    st = load() if st is None else st
+    rows = pref_check_rows(st)
+    lines = ["⚙️ <b>فحص إعداداتك</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة لسه.")
+        return "\n".join(lines)
+    hidden = [r for r in rows if r["hide"]]
+    silent = [r for r in rows if not r["remind"] and not r["hide"]]
+    nogoal = [r for r in rows if not r["goal"] and not r["hide"]]
+    lines.append("عندك <b>%d</b> مادة." % len(rows))
+    lines.append("")
+    if hidden:
+        lines.append("🙈 مخفية: %s" % "، ".join(_esc(r["n"]) for r in hidden[:5]))
+        lines.append("   (المخفية مش بتظهر في تنبيهاتك ولا خطتك)")
+    if silent:
+        lines.append("🔕 تنبيهاتها مقفولة: %s" % "، ".join(_esc(r["n"]) for r in silent[:5]))
+    if nogoal:
+        lines.append("🎯 من غير هدف: %s" % "، ".join(_esc(r["n"]) for r in nogoal[:5]))
+    if not hidden and not silent and not nogoal:
+        lines.append("كله مظبوط: مفيش مادة مخفية ولا تنبيه مقفول، وكل مادة ليها هدف ✅")
+    lines.append("")
+    if nogoal:
+        first = nogoal[0]
+        lines.append("حدد هدف: <code>/goal %s 3</code>" % first["sid"])
+    if hidden:
+        lines.append("رجّع مادة مخفية: <code>/settings</code>")
+    lines.append("التنبيهات: <code>/settings</code> · أهدافك: <code>/goals</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ امتحاناتك مقابل درجاتك
+def exam_vs_grade_rows(st=None):
+    """لكل مادة: نتيجتك في الامتحان مقابل متوسط درجاتك اليومية."""
+    st = load() if st is None else st
+    out = []
+    for sid, rows in (st.get("exam_results") or {}).items():
+        rows = [r for r in (rows or []) if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        if not rows:
+            continue
+        last = rows[-1]
+        g = grade_stats(sid, st)
+        if g.get("pct") is None:
+            continue
+        exam_pct = 100.0 * float(last.get("s") or 0) / float(last.get("m") or 1)
+        out.append({"sid": sid, "n": str((section(sid) or {}).get("n") or sid),
+                    "exam": exam_pct, "date": str(last.get("d") or "")[:10],
+                    "daily": float(g["pct"]), "count": int(g.get("n") or 0),
+                    "diff": exam_pct - float(g["pct"])})
+    out.sort(key=lambda r: (r["diff"], r["n"]))
+    return out
+
+
+def exam_vs_grade_text(st=None):
+    """امتحانك الرسمي مقابل درجاتك اليومية — بتعلى ولا بتنزل تحت الضغط؟"""
+    st = load() if st is None else st
+    rows = exam_vs_grade_rows(st)
+    lines = ["⚖️ <b>امتحانك مقابل درجاتك</b>", ""]
+    if not rows:
+        lines.append("محتاج امتحان مسجل + درجات يومية في نفس المادة.")
+        lines.append("")
+        lines.append("سجّل امتحان: <code>/examresult fiqh 17/20</code>")
+        return "\n".join(lines)
+    for r in rows:
+        arrow = "⬆️" if r["diff"] >= 5 else ("⬇️" if r["diff"] <= -5 else "=")
+        lines.append("%s <b>%s</b>: امتحان <b>%d%%</b> · يومي <b>%d%%</b> (%+d)"
+                     % (arrow, _esc(r["n"]), int(round(r["exam"])),
+                        int(round(r["daily"])), int(round(r["diff"]))))
+        lines.append("   آخر امتحان: %s · عدد درجاتك: %d" % (r["date"][5:], r["count"]))
+    lines.append("")
+    down = [r for r in rows if r["diff"] <= -5]
+    up = [r for r in rows if r["diff"] >= 5]
+    if down:
+        lines.append("⚠️ بتنزل تحت ضغط الامتحان في: %s"
+                     % "، ".join(_esc(r["n"]) for r in down[:3]))
+        lines.append("حل امتحان كامل بالوقت قبل الامتحان الجاي.")
+    elif up:
+        lines.append("بتعلى في الامتحانات 👏 — درجاتك اليومية هي اللي واطية.")
+    else:
+        lines.append("امتحاناتك على قد درجاتك اليومية — ثبات 👌")
+    lines.append("")
+    lines.append("نتايجك: <code>/examgrades</code> · درجاتك: <code>/grades</code>")
     return "\n".join(lines)
