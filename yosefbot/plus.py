@@ -6464,6 +6464,8 @@ HELP_GROUPS = [
         ("/missmix", "غلطاتك على أيام الأسبوع"),
         ("/helpcat", "أقسام الأوامر"),
         ("/examsoon", "امتحانك الجاي في شاشة"),
+        ("/dirty", "بيانات قديمة محتاجة تنظيف"),
+        ("/sleepmix", "نومك على أيام الأسبوع"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21150,6 +21152,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examsoon", "/امتحاني_الجاي"):
         return (exam_soon_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/dirty", "/بيانات_قديمة"):
+        return (dirty_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepmix", "/نومي_على_الأيام"):
+        return (sleep_mix_text(60, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -33712,4 +33720,124 @@ def exam_soon_text(st=None):
         lines.append("• مفيش درجات مسجلة في المادة — سجّل: <code>/grade</code>")
     lines.append("")
     lines.append("خطة الأيام: <code>/examplan</code> · خطة النهارده: <code>/todayplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ بيانات قديمة محتاجة تنظيف
+def dirty_rows(st=None):
+    """ملاحظات/غلطات/درجات/أهداف على مواد أو ملفات مش موجودة."""
+    st = load() if st is None else st
+    sids = {str(s.get("k") or "") for s in SECTIONS if s.get("k")}
+    out = {"notes": [], "misses": [], "grades": [], "targets": []}
+    for k in (st.get("notes") or {}).keys():
+        sid, _sep, title = str(k).partition("::")
+        if sid not in sids:
+            out["notes"].append({"k": k, "why": "المادة مش موجودة"})
+            continue
+        try:
+            titles = file_titles(sid)
+        except Exception:  # noqa: BLE001
+            titles = []
+        if title and titles and title not in titles:
+            out["notes"].append({"k": k, "why": "الملف مش موجود"})
+    miss_sids = {}
+    for r in (st.get("misses") or []):
+        if not isinstance(r, dict):
+            continue
+        sid = str(r.get("sid") or "")
+        if sid and sid not in sids:
+            miss_sids[sid] = miss_sids.get(sid, 0) + 1
+    out["misses"] = [{"sid": s, "n": n} for s, n in miss_sids.items()]
+    for sid in (st.get("grades") or {}).keys():
+        if str(sid) not in sids:
+            out["grades"].append({"sid": str(sid)})
+    for sid in (st.get("targets") or {}).keys():
+        if str(sid) not in sids:
+            out["targets"].append({"sid": str(sid)})
+    return out
+
+
+def dirty_text(st=None):
+    """بيانات قديمة على مواد مش موجودة — نضّفها عشان الأرقام تبقى صح."""
+    st = load() if st is None else st
+    d = dirty_rows(st)
+    total = len(d["notes"]) + sum(r["n"] for r in d["misses"]) + len(d["grades"]) + len(d["targets"])
+    lines = ["🧹 <b>بيانات قديمة</b>", ""]
+    if not total:
+        lines.append("كله نضيف: مفيش بيانات على مواد أو ملفات مش موجودة ✅")
+        lines.append("")
+        lines.append("صحة الخطة: <code>/planaudit</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> حاجة على مواد أو ملفات مش موجودة:" % total)
+    lines.append("")
+    if d["notes"]:
+        lines.append("📝 ملاحظات: <b>%d</b>" % len(d["notes"]))
+        for r in d["notes"][:3]:
+            lines.append("   • %s — %s" % (_esc(r["k"]), _esc(r["why"])))
+    if d["misses"]:
+        lines.append("✏️ غلطات: <b>%d</b> على %d مادة"
+                     % (sum(r["n"] for r in d["misses"]), len(d["misses"])))
+        lines.append("   • %s" % "، ".join(_esc(r["sid"]) for r in d["misses"][:4]))
+    if d["grades"]:
+        lines.append("📊 درجات: <b>%d</b> مادة (%s)"
+                     % (len(d["grades"]), "، ".join(_esc(r["sid"]) for r in d["grades"][:4])))
+    if d["targets"]:
+        lines.append("🎯 أهداف: <b>%d</b> مادة (%s)"
+                     % (len(d["targets"]), "، ".join(_esc(r["sid"]) for r in d["targets"][:4])))
+    lines.append("")
+    lines.append("اتأكد إن أسماء المواد زي ما هي، وبعدين امسح القديم من أوامر المسح.")
+    lines.append("المواد الحالية: <code>/subjects</code> · أهدافك: <code>/goals</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك على أيام الأسبوع
+def sleep_mix_rows(days=60, st=None):
+    """متوسط ساعات نومك في كل يوم من أيام الأسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = {}
+    for d_s, v in (st.get("sleep") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+            hours = float(v)
+        except (TypeError, ValueError):
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        per.setdefault(d.weekday(), []).append(hours)
+    rows = []
+    for wd, vals in per.items():
+        rows.append({"wd": int(wd), "name": WEEKDAYS_AR[int(wd)],
+                     "avg": sum(vals) / float(len(vals)), "n": len(vals)})
+    rows.sort(key=lambda r: (r["avg"], r["wd"]))
+    return {"rows": rows, "days": int(days)}
+
+
+def sleep_mix_text(days=60, st=None):
+    """نومك على أيام الأسبوع — فين بتنقص نومك."""
+    st = load() if st is None else st
+    b = sleep_mix_rows(days, st)
+    rows = b["rows"]
+    lines = ["😴 <b>نومك على أيام الأسبوع</b>", ""]
+    if not rows:
+        lines.append("لسه ما سجلتش نومك في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("سجّله: <code>/sleep 7</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %.1f ساعة (%d يوم)" % (r["name"], r["avg"], int(r["n"])))
+    lines.append("")
+    low = rows[0]
+    high = rows[-1]
+    if low["avg"] < 6:
+        lines.append("⚠️ أقل نوم في <b>%s</b> (%.1f ساعة) — حاول تنام بدري اليوم ده."
+                     % (low["name"], low["avg"]))
+    if high["avg"] >= 7 and high["wd"] != low["wd"]:
+        lines.append("أكتر نوم في <b>%s</b> (%.1f ساعة) — ده يومك المرتاح."
+                     % (high["name"], high["avg"]))
+    if low["avg"] >= 6:
+        lines.append("نومك متوازن على الأيام 👌")
+    lines.append("")
+    lines.append("نومك أسبوع بأسبوع: <code>/sleeptrend</code> · هدفك: <code>/sleepgoal</code>")
     return "\n".join(lines)

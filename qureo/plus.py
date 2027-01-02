@@ -15043,6 +15043,8 @@ def command_handlers():
         CommandHandler("attendmix", cmd_attendmix),
         CommandHandler("noteslast", cmd_noteslast),
         CommandHandler("quizgap", cmd_quizgap),
+        CommandHandler("classmix", cmd_classmix),
+        CommandHandler("attendgap", cmd_attendgap),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23770,6 +23772,8 @@ def help_lines() -> str:
         "/attendmix حضورك أسبوع بأسبوع\n"
         "/noteslast آخر ملاحظاتك\n"
         "/quizgap أسئلة غلط مش مسجلة\n"
+        "/classmix توزيع نقاط الفصل\n"
+        "/attendgap الحصص اللي غبتها\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39394,4 +39398,109 @@ async def cmd_quizgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(quiz_gap_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ توزيع نقاط الفصل
+def class_mix():
+    """نقاط الفصل الأسبوع ده موزعة على فئات."""
+    totals = class_week_xp()
+    active = [int(v) for v in totals.values() if int(v) > 0]
+    buckets = {"top": 0, "mid": 0, "low": 0, "zero": 0}
+    for v in active:
+        if v >= 100:
+            buckets["top"] += 1
+        elif v >= 50:
+            buckets["mid"] += 1
+        else:
+            buckets["low"] += 1
+    try:
+        registered = int(_scalar("SELECT COUNT(*) FROM registrations") or 0)
+    except Exception:  # noqa: BLE001
+        registered = 0
+    buckets["zero"] = max(0, registered - len(active))
+    return {"players": len(active), "total": sum(active), "buckets": buckets,
+            "best": (max(active) if active else 0)}
+
+
+def class_mix_text(uid=None):
+    """الفصل الأسبوع ده: مين شغال ومين لأ — بالأرقام من غير أسماء."""
+    b = class_mix()
+    lines = ["📊 <b>توزيع نقاط الفصل</b> — آخر ٧ أيام", ""]
+    if not b["players"]:
+        lines.append("محدش خد نقاط الأسبوع ده لسه.")
+        lines.append("كن أول واحد: <code>/drill</code>")
+        return "\n".join(lines)
+    bk = b["buckets"]
+    lines.append("<b>%d</b> طالب نشط · إجمالي <b>%d XP</b> · أعلى واحد <b>%d XP</b>."
+                 % (b["players"], b["total"], b["best"]))
+    lines.append("")
+    lines.append("• ١٠٠ XP أو أكتر: <b>%d</b> طالب" % bk["top"])
+    lines.append("• من ٥٠ لـ ٩٩: <b>%d</b> طالب" % bk["mid"])
+    lines.append("• أقل من ٥٠: <b>%d</b> طالب" % bk["low"])
+    if bk["zero"]:
+        lines.append("• مسجلين من غير نقاط: <b>%d</b>" % bk["zero"])
+    lines.append("")
+    if uid:
+        mine = int(class_week_xp().get(int(uid), 0))
+        lines.append("نقاطك: <b>%d XP</b>." % mine)
+        if mine >= 100:
+            lines.append("انت في الفئة العليا 👌")
+        elif mine >= 50:
+            lines.append("فاضل <b>%d XP</b> تدخل فئة الـ١٠٠." % (100 - mine))
+        elif mine:
+            lines.append("فاضل <b>%d XP</b> تدخل فئة الـ٥٠." % (50 - mine))
+        else:
+            lines.append("لسه من غير نقاط — ابدأ: <code>/drill</code>")
+        lines.append("")
+    lines.append("سلم الفصل: <code>/classquiz</code> · فارقك عن المتوسط: <code>/classgap</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classmix(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_mix_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ حصص غبتها
+def attend_gap(uid, limit=10):
+    """الحصص اللي اتسجلت وانت مش فيها."""
+    uid = int(uid)
+    _ensure_attend()
+    mine = set()
+    for r in _all("SELECT session FROM px_attend WHERE user_id=?", (uid,)):
+        mine.add(str(r["session"] or ""))
+    out = []
+    for r in _all("SELECT DISTINCT session FROM px_attend ORDER BY session DESC"):
+        s = str(r["session"] or "")
+        if s and s not in mine:
+            out.append({"session": s, "day": s[:10]})
+    return out[:int(limit)]
+
+
+def attend_gap_text(uid):
+    """الحصص اللي غبتها — بالتواريخ عشان تعرف تعوّض."""
+    uid = int(uid)
+    rows = attend_gap(uid)
+    lines = ["🚪 <b>حصص غبتها</b>", ""]
+    if not rows:
+        lines.append("مفيش حصة مسجلة غبتها ✅")
+        lines.append("")
+        lines.append("سجل حضورك: <code>/here</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> حصة مسجلة وانت مش فيها." % len(rows))
+    lines.append("")
+    for r in rows[:6]:
+        lines.append("• %s" % r["day"])
+    lines.append("")
+    lines.append("حضورك كله: <code>/attendhistory</code> · أسبوع بأسبوع: <code>/attendmix</code>")
+    return "\n".join(lines)
+
+
+async def cmd_attendgap(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(attend_gap_text(update.effective_user.id),
                                     reply_markup=_home_kb())
