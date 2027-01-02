@@ -6436,6 +6436,8 @@ HELP_GROUPS = [
         ("/goalpace", "وتيرة هدف الأسبوع"),
         ("/mbquick", "غلطة سريعة على آخر ملف"),
         ("/minutesfile", "ملف دقايق تركيزك"),
+        ("/focuswarn", "تنبيه لو ما سجلتش تركيز النهارده"),
+        ("/targetboard", "لوحة أهداف موادك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21038,6 +21040,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examdata", "/فحص_بيانات_امتحاناتي"):
         return (exam_data_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focuswarn", "/تنبيه_التركيز"):
+        return (focus_warn_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/targetboard", "/لوحة_أهدافي"):
+        return (target_board_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -31989,4 +31997,112 @@ def grades_pack_text(st=None):
     else:
         lines.append("كله عند أهدافه أو فوقها 👌")
     lines.append("التفاصيل: <code>/grades</code> · المطلوب: <code>/needscore</code>")
+    return "\n".join(lines)
+
+# ---- cycle 290: تنبيه التركيز + لوحة الأهداف ----
+def focus_warn(st=None):
+    """آخر يوم فيه دقايق تركيز، وهل النهارده فاضي."""
+    st = load() if st is None else st
+    t = now_local().date()
+    per = st.get("minutes_by_day") or {}
+    today_min = int(per.get(t.isoformat()) or 0)
+    last_day = ""
+    last_min = 0
+    for k, v in per.items():
+        try:
+            mins = int(v or 0)
+        except (TypeError, ValueError):
+            continue
+        if mins and str(k) > last_day:
+            last_day, last_min = str(k), mins
+    goal = 0
+    try:
+        goal = int((st.get("focus_goal") or 0))
+    except (TypeError, ValueError):
+        goal = 0
+    return {"today": today_min, "last_day": last_day, "last_min": last_min, "goal": goal}
+
+
+def focus_warn_text(st=None):
+    st = load() if st is None else st
+    b = focus_warn(st)
+    lines = ["🔔 <b>تنبيه التركيز</b>", ""]
+    if b["today"] > 0:
+        lines.append("سجلت <b>%d</b> دقيقة تركيز النهارده 👌" % b["today"])
+        if b["goal"] and b["today"] < b["goal"]:
+            lines.append("فاضل <b>%d</b> على هدفك (%d)." % (b["goal"] - b["today"], b["goal"]))
+        lines.append("")
+        lines.append("جلساتك: <code>/focuslog</code>")
+        return "\n".join(lines)
+    if b["last_day"]:
+        lines.append("النهارده لسه مفيش تركيز مسجل.")
+        lines.append("آخر يوم: <b>%s</b> بـ<b>%d</b> دقيقة." % (b["last_day"][5:], b["last_min"]))
+    else:
+        lines.append("لسه ما سجلتش جلسة تركيز.")
+    lines.append("")
+    try:
+        p = session_plan(st)
+        length = p["session"] or 25
+    except Exception:  # noqa: BLE001
+        length = 25
+    lines.append("ابدأ جلسة <b>%d</b> دقيقة: <code>/focus %d</code>" % (length, length))
+    lines.append("خطتك: <code>/plannow</code>")
+    return "\n".join(lines)
+
+
+def target_board(st=None):
+    """لوحة أهداف المواد: الهدف، الحالي، والمطلوب في الامتحان الجاي."""
+    st = load() if st is None else st
+    rows = []
+    try:
+        needs = {r["sid"]: r for r in need_score(st=st)}
+    except Exception:  # noqa: BLE001
+        needs = {}
+    for sid, tgt in (st.get("targets") or {}).items():
+        sec = section(sid) or {}
+        n = needs.get(sid) or {}
+        cur = n.get("cur")
+        need = n.get("need")
+        rows.append({"k": sid, "n": str(sec.get("n") or sid),
+                     "target": int(tgt or 0),
+                     "cur": (int(round(cur)) if cur is not None else None),
+                     "need": (int(round(need)) if need is not None else None)})
+    rows.sort(key=lambda r: (r["cur"] is None,
+                             -((r["target"] - (r["cur"] or 0)) if r["target"] else 0)))
+    return rows
+
+
+def target_board_text(st=None):
+    st = load() if st is None else st
+    rows = target_board(st)
+    lines = ["🎯 <b>لوحة الأهداف</b>", ""]
+    if not rows:
+        lines.append("مفيش أهداف متحددة.")
+        lines.append("حدد هدف مادة: <code>/target fiqh 90</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if r["cur"] is None:
+            lines.append("• <b>%s</b> — هدف %d%% · مفيش درجات"
+                         % (_esc(r["n"]), r["target"]))
+            continue
+        gap = r["target"] - r["cur"]
+        if gap <= 0:
+            tail = "فوق الهدف بـ%d ✅" % (-gap)
+        else:
+            tail = "ناقص %d" % gap
+        line = "• <b>%s</b> — هدف %d%% · حالي <b>%d%%</b> · %s" % (
+            _esc(r["n"]), r["target"], r["cur"], tail)
+        lines.append(line)
+        if r["need"] is not None and gap > 0:
+            if r["need"] > 100:
+                lines.append("   محتاج أكتر من ١٠٠%% في الامتحان الجاي — كمّل بدرجات تانية.")
+            else:
+                lines.append("   محتاج <b>%d%%</b> في الامتحان الجاي." % r["need"])
+    lines.append("")
+    behind = [r for r in rows if r["cur"] is not None and r["target"] > r["cur"]]
+    if behind:
+        lines.append("ابدأ بـ<b>%s</b>." % _esc(behind[0]["n"]))
+    else:
+        lines.append("كله عند هدفه أو فوقه 👌")
+    lines.append("التفاصيل: <code>/needscore</code> · الدرجات: <code>/gradespack</code>")
     return "\n".join(lines)

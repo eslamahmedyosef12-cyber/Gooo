@@ -15015,6 +15015,8 @@ def command_handlers():
         CommandHandler("timerweek", cmd_timerweek),
         CommandHandler("timerday", cmd_timerday),
         CommandHandler("timerfile", cmd_timerfile),
+        CommandHandler("studywarn", cmd_studywarn),
+        CommandHandler("reviewfile", cmd_reviewfile),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23714,6 +23716,8 @@ def help_lines() -> str:
         "/timerweek دقايق مذاكرتك على الأسبوع\n"
         "/timerday هدف دقايق النهارده\n"
         "/timerfile سجل دقايق مذاكرتك كملف\n"
+        "/studywarn تنبيه لو ما سجلتش مذاكرة النهارده\n"
+        "/reviewfile ملف مراجعة الأسبوع\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -37674,6 +37678,125 @@ async def cmd_classstudyfile(update: Update, context: ContextTypes.DEFAULT_TYPE)
     try:
         await update.message.reply_document(document=open(path, "rb"), filename=info,
                                            caption="⏱ دقايق مذاكرة الفصل جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
+
+# ---- cycle 290: تنبيه المذاكرة + ملف مراجعة الأسبوع ----
+def study_warn(uid):
+    """آخر يوم سجلت فيه مذاكرة، وهل النهارده فاضي."""
+    uid = int(uid)
+    today_min = timer_today(uid)
+    last_day = ""
+    last_min = 0
+    try:
+        row = _one("SELECT substr(ts,1,10) d, COALESCE(SUM(CAST(data AS INTEGER)),0) s "
+                   "FROM px_events WHERE user_id=? AND kind='study_minutes' "
+                   "GROUP BY substr(ts,1,10) ORDER BY d DESC LIMIT 1", (uid,)) or {}
+        last_day = str(row.get("d") or "")[:10]
+        last_min = int(row.get("s") or 0)
+    except Exception:  # noqa: BLE001
+        pass
+    goal = timer_goal(uid)
+    return {"today": today_min, "last_day": last_day, "last_min": last_min,
+            "goal": goal, "idle_days": None}
+
+
+def study_warn_text(uid):
+    """تنبيه بسيط: انت سجلت مذاكرة النهارده ولا لأ."""
+    b = study_warn(uid)
+    lines = ["🔔 <b>تنبيه المذاكرة</b>", ""]
+    if b["today"] > 0:
+        target = b["goal"] or 0
+        lines.append("سجلت <b>%d</b> دقيقة النهارده 👌" % b["today"])
+        if target and b["today"] < target:
+            lines.append("فاضل <b>%d</b> على هدفك (%d)." % (target - b["today"], target))
+        lines.append("")
+        lines.append("الأسبوع: <code>/timerweek</code> · هدفك: <code>/timerday</code>")
+        return "\n".join(lines)
+    if b["last_day"]:
+        lines.append("النهارده لسه مفيش دقايق مسجلة.")
+        lines.append("آخر يوم سجلت فيه: <b>%s</b> بـ<b>%d</b> دقيقة."
+                     % (b["last_day"][5:], b["last_min"]))
+    else:
+        lines.append("لسه ما سجلتش أي مذاكرة بالمؤقت.")
+    lines.append("")
+    suggest = b["goal"] or 25
+    lines.append("ابدأ جلسة <b>%d</b> دقيقة دلوقتي: <code>/timer start</code>" % suggest)
+    lines.append("مش عارف تبدأ بإيه: <code>/plannow</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studywarn(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(study_warn_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+def review_week_file(uid, days=7):
+    """ملف مراجعة الأسبوع: دروس مستحقة، أخطاء، بطاقات، وامتحانات."""
+    uid = int(uid)
+    lines = ["مراجعة الأسبوع", "=" * 20, "اتولد: %s" % today().isoformat(), ""]
+    b = review_days_board(uid)
+    lines.append("دروس مستحقة المراجعة: %d" % int(b["due"]))
+    if b["per_day"]:
+        lines.append("  المطلوب في اليوم: %d" % int(b["per_day"]))
+    for r in b["top"]:
+        lines.append("  - م%d: %s" % (int(r.get("lv") or 0), str(r.get("title") or "")))
+    lines.append("")
+    try:
+        mp = mistake_pace(uid)
+        lines.append("أخطاء مفتوحة: %d" % int(mp["total"]))
+        if mp["per_day"]:
+            lines.append("  المطلوب في اليوم: %d" % int(mp["per_day"]))
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        cards = srs_count(uid)
+        if cards:
+            lines.append("بطاقات مستحقة: %d" % int(cards))
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
+    try:
+        exams = [e for e in level_exams(uid) if int(e["days"]) >= 0][:3]
+    except Exception:  # noqa: BLE001
+        exams = []
+    if exams:
+        lines.append("امتحانات جاية:")
+        for e in exams:
+            lines.append("  - مستوى %d: %s (فاضل %d يوم)"
+                         % (int(e["lv"]), e["date"], int(e["days"])))
+    else:
+        lines.append("مفيش امتحانات مسجلة.")
+    lines.append("")
+    try:
+        wg = weekly_goal_board(uid)
+        if wg["goal"]:
+            lines.append("هدف الأسبوع: %d من %d درس." % (wg["done"], wg["goal"]))
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("")
+    lines.append("ابدأ كل يوم بـ /plannow")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("reviewweek", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "review-week.txt"
+
+
+async def cmd_reviewfile(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = review_week_file(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗂 ملف مراجعة الأسبوع جاهز.")
         return
     except TelegramError:
         pass
