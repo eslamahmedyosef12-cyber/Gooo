@@ -15023,6 +15023,8 @@ def command_handlers():
         CommandHandler("levelstuck", cmd_levelstuck),
         CommandHandler("examfit", cmd_examfit),
         CommandHandler("timeplan", cmd_timeplan),
+        CommandHandler("cardpace", cmd_cardpace),
+        CommandHandler("mistakeweek", cmd_mistakeweek),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23730,6 +23732,8 @@ def help_lines() -> str:
         "/levelstuck مستوياتك الناقصة\n"
         "/examfit يكفي قبل الامتحان؟\n"
         "/timeplan توزيع وقت النهارده\n"
+        "/cardpace وتيرة بطاقاتك قبل الامتحان\n"
+        "/mistakeweek أخطاء الأسبوع يوم بيوم\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38228,4 +38232,117 @@ async def cmd_timeplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(time_plan_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ وتيرة البطاقات
+def card_pace(uid):
+    """بطاقاتك المستحقة مقابل الأيام الباقية قبل الامتحان."""
+    uid = int(uid)
+    d0 = today().isoformat()
+    row = _one("SELECT COUNT(*) n, SUM(CASE WHEN due<=? THEN 1 ELSE 0 END) d, "
+               "SUM(CASE WHEN reps>0 THEN 1 ELSE 0 END) r FROM px_srs WHERE user_id=?",
+               (d0, uid)) or {}
+    total = int(row.get("n") or 0)
+    due = int(row.get("d") or 0)
+    reps = int(row.get("r") or 0)
+    left = next_exam_days(uid)
+    days = max(1, int(left)) if left is not None else None
+    per_day = int(-(-due // days)) if days and due else 0
+    return {"total": total, "due": due, "practiced": reps,
+            "days": left, "per_day": per_day}
+
+
+def card_pace_text(uid):
+    """وتيرة البطاقات: كام واحدة في اليوم عشان تخلص قبل الامتحان."""
+    uid = int(uid)
+    b = card_pace(uid)
+    lines = ["🃏 <b>وتيرة البطاقات</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش بطاقات لسه — بتتولد لوحدها من تمارينك.")
+        lines.append("")
+        lines.append("شوف المستحق: <code>/cards</code>")
+        return "\n".join(lines)
+    lines.append("عندك <b>%d</b> بطاقة، منها <b>%d</b> مستحقة النهارده."
+                 % (b["total"], b["due"]))
+    if b["practiced"]:
+        lines.append("اتمرنت على <b>%d</b> منها قبل كده." % b["practiced"])
+    lines.append("")
+    if not b["due"]:
+        lines.append("مفيش مستحق النهارده ✅ — شوف اللي جاي: <code>/cards</code>")
+    elif b["days"] is None:
+        lines.append("مفيش امتحان متسجل، فخدها هادية: <b>%d</b> في اليوم تخلصهم في أسبوع."
+                     % int(-(-b["due"] // 7)))
+    elif b["days"] <= 0:
+        lines.append("امتحانك النهارده — ابدأ بالمستحق بس.")
+    else:
+        lines.append("فاضل <b>%d</b> يوم → <b>%d</b> بطاقة في اليوم." % (b["days"], b["per_day"]))
+        if b["per_day"] > 20:
+            lines.append("⚠️ الرقم كبير — ابدأ بدري أو قلل عدد البطاقات الجديدة.")
+    lines.append("")
+    lines.append("ابدأ المراجعة: <code>/cards</code> · إحصائياتك: <code>/srsstats</code>")
+    return "\n".join(lines)
+
+
+async def cmd_cardpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(card_pace_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ أخطاء الأسبوع يوم بيوم
+def mistake_week_rows(uid, days=7):
+    """كام خطأ جديد اتفتح كل يوم في آخر N يوم."""
+    uid = int(uid)
+    days = max(1, int(days))
+    t = today()
+    start = (t - dt.timedelta(days=days - 1)).isoformat()
+    got = {}
+    for r in _all("SELECT substr(seen_at,1,10) d, COUNT(*) n FROM mistakes "
+                  "WHERE user_id=? AND substr(seen_at,1,10)>=? GROUP BY 1", (uid, start)):
+        got[str(r["d"])] = int(r["n"])
+    rows = []
+    for i in range(days - 1, -1, -1):
+        day = (t - dt.timedelta(days=i)).isoformat()
+        rows.append({"d": day, "n": int(got.get(day, 0))})
+    return rows
+
+
+def mistake_week_text(uid, days=7):
+    """أخطاء الأسبوع يوم بيوم — تعرف انت بتغلط أكتر امتى."""
+    uid = int(uid)
+    rows = mistake_week_rows(uid, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["📅 <b>أخطاء الأسبوع يوم بيوم</b>", ""]
+    if not total:
+        lines.append("مفيش أخطاء جديدة في آخر %d يوم — تمام ✅" % int(days))
+        lines.append("")
+        lines.append("لو غلطت سجّلها: <code>/mistakes</code>")
+        return "\n".join(lines)
+    lines.append("أخطاء جديدة: <b>%d</b> في %d يوم." % (total, int(days)))
+    lines.append("")
+    top = max(rows, key=lambda r: (r["n"], r["d"]))
+    for r in rows:
+        if not r["n"]:
+            continue
+        mark = " ⬅️" if r["d"] == top["d"] else ""
+        lines.append("• %s — <b>%d</b>%s" % (r["d"][5:], int(r["n"]), mark))
+    lines.append("")
+    lines.append("أكتر يوم: <b>%s</b> بـ<b>%d</b> خطأ." % (top["d"][5:], int(top["n"])))
+    try:
+        open_m = mistakes_count(uid)
+    except Exception:  # noqa: BLE001
+        open_m = 0
+    if open_m:
+        lines.append("مفتوح عندك دلوقتي: <b>%d</b> سؤال." % open_m)
+    lines.append("")
+    lines.append("وتيرتك: <code>/mistakepace</code> · تدريب: <code>/drill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_mistakeweek(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(mistake_week_text(update.effective_user.id),
                                     reply_markup=_home_kb())

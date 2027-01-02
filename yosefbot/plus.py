@@ -6444,6 +6444,8 @@ HELP_GROUPS = [
         ("/subjectnext", "خطوة كل مادة"),
         ("/examfit", "يكفي قبل كل امتحان؟"),
         ("/distractionfix", "خطة من مشتتاتك"),
+        ("/planaudit", "تدقيق خطة الأسبوع"),
+        ("/intentfit", "نيتك مقابل الأرقام"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21070,6 +21072,12 @@ def handle_command(text, sections=None):
     if cmd in ("/distractionfix", "/خطة_المشتتات"):
         return (distraction_fix_text(14, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/planaudit", "/تدقيق_الخطة"):
+        return (plan_audit_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/intentfit", "/نيتي_بالأرقام"):
+        return (intent_fit_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32508,4 +32516,134 @@ def distraction_fix_text(days=14, st=None):
     lines.append("3) جلسة واحدة كاملة: <code>/focus</code>")
     lines.append("")
     lines.append("كل المشتتات: <code>/distractstats</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تدقيق الخطة
+def plan_audit(st=None):
+    """يفحص خطة الأسبوع: متأخر، ملف خلص ولسه في الخطة، وملف مش موجود."""
+    st = load() if st is None else st
+    t = now_local().date()
+    assigned = st.get("plan_assigned") or {}
+    items = st.get("items") or {}
+    overdue, done_left, orphan, ahead = [], [], [], 0
+    for k, day_s in assigned.items():
+        sid, _sep, title = k.partition("::")
+        rec = items.get(k) or {}
+        if isinstance(rec, dict) and rec.get("done"):
+            done_left.append({"k": k, "t": title or k, "n": str((section(sid) or {}).get("n") or sid)})
+            continue
+        try:
+            d = dt.date.fromisoformat(str(day_s or "")[:10])
+        except ValueError:
+            orphan.append({"k": k, "t": title or k, "why": "تاريخ مبوّظ"})
+            continue
+        if not section(sid):
+            orphan.append({"k": k, "t": title or k, "why": "المادة مش موجودة"})
+            continue
+        try:
+            titles = file_titles(sid)
+        except Exception:  # noqa: BLE001
+            titles = []
+        if title not in titles:
+            orphan.append({"k": k, "t": title or k, "why": "الملف مش موجود في المادة"})
+            continue
+        if d < t:
+            overdue.append({"k": k, "t": title or k, "day": d.isoformat(),
+                            "late": (t - d).days,
+                            "n": str((section(sid) or {}).get("n") or sid)})
+        else:
+            ahead += 1
+    overdue.sort(key=lambda r: (-r["late"], r["k"]))
+    return {"total": len(assigned), "overdue": overdue, "done_left": done_left,
+            "orphan": orphan, "ahead": ahead}
+
+
+def plan_audit_text(st=None):
+    """تدقيق خطة الأسبوع: اللي فات، اللي خلص ولسه فيها، واللي مش موجود."""
+    st = load() if st is None else st
+    a = plan_audit(st)
+    lines = ["🔍 <b>تدقيق الخطة</b>", ""]
+    if not a["total"]:
+        lines.append("الخطة فاضية — مفيش حاجة تتدقق.")
+        lines.append("")
+        lines.append("حط ملف في الخطة: <code>/planmove fiqh::الوضوء 2027-01-05</code>")
+        return "\n".join(lines)
+    lines.append("في الخطة <b>%d</b> ملف: %d جاي، %d متأخر."
+                 % (a["total"], a["ahead"], len(a["overdue"])))
+    if a["done_left"]:
+        lines.append("خلصوا ولسه في الخطة: <b>%d</b>." % len(a["done_left"]))
+    if a["orphan"]:
+        lines.append("مشاكل: <b>%d</b>." % len(a["orphan"]))
+    lines.append("")
+    if a["overdue"]:
+        lines.append("متأخر:")
+        for r in a["overdue"][:5]:
+            lines.append("• <b>%s</b> (%s) — فات من %d يوم"
+                         % (_esc(r["t"]), _esc(r["n"]), int(r["late"])))
+        lines.append("رحّلهم: <code>/weekroll</code> أو غيّر اليوم بـ<code>/planmove</code>")
+    if a["done_left"]:
+        lines.append("")
+        lines.append("خلصوا ولسه في الخطة:")
+        for r in a["done_left"][:5]:
+            lines.append("• <b>%s</b> (%s)" % (_esc(r["t"]), _esc(r["n"])))
+        lines.append("شيلهم: <code>/planmove %s clear</code>" % a["done_left"][0]["k"])
+    if a["orphan"]:
+        lines.append("")
+        lines.append("مشاكل لازم تتشال:")
+        for r in a["orphan"][:5]:
+            lines.append("• <b>%s</b> — %s" % (_esc(r["t"]), _esc(r["why"])))
+        lines.append("امسحهم: <code>/planmove %s clear</code>" % a["orphan"][0]["k"])
+    if not a["overdue"] and not a["done_left"] and not a["orphan"]:
+        lines.append("الخطة نضيفة 👌 كله جاي في وقته.")
+        lines.append("خطة النهارده: <code>/todayplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نية الأسبوع مقابل الأرقام
+def intent_fit(st=None):
+    """هل اللي عملته الأسبوع ده على قد نيتك وهدفك؟"""
+    st = load() if st is None else st
+    intent = week_intent(st)
+    d = files_week(st)
+    week = week_key()
+    declared = str(st.get("week_intent_done") or "") == week
+    return {"intent": intent, "done": int(d["done"]), "goal": int(d["goal"]),
+            "left_days": int(d["left_days"]), "need": int(d["need"]),
+            "per_day": d["per_day"], "declared": declared, "week": week}
+
+
+def intent_fit_text(st=None):
+    """نية الأسبوع مقابل اللي خلصته فعلًا."""
+    st = load() if st is None else st
+    b = intent_fit(st)
+    lines = ["🧭 <b>نيتك مقابل الأرقام</b>", ""]
+    if not b["intent"] and not b["goal"]:
+        lines.append("لسه مفيش نية ولا هدف ملفات للأسبوع.")
+        lines.append("")
+        lines.append("اكتب نيتك: <code>/weekintent خلص ١٠ ملفات</code>")
+        lines.append("وحدد هدف: <code>/wfiles 7</code>")
+        return "\n".join(lines)
+    if b["intent"]:
+        lines.append("نيتك: <b>%s</b>" % _esc(b["intent"]))
+        if b["declared"]:
+            lines.append("علّمت إنها اتحققت ✅")
+    lines.append("")
+    if b["goal"]:
+        pct = int(round(100.0 * b["done"] / b["goal"])) if b["goal"] else 0
+        lines.append("هدف الملفات: <b>%d</b> من <b>%d</b> (%d%%)."
+                     % (b["done"], b["goal"], min(100, pct)))
+        lines.append("<code>%s</code>" % bar(pct))
+        if b["need"]:
+            lines.append("فاضل <b>%d</b> ملف في <b>%d</b> يوم — يعني حوالي <b>%.1f</b> في اليوم."
+                         % (b["need"], b["left_days"], b["per_day"]))
+        else:
+            lines.append("الهدف اتحقق الأسبوع ده 👌")
+    else:
+        lines.append("خلصت <b>%d</b> ملف الأسبوع ده." % b["done"])
+        lines.append("حدد هدف عشان تقيس عليه: <code>/wfiles 7</code>")
+    lines.append("")
+    if b["intent"] and not b["declared"]:
+        lines.append("لو النية اتحققت: <code>/intentdone</code>")
+    lines.append("أرقام الأسبوع: <code>/weekstats</code> · هدفك: <code>/wfiles</code>")
     return "\n".join(lines)
