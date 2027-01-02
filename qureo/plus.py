@@ -15021,6 +15021,8 @@ def command_handlers():
         CommandHandler("classgap", cmd_classgap),
         CommandHandler("lessonlate", cmd_lessonlate),
         CommandHandler("levelstuck", cmd_levelstuck),
+        CommandHandler("examfit", cmd_examfit),
+        CommandHandler("timeplan", cmd_timeplan),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23726,6 +23728,8 @@ def help_lines() -> str:
         "/classgap فارقك عن متوسط الفصل\n"
         "/lessonlate دروس قديمة لسه ما راجعتهاش\n"
         "/levelstuck مستوياتك الناقصة\n"
+        "/examfit يكفي قبل الامتحان؟\n"
+        "/timeplan توزيع وقت النهارده\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -38089,4 +38093,139 @@ async def cmd_levelstuck(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(level_stuck_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ يكفي قبل الامتحان؟
+def exam_fit(uid):
+    """اللي فاضل عليك ÷ الأيام الباقية — يكفي في وقتك اليومي ولا لأ."""
+    uid = int(uid)
+    left = next_exam_days(uid)
+    try:
+        due_lessons = len(lesson_review_due(uid, limit=60))
+    except Exception:  # noqa: BLE001
+        due_lessons = 0
+    try:
+        open_mistakes = mistakes_count(uid)
+    except Exception:  # noqa: BLE001
+        open_mistakes = 0
+    try:
+        cards = srs_count(uid)
+    except Exception:  # noqa: BLE001
+        cards = 0
+    units = int(due_lessons + open_mistakes + cards)
+    daily_goal = timer_goal(uid) or 60
+    days = max(1, int(left)) if left is not None else None
+    per_day = int(-(-units // days)) if days and units else 0
+    need_min = int(per_day * 4)
+    return {"days": left, "due_lessons": due_lessons, "mistakes": open_mistakes,
+            "cards": cards, "units": units, "per_day": per_day, "need_min": need_min,
+            "daily_goal": daily_goal,
+            "fits": (need_min <= daily_goal) if units else True}
+
+
+def exam_fit_text(uid):
+    """هل اللي فاضل بيدخل في الأيام اللي قبل الامتحان؟"""
+    uid = int(uid)
+    f = exam_fit(uid)
+    lines = ["⏳ <b>يكفي قبل الامتحان؟</b>", ""]
+    if not f["units"]:
+        lines.append("مفيش حاجة مستحقة عليك — تمام ✅")
+        lines.append("")
+        lines.append("شوف تدريب خفيف: <code>/examdrill</code>")
+        return "\n".join(lines)
+    lines.append("فاضل عليك <b>%d</b> حاجة:" % f["units"])
+    lines.append("• دروس مستحقة مراجعة: <b>%d</b>" % f["due_lessons"])
+    lines.append("• أخطاء مفتوحة: <b>%d</b>" % f["mistakes"])
+    lines.append("• بطاقات مستحقة: <b>%d</b>" % f["cards"])
+    lines.append("")
+    if f["days"] is None:
+        lines.append("مفيش امتحان متسجل، فمفيش موعد تحسب عليه.")
+        lines.append("سجّل موعدك: <code>/examdate 2 2027-01-10</code>")
+    elif f["days"] <= 0:
+        lines.append("امتحانك النهارده — اشتغل على الأخطاء بس.")
+    else:
+        lines.append("فاضل <b>%d</b> يوم → <b>%d</b> حاجة في اليوم." % (f["days"], f["per_day"]))
+        lines.append("يعني حوالي <b>%d دقيقة</b> في اليوم (٤ دقايق للحاجة)." % f["need_min"])
+        lines.append("هدف مذاكرتك اليومي: <b>%d دقيقة</b>." % f["daily_goal"])
+        lines.append("")
+        if f["fits"]:
+            lines.append("✅ الحساب بيدخل في وقتك — امشي على الخطة وخلاص.")
+        else:
+            short = f["need_min"] - f["daily_goal"]
+            lines.append("⚠️ محتاج <b>%d دقيقة</b> زيادة في اليوم، أو تبدأ بالأهم بس." % short)
+            lines.append("ابدأ بالأخطاء: <code>/drill</code> · وزّع وقتك: <code>/timeplan</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examfit(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_fit_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ توزيع وقت النهارده
+def time_plan_blocks(uid):
+    """يقسّم دقايق النهارده الفاضلة على أهم ٣ حاجات."""
+    uid = int(uid)
+    goal = timer_goal(uid) or 60
+    try:
+        done = int(study_warn(uid).get("today") or 0)
+    except Exception:  # noqa: BLE001
+        done = 0
+    left = max(0, int(goal) - done)
+    steps = plan_now_steps(uid)
+    steps = steps[:3] if steps else []
+    if not left or not steps:
+        return {"goal": goal, "done": done, "left": left, "blocks": []}
+    # مفيش بلوك أقل من ١٠ دقايق، ولا أكتر من الوقت الفاضل
+    n = max(1, min(len(steps), int(left) // 10, 3))
+    steps = steps[:n]
+    weights = [3, 2, 1][:n]
+    tot_w = sum(weights)
+    raw = [int(left * w / float(tot_w) / 5.0) * 5 for w in weights]
+    blocks = []
+    for step, mins in zip(steps, raw):
+        mins = max(10, int(mins))
+        blocks.append({"text": step["text"], "cmd": step["cmd"], "m": mins})
+    total = sum(b["m"] for b in blocks)
+    if total > left:
+        over = total - left
+        for b in reversed(blocks):
+            cut = min(over, max(0, b["m"] - 10))
+            b["m"] -= cut
+            over -= cut
+            if not over:
+                break
+    return {"goal": goal, "done": done, "left": left, "blocks": blocks}
+
+
+def time_plan_text(uid):
+    """توزيع دقايق النهارده على أهم الحاجات — بلوكات جاهزة."""
+    uid = int(uid)
+    p = time_plan_blocks(uid)
+    lines = ["🗓 <b>توزيع وقت النهارده</b>", ""]
+    lines.append("هدفك: <b>%d دقيقة</b> · سجلت: <b>%d</b> · فاضل: <b>%d</b>"
+                 % (int(p["goal"]), int(p["done"]), int(p["left"])))
+    lines.append("")
+    if not p["left"]:
+        lines.append("هدف النهارده اكتمل ✅ — بريك أو مراجعة خفيفة: <code>/cards</code>")
+        return "\n".join(lines)
+    if not p["blocks"]:
+        lines.append("مفيش حاجة مستحقة — افتح درس جديد: <code>/levels</code>")
+        return "\n".join(lines)
+    for i, b in enumerate(p["blocks"], 1):
+        lines.append("%d) <b>%d دقيقة</b> — %s" % (i, int(b["m"]), b["text"]))
+        lines.append("   <code>%s</code>" % b["cmd"])
+    lines.append("")
+    lines.append("إجمالي البلوكات: <b>%d دقيقة</b>." % sum(int(b["m"]) for b in p["blocks"]))
+    lines.append("ابدأ التايمر: <code>/timer start</code>")
+    return "\n".join(lines)
+
+
+async def cmd_timeplan(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(time_plan_text(update.effective_user.id),
                                     reply_markup=_home_kb())

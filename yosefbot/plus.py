@@ -6442,6 +6442,8 @@ HELP_GROUPS = [
         ("/subjectquiet", "مواد ساكتة من فترة"),
         ("/sessionstreak", "سلسلة جلسات التركيز"),
         ("/subjectnext", "خطوة كل مادة"),
+        ("/examfit", "يكفي قبل كل امتحان؟"),
+        ("/distractionfix", "خطة من مشتتاتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21062,6 +21064,12 @@ def handle_command(text, sections=None):
     if cmd in ("/subjectnext", "/خطوة_كل_مادة"):
         return (subject_next_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examfit", "/يكفي_قبل_الامتحان"):
+        return (exam_fit_text(30, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/distractionfix", "/خطة_المشتتات"):
+        return (distraction_fix_text(14, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -32362,4 +32370,142 @@ def subject_next_text(st=None):
         lines.append("")
         lines.append("حطّه في الخطة: <code>/planmove %s::%s %s</code>"
                      % (first["sid"], first["step"].split("«")[-1].split("»")[0], today()))
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ يكفي قبل كل امتحان؟
+WEEKDAYS_AR = ["الاثنين", "الثلاثاء", "الأربعاء", "الخميس", "الجمعة", "السبت", "الأحد"]
+
+
+def exam_fit_rows(days=30, st=None):
+    """لكل امتحان جاي: فاضل كام ملف، وكام ملف في اليوم عشان تخلص."""
+    st = load() if st is None else st
+    left = {r["k"]: r for r in items_left_rows(st)}
+    out = []
+    for e in exam_rows(st):
+        d = int(e["days"])
+        if d < 0 or d > int(days):
+            continue
+        info = left.get(e["k"]) or {}
+        files = int(info.get("left") or 0)
+        span = max(1, d)
+        out.append({"k": e["k"], "n": e["n"], "date": e["date"], "days": d,
+                    "files": files, "pct": int(info.get("pct") or 0),
+                    "per_day": int(-(-files // span)) if files else 0})
+    out.sort(key=lambda r: (-r["per_day"], r["days"], r["k"]))
+    return out
+
+
+def exam_fit_text(days=30, st=None):
+    """هل الملفات الفاضلة بيدخل عددها في الأيام اللي قبل كل امتحان؟"""
+    st = load() if st is None else st
+    rows = exam_fit_rows(days, st)
+    lines = ["⏳ <b>يكفي قبل الامتحان؟</b>", ""]
+    if not rows:
+        lines.append("مفيش امتحانات مسجلة في الـ%d يوم الجايين." % int(days))
+        lines.append("")
+        lines.append("سجّل امتحان: <code>/exam fiqh 2027-01-10</code>")
+        return "\n".join(lines)
+    for r in rows:
+        if not r["files"]:
+            lines.append("• <b>%s</b> بعد %d يوم — كل الملفات خلصت ✅" % (_esc(r["n"]), r["days"]))
+            continue
+        lines.append("• <b>%s</b> بعد %d يوم — فاضل %d ملف → <b>%d</b> في اليوم"
+                     % (_esc(r["n"]), r["days"], r["files"], r["per_day"]))
+    lines.append("")
+    heavy = [r for r in rows if r["per_day"] > 0]
+    if not heavy:
+        lines.append("مفيش حمل ملفات قبل الامتحانات دي 👌")
+    else:
+        top = heavy[0]
+        lines.append("أتقل مادة: <b>%s</b> — %d ملف في اليوم."
+                     % (_esc(top["n"]), top["per_day"]))
+        if top["per_day"] > 2:
+            lines.append("الرقم عالي — شيل ملفات من الخطة أو ابدأ بيها بدري: <code>/planbulk</code>")
+        lines.append("خطة النهارده: <code>/todayplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خطة من مشتتاتك
+def distraction_fix(days=14, st=None):
+    """أكتر حاجة بتشتتك، وأكتر يوم وساعة — عشان تقفلها."""
+    st = load() if st is None else st
+    t = now_local().date()
+    total = 0
+    count = 0
+    by_reason = {}
+    by_day = {}
+    by_hour = {}
+    for r in (st.get("distractions") or []):
+        if not isinstance(r, dict):
+            continue
+        try:
+            d = dt.date.fromisoformat(str(r.get("d") or "")[:10])
+        except ValueError:
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        m = int(r.get("m") or 0)
+        total += m
+        count += 1
+        w = str(r.get("w") or "غير محدد").strip() or "غير محدد"
+        by_reason[w] = by_reason.get(w, 0) + m
+        by_day[d] = by_day.get(d, 0) + m
+        hour = str(r.get("t") or "")[11:13]
+        if hour.isdigit():
+            by_hour[int(hour)] = by_hour.get(int(hour), 0) + m
+    top_reason = ""
+    top_min = 0
+    if by_reason:
+        top_reason, top_min = sorted(by_reason.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    worst_day = None
+    if by_day:
+        day, mins = sorted(by_day.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        worst_day = {"date": day.isoformat(), "name": WEEKDAYS_AR[day.weekday()], "m": mins}
+    worst_hour = None
+    if by_hour:
+        hour, mins = sorted(by_hour.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+        worst_hour = {"h": hour, "m": mins}
+    return {"days": int(days), "count": count, "total": total,
+            "reason": top_reason, "reason_min": top_min,
+            "day": worst_day, "hour": worst_hour, "reasons": by_reason}
+
+
+def distraction_fix_text(days=14, st=None):
+    """خطة عملية ضد المشتت اللي بياكل وقتك."""
+    st = load() if st is None else st
+    b = distraction_fix(days, st)
+    lines = ["📵 <b>خطة المشتتات</b>", ""]
+    if not b["count"]:
+        lines.append("مفيش مشتتات مسجلة في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("سجّل واحد لما يحصل: <code>/distract تيك توك 15</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم: <b>%d</b> مرة مشتت · <b>%d دقيقة</b> ضايعة."
+                 % (int(days), b["count"], b["total"]))
+    if b["reason"]:
+        share = int(round(100.0 * b["reason_min"] / b["total"])) if b["total"] else 0
+        lines.append("أكتر حاجة: <b>%s</b> — %d دقيقة (%d%%)."
+                     % (_esc(b["reason"]), b["reason_min"], share))
+    if b["day"]:
+        lines.append("أكتر يوم: <b>%s</b> (%s) — %d دقيقة."
+                     % (b["day"]["name"], b["day"]["date"][5:], b["day"]["m"]))
+    if b["hour"] is not None:
+        lines.append("أكتر ساعة: من <b>%d:00</b> لـ <b>%d:00</b> — %d دقيقة."
+                     % (b["hour"]["h"], (b["hour"]["h"] + 1) % 24, b["hour"]["m"]))
+    lines.append("")
+    lines.append("خطتك:")
+    if b["hour"] is not None:
+        lines.append("1) من %d:00 لـ %d:00 الموبايل في أوضة تانية."
+                     % (b["hour"]["h"], (b["hour"]["h"] + 1) % 24))
+    else:
+        lines.append("1) حدد ساعة واحدة النهارده الموبايل فيها بعيد عنك.")
+    if b["reason"]:
+        lines.append("2) اقفل إشعارات <b>%s</b> قبل ما تبدأ جلسة تركيز." % _esc(b["reason"]))
+    else:
+        lines.append("2) اقفل إشعارات أقسى تطبيق عندك قبل جلسة التركيز.")
+    lines.append("3) جلسة واحدة كاملة: <code>/focus</code>")
+    lines.append("")
+    lines.append("كل المشتتات: <code>/distractstats</code>")
     return "\n".join(lines)
