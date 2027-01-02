@@ -6472,6 +6472,8 @@ HELP_GROUPS = [
         ("/examvariance", "تقلب نتايجك"),
         ("/subjectheat", "خريطة موادك"),
         ("/noteheat", "خريطة مراجعات ملاحظاتك"),
+        ("/sleepfit", "نومك مقابل هدفك"),
+        ("/focusfit", "تركيزك مقابل هدفك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21182,6 +21184,12 @@ def handle_command(text, sections=None):
     if cmd in ("/noteheat", "/خريطة_ملاحظاتي"):
         return (note_heat_text(4, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/sleepfit", "/نومي_مقابل_هدفي"):
+        return (sleep_fit_text(7, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/focusfit", "/تركيزي_مقابل_هدفي"):
+        return (focus_fit_text(7, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34233,4 +34241,120 @@ def note_heat_text(weeks=4, st=None):
                 lines.append("⚠️ عدّى أسبوع — ابدأ بمراجعة قصيرة: <code>/reviewall</code>")
     lines.append("")
     lines.append("عمر ملاحظاتك: <code>/notesage</code> · سلسلتك: <code>/reviewstreak</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نومك مقابل هدفك
+def sleep_fit(days=7, st=None):
+    """ساعات نومك مقابل هدفك في آخر N يوم."""
+    st = load() if st is None else st
+    t = now_local().date()
+    try:
+        goal = float(st.get("sleep_goal") or 0) or 7.5
+    except (TypeError, ValueError):
+        goal = 7.5
+    vals = []
+    for d_s, v in (st.get("sleep") or {}).items():
+        try:
+            d = dt.date.fromisoformat(str(d_s or "")[:10])
+            hours = float(v)
+        except (TypeError, ValueError):
+            continue
+        age = (t - d).days
+        if age < 0 or age >= int(days):
+            continue
+        vals.append((d, hours))
+    vals.sort()
+    total = sum(h for _d, h in vals)
+    hit = sum(1 for _d, h in vals if h >= goal)
+    return {"goal": goal, "n": len(vals), "days": int(days),
+            "avg": (total / float(len(vals))) if vals else None,
+            "hit": hit, "short": (len(vals) - hit),
+            "last": (vals[-1][1] if vals else None)}
+
+
+def sleep_fit_text(days=7, st=None):
+    """نومك مقابل هدفك — كام ليلة نمت كفاية."""
+    st = load() if st is None else st
+    b = sleep_fit(days, st)
+    lines = ["😴 <b>نومك مقابل هدفك</b>", ""]
+    if not b["n"]:
+        lines.append("مفيش نوم مسجل في آخر %d يوم." % b["days"])
+        lines.append("")
+        lines.append("سجّل: <code>/sleep 7</code>")
+        return "\n".join(lines)
+    lines.append("هدفك: <b>%.1f</b> ساعة في الليلة." % b["goal"])
+    lines.append("متوسط نومك: <b>%.1f</b> ساعة في %d ليلة." % (b["avg"], b["n"]))
+    lines.append("")
+    lines.append("• ليالي كفاية: <b>%d</b>" % int(b["hit"]))
+    lines.append("• ليالي ناقصة: <b>%d</b>" % int(b["short"]))
+    if b["last"] is not None:
+        lines.append("• آخر ليلة: <b>%.1f</b> ساعة" % b["last"])
+    lines.append("")
+    if b["short"] and b["short"] * 2 >= b["n"]:
+        lines.append("معظم لياليك أقل من هدفك — نام بدري نص ساعة وجرب تاني.")
+    elif b["hit"] == b["n"]:
+        lines.append("كل لياليك على الهدف أو فوقه 👌")
+    else:
+        lines.append("أغلب لياليك كويسة — كمّل.")
+    lines.append("")
+    lines.append("نومك أسبوع بأسبوع: <code>/sleeptrend</code> · هدفك: <code>/sleepgoal</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ تركيزك مقابل هدفك
+def focus_fit(days=7, st=None):
+    """دقايق تركيزك مقابل هدفك اليومي والأسبوعي."""
+    st = load() if st is None else st
+    t = now_local().date()
+    by_day = st.get("minutes_by_day") or {}
+    vals = []
+    for i in range(int(days) - 1, -1, -1):
+        d = (t - dt.timedelta(days=i)).isoformat()
+        try:
+            vals.append(int(by_day.get(d) or 0))
+        except (TypeError, ValueError):
+            vals.append(0)
+    goal_day = int(st.get("focus_goal") or 0)
+    goal_week = int(st.get("focus_goal_week") or 0)
+    total = sum(vals)
+    hit = sum(1 for v in vals if goal_day and v >= goal_day)
+    return {"days": int(days), "total": total, "goal_day": goal_day,
+            "goal_week": goal_week, "hit": hit, "vals": vals,
+            "avg": int(round(total / float(len(vals)))) if vals else 0}
+
+
+def focus_fit_text(days=7, st=None):
+    """انت ماشي على هدف التركيز ولا لأ."""
+    st = load() if st is None else st
+    b = focus_fit(days, st)
+    lines = ["🎯 <b>تركيزك مقابل هدفك</b>", ""]
+    if not b["goal_day"] and not b["goal_week"]:
+        lines.append("لسه محددتش هدف تركيز.")
+        lines.append("")
+        lines.append("حدده: <code>/fgoal 60</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d يوم: <b>%d</b> دقيقة تركيز (متوسط %d في اليوم)."
+                 % (b["days"], b["total"], b["avg"]))
+    lines.append("")
+    if b["goal_day"]:
+        target = b["goal_day"] * b["days"]
+        pct = int(round(100.0 * b["total"] / target)) if target else 0
+        lines.append("هدفك اليومي: <b>%d دقيقة</b> · المستهدف: <b>%d</b>."
+                     % (b["goal_day"], target))
+        lines.append("<code>%s</code> %d%% · أيام وصلت الهدف: <b>%d</b> من %d"
+                     % (bar(min(100, pct)), pct, int(b["hit"]), b["days"]))
+    if b["goal_week"]:
+        pct = int(round(100.0 * b["total"] / b["goal_week"])) if b["goal_week"] else 0
+        lines.append("هدفك الأسبوعي: <b>%d دقيقة</b> — انت على <b>%d%%</b>."
+                     % (b["goal_week"], min(100, pct)))
+    lines.append("")
+    if b["goal_day"] and b["hit"] == b["days"]:
+        lines.append("وصلت هدفك كل يوم 👏")
+    elif b["goal_day"] and b["hit"] == 0:
+        lines.append("مفيش يوم وصلت فيه الهدف — ابدأ بجلسة ٢٥ دقيقة: <code>/focus</code>")
+    else:
+        lines.append("كمّل — جلسة واحدة النهارده تكفي: <code>/focus</code>")
+    lines.append("")
+    lines.append("جلساتك: <code>/focusmix</code> · هدفك: <code>/fgoal</code>")
     return "\n".join(lines)

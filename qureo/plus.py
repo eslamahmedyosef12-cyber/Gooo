@@ -15051,6 +15051,8 @@ def command_handlers():
         CommandHandler("studystreak", cmd_studystreak),
         CommandHandler("mybackup", cmd_mybackup),
         CommandHandler("quizheat", cmd_quizheat),
+        CommandHandler("classpace", cmd_classpace),
+        CommandHandler("studygoal", cmd_studygoal),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23786,6 +23788,8 @@ def help_lines() -> str:
         "/studystreak سلسلة المذاكرة بالمؤقت\n"
         "/mybackup ملف بكل بياناتك\n"
         "/quizheat خريطة تمارينك يوم بيوم\n"
+        "/classpace إيقاع نقاط الفصل أسبوع بأسبوع\n"
+        "/studygoal دقايقك مقابل هدفك\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39939,4 +39943,124 @@ async def cmd_quizheat(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(quiz_heat_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ إيقاع الفصل
+def class_pace_weeks(weeks=4):
+    """نقاط الفصل أسبوع بأسبوع: الإجمالي وعدد المشاركين."""
+    per = {}
+    for r in _all("SELECT user_id, data, ts FROM px_events WHERE kind='xp'"):
+        s = str(r.get("ts") or "")[:10]
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            continue
+        try:
+            v = int(str(r.get("data") or "").rsplit(":", 1)[-1])
+        except ValueError:
+            continue
+        if v <= 0:
+            continue
+        iso = d.isocalendar()
+        wk = "%04d-W%02d" % (iso[0], iso[1])
+        b = per.setdefault(wk, {"total": 0, "users": set()})
+        b["total"] += v
+        b["users"].add(int(r.get("user_id") or 0))
+    keys = sorted(per.keys(), reverse=True)[:int(weeks)]
+    out = []
+    for k in reversed(keys):
+        b = per[k]
+        out.append({"w": k, "total": int(b["total"]), "players": len(b["users"])})
+    return out
+
+
+def class_pace_text(weeks=4):
+    """الفصل بيتحرك أسبوع بأسبوع ولا بيهدى؟"""
+    rows = class_pace_weeks(weeks)
+    lines = ["📈 <b>إيقاع الفصل</b>", ""]
+    if not rows:
+        lines.append("مفيش نقاط مسجلة للفصل لسه.")
+        lines.append("")
+        lines.append("اجمع نقاط: <code>/drill</code>")
+        return "\n".join(lines)
+    for r in rows:
+        lines.append("• <b>%s</b> — %d XP · %d طالب" % (r["w"], int(r["total"]), int(r["players"])))
+    lines.append("")
+    if len(rows) >= 2:
+        last, prev = rows[-1]["total"], rows[-2]["total"]
+        if prev:
+            diff = int(round(100.0 * (last - prev) / prev))
+            if diff > 0:
+                lines.append("الأسبوع ده أحسن من اللي قبله بـ<b>%d%%</b> 🔼" % diff)
+            elif diff < 0:
+                lines.append("الأسبوع ده أقل من اللي قبله بـ<b>%d%%</b> 🔽" % (-diff))
+            else:
+                lines.append("نفس إيقاع الأسبوع اللي قبله.")
+        else:
+            lines.append("الأسبوع اللي فات مفيهوش نقاط للمقارنة.")
+    best = max(rows, key=lambda r: r["total"])
+    lines.append("أقوى أسبوع: <b>%s</b> بـ<b>%d XP</b>." % (best["w"], int(best["total"])))
+    lines.append("")
+    lines.append("توزيع النقاط: <code>/classmix</code> · سلم الفصل: <code>/classquiz</code>")
+    return "\n".join(lines)
+
+
+async def cmd_classpace(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(class_pace_text(4),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ هدف دقايقك
+def study_goal_fit(uid):
+    """هدفك اليومي في المذاكرة × أيام الأسبوع اللي عدت، مقابل اللي سجلته."""
+    uid = int(uid)
+    goal = timer_goal(uid) or 60
+    try:
+        b = timer_week_board(uid, 7)
+    except Exception:  # noqa: BLE001
+        b = {"total": 0, "avg": 0, "best": None}
+    days_gone = (today() - week_start()).days + 1
+    days_gone = max(1, min(7, days_gone))
+    target = int(goal) * days_gone
+    pct = int(round(100.0 * int(b["total"]) / target)) if target else 0
+    return {"goal": int(goal), "total": int(b["total"]), "target": target,
+            "pct": pct, "days_gone": days_gone, "avg": int(b["avg"] or 0),
+            "best": b.get("best")}
+
+
+def study_goal_text(uid):
+    """انت ماشي على هدف دقايقك ولا متأخر؟"""
+    uid = int(uid)
+    b = study_goal_fit(uid)
+    lines = ["🎯 <b>هدف دقايقك</b>", ""]
+    lines.append("هدفك اليومي: <b>%d دقيقة</b>." % b["goal"])
+    lines.append("من أول الأسبوع (%d يوم): المفروض <b>%d دقيقة</b>."
+                 % (b["days_gone"], b["target"]))
+    lines.append("سجلت: <b>%d دقيقة</b>." % b["total"])
+    lines.append("<code>%s</code> %d%%" % (bar(min(100, b["pct"])), b["pct"]))
+    lines.append("")
+    if b["pct"] >= 100:
+        lines.append("انت فوق الهدف 👏 — كمّل بنفس الوتيرة.")
+    elif b["pct"] >= 70:
+        lines.append("قريب من الهدف — فاضل <b>%d دقيقة</b>." % (b["target"] - b["total"]))
+    else:
+        left = b["target"] - b["total"]
+        per_day = int(-(-left // max(1, 7 - b["days_gone"] + 1)))
+        lines.append("متأخر <b>%d دقيقة</b> — يعني <b>%d دقيقة</b> في اليوم عشان تلحق."
+                     % (left, per_day))
+    if b["best"] and b["best"].get("min"):
+        lines.append("أحسن يوم: <b>%s</b> بـ<b>%d</b> دقيقة."
+                     % (b["best"]["date"][5:], int(b["best"]["min"])))
+    lines.append("")
+    lines.append("دقايقك بالأيام: <code>/timerweek</code> · عدّل الهدف: <code>/timerday 60</code>")
+    return "\n".join(lines)
+
+
+async def cmd_studygoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(study_goal_text(update.effective_user.id),
                                     reply_markup=_home_kb())
