@@ -15053,6 +15053,8 @@ def command_handlers():
         CommandHandler("quizheat", cmd_quizheat),
         CommandHandler("classpace", cmd_classpace),
         CommandHandler("studygoal", cmd_studygoal),
+        CommandHandler("examready", cmd_examready),
+        CommandHandler("parentreport", cmd_parentreport),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23790,6 +23792,8 @@ def help_lines() -> str:
         "/quizheat خريطة تمارينك يوم بيوم\n"
         "/classpace إيقاع نقاط الفصل أسبوع بأسبوع\n"
         "/studygoal دقايقك مقابل هدفك\n"
+        "/examready انت جاهز للامتحان؟\n"
+        "/parentreport تقرير الأسبوع للأهل\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -40063,4 +40067,206 @@ async def cmd_studygoal(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(study_goal_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ جاهز للامتحان؟
+def exam_ready(uid):
+    """درجة جهوزيتك للامتحان من بياناتك: المستحق مراجعة، الغلطات، ودقة تمارينك."""
+    uid = int(uid)
+    t = today()
+    try:
+        due = int(_scalar("SELECT COUNT(*) FROM px_srs WHERE user_id=? AND reps>0 AND due<=?",
+                          (uid, t.isoformat())) or 0)
+    except Exception:  # noqa: BLE001
+        due = 0
+    try:
+        weak = int(_scalar("SELECT COUNT(*) FROM mistakes WHERE user_id=? "
+                           "AND COALESCE(mastered,0)=0", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        weak = 0
+    cut = (t - dt.timedelta(days=14)).isoformat()
+    acc = None
+    answers = 0
+    try:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(correct),0) c FROM quiz_answers "
+                   "WHERE user_id=? AND answered_at>=?", (uid, cut))
+        answers = int(row["n"] or 0) if row else 0
+        if answers:
+            acc = 100.0 * int(row["c"] or 0) / answers
+    except Exception:  # noqa: BLE001
+        acc = None
+    exams = 0
+    exam_pct = None
+    try:
+        row = _one("SELECT COUNT(*) n, COALESCE(SUM(score),0) s, COALESCE(SUM(total),0) tt "
+                   "FROM px_realexam WHERE user_id=?", (uid,))
+        exams = int(row["n"] or 0) if row else 0
+        tt = float(row["tt"] or 0) if row else 0
+        if exams and tt:
+            exam_pct = 100.0 * float(row["s"] or 0) / tt
+    except Exception:  # noqa: BLE001
+        exam_pct = None
+    base = acc if acc is not None else 50.0
+    debt = min(100.0, due * 4.0 + weak * 2.0)
+    score = int(round(0.6 * base + 0.4 * (100.0 - debt)))
+    if score >= 80:
+        verdict = "جاهز"
+    elif score >= 60:
+        verdict = "قريب"
+    else:
+        verdict = "مش جاهز"
+    return {"score": score, "verdict": verdict, "due": due, "weak": weak,
+            "acc": acc, "answers": answers, "exams": exams, "exam_pct": exam_pct}
+
+
+def exam_ready_text(uid):
+    """انت جاهز ولا محتاج لفة كمان قبل الامتحان؟"""
+    uid = int(uid)
+    b = exam_ready(uid)
+    lines = ["🎯 <b>جاهز للامتحان؟</b>", ""]
+    lines.append("<code>%s</code> <b>%d%%</b> — <b>%s</b>"
+                 % (bar(min(100, b["score"])), b["score"], b["verdict"]))
+    lines.append("")
+    if b["due"]:
+        lines.append("• مستحق مراجعة دلوقتي: <b>%d</b> سؤال" % b["due"])
+    else:
+        lines.append("• مفيش حاجة مستحقة مراجعة ✅")
+    if b["weak"]:
+        lines.append("• غلطات لسه مش متقنة: <b>%d</b>" % b["weak"])
+    else:
+        lines.append("• مفيش غلطات مفتوحة ✅")
+    if b["acc"] is not None:
+        lines.append("• دقة تمارينك (١٤ يوم): <b>%d%%</b> من %d سؤال"
+                     % (int(round(b["acc"])), b["answers"]))
+    else:
+        lines.append("• لسه مفيش تمارين مسجلة في آخر ١٤ يوم")
+    if b["exams"] and b["exam_pct"] is not None:
+        lines.append("• متوسط امتحاناتك الحقيقية: <b>%d%%</b>"
+                     % int(round(b["exam_pct"])))
+    lines.append("")
+    if b["due"] or b["weak"]:
+        lines.append("ابدأ بالمستحق: <code>/srsdue</code> · نظّف غلطاتك: <code>/mistakes</code>")
+    elif b["verdict"] == "جاهز":
+        lines.append("مفيش ديون مراجعة — امتحن نفسك: <code>/realexam</code>")
+    else:
+        lines.append("اعمل جلسة تمارين ترفع الدقة: <code>/drill</code>")
+    return "\n".join(lines)
+
+
+async def cmd_examready(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(exam_ready_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ تقرير للأهل
+def parent_week_report(uid):
+    """أرقام الأسبوع اللي تقدر تبعتها لأهلك: دقايق، دروس، نقاط، امتحانات."""
+    uid = int(uid)
+    w0 = week_start()
+    try:
+        d0 = day_bounds(w0)[0]
+        d1 = day_bounds()[1]
+    except Exception:  # noqa: BLE001
+        d0 = w0.isoformat() + " 00:00:00"
+        d1 = today().isoformat() + " 23:59:59"
+    def _sum(kind):
+        try:
+            return int(_scalar("SELECT COALESCE(SUM(CAST(data AS INTEGER)),0) FROM px_events "
+                               "WHERE user_id=? AND kind=? AND ts>=? AND ts<?",
+                               (uid, kind, d0, d1)) or 0)
+        except Exception:  # noqa: BLE001
+            return 0
+    minutes = _sum("study_minutes")
+    xp = 0
+    try:
+        for r in _all("SELECT data FROM px_events WHERE user_id=? AND kind='xp' AND ts>=? AND ts<?",
+                      (uid, d0, d1)):
+            try:
+                xp += int(str(r.get("data") or "").rsplit(":", 1)[-1])
+            except ValueError:
+                continue
+    except Exception:  # noqa: BLE001
+        xp = 0
+    lessons = 0
+    try:
+        lessons = int(_scalar("SELECT COUNT(*) FROM lesson_progress WHERE user_id=?", (uid,)) or 0)
+    except Exception:  # noqa: BLE001
+        lessons = 0
+    exams = []
+    try:
+        exams = _all("SELECT level, score, total FROM px_realexam WHERE user_id=? AND ts>=? AND ts<?",
+                     (uid, d0, d1))
+    except Exception:  # noqa: BLE001
+        exams = []
+    active = 0
+    try:
+        active = int(_scalar("SELECT COUNT(DISTINCT substr(ts,1,10)) FROM px_events "
+                             "WHERE user_id=? AND kind='study_minutes' AND ts>=? AND ts<?",
+                             (uid, d0, d1)) or 0)
+    except Exception:  # noqa: BLE001
+        active = 0
+    name = ""
+    try:
+        reg = db.get_registration(uid)
+        if reg:
+            name = str(dict(reg).get("name") or "")
+    except Exception:  # noqa: BLE001
+        name = ""
+    return {"name": name, "from": w0.isoformat(), "to": today().isoformat(),
+            "minutes": minutes, "xp": xp, "lessons": lessons,
+            "exams": [dict(e) for e in exams], "active": active}
+
+
+def parent_week_text(uid):
+    """تقرير أسبوعي بسيط تقدر تبعته لأهلك زي ما هو."""
+    uid = int(uid)
+    b = parent_week_report(uid)
+    who = b["name"] or "الطالب"
+    lines = ["📋 <b>تقرير الأسبوع — %s</b>" % who, ""]
+    lines.append("من %s لـ %s" % (b["from"], b["to"]))
+    lines.append("")
+    if not (b["minutes"] or b["xp"] or b["exams"] or b["active"]):
+        lines.append("مفيش نشاط مسجل الأسبوع ده.")
+        lines.append("")
+        lines.append("ابدأ بمؤقت المذاكرة: <code>/timer start</code>")
+        return "\n".join(lines)
+    h, m = divmod(int(b["minutes"]), 60)
+    if h:
+        lines.append("• وقت المذاكرة: <b>%d ساعة و%d دقيقة</b>" % (h, m))
+    else:
+        lines.append("• وقت المذاكرة: <b>%d دقيقة</b>" % m)
+    lines.append("• أيام نشاط: <b>%d</b> من 7" % int(b["active"]))
+    lines.append("• نقاط جمعها: <b>%d XP</b>" % int(b["xp"]))
+    lines.append("• دروس خلصها من الأول: <b>%d</b>" % int(b["lessons"]))
+    if b["exams"]:
+        lines.append("")
+        lines.append("<b>امتحانات الأسبوع:</b>")
+        for e in b["exams"][:5]:
+            try:
+                tot = float(e.get("total") or 0)
+                sc = float(e.get("score") or 0)
+                pct = int(round(100.0 * sc / tot)) if tot else 0
+                lines.append("• مستوى %s: %d من %d (%d%%)"
+                             % (e.get("level"), int(sc), int(tot), pct))
+            except (TypeError, ValueError):
+                continue
+    lines.append("")
+    if b["active"] >= 5:
+        lines.append("أسبوع منتظم 👌")
+    elif b["active"] >= 3:
+        lines.append("أسبوع متوسط — ينفع أحسن.")
+    else:
+        lines.append("نشاطه قليل الأسبوع ده — محتاج متابعة.")
+    lines.append("")
+    lines.append("التفاصيل: <code>/weekly</code> · دقايقه: <code>/timerweek</code>")
+    return "\n".join(lines)
+
+
+async def cmd_parentreport(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(parent_week_text(update.effective_user.id),
                                     reply_markup=_home_kb())

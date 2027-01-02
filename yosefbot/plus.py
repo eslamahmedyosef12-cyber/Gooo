@@ -6474,6 +6474,8 @@ HELP_GROUPS = [
         ("/noteheat", "خريطة مراجعات ملاحظاتك"),
         ("/sleepfit", "نومك مقابل هدفك"),
         ("/focusfit", "تركيزك مقابل هدفك"),
+        ("/gradefit", "درجاتك مقابل هدفك"),
+        ("/examgoal", "نتايج امتحاناتك مقابل هدفك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21190,6 +21192,12 @@ def handle_command(text, sections=None):
     if cmd in ("/focusfit", "/تركيزي_مقابل_هدفي"):
         return (focus_fit_text(7, st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/gradefit", "/درجاتي_مقابل_هدفي"):
+        return (grade_fit_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/examgoal", "/نتايجي_مقابل_هدفي"):
+        return (exam_goal_text(st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34357,4 +34365,135 @@ def focus_fit_text(days=7, st=None):
         lines.append("كمّل — جلسة واحدة النهارده تكفي: <code>/focus</code>")
     lines.append("")
     lines.append("جلساتك: <code>/focusmix</code> · هدفك: <code>/fgoal</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ درجاتك مقابل هدفك
+def grade_fit_rows(st=None):
+    """كل مادة: نسبتك الحالية مقابل الهدف اللي حاططه."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        g = grade_stats(sid, st)
+        try:
+            target = float(targets.get(sid) or 0)
+        except (TypeError, ValueError):
+            target = 0.0
+        pct = g.get("pct")
+        if pct is None and not target:
+            continue
+        gap = (float(pct) - target) if (pct is not None and target) else None
+        out.append({"sid": sid, "n": str(sec.get("n") or sid),
+                    "pct": (float(pct) if pct is not None else None),
+                    "target": target, "gap": gap, "count": int(g.get("n") or 0)})
+    out.sort(key=lambda r: (r["gap"] is None, r["gap"] if r["gap"] is not None else 0.0))
+    return out
+
+
+def grade_fit_text(st=None):
+    """انت فوق هدفك في كل مادة ولا فيه مواد ورا؟"""
+    st = load() if st is None else st
+    rows = grade_fit_rows(st)
+    lines = ["📊 <b>درجاتك مقابل هدفك</b>", ""]
+    if not rows:
+        lines.append("مفيش درجات ولا أهداف مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل درجة: <code>/grade</code> · حدد هدفك: <code>/target</code>")
+        return "\n".join(lines)
+    above = below = 0
+    for r in rows:
+        if r["pct"] is None:
+            lines.append("• <b>%s</b> — مفيش درجات · هدفك %d%%" % (r["n"], int(r["target"])))
+            continue
+        if r["gap"] is None:
+            lines.append("• <b>%s</b> — %d%% من %d درجة · مفيش هدف"
+                         % (r["n"], int(round(r["pct"])), r["count"]))
+            continue
+        if r["gap"] >= 0:
+            above += 1
+            lines.append("• <b>%s</b> — %d%% · هدفك %d%% · فوقه بـ%d ✅"
+                         % (r["n"], int(round(r["pct"])), int(r["target"]),
+                            int(round(r["gap"]))))
+        else:
+            below += 1
+            lines.append("• <b>%s</b> — %d%% · هدفك %d%% · وراه بـ%d"
+                         % (r["n"], int(round(r["pct"])), int(r["target"]),
+                            int(round(-r["gap"]))))
+    lines.append("")
+    if above or below:
+        lines.append("فوق الهدف: <b>%d</b> · ورا الهدف: <b>%d</b>" % (above, below))
+    gaps = [r for r in rows if r["gap"] is not None]
+    if gaps:
+        worst = min(gaps, key=lambda r: r["gap"])
+        if worst["gap"] < 0:
+            lines.append("أكبر فجوة: <b>%s</b> — ناقصك <b>%d</b> نقطة."
+                         % (worst["n"], int(round(-worst["gap"]))))
+            lines.append("غلطاتها: <code>/miss %s</code>" % worst["sid"])
+    lines.append("")
+    lines.append("درجاتك كلها: <code>/grades</code> · أهدافك: <code>/target</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ نتايج امتحاناتك
+def exam_goal_rows(st=None):
+    """لكل مادة: متوسط نتايج امتحاناتك، أحسنها، وآخرها مقابل هدفك."""
+    st = load() if st is None else st
+    targets = st.get("targets") or {}
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        rows = [r for r in ((st.get("exam_results") or {}).get(sid) or [])
+                if isinstance(r, dict) and float(r.get("m") or 0) > 0]
+        if not rows:
+            continue
+        pcts = [100.0 * float(r["s"]) / float(r["m"]) for r in rows]
+        try:
+            target = float(targets.get(sid) or 0)
+        except (TypeError, ValueError):
+            target = 0.0
+        last = pcts[-1]
+        out.append({"sid": sid, "n": str(sec.get("n") or sid), "count": len(pcts),
+                    "avg": sum(pcts) / len(pcts), "best": max(pcts), "last": last,
+                    "target": target,
+                    "gap": (last - target) if target else None})
+    out.sort(key=lambda r: (r["gap"] is None, r["gap"] if r["gap"] is not None else 0.0))
+    return out
+
+
+def exam_goal_text(st=None):
+    """نتايج امتحاناتك الحقيقية — فين انت من هدفك."""
+    st = load() if st is None else st
+    rows = exam_goal_rows(st)
+    lines = ["📝 <b>نتايج امتحاناتك</b>", ""]
+    if not rows:
+        lines.append("مفيش نتايج امتحانات مسجلة لسه.")
+        lines.append("")
+        lines.append("سجّل نتيجة: <code>/examresult</code>")
+        return "\n".join(lines)
+    for r in rows:
+        bits = "• <b>%s</b> — %d امتحان · متوسط %d%% · أحسن %d%%" % (
+            r["n"], r["count"], int(round(r["avg"])), int(round(r["best"])))
+        lines.append(bits)
+        tail = "   آخر نتيجة: %d%%" % int(round(r["last"]))
+        if r["gap"] is not None:
+            if r["gap"] >= 0:
+                tail += " · فوق هدفك بـ%d ✅" % int(round(r["gap"]))
+            else:
+                tail += " · ناقص %d عن هدفك" % int(round(-r["gap"]))
+        lines.append(tail)
+    lines.append("")
+    falling = [r for r in rows if r["count"] >= 2 and r["last"] < r["avg"] - 3]
+    if falling:
+        lines.append("⚠️ آخر نتيجة أقل من متوسطك في: %s"
+                     % "، ".join(r["n"] for r in falling))
+    else:
+        lines.append("آخر نتايجك ماشية مع متوسطك 👌")
+    lines.append("")
+    lines.append("كل النتايج: <code>/examcheck</code> · درجاتك: <code>/grades</code>")
     return "\n".join(lines)
