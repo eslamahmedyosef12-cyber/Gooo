@@ -6470,6 +6470,8 @@ HELP_GROUPS = [
         ("/trackcover", "تغطية تسجيلك"),
         ("/moodpace", "تقلب مزاجك"),
         ("/examvariance", "تقلب نتايجك"),
+        ("/subjectheat", "خريطة موادك"),
+        ("/noteheat", "خريطة مراجعات ملاحظاتك"),
         ("/gradespack", "حزمة درجاتك واتجاهها"),
         ("/daypack", "حزمة النهارده بالأرقام"),
         ("/notespack", "حزمة ملاحظاتك"),
@@ -21174,6 +21176,12 @@ def handle_command(text, sections=None):
     if cmd in ("/examvariance", "/تقلب_نتايجي"):
         return (exam_variance_text(st),
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/subjectheat", "/خريطة_موادي"):
+        return (subject_heat_text(4, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
+    if cmd in ("/noteheat", "/خريطة_ملاحظاتي"):
+        return (note_heat_text(4, st),
+                {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]}, None)
     if cmd in ("/minutesfile", "/ملف_دقايقي"):
         return ("⏱ ملف دقايقك جاهز.",
                 {"inline_keyboard": [[{"text": "🔙 رجوع", "callback_data": "home"}]]},
@@ -34093,4 +34101,136 @@ def exam_variance_text(st=None):
         lines.append("نتايجك ثابتة نسبيًا 👌")
     lines.append("")
     lines.append("امتحانك مقابل درجاتك: <code>/examvgrade</code> · نتايجك: <code>/examgrades</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خريطة موادك
+def subject_heat_rows(weeks=4, st=None):
+    """لكل مادة: كام ملف خلصته في كل أسبوع من آخر N أسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    keys = []
+    for i in range(int(weeks)):
+        d = t - dt.timedelta(days=7 * i)
+        iso = d.isocalendar()
+        keys.append("%04d-W%02d" % (iso[0], iso[1]))
+    keys = list(reversed(keys))
+    per = {}
+    for k, rec in (st.get("items") or {}).items():
+        d = str((rec or {}).get("done") or "")[:10]
+        if not d:
+            continue
+        try:
+            dd = dt.date.fromisoformat(d)
+        except ValueError:
+            continue
+        iso = dd.isocalendar()
+        wk = "%04d-W%02d" % (iso[0], iso[1])
+        if wk not in keys:
+            continue
+        sid = str(k).partition("::")[0]
+        per.setdefault(sid, {})
+        per[sid][wk] = per[sid].get(wk, 0) + 1
+    out = []
+    for sec in SECTIONS:
+        sid = str(sec.get("k") or "")
+        if not sid:
+            continue
+        counts = per.get(sid) or {}
+        out.append({"sid": sid, "n": str(sec.get("n") or sid),
+                    "total": sum(counts.values()),
+                    "weeks": [int(counts.get(k, 0)) for k in keys],
+                    "last_week": int(counts.get(keys[-1], 0)) if keys else 0})
+    out.sort(key=lambda r: (r["last_week"], -r["total"], r["n"]))
+    return {"rows": out, "keys": keys, "weeks": int(weeks)}
+
+
+def subject_heat_text(weeks=4, st=None):
+    """أي مادة بتشتغل فيها كل أسبوع وأي مادة ساكتة."""
+    st = load() if st is None else st
+    b = subject_heat_rows(weeks, st)
+    rows = b["rows"]
+    lines = ["🔥 <b>خريطة موادك</b>", ""]
+    if not rows:
+        lines.append("مفيش مواد متسجلة.")
+        return "\n".join(lines)
+    total = sum(r["total"] for r in rows)
+    if not total:
+        lines.append("مفيش ملفات خلصتها في آخر %d أسبوع." % b["weeks"])
+        lines.append("")
+        lines.append("ابدأ: <code>/todayplan</code>")
+        return "\n".join(lines)
+    lines.append("آخر %d أسبوع: <b>%d</b> ملف." % (b["weeks"], total))
+    lines.append("")
+    for r in rows[:8]:
+        seq = " · ".join("%d" % v for v in r["weeks"])
+        lines.append("• <b>%s</b> — %d ملف (%s)" % (_esc(r["n"]), int(r["total"]), seq))
+    lines.append("")
+    lines.append("<i>الأرقام من الأقدم للأحدث</i>")
+    silent = [r for r in rows if not r["last_week"]]
+    if silent:
+        lines.append("")
+        lines.append("مواد مفيش فيها شغل الأسبوع ده: %s"
+                     % "، ".join(_esc(r["n"]) for r in silent[:4]))
+    lines.append("")
+    lines.append("كل مادة بالأرقام: <code>/subjecttime</code> · خطتك: <code>/weekplan</code>")
+    return "\n".join(lines)
+
+
+# ------------------------------------------------------------------ خريطة مراجعات ملاحظاتك
+def note_heat_rows(weeks=4, st=None):
+    """كام ملاحظة راجعتها في كل أسبوع."""
+    st = load() if st is None else st
+    t = now_local().date()
+    keys = []
+    for i in range(int(weeks)):
+        d = t - dt.timedelta(days=7 * i)
+        iso = d.isocalendar()
+        keys.append("%04d-W%02d" % (iso[0], iso[1]))
+    keys = list(reversed(keys))
+    per = {}
+    last = ""
+    for k, iso_s in (st.get("notes_reviewed") or {}).items():
+        s = str(iso_s or "")[:10]
+        try:
+            d = dt.date.fromisoformat(s)
+        except ValueError:
+            continue
+        if s > last:
+            last = s
+        wk = "%04d-W%02d" % (d.isocalendar()[0], d.isocalendar()[1])
+        if wk in keys:
+            per[wk] = per.get(wk, 0) + 1
+    return {"weeks": [{"w": k, "n": int(per.get(k, 0))} for k in keys],
+            "total": sum(per.values()), "last": last, "span": int(weeks)}
+
+
+def note_heat_text(weeks=4, st=None):
+    """مراجعة ملاحظاتك أسبوع بأسبوع — فين بتقطع."""
+    st = load() if st is None else st
+    b = note_heat_rows(weeks, st)
+    rows = b["weeks"]
+    lines = ["🗺 <b>خريطة مراجعات ملاحظاتك</b>", ""]
+    if not b["total"]:
+        lines.append("مفيش مراجعات ملاحظات في آخر %d أسبوع." % b["span"])
+        lines.append("")
+        lines.append("راجع: <code>/reviewall</code>")
+        return "\n".join(lines)
+    lines.append("راجعت <b>%d</b> ملاحظة في آخر %d أسبوع." % (b["total"], b["span"]))
+    lines.append("")
+    for r in rows:
+        tail = "%d ملاحظة" % r["n"] if r["n"] else "مفيش"
+        lines.append("• <b>%s</b> — %s" % (r["w"], tail))
+    lines.append("")
+    if b["last"]:
+        try:
+            age = (now_local().date() - dt.date.fromisoformat(b["last"])).days
+        except ValueError:
+            age = None
+        if age is not None:
+            lines.append("آخر مرة راجعت ملاحظة: من <b>%d</b> يوم." % int(age))
+            if age >= 7:
+                lines.append("⚠️ عدّى أسبوع — ابدأ بمراجعة قصيرة: <code>/reviewall</code>")
+    lines.append("")
+    lines.append("عمر ملاحظاتك: <code>/notesage</code> · سلسلتك: <code>/reviewstreak</code>")
     return "\n".join(lines)

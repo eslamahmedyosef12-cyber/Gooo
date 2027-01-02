@@ -15049,6 +15049,8 @@ def command_handlers():
         CommandHandler("notespan", cmd_notespan),
         CommandHandler("lessonpace", cmd_lessonpace),
         CommandHandler("studystreak", cmd_studystreak),
+        CommandHandler("mybackup", cmd_mybackup),
+        CommandHandler("quizheat", cmd_quizheat),
         CommandHandler("classstudyfile", cmd_classstudyfile),
         CommandHandler("classstudy", cmd_classstudy),
         CommandHandler("parentstudy", cmd_parentstudy),
@@ -23782,6 +23784,8 @@ def help_lines() -> str:
         "/notespan ملاحظاتك أسبوع بأسبوع\n"
         "/lessonpace سرعة فتح دروسك\n"
         "/studystreak سلسلة المذاكرة بالمؤقت\n"
+        "/mybackup ملف بكل بياناتك\n"
+        "/quizheat خريطة تمارينك يوم بيوم\n"
         "/parentstudy نص للأهل عن مجهود الأسبوع\n"
         "/timer مؤقت مذاكرة (start / stop)\n"
         "/parentkit نص للأهل عن تجهيز الامتحان\n"
@@ -39770,4 +39774,169 @@ async def cmd_studystreak(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _cmd_guard(update, context):
         return
     await update.message.reply_text(study_streak_text(update.effective_user.id),
+                                    reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ نسخة بياناتي
+def my_backup_text(uid):
+    """ملف فيه كل بياناتك في نص واحد — تحتفظ بيه أو توريه لحد."""
+    uid = int(uid)
+    lines = ["نسخة بياناتي — كوريو", "=" * 26, "اتولدت: %s" % today().isoformat(), ""]
+    try:
+        stu = dict(db.get_student(uid) or {})
+        _reg = db.get_registration(uid)
+        reg = dict(_reg) if _reg else {}
+        name = str(reg.get("name") or stu.get("username") or "")
+        grade = str(reg.get("grade") or "")
+        if name:
+            lines.append("الاسم: %s" % name)
+        if grade:
+            lines.append("الصف: %s" % grade)
+        lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        lines.append("الدروس:")
+        for r in level_span_rows(uid):
+            lines.append("  م%d: %d درس (من %s لـ %s)"
+                         % (r["lv"], r["n"], r["first"] or "—", r["last"] or "—"))
+        lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        rows = mistake_mix_rows(uid)
+        if rows:
+            lines.append("الأخطاء المفتوحة:")
+            for r in rows:
+                lines.append("  م%d: %d سؤال" % (r["lv"], r["n"]))
+            lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        b = card_pace(uid)
+        if b["total"]:
+            lines.append("البطاقات: %d إجمالي · %d مستحق" % (b["total"], b["due"]))
+            lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        ex = level_exams(uid)
+        if ex:
+            lines.append("امتحانات المستويات:")
+            for e in ex:
+                lines.append("  م%d: %s" % (e["lv"], e["date"]))
+            lines.append("")
+        real = real_exams(uid)
+        if real:
+            lines.append("نتايج امتحانات:")
+            for r in real[:10]:
+                try:
+                    pct = int(round(100.0 * float(r.get("score") or 0) /
+                                    float(r.get("total") or 1)))
+                except (TypeError, ValueError):
+                    pct = 0
+                lines.append("  م%d: %d%% (%s)" % (int(r.get("level") or 0), pct,
+                                                   str(r.get("ts") or "")[:10]))
+            lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        notes = notes_mix_rows(uid)
+        if notes:
+            total_l = sum(r["lesson"] for r in notes)
+            total_e = sum(r["ex"] for r in notes)
+            lines.append("الملاحظات: %d درس · %d تمرين" % (total_l, total_e))
+            lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        a = attend_letter(uid)
+        if a["total"]:
+            lines.append("الحضور: %d من %d حصة (%d%%)" % (a["mine"], a["total"], a["pct"]))
+            lines.append("")
+    except Exception:  # noqa: BLE001
+        pass
+    lines.append("كل ده متسجل في البوت — ده ملف للاحتفاظ بس.")
+    body = "\n".join(lines).strip() + "\n"
+    path = _sheet_write("mybackup", uid, body)
+    if not path:
+        return None, "معرفتش أجهّز الملف، جرّب تاني."
+    return path, "my-qureo-data.txt"
+
+
+async def cmd_mybackup(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    path, info = my_backup_text(update.effective_user.id)
+    if not path:
+        await update.message.reply_text(info, reply_markup=_home_kb())
+        return
+    try:
+        await update.message.reply_document(document=open(path, "rb"), filename=info,
+                                           caption="🗂 نسخة بياناتك جاهزة.")
+        return
+    except TelegramError:
+        pass
+    await update.message.reply_text(info, reply_markup=_home_kb())
+
+
+# ------------------------------------------------------------------ خريطة تمارينك
+def quiz_heat_rows(uid, days=28):
+    """إجاباتك يوم بيوم: عدد الأسئلة والدقة."""
+    uid = int(uid)
+    t = today()
+    start = (t - dt.timedelta(days=int(days) - 1)).isoformat()
+    got = {}
+    for r in _all("SELECT substr(answered_at,1,10) d, COUNT(*) n, "
+                  "COALESCE(SUM(correct),0) c FROM quiz_answers "
+                  "WHERE user_id=? AND substr(answered_at,1,10)>=? GROUP BY 1", (uid, start)):
+        d = str(r["d"] or "")[:10]
+        if d:
+            got[d] = (int(r["n"] or 0), int(r["c"] or 0))
+    out = []
+    for i in range(int(days) - 1, -1, -1):
+        d = (t - dt.timedelta(days=i)).isoformat()
+        n, c = got.get(d, (0, 0))
+        out.append({"d": d, "n": n, "acc": int(round(100.0 * c / n)) if n else None})
+    return out
+
+
+def quiz_heat_text(uid, days=28):
+    """خريطة تمارينك: الأيام اللي حللت فيها، والدقة."""
+    uid = int(uid)
+    rows = quiz_heat_rows(uid, days)
+    total = sum(r["n"] for r in rows)
+    lines = ["🗺 <b>خريطة تمارينك</b>", ""]
+    if not total:
+        lines.append("مفيش إجابات في آخر %d يوم." % int(days))
+        lines.append("")
+        lines.append("ابدأ: <code>/drill</code>")
+        return "\n".join(lines)
+    active = [r for r in rows if r["n"]]
+    lines.append("آخر %d يوم: <b>%d</b> سؤال في <b>%d</b> يوم."
+                 % (int(days), total, len(active)))
+    lines.append("")
+    for r in rows[-14:]:
+        if not r["n"]:
+            continue
+        lines.append("• %s — %d سؤال · دقة %s"
+                     % (r["d"][5:], int(r["n"]),
+                        ("%d%%" % r["acc"]) if r["acc"] is not None else "—"))
+    lines.append("")
+    best = max(active, key=lambda r: (r["n"], r["d"]))
+    lines.append("أكتر يوم حللت فيه: <b>%s</b> بـ<b>%d</b> سؤال."
+                 % (best["d"][5:], int(best["n"])))
+    acc_days = [r for r in active if r["acc"] is not None]
+    if acc_days:
+        avg_acc = int(round(sum(r["acc"] for r in acc_days) / float(len(acc_days))))
+        lines.append("متوسط دقتك في الأيام دي: <b>%d%%</b>." % avg_acc)
+    lines.append("")
+    lines.append("دقتك لكل مستوى: <code>/levelfit</code> · أسئلة مش مسجلة: <code>/quizgap</code>")
+    return "\n".join(lines)
+
+
+async def cmd_quizheat(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not await _cmd_guard(update, context):
+        return
+    await update.message.reply_text(quiz_heat_text(update.effective_user.id),
                                     reply_markup=_home_kb())
